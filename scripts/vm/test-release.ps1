@@ -102,17 +102,20 @@ $ErrorActionPreference = "Stop"
 # and E3 (start from the Start menu, idle load, a repository opened); NG0
 # ends that app; then the title bar's buttons and unsaved edits (W0 to W7),
 # F2 (start and leave alone), the look (BG1, HV1, TB1, CH1, WT1, LK1, TT1,
-# PN1, Z1), editing (G3), the 0.6.0 window cases (HS1 to HS3, OU1) and the
-# 0.7.0 buttons of Home's rows (HM3, HM4).
+# PN1, Z1), editing (G3), the 0.6.0 window cases (HS1 to HS3, OU1), the
+# 0.7.0 buttons of Home's rows (HM3, HM4), what 0.8.0 draws anew (BG2, TH1)
+# and ER1, so that this pass too has its two events in Sentry.
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
-    "F2-reduced", "F2-system", "BG1", "HV1", "TB1", "CH1", "WT1", "LK1", "TT1", "PN1", "Z1", "G3",
-    "HM3", "HM4", "HS1", "HS2", "HS3", "OU1"
+    "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "WT1", "LK1", "TT1", "PN1", "Z1", "G3", "TH1",
+    "HM3", "HM4", "HS1", "HS2", "HS3", "OU1", "ER1"
 )
 # "pwsh -File ... -Only A1,C1" hands the list over as one text.
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 if ($NoGpuSubset) { $Only = @(@($NoGpuCases) + @($Only) | Where-Object { $_ } | Select-Object -Unique) }
+# ER9 judges the Error lines of whatever ran, so it belongs to every selection.
+if ($Only) { $Only = @(@($Only) + "ER9" | Select-Object -Unique) }
 if ($Skip) { $Skip = @($Skip | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 . (Join-Path $PSScriptRoot "Vm.ps1")
 Initialize-Vm -Name $VmName -User $User -Password $Password -NoAgent:$NoGuestAgent
@@ -146,6 +149,25 @@ if ($Setup) {
 function Get-ZipVersion {
     param([string]$Path)
     if ((Split-Path -Leaf $Path) -match '^CodeWiki-(.+)-windows-x64\.zip$') { $Matches[1] } else { throw "cannot read a version from $Path" }
+}
+# Whether the package's programs carry a Sentry DSN (a build made with
+# CODEWIKI_SENTRY_DSN set): only such a package sends error reports. Read
+# from codewiki.exe in the zip. The DSN itself is never printed.
+function Test-ZipCarriesDsn {
+    param([string]$Path)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $entry = $archive.Entries | Where-Object { $_.Name -eq "codewiki.exe" } | Select-Object -First 1
+        if (-not $entry) { return $false }
+        $memory = [System.IO.MemoryStream]::new()
+        $stream = $entry.Open()
+        try { $stream.CopyTo($memory) } finally { $stream.Dispose() }
+        $text = [System.Text.Encoding]::Latin1.GetString($memory.ToArray())
+        [regex]::IsMatch($text, 'https://[0-9a-f]{32}@[A-Za-z0-9.\-]+/\d+')
+    } finally {
+        $archive.Dispose()
+    }
 }
 if (-not $Report) { $Report = Join-Path $root ("report\vm-test-" + (Get-Date -Format "yyyy-MM-dd")) }
 $shots = Join-Path $Report "screenshots"
@@ -307,6 +329,8 @@ function Test-Case {
             -Observed "the harness failed: $($_.Exception.Message) (at $(($_.ScriptStackTrace -split "`n" | Select-Object -First 2) -join '; '))" -Shots @(Shot "$Id-error")
     } finally {
         $seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+        # After the case's own time is read: the Error lines it left, and the switch.
+        Sync-GuestErrorReporting -Case $Id
         for ($i = $first; $i -lt $results.Count; $i++) {
             $results[$i] | Add-Member -NotePropertyName started -NotePropertyValue $began.ToString("s") -Force
             $results[$i] | Add-Member -NotePropertyName ended -NotePropertyValue (Get-Date).ToString("s") -Force
@@ -372,6 +396,117 @@ function Get-AppLogMark {
     }
     # Output is a list when the guest said more than one line, and -match on a list sets no $Matches.
     if ((@($run.Output) -join "`n") -match 'mark=(\d+)') { [int]$Matches[1] } else { 0 }
+}
+
+# ---------------------------------------------------------------- error reports, the whole pass
+# The guest reports as a user who turned "Send error reports" on: the switch
+# file says on from the first install, and SENTRY_ENVIRONMENT (set once the
+# guest is up) keeps the pass's events apart from real users' in the Sentry
+# project. An Error record of the app, the backend or the MCP bridge is a
+# report (crates/cw-telemetry), so the rig also keeps every Error line of the
+# guest's logs, case by case: that list is what ER9 judges, whether or not the
+# package carries a DSN, and what the events in Sentry are held against
+# afterwards (logs\error-reports.json says where to look).
+$ReportsEnvironment = "vm-test"
+$carriesDsn = Test-ZipCarriesDsn $Zip
+"error reports: the package $(if ($carriesDsn) { "carries a DSN; the pass reports to Sentry as environment '$ReportsEnvironment'" } else { 'carries no DSN; nothing is sent, the Error lines of the logs are still judged' })"
+$reportsStarted = [DateTime]::UtcNow
+$script:ErrorMarks = @{}
+$script:ErrorSeen = [System.Collections.Generic.HashSet[string]]::new()
+$script:ErrorLines = [System.Collections.Generic.List[object]]::new()
+$script:ErrorMisses = 0
+$errorLinesFile = Join-Path $logs "error-lines.jsonl"
+Set-Content $errorLinesFile "" -NoNewline
+
+# An Error line that a case causes on purpose. Case and Program are patterns
+# (-like; the program is the log's name: app, backend, mcp, sentry-test),
+# Message is a regular expression over "<target>: <message>". Everything
+# else fails ER9. Add an entry only for an Error the test itself makes; one
+# that a user would send in normal use is a defect of the program.
+$ExpectedReports = @(
+    @{ Case = "ER1"; Program = "sentry-test"; Message = "test report from .*, sent on request"; Reason = "ER1 sends the test report" }
+    @{ Case = "ER1"; Program = "sentry-test"; Message = "^panic: .*test panic, sent on request"; Reason = "ER1 sends the test panic" }
+)
+
+# Called at the end of every case, in one call to the guest: put the switch
+# back where a case removed it (ER1's "off" step, ER2's picture of the default,
+# an uninstall that purges the settings), and take the Error lines the logs
+# gained. The switch is written only beside an installation, so a case that
+# ends with no CodeWiki on the machine leaves nothing behind. A log that was
+# moved aside since the last call is read from the mark in its .old.log, then
+# whole. It never fails a case: a guest that does not answer is counted and
+# ER9 says so.
+function Sync-GuestErrorReporting {
+    param([string]$Case = "")
+    if (-not $guestHome) { return }
+    try {
+        $marks = @($script:ErrorMarks.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ";"
+        $run = Invoke-InGuest -Reuse -TimeoutSec 45 -ArgumentList "$guestHome\AppData\Local\CodeWiki\logs", "$guestHome\AppData\Roaming\CodeWiki\error_reports.txt", "$guestTarget\codewiki.exe", $marks -ScriptBlock {
+            param($logs, $consent, $program, $marks)
+            $known = @{}
+            foreach ($pair in ($marks -split ';')) { if ($pair -match '^(.+)=(\d+)$') { $known[$Matches[1]] = [int]$Matches[2] } }
+            function Read-Shared($path) {
+                try {
+                    $stream = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite,Delete')
+                    $reader = New-Object System.IO.StreamReader($stream)
+                    $text = $reader.ReadToEnd()
+                    $reader.Dispose()
+                    if ($text -eq '') { return @() }
+                    return @($text.TrimEnd([char]13, [char]10) -split "\r?\n")
+                } catch { return @() }
+            }
+            # "line <log>|<version>|<the Error line>". The version is that of
+            # the last start the log names before the line: U2 runs an older
+            # CodeWiki, whose Errors are not this package's.
+            function Find-ErrorLine($name, $lines, $from) {
+                $version = ''
+                for ($i = 0; $i -lt $lines.Count; $i++) {
+                    if ($lines[$i] -match '^\S+Z INFO\s+\S*: \S+ (\d+\.\d+\.\d+\S*) started with') { $version = $Matches[1]; continue }
+                    if ($i -lt $from -or $lines[$i] -notmatch '^\S+Z ERROR ') { continue }
+                    $text = $lines[$i]
+                    # A panic's message is on the lines after its first.
+                    for ($j = $i + 1; $j -lt $lines.Count -and $j -le $i + 3 -and $lines[$j] -notmatch '^\d{4}-\d\d-\d\dT\S+Z [A-Z]+ '; $j++) { $text += ' | ' + $lines[$j].Trim() }
+                    if ($text.Length -gt 700) { $text = $text.Substring(0, 700) }
+                    "line $name|$version|$text"
+                }
+            }
+            foreach ($file in @(Get-ChildItem $logs -Filter '*.log' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*.old.log' })) {
+                $name = $file.BaseName
+                $lines = @(Read-Shared $file.FullName)
+                $from = 0
+                if ($known.ContainsKey($name)) { $from = $known[$name] }
+                if ($lines.Count -lt $from) {
+                    Find-ErrorLine $name @(Read-Shared ($file.FullName -replace '\.log$', '.old.log')) $from
+                    $from = 0
+                }
+                Find-ErrorLine $name $lines $from
+                "mark $name=$($lines.Count)"
+            }
+            if (-not (Test-Path -LiteralPath $program)) { 'switch none' }
+            elseif (Test-Path -LiteralPath $consent) { 'switch on' }
+            else {
+                New-Item -ItemType Directory -Force (Split-Path $consent) | Out-Null
+                [System.IO.File]::WriteAllText($consent, 'on')
+                'switch written'
+            }
+        }
+        $answer = @($run.Output | ForEach-Object { "$_" })
+        if (-not ($answer | Where-Object { $_ -like 'switch *' })) { throw "no answer" }
+        $marks = @{}
+        foreach ($text in $answer) {
+            if ($text -match '^mark (.+)=(\d+)$') { $marks[$Matches[1]] = [int]$Matches[2]; continue }
+            if ($text -notmatch '^line ([^|]+)\|([^|]*)\|(.*)$') { continue }
+            $program, $version, $line = $Matches[1], $Matches[2], $Matches[3]
+            if (-not $script:ErrorSeen.Add("$program|$line")) { continue }
+            $time, $what = if ($line -match '^(\S+) ERROR (.*)$') { $Matches[1], $Matches[2] } else { "", $line }
+            $record = [pscustomobject]@{ case = $Case; program = $program; version = $version; time = $time; text = $what }
+            $script:ErrorLines.Add($record)
+            Add-Content $errorLinesFile ($record | ConvertTo-Json -Compress)
+        }
+        $script:ErrorMarks = $marks
+    } catch {
+        $script:ErrorMisses += 1
+    }
 }
 
 # Wait for a line of the app's log after a mark that matches a regular
@@ -631,6 +766,11 @@ if ($guestHome -notmatch '^[A-Za-z]:\\') { throw "could not read the guest's pro
 $guestUnpacked = "$guestHome\Downloads\CodeWiki"
 $guestTarget = "$guestHome\AppData\Local\Programs\CodeWiki"
 $guestRepo = "$guestHome\repos\cw-core"
+# A user variable: every program the pass starts, the app's backend and an
+# agent's bridge included, then names its reports' environment (cw_telemetry).
+Measure-Step "name the environment of the error reports" {
+    Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('SENTRY_ENVIRONMENT', '$ReportsEnvironment', 'User')" | Out-Null
+}
 # Right after the sign-in Windows is busy by itself for a while; the film and
 # the first measurements should not start in the middle of it.
 Measure-Step "wait for the guest to be quiet" {
@@ -1759,6 +1899,35 @@ Test-Case "BG1" "The background graph, on and off" "with the graph on the window
         -Observed "share of the window that changed between graph on and off: $([math]::Round($change * 100, 1)) percent; the guest's processors over 15 s: $onLoad percent with the graph, $offLoad percent without ($idle before the app started); read the first screenshot: dots and lines behind the glass beside the page; the second: none"
 }
 
+# 0.8.0: with the sidebar and the details pane both open the page's gutters
+# are narrow, and the graph went out there; a zoomed window had none at all.
+# It is now drawn in a narrow gutter and, held back for the text, behind the
+# two panes (backdrop.rs, glass.rs). The window is 992 wide, as in HV1.
+Test-Case "BG2" "The background graph in a narrow window" "at 992x688 with both panes open the graph still shows: the pictures with and without it differ" {
+    $taken = @{}
+    try {
+        foreach ($state in "on", "off") {
+            $set = if ($state -eq "off") { "Set-Content `"`$env:APPDATA\CodeWiki\backdrop.txt`" 'off' -NoNewline" } else { "Remove-Item `"`$env:APPDATA\CodeWiki\backdrop.txt`" -ErrorAction SilentlyContinue" }
+            Invoke-GuestScript -Script $set | Out-Null
+            Start-GuestApp -Arguments $guestRepo, "_HOME"
+            Wait-AppPage -TimeoutSec 15
+            Hold-For 1.5 -Reason "the page's entrance animation"
+            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+            if (-not $info) { throw "the app has no window" }
+            Move-Pointer -X ($info.Left + 400) -Y ($info.Top + 17)
+            Wait-ScreenSettled -TimeoutSec 3
+            $taken[$state] = Shot "narrow-graph-$state"
+            Stop-GuestApp
+        }
+    } finally {
+        Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeWiki\backdrop.txt`" -ErrorAction SilentlyContinue" | Out-Null
+    }
+    $change = Get-ImageChange (Join-Path $shots $taken.on) (Join-Path $shots $taken.off)
+    Add-Result -Id "BG2" -Title "The background graph in a narrow window" -Expect "the two pictures differ where the graph is" `
+        -Status $(if ($change -ge 0.003) { "pass" } else { "fail" }) -Shots @($taken.on, $taken.off) `
+        -Observed "window 992x688 on the wiki map: $([math]::Round($change * 100, 1)) percent of the screen changed between graph on and off; read the first screenshot: the sidebar and the details pane are both open, dots and links show in the narrow strips beside the page and faintly behind the two panes, and no text is harder to read for them; the second: none"
+}
+
 # Hover, press and selection, made clearly visible in 0.4.0, are judged by eye
 # from these pictures: each is taken after the pointer has rested a second.
 Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and link each look different from at rest; a pressed row darkens; the open note's row is marked" {
@@ -2243,6 +2412,76 @@ foreach ($state in 'pending', 'approved', 'rejected') { "${state}: $(@($all | Wh
         -Observed "the header's box, then Ctrl+click on the third row, 'Approve 2', then 'Reject' on the one left: proposals pending $(& $count 'pending'), approved $(& $count 'approved'), rejected $(& $count 'rejected'); read the screenshots: the queue beside the open proposal, '2 of 3 selected' with 'Approve 2', the toast 'Approved 2', then the empty review page"
 }
 
+# 0.8.0 tells news by proposal id (review::arrivals): a proposal that replaces
+# a waiting one for the same note leaves the count as it was, and 0.7.0 said
+# nothing, then asked for the replaced one and got a 404. The second sync runs
+# while another window is in front: the notice then also goes to Windows, from
+# the app's own sender (notifier.rs), where GPUI's call logged an Error for
+# every frame it skipped.
+$replaceProposal = @'
+$id = Get-RepoId 'cw-core'
+$repo = '{{REPO}}'
+$notes = Invoke-Backend GET "/v1/repos/$id/notes" | ConvertFrom-Json
+$all = @($notes)
+$source = $null; $note = $null
+foreach ($candidate in 'src/secret.rs', 'src/agents_off.rs', 'src/auto_explain.rs', 'src/hook_head.rs', 'src/settings.rs') {
+    $own = @($all | Where-Object { @($_.sources).Count -eq 1 -and @($_.sources)[0] -eq $candidate })
+    if ($own) { $source = $candidate; $note = $own[0]; break }
+}
+if (-not $note) { 'no note of its own'; return }
+"note: $($note.path) for $source"
+if ('{{STEP}}' -eq '1') { Add-Content -LiteralPath (Join-Path $repo ('obsidian\' + ($note.path -replace '/', '\'))) -Value "`nA line written by hand in the release test (RV3).`n" }
+Add-Content -LiteralPath (Join-Path $repo ($source -replace '/', '\')) -Value "`n/// A function the release test adds (RV3, step {{STEP}}).`npub fn vm_probe_rv3_{{STEP}}() {}`n"
+'update: ' + (Invoke-Backend POST "/v1/repos/$id/update" $null 600)
+$deadline = (Get-Date).AddSeconds(180)
+do {
+    Start-Sleep -Seconds 3
+    $status = Invoke-Backend GET '/v1/status' | ConvertFrom-Json
+} while ($status.updating -and (Get-Date) -lt $deadline)
+$list = Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json
+$waiting = @(@($list) | Where-Object { $_.status -eq 'pending' })
+"pending: $($waiting.Count)"
+"ids: $(($waiting | ForEach-Object { $_.id }) -join ',')"
+'@
+Test-Case "RV3" "A waiting proposal is replaced" "a second change to the same code replaces the waiting proposal: the app tells it again, with a Windows notification while another window is in front, and logs no Error" {
+    Start-GuestApp -Arguments $guestRepo, "_HOME"
+    Wait-AppPage -TimeoutSec 20
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    Hold-For 8 -Reason "RV3: the app takes its first count of waiting reviews on a poll of its own, before the sync"
+    $start = Get-AppLogMark
+    $first = Invoke-GuestBackendScript -TimeoutSec 600 -Script $replaceProposal.Replace('{{REPO}}', $guestRepo).Replace('{{STEP}}', '1')
+    $one = Save-ShotBurst "proposal-first" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $start "toast review:") }
+    $firstToast = [bool](Get-AppLogSince $start "toast review:")
+    # Character Map is in every Windows and is one plain window.
+    Start-GuestExe -Exe "C:\Windows\System32\charmap.exe"
+    [void](Wait-Until -TimeoutSec 10 -What "Character Map has a window" { Get-GuestWindowInfo "charmap" })
+    $front = [bool](Get-GuestWindowInfo "charmap")
+    if ($front) { [void](Show-GuestWindow -ProcessName "charmap") }
+    Hold-For 7 -Reason "RV3: the first notice ends, so the second is a new one, with the app behind another window"
+    $mark = Get-AppLogMark
+    $second = Invoke-GuestBackendScript -TimeoutSec 600 -Script $replaceProposal.Replace('{{REPO}}', $guestRepo).Replace('{{STEP}}', '2')
+    $two = Save-ShotBurst "proposal-replaced" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast review:") }
+    $lines = Get-AppLogSince $mark "toast|Windows notification"
+    $errors = Get-AppLogSince $start " ERROR "
+    $end = Invoke-GuestBackendScript -TimeoutSec 120 -Script (@'
+$id = Get-RepoId 'cw-core'
+$list = Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json
+foreach ($proposal in @(@($list) | Where-Object { $_.status -eq 'pending' })) { 'reject: ' + (Invoke-Backend POST "/v1/repos/$id/proposals/$($proposal.id)/reject") }
+'@)
+    Invoke-GuestScript -Script "Stop-Process -Name charmap -Force -ErrorAction SilentlyContinue" | Out-Null
+    Stop-GuestApp
+    $read = { param($text, $name) if ($text -match "(?m)^${name}: (.*)$") { $Matches[1].Trim() } else { "" } }
+    $pending1, $pending2 = (& $read $first.Output "pending"), (& $read $second.Output "pending")
+    $ids1, $ids2 = (& $read $first.Output "ids"), (& $read $second.Output "ids")
+    $secondToast = [bool]($lines | Where-Object { $_ -match "toast review:" })
+    $toWindows = [bool]($lines | Where-Object { $_ -match "Windows notification review:" })
+    $replaced = $pending1 -eq "1" -and $pending2 -eq "1" -and $ids1 -and $ids2 -and $ids1 -ne $ids2
+    $status = if (-not ($replaced -and $firstToast -and $secondToast) -or $errors) { "fail" } elseif (-not $front) { "note" } elseif ($toWindows) { "pass" } else { "fail" }
+    Add-Result -Id "RV3" -Title "A waiting proposal is replaced" -Expect "one proposal waits before and after, with another id; the log says 'toast review:<repo>' both times and 'Windows notification review:<repo>' the second time; no Error line" `
+        -Status $status -Shots @($one, $two) -Output ($first.Output + "`n--- second`n" + $second.Output + "`n--- the app's log`n" + ($lines -join "`n") + "`n--- errors`n" + ($errors -join "`n") + "`n--- end`n" + $end.Output) `
+        -Observed "a note edited by hand and its code changed twice: proposals waiting $pending1, then $pending2; the id changed: $($ids1 -ne $ids2); a review toast after the first sync $firstToast, after the second $secondToast; Character Map in front for the second: $front; the notice also sent to Windows by the app's own sender: $toWindows; Error lines in the app's log: $(@($errors).Count); read the second contact sheet: a Windows notification 'new review in cw-core' over Character Map"
+}
+
 # Search suggests while the user types: the field under the toolbar lists
 # notes, symbols and files; Down and Enter open the first.
 Test-Case "SG1" "Search suggests while typing" "typing in the toolbar's search field lists hits under it; Down and Enter open the first note" {
@@ -2590,7 +2829,7 @@ Test-Case "H2" "Theme is remembered" "a theme chosen through the palette is stil
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
     Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
-    Send-Text "ember"; Wait-ScreenSettled -TimeoutSec 3
+    Send-Text "everforest dark"; Wait-ScreenSettled -TimeoutSec 3
     $a = Shot "theme-search"
     Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 5
     $b = Shot "theme-applied"
@@ -2644,6 +2883,78 @@ Test-Case "T2" "Theme menu on Home" "Home has no toolbar; the menu hangs from th
     Add-Result -Id "T2" -Title "Theme menu on Home" -Expect "theme.txt names the next theme; read the screenshot for where the menu hangs" `
         -Status $(if ($after -ne $before -and $after -ne "(no file)") { "pass" } else { "fail" }) -Shots @($a, $b) `
         -Observed "on Home, palette: 'choose theme', Enter; then Down, Enter; theme.txt before: '$before', after: '$after'"
+}
+
+# ---------------------------------------------------------------- TH, the bundled themes
+# 0.8.0 replaced the eight CodeWiki themes by four families, each dark and
+# light (bundled_themes.rs; the default is GitHub Dark Dimmed). Each is saved
+# as the user's choice and the app started on it; the background graph is off,
+# because it drifts with a graphics card. A theme saved by 0.7.0 that is gone
+# must give the default of its mode.
+Test-Case "TH1" "The bundled themes" "each of the eight bundled themes is drawn when it is the saved one, no two alike; a saved CodeWiki theme of 0.7.0 gives the default" {
+    $names = "GitHub Dark Dimmed", "GitHub Light", "Everforest Dark", "Everforest Light", "Solarized Dark", "Solarized Light", "Ayu Mirage", "Ayu Light"
+    $taken = @(); $kept = @()
+    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeWiki`" | Out-Null; Set-Content `"`$env:APPDATA\CodeWiki\backdrop.txt`" 'off' -NoNewline" | Out-Null
+    try {
+        foreach ($name in @($names) + "CodeWiki Violet") {
+            Invoke-GuestScript -Script "Set-Content `"`$env:APPDATA\CodeWiki\theme.txt`" '$name' -NoNewline" | Out-Null
+            Start-GuestApp -Arguments $guestRepo, "_HOME"
+            Wait-AppPage -TimeoutSec 15
+            Hold-For 1.5 -Reason "the page's entrance animation"
+            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+            if (-not $info) { throw "the app has no window" }
+            Move-Pointer -X ($info.Left + 400) -Y ($info.Top + 17)
+            Wait-ScreenSettled -TimeoutSec 3
+            $taken += Shot ("theme-" + ($name -replace ' ', '-').ToLower())
+            $kept += (Invoke-GuestScript -Script $readTheme).Output.Trim()
+            Stop-GuestApp
+        }
+    } finally {
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\theme.txt", "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+    }
+    $files = @($taken | ForEach-Object { Join-Path $shots $_ })
+    $least = 1.0; $pair = ""
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        for ($j = $i + 1; $j -lt $names.Count; $j++) {
+            $change = Get-ImageChange $files[$i] $files[$j]
+            if ($change -lt $least) { $least = $change; $pair = "$($names[$i]) and $($names[$j])" }
+        }
+    }
+    $fallback = Get-ImageChange $files[0] $files[$names.Count]
+    Add-Result -Id "TH1" -Title "The bundled themes" -Expect "every two of the eight pictures differ widely; the picture of a saved 'CodeWiki Violet' is that of GitHub Dark Dimmed" `
+        -Status $(if ($least -ge 0.10 -and $fallback -le 0.03) { "pass" } else { "fail" }) -Shots $taken `
+        -Observed "started on each saved theme at 992x688: the two most alike are $pair, $([math]::Round($least * 100, 1)) percent of the screen apart; 'CodeWiki Violet' (gone since 0.8.0) against GitHub Dark Dimmed: $([math]::Round($fallback * 100, 1)) percent; theme.txt after each start: $($kept -join ' | '); read the screenshots: each theme has a main color of its own, the dark ones sit at a soft slate level and not near black, and every text is readable"
+}
+
+# Below Info the logger keeps only the records of CodeWiki's crates and of GPUI
+# (cw_core::logs::kept). 0.7.0 let ureq's Trace lines through: every byte it
+# sent, the Authorization header with the backend's token included.
+Test-Case "LT1" "No token in a Trace log" "with the log level at Trace the app's log holds lines below Info, and neither the backend's token nor an Authorization header" {
+    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeWiki`" | Out-Null; Set-Content `"`$env:APPDATA\CodeWiki\log_level.txt`" 'trace' -NoNewline" | Out-Null
+    try {
+        Start-GuestApp -Arguments $guestRepo, "_HOME"
+        Wait-AppPage -TimeoutSec 20
+        Hold-For 8 -Reason "LT1: the app asks its backend for the status every five seconds, each request a line at Trace"
+        Stop-GuestApp
+    } finally {
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\log_level.txt" -ErrorAction SilentlyContinue' | Out-Null
+    }
+    # Both files: a log at Trace can pass its megabyte and be moved aside.
+    $run = Invoke-GuestScript -TimeoutSec 120 -Script @'
+$token = (Get-Content (Join-Path $env:LOCALAPPDATA 'CodeWiki\backend.json') -Raw | ConvertFrom-Json).token
+$lines = @(Get-Content (Join-Path $env:LOCALAPPDATA 'CodeWiki\logs\app.old.log'), (Join-Path $env:LOCALAPPDATA 'CodeWiki\logs\app.log') -ErrorAction SilentlyContinue)
+"token known: $([bool]$token)"
+"lines: $($lines.Count)"
+"below info: $(@($lines | Where-Object { $_ -match '^\S+Z (DEBUG|TRACE) ' }).Count)"
+"with the token: $(@($lines | Where-Object { $token -and $_.Contains($token) }).Count)"
+"authorization: $(@($lines | Where-Object { $_ -match '(?i)authorization' }).Count)"
+"other crates below info: $(@($lines | Where-Object { $_ -match '^\S+Z (DEBUG|TRACE) (ureq|rustls)' }).Count)"
+'@
+    $read = { param($name) if ($run.Output -match "(?m)^${name}: (\S+)") { $Matches[1] } else { "" } }
+    $ok = (& $read "token known") -eq "True" -and [int]("0" + (& $read "below info")) -gt 0 -and (& $read "with the token") -eq "0" -and (& $read "authorization") -eq "0" -and (& $read "other crates below info") -eq "0"
+    Add-Result -Id "LT1" -Title "No token in a Trace log" -Expect "lines below Info are there; none holds the token, 'authorization', or comes from ureq or rustls" `
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
+        -Observed "log_level.txt set to trace, the app run on the wiki map for some seconds: $(& $read 'lines') lines in app.log and app.old.log, $(& $read 'below info') below Info; lines with the backend's token: $(& $read 'with the token'); lines with 'authorization': $(& $read 'authorization'); Debug or Trace lines of ureq or rustls: $(& $read 'other crates below info')"
 }
 
 # ---------------------------------------------------------------- HM, Home
@@ -3849,9 +4160,10 @@ foreach ($name in "app", "backend", "mcp") {
 # the user turns "Send error reports" on, which writes error_reports.txt in
 # %APPDATA%\CodeWiki (crates/cw-telemetry). These cases turn it on through
 # that file, send one test report and one panic with the hidden command, and
-# turn it off again. Whether the reports arrived, with readable stack frames,
-# is read in Sentry afterwards: project fly-theonlyone/codewiki, environment
-# production, tag program:sentry-test.
+# turn it off again (the end of the case turns it on once more, for the rest
+# of the pass). Whether the reports arrived, scrubbed and with readable stack
+# frames, is read in Sentry afterwards: project fly-theonlyone/codewiki,
+# environment vm-test, tag program:sentry-test.
 Test-Case "ER1" "Error reports from the command line" "off by default; with the switch on, a test report and a panic are sent" {
     $run = Invoke-GuestScript -TimeoutSec 120 -Script @'
 $consent = Join-Path $env:APPDATA "CodeWiki\error_reports.txt"
@@ -3874,7 +4186,7 @@ $global:LASTEXITCODE = 0
     $panicked = $run.Output -match "panic exit: 101" -and $run.Output -match "test panic, sent on request"
     $status = if (-not $off) { "fail" } elseif ($sent -and $panicked) { "pass" } elseif ($run.Output -match "on exit: 1") { "note" } else { "fail" }
     $observed = if ($status -eq "note") { "this package carries no DSN: it refuses with the switch on too, as a build without CODEWIKI_SENTRY_DSN must" }
-        else { "refused while off: $off; test report sent with the switch on: $sent; panic reported and ended with 101: $panicked. Look in Sentry for the two events of environment production" }
+        else { "refused while off: $off; test report sent with the switch on: $sent; panic reported and ended with 101: $panicked. Look in Sentry for the two events of environment $ReportsEnvironment" }
     Add-Result -Id "ER1" -Title "Error reports from the command line" -Expect "refused while off; sent while on" `
         -Status $status -Output $run.Output -Observed $observed
 }
@@ -4579,6 +4891,46 @@ foreach ($repo in @($list)) { "repo: $($repo.id) name=$($repo.name) worktree_of=
     Add-Result -Id "WK1" -Title "A git worktree on Home" -Expect "the backend marks wk-main-tree as a worktree of wk-main; Home lists wk-main with '1 worktree' and no row for the worktree; its search suggests wk-main and not the worktree" `
         -Status $(if ($marked) { "note" } else { "fail" }) -Shots @($rows, $empty, $tree1, $one) -Output ($made.Output + "`n" + $state.Output) `
         -Observed "git worktree add made $tree beside $main; the backend lists the second with worktree_of = the first's id: $([bool]$marked); typing the worktree's own name changed $([math]::Round($none * 100, 1)) percent of the window; read the screenshots: the first Home lists cw-core and wk-main '1 worktree' and no wk-main-tree; the third shows no suggestion for 'wk-main-tree'; the last suggests wk-main only"
+}
+
+# 0.8.0: the Claude Code plugin has a Stop hook, `codewiki hook stop`, that
+# holds Claude to one sync_wiki after a commit of code (briefing.rs,
+# cw_core::hook_head). The steps of crates/codewiki/tests/hook.rs, in the
+# guest with the installed program and real git; no login.
+Test-Case "HK1" "The stop hook orders one sync after a commit" "silent while the wiki is up to date; one order to call sync_wiki after a commit of code; silent on the next turn; nothing written in the repository" {
+    $install = Install-GuestGit
+    if ($install.Output -notmatch "setup exit: 0" -or $install.Output -notmatch "git: git version") { throw "git is not in the guest: $($install.Output)" }
+    $dir = "$guestHome\repos\hk-demo"
+    $run = Invoke-GuestScript -TimeoutSec 300 -Script (@'
+$ErrorActionPreference = 'Continue'
+$git = "$env:ProgramFiles\Git\cmd\git.exe"
+$dir = '{{DIR}}'
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force (Join-Path $dir 'src') | Out-Null
+[System.IO.File]::WriteAllText((Join-Path $dir 'Cargo.toml'), "[package]`nname = `"hk-demo`"`n")
+[System.IO.File]::WriteAllText((Join-Path $dir 'src\lib.rs'), "//! Demo crate.`npub fn run() {}`n")
+function Git { & $git -C $dir -c user.name=Tester -c user.email=tester@example.com @args 2>&1 | Out-Null }
+function Turn { ('{"stop_hook_active":false,"permission_mode":"default"}' | & codewiki hook stop 2>$null | Out-String).Trim() }
+Set-Location $dir
+Git init -q -b main; Git add -A; Git commit -q -m first
+& codewiki update 2>&1 | Out-Null
+"sync exit: $LASTEXITCODE"
+Git add -A; Git commit -q -m wiki
+"up to date: [$(Turn)]"
+[System.IO.File]::WriteAllText((Join-Path $dir 'src\lib.rs'), "//! Demo crate.`npub fn run() {}`npub fn more() {}`n")
+Git add -A; Git commit -q -m code
+"order: " + ((Turn) -replace '\s*\r?\n\s*', ' ')
+"next turn: [$(Turn)]"
+"changed: [$((& $git -C $dir status --porcelain 2>&1 | Out-String).Trim())]"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir)
+    Remove-GuestProjects "hk-demo"
+    $out = $run.Output
+    $order = if ($out -match "(?m)^order: (.*)$") { $Matches[1] } else { "" }
+    $ok = $out -match "sync exit: 0" -and $out -match "(?m)^up to date: \[\]" -and $order -match '"decision"\s*:\s*"block"' -and $order -match "sync_wiki" -and $out -match "(?m)^next turn: \[\]" -and $out -match "(?m)^changed: \[\]"
+    Add-Result -Id "HK1" -Title "The stop hook orders one sync after a commit" -Expect "nothing printed while up to date; after the commit a JSON answer with decision 'block' that names sync_wiki; nothing on the next turn; git status empty" `
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Output $out `
+        -Observed "a crate in git with its wiki committed: the hook said nothing; after a commit of code it ordered a sync: $([bool]($order -match 'sync_wiki')), as a 'block' decision: $([bool]($order -match '"decision"\s*:\s*"block"')); the turn after it said nothing: $([bool]($out -match '(?m)^next turn: \[\]')); the hook left the repository as it was: $([bool]($out -match '(?m)^changed: \[\]'))"
 }
 
 # A note a person wrote by hand about code that is gone is never deleted by the
@@ -6952,6 +7304,43 @@ Test-Case "M1" "Windows event log" "no crash of a CodeWiki program was logged" {
     Add-Result -Id "M1" -Title "Windows event log" -Expect "no crash of a CodeWiki program was logged" `
         -Status $(if ($events.Count) { "fail" } else { "pass" }) -Shots @(Shot "final") `
         -Observed "$($events.Count) Application-log entries name CodeWiki" -Output (($events | ForEach-Object { "$($_.time) $($_.provider) $($_.id): $($_.message)" }) -join "`n`n")
+}
+
+# Every Error line the guest's logs gained during the pass, held against
+# $ExpectedReports. With a DSN in the package each of them is also a report
+# in Sentry; logs\error-reports.json names the environment, the release and
+# the time to read there.
+Test-Case "ER9" "Error lines of the whole pass" "no program logged an Error that no case expects" {
+    Sync-GuestErrorReporting -Case "ER9"
+    $version = Get-ZipVersion $Zip
+    $expected = [System.Collections.Generic.List[object]]::new()
+    $unexpected = [System.Collections.Generic.List[object]]::new()
+    $otherVersion = [System.Collections.Generic.List[object]]::new()
+    foreach ($line in $script:ErrorLines) {
+        if ($line.version -and $line.version -ne $version) { $otherVersion.Add($line); continue }
+        $entry = $ExpectedReports | Where-Object { $line.case -like $_.Case -and $line.program -like $_.Program -and $line.text -match $_.Message } | Select-Object -First 1
+        if ($entry) {
+            $expected.Add(($line | Select-Object *, @{ n = "reason"; e = { $entry.Reason } }))
+        } else {
+            $unexpected.Add($line)
+        }
+    }
+    [ordered]@{
+        environment  = $ReportsEnvironment
+        release      = "codewiki@$version"
+        carriesDsn   = $carriesDsn
+        started      = $reportsStarted.ToString("o")
+        ended        = [DateTime]::UtcNow.ToString("o")
+        missedReads  = $script:ErrorMisses
+        unexpected   = @($unexpected)
+        expected     = @($expected)
+        otherVersion = @($otherVersion)
+    } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $logs "error-reports.json")
+    $where = if ($carriesDsn) { "each is a report in Sentry: environment $ReportsEnvironment, release codewiki@$version, see logs\error-reports.json" } else { "the package carries no DSN, so none was sent" }
+    Add-Result -Id "ER9" -Title "Error lines of the whole pass" -Expect "no program logged an Error that no case expects" `
+        -Status $(if ($unexpected.Count) { "fail" } else { "pass" }) `
+        -Output (($unexpected | ForEach-Object { "$($_.case) $($_.program) $($_.time) $($_.text)" }) -join "`n") `
+        -Observed "$($script:ErrorLines.Count) Error lines in the guest's logs: $($unexpected.Count) that no case expects, $($expected.Count) expected, $($otherVersion.Count) of another version of CodeWiki (the old package of U2); $where$(if ($script:ErrorMisses) { "; the guest did not answer $($script:ErrorMisses) of the reads after a case" })"
 }
 
 # The last case: what the guide cases took, and what they could not.

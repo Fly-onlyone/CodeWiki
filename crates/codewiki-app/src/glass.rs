@@ -33,8 +33,17 @@ use gpui_kit::{
     linear_color_stop, linear_gradient, px,
 };
 
-use crate::backdrop;
 use crate::contrast::{self, BLACK, PANE_FLOOR, Rgb, WHITE};
+
+/// How strongly a shape of the drifting backdrop colors it at its middle.
+/// The chrome's opacity is fitted to it, so it is kept here; `backdrop`
+/// reads it from here, and asks this module how strong its sky may be behind
+/// the chrome ([`sky_behind_chrome`]), so the two modules need each other in
+/// one direction only.
+pub const BACKDROP_STRENGTH: f32 = 0.26;
+// A tint, not a wash: the chrome allows for this much behind it, and a strong
+// backdrop would force the chrome nearly opaque.
+const _: () = assert!(BACKDROP_STRENGTH <= 0.3);
 
 /// Chrome opacity when the backdrop is known to be on the theme's side: a
 /// dark theme on a dark system, or light on light.
@@ -80,14 +89,14 @@ const UNKNOWN: [Rgb; 2] = [BLACK, WHITE];
 
 /// What can be behind the chrome when the system is in the theme's mode:
 /// Mica, with the drifting backdrop over it. The drifting shapes are theme
-/// colors at `backdrop::STRENGTH`; taking them as pure white on a dark system
+/// colors at [`BACKDROP_STRENGTH`]; taking them as pure white on a dark system
 /// and pure black on a light one bounds any color they can be.
 pub(crate) fn matched_backdrop(system_dark: bool) -> [Rgb; 2] {
     if system_dark {
-        let lightest = contrast::over(WHITE, backdrop::STRENGTH, DARK_MICA_LIMIT);
+        let lightest = contrast::over(WHITE, BACKDROP_STRENGTH, DARK_MICA_LIMIT);
         [BLACK, lightest]
     } else {
-        let darkest = contrast::over(BLACK, backdrop::STRENGTH, LIGHT_MICA_LIMIT);
+        let darkest = contrast::over(BLACK, BACKDROP_STRENGTH, LIGHT_MICA_LIMIT);
         [darkest, WHITE]
     }
 }
@@ -448,7 +457,7 @@ mod tests {
     #[test]
     fn the_sky_behind_the_chrome_leaves_every_bundled_text_readable() {
         let mut drawn = 0;
-        for content in crate::themes::BUNDLED {
+        for content in crate::bundled_themes::BUNDLED {
             let set: serde_json::Value = serde_json::from_str(content).unwrap();
             for theme in set["themes"].as_array().unwrap() {
                 let color = |key: &str| theme["colors"][key].as_str().map(hex);
@@ -485,8 +494,12 @@ mod tests {
 
     #[test]
     fn a_sky_color_no_lighter_than_the_backdrop_is_drawn_in_full_on_a_dark_theme() {
-        let surface = contrast::over(hex(VIOLET[4]), CHROME_TINT, hex(VIOLET[0]));
-        let texts = [hex(VIOLET[1]), hex(VIOLET[2]), hex(VIOLET[3])];
+        let surface = contrast::over(hex(DEFAULT_DARK[4]), CHROME_TINT, hex(DEFAULT_DARK[0]));
+        let texts = [
+            hex(DEFAULT_DARK[1]),
+            hex(DEFAULT_DARK[2]),
+            hex(DEFAULT_DARK[3]),
+        ];
         let behind = matched_backdrop(true);
         let share = |sky: Rgb| sky_share(sky, SKY, surface, CHROME_MATCHED_FLOOR, &texts, behind);
         assert_eq!(share(BLACK), 1.0);
@@ -494,6 +507,7 @@ mod tests {
         // White is as light as a backdrop gets: it must give way.
         assert!(share(WHITE) < 1.0, "{}", share(WHITE));
     }
+
     #[test]
     fn the_tinted_page_is_still_glass_and_the_chrome_no_denser() {
         for (theme, dark) in [(DEFAULT_DARK, true), (DEFAULT_LIGHT, false)] {

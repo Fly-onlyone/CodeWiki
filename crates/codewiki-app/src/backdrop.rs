@@ -69,6 +69,7 @@ use gpui_kit::{
 use crate::constellation::{self, CLUSTERS, Constellation, Pulse, Traffic};
 use crate::contrast;
 use crate::doc_view::{self, DocPage, PageSlot};
+use crate::glass::{self, BACKDROP_STRENGTH as STRENGTH};
 use crate::{prefs, win32, zoom};
 
 /// Seconds for the shapes to come back to where they started.
@@ -79,13 +80,6 @@ const TICK: Duration = Duration::from_millis(42);
 /// The longest step one frame may take, so that a stalled frame does not show
 /// as a jump.
 const MAX_STEP: f32 = 0.25;
-
-/// How strongly a shape colors the backdrop at its middle. `glass` allows for
-/// this much when it works out how opaque the chrome must be.
-pub const STRENGTH: f32 = 0.26;
-// A tint, not a wash: `glass` widens what it expects behind the chrome by
-// this much, and a strong backdrop would force the chrome nearly opaque.
-const _: () = assert!(STRENGTH <= 0.3);
 
 /// Discs in one shape. With 18 the steps between them showed as faint rings;
 /// at 48 each step is smaller than one level of an 8-bit display.

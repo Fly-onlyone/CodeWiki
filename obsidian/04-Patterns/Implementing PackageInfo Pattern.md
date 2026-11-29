@@ -31,7 +31,7 @@ The repository's build files say which package version is asked for and locked. 
 
 `Machine` reads the local files and never uses the network. It answers for Rust, JavaScript and TypeScript, and C# packages, and returns `None` for other languages. `NoPackageInfo` knows nothing, so tests and runs on a clean machine still work. A test type such as `OnlyAxum` can answer for one package.
 
-The free function `describe` calls the trait and keeps the answers in `packages.json` in the vault. What the machine finds wins. What it does not find comes from the saved file. This way a machine without the cache writes the same notes as one with it. The file holds exactly the packages named in the call that have a description, and it is written only when that differs from what it held.
+The free function `describe` takes the repository's units, its lock data and its imports, with no `Repo`. It calls the trait with the published name, the locked version and the folders of the JavaScript units, and keeps the answers in `packages.json` in the vault. What the machine finds wins. What it does not find comes from the saved file. This way a machine without the cache writes the same notes as one with it. The file holds exactly the packages named in the call that have a description, and it is written only when that differs from what it held.
 
 ## Don't
 

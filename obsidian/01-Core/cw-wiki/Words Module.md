@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-The planner, the renderer and the file-level map share them, so they stand apart from all three.
+Three small text helpers that the generated notes use to write sentences: a name in title case, a number with its noun, and a list joined with "and". The planner, the renderer and the file-level map all need them, so they live in a module of their own and none of those has to import another for a one-line helper.
 
 ## Source
 
@@ -16,9 +16,7 @@ The planner, the renderer and the file-level map share them, so they stand apart
 
 ## How it works
 
-1. `FileMap::home_summary` and `holds` in [[Filemap Module]], and 7 more, call `join_and`.
-2. `FileMap::home_summary` and `FileMap::mixed_sentence` in [[Filemap Module]], and 10 more, call `count`.
-3. `build` in [[Filemap Module]] and `module_title` in [[Plan Module]], and 1 more, call `title_case`.
+`title_case` splits a name at `_` and `-`, drops empty pieces, raises the first letter of each piece and joins the pieces with spaces. `note_lifecycle` gives `Note Lifecycle`. `count` writes `1 module` for 1 and the noun with an `s` added for any other number, zero included. `join_and` writes nothing for an empty list, the one item alone, `a and b` for two, and `a, b, and c` for three or more, with a comma before the last `and`.
 
 ## Items
 
@@ -32,6 +30,12 @@ The planner, the renderer and the file-level map share them, so they stand apart
 - [[RenderCtx]] — from `composition`, `render_crate`, `render_crate_flow`, `render_home`
 - [[Plan Module]] — from `module_title`, `plan`
 - [[Tally]] — from `names_up_to`
+
+## Gotchas
+
+- `count` only adds `s`. It cannot make an irregular plural, so a noun must be one that takes a plain `s` (`other language` gives `other languages`).
+- `title_case` keeps the rest of each word as written and treats `-` like `_`, so `cw-core` gives `Cw Core`.
+- All three functions are `pub(crate)`. Code outside the crate cannot call them.
 
 ## See also
 

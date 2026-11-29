@@ -22,7 +22,7 @@ Reads Go's build files as plain text, with no Go tool involved. From `go.mod` it
 
 `go_sum_versions` groups versions by module path and drops the `/go.mod` lines, which hash only the module file. It then sorts each list with `version_key`, which compares numbers, so v1.9.0 comes before v1.10.0.
 
-`guess_package_name` turns an import path into the name Go code would use: it drops a `/v2` element, a `.v3` suffix and a `go-` prefix or `-go` suffix, then calls `sanitize` from [[Lang Module]].
+`guess_package_name` turns an import path into the name Go code would use: it drops a `/v2` element, a `.v3` suffix and a `go-` prefix or `-go` suffix, then calls `sanitize` from [[Ident Module]] (the identifier helper that used to live in [[Lang Module]]).
 
 `GoModules::of` picks the module whose folder is the nearest above a file. `package_of` builds the qualified name from the module path plus the folders below it. `folder_of` goes the other way: the longest matching module path wins.
 

@@ -8,7 +8,7 @@ tags: [core, cw-parse, module]
 
 ## What it does
 
-This module reads one TypeScript, TSX, JavaScript or JSX file and turns it into a [[ParsedFile]]: the module, its functions, classes, interfaces, enums, type aliases, constants and namespaces, plus the calls, type mentions, imports and inheritance in them. It is the front end for the whole JavaScript family in the scanner. It uses tree-sitter and the node names published in the grammar's `node-types.json`.
+This module reads one TypeScript, TSX, JavaScript or JSX file and turns it into a [[ParsedFile]]: the module, its functions, classes, interfaces, enums, type aliases, constants and namespaces, plus the calls, type mentions, imports and inheritance in them. It is the front end for the whole JavaScript family in the scanner. It uses tree-sitter and the node names published in the grammar's `node-types.json`. The file-to-module name (`ts_module`) and import lookup (`resolve_ts_import`, `ts_package`) are in [[Lang Module]].
 
 ## Source
 

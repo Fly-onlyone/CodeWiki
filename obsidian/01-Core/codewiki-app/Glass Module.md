@@ -68,9 +68,10 @@ And 2 more items.
 
 - Chrome is never denser than the pane, by design. A test checks it for both modes.
 - When the system mode and the theme mode differ, the margin copies the chrome. The source says a dark page on clear light glass looks like a hole.
-- A window capture cannot see Mica. Set `CODEWIKI_BACKDROP=#RRGGBB` and `debug_backdrop` returns a solid color to paint under everything, so a capture shows what each surface lets through.
+- A window capture cannot see Mica. Set `CODEWIKI_BACKDROP=#RRGGBB` and the [[Backdrop Module]] paints that solid color under everything, so a capture shows what each surface lets through. That check lives in the backdrop's own file, not here.
 - Margin and fade sizes are design units. Draw them through the zoom `px`, not raw pixels. `hairline` is the exception: it stays one screen pixel at every zoom.
 - A test requires every bundled theme to reach the clearest glass on a matching system. A new theme with weak text would get denser glass and look like another app.
+- `matched_backdrop` assumes the drifting shapes can be as bright as white on a dark system, or as dark as black on a light one, at `backdrop::STRENGTH`. A stronger backdrop makes the chrome denser.
 
 ## See also
 

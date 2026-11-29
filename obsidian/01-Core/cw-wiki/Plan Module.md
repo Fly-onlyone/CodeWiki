@@ -29,7 +29,9 @@ Decides which wiki notes a repository gets. The vault is a set of curated concep
 7. Patterns: traits with 2 or more implementors, at most 10.
 8. A build note, notes for source no parser maps, one `_index` map per folder, then the home note.
 
-`pinned` holds the notes an agent explained. Every limit goes through `cut`, which keeps pinned notes past the limit, so an explanation is lost only when its subject is gone.
+Note folders come from the `ZONE_*` constants of [[Zones Module]]. Titles use `title_case` from [[Words Module]].
+
+`pinned` holds the notes an agent explained. Every limit goes through `cut` (also in [[Zones Module]]), which keeps pinned notes past the limit.
 
 `startup_messages` walks calls breadth-first from an entry point, to depth 4. It keeps only calls that cross from one note's owner to another, and stops at 14 messages. A flow with fewer than 2 messages is dropped.
 

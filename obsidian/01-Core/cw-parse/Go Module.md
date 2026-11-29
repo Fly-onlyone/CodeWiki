@@ -63,6 +63,7 @@ And 3 more private items with no comment.
 - Builtin names (`len`, `make` and others in `BUILTIN_FUNCTIONS`) never count as calls to repository code.
 - Generated files are kept in the index but marked, so rankings and notes skip them.
 - Interface satisfaction by method set is invisible, so a call through an interface has no implements edge to follow.
+- Package names are made safe with `sanitize` from the [[Ident Module]], shared by every parser, not a Go-only helper.
 
 ## See also
 

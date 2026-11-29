@@ -49,6 +49,7 @@ No sign-in. Parsing is local and needs no network.
 - Qualified names use `::` in every language, so one resolver serves all of them. A Python name `pkg.util.shout` becomes `pkg::util::shout`.
 - Signatures are cut at 300 characters.
 - Plain JavaScript is read with the TSX grammar, so it accepts JSX but also TypeScript-only syntax without complaint.
+- The Rust extractor skips the bodies of `mod tests`. It records the attribute `cfg(test)` (`CFG_TEST_ATTR`) on an item whose `cfg` names `test` and has no `not(`, such as `#[cfg(all(test, windows))]`. Without that mark, an item used only by tests would look unused, since the uses inside the skipped bodies are never seen. A feature named like `testing` does not count.
 
 ## See also
 

@@ -16,16 +16,16 @@ Notes about outside packages need facts: the version asked for, the version lock
 
 ## How it works
 
-`Packages::read` reads the root `Cargo.toml` and `Cargo.lock`. The lock gives exact versions by crate name, and the published name (for example `tree-sitter` for `tree_sitter`).
+`Packages::read` takes a reader function for repository files. It reads the root `Cargo.toml` and `Cargo.lock` through it. The lock gives exact versions by crate name, and the published name (for example `tree-sitter` for `tree_sitter`).
 
-`declared` answers what each build file asks of a package, one entry per file. The reader depends on the unit's language:
+`declared` takes the repository's `Units`, the `Packages` and a package name. It does not need a `Repo`. It answers what each build file asks of the package, one entry per file. The reader depends on the unit's language:
 
 - Rust: `cargo` reads the dependency spec: requirement, features, and whether default features are off. A `workspace = true` spec is resolved through the root manifest. `Packages::locked` picks the locked version that the requirement accepts, by Cargo's default rule in `accepts`; if that cannot be told and the lock has only one version, that one is used.
 - C#: `nuget` reads project files, central versions and the lock file. Go: `go` reads `go.mod` and `go.sum`. C and C++: `cfamily` reads CMake, vcpkg and Conan files.
 - JavaScript: the requirement comes from `package.json`, the locked version from the unit's lock file via `js_locked`.
 - Java, Kotlin and Python: `other` matches Maven groups, Gradle strings and version catalogs, and Python specifiers.
 
-`describe` adds a one-line description for each package. It asks a `PackageInfo` (see [[Machine]]) with the published name and the locked version. If that finds nothing, it takes the text saved by an earlier run in `packages.json`. It rewrites the file only when the result differs. An empty result deletes the file.
+`describe` takes the units, the `Packages`, the imports found in the code (`ExternalUse`), the vault folder, the package names and a `PackageInfo`. The import tells it the language of each package. It asks the `PackageInfo` (see [[Machine]]) with the published name, the locked version and the folders of the JavaScript units. If that finds nothing, it takes the text saved by an earlier run in `packages.json`. It rewrites the file only when the result differs. An empty result deletes the file.
 
 ## Items
 

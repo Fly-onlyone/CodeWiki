@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-Rules write each note from facts. Two parts of a note need more than a doc comment. One is a short numbered walk-through of what happens when the code is used. The other is the list of items with one bullet each. This module builds both from the call graph and the symbol table, with no guessing. It cannot know conditions, loops or reasons. A coding agent adds those later.
+Rules write each note from facts. Two parts of a note need more than a doc comment. One is a short numbered walk-through of what happens when the code is used. The other is the list of items with one bullet each. This module builds both from the call graph and the symbol table, with no guessing. It cannot know conditions, loops or reasons. A coding agent adds those later. The module is a private child of `render`: it imports `RenderCtx` and `lower_first` from its parent, and only `RenderCtx` calls it.
 
 ## Source
 

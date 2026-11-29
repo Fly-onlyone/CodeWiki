@@ -46,6 +46,7 @@ Members:
 - The longest match wins in both directions. A nested module with its own `go.mod` therefore takes its files away from the module above it.
 - Matching is on whole path segments. A module `example.com/app` does not match `example.com/app2/x`.
 - A repository without any `go.mod` gives an empty list, and every file then falls back to being named by its folder.
+- Segments are made safe with `sanitize` from the [[Ident Module]]. The same function turns a Go import path into a name, so the two forms stay equal only while both use it.
 
 ## See also
 

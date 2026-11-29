@@ -26,6 +26,7 @@ Submodules: [[Autocomplete Module]], [[Base Module]], [[Button Module]], [[Check
 
 - GPUI cannot scale an element, blur what is behind it, or space letters apart. Components that look different from MUI there are working around these limits, not making mistakes.
 - The tokens module is marked to allow dead code. It is a table copied whole from MUI, so unused entries are normal. Do not delete them to silence a warning.
+- The motion scale has a module of its own, apart from the motion module, so that the code that sets the scale does not have to depend on the code that animates.
 
 ## See also
 

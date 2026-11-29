@@ -16,7 +16,7 @@ A running total for a set of source files: how many files, how many lines, which
 
 ## How it works
 
-`add` is private and counts one file: it adds one to the files, adds its lines, records the file's folder in a set, and adds one to its language. `folders` returns the size of that set. `languages` sorts the counts largest first, ties by name. `language_names` writes the readable list through `names_up_to`: at most three names, then "and N other languages", for example `Lua, Ruby, SQL, and 2 other languages`.
+`add` is private and counts one file: it adds one to the files, adds its lines, records the file's folder in a set, and adds one to its language. `folders` returns the size of that set. `languages` sorts the counts largest first, ties by name. `language_names` writes the readable list through `names_up_to`: at most three names, then "and N other languages", for example `Lua, Ruby, SQL, and 2 other languages`. The pluralising (`count`) and the list joining (`join_and`) come from [[Words Module]].
 
 ## Items
 

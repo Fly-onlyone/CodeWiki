@@ -75,6 +75,7 @@ And 1 more private item with no comment.
 - The baseline must be captured before zoom starts, or it would hold scaled sizes.
 - A saved theme that no longer exists falls back to the default of its mode, judged only by whether its name ends with Light, and the setting is rewritten.
 - Names matter: the bundled list decides which themes skip standardizing. A user theme with the same name as a bundled one is treated as bundled.
+- The bundled theme files and their menu order are not in this module. They are in [[Bundled Themes Module]], which both this module and [[Standard Module]] read. Add a theme there, not here.
 - Theme files are embedded in the program at build time; editing them needs a rebuild.
 
 ## See also

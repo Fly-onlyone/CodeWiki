@@ -39,7 +39,7 @@ Common attributes in the code:
 - `skip_serializing_if` leaves out an empty field, such as an empty list, or an unset optional field of a repository entry in the list file.
 - `flatten` merges a nested struct into its parent object.
 
-In the MCP bridge, parameter structs derive `Deserialize` next to `schemars::JsonSchema`. The doc comment on each field becomes the tool's field description, and the many optional parameters carry `default`. The `agents_off` module saves its folder list as a small JSON document with a `version` field.
+In the MCP bridge, parameter structs derive `Deserialize` next to `schemars::JsonSchema`. The doc comment on each field becomes the tool's field description, and the many optional parameters carry `default`. The `agents_off` module saves its folder list as a small JSON document with a `version` field. The `cw-illustrate` crate derives both traits on the types of a note's pictures. The file that keeps them is named by `cw_illustrate::file_for`: the note's path with `.openui` in place of `.md`.
 
 ## Auth mode
 

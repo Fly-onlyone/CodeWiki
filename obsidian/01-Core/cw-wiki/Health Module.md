@@ -16,11 +16,13 @@ This module finds three kinds of trouble: code nothing uses, notes that no longe
 
 ## How it works
 
-`dead_code` marks a symbol as referenced when it has an incoming call, reference or implement edge. A type is alive when any of its methods is used. It skips modules, impls, macros, tests, entry points (`main`, Go `main` and `init`, a C# `Main`, Kotlin overrides and operators), public methods of traits or of types that implement a trait, and anything that is API: public in a library crate, an exported Go name outside `internal`, or what a C or C++ header declares. What remains is `Likely` only when the symbol is Rust, private and has no attribute that could register it. Otherwise it is `Possible`, with the reason in words. Likely findings come first.
+`dead_code` marks a symbol as referenced when it has an incoming call, reference or implement edge. A type is alive when any of its methods is used. It skips modules, impls, macros, entry points (`main`, Go `main` and `init`, a C# `Main`, Kotlin overrides and operators), all items of a trait (a private trait's too), public methods of types that implement a trait, and API: public in a library crate, an exported Go name outside `internal`, or what a C or C++ header declares. `is_test_symbol` counts an item marked `CFG_TEST_ATTR` (`#[cfg(test)]`) as a test. What remains is `Likely` only when the symbol is Rust, private and has no attribute that could register it. Otherwise it is `Possible`, with the reason in words.
 
-`doc_drift` goes through every note. A note whose subject is gone gets one `SubjectGone` finding that names why it stays (waiting in a retire proposal, kept as history, deletion uncommitted, or not held by git), and is checked no further. For other notes it reports a cited source file that is gone, a source that changed since a hand-edited note was reviewed, a wikilink that matches no note, and a backticked path that is not in the repository. It also reports documentation coverage: the share of source files that some note cites, and the 20 largest uncited files.
+`doc_drift` goes through every note. A note whose subject is gone gets one `SubjectGone` finding and is checked no further. Other notes can report a cited source that is gone, a source that changed since a hand-edited note was reviewed, a wikilink that matches no note, and a backticked path that is not in the repository.
 
-`file_health` starts each source file at 10 and subtracts penalties. Detectors: long file (600 or 1200 lines), long function (80 or 160), large type (25 methods), high fan-out (15 files), mutual dependency, many parameters (7), undocumented API, wide API (30 public items), and dead code. The lowest score is 1. Files are sorted worst first. `parameter_count` ignores the receiver and nested commas, and reads a Go receiver group apart.
+The dead-path check depends on who wrote the note. A generated note no agent explained is skipped. A generated note an agent explained is checked only in the sections the agent wrote (`Explained::sections`). Any other note is checked whole. `repo_path` reads a span from the repository root: a leading `./` goes, and a span with `..` names no path.
+
+`file_health` starts each source file at 10 and subtracts penalties for long files and functions, large types, high fan-out, mutual dependency, many parameters, undocumented or wide API, and dead code. The lowest score is 1. The mutual-dependency check uses only edges above `Confidence::Low`, so one guessed edge does not tangle two files. Fan-out counts every edge.
 
 ## Items
 
@@ -70,9 +72,10 @@ And 10 more items.
 
 - Only Rust symbols can be `Likely` dead. Other languages are `Possible`, because reflection and decorators are invisible to the index.
 - A module and the file that declares it with `mod` do not count as a mutual dependency.
-- Generated notes that nobody edited are not checked for dead paths. They copy source comments, where paths are often examples, and the next sync rewrites them.
+- A generated note that no agent explained is not checked for dead paths: it copies source comments, where paths are often examples, and the next sync rewrites it. Once an agent explains it, only the agent's sections are checked.
 - A source change counts as drift only for hand-edited notes. Generated notes are rewritten on sync.
-- A backticked path is only checked when its first folder exists in the repository or vault, which avoids flagging paths of other projects. Paths that exist but are ignored by the scan, such as build output, are not flagged either.
+- A backticked path is only checked when its first folder exists in the repository or vault. Paths that exist but are ignored by the scan, such as build output, are not flagged either.
+- An import specifier such as "./util/text" is read from the repository root, so it is no path unless its folder exists there.
 - A note of something gone never adds sources to the coverage count, since its sources are skipped.
 
 ## See also

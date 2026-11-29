@@ -26,6 +26,8 @@ tags: [core, cw-illustrate]
 
 `limits` prints the same numbers in words; the brief given to writing agents uses it. `quote` turns text into a safe string literal. `parse_pictures` and `serialize_pictures` read and write the per-note file, described in [[Picture]].
 
+`file_for` names that file: the note's vault path with `.md` replaced by the `openui` extension, so it sits beside the note. It lives here, in the crate that defines the file format, and the wiki crate calls it wherever it reads, writes, moves or removes a note's pictures. Earlier the wiki crate had its own copy of this rule.
+
 ## Items
 
 Defined at the crate root:

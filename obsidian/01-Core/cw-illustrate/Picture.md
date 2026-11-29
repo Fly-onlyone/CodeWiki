@@ -16,7 +16,7 @@ tags: [core, cw-illustrate]
 
 ## How it works
 
-Pictures of a note live in one file with the extension `openui`. `serialize_pictures` writes each picture under a line `# section: <name>`, with a blank line between. `parse_pictures` reads the file back: a marker line starts a new picture and the lines after it are its source. OpenUI Lang treats a line starting with `#` as a comment, so every picture in the file is a valid program by itself. Text before the first marker, a marker with no name, and a marker with no source are dropped. The [[Explanations Module]] builds `Picture` values when an agent submits a note, and the query and API code send them to the app.
+Pictures of a note live in one file beside the note, with the extension `openui`. [[cw-illustrate]] names that file with `file_for`. `serialize_pictures` writes each picture under a line `# section: <name>`, with a blank line between. `parse_pictures` reads the file back: a marker line starts a new picture and the lines after it are its source. OpenUI Lang treats a line starting with `#` as a comment, so every picture in the file is a valid program by itself. Text before the first marker, a marker with no name, and a marker with no source are dropped. The [[Explanations Module]] builds `Picture` values when an agent submits a note, and the query and API code send them to the app.
 
 ## Items
 

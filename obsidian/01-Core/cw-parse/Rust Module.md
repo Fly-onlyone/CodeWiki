@@ -20,6 +20,8 @@ This module reads one Rust source file and returns a [[ParsedFile]]. It also def
 
 For each function, struct, enum, union, trait, impl, `mod`, `use`, const, static, type alias and macro definition, `push_symbol` records a symbol. The symbol has a qualified name, visibility, line span, a one-line signature, `///` doc lines and attribute names read from the nodes just above it.
 
+When an attribute is a `cfg` that names `test` and has no `not(`, `is_cfg_test` says so and the symbol gets `CFG_TEST_ATTR` (`cfg(test)`) next to `cfg`. This covers `#[cfg(test)]` and `#[cfg(all(test, windows))]`. `#[cfg(not(test))]`, `#[cfg(windows)]` and `#[cfg(feature = "testing")]` do not get it. The dead-code check in [[Health Module]] reads this marker.
+
 Inside a function body `walk_body` records calls, type mentions and names used as values. Items declared inside a body are extracted too, under the function's scope. `scan_tokens` handles macro arguments, which tree-sitter leaves as raw tokens: it rebuilds paths such as `a::b(...)` and `.name(...)`. `format_captures` adds names captured by format strings like `{name}`. `flatten_use` turns a `use` tree with braces into one `UseImport` for each name.
 
 ## Items
@@ -65,6 +67,8 @@ And 2 more private items with no comment.
 - Items in a trait take the trait's visibility, since they carry no modifier. `pub(crate)` and any other restricted form become `Crate`.
 - A signature is cut at 300 characters.
 - Calls inside macro arguments are found by token pattern, not by parsing. Unusual macro syntax can be missed.
+- The parser skips the bodies of `mod tests`. An item marked `CFG_TEST_ATTR` is seen as a symbol, but its uses inside those bodies are never seen.
+- The `test` check is a text rule on the attribute: a word `test` with no identifier character beside it. The test scan in `cw-wiki` uses the same rule, so keep the two in step.
 
 ## See also
 

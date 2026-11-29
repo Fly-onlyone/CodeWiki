@@ -84,7 +84,7 @@ And 8 more items.
 - Two notes with the same name cannot both be managed. The second is skipped and listed in the report.
 - Folders starting with a dot, `_Templates` and `_Attachments` are not adopted.
 - When the action is keep, the note's recorded sources are still refreshed to the current hashes. Without that, a brief would ask for a sync that changes nothing.
-- Rules draw no pictures. A picture file of a note that no agent explained is deleted on every run.
+- Rules draw no pictures. A picture file of a note that no agent explained is deleted on every run. The file's path comes from `cw_illustrate::file_for`, the same function [[Explanations Module]] uses; a note that moves takes its pictures file along.
 - `file_hash` returns nothing for a missing file or one outside the repository.
 - A hash taken from raw bytes holds only while those bytes stay the same. A sync renews it, so only a real change marks a note behind.
 

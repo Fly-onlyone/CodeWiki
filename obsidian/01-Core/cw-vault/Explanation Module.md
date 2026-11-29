@@ -10,7 +10,7 @@ tags: [core, cw-vault, module]
 
 A CodeWiki note has two authors. Rules write the facts from the code: where the thing is, its items, what it depends on. A coding agent writes the explanation: what the thing is for, how it works, what can go wrong. This module says which sections are the agent's, through [[NoteKind]], and puts the two parts together into one note.
 
-It works in two directions. When an agent sends its text, the text goes into the note on disk. When the code changes and rules write the note again, the agent's text must survive into the new note. Both use the same function, `weave`, so the facts stay fresh and the explanation stays. Its callers are [[Explanations Module]] and [[Generate Module]].
+It works in two directions. When an agent sends its text, the text goes into the note on disk. When the code changes and rules write the note again, the agent's text must survive into the new note. Both use the same function, `weave`, so the facts stay fresh and the explanation stays. Its callers are [[Explanations Module]] and [[Generate Module]]. The pictures of a note are not woven here: [[Explanations Module]] stores them in their own file, found with `cw_illustrate::file_for`.
 
 ## Source
 

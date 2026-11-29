@@ -8,7 +8,7 @@ tags: [core, cw-parse, module]
 
 ## What it does
 
-This module reads one Java file and turns it into facts: the package, classes, interfaces, enums, records, methods and constants, plus which names each one calls, uses or extends. It is the Java front end of the scanner. It works on the syntax tree from tree-sitter, using the node kinds in the grammar's published `node-types.json`. No query files are used.
+This module reads one Java file and turns it into facts: the package, classes, interfaces, enums, records, methods and constants, plus which names each one calls, uses or extends. It is the Java front end of the scanner. It works on the syntax tree from tree-sitter, using the node kinds in the grammar's published `node-types.json`. No query files are used. The helpers it shares with the other languages (the fact sink, text cleanup, `java_default_package`) live in [[Lang Module]].
 
 ## Source
 

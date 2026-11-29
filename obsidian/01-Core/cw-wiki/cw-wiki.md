@@ -20,8 +20,9 @@ The crate that turns a scanned repository into a wiki, and answers questions abo
 The crate root only lists modules and re-exports a few names: `analyze`, `dependency_graph`, `generate`, `generate_with`, `Report`, `KeptGone`, `Moved`, `TEMPLATE_VERSION`, `Plan`, `Planned`, `Repo` and `Subject`. The work falls into groups.
 
 - Generation: [[Plan Module]] picks the notes, [[Units Module]] names the top-level parts, [[Render Module]] writes Markdown, and [[Generate Module]] runs the whole pipeline: scan, plan, freeze names, render, lint, write. `Gone Module` decides what happens to notes whose subject is gone.
+- Small shared helpers: [[Words Module]] holds the word helpers (title case, counts, lists joined with "and"). [[Zones Module]] holds the vault folders and the `cut` rule for note limits. Plan, render and the file map all use them, so none of them needs to import another of those big modules for a small helper.
 - Source facts: [[Filemap Module]] maps files of languages with no parser, [[Manifests Module]] reads build files, [[Pm Module]] writes package commands for the right JavaScript package manager, and [[Git Module]] runs the `git` command line.
-- Agent explanations: [[Explanations Module]] is the only way a coding agent writes into a note. [[Doctext Module]] cleans doc comments so they fit the note rules. [[Explain Module]] adds the walk-through and item lists.
+- Agent explanations: [[Explanations Module]] is the only way a coding agent writes into a note. [[Doctext Module]] cleans doc comments so they fit the note rules. [[Explain Module]], now a child of the render module, adds the walk-through and item lists.
 - Questions: [[Query Module]], [[Semantic Module]] and [[Service Module]] answer from the index. Service holds the operations the CLI, server and MCP tools share.
 - Analyses: [[Analyze Module]], [[Gitintel Module]], [[Health Module]], [[Security Module]], [[Testmap Module]], [[Coverage Module]], [[Contracts Module]], [[Refactor Module]] and [[Decisions Module]].
 - Output for tools: [[Briefing Module]], [[Agentdocs Module]] and [[Ci Module]].
@@ -76,7 +77,7 @@ Modules:
 
 ## Gotchas
 
-- `explain`, `gone`, `level` and `rustscan` are private modules. Use them through the public modules that wrap them.
+- `gone`, `level`, `rustscan` and `words` are private modules. Use them through the public modules that wrap them. `zones` is public. `explain` is not a module of the crate root: it is a private child of `render`.
 - `TEMPLATE_VERSION` is exported from `generate`. A change to how notes are laid out is tied to it, so check it when you change a template.
 - `KeptGone` and `Moved` are re-exported so callers can read what a sync did with notes whose code is gone or moved. They are part of `Report`.
 - The manifest gives the two sibling crates `cw-embed` and `cw-illustrate` an explicit version next to their path, while the other workspace crates have a path only. When the workspace version changes, change those two numbers too, or a release build that resolves them by version breaks.

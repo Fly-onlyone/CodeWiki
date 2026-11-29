@@ -33,11 +33,11 @@ The version is pinned exactly in the app's manifest (`=0.9.1`), because the API 
 
 In `main`, the app is built with `gpui_kit::application().with_assets(icons::AppAssets)`. Inside `run` the setup order is: `gpui_kit::init`, then the app's `motion`, `backdrop` and `tab_prefs` init, then `fonts::register`, then `themes::init`, then `zoom::init`. The fonts are registered before any theme is applied. Zoom comes after the themes because it reads the theme's sizes as its 100% sizes. The zoom actions and the key bindings are bound to the app with `cx.on_action` and `cx.bind_keys`.
 
-The window is opened with `gpui_kit::open_window` and the Windows Mica backdrop. The [[Icons Module]] supplies `AppAssets`. It serves the app's own Material SVG icons and its logo PNG first, then falls back to the kit's default assets. The [[Glass Module]] and the [[Backdrop Module]] read the active theme and draw see-through surfaces over Mica.
+The window is opened with `gpui_kit::open_window` and the Windows Mica backdrop. The [[Icons Module]] supplies `AppAssets`. It serves the app's own Material SVG icons and its logo PNG first, then falls back to the kit's default assets. The [[Glass Module]] and the [[Backdrop Module]] read the active theme and draw see-through surfaces over Mica. The themes the app ships live in their own module, `bundled_themes`, which `themes`, `standard` and the tests in `glass` and `icons` all read.
 
 Home's search field is a kit `InputState` that the app owns. The [[Doc View Module]] draws it and catches the kit's `Escape`, `MoveUp` and `MoveDown` actions before the input uses them.
 
-The note's body is a kit `TextViewState`, owned by the app (`Reader`, and the preview of the editor). The app reads its headings and where each block starts, and scrolls its list, to build the outline (see [[Outline Module]]). It also hands the kit a hover look for links: `reading::sync_link_hover` sets `LinkHoverStyle` from the active theme. The release of the kit's base crate has neither, so the workspace patches `gpui-base` with a copy in the `vendor` folder (`[patch.crates-io]` in the root manifest).
+The note's body is a kit `TextViewState`, owned by the app. The app reads its headings and where each block starts, and scrolls its list, to build the outline (see [[Outline Module]]). `reading::sync_link_hover` sets `LinkHoverStyle` from the active theme. The release of the kit's base crate has neither, so the workspace patches `gpui-base` with a copy in the `vendor` folder (`[patch.crates-io]` in the root manifest).
 
 ## Auth mode
 

@@ -138,6 +138,7 @@ And 43 more items.
 - A launch with the tray option never shows its window until something asks for it; `placed` stops the app from showing a window GPUI has not yet positioned.
 - The backend is asked to stop with a short timeout, because GPUI waits only 200 ms for the quit hook.
 - The app must not gain a dependency on an engine crate. In the manifest, cw-core is for paths and logs only, and the backend is reached through cw-client.
+- Keep small shared pieces in modules of their own, as the bundled theme list, the motion scale and the backdrop check already are. The app's modules had call cycles, and these were split out to break them.
 
 ## See also
 

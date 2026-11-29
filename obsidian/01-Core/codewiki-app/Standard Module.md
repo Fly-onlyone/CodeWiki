@@ -8,11 +8,13 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-Themes come from many authors and sit at very different levels: some are near black with a dark accent, some sit on a light gray with a pastel one. Under the app's glass that spread shows as themes that are far too dark or too bright, with text that cannot be read. A bundled theme was written for this app and is drawn as its file has it. Any other theme, which is one of the user's own, is redrawn on the CodeWiki set's levels: each color role takes the lightness and saturation the CodeWiki themes of the same mode give it, in the theme's own hue. Code syntax colors stay as the author made them.
+Themes come from many authors and sit at very different levels: some are near black with a dark accent, some sit on a light gray with a pastel one. Under the app's glass that spread shows as themes that are far too dark or too bright, with text that cannot be read.
 
-A bundled theme has three brand hues: primary, secondary and tertiary (`themes::Brand`). A foreign theme seldom names more than one, so the other two are found among the colors it does name, or set beside the primary hue on the color wheel.
+A bundled theme was written for this app and is drawn as its file has it. Any other theme, which is one of the user's own, is redrawn on the CodeWiki set's levels: each color role takes the lightness and saturation the CodeWiki themes of the same mode give it, in the theme's own hue. Code syntax colors stay as the author made them.
 
-The levels are read from `codewiki.json` itself, so they follow any change to the CodeWiki set. Text colors are then nudged until they keep the contrast `glass` and the theme tests ask of the CodeWiki themes.
+A bundled theme has three brand hues: primary, secondary and tertiary. A foreign theme seldom names more than one, so the other two are found among the colors it does name, or set beside the primary hue on the color wheel.
+
+The levels are read from the bundled `codewiki.json` text itself, and the bundled names come from the list in [[Bundled Themes Module]]. Both live there, apart from this module and [[Themes Module]], so that neither has to depend on the other. Text colors are then nudged until they keep the contrast that [[Glass Module]] and the theme tests ask of the CodeWiki themes.
 
 ## Source
 

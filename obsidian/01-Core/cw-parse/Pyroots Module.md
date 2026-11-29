@@ -16,9 +16,9 @@ Finds where Python's import names start. In Python, `import shop.cart` means a f
 
 ## How it works
 
-[[PythonRoots]] calls `pyproject_roots`, `setup_cfg_roots` and `setup_py_roots` for each build file. Each parser turns a declared path into a `SourceRoot` through `root`, which joins it to the project folder with `join_norm` and gives `None` if the path climbs out of the repository. A root may carry a prefix: `shop = "lib/shop_impl"` puts the files of `lib/shop_impl` under the package name `shop`. `setup_cfg_roots` reads INI by hand, including continued lines. `setup_py_roots` looks for the literal text `package_dir` followed by `{"": "src"}` and for `where="src"`.
+[[PythonRoots]] calls `pyproject_roots`, `setup_cfg_roots` and `setup_py_roots` for each build file. Each parser turns a declared path into a `SourceRoot` through `root`, which joins it to the project folder with `join_norm` (from [[Jsbuild Module]]) and gives `None` if the path climbs out of the repository. A root may carry a prefix: `shop = "lib/shop_impl"` puts the files of `lib/shop_impl` under the package name `shop`. `setup_cfg_roots` reads INI by hand, including continued lines. `setup_py_roots` looks for the literal text `package_dir` followed by `{"": "src"}` and for `where="src"`.
 
-`project_name` is a separate helper. It returns `[project] name`, else `[tool.poetry] name`, from a `pyproject.toml`.
+`project_name` is a separate helper. It returns `[project] name`, else `[tool.poetry] name`, from a `pyproject.toml`. This module makes no module names itself: the `sanitize` step on folder names happens in [[PythonRoots]].
 
 ## Items
 

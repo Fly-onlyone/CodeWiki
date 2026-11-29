@@ -18,7 +18,7 @@ In short: a package is a module, whatever folder the file is in. Classes, interf
 
 ## How it works
 
-`parse_kotlin` first calls `blank_fun_interfaces`, then loads the grammar and parses the text. The `package` header gives the module name. A file with no header is named by its folder, as Java does. The function writes a module symbol, then walks the top-level nodes. Imports go to `import`. Everything else goes to `declaration`, which hands out to the type, function, property and alias handlers.
+`parse_kotlin` first calls `blank_fun_interfaces`, then loads the grammar and parses the text. The `package` header gives the module name; each part is made a valid identifier with `sanitize` from [[Ident Module]]. A file with no header is named by its folder, as Java does. The function writes a module symbol, then walks the top-level nodes. Imports go to `import`. Everything else goes to `declaration`, which hands out to the type, function, property and alias handlers.
 
 A `Level` value records where a declaration stands (file, type body, object), because that decides whether a function is a function or a method and whether a property is a symbol. Calls are collected while walking: plain calls, `Type.foo()`, calls through an import alias, and `Foo(1)`, which counts as a reference to `Foo` plus a call of its constructor. A class that extends a Kotest spec style (the `KOTEST_SPECS` list) gets `KOTEST_ATTR`, so it counts as a test with no annotation. Imports are stored as written, and the scanner decides later which name repository packages.
 

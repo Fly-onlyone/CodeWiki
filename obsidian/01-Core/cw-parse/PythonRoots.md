@@ -48,7 +48,7 @@ Members:
 ## Gotchas
 
 - `module` never returns an empty name. A file with no segments is named `__init__`.
-- Segments go through `sanitize`, so odd characters in folder names become safe ones.
+- Segments go through `sanitize` from [[Ident Module]], so odd characters in folder names become safe ones.
 - A repository with no build file still works, through the fallback rule.
 
 ## See also

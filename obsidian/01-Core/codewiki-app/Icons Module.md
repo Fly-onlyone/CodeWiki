@@ -52,7 +52,7 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon, a
 ## Gotchas
 
 - `for_command` matches every `Command` with no fallback arm. A new palette command will not compile until it gets an icon.
-- `for_theme` matches theme names as strings. A renamed bundled theme silently falls back to the palette icon, until the theme-icon test catches it.
+- `for_theme` matches theme names as strings. A renamed bundled theme silently falls back to the palette icon, until the theme-icon test catches it. That test reads the theme names from `BUNDLED_NAMES` in the bundled themes list and expects each light theme to share its dark twin's icon.
 - An icon missing from `hue` has no color. Add an arm if a new icon should follow the theme.
 - `LOGO_BYTES` is also what the Windows notification header shows. [[Identity Module]] writes it to disk, so a change to the logo file changes both.
 - Tests require each SVG to start with `<svg`, use a 24 unit view box and have a path. A file from another icon set may fail them.

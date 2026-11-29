@@ -18,7 +18,11 @@ Turns each planned note into Markdown, with no model involved. Every sentence co
 
 `RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, or the file-level notes for source no parser maps (a unit or a folder). Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout, so agent-written sections and rule-written ones share one format. Map notes (`_index`) and the home note are built by hand and skip `Doc`. The home note also links the top folders of notes their owner wrote, so none is cut off from the map.
 
-The helpers are small. `join_and` writes lists with an Oxford comma. `count` pluralises. `zone_label` turns `01-Core` into `Core`. `language_name`, `unit_noun` and `external_noun` choose words such as crate or package. `build_role` names a build file. `lower_first` lowercases the first letter of a summary so it fits after a dash in a bullet. `cpp_override`, `csharp_override` and `kotlin_override` write the stub a type needs to take on a member of an interface, for pattern notes.
+The walk-through of calls and the item lists come from the child module `explain`, which now lives in its own file under the `render` folder (see [[Explain Module]]).
+
+The folder names come from the `ZONE_*` constants of [[Zones Module]]. `join_and` (lists with an Oxford comma) and `count` (pluralising) come from [[Words Module]]. They are imported, not defined here.
+
+The helpers that stay here are small. `zone_label` turns `01-Core` into `Core`. `language_name`, `unit_noun` and `external_noun` choose words such as crate or package. `build_role` names a build file. `lower_first` lowercases the first letter of a summary so it fits after a dash in a bullet. `cpp_override`, `csharp_override` and `kotlin_override` write the stub a type needs to take on a member of an interface, for pattern notes.
 
 ## Items
 

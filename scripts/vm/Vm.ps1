@@ -905,6 +905,10 @@ function Start-GuestAgent {
                 -Argument "--headless `"$shell`" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$file`" -Dir `"$dir`""
             $principal = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$env:USERNAME" -LogonType Interactive -RunLevel Limited
             $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 4 -ExecutionTimeLimit ([TimeSpan]::Zero)
+            # A helper that stopped taking requests may still run, and Windows
+            # starts no second instance of a task that runs: every later start
+            # then waited its 40 seconds for nothing, for the rest of the pass.
+            Stop-ScheduledTask -TaskName "vmtest-agent" -ErrorAction SilentlyContinue
             Register-ScheduledTask -TaskName "vmtest-agent" -Action $action -Principal $principal -Settings $settings -Force | Out-Null
             Start-ScheduledTask -TaskName "vmtest-agent"
             $deadline = (Get-Date).AddSeconds(40)

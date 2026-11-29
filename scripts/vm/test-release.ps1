@@ -432,6 +432,7 @@ $ExpectedReports = @(
     @{ Case = "ER1"; Program = "sentry-test"; Message = "test report from .*, sent on request"; Reason = "ER1 sends the test report" }
     @{ Case = "ER1"; Program = "sentry-test"; Message = "^panic: .*test panic, sent on request"; Reason = "ER1 sends the test panic" }
     @{ Case = "S3"; Program = "mcp"; Message = "failed to start: connection closed: initialize request"; Reason = "S3 starts the bridge with no client behind it, to see whether Windows lets it run" }
+    @{ Case = "RC2"; Program = "app"; Message = "could not start the backend \(codewiki\.exe\): program not found"; Reason = "RC2 starts the app with codewiki.exe held away" }
 )
 
 # Called at the end of every case, in one call to the guest: put the switch
@@ -766,6 +767,14 @@ if ($Gpu) {
     }
     # Without a screen nothing is drawn, and every measurement would be of nothing.
     if (-not (Measure-Step "check the guest's display" { Test-GuestDisplay })) { throw "the guest's desktop has no screen with the graphics card attached; see Test-GuestDisplay in Vm.ps1" }
+}
+# Right after the sign-in Windows is busy by itself for a while. The first
+# guest script starts the helper, which must take its request within seconds:
+# on a busy guest it did not, and the film and the first measurements should
+# not start in the middle of it either.
+Measure-Step "wait for the guest to be quiet" {
+    $quiet = Wait-GuestIdle -BelowPercent 20 -TimeoutSec (30 * $Pace)
+    Write-Timing -Kind wait -What "the guest's processors are quiet before the first script" -Sec 0 -Deadline (30 * $Pace) -Met ($quiet -lt 20)
 }
 $guestHome = (Measure-Step "read the guest's profile folder" { Invoke-GuestScript -Script '$env:USERPROFILE' }).Output.Trim()
 if ($guestHome -notmatch '^[A-Za-z]:\\') { throw "could not read the guest's profile folder: '$guestHome'" }

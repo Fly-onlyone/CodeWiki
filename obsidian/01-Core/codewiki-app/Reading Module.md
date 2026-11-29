@@ -34,7 +34,7 @@ Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link colo
 - `const INLINE_CODE_FILL: f32` — opacity of the link color behind inline code.
 - `const QUOTE_FILL: f32` — opacity of the tertiary color laid over a quote. The value was chosen by eye on 2026-11-13, when the fill was the primary color.
 - `fn heading_scale(level: u8) -> f32` — heading size as a multiple of the body size, by level.
-- `fn heading_hue(level: u8) -> Option<Hue>` — the hue of a heading. The top three levels each take one of the theme's text colors, which the CodeWiki themes hold to AA; deeper levels keep the body color.
+- `fn heading_hue(level: u8) -> Option<Hue>` — the hue of a heading. The top three levels each take one of the theme's text colors, which the bundled themes hold to AA; deeper levels keep the body color.
 - `pub fn gutter(pane_width: f32, measure: f32) -> f32` — side padding that centres a column of `measure` in a pane `pane_width` wide. It is never less than `MIN_GUTTER`.
 - `fn style(cx: &App) -> TextViewStyle` — the text view's whole style: what gpui-component 0.9.1 derives from its theme (`base_text_view_style` in its `text` module), with this pane's spacing folded in as its `text::compat` folds it, and the theme's hues on top.
 - `pub fn link_hover(cx: &App) -> HighlightStyle` — how a link under the pointer is drawn, over its look at rest: lighter (darker on a light theme), with a solid underline.
@@ -58,7 +58,7 @@ Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link colo
 
 - `LinkHoverStyle` exists only in the patched copy of gpui-base in `vendor/gpui-base` (see its NOTICE and the root Cargo.toml patch section for crates-io). The upstream request is longbridge/gpui-kit issue 4116. Without the patch this module does not build.
 - `sync_link_hover` must run during render. If it is skipped, notes keep the plain link look.
-- Deeper headings (level 4 and below) keep the body color. Only levels 1 to 3 have a hue.
+- Deeper headings (level 4 and below) keep the body color. Only levels 1 to 3 have a hue, and the bundled themes hold those hues to AA contrast.
 - The style is whole: a field you do not set here falls back to the text view's default, not to the component theme's.
 - The quote fill was picked by eye on 2026-11-13.
 

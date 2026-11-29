@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-This module owns the color themes: it loads the bundled ones, loads the user's own, applies the chosen one, and remembers the choice. The bundled set is CodeWiki's own family (four hues, each dark and light, with bundled fonts and a tighter radius) plus Dracula, Nord, Gruvbox and Rosé Pine, written from their authors' published palettes. Every file names the palette author. User themes dropped in the `themes` folder of the app's data folder load too, and [[Standard Module]] redraws them on the CodeWiki set's levels. It also defines `Brand`, the primary, secondary and tertiary colors that the rest of the UI asks for.
+This module owns the color themes: it loads the bundled ones, loads the user's own, applies the chosen one, and remembers the choice. Twelve themes are bundled. GitHub (Dark Dimmed and Light), Everforest (Dark and Light), Solarized (Dark and Light) and Ayu (Mirage and Light) come dark and light. Dracula, Nord, Gruvbox Dark and Rosé Pine are dark only. Each was written from the palette its author publishes, with bundled fonts and a tighter radius, and every file names the palette author. Dark themes sit at a soft slate level, not near black. No two bundled themes of one mode share a main color, so each has a look of its own. User themes dropped in the `themes` folder of the app's data folder load too, and [[Standard Module]] redraws them on the reference families' levels. The module also defines `Brand`, the primary, secondary and tertiary colors that the rest of the UI asks for.
 
 ## Source
 
@@ -17,6 +17,8 @@ This module owns the color themes: it loads the bundled ones, loads the user's o
 ## How it works
 
 `init` runs at start. It first captures a `Baseline` of fonts, radius and shadow before any theme is applied. Then it loads the bundled JSON files and every JSON file in the user folder into the kit's registry; a broken file is skipped with a message. It builds the `Catalog` of themes on offer (the kit's two own themes are hidden), sorted dark first, then light, with bundled themes before the user's own. Each entry carries four swatches for the menu, taken from the standardized theme. Finally `resolve` picks the theme from the saved setting and `apply` applies it.
+
+`resolve` uses the saved name if the theme is still on offer. With no saved name it gives `DEFAULT_THEME`, which is GitHub Dark Dimmed. A saved name that is gone, such as an old CodeWiki Ember, falls back to the default of its mode: `DEFAULT_LIGHT_THEME` (GitHub Light) when the name ends in " Light", else `DEFAULT_THEME`. The setting is then rewritten.
 
 `apply` standardizes the config, restores the baseline, applies the config and rebases zoom so sizes are those at 100% before scaling. `select` applies by name and saves the choice through [[Prefs Module]].
 
@@ -29,6 +31,7 @@ This module owns the color themes: it loads the bundled ones, loads the user's o
 - `const SETTING: &str` — name of the setting that remembers the chosen theme.
 - `const DEFAULT_THEME: &str` — theme applied on first start.
 - `const DEFAULT_LIGHT_THEME: &str` — theme applied when the saved one is gone and its name says it was light.
+- `const MAIN_APART: f64` — the least the main colors of two bundled themes of one mode sit apart, in degrees of hue. Ayu Mirage's orange and Gruvbox's yellow are the nearest pair, 23 degrees apart.
 - `pub struct Entry` — A theme the user can choose.
 - `pub struct Brand` — the three colors a theme is known by. Each has its own work, so that a theme shows more than one hue:
   - `primary` fills what the user acts on and what is chosen: buttons, the active tab, the selection, the focus ring.
@@ -75,6 +78,8 @@ And 1 more private item with no comment.
 - The baseline must be captured before zoom starts, or it would hold scaled sizes.
 - A saved theme that no longer exists falls back to the default of its mode, judged only by whether its name ends with Light, and the setting is rewritten.
 - Names matter: the bundled list decides which themes skip standardizing. A user theme with the same name as a bundled one is treated as bundled.
+- A test requires the main colors of two bundled themes of one mode to sit at least `MAIN_APART` (20 degrees of hue) apart. The nearest pair now is Ayu Mirage's orange and Gruvbox's yellow, 23 degrees. A new theme, or a changed main color, can break this. Rosé Pine's main color is rose and its link lavender because Dracula's main color is purple too.
+- Another test requires each of the four reference families to be one dark theme and one light theme named "<family> Light", and the two defaults to be bundled names.
 - The bundled theme files and their menu order are not in this module. They are in [[Bundled Themes Module]], which both this module and [[Standard Module]] read. Add a theme there, not here.
 - Theme files are embedded in the program at build time; editing them needs a rebuild.
 

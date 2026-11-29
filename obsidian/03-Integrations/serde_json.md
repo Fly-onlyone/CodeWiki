@@ -36,7 +36,7 @@ The crate root keeps several answers as loose `Value`s. `parse_repos` splits the
 
 Writing goes the other way with `json!`. The review view sends `{"keep": ...}` when a proposal is approved and an empty object otherwise. The settings view sends a change as `{section: {field: value}}`, where the value is `{"set": ...}` or `{"remove": true}`.
 
-The contrast standard in `standard.rs` reads the bundled theme files (the text held by the `bundled_themes` module) as a `Value`, and reads and writes their colors through `Map<String, Value>`.
+The contrast standard in `standard.rs` parses the four reference theme files (the text held by `REFERENCE` in the `bundled_themes` module) into a `Value` in `Reference::from_json`. It reads the `themes` array of each file and averages the colors of each mode. It also reads and writes a user theme's colors through `Map<String, Value>`.
 
 The [[Instance Module]] uses `json!` to write one line of JSON per launch request. `encode` adds a protocol number, a token, the repo, the view and a tray flag. `decode` parses a line and accepts it only when the number matches and the token matches.
 

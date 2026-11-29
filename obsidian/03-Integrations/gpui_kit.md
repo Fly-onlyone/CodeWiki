@@ -47,7 +47,7 @@ No sign-in. It is a local library with no network access.
 
 - The version is pinned with `=`. Changing it can break many files at once, so upgrade it on purpose and rebuild everything.
 - The outline and the link hover look depend on the patched `gpui-base` in `vendor`: `headings`, `block_top` and `LinkHoverStyle` do not exist in the published crate. After a kit upgrade, drop the patch or copy the new release and port it again. The root manifest says the link look was asked of the kit upstream.
-- A font family that the text system does not list falls back to the system font without an error. `fonts::register` warns about this only in debug builds, and a test compares the family names with the themes.
+- A font family that the text system does not list falls back to the system font without an error. `fonts::register` warns about this only in debug builds, and a test compares the family names with the bundled themes.
 - The toolkit paints the theme background over the whole window, which hides the backdrop. After opening the window, `main` clears the root's background to transparent.
 - The toolkit cannot blur content inside a window. The glass look comes from the window backdrop plus partly transparent colors, so check text contrast against each theme.
 - The kit's own components draw a few Lucide icons. Those load only because `AppAssets` falls back to the kit's assets, and a test checks it. Do not drop that fallback. An unknown icon path is an error, not a blank.

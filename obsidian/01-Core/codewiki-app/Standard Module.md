@@ -10,11 +10,11 @@ tags: [core, codewiki-app, module]
 
 Themes come from many authors and sit at very different levels: some are near black with a dark accent, some sit on a light gray with a pastel one. Under the app's glass that spread shows as themes that are far too dark or too bright, with text that cannot be read.
 
-A bundled theme was written for this app and is drawn as its file has it. Any other theme, which is one of the user's own, is redrawn on the CodeWiki set's levels: each color role takes the lightness and saturation the CodeWiki themes of the same mode give it, in the theme's own hue. Code syntax colors stay as the author made them.
+A bundled theme was written for this app and is drawn as its file has it. Any other theme, which is one of the user's own, is redrawn on the reference families' levels. The reference families are the four bundled ones that come dark and light: GitHub, Everforest, Solarized and Ayu. Each color role takes the lightness and saturation the reference themes of the same mode give it, in the theme's own hue. Code syntax colors stay as the author made them.
 
 A bundled theme has three brand hues: primary, secondary and tertiary. A foreign theme seldom names more than one, so the other two are found among the colors it does name, or set beside the primary hue on the color wheel.
 
-The levels are read from the bundled `codewiki.json` text itself, and the bundled names come from the list in [[Bundled Themes Module]]. Both live there, apart from this module and [[Themes Module]], so that neither has to depend on the other. Text colors are then nudged until they keep the contrast that [[Glass Module]] and the theme tests ask of the CodeWiki themes.
+The levels are read from the reference theme files themselves (`REFERENCE` in [[Bundled Themes Module]]), and the bundled names come from the list there. Both live there, apart from this module and [[Themes Module]], so that neither has to depend on the other. Text colors are then nudged until they keep the contrast that [[Glass Module]] and the theme tests ask of the bundled themes.
 
 ## Source
 
@@ -22,13 +22,13 @@ The levels are read from the bundled `codewiki.json` text itself, and the bundle
 
 ## How it works
 
-At first use the module reads the bundled `codewiki.json` set into a `Reference`: for each color key and each mode (light, dark), the mean OKLCH lightness, chroma, hue and alpha. OKLCH is a color space where lightness is even to the eye, so levels can be compared fairly.
+At first use the module builds a `Reference` with `Reference::from_json` from the four reference files. For each color key and each mode (light, dark), it averages the OKLCH lightness, chroma, hue and alpha over every theme of that mode in those files. OKLCH is a color space where lightness is even to the eye, so levels can be compared fairly. Hues are averaged as angles, weighted by chroma. The `Reference` also keeps the set of bundled names from `BUNDLED_NAMES`.
 
 `standardize` then handles one theme. A bundled name, or a theme whose colors cannot be parsed, comes back unchanged. For any other theme, `standard_colors` goes through the table of 59 color keys. Each key has a role. Neutrals (surfaces, borders, plain text) take the theme's primary hue. Primary, secondary and tertiary keys take those brand hues. Own keys (status, palette) keep their own hue. On-fill keys are white or the page background, whichever has more contrast on the fill.
 
 `brand_hues` finds the three hues. The primary is the first chromatic color among primary background, link, ring and info. The secondary is the link when it sits far enough from the primary, else a spare palette hue near 40 degrees away, else that aim itself. The tertiary is the theme's own sidebar primary if far enough, else the best spare hue, else the farthest of four fixed aims.
 
-`nudge_texts` then moves text and icon lightness step by step (0.005) away from the page until the contrast holds on every surface it is drawn on: AA for text, 3:1 for icons. `readable_on` does the same for one color, and is also used by the theme glyph tint. Link hover, link active and tab text copy their leader's final color. Finally `editor_colors` sets the editor part of the highlight section from the new colors; code syntax colors stay as the author made them.
+`nudge_texts` then moves text and icon lightness step by step (0.005) away from the page until the contrast holds on every surface it is drawn on: AA for text, 3:1 for icons. `readable_on` does the same for one color, and the theme glyph tint uses it too. Link hover, link active and tab text copy their leader's final color. Finally `editor_colors` sets the editor part of the highlight section from the new colors.
 
 ## Items
 
@@ -37,8 +37,8 @@ At first use the module reads the bundled `codewiki.json` set into a `Reference`
 - `pub(crate) const SECONDARY_APART: (f64, f64)` — how far, in degrees of hue, a secondary color sits from the primary one: near enough to go with it, far enough to be told from it.
 - `pub(crate) const TERTIARY_APART: f64` — the least a tertiary color sits from the primary one.
 - `pub(crate) const BRAND_APART: f64` — the least the secondary and tertiary colors sit from each other.
-- `struct Level` — one color key's level in the CodeWiki set: mean OKLCH lightness and chroma, mean hue (used when a theme has no hue of its own for the key), and mean alpha.
-- `pub fn standardize(config: &ThemeConfig) -> ThemeConfig` — `config` on the CodeWiki set's levels. The bundled themes, and any theme whose colors cannot be read, are returned unchanged.
+- `struct Level` — one color key's level in the reference themes: mean OKLCH lightness and chroma, mean hue (used when a theme has no hue of its own for the key), and mean alpha.
+- `pub fn standardize(config: &ThemeConfig) -> ThemeConfig` — `config` on the reference themes' levels. The bundled themes, and any theme whose colors cannot be read, are returned unchanged.
 - `pub(crate) fn hue_apart(a: f64, b: f64) -> f64` — the distance between two hues, in degrees, the short way round.
 - `fn brand_hues(own: impl Fn(&str) -> Option<[f64; 3]>) -> [Option<f64>; 3]` — the hues of a theme's primary, secondary and tertiary colors, given the chromatic colors it names. All are `None` for a theme with no hue at all, which stays gray. The secondary hue is the theme's link, when that is not its primary color again; else whichever spare hue sits nearest to `SECONDARY_AIM` from the primary; else that aim itself. The tertiary hue is the theme's own, when it is far enough away; else the spare hue farthest from the other two; else the one of `TERTIARY_AIMS` farthest from the other two.
 - `standard_colors` — the standard color of every role key, from the theme's own `colors`.
@@ -59,7 +59,7 @@ And 15 more items.
 
 - [[Contrast Module]] — uses `AA`, `BLACK`, `PANE_FLOOR`, `Rgb`
 - [[Glass Module]] — uses `CHROME_MATCHED_FLOOR`, `CHROME_TINT`, `PANE_TINT`, `matched_backdrop`
-- [[Bundled Themes Module]] — uses `BUNDLED_NAMES`, `CODEWIKI`
+- [[Bundled Themes Module]] — uses `BUNDLED_NAMES`, `REFERENCE`
 
 ## Used by
 
@@ -71,7 +71,8 @@ And 15 more items.
 - A hue is read only from a color with chroma of at least 0.03. A grayer color counts as having no hue, and a theme with no hue at all stays gray.
 - Colors are rounded to 8 bits inside `from_oklch`, so contrast is checked on exactly the color that is written out.
 - Neutrals are held to 0.8 of the sRGB edge, accents and status colors to 0.95, so no channel is pinned on a surface.
-- The levels follow `codewiki.json`. Changing a bundled theme changes how every user theme is redrawn.
+- The levels are the mean of the four reference files (GitHub, Everforest, Solarized, Ayu). Changing one of them changes how every user theme is redrawn. Dracula, Nord, Gruvbox and Rose Pine are dark only and are not part of the mean.
+- A test redraws every theme through `standardize` and checks the bundled rules still hold once standardized.
 - The OKLab matrices are Bjorn Ottosson's. Do not retune them by eye.
 
 ## See also

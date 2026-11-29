@@ -16,16 +16,16 @@ This module holds every icon the app draws, and serves them to GPUI. The icons a
 
 ## How it works
 
-The `app_icons!` macro turns each line into a `Glyph` constant and adds the SVG bytes to one `EMBEDDED` list. Some constants serve one place only: `HISTORY` is the toolbar's Open recent menu, `AGENT` the agent view of a note, `WAITING` the Waiting notes page, and `CONNECTED` the toast that says the backend answers again. `AppAssets` is the asset source the app registers at startup. Its `load` method first answers the logo path with the embedded PNG, then looks the path up in `EMBEDDED`, and otherwise passes the request to gpui-kit's own `Assets` (the kit draws a few Lucide icons itself). `list` merges both sources and drops duplicates.
+The `app_icons!` macro turns each line into a `Glyph` constant and adds the SVG bytes to one `EMBEDDED` list. Some constants serve one place only: `HISTORY` is the toolbar's Open recent menu, `AGENT` the agent view of a note, `WAITING` the Waiting notes page, and `CONNECTED` the toast that says the backend answers again. The theme icons are one per family: `THEME_GITHUB` (code), `THEME_EVERFOREST` (forest), `THEME_SOLARIZED` (wb-sunny) and `THEME_AYU` (landscape), then Dracula, Nord, Gruvbox and Rose Pine. `AppAssets` is the asset source the app registers at startup. Its `load` method first answers the logo path with the embedded PNG, then looks the path up in `EMBEDDED`, and otherwise passes the request to gpui-kit's own `Assets` (the kit draws a few Lucide icons itself). `list` merges both sources and drops duplicates.
 
-Three small functions choose icons. `for_theme` maps a theme name to its icon, and a light theme shares its dark twin's icon (it strips the " Light" suffix). An unknown theme gets the palette icon. `for_command` gives the icon for each palette entry; a command with a settings category takes the category's own icon. `hue` says which theme color an icon wears in the sidebar and toolbar (only a few icons have one), and `tint` turns that hue into a color in the active theme; all other icons, such as back and close, stay neutral.
+Three small functions choose icons. `for_theme` maps a theme name to its icon. It strips a " Light" suffix, then matches either the family's dark name (such as "Ayu Mirage") or its bare family name (such as "Ayu"), so "Ayu Light" and "Ayu Mirage" share one icon. An unknown theme gets the palette icon. `for_command` gives the icon for each palette entry; a command with a settings category takes the category's own icon. `hue` says which theme color an icon wears in the sidebar and toolbar (only a few icons have one), and `tint` turns that hue into a color in the active theme; all other icons, such as back and close, stay neutral.
 
 ## Items
 
 - [[Glyph]] — an icon of the app: the path its SVG is served under.
 - `const FOLDER_PATH: &str` — where the app's icons are served, apart from the kit's under `icons/`.
 - `app_icons` — declare the app's icons: embed each file, and name it as a constant.
-- `pub fn for_theme(name: &str) -> Glyph` — the icon that stands for the theme `name` in the theme menu. A light theme shares the icon of its dark twin; a theme the app does not know, such as one of the user's own, takes the palette.
+- `pub fn for_theme(name: &str) -> Glyph` — the icon that stands for the theme `name` in the theme menu. A light theme shares the icon of its dark twin, which is named after the family and its dark variant; a theme the app does not know, such as one of the user's own, takes the palette.
 - `pub const LOGO: &str` — the app's own logo, the same art as its Windows icon, served under this path. Draw it with `img(icons::LOGO)`.
 - `pub const LOGO_BYTES: &[u8]` — the logo's PNG file, which the header of a Windows notification shows too (`identity.rs`).
 - `pub fn for_command(command: &Command) -> Glyph` — the icon shown beside a palette entry.
@@ -52,7 +52,8 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon, a
 ## Gotchas
 
 - `for_command` matches every `Command` with no fallback arm. A new palette command will not compile until it gets an icon.
-- `for_theme` matches theme names as strings. A renamed bundled theme silently falls back to the palette icon, until the theme-icon test catches it. That test reads the theme names from `BUNDLED_NAMES` in the bundled themes list and expects each light theme to share its dark twin's icon.
+- `for_theme` matches theme names as strings. A renamed bundled theme silently falls back to the palette icon, until the theme-icon test catches it. That test reads `BUNDLED_NAMES` from the bundled themes list: the first eight are the dark themes and must each have an icon of their own, and the last four are the light ones, which must share the icon of their dark twin in the same order.
+- A family with a dark and a light theme needs its dark name and its bare family name in `for_theme`. The light name reaches the match with " Light" stripped, so it only works if the bare name is listed.
 - An icon missing from `hue` has no color. Add an arm if a new icon should follow the theme.
 - `LOGO_BYTES` is also what the Windows notification header shows. [[Identity Module]] writes it to disk, so a change to the logo file changes both.
 - Tests require each SVG to start with `<svg`, use a 24 unit view box and have a path. A file from another icon set may fail them.

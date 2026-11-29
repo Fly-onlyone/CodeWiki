@@ -15,12 +15,10 @@ use cw_vault::NoteKind;
 use crate::filemap::{self, FileMap};
 use crate::manifests::Packages;
 use crate::units::{self, Unit, Units, is_test_file};
-
-pub const ZONE_ARCHITECTURE: &str = "00-Architecture";
-pub const ZONE_CORE: &str = "01-Core";
-pub const ZONE_INTEGRATIONS: &str = "03-Integrations";
-pub const ZONE_PATTERNS: &str = "04-Patterns";
-pub const ZONE_OPERATIONS: &str = "05-Operations";
+use crate::words::title_case;
+use crate::zones::{
+    ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS, cut,
+};
 
 const MAX_TYPES_PER_CRATE: usize = 12;
 const MAX_MODULE_NOTES: usize = 300;
@@ -338,22 +336,6 @@ fn module_title(module: &Symbol) -> String {
     format!("{} Module", title_case(name))
 }
 
-/// `hash` -> `Hash`, `note_lifecycle` -> `Note Lifecycle`.
-pub fn title_case(snake: &str) -> String {
-    snake
-        .split(['_', '-'])
-        .filter(|w| !w.is_empty())
-        .map(|w| {
-            let mut chars = w.chars();
-            match chars.next() {
-                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                None => String::new(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 fn is_test_path(qualified: &str) -> bool {
     qualified
         .split("::")
@@ -398,16 +380,6 @@ fn enclosing_module<'a>(repo: &Repo<'a>, symbol: &'a Symbol) -> &'a str {
             None => return current.qualified.split("::").next().unwrap_or(""),
         }
     }
-}
-
-/// Keep the first `limit` of `ranked`, and behind them every one that is
-/// pinned: a limit drops the least important notes, never an explained one.
-pub(crate) fn cut<T>(ranked: &mut Vec<T>, limit: usize, pinned: impl Fn(&T) -> bool) {
-    let mut place = 0;
-    ranked.retain(|item| {
-        place += 1;
-        place <= limit || pinned(item)
-    });
 }
 
 /// Select notes. `covered` maps source files already documented by adopted
@@ -946,13 +918,6 @@ fn startup_messages(repo: &Repo, owner: &HashMap<String, String>, entry: &str) -
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn title_cases_identifiers() {
-        assert_eq!(title_case("hash"), "Hash");
-        assert_eq!(title_case("note_lifecycle"), "Note Lifecycle");
-        assert_eq!(title_case("cw-core"), "Cw Core");
-    }
 
     #[test]
     fn detects_test_paths() {

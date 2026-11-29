@@ -8,7 +8,6 @@ pub mod contracts;
 pub mod coverage;
 pub mod decisions;
 pub mod doctext;
-mod explain;
 pub mod explanations;
 pub mod filemap;
 pub mod generate;
@@ -29,6 +28,8 @@ pub mod semantic;
 pub mod service;
 pub mod testmap;
 pub mod units;
+mod words;
+pub mod zones;
 
 pub use analyze::{analyze, dependency_graph};
 pub use generate::{KeptGone, Moved, Report, TEMPLATE_VERSION, generate, generate_with};

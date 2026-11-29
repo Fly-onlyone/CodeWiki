@@ -17,6 +17,15 @@ use serde::{Deserialize, Serialize};
 /// File extension of the file that keeps a note's pictures.
 pub const EXTENSION: &str = "openui";
 
+/// Vault path of the file that keeps the pictures of the note at
+/// `note_path`: beside it, with [`EXTENSION`] in place of `.md`.
+pub fn file_for(note_path: &str) -> String {
+    format!(
+        "{}.{EXTENSION}",
+        note_path.strip_suffix(".md").unwrap_or(note_path)
+    )
+}
+
 /// Steps a flow has at least: one box explains nothing.
 pub const MIN_STEPS: usize = 2;
 /// Steps a flow has at most. More do not fit a reader's eye, nor the

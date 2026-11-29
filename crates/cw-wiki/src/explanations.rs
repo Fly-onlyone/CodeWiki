@@ -23,7 +23,7 @@ use cw_vault::proposal::{self, Offer, ProposalKind};
 use cw_vault::{Explained, NoteEntry, NoteKind, Origin, Section, SourceRef, VaultMeta, body_hash};
 use serde::{Deserialize, Serialize};
 
-use crate::generate::{file_hash, hash_holds, illustration_path};
+use crate::generate::{file_hash, hash_holds};
 use crate::query::{find_entry, title_of};
 
 /// Notes a queue lists when the caller names no number.
@@ -341,7 +341,7 @@ fn changed_since_sync(root: &Path, entry: &NoteEntry) -> Vec<String> {
 }
 
 fn pictures_of(vault: &Path, entry: &NoteEntry) -> Vec<Picture> {
-    std::fs::read_to_string(vault.join(illustration_path(&entry.path)))
+    std::fs::read_to_string(vault.join(cw_illustrate::file_for(&entry.path)))
         .map(|file| cw_illustrate::parse_pictures(&file))
         .unwrap_or_default()
 }
@@ -803,7 +803,7 @@ fn record(
     model: String,
     pictures_file: &str,
 ) -> Result<()> {
-    let relative = illustration_path(&entry.path);
+    let relative = cw_illustrate::file_for(&entry.path);
     let full = vault.join(&relative);
     if pictures_file.trim().is_empty() {
         match std::fs::remove_file(&full) {

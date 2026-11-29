@@ -43,9 +43,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use cw_core::Language;
 use cw_parse::RepoFacts;
 
-use crate::plan::{ZONE_CORE, cut, title_case};
-use crate::render::{count, join_and};
 use crate::units::slug;
+use crate::words::{count, join_and, title_case};
+use crate::zones::{ZONE_CORE, cut};
 
 /// Fewer files than this and a unit folds into the repository's own.
 pub const MIN_UNIT_FILES: usize = 3;

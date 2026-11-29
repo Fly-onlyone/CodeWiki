@@ -14,7 +14,6 @@ use cw_core::{Error, Result, VAULT_DIR};
 use cw_vault::proposal::{self, Proposal, ProposalStatus};
 use cw_vault::{Gone, NoteEntry, VaultMeta, body_hash};
 
-use crate::generate::illustration_path;
 use crate::git;
 
 /// What git knows about a repository, each answer asked for once and only
@@ -109,7 +108,7 @@ impl<'a> Git<'a> {
         let safe = self.recoverable();
         safe.contains(entry.path.as_str())
             && (entry.illustration.is_none()
-                || safe.contains(illustration_path(&entry.path).as_str()))
+                || safe.contains(cw_illustrate::file_for(&entry.path).as_str()))
     }
 }
 
@@ -509,7 +508,7 @@ pub(crate) fn retire(root: &Path, id: &str, keep: &[String]) -> Result<Proposal>
             continue;
         }
         std::fs::remove_file(&full).map_err(|e| Error::io(&full, e))?;
-        let _ = std::fs::remove_file(vault.join(illustration_path(&entry.path)));
+        let _ = std::fs::remove_file(vault.join(cw_illustrate::file_for(&entry.path)));
         left.push(Left {
             path: entry.path.clone(),
             text,

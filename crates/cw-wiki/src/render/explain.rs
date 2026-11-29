@@ -11,8 +11,8 @@ use std::collections::{BTreeSet, HashSet};
 use cw_core::{Confidence, EdgeKind, Language, Symbol, SymbolKind, Visibility};
 use cw_vault::lint::is_line_ref;
 
+use super::{RenderCtx, lower_first};
 use crate::doctext::{first_sentence, item_text};
-use crate::render::{RenderCtx, lower_first};
 
 /// Steps of one walk-through.
 const MAX_STEPS: usize = 5;

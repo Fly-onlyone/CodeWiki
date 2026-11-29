@@ -59,7 +59,7 @@ And 9 more items.
 
 ## Used by
 
-- [[Backdrop Module]] — from `Shell`, `drift`, `new`
+- [[Backdrop Module]] — from `Shell`, `drift`, `new`, `sky`
 
 ## Gotchas
 

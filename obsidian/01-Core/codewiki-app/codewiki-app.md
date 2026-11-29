@@ -119,7 +119,7 @@ And 43 more items.
 - [[Doc View Module]] — uses `Controls`, `DocPage`, `OnAction`, `PageSlot`
 - [[Menu Module]] — uses `AnchorBounds`, `Menu`, `MenuItem`, `MenuSection`
 - [[Supervisor]] — uses `Supervisor`, `default`, `due`, `failed`
-- [[Glass Module]] — uses `FADE`, `Levels`, `OPAQUE`, `chrome`
+- [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
 
 ## Used by
 

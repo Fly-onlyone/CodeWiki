@@ -12,7 +12,9 @@ A few large soft shapes in the theme's colors sit behind every surface and drift
 
 gpui-kit has no radial gradient, and its box shadow spreads a blur this wide so thin that the color all but vanishes. A shape is therefore a stack of faint discs, each smaller than the last, which adds up to a color that is strongest in the middle and fades to nothing at the rim.
 
-Over the color lies a sky of notes and the links between them (`constellation.rs`), which says what the app is about. It is drawn only in the clear margins beside the reading column (`Margins`): there the page's glass is at its thinnest and carries no text, so the sky can be strong without making anything harder to read. None of it is behind the chrome, whose glass `glass` fits to `STRENGTH` of the shapes alone, nor behind the column, where moving light would pull the eye off the text. Light runs along the links: now and then by itself, and often while a wiki is being written (`set_writing`). What is near the pointer brightens.
+Over the color lies a sky of notes and the links between them (`constellation.rs`), which says what the app is about. It is drawn in the clear margins beside the reading column (`Margins`): there the page's glass is at its thinnest and carries no text, so the sky can be strong without making anything harder to read. Light runs along the links there: now and then by itself, and often while a wiki is being written (`set_writing`). What is near the pointer brightens.
+
+A zoomed or narrow window has no margins, so the sky is also drawn behind the sidebar and the details pane. Those are chrome, whose glass `glass` fits to `STRENGTH` of the shapes alone, and they carry text: there each color of the sky is only as strong as that text allows (`glass::sky_behind_chrome`), and nothing moves along the links. None of it is behind the column, where it would pull the eye off the text.
 
 Settings → Appearance turns the whole backdrop off (`set_shown`): plain Mica behind the glass, and a page as dense as its column.
 
@@ -48,7 +50,6 @@ The drift stops when the window is inactive, under reduced motion, and when `dra
 - `const MAX_STEP: f32` — the longest step one frame may take, so that a stalled frame does not show as a jump.
 - `pub const STRENGTH: f32` — how strongly a shape colors the backdrop at its middle. `glass` allows for this much when it works out how opaque the chrome must be.
 - `const RINGS: usize` — discs in one shape. With 18 the steps between them showed as faint rings; at 48 each step is smaller than one level of an 8-bit display.
-- `const DISC_CORNERS: usize` — corners of the polygon that draws a disc.
 - `struct Shown` — whether the backdrop is drawn, as the setting says. A global, so that the shell and the app read it in every frame without a file.
 - `pub fn init(cx: &mut App)` — read the setting. Call once at start.
 - `pub fn shown(cx: &App) -> bool` — whether the backdrop is drawn: on until the user turns it off.
@@ -56,31 +57,32 @@ The drift stops when the window is inactive, under reduced motion, and when `dra
 - `struct Writing` — whether a wiki is being written: the app's own sync, or an update the backend runs for anybody, a coding agent included.
 - `fn writing(cx: &App) -> bool` — private function, returns `bool`; called by `Shell::drift`, `Shell::new`, `set_writing`.
 - `pub fn set_writing(on: bool, cx: &mut App)` — say whether a wiki is being written. Cheap to call often: the shell hears of it only when it changes.
-- `pub struct Margins` — the clear margins on the left and right of the reading column, in window coordinates: where the sky is drawn. The app, which lays the page out, writes them; the shell reads them.
+- `pub struct Margins` — where the sky is drawn, in window coordinates: the clear margins on the left and right of the reading column, and the side panes. The app, which lays the window out, writes them; the shell reads them.
+- `pub const SIDEBAR: usize` — the sidebar's place in `Margins::set_pane`.
+- `pub const DETAILS: usize` — the details pane's place in `Margins::set_pane`.
 - `const MICROSOFT_VENDOR: &str` — how GPUI names an adapter from Microsoft's vendor ID, 0x1414.
 - `fn draws_on_processor(software_flag: bool, device: &str, vendor: &str) -> bool` — whether an adapter draws on the processor, from what GPUI reports of it. DXGI's software flag is not enough. Without a graphics driver (a virtual machine without a graphics card, some remote sessions) Windows renders with the "Microsoft Basic Render Driver", which is software but does not carry the flag. Microsoft's own adapters are known by their vendor ID.
 - `struct Blob` — one shape: where it rests, how far it wanders, and how fast.
-- `fn step(seconds: f32) -> f32` — the time one frame moves things on by: `seconds`, never backwards and never more than `MAX_STEP`.
 - `pub type TitleBarFn = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>` — draws the window's title bar.
 - `pub struct Shell<V: Render>` — the window's outermost view: the drifting shapes, and `content` over them.
 - `type At = (f32, f32)` — A point in the screen's pixels, from the window's top left corner.
 - `struct Sky` — the sky of one frame, in the screen's pixels, ready to paint.
 
-And 25 more items.
+And 28 more items.
 
 ## Depends on
 
-- [[Constellation Module]] — uses `Constellation`, `Pulse`, `Traffic`, `advance`
+- [[Constellation Module]] — uses `CLUSTERS`, `Constellation`, `Pulse`, `Traffic`
 - [[Zoom Module]] — uses `Indicator`, `Wheel`, `base_rem`, `feed`
 - [[Doc View Module]] — uses `DocPage`, `PageSlot`, `bounds`, `notify_after_draw`
+- [[Glass Module]] — uses `debug_backdrop`, `sky_behind_chrome`
 - [[Prefs Module]] — uses `read`, `write`
-- [[Glass Module]] — uses `debug_backdrop`
 - [[Themes Module]] — uses `of`
 - [[Win32 Module]] — uses `wheel_scroll_lines`
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `main`, `margin_width`, `run_action_with`
+- [[codewiki-app]] — from `AppView`, `body`, `main`, `reading_side`
 - [[Glass Module]] — from `matched_backdrop`
 
 ## Gotchas

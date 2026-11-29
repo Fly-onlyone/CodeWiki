@@ -30,26 +30,26 @@ Once per frame, `Levels::for_window` reads the active theme and whether Windows 
 
 - `pub(crate) const CHROME_MATCHED_FLOOR: f32` — chrome opacity when the backdrop is known to be on the theme's side: a dark theme on a dark system, or light on light.
 - `pub(crate) const MARGIN_MATCHED: f32` — margin opacity when the backdrop is on the theme's side. A margin holds no text, so this is a matter of taste, not of contrast; chosen by eye on 2026-11-24. On the other side the margin takes the chrome's opacity: a dark page on clear light glass looks like a hole.
-- `pub(crate) const FADE: f32` — width of the fade from a margin to the reading column, in design units.
-- `const COLUMN_INSET: f32` — space at the column's full opacity on each side of its text, so that the fade never runs under a letter, in design units.
-- `const MIN_MARGIN: f32` — the narrowest a margin may be, fade not counted, in design units. A narrower one is left at the column's opacity.
 - `pub(crate) const CHROME_TINT: f32` — share of the primary color mixed into every chrome surface.
 - `pub const PANE_TINT: f32` — share of the primary color mixed into the reading pane, as much as the chrome so that the page and its frame read as one surface.
-- `const BORDER_PULL: f32` — how far borders are pulled toward the primary color.
-- `const DARK_MICA_LIMIT: Rgb` — mica is the wallpaper, blurred and pulled toward the system mode's base color. These are the lightest dark Mica and the darkest light Mica.
 - `pub(crate) fn matched_backdrop(system_dark: bool) -> [Rgb; 2]` — what can be behind the chrome when the system is in the theme's mode: Mica, with the drifting backdrop over it. The drifting shapes are theme colors at `backdrop::STRENGTH`; taking them as pure white on a dark system and pure black on a light one bounds any color they can be.
 - `pub struct Levels` — opacity of the two kinds of surface, from 0 (clear) to 1 (solid).
-- `fn rgb(color: Hsla) -> Rgb` — private function, returns `Rgb`; called by `Levels::for_window`.
+- `fn rgb(color: Hsla) -> Rgb` — private function, returns `Rgb`; called by `Levels::for_window`, `chrome_surface`, `sky_behind_chrome`, `texts`.
+- `fn system_dark(window: &Window) -> bool` — private function, returns `bool`; called by `Levels::compute`, `Levels::for_window`, `matched_backdrop`, `sky_behind_chrome`.
+- `fn texts(cx: &App) -> [Rgb; 3]` — the text colors a surface must keep readable. Links on the page and section labels in the chrome are drawn in the link color.
+- `sky_behind_chrome` — the share of its strength at which each of the sky's `colors` may be drawn behind the chrome of this window, from 0 (not at all) to 1. `strongest` is the opacity of the strongest thing drawn there. The chrome's opacity is fitted to the drifting shapes alone, and for some themes exactly: nothing lighter may come behind it on a dark system. A sky color that is darker than that limit costs the text nothing and is drawn in full; a lighter one is drawn as weakly as the weakest text needs.
+- `sky_share` — the largest share of `strongest` at which `color` may be painted over a backdrop between the two in `behind`, such that every color in `texts` stays readable on `surface` at `alpha` over it. In twentieths.
 - `pub fn tint(surface: Hsla, primary: Hsla, share: f32) -> Hsla` — `surface` with `share` of `primary` mixed in.
 - `pub fn tinted(surface: Hsla, cx: &App) -> Hsla` — A chrome surface: `surface` tinted toward the active theme's primary color. Pass the result to `Levels::chrome`.
 - `pub fn tinted_pane(surface: Hsla, cx: &App) -> Hsla` — the reading pane's surface: `surface` tinted toward the active theme's primary color. Pass the result to `Levels::pane`.
-- `pub fn margin_width(gutter: f32) -> Option<f32>` — how wide each clear margin is beside a reading column whose text starts `gutter` in from the pane's sides, fade not counted; `None` when there is no room for one. In design units.
-- `pub fn reading_surface(levels: Levels, margin: f32, cx: &App) -> Div` — the surface of a reading pane: clear margins `margin` wide (from `margin_width`) on each side, soft fades, and the column at the pane's opacity between them. Lay it under the page, filling the pane.
+- `pub struct Side` — the clear side of a reading pane: a margin, and the fade from it to the reading column. In design units.
+- `pub fn side(gutter: f32) -> Option<Side>` — the clear side beside a reading column whose text starts `gutter` in from the pane's sides; `None` when there is no room for one. A wide gutter gets the full fade and a margin of what is left; a narrower one gets a shorter fade and keeps most of its width clear, so that the sky does not go out when a pane opens.
+- `pub fn reading_surface(levels: Levels, side: Side, cx: &App) -> Div` — the surface of a reading pane: a clear `side` (from `side`) at each edge, margin then fade, and the column at the pane's opacity between them. Lay it under the page, filling the pane.
 - `pub fn tinted_border(cx: &App) -> Hsla` — the theme's border, pulled toward its primary color.
 - `pub fn hairline(cx: &App) -> Div` — A one-pixel strip across the top of a surface that starts in the primary color and fades out to the right. One pixel of the screen at every zoom, as a border is.
 - `pub fn debug_backdrop() -> Option<Hsla>` — an opaque color to paint under every surface instead of the real backdrop, from `CODEWIKI_BACKDROP=#RRGGBB`. A window capture cannot see Mica, so this is how the glass is checked: with a known color behind it, a capture shows exactly what each surface lets through.
 
-And 3 more items.
+And 10 more items.
 
 ## Depends on
 
@@ -59,9 +59,9 @@ And 3 more items.
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `body`, `details`, `margin_width`
+- [[codewiki-app]] — from `AppView`, `body`, `details`, `new`
 - [[Surfaces Module]] — from `card`, `card_fill`, `card_piece`, `paper`
-- [[Backdrop Module]] — from `new`
+- [[Backdrop Module]] — from `new`, `sky`
 - [[Reading Module]] — from `style`
 - [[Standard Module]] — from `nudge_texts`
 

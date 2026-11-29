@@ -65,6 +65,11 @@ param(
     # from the guest again before the run ends; see Copy-ClaudeLogin for what
     # is and is not handed over.
     [switch]$Plugin,
+    # With -Plugin, on a host whose own Claude Code signs in through a gateway
+    # and so keeps no Claude login in .credentials.json: the saved Claude login
+    # of CLIProxyAPI to take the access token from (claude-*.json in its auth
+    # folder). Only access_token and expired are read from it.
+    [string]$ClaudeLoginFile,
     # Run only these cases (their IDs), after the usual setup of the guest.
     # For one case that can stand alone, such as U2; most cases build on the
     # ones before them.
@@ -4274,11 +4279,28 @@ if ($Plugin) {
     # checkpoint of the guest in between. Returns why it could not be done,
     # or nothing.
     function Copy-ClaudeLogin {
-        $folder = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE ".claude" }
-        $file = Join-Path $folder ".credentials.json"
-        if (-not (Test-Path $file)) { return "the host has no saved Claude login ($file)" }
-        $login = (Get-Content $file -Raw | ConvertFrom-Json).claudeAiOauth
-        if (-not $login.accessToken) { return "the host's saved login holds no access token" }
+        if ($ClaudeLoginFile) {
+            # CLIProxyAPI's file: the access token and when it ends, as text
+            # with its time zone. It names no scopes; these two are what a
+            # login of Claude Code itself carries for a subscription.
+            if (-not (Test-Path -LiteralPath $ClaudeLoginFile)) { return "there is no saved Claude login at $ClaudeLoginFile" }
+            $raw = Get-Content -LiteralPath $ClaudeLoginFile -Raw
+            $saved = $raw | ConvertFrom-Json
+            if (-not $saved.access_token -or $raw -notmatch '"expired"\s*:\s*"([^"]+)"') { return "the saved login at $ClaudeLoginFile holds no access token or no end time" }
+            $login = [pscustomobject]@{
+                accessToken      = $saved.access_token
+                expiresAt        = [DateTimeOffset]::Parse($Matches[1], [cultureinfo]::InvariantCulture).ToUnixTimeMilliseconds()
+                scopes           = @("user:inference", "user:profile")
+                subscriptionType = $null
+                rateLimitTier    = $null
+            }
+        } else {
+            $folder = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE ".claude" }
+            $file = Join-Path $folder ".credentials.json"
+            if (-not (Test-Path $file)) { return "the host has no saved Claude login ($file)" }
+            $login = (Get-Content $file -Raw | ConvertFrom-Json).claudeAiOauth
+        }
+        if (-not $login.accessToken) { return "the host's saved login holds no access token; when Claude Code here signs in through CLIProxyAPI, name its saved login with -ClaudeLoginFile" }
         $minutes = [int](([DateTimeOffset]::FromUnixTimeMilliseconds([long]$login.expiresAt) - [DateTimeOffset]::UtcNow).TotalMinutes)
         if ($minutes -lt 20) { return "the host's access token ends in $minutes minutes; use Claude Code on the host once, so that it renews the token, and run again" }
         $reduced = @{ claudeAiOauth = [ordered]@{

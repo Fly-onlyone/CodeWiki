@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-This module is the state and rules behind the review queue, with no UI. A proposal is a suggested change that waits for a person to approve or reject it. Three kinds exist (`Kind`): a sync proposal, made when the code under a hand-edited note changed; an agent proposal, made when a coding agent explained such a note; and a retire proposal, which offers to delete notes about code that is gone. The module keeps the list of pending proposals (`Item`), which ones are selected (`Selection`), which proposal opens next after a decision, and what the user is told. The page itself is drawn in [[Review View Module]].
+This module is the state and rules behind the review queue, with no UI. A proposal is a suggested change that waits for a person to approve or reject it. Three kinds exist (`Kind`): a sync proposal, made when the code under a hand-edited note changed; an agent proposal, made when a coding agent explained such a note; and a retire proposal, which offers to delete notes about code that is gone. The module keeps the list of pending proposals (`Item`), which ones are selected (`Selection`), which proposal opens next after a decision, what the user is told, and how the app tells that new proposals arrived. The page itself is drawn in [[Review View Module]].
 
 ## Source
 
@@ -18,17 +18,17 @@ This module is the state and rules behind the review queue, with no UI. A propos
 
 `pending` reads the backend's proposal list and keeps only items with status pending. A proposal with no kind counts as a sync.
 
-Selection works like a file list. A plain click selects one row and opens it. Ctrl toggles a row. Shift selects the range from the last clicked row (`Click::with_keys` lets Shift win over Ctrl). The header checkbox shows all, none or some (`Selection::header`).
+Selection works like a file list. A plain click selects one row and opens it. Ctrl toggles a row. Shift selects the range from the last clicked row (Shift wins over Ctrl). The header checkbox shows all, none or some.
 
-The buttons act on `targets`: the selection if it holds anything, else the open proposal. After a decision, `after_decision` picks what to show. The open proposal stays if it still waits. Otherwise `next_after` takes the next undecided one, then the nearest one before it, then the first of the queue.
+The buttons act on `targets`: the selection if it holds anything, else the open proposal. After a decision, `after_decision` keeps the open proposal if it still waits, else `next_after` picks the next undecided one, then the nearest one before it, then the first of the queue.
 
-A retire proposal names no note of its own. `retire_notes` lists the notes it would delete, the user can leave some out, and `retire_label` words the approve button by the count. Rejecting it keeps the notes as history.
+A retire proposal names no note of its own. `retire_notes` lists the notes it would delete, the user can leave some out, and `retire_label` words the approve button by the count.
 
-`decided_notices` turns the results into toasts: one success notice for what went through, one warning that lists each failure with its reason. `clash_warning` warns when a sync proposal and an agent proposal for the same note are both selected.
+`decided_notices` turns results into toasts: one success notice, one warning that lists each failure. `clash_warning` warns when a sync and an agent proposal for one note are both selected.
 
-An approval changes note text on disk. `written` lists the notes written, `forget_written` removes their old pages from tab history, and `to_reload` marks other tabs to reload, so nobody edits an old copy and saves it over the approved text.
+An approval changes note text on disk. `written` lists the notes written, `forget_written` removes their old pages from tab history, and `to_reload` marks other tabs to reload.
 
-Counts from the status poll feed `news`, `loaded` and `take_counts`. A rise is news and gets a toast (`rise_notice`).
+News is told by proposal id, not by count. `State::ids` holds which proposals wait in each repository. `arrivals` reports a repository when the newest status answer names an id that the earlier one did not. Unlike the older count rule (`news`, used when the backend only counts), it also sees a proposal that replaced another for the same note. `stale` tells the app to reload the queue when the status names other ids than the queue holds, once for each answer. `loaded` and `take_counts` keep the baseline. `Told` adds up rises while a notice is on screen.
 
 ## Items
 
@@ -74,10 +74,12 @@ And 11 more items.
 ## Gotchas
 
 - Approving a sync and an agent proposal for one note writes only one. The other no longer fits, so the clash warning appears.
-- The app's own work is not news. While its own sync or note load runs (`own_work`), a rise in the open repository is ignored, and `loaded` resets the baseline.
-- A status answer may leave a repository out on slow storage. `take_counts` keeps the old count for it rather than replace it with a guess.
+- The app's own work is not news. While its own sync or note load runs (`own_work`), new proposals in the open repository are ignored, and `loaded` moves the baseline to what the app loaded itself.
+- With no earlier answer that names proposals, `arrivals` returns nothing. The first answer is only a baseline.
+- A status answer may leave a repository out on slow storage. `take_counts` keeps the old value for it rather than replace it with a guess.
+- `stale` allows one reload for each answer. A proposal file that cannot be read would keep queue and status apart, and the app would otherwise reload every 5 seconds for nothing.
 - A selection of only the open proposal, or of the one still loading, counts as that proposal.
-- Notice keys are fixed (decided, failed, and one per repository), so a new notice replaces the last of its kind. Rise notices are throttled because the poll repeats every few seconds.
+- Notice keys are fixed (decided, failed, and one per repository), so a new notice replaces the last of its kind. Rise notices are throttled because the status poll repeats every few seconds.
 
 ## See also
 

@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-The backend's answer to `GET /v1/status` is read here, and put into the words of the tooltip and of the tray menu's first rows. Everything in this module is a function of its arguments, so that the words can be tested without a backend or a tray.
+The backend answers `GET /v1/status` with what it is doing: which wikis it updates, when an agent's MCP bridge last called, the embedding job, and which review proposals wait. This module reads that answer and puts it into the words of the tray tooltip and the first rows of the tray menu. It also hands the proposal counts and ids to [[Review Module]], which decides what is news. Every function depends only on its arguments, so the words can be tested without a backend or a tray.
 
 ## Source
 
@@ -16,13 +16,13 @@ The backend's answer to `GET /v1/status` is read here, and put into the words of
 
 ## How it works
 
-`parse` reads the body of `GET /v1/status` into a `Backend`: repositories being updated, how long ago an agent's MCP bridge last called, the embedding job text, proposal counts per repository, and a notes revision number. Ages are computed from the backend's own `now`, so a backend on another machine with a different clock gives the same result.
+`parse` reads the body into a `Backend`: repositories being updated, how long ago the MCP bridge last called, the embedding job text, proposal counts per repository (`proposals`), the ids of the waiting proposals per repository (`pending`), and a notes revision number. Ages are computed from the backend's own `now`, so a backend on another machine with a different clock gives the same result. A field an older backend does not send stays `None`. `pending` is `None` from a backend that only counts (0.7.0 and older). The ids tell what a count cannot: a proposal that took the place of another.
 
 The tray words come from small functions. `state_text` says what the app is doing: its own busy label first, then Backend not running, then Idle or Updating wiki (naming the repository when it is not the open one). `state_with_job` swaps Idle for the embedding job text. `mcp_text` says active when a bridge called within five minutes, else idle with the age from `ago`.
 
 `tooltip` joins app name, repository, state and MCP into one line. When it is too long, only the repository name is shortened, with an ellipsis, so state and MCP stay readable. `cut_utf16` cuts by UTF-16 units and never inside a character.
 
-`rises` compares two proposal counts and lists repositories whose count went up; [[Review Module]] uses it to decide what is news.
+`rises` compares two proposal counts and lists repositories whose count went up. [[Review Module]] uses it when the backend sends no ids.
 
 ## Items
 
@@ -54,8 +54,10 @@ The tray words come from small functions. `state_text` says what the app is doin
 
 - The tooltip limit is 127 UTF-16 units, not characters or bytes. Windows holds 128 with its end mark.
 - With no earlier count, `rises` returns nothing, so the first answer never counts as news. A repository present in only one of the two counts is also skipped.
-- An older backend may omit proposals, bridge or job fields. Each maps to a safe default (unknown, no counts).
-- The proposal counts can lack repositories the backend did not count in time on slow storage.
+- A count that rises misses a proposal that replaced another. That is why `pending` carries the ids.
+- An older backend may omit proposals, ids, bridge or job fields. Each maps to a safe default (unknown, no counts).
+- The proposal counts and ids can lack repositories the backend did not count in time on slow storage.
+- A bridge call that the backend's clock puts in the future reads as just now.
 
 ## See also
 

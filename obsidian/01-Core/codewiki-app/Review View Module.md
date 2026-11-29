@@ -10,9 +10,9 @@ tags: [core, codewiki-app, module]
 
 A proposal is a change to a note that the owner edited by hand. A sync makes one when the code under the note changed, and a coding agent makes one when it explains such a note. The text waits until the owner approves or rejects it. This module is the review page of the app: it draws the queue of waiting proposals and runs the decisions.
 
-The queue is at the left, each row with a checkbox, the note, its kind and why it was made. The open proposal is at the right, drawn by the cached page view (`doc_element`), with the Approve and Reject buttons above it. A click on a row shows its proposal in place, with no history entry. After a decision the queue loads again quietly and the next proposal opens.
+The queue is at the left, each row with a checkbox, the note, its kind and why it was made. The open proposal is at the right, with the Approve and Reject buttons above it. A click on a row shows its proposal in place, with no history entry. After a decision the queue loads again quietly and the next proposal opens.
 
-The status poll counts what waits in every repository; a count that rises is news (`take_proposal_counts`). What is selected, what opens next and what the user is told is worked out in `review.rs`.
+The status poll names what waits in every repository, and new proposals are told to the user (`take_proposal_counts`). What is selected, what opens next and what the user is told is worked out in [[Review Module]].
 
 ## Source
 
@@ -20,15 +20,15 @@ The status poll counts what waits in every repository; a count that rises is new
 
 ## How it works
 
-Showing: `show_review` selects the first proposal alone and calls `show_proposal`. That sends a quiet GET for the proposal (no progress bar) and remembers it as wanted. When the answer arrives, it is dropped if another proposal was asked for since, or the repository changed. With `Show::InPlace` it is also dropped if the user left the page. Otherwise the page becomes the proposal's page.
+Showing: `show_review` selects the first proposal alone and calls `show_proposal`. That sends a quiet GET for the proposal and remembers it as wanted. When the answer arrives, it is dropped if another proposal was asked for since, or the repository changed. With `Show::InPlace` it is also dropped if the user left the page.
 
-Clicking: `click_review_row` updates the selection with plain, control or shift click rules and opens the row in place when a click chose a new proposal. The checkboxes toggle one row or all rows. When a sync proposal and an agent proposal for one note are both selected, `review_clash` shows a warning.
+Clicking: `click_review_row` updates the selection and opens the row in place when a click chose a new proposal. `review_clash` warns when a sync and an agent proposal for one note are both selected.
 
-Retire proposals: `review_retire` lists the notes the open retire proposal would delete, each with a check box. A ticked note is deleted; an unticked one is kept as history (`review.keep`). Approve counts the notes (`retire_label`); Reject reads "Keep all as history".
+Retire proposals: `review_retire` lists the notes the proposal would delete, each with a check box. A ticked note is deleted; an unticked one is kept as history.
 
-Deciding: `decide_review` takes the ids from `review_targets` (the selection when it holds anything, else the open proposal) and runs `decide` off the UI thread. `decide` posts to the proposal's own approve or reject route for one id, and calls `Backend::decide_proposals` for several. A retire proposal always goes by its own route, which alone takes the notes to keep. When results return: notices are shown, pages of written notes are forgotten in every tab, the notes reload, and `after_decision` picks the next proposal or shows the empty review page.
+Deciding: `decide_review` takes the ids from `review_targets` and runs `decide` off the UI thread. `decide` uses the proposal's own route for one id and `Backend::decide_proposals` for several. A retire proposal always goes by its own route, which alone takes the notes to keep. When results return, notices are shown, pages of written notes are forgotten in every tab, and `after_decision` picks the next proposal or the empty page.
 
-Counts: `take_proposal_counts` compares the new status counts with the old, tells the user about rises, and reloads the open repository's queue quietly. `review_queue_grew` opens the first proposal when the empty review page was shown and proposals arrive. `review_details` fills the details pane.
+News: `take_proposal_counts` gets the status counts and, from a newer backend, the proposal ids. With ids it asks `review::arrivals`, so a proposal that replaced another also counts. With counts only, it asks `review::news`. Each repository with news gets a toast, and the total never exceeds what waits. `reload_stale_queue` then reloads the open repository's queue when it differs from the ids the status names. It stays out while the app is busy, and a page whose proposal is gone moves to the next one.
 
 ## Items
 
@@ -54,6 +54,9 @@ Counts: `take_proposal_counts` compares the new status counts with the old, tell
 
 - The single-id route exists on every backend. The many-id call is refused by an older backend with an error that says so, so one proposal never depends on the newer call.
 - `decide` blocks. Never call it on the UI thread.
+- The queue reload runs once for each status answer. Otherwise a proposal file that cannot be read would cause a reload every 5 seconds.
+- No reload and no notice for the open repository while the app's own sync or note load runs. It loads the queue itself when it ends.
+- A backend that only sends counts misses a proposal that replaced another, because the count stays equal. That is why ids are preferred.
 - The Approve and Reject buttons wrap onto two lines in a narrow window. Without that, Reject ran under the details pane where no click reached it (found at 1024x768 in the clean-Windows test).
 - A proposal that fails to load sets an error, and the error is cleared again once a later proposal loads.
 - With nothing waiting, the queue is not drawn at all and its width is zero.

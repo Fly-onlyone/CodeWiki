@@ -65,17 +65,23 @@ pub fn worst_ratio(text: Rgb, surface: Rgb, alpha: f32, backdrops: [Rgb; 2]) -> 
 /// to AA. Glass may cost such a text at most this share of what it has.
 const KEEP: f32 = 0.9;
 
+/// Whether `text` is readable on `surface` painted at `alpha` over the opaque
+/// `backdrop`: AA, or `KEEP` of the text's own contrast where that is lower.
+pub fn readable(text: Rgb, surface: Rgb, alpha: f32, backdrop: Rgb) -> bool {
+    let required = AA.min(ratio(text, surface) * KEEP);
+    ratio(text, over(surface, alpha, backdrop)) >= required
+}
+
 /// The lowest opacity, from `floor` up, at which every color in `texts` stays
-/// readable on `surface` over any backdrop between the two given colors.
-///
-/// Readable means AA, or `KEEP` of the text's own contrast where that is
-/// lower. Returns 1.0 when no translucent surface manages it.
+/// readable ([`readable`]) on `surface` over any backdrop between the two
+/// given colors. Returns 1.0 when no translucent surface manages it.
 pub fn fit_alpha(surface: Rgb, texts: &[Rgb], floor: f32, backdrops: [Rgb; 2]) -> f32 {
     const STEP: f32 = 0.02;
     let readable = |alpha: f32| {
         texts.iter().all(|&text| {
-            let required = AA.min(ratio(text, surface) * KEEP);
-            worst_ratio(text, surface, alpha, backdrops) >= required
+            backdrops
+                .iter()
+                .all(|&backdrop| readable(text, surface, alpha, backdrop))
         })
     };
     let mut alpha = floor;

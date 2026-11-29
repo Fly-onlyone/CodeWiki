@@ -17,6 +17,11 @@
 //! column. It carries no text, so it can be clearer than the chrome, and the
 //! backdrop's sky shows through it. Soft fades join it to the column.
 //!
+//! The sky also shows behind the sidebar and the details pane, which are
+//! chrome and carry text. There each of its colors is drawn only as strongly
+//! as that text allows ([`sky_behind_chrome`]): the chrome keeps its opacity,
+//! and the sky gives way.
+//!
 //! The chrome, the page and the borders are all tinted a little toward the
 //! theme's primary color, so that every theme has a mood of its own. The tint
 //! is faint: the theme's three brand colors carry its hues, and surfaces that
@@ -44,14 +49,19 @@ const CHROME_FLOOR: f32 = 0.86;
 /// margin takes the chrome's opacity: a dark page on clear light glass looks
 /// like a hole.
 pub(crate) const MARGIN_MATCHED: f32 = 0.35;
-/// Width of the fade from a margin to the reading column, in design units.
-pub(crate) const FADE: f32 = 96.0;
+/// Width of the fade from a margin to the reading column where there is room
+/// for all of it, in design units.
+const FADE: f32 = 96.0;
 /// Space at the column's full opacity on each side of its text, so that the
 /// fade never runs under a letter, in design units.
 const COLUMN_INSET: f32 = 12.0;
-/// The narrowest a margin may be, fade not counted, in design units. A
+/// The most of a side that its fade may take. A side narrower than
+/// `FADE / FADE_SHARE` gets a shorter fade, so that most of it stays a clear
+/// margin: a side that is nearly all fade shows the sky too dimly to see.
+const FADE_SHARE: f32 = 0.4;
+/// The narrowest a side may be, margin and fade together, in design units. A
 /// narrower one is left at the column's opacity.
-const MIN_MARGIN: f32 = 24.0;
+const MIN_SIDE: f32 = 48.0;
 
 /// Share of the primary color mixed into every chrome surface.
 pub(crate) const CHROME_TINT: f32 = 0.06;
@@ -106,22 +116,12 @@ impl Levels {
     /// The levels for the active theme in this window.
     pub fn for_window(window: &Window, cx: &App) -> Self {
         let theme = cx.theme();
-        let system_dark = matches!(
-            window.appearance(),
-            WindowAppearance::Dark | WindowAppearance::VibrantDark
-        );
         Self::compute(
             rgb(tint(theme.background, theme.primary, PANE_TINT)),
-            rgb(tint(theme.background, theme.primary, CHROME_TINT)),
-            // Links on the page and section labels in the chrome are drawn
-            // in the link color.
-            &[
-                rgb(theme.foreground),
-                rgb(theme.muted_foreground),
-                rgb(theme.link),
-            ],
+            chrome_surface(cx),
+            &texts(cx),
             theme.is_dark(),
-            system_dark,
+            system_dark(window),
         )
     }
 
@@ -175,6 +175,91 @@ fn rgb(color: Hsla) -> Rgb {
     [color.r, color.g, color.b]
 }
 
+fn system_dark(window: &Window) -> bool {
+    matches!(
+        window.appearance(),
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    )
+}
+
+/// The chrome's surface in the active theme, opaque.
+fn chrome_surface(cx: &App) -> Rgb {
+    let theme = cx.theme();
+    rgb(tint(theme.background, theme.primary, CHROME_TINT))
+}
+
+/// The text colors a surface must keep readable. Links on the page and
+/// section labels in the chrome are drawn in the link color.
+fn texts(cx: &App) -> [Rgb; 3] {
+    let theme = cx.theme();
+    [
+        rgb(theme.foreground),
+        rgb(theme.muted_foreground),
+        rgb(theme.link),
+    ]
+}
+
+/// The share of its strength at which each of the sky's `colors` may be
+/// drawn behind the chrome of this window, from 0 (not at all) to 1.
+/// `strongest` is the opacity of the strongest thing drawn there.
+///
+/// The chrome's opacity is fitted to the drifting shapes alone, and for some
+/// themes exactly: nothing lighter may come behind it on a dark system. A sky
+/// color that is darker than that limit costs the text nothing and is drawn
+/// in full; a lighter one is drawn as weakly as the weakest text needs.
+pub fn sky_behind_chrome<const N: usize>(
+    colors: [Hsla; N],
+    strongest: f32,
+    window: &Window,
+    cx: &App,
+) -> [f32; N] {
+    let (theme_dark, system_dark) = (cx.theme().is_dark(), system_dark(window));
+    if theme_dark != system_dark {
+        // The chrome is fitted to any backdrop at all.
+        return [1.0; N];
+    }
+    let levels = Levels::for_window(window, cx);
+    let (surface, texts) = (chrome_surface(cx), texts(cx));
+    let behind = matched_backdrop(system_dark);
+    colors.map(|color| {
+        sky_share(
+            rgb(color),
+            strongest,
+            surface,
+            levels.chrome,
+            &texts,
+            behind,
+        )
+    })
+}
+
+/// The largest share of `strongest` at which `color` may be painted over a
+/// backdrop between the two in `behind`, such that every color in `texts`
+/// stays readable on `surface` at `alpha` over it. In twentieths.
+fn sky_share(
+    color: Rgb,
+    strongest: f32,
+    surface: Rgb,
+    alpha: f32,
+    texts: &[Rgb],
+    behind: [Rgb; 2],
+) -> f32 {
+    const STEPS: u8 = 20;
+    let readable = |share: f32| {
+        behind.iter().all(|&under| {
+            let backdrop = contrast::over(color, strongest * share, under);
+            texts
+                .iter()
+                .all(|&text| contrast::readable(text, surface, alpha, backdrop))
+        })
+    };
+    (0..=STEPS)
+        .rev()
+        .map(|step| f32::from(step) / f32::from(STEPS))
+        .find(|&share| readable(share))
+        .unwrap_or(0.0)
+}
+
 /// `surface` with `share` of `primary` mixed in.
 pub fn tint(surface: Hsla, primary: Hsla, share: f32) -> Hsla {
     surface.blend(primary.opacity(share))
@@ -192,26 +277,55 @@ pub fn tinted_pane(surface: Hsla, cx: &App) -> Hsla {
     tint(surface, cx.theme().primary, PANE_TINT)
 }
 
-/// How wide each clear margin is beside a reading column whose text starts
-/// `gutter` in from the pane's sides, fade not counted; `None` when there is
-/// no room for one. In design units.
-pub fn margin_width(gutter: f32) -> Option<f32> {
-    let width = gutter - COLUMN_INSET - FADE;
-    (width >= MIN_MARGIN).then_some(width)
+/// The clear side of a reading pane: a margin, and the fade from it to the
+/// reading column. In design units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Side {
+    pub margin: f32,
+    pub fade: f32,
 }
 
-/// The surface of a reading pane: clear margins `margin` wide (from
-/// [`margin_width`]) on each side, soft fades, and the column at the pane's
-/// opacity between them. Lay it under the page, filling the pane.
-pub fn reading_surface(levels: Levels, margin: f32, cx: &App) -> Div {
+impl Side {
+    /// How far in from the pane's side the sky shows: across the margin and
+    /// its fade.
+    pub fn clear(self) -> f32 {
+        self.margin + self.fade
+    }
+}
+
+/// The clear side beside a reading column whose text starts `gutter` in from
+/// the pane's sides; `None` when there is no room for one. A wide gutter gets
+/// the full fade and a margin of what is left; a narrower one gets a shorter
+/// fade and keeps most of its width clear, so that the sky does not go out
+/// when a pane opens.
+pub fn side(gutter: f32) -> Option<Side> {
+    let room = gutter - COLUMN_INSET;
+    if room < MIN_SIDE {
+        return None;
+    }
+    let fade = FADE.min(room * FADE_SHARE);
+    Some(Side {
+        margin: room - fade,
+        fade,
+    })
+}
+
+/// The surface of a reading pane: a clear `side` (from [`side`]) at each
+/// edge, margin then fade, and the column at the pane's opacity between
+/// them. Lay it under the page, filling the pane.
+pub fn reading_surface(levels: Levels, side: Side, cx: &App) -> Div {
     use crate::zoom::px;
+    let Side {
+        margin,
+        fade: width,
+    } = side;
     let color = tinted_pane(cx.theme().background, cx);
-    let (side, column) = (levels.margin(color), levels.pane(color));
+    let (edge, column) = (levels.margin(color), levels.pane(color));
     // 90 degrees runs left to right, 270 right to left.
     let fade = |angle: f32| {
         linear_gradient(
             angle,
-            linear_color_stop(side, 0.),
+            linear_color_stop(edge, 0.),
             linear_color_stop(column, 1.),
         )
     };
@@ -219,11 +333,11 @@ pub fn reading_surface(levels: Levels, margin: f32, cx: &App) -> Div {
     div()
         .flex()
         .size_full()
-        .child(strip().w(px(margin)).bg(side))
-        .child(strip().w(px(FADE)).bg(fade(90.)))
+        .child(strip().w(px(margin)).bg(edge))
+        .child(strip().w(px(width)).bg(fade(90.)))
         .child(div().h_full().flex_1().bg(column))
-        .child(strip().w(px(FADE)).bg(fade(270.)))
-        .child(strip().w(px(margin)).bg(side))
+        .child(strip().w(px(width)).bg(fade(270.)))
+        .child(strip().w(px(margin)).bg(edge))
 }
 
 /// The theme's border, pulled toward its primary color.
@@ -339,6 +453,59 @@ mod tests {
         }
     }
 
+    /// The opacity of the strongest part of the sky behind the chrome, as
+    /// `backdrop` draws it.
+    const SKY: f32 = 0.6;
+
+    #[test]
+    fn the_sky_behind_the_chrome_leaves_every_bundled_text_readable() {
+        let mut drawn = 0;
+        for content in crate::themes::BUNDLED {
+            let set: serde_json::Value = serde_json::from_str(content).unwrap();
+            for theme in set["themes"].as_array().unwrap() {
+                let color = |key: &str| theme["colors"][key].as_str().map(hex);
+                let dark = theme["mode"] == "dark";
+                let primary = color("primary.background").unwrap();
+                let surface = contrast::over(primary, CHROME_TINT, color("background").unwrap());
+                let texts = [
+                    color("foreground").unwrap(),
+                    color("muted.foreground").unwrap(),
+                    color("link").unwrap(),
+                ];
+                let behind = matched_backdrop(dark);
+                // The brand colors, which are the sky's.
+                let brand = ["primary.background", "link", "sidebar.primary.background"];
+                for sky in brand.into_iter().filter_map(color) {
+                    let share = sky_share(sky, SKY, surface, CHROME_MATCHED_FLOOR, &texts, behind);
+                    assert!((0.0..=1.0).contains(&share), "{share}");
+                    for under in behind {
+                        let backdrop = contrast::over(sky, SKY * share, under);
+                        for text in texts {
+                            assert!(
+                                contrast::readable(text, surface, CHROME_MATCHED_FLOOR, backdrop),
+                                "{} at {share}",
+                                theme["name"]
+                            );
+                        }
+                    }
+                    drawn += usize::from(share > 0.0);
+                }
+            }
+        }
+        assert!(drawn > 0, "no theme shows any of the sky behind its chrome");
+    }
+
+    #[test]
+    fn a_sky_color_no_lighter_than_the_backdrop_is_drawn_in_full_on_a_dark_theme() {
+        let surface = contrast::over(hex(VIOLET[4]), CHROME_TINT, hex(VIOLET[0]));
+        let texts = [hex(VIOLET[1]), hex(VIOLET[2]), hex(VIOLET[3])];
+        let behind = matched_backdrop(true);
+        let share = |sky: Rgb| sky_share(sky, SKY, surface, CHROME_MATCHED_FLOOR, &texts, behind);
+        assert_eq!(share(BLACK), 1.0);
+        assert_eq!(share(behind[1]), 1.0);
+        // White is as light as a backdrop gets: it must give way.
+        assert!(share(WHITE) < 1.0, "{}", share(WHITE));
+    }
     #[test]
     fn the_tinted_page_is_still_glass_and_the_chrome_no_denser() {
         for (theme, dark) in [(VIOLET, true), (VIOLET_LIGHT, false)] {
@@ -386,16 +553,31 @@ mod tests {
     }
 
     #[test]
-    fn a_margin_needs_room_beside_its_fade() {
+    fn a_wide_gutter_gets_the_full_fade_and_a_narrow_one_a_smaller_side() {
         // A wide window: the margin is what the fade and the inset leave.
-        assert_eq!(margin_width(300.0), Some(300.0 - COLUMN_INSET - FADE));
-        assert_eq!(
-            margin_width(COLUMN_INSET + FADE + MIN_MARGIN),
-            Some(MIN_MARGIN)
-        );
-        // Too narrow, or the least gutter a page keeps: no margin at all.
-        assert_eq!(margin_width(COLUMN_INSET + FADE + MIN_MARGIN - 1.0), None);
-        assert_eq!(margin_width(24.0), None);
+        let wide = side(300.0).unwrap();
+        assert_eq!(wide.fade, FADE);
+        assert_eq!(wide.margin, 300.0 - COLUMN_INSET - FADE);
+        // Both panes open in a window of 1462: the side fills the gutter up
+        // to the inset, and more of it is clear margin than fade.
+        let narrow = side(121.0).unwrap();
+        assert!(narrow.fade < FADE, "{narrow:?}");
+        assert!(narrow.margin > narrow.fade, "{narrow:?}");
+        assert!((narrow.clear() + COLUMN_INSET - 121.0).abs() < 1e-3);
+        // No jump where the fade starts to shrink.
+        let full = COLUMN_INSET + FADE / FADE_SHARE;
+        let above = side(full + 0.5).unwrap();
+        let below = side(full - 0.5).unwrap();
+        assert!((above.fade - below.fade).abs() < 1.0, "{above:?} {below:?}");
+        assert!((above.margin - below.margin).abs() < 1.0);
+    }
+
+    #[test]
+    fn a_gutter_too_narrow_for_a_side_gets_none() {
+        assert!(side(COLUMN_INSET + MIN_SIDE).is_some());
+        assert_eq!(side(COLUMN_INSET + MIN_SIDE - 1.0), None);
+        // The least gutter a page keeps.
+        assert_eq!(side(24.0), None);
     }
 
     #[test]

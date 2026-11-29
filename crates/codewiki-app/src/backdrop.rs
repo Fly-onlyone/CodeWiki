@@ -10,14 +10,19 @@
 //! is strongest in the middle and fades to nothing at the rim.
 //!
 //! Over the color lies a sky of notes and the links between them
-//! (`constellation.rs`), which says what the app is about. It is drawn only
-//! in the clear margins beside the reading column ([`Margins`]): there the
+//! (`constellation.rs`), which says what the app is about. It is drawn in
+//! the clear margins beside the reading column ([`Margins`]): there the
 //! page's glass is at its thinnest and carries no text, so the sky can be
-//! strong without making anything harder to read. None of it is behind the
-//! chrome, whose glass `glass` fits to [`STRENGTH`] of the shapes alone, nor
-//! behind the column, where moving light would pull the eye off the text.
-//! Light runs along the links: now and then by itself, and often while a wiki
-//! is being written ([`set_writing`]). What is near the pointer brightens.
+//! strong without making anything harder to read. Light runs along the links
+//! there: now and then by itself, and often while a wiki is being written
+//! ([`set_writing`]). What is near the pointer brightens.
+//!
+//! A zoomed or narrow window has no margins, so the sky is also drawn behind
+//! the sidebar and the details pane. Those are chrome, whose glass `glass`
+//! fits to [`STRENGTH`] of the shapes alone, and they carry text: there each
+//! color of the sky is only as strong as that text allows
+//! (`glass::sky_behind_chrome`), and nothing moves along the links. None of
+//! it is behind the column, where it would pull the eye off the text.
 //!
 //! Settings → Appearance turns the whole backdrop off ([`set_shown`]): plain
 //! Mica behind the glass, and a page as dense as its column.
@@ -100,8 +105,9 @@ fn ring_alpha(total: f32) -> f32 {
 /// How strongly each part of the sky colors what is behind the margins'
 /// glass. The margins carry no text, so no contrast limit applies to these.
 /// These and the pointer's light, the sizes and widths below, were chosen by
-/// eye on 2026-11-24.
-const LINK_ALPHA: f32 = 0.32;
+/// eye on 2026-11-24; the links were made stronger on 2026-11-29, so that
+/// the few that cross a narrow margin still show.
+const LINK_ALPHA: f32 = 0.52;
 const NODE_ALPHA: f32 = 0.6;
 const PULSE_ALPHA: f32 = 0.95;
 /// Added to a node or link right under the pointer, less further off.
@@ -169,20 +175,46 @@ pub fn set_writing(on: bool, cx: &mut App) {
     }
 }
 
-/// The clear margins on the left and right of the reading column, in window
-/// coordinates: where the sky is drawn. The app, which lays the page out,
-/// writes them; the shell reads them.
+/// Where the sky is drawn, in window coordinates: the clear margins on the
+/// left and right of the reading column, and the side panes. The app, which
+/// lays the window out, writes them; the shell reads them.
 #[derive(Default)]
 pub struct Margins {
     sides: Cell<Option<[Bounds<Pixels>; 2]>>,
+    /// The sidebar and the details pane, each while it is in the window.
+    panes: Cell<[Option<Bounds<Pixels>>; 2]>,
     /// The view to draw again when they change.
     reader: Cell<Option<EntityId>>,
 }
+
+/// The sidebar's place in [`Margins::set_pane`].
+pub const SIDEBAR: usize = 0;
+/// The details pane's place in [`Margins::set_pane`].
+pub const DETAILS: usize = 1;
 
 impl Margins {
     /// The two margins; `None` while the page has none.
     pub fn get(&self) -> Option<[Bounds<Pixels>; 2]> {
         self.sides.get()
+    }
+
+    /// The side panes that are in the window.
+    fn panes(&self) -> [Option<Bounds<Pixels>>; 2] {
+        self.panes.get()
+    }
+
+    /// Say where side pane `index` is ([`SIDEBAR`] or [`DETAILS`]), or that
+    /// it is not in the window. As cheap, and as late, as [`Self::set`].
+    pub fn set_pane(&self, index: usize, bounds: Option<Bounds<Pixels>>, cx: &mut App) {
+        let mut panes = self.panes.get();
+        if panes[index] == bounds {
+            return;
+        }
+        panes[index] = bounds;
+        self.panes.set(panes);
+        if let Some(reader) = self.reader.get() {
+            doc_view::notify_after_draw(reader, cx);
+        }
     }
 
     fn read_by(&self, reader: EntityId) {
@@ -422,13 +454,40 @@ impl<V: Render> Shell<V> {
         true
     }
 
-    /// The sky as this frame shows it, or `None` while the page has no clear
-    /// margins. The pointer lights it only while it moves.
+    /// The sky as this frame shows it, or `None` while the window has neither
+    /// clear margins nor a side pane. The pointer lights it only while it
+    /// moves.
     // In the screen's pixels, as the shapes: zoom leaves the sky alone.
     #[allow(clippy::disallowed_methods)]
     fn sky(&self, moving: bool, window: &Window, cx: &App) -> Option<Sky> {
-        let sides = self.margins.get()?;
         let brand = crate::themes::Brand::of(cx.theme());
+        let colors = [brand.primary, brand.secondary, brand.tertiary];
+        // The margins carry no text: the sky in full, with its light.
+        let mut regions: Vec<Region> = self
+            .margins
+            .get()
+            .into_iter()
+            .flatten()
+            .map(|bounds| Region {
+                bounds,
+                shares: [1.0; CLUSTERS],
+                lively: true,
+            })
+            .collect();
+        // The side panes carry text: as much of each color as it allows.
+        let panes = self.margins.panes();
+        if panes.iter().any(Option::is_some) {
+            let strongest = LINK_ALPHA.max(NODE_ALPHA);
+            let shares = glass::sky_behind_chrome(colors, strongest, window, cx);
+            regions.extend(panes.into_iter().flatten().map(|bounds| Region {
+                bounds,
+                shares,
+                lively: false,
+            }));
+        }
+        if regions.is_empty() {
+            return None;
+        }
         let viewport = window.viewport_size();
         let pointer = (moving && window.is_window_hovered()).then(|| window.mouse_position());
         Some(Sky::new(
@@ -438,8 +497,8 @@ impl<V: Render> Shell<V> {
             self.clock,
             (viewport.width / px(1.), viewport.height / px(1.)),
             pointer.map(|p| (p.x / px(1.), p.y / px(1.))),
-            [brand.primary, brand.secondary, brand.tertiary],
-            sides,
+            colors,
+            regions,
         ))
     }
 
@@ -608,14 +667,23 @@ struct Glint {
     flash: f32,
 }
 
+/// A part of the window that the sky shows in.
+struct Region {
+    bounds: Bounds<Pixels>,
+    /// The share of its strength at which each cluster's color is drawn.
+    shares: [f32; CLUSTERS],
+    /// Whether light moves in it: the pulses, and what the pointer lights.
+    lively: bool,
+}
+
 /// The sky of one frame, in the screen's pixels, ready to paint.
 struct Sky {
     colors: [Hsla; CLUSTERS],
     nodes: Vec<Spot>,
     links: Vec<Line>,
     glints: Vec<Glint>,
-    /// The margins it shows in; nothing of it is painted elsewhere.
-    sides: [Bounds<Pixels>; 2],
+    /// Where it shows; nothing of it is painted elsewhere.
+    regions: Vec<Region>,
 }
 
 impl Sky {
@@ -630,7 +698,7 @@ impl Sky {
         size: (f32, f32),
         pointer: Option<At>,
         colors: [Hsla; CLUSTERS],
-        sides: [Bounds<Pixels>; 2],
+        regions: Vec<Region>,
     ) -> Self {
         let places: Vec<At> = sky
             .nodes
@@ -685,21 +753,22 @@ impl Sky {
             nodes,
             links,
             glints,
-            sides,
+            regions,
         }
     }
 
     fn paint(&self, window: &mut Window) {
-        for side in self.sides {
-            window.with_content_mask(Some(ContentMask { bounds: side }), |window| {
-                self.paint_once(window)
+        for region in &self.regions {
+            let bounds = region.bounds;
+            window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                self.paint_once(region, window)
             });
         }
     }
 
     // The sky keeps the screen's pixels at every zoom, as the shapes do.
     #[allow(clippy::disallowed_methods)]
-    fn paint_once(&self, window: &mut Window) {
+    fn paint_once(&self, region: &Region, window: &mut Window) {
         let at = |(x, y): At| point(px(x), px(y));
         let stroke = |width: f32, from: At, to: At| {
             let mut line = PathBuilder::stroke(px(width));
@@ -713,8 +782,15 @@ impl Sky {
             shape.build().ok()
         };
         // Links, then nodes over their ends: one path for each cluster, so
-        // that the whole sky costs six draws.
-        for (cluster, &color) in self.colors.iter().enumerate() {
+        // that the sky costs six draws in each region. A color the region
+        // has no share of is not drawn there.
+        let clusters = || {
+            let shares = region.shares;
+            (self.colors.iter().copied().enumerate())
+                .map(move |(cluster, color)| (cluster, color, shares[cluster]))
+                .filter(|&(_, _, share)| share > 0.0)
+        };
+        for (cluster, color, share) in clusters() {
             let mut lines = PathBuilder::stroke(px(LINK_WIDTH));
             let mut any = false;
             for line in self.links.iter().filter(|line| line.cluster == cluster) {
@@ -723,10 +799,10 @@ impl Sky {
                 any = true;
             }
             if any && let Ok(path) = lines.build() {
-                window.paint_path(path, color.opacity(LINK_ALPHA));
+                window.paint_path(path, color.opacity(LINK_ALPHA * share));
             }
         }
-        for (cluster, &color) in self.colors.iter().enumerate() {
+        for (cluster, color, share) in clusters() {
             let mut discs = PathBuilder::fill();
             let mut any = false;
             for node in self.nodes.iter().filter(|node| node.cluster == cluster) {
@@ -734,8 +810,11 @@ impl Sky {
                 any = true;
             }
             if any && let Ok(path) = discs.build() {
-                window.paint_path(path, color.opacity(NODE_ALPHA));
+                window.paint_path(path, color.opacity(NODE_ALPHA * share));
             }
+        }
+        if !region.lively {
+            return;
         }
         // What the pointer lights, each as brightly as it is near.
         for line in self.links.iter().filter(|line| line.lit > 0.0) {

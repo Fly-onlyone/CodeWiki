@@ -540,6 +540,9 @@ struct AppView {
     margins: Rc<backdrop::Margins>,
     /// Whether this frame gave the page clear margins.
     margins_placed: std::cell::Cell<bool>,
+    /// Whether this frame built the sidebar and the details pane, which the
+    /// sky shows behind.
+    panes_placed: std::cell::Cell<[bool; 2]>,
     /// Markdown of the current page, ready for the viewer.
     rendered: String,
     /// Diagrams of the current page, addressed by index from `rendered`.
@@ -813,6 +816,7 @@ impl AppView {
             page_placed: std::cell::Cell::new(false),
             margins: Rc::default(),
             margins_placed: std::cell::Cell::new(false),
+            panes_placed: std::cell::Cell::new([false; 2]),
             rendered: String::new(),
             diagrams: Vec::new(),
             diagram_store: diagrams::Diagrams::default(),
@@ -5150,14 +5154,14 @@ impl AppView {
 
     fn viewer(&self, cx: &mut Context<Self>) -> Div {
         let page = self.page_content(cx);
-        let margin = self.margin_width(cx);
+        let side = self.reading_side(cx);
         // With clear margins the pane has no surface of its own: the bars
         // above the page bring theirs, since their text runs into the
         // margins, and the page lies on clear margins and a dense column.
         let pane = self
             .glass
             .pane(glass::tinted_pane(cx.theme().background, cx));
-        let bar = move |bar: Div| bar.when(margin.is_some(), |bar| bar.bg(pane));
+        let bar = move |bar: Div| bar.when(side.is_some(), |bar| bar.bg(pane));
         v_flex()
             .flex_1()
             .min_w_0()
@@ -5172,14 +5176,14 @@ impl AppView {
             .when_some(self.agent_view_notice(cx), |this, notice| {
                 this.child(bar(notice))
             })
-            .child(self.on_reading_glass(page, margin, cx))
+            .child(self.on_reading_glass(page, side, cx))
     }
 
-    /// How wide the clear margins beside the page's reading column are, in
-    /// design units; `None` when the page gets none: the backdrop is off,
-    /// the page has no centred column (the graph, the settings, the editor),
-    /// or the pane is too narrow for them.
-    fn margin_width(&self, cx: &App) -> Option<f32> {
+    /// The clear side at each edge of the page, beside its reading column:
+    /// a margin and its fade, in design units; `None` when the page gets
+    /// none: the backdrop is off, the page has no centred column (the graph,
+    /// the settings, the editor), or the pane is too narrow for one.
+    fn reading_side(&self, cx: &App) -> Option<glass::Side> {
         if !backdrop::shown(cx) || self.editing.is_some() {
             return None;
         }
@@ -5187,32 +5191,32 @@ impl AppView {
             Page::Graph | Page::Settings(_) => return None,
             _ => reading_measure(&self.page),
         };
-        glass::margin_width(reading::gutter(self.pane_width, measure))
+        glass::side(reading::gutter(self.pane_width, measure))
     }
 
-    /// `page` over the glass of a reading pane with clear margins `margin`
-    /// wide, which it tells the shell about, so that the sky shows in them.
-    /// Without margins, `page` alone: the pane under it has its surface.
+    /// `page` over the glass of a reading pane with a clear `side` at each
+    /// edge, which it tells the shell about, so that the sky shows in them.
+    /// Without sides, `page` alone: the pane under it has its surface.
     fn on_reading_glass(
         &self,
         page: AnyElement,
-        margin: Option<f32>,
+        side: Option<glass::Side>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some(margin) = margin else {
+        let Some(side) = side else {
             return page;
         };
         self.margins_placed.set(true);
         let margins = self.margins.clone();
         // The sky shows in a margin and in its fade.
-        let clear = margin + glass::FADE;
+        let clear = side.clear();
         let report = canvas(
             move |bounds, _, cx| {
                 let width = px(clear).min(bounds.size.width / 2.);
-                let side = size(width, bounds.size.height);
+                let strip = size(width, bounds.size.height);
                 let right = point(bounds.origin.x + bounds.size.width - width, bounds.origin.y);
                 margins.set(
-                    Some([Bounds::new(bounds.origin, side), Bounds::new(right, side)]),
+                    Some([Bounds::new(bounds.origin, strip), Bounds::new(right, strip)]),
                     cx,
                 );
             },
@@ -5225,13 +5229,30 @@ impl AppView {
             .min_h_0()
             .relative()
             .child(
-                glass::reading_surface(self.glass, margin, cx)
+                glass::reading_surface(self.glass, side, cx)
                     .absolute()
                     .inset_0()
                     .child(report),
             )
             .child(page)
             .into_any_element()
+    }
+
+    /// Tells the shell where side pane `pane` is in this frame
+    /// (`backdrop::SIDEBAR` or `backdrop::DETAILS`), so that the sky shows
+    /// behind it. Draws nothing; goes into the frame that holds the pane, and
+    /// so follows it while it slides.
+    fn sky_behind(&self, pane: usize) -> impl IntoElement + use<> {
+        let mut placed = self.panes_placed.get();
+        placed[pane] = true;
+        self.panes_placed.set(placed);
+        let margins = self.margins.clone();
+        canvas(
+            move |bounds, _, cx| margins.set_pane(pane, Some(bounds), cx),
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0()
     }
 
     /// The page itself: a note as Markdown with its illustration in it, or
@@ -6065,6 +6086,7 @@ impl Render for AppView {
         let _ = self.notes.iter().filter(|n| n.state == "stale").count();
         self.page_placed.set(false);
         self.margins_placed.set(false);
+        self.panes_placed.set([false; 2]);
         self.glass = glass::Levels::for_window(window, cx);
         // Components that draw their own surfaces read the levels from here.
         if cx.try_global::<glass::Levels>() != Some(&self.glass) {
@@ -6175,6 +6197,12 @@ impl Render for AppView {
         // Nor, without clear margins, any sky.
         if !self.margins_placed.get() {
             self.margins.set(None, cx);
+        }
+        // Nor behind a side pane that is hidden, or that the page has none of.
+        for (pane, placed) in self.panes_placed.get().into_iter().enumerate() {
+            if !placed {
+                self.margins.set_pane(pane, None, cx);
+            }
         }
         root
     }
@@ -6378,7 +6406,7 @@ impl AppView {
         let pane = self
             .glass
             .pane(glass::tinted_pane(cx.theme().background, cx));
-        let margins = self.margin_width(cx).is_some();
+        let margins = self.reading_side(cx).is_some();
         if self.fills_window() {
             let column = v_flex()
                 .flex_1()
@@ -6437,6 +6465,8 @@ impl AppView {
                         .flex_none()
                         .justify_end()
                         .overflow_hidden()
+                        .relative()
+                        .child(self.sky_behind(backdrop::SIDEBAR))
                         .child(self.sidebar(cx)),
                 )
             })
@@ -6487,6 +6517,8 @@ impl AppView {
                                         .h_full()
                                         .flex_none()
                                         .overflow_hidden()
+                                        .relative()
+                                        .child(self.sky_behind(backdrop::DETAILS))
                                         .child(self.details(cx)),
                                 )
                             }),

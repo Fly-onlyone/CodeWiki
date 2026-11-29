@@ -431,6 +431,7 @@ Set-Content $errorLinesFile "" -NoNewline
 $ExpectedReports = @(
     @{ Case = "ER1"; Program = "sentry-test"; Message = "test report from .*, sent on request"; Reason = "ER1 sends the test report" }
     @{ Case = "ER1"; Program = "sentry-test"; Message = "^panic: .*test panic, sent on request"; Reason = "ER1 sends the test panic" }
+    @{ Case = "S3"; Program = "mcp"; Message = "failed to start: connection closed: initialize request"; Reason = "S3 starts the bridge with no client behind it, to see whether Windows lets it run" }
 )
 
 # Called at the end of every case, in one call to the guest: put the switch
@@ -2457,12 +2458,15 @@ Test-Case "RV3" "A waiting proposal is replaced" "a second change to the same co
     $first = Invoke-GuestBackendScript -TimeoutSec 600 -Script $replaceProposal.Replace('{{REPO}}', $guestRepo).Replace('{{STEP}}', '1')
     $one = Save-ShotBurst "proposal-first" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $start "toast review:") }
     $firstToast = [bool](Get-AppLogSince $start "toast review:")
-    # Character Map is in every Windows and is one plain window.
-    Start-GuestExe -Exe "C:\Windows\System32\charmap.exe"
-    [void](Wait-Until -TimeoutSec 10 -What "Character Map has a window" { Get-GuestWindowInfo "charmap" })
-    $front = [bool](Get-GuestWindowInfo "charmap")
-    if ($front) { [void](Show-GuestWindow -ProcessName "charmap") }
-    Hold-For 7 -Reason "RV3: the first notice ends, so the second is a new one, with the app behind another window"
+    # A click on an empty part of the taskbar gives it the foreground: the
+    # app's window stays on screen and is no longer the one in front. A window
+    # started here would open behind the app (Start-GuestExe gives no focus),
+    # and a click where it should be lands on the app.
+    $info = Get-GuestWindowInfo "codewiki-app"
+    if (-not $info) { throw "the app has no window" }
+    Send-Click -X 60 -Y ([int](($info.Free.Bottom + $info.Screen.Height) / 2))
+    Hold-For 7 -Reason "RV3: the first notice ends, so the second is a new one, with the app no longer in front"
+    $behind = -not (Get-GuestWindowInfo "codewiki-app").Foreground
     $mark = Get-AppLogMark
     $second = Invoke-GuestBackendScript -TimeoutSec 600 -Script $replaceProposal.Replace('{{REPO}}', $guestRepo).Replace('{{STEP}}', '2')
     $two = Save-ShotBurst "proposal-replaced" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast review:") }
@@ -2473,7 +2477,6 @@ $id = Get-RepoId 'cw-core'
 $list = Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json
 foreach ($proposal in @(@($list) | Where-Object { $_.status -eq 'pending' })) { 'reject: ' + (Invoke-Backend POST "/v1/repos/$id/proposals/$($proposal.id)/reject") }
 '@)
-    Invoke-GuestScript -Script "Stop-Process -Name charmap -Force -ErrorAction SilentlyContinue" | Out-Null
     Stop-GuestApp
     $read = { param($text, $name) if ($text -match "(?m)^${name}: (.*)$") { $Matches[1].Trim() } else { "" } }
     $pending1, $pending2 = (& $read $first.Output "pending"), (& $read $second.Output "pending")
@@ -2481,10 +2484,10 @@ foreach ($proposal in @(@($list) | Where-Object { $_.status -eq 'pending' })) { 
     $secondToast = [bool]($lines | Where-Object { $_ -match "toast review:" })
     $toWindows = [bool]($lines | Where-Object { $_ -match "Windows notification review:" })
     $replaced = $pending1 -eq "1" -and $pending2 -eq "1" -and $ids1 -and $ids2 -and $ids1 -ne $ids2
-    $status = if (-not ($replaced -and $firstToast -and $secondToast) -or $errors) { "fail" } elseif (-not $front) { "note" } elseif ($toWindows) { "pass" } else { "fail" }
+    $status = if (-not ($replaced -and $firstToast -and $secondToast) -or $errors) { "fail" } elseif (-not $behind) { "note" } elseif ($toWindows) { "pass" } else { "fail" }
     Add-Result -Id "RV3" -Title "A waiting proposal is replaced" -Expect "one proposal waits before and after, with another id; the log says 'toast review:<repo>' both times and 'Windows notification review:<repo>' the second time; no Error line" `
         -Status $status -Shots @($one, $two) -Output ($first.Output + "`n--- second`n" + $second.Output + "`n--- the app's log`n" + ($lines -join "`n") + "`n--- errors`n" + ($errors -join "`n") + "`n--- end`n" + $end.Output) `
-        -Observed "a note edited by hand and its code changed twice: proposals waiting $pending1, then $pending2; the id changed: $($ids1 -ne $ids2); a review toast after the first sync $firstToast, after the second $secondToast; Character Map in front for the second: $front; the notice also sent to Windows by the app's own sender: $toWindows; Error lines in the app's log: $(@($errors).Count); read the second contact sheet: a Windows notification 'new review in cw-core' over Character Map"
+        -Observed "a note edited by hand and its code changed twice: proposals waiting $pending1, then $pending2; the id changed: $($ids1 -ne $ids2); a review toast after the first sync $firstToast, after the second $secondToast; the app's window on screen and not in front for the second (the taskbar clicked): $behind; the notice also sent to Windows by the app's own sender: $toWindows; Error lines in the app's log: $(@($errors).Count); read the second contact sheet: the toast in the window and a Windows notification '1 new review in cw-core' at the screen's corner"
 }
 
 # Search suggests while the user types: the field under the toolbar lists
@@ -2926,8 +2929,10 @@ Test-Case "TH1" "The bundled themes" "each of the eight bundled themes is drawn 
         }
     }
     $fallback = Get-ImageChange $files[0] $files[$names.Count]
-    Add-Result -Id "TH1" -Title "The bundled themes" -Expect "every two of the eight pictures differ widely; the picture of a saved 'CodeWiki Violet' is that of GitHub Dark Dimmed" `
-        -Status $(if ($least -ge 0.10 -and $fallback -le 0.03) { "pass" } else { "fail" }) -Shots $taken `
+    # Everforest Light and Solarized Light both stand on a cream background and
+    # differ in their text and main colors: 4.7 percent of a 1600x900 screen.
+    Add-Result -Id "TH1" -Title "The bundled themes" -Expect "every two of the eight pictures differ; the picture of a saved 'CodeWiki Violet' is that of GitHub Dark Dimmed" `
+        -Status $(if ($least -ge 0.02 -and $fallback -le 0.01) { "pass" } else { "fail" }) -Shots $taken `
         -Observed "started on each saved theme at 992x688: the two most alike are $pair, $([math]::Round($least * 100, 1)) percent of the screen apart; 'CodeWiki Violet' (gone since 0.8.0) against GitHub Dark Dimmed: $([math]::Round($fallback * 100, 1)) percent; theme.txt after each start: $($kept -join ' | '); read the screenshots: each theme has a main color of its own, the dark ones sit at a soft slate level and not near black, and every text is readable"
 }
 
@@ -4927,6 +4932,14 @@ Test-Case "HK1" "The stop hook orders one sync after a commit" "silent while the
 $ErrorActionPreference = 'Continue'
 $git = "$env:ProgramFiles\Git\cmd\git.exe"
 $dir = '{{DIR}}'
+# The hook asks git, which Claude Code's Git Bash has on its PATH.
+"git on PATH: $([bool](Get-Command git -ErrorAction SilentlyContinue))"
+$env:Path = "$env:ProgramFiles\Git\cmd;$env:Path"
+# The hook orders only while auto explaining is on (no file means on), and the
+# plugin cases turn it off for the whole pass: on for this case, then as it was.
+$switch = Join-Path $env:LOCALAPPDATA 'CodeWiki\auto-explain.txt'
+$was = if (Test-Path $switch) { Get-Content $switch -Raw } else { $null }
+Remove-Item $switch -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force (Join-Path $dir 'src') | Out-Null
 [System.IO.File]::WriteAllText((Join-Path $dir 'Cargo.toml'), "[package]`nname = `"hk-demo`"`n")
@@ -4944,6 +4957,7 @@ Git add -A; Git commit -q -m code
 "order: " + ((Turn) -replace '\s*\r?\n\s*', ' ')
 "next turn: [$(Turn)]"
 "changed: [$((& $git -C $dir status --porcelain 2>&1 | Out-String).Trim())]"
+if ($null -ne $was) { [System.IO.File]::WriteAllText($switch, $was) }
 $global:LASTEXITCODE = 0
 '@).Replace('{{DIR}}', $dir)
     Remove-GuestProjects "hk-demo"

@@ -365,6 +365,28 @@ fn codewiki_binary() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(name))
 }
 
+/// The part of a request's `path` a log may hold: the route, without the
+/// query string, which carries what the user searched for.
+fn route(path: &str) -> &str {
+    path.split_once('?').map_or(path, |(route, _)| route)
+}
+
+/// Note a request in the log at Debug: its method, its route and how it
+/// ended. Never the query string, the token or a body. The HTTP client's own
+/// lines hold all three, and the logger keeps none of them
+/// (`cw_core::logs`).
+fn noted<T>(
+    method: &str,
+    path: &str,
+    response: Result<ureq::http::Response<T>, ureq::Error>,
+) -> Result<ureq::http::Response<T>, ureq::Error> {
+    match &response {
+        Ok(answer) => log::debug!("{method} {} {}", route(path), answer.status().as_u16()),
+        Err(_) => log::debug!("{method} {} failed", route(path)),
+    }
+    response
+}
+
 impl Backend {
     /// The backend that was named: by `CODEWIKI_URL`, or else by the app's
     /// settings. `None` when neither names one, and the backend on this
@@ -690,31 +712,39 @@ impl Backend {
     }
 
     pub fn get(&self, path: &str) -> Result<Value, String> {
-        Self::finish(
+        Self::finish(noted(
+            "GET",
+            path,
             self.authorized(self.agent.get(&format!("{}{path}", self.url)))
                 .call(),
-        )
+        ))
     }
 
     pub fn put(&self, path: &str, body: &Value) -> Result<Value, String> {
-        Self::finish(
+        Self::finish(noted(
+            "PUT",
+            path,
             self.authorized(self.agent.put(&format!("{}{path}", self.url)))
                 .send_json(body),
-        )
+        ))
     }
 
     pub fn post(&self, path: &str, body: &Value) -> Result<Value, String> {
-        Self::finish(
+        Self::finish(noted(
+            "POST",
+            path,
             self.authorized(self.agent.post(&format!("{}{path}", self.url)))
                 .send_json(body),
-        )
+        ))
     }
 
     pub fn delete(&self, path: &str) -> Result<Value, String> {
-        Self::finish(
+        Self::finish(noted(
+            "DELETE",
+            path,
             self.authorized(self.agent.delete(&format!("{}{path}", self.url)))
                 .call(),
-        )
+        ))
     }
 
     /// Id of the repository at `path`, registering it on first use.
@@ -812,6 +842,18 @@ fn parse_decide_results(answer: &Value) -> Result<Vec<DecideResult>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_logged_route_has_no_query() {
+        assert_eq!(
+            route("/v1/repos/r/search?q=secret&limit=5"),
+            "/v1/repos/r/search"
+        );
+        assert_eq!(route("/v1/repos"), "/v1/repos");
+        assert_eq!(route("/v1/x?"), "/v1/x");
+        assert_eq!(route("?q=secret"), "");
+        assert_eq!(route("/v1/x?a=1?b=2"), "/v1/x");
+    }
 
     #[test]
     fn encodes_query_values() {

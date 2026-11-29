@@ -789,6 +789,7 @@ impl AppView {
         self.close_repo();
         // The next backend's counts of proposals are its first: no news.
         self.review.counts = None;
+        self.review.ids = None;
         self.settings.backend = None;
         self.busy = Some("Connecting".into());
         self.error = None;

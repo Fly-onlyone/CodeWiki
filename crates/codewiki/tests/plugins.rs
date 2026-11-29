@@ -77,6 +77,93 @@ fn both_plugins_start_the_same_server_and_hook() {
             "codewiki hook session-start"
         };
         assert_eq!(commands, [expected], "{plugin}");
+
+        // At the end of a turn only Claude Code asks: the answer that holds
+        // the agent to a sync is Claude Code's, and the hook itself says
+        // nothing to another host.
+        let stops: Vec<&str> = hooks["hooks"]["Stop"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|group| group["hooks"].as_array().into_iter().flatten())
+            .filter_map(|hook| hook["command"].as_str())
+            .collect();
+        if plugin == CLAUDE {
+            assert_eq!(stops, ["codewiki hook stop"], "{plugin}");
+        } else {
+            assert!(stops.is_empty(), "{plugin}: {stops:?}");
+        }
+        // No other event has a hook; one added here needs a test of its own.
+        let events: Vec<&String> = hooks["hooks"].as_object().expect(plugin).keys().collect();
+        let expected: &[&str] = if plugin == CLAUDE {
+            &["SessionStart", "Stop"]
+        } else {
+            &["SessionStart"]
+        };
+        assert_eq!(events, expected, "{plugin}");
+    }
+}
+
+/// A hook that hangs would hold every turn of the agent.
+#[test]
+fn every_hook_of_the_claude_plugin_has_a_short_timeout() {
+    let hooks = json(&format!("{CLAUDE}/hooks/hooks.json"));
+    let mut seen = 0;
+    for (event, groups) in hooks["hooks"].as_object().unwrap() {
+        for hook in groups
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|group| group["hooks"].as_array().into_iter().flatten())
+        {
+            assert_eq!(hook["type"], "command", "{event}");
+            let timeout = hook["timeout"].as_u64().expect(event);
+            assert!((1..=10).contains(&timeout), "{event}: {timeout} s");
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, 2);
+}
+
+/// The order at the end of a turn tells the agent to launch note-writers
+/// "if its answer says that notes wait for an explanation": the answer of
+/// `sync_wiki` must say it in those words, and the agent and the skills must
+/// know what a sync alone is.
+#[test]
+fn the_sync_order_follows_what_a_sync_answers() {
+    const PHRASE: &str = "notes wait for an explanation";
+    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    assert!(bridge.contains(&format!("{{}} {PHRASE}: ")), "the bridge");
+    let briefing = read("crates/cw-wiki/src/briefing.rs");
+    assert!(
+        briefing.contains(&format!("If its answer says that {PHRASE}, ")),
+        "the briefing"
+    );
+    assert!(briefing.contains("call the MCP tool `sync_wiki` once"));
+
+    let agent = read(&format!("{CLAUDE}/agents/note-writer.md"));
+    assert!(
+        frontmatter(&agent, "description")
+            .unwrap()
+            .contains("to sync a wiki that is behind the code"),
+        "the agent's description says when else to launch it"
+    );
+    assert!(
+        agent.contains("If the prompt asks for a sync, step 1 of the skill does it.")
+            && agent.contains("the wiki is up to date and no note waits"),
+        "the agent"
+    );
+    // The briefing's order to sync is carried out by the skill's first step.
+    for skill in [
+        format!("{CLAUDE}/skills/write-notes/SKILL.md"),
+        format!("{CODEX}/skills/write-notes/SKILL.md"),
+    ] {
+        let text = read(&skill);
+        assert!(text.contains("1. Call `sync_wiki` once."), "{skill}");
+        assert!(
+            text.contains("order a sync alone, when the wiki is behind the code and no note waits"),
+            "{skill}"
+        );
     }
 }
 

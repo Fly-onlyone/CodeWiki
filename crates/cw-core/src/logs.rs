@@ -10,6 +10,11 @@
 //! error, so that a program run from a terminal or an IDE shows them there
 //! as well. `CODEWIKI_LOG_DIR` moves the folder (a development run puts it in
 //! the repository); `CODEWIKI_LOG` sets the level.
+//!
+//! Below Info only CodeWiki's own records and GPUI's are kept ([`kept`]),
+//! whatever the level: at Debug and Trace an HTTP client writes the address
+//! it calls with its query string, and every byte it sends, the token
+//! included.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
@@ -199,9 +204,33 @@ fn line(time: SystemTime, record: &Record) -> String {
     )
 }
 
+/// Whether a record's `target` is CodeWiki's own or GPUI's, by the crate it
+/// names first: a crate of this workspace (`codewiki`, `codewiki_app`,
+/// `cw_core`, `openui_lang`, …) or one of the UI toolkit (`gpui`,
+/// `gpui_windows`, …).
+fn own(target: &str) -> bool {
+    let krate = target.split("::").next().unwrap_or(target);
+    krate == "codewiki"
+        || krate == "openui_lang"
+        || krate == "gpui"
+        || ["codewiki_", "cw_", "gpui_"]
+            .iter()
+            .any(|prefix| krate.starts_with(prefix))
+}
+
+/// Whether a record at `level` from `target` may be kept at all, before the
+/// chosen level is asked: every record at Info and above, and below that
+/// only CodeWiki's own and GPUI's ([`own`]). What another crate says at Debug
+/// or Trace is never kept. `ureq` writes there the address of each request
+/// with its query string, and each byte it sends and receives: the backend's
+/// token, a key of an embedding server, the text of a note.
+fn kept(level: log::Level, target: &str) -> bool {
+    level <= log::Level::Info || own(target)
+}
+
 impl Log for Logger {
     fn enabled(&self, metadata: &Metadata) -> bool {
-        metadata.level() <= self.level.get()
+        metadata.level() <= self.level.get() && kept(metadata.level(), metadata.target())
     }
 
     fn log(&self, record: &Record) {
@@ -494,13 +523,108 @@ mod tests {
     }
 
     fn send(logger: &Logger, level: log::Level, message: &str) {
+        send_from(logger, level, "test", message);
+    }
+
+    fn send_from(logger: &Logger, level: log::Level, target: &str, message: &str) {
         logger.log(
             &Record::builder()
                 .args(format_args!("{message}"))
                 .level(level)
-                .target("test")
+                .target(target)
                 .build(),
         );
+    }
+
+    #[test]
+    fn below_info_only_our_own_records_are_kept() {
+        use log::Level::{Debug, Error, Info, Trace, Warn};
+        // Info and above, whoever says it.
+        for level in [Error, Warn, Info] {
+            assert!(kept(level, "ureq::run"));
+            assert!(kept(level, "panic"));
+            assert!(kept(level, "page"));
+        }
+        for level in [Debug, Trace] {
+            // The crates of this workspace and of the UI toolkit.
+            for target in [
+                "codewiki",
+                "codewiki::main",
+                "codewiki_app::review_view",
+                "codewiki_mcp",
+                "cw_client",
+                "cw_server::api",
+                "openui_lang::parse",
+                "gpui::arena",
+                "gpui_windows::vsync",
+            ] {
+                assert!(kept(level, target), "{target}");
+            }
+            // Everything else: the HTTP client and TLS above all, and any
+            // name that only looks like ours.
+            for target in [
+                "ureq::run",
+                "ureq_proto::util",
+                "ureq::unversioned::transport::tcp",
+                "rustls::client::hs",
+                "hyper::proto",
+                "sentry",
+                "test",
+                "page",
+                "",
+                "codewikix::main",
+                "cw",
+                "gpuikit",
+                "x::cw_core",
+            ] {
+                assert!(!kept(level, target), "{target}");
+            }
+        }
+    }
+
+    /// A crate added to the workspace logs like the others.
+    #[test]
+    fn every_crate_of_the_workspace_is_our_own() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let mut seen = 0;
+        for entry in fs::read_dir(crates).unwrap() {
+            let dir = entry.unwrap().path();
+            if !dir.join("Cargo.toml").is_file() {
+                continue;
+            }
+            let name = dir.file_name().unwrap().to_string_lossy().replace('-', "_");
+            assert!(own(&name), "{name}");
+            assert!(own(&format!("{name}::module")), "{name}");
+            seen += 1;
+        }
+        assert!(seen > 10, "{seen} crates found in {}", crates.display());
+    }
+
+    #[test]
+    fn another_crates_details_never_reach_the_file() {
+        let scratch = Scratch::new("foreign");
+        let log = scratch.0.join("logs").join("app.log");
+        let logger = Logger::new(Some(log.clone()), LevelFilter::Trace, false);
+        send_from(
+            &logger,
+            log::Level::Trace,
+            "ureq_proto::util",
+            "authorization: Bearer secret",
+        );
+        send_from(
+            &logger,
+            log::Level::Debug,
+            "ureq::run",
+            "GET http://host/v1/search?q=secret",
+        );
+        send_from(&logger, log::Level::Trace, "cw_client", "our own detail");
+        send_from(&logger, log::Level::Warn, "ureq::pool", "a warning stays");
+        let text = fs::read_to_string(&log).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{text}");
+        assert!(!text.contains("secret"), "{text}");
+        assert!(lines[0].ends_with(" TRACE cw_client: our own detail"));
+        assert!(lines[1].ends_with(" WARN  ureq::pool: a warning stays"));
     }
 
     #[test]
@@ -526,9 +650,9 @@ mod tests {
         let scratch = Scratch::new("level");
         let log = scratch.0.join("logs").join("app.log");
         let logger = Logger::new(Some(log.clone()), LevelFilter::Info, false);
-        send(&logger, log::Level::Debug, "dropped");
+        send_from(&logger, log::Level::Debug, "cw_core", "dropped");
         logger.level.set(LevelFilter::Debug);
-        send(&logger, log::Level::Debug, "kept");
+        send_from(&logger, log::Level::Debug, "cw_core", "kept");
         logger.level.set(LevelFilter::Warn);
         send(&logger, log::Level::Info, "dropped again");
         send(&logger, log::Level::Error, "kept too");
@@ -537,7 +661,7 @@ mod tests {
         let text = fs::read_to_string(&log).unwrap();
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2, "{text}");
-        assert!(lines[0].ends_with(" DEBUG test: kept"), "{}", lines[0]);
+        assert!(lines[0].ends_with(" DEBUG cw_core: kept"), "{}", lines[0]);
         assert!(lines[1].ends_with(" ERROR test: kept too"), "{}", lines[1]);
     }
 

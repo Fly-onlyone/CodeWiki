@@ -1,6 +1,6 @@
 # CodeWiki plugin for Claude Code
 
-Registers the `codewiki` MCP server so Claude Code can read the repository's wiki and structural index, a `SessionStart` hook that tells Claude the wiki is there, the skill `write-notes`, with which Claude writes the explanations of the notes, and the agent `note-writer`, which writes them in the background when auto explaining is on.
+Registers the `codewiki` MCP server so Claude Code can read the repository's wiki and structural index, a `SessionStart` hook that tells Claude the wiki is there, a `Stop` hook that has Claude sync the wiki after a commit when auto explaining is on, the skill `write-notes`, with which Claude writes the explanations of the notes, and the agent `note-writer`, which writes them in the background when auto explaining is on.
 
 ## Requirements
 
@@ -105,7 +105,7 @@ Writing many notes uses your Claude usage allowance: each note is a few file rea
 `hooks/hooks.json` runs `codewiki hook session-start` on the `SessionStart` event: when a session starts or resumes, and after `/clear` and compaction. Claude Code adds what the command prints to Claude's context. The briefing is four or five lines, or two when the repository has no wiki yet:
 
 - whether the repository has a wiki, and where its home note is (`obsidian/_HOME.md`);
-- whether the wiki is up to date with `HEAD` or stale. It is stale only when files outside `obsidian/` changed since the commit the wiki was generated at; committing the wiki itself does not make it stale. If git no longer knows that commit (after a rebase, or in a shallow clone), the wiki counts as stale;
+- whether the wiki is up to date with `HEAD` or stale. It is stale only when files a sync reads changed since the commit the wiki was generated at; committing the wiki itself, a file named in `.codewikiignore` or an editor's folder does not make it stale. If git no longer knows that commit (after a rebase, or in a shallow clone), the wiki counts as stale. With auto explaining on, a fresh session and no note waiting, the stale line ends with the order to launch one `codewiki:note-writer` "to sync the wiki and explain up to 20 of the notes that wait after it";
 - how many proposals wait for review;
 - how many notes wait for an explanation, when any does. The line states the count. It tells Claude to write notes when you ask or for files it changed; with auto explaining on and a fresh session, it orders the note-writer instead;
 - that the `get_overview` and `get_context` tools answer from the wiki.
@@ -120,7 +120,7 @@ Notes waiting for an explanation: 14 (3 whose explanation may be behind the code
 The CodeWiki MCP tools `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol) answer from this wiki. Call them before exploring the code by hand.
 ```
 
-The command reads the vault's manifest and asks git for `HEAD`. It does not start the backend, does not open the index, and writes nothing. It looks for the vault in the project folder (`CLAUDE_PROJECT_DIR`, otherwise the working directory) and its parent folders. It cannot fail a session: on any error it prints nothing and exits with status 0. The hook has a 10 second timeout; a run takes well under a second.
+The command reads the vault's manifest and asks git for `HEAD`. It does not start the backend, does not open the index, and writes nothing in the repository. It looks for the vault in the project folder (`CLAUDE_PROJECT_DIR`, otherwise the working directory) and its parent folders. It cannot fail a session: on any error it prints nothing and exits with status 0. The hook has a 10 second timeout; a run takes well under a second.
 
 With auto explaining on and a fresh session, the end of the notes line is the order instead. With the default of 20 notes:
 
@@ -137,3 +137,17 @@ The user turned on auto explaining: when the user sends their first message, unl
 The hook reads the data directory's `auto-explain.txt` and `auto-explain-count.txt` and the hook's input (`source`, `permission_mode`). In the app, "To explain (N)" in the toolbar shows the notes that wait and opens the Waiting notes page.
 
 To try it outside Claude Code, run `codewiki hook session-start` in a repository.
+
+## Stop hook
+
+`hooks/hooks.json` also runs `codewiki hook stop` on the `Stop` event, when Claude finishes a turn. A commit made during a session leaves the wiki behind the code, and only a sync finds which notes are behind and which describe code that is gone; the briefing at the start is over by then.
+
+With auto explaining on and the wiki behind `HEAD`, the command prints `{"decision": "block", "reason": "…"}`, which makes Claude go on with the reason:
+
+```
+CodeWiki: the wiki is behind the code (generated at commit 3f2a9c1b7e, HEAD is 9d04e6a1c2). The user turned on auto explaining: call the MCP tool `sync_wiki` once. If its answer says that notes wait for an explanation, launch the `codewiki:note-writer` agent in the background to explain up to 20 waiting notes, stale first. Then tell the user in one line what was done, and stop. Do not write these notes yourself. If `sync_wiki` fails, say so in one line and stop.
+```
+
+It asks once for each commit: the commit a hook last judged is kept in `hook-head\<repository id>.txt` in the data directory, and the session-start hook writes the same file when its briefing orders a sync, so one commit is never ordered for by both. The next fresh session asks again.
+
+It prints nothing when auto explaining is off, when Claude is already going on because of a hook (`stop_hook_active`), in plan mode, in a linked git worktree, in a folder kept from coding agents, without a wiki, for changes that are not committed, for a commit of the wiki alone or of files a sync never reads, and on any error. It reads the hook's input, so run by hand it prints nothing. The hook has a 10 second timeout; a run usually costs one call to git.

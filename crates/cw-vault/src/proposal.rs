@@ -350,32 +350,43 @@ pub fn list(vault: &Path) -> Result<Vec<Proposal>> {
     Ok(out)
 }
 
-/// How many proposals wait for a decision. Reads only the `status` of each
-/// proposal file, so a patch or a text is never loaded.
-pub fn pending_count(vault: &Path) -> Result<usize> {
+/// The ids of the proposals that wait for a decision, in the order of
+/// [`list`]. Reads only the `id` and the `status` of each proposal file, so a
+/// patch or a text is never loaded.
+///
+/// The ids say more than their number: a proposal that replaces a pending
+/// one for the same note leaves the number as it was.
+pub fn pending_ids(vault: &Path) -> Result<Vec<String>> {
     #[derive(Deserialize)]
-    struct Status {
+    struct Head {
+        id: String,
         status: ProposalStatus,
     }
     let dir = proposals_dir(vault);
     let entries = match std::fs::read_dir(&dir) {
         Ok(entries) => entries,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(Error::io(dir, e)),
     };
-    let mut count = 0;
+    let mut ids = Vec::new();
     for entry in entries {
         let path = entry.map_err(|e| Error::io(&dir, e))?.path();
         if path.extension().is_some_and(|e| e == "json") {
             let text = std::fs::read_to_string(&path).map_err(|e| Error::io(&path, e))?;
-            let found: Status = serde_json::from_str(&text)
+            let found: Head = serde_json::from_str(&text)
                 .map_err(|e| Error::external("parsing a proposal", e))?;
             if found.status == ProposalStatus::Pending {
-                count += 1;
+                ids.push(found.id);
             }
         }
     }
-    Ok(count)
+    ids.sort();
+    Ok(ids)
+}
+
+/// How many proposals wait for a decision ([`pending_ids`]).
+pub fn pending_count(vault: &Path) -> Result<usize> {
+    pending_ids(vault).map(|ids| ids.len())
 }
 
 pub fn get(vault: &Path, id: &str) -> Result<Proposal> {
@@ -690,8 +701,9 @@ mod tests {
     fn only_pending_proposals_are_counted() {
         let dir = vault_with_note();
         assert_eq!(pending_count(dir.path()).unwrap(), 0, "no proposals yet");
+        assert!(pending_ids(dir.path()).unwrap().is_empty());
         let first = queue(dir.path(), "inputhash0001");
-        create(
+        let other = create(
             dir.path(),
             "other",
             "01-Core/Other.md",
@@ -702,8 +714,33 @@ mod tests {
         )
         .unwrap();
         assert_eq!(pending_count(dir.path()).unwrap(), 2);
+        // By id, in the order of the list.
+        let listed: Vec<String> = list(dir.path())
+            .unwrap()
+            .into_iter()
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(pending_ids(dir.path()).unwrap(), listed);
         reject(dir.path(), &first.id).unwrap();
         assert_eq!(pending_count(dir.path()).unwrap(), 1);
+        assert_eq!(pending_ids(dir.path()).unwrap(), [other.id]);
+    }
+
+    /// The number cannot tell that a proposal took the place of another;
+    /// the ids can.
+    #[test]
+    fn a_replacement_keeps_the_count_and_changes_the_ids() {
+        let dir = vault_with_note();
+        // An id ends with the first 12 characters of the input hash.
+        let first = queue(dir.path(), "0001inputhash");
+        assert_eq!(
+            pending_ids(dir.path()).unwrap(),
+            std::slice::from_ref(&first.id)
+        );
+        let newer = queue(dir.path(), "0002inputhash");
+        assert_ne!(newer.id, first.id);
+        assert_eq!(pending_count(dir.path()).unwrap(), 1);
+        assert_eq!(pending_ids(dir.path()).unwrap(), [newer.id]);
     }
 
     #[test]

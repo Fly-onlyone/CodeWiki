@@ -280,11 +280,19 @@ fn agents(action: AgentsAction, json: bool) -> ExitCode {
     }
 }
 
-#[derive(Subcommand)]
+#[derive(Subcommand, Clone, Copy)]
 enum HookEvent {
     /// Briefing for an agent starting a session in this repository: whether
     /// a wiki exists, whether it is stale, and which tools read it.
     SessionStart {
+        /// The agent host that runs the hook.
+        #[arg(long, value_enum, default_value = "claude-code")]
+        agent: HookAgent,
+    },
+    /// At the end of an agent's turn: when auto explaining is on and the
+    /// wiki is behind a commit made since, hold the agent to a sync, once
+    /// for each commit. Says nothing in every other case.
+    Stop {
         /// The agent host that runs the hook.
         #[arg(long, value_enum, default_value = "claude-code")]
         agent: HookAgent,
@@ -317,42 +325,121 @@ fn hook_input() -> Option<serde_json::Value> {
     serde_json::from_slice(&buf).ok()
 }
 
-/// Print the session-start briefing for the repository at `repo`. Every
-/// failure is swallowed: a hook must never break the agent's session.
-fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
-    // The agent host runs hooks from wherever the session started; it names
-    // the project folder in the environment.
-    let start = if repo == std::path::Path::new(".") {
-        std::env::var_os("CLAUDE_PROJECT_DIR")
-            .filter(|dir| !dir.is_empty())
-            .map_or_else(|| repo.to_path_buf(), PathBuf::from)
-    } else {
-        repo.to_path_buf()
-    };
-    let Ok(start) = start.canonicalize() else {
+/// Where a hook runs.
+struct HookPlace {
+    /// The folder the session started in.
+    start: PathBuf,
+    /// The folder that holds the wiki: `start` or one above it.
+    root: PathBuf,
+    /// The data folder, with the user's switches.
+    data: PathBuf,
+}
+
+impl HookPlace {
+    /// The place of a hook run for the repository at `repo`. `None` when a
+    /// hook must say nothing there: the folder cannot be found, it is closed
+    /// to coding agents or holds a closed folder, or the list of closed
+    /// folders cannot be read. When in doubt, say nothing.
+    fn of(repo: &std::path::Path) -> Option<Self> {
+        // The agent host runs hooks from wherever the session started; it
+        // names the project folder in the environment.
+        let start = if repo == std::path::Path::new(".") {
+            std::env::var_os("CLAUDE_PROJECT_DIR")
+                .filter(|dir| !dir.is_empty())
+                .map_or_else(|| repo.to_path_buf(), PathBuf::from)
+        } else {
+            repo.to_path_buf()
+        };
+        let start = start.canonicalize().ok()?;
+        let root = cw_wiki::briefing::vault_root(&start).unwrap_or_else(|| start.clone());
+        let data = cw_core::paths::data_dir();
+        let entries = cw_core::agents_off::load(&data).ok()?;
+        if cw_core::agents_off::blocking(&entries, &start).is_some()
+            || cw_core::agents_off::blocking(&entries, &root).is_some()
+        {
+            return None;
+        }
+        Some(Self { start, root, data })
+    }
+
+    /// Whether the session works in a linked git worktree. The session's
+    /// own folder is asked first: a worktree inside the main checkout, with
+    /// no vault of its own, finds the main checkout's vault as its root.
+    fn in_worktree(&self) -> bool {
+        cw_wiki::git::is_linked_worktree(&self.start)
+            || (self.root != self.start && cw_wiki::git::is_linked_worktree(&self.root))
+    }
+}
+
+/// At the end of an agent's turn in the repository at `repo`: hold the
+/// agent to a sync when the wiki is behind a commit, once for each commit
+/// (`cw_wiki::briefing::stop`). It prints the JSON that makes Claude Code go
+/// on with a reason, and nothing in every other case: auto explaining is
+/// off, the host piped nothing in, the agent is already held by an order
+/// (`stop_hook_active`), plan mode, a linked worktree, a folder closed to
+/// agents, no wiki, or a commit that was judged before. Every failure is
+/// swallowed, and a commit that cannot be kept is not ordered for, or every
+/// turn would end in the same order.
+fn stop_hook(repo: &std::path::Path, agent: HookAgent) {
+    // Only Claude Code has this hook; what another host would make of the
+    // answer is not known.
+    if !matches!(agent, HookAgent::ClaudeCode) {
+        return;
+    }
+    let Some(place) = HookPlace::of(repo) else {
         return;
     };
-    let root = cw_wiki::briefing::vault_root(&start).unwrap_or_else(|| start.clone());
-    // A folder closed to coding agents gets no briefing, nor one that holds
-    // a closed folder, and neither does any run where the list cannot be
-    // read: when in doubt, say nothing.
-    let data = cw_core::paths::data_dir();
-    match cw_core::agents_off::load(&data) {
-        Err(_) => return,
-        Ok(entries) => {
-            if cw_core::agents_off::blocking(&entries, &start).is_some()
-                || cw_core::agents_off::blocking(&entries, &root).is_some()
-            {
-                return;
+    if !cw_core::auto_explain::load(&place.data) {
+        return;
+    }
+    let Some(input) = hook_input().filter(serde_json::Value::is_object) else {
+        return;
+    };
+    if input["stop_hook_active"] == true || input["permission_mode"] == "plan" {
+        return;
+    }
+    use cw_wiki::briefing::Stop;
+    let seen = cw_core::hook_head::load(&place.data, &place.root);
+    let count = cw_core::auto_explain::load_count(&place.data);
+    let Ok(stop) = cw_wiki::briefing::stop(&place.root, count, seen.as_deref()) else {
+        return;
+    };
+    // The usual answer is known by now, at the cost of one git call.
+    if stop == Stop::Silent || place.in_worktree() {
+        return;
+    }
+    match stop {
+        Stop::Silent => {}
+        Stop::Judged(head) => {
+            let _ = cw_core::hook_head::save(&place.data, &place.root, &head);
+        }
+        Stop::Order { head, reason } => {
+            if cw_core::hook_head::save(&place.data, &place.root, &head).is_ok() {
+                println!(
+                    "{}",
+                    serde_json::json!({ "decision": "block", "reason": reason })
+                );
             }
         }
     }
+}
+
+/// Print the session-start briefing for the repository at `repo`. Every
+/// failure is swallowed: a hook must never break the agent's session.
+fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
+    // A folder closed to coding agents gets no briefing, nor one that holds
+    // a closed folder, and neither does any run where the list cannot be
+    // read.
+    let Some(place) = HookPlace::of(repo) else {
+        return;
+    };
+    let data = &place.data;
     use cw_wiki::briefing::{Explain, Host, explain_for};
     let host = match agent {
         HookAgent::ClaudeCode => Host::ClaudeCode,
         HookAgent::Codex => Host::Codex,
     };
-    let auto_on = cw_core::auto_explain::load(&data);
+    let auto_on = cw_core::auto_explain::load(data);
     // What the host pipes in only decides whether to order a batch: with
     // auto explaining off, stdin is not read at all.
     let input = if auto_on {
@@ -364,19 +451,20 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
     // Claude Code may leave `permission_mode` out; the order itself tells the
     // agent to skip it in plan mode.
     let plan = input["permission_mode"] == "plan";
-    // Only a session that would be ordered needs the git call. The session's
-    // own folder is asked first: a worktree inside the main checkout, with
-    // no vault of its own, finds the main checkout's vault as its root.
-    let count = cw_core::auto_explain::load_count(&data);
+    // Only a session that would be ordered needs the git call.
+    let count = cw_core::auto_explain::load_count(data);
     let mut explain = explain_for(host, auto_on, count, source, plan, false);
-    if explain != Explain::Facts
-        && (cw_wiki::git::is_linked_worktree(&start)
-            || (root != start && cw_wiki::git::is_linked_worktree(&root)))
-    {
+    if explain != Explain::Facts && place.in_worktree() {
         explain = Explain::Facts;
     }
-    if let Ok(text) = cw_wiki::briefing::session_start(&root, explain) {
-        print!("{text}");
+    if let Ok(briefing) = cw_wiki::briefing::brief(&place.root, explain) {
+        // An order for a wiki behind the code is given once for a commit:
+        // the hook at the end of a turn reads this and does not repeat it.
+        // The briefing never reads it, so each new session asks again.
+        if let Some(head) = &briefing.ordered_head {
+            let _ = cw_core::hook_head::save(data, &place.root, head);
+        }
+        print!("{}", briefing.text);
     }
 }
 
@@ -1011,13 +1099,14 @@ fn main() -> ExitCode {
         }
         Err(e) => e.exit(),
     };
-    if let Command::Hook {
-        event: HookEvent::SessionStart { agent },
-    } = cli.command
-    {
+    if let Command::Hook { event } = &cli.command {
+        let event = *event;
         // A panic must not reach the agent either, as text or as a status.
         std::panic::set_hook(Box::new(|_| {}));
-        let _ = std::panic::catch_unwind(|| session_start_hook(&cli.repo, agent));
+        let _ = std::panic::catch_unwind(|| match event {
+            HookEvent::SessionStart { agent } => session_start_hook(&cli.repo, agent),
+            HookEvent::Stop { agent } => stop_hook(&cli.repo, agent),
+        });
         return ExitCode::SUCCESS;
     }
     if let Command::SentryTest { panic } = cli.command {

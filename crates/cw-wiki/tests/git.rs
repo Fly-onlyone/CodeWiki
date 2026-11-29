@@ -136,3 +136,55 @@ fn without_git_nothing_is_known_and_nothing_is_recoverable() {
     assert!(wiki_git::at_head(r).is_none());
     assert!(wiki_git::recoverable(r).is_empty());
 }
+
+#[test]
+fn only_a_change_a_sync_would_read_puts_the_wiki_behind() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    git(r, &["init", "-q", "-b", "main"]);
+    write(r, ".codewikiignore", "docs/guide/\n");
+    write(r, "src/a.rs", BODY);
+    write(r, "docs/guide/page.md", "# Page\n");
+    commit(r, "first");
+    let synced = wiki_git::head_commit(r).unwrap();
+    assert!(!wiki_git::vault_is_behind(r, Some(&synced)));
+
+    // The wiki itself, an editor's folder and what the ignore file names:
+    // a sync reads none of them.
+    write(r, "obsidian/_HOME.md", "# Home\n");
+    commit(r, "the wiki");
+    write(r, ".idea/workspace.xml", "<project/>\n");
+    commit(r, "the editor");
+    write(r, "docs/guide/page.md", "# Page\n\nMore.\n");
+    write(r, "docs/guide/new.md", "# New\n");
+    commit(r, "the guide");
+    fs::remove_file(r.join("docs/guide/new.md")).unwrap();
+    commit(r, "a guide page deleted");
+    assert_ne!(wiki_git::head_commit(r).unwrap(), synced);
+    assert!(!wiki_git::vault_is_behind(r, Some(&synced)));
+
+    // Code is read, and so is a file beside the ignored folder.
+    write(r, "docs/notes.md", "# Notes\n");
+    commit(r, "notes");
+    assert!(wiki_git::vault_is_behind(r, Some(&synced)));
+    let synced = wiki_git::head_commit(r).unwrap();
+    assert!(!wiki_git::vault_is_behind(r, Some(&synced)));
+
+    // A deleted source file leaves a note to clean up.
+    fs::remove_file(r.join("src/a.rs")).unwrap();
+    commit(r, "code deleted");
+    assert!(wiki_git::vault_is_behind(r, Some(&synced)));
+    let synced = wiki_git::head_commit(r).unwrap();
+
+    // The ignore file decides what is read, so a change to it counts.
+    write(r, ".codewikiignore", "docs/guide/\ndocs/notes.md\n");
+    commit(r, "ignore more");
+    assert!(wiki_git::vault_is_behind(r, Some(&synced)));
+
+    // A commit git does not know, and a wiki that was never synced.
+    assert!(wiki_git::vault_is_behind(
+        r,
+        Some("0000000000000000000000000000000000000001")
+    ));
+    assert!(wiki_git::vault_is_behind(r, None));
+}

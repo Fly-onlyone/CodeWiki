@@ -588,26 +588,79 @@ pub fn news(
         .collect()
 }
 
-/// Take the queue the app loaded for the open repository `open`, `pending`
-/// proposals long, as the count its rises are measured from: what the app
-/// loaded itself is no news, however fast its sync ran. Nothing changes
-/// before the first answer that counts.
-pub fn loaded(counts: &mut Option<HashMap<String, usize>>, open: &str, pending: usize) {
-    if let Some(counts) = counts {
-        counts.insert(open.to_string(), pending);
+/// Take the queue the app loaded for the open repository `open` as what its
+/// news is measured from: `pending` is how many proposals it holds, for the
+/// counts, or which, for the ids. What the app loaded itself is no news,
+/// however fast its sync ran. Nothing changes before the first answer that
+/// says what waits.
+pub fn loaded<T>(known: &mut Option<HashMap<String, T>>, open: &str, pending: T) {
+    if let Some(known) = known {
+        known.insert(open.to_string(), pending);
     }
 }
 
-/// Take an answer of `GET /v1/status` into the counts the app knows: each
-/// repository in it gets its new count, and one it leaves out keeps the
-/// count known before. On slow storage the backend leaves out what it did
-/// not count in time, rather than give a count that may be older than what
-/// the app loaded since ([`loaded`]).
-pub fn take_counts(known: &mut Option<HashMap<String, usize>>, answer: HashMap<String, usize>) {
+/// Take an answer of `GET /v1/status` into what the app knows, the counts or
+/// the ids: each repository in it gets its new value, and one it leaves out
+/// keeps the value known before. On slow storage the backend leaves out what
+/// it did not count in time, rather than give a count that may be older than
+/// what the app loaded since ([`loaded`]).
+pub fn take_counts<T>(known: &mut Option<HashMap<String, T>>, answer: HashMap<String, T>) {
     match known {
         Some(known) => known.extend(answer),
         None => *known = Some(answer),
     }
+}
+
+/// The repositories to tell the user about, by the ids of what waits: those
+/// where `after` names a proposal that `before` did not, less the open one
+/// while the app's own work runs. Each is its id, how many wait now and how
+/// many of them are new. Only a repository in both; with no `before`, which
+/// is the first answer that names proposals, there is nothing to compare.
+///
+/// Unlike a count that rose ([`news`]), this also sees a proposal that took
+/// the place of a pending one for the same note, and one that came while
+/// another left: the count stays, and the user still has something new to
+/// review.
+pub fn arrivals(
+    before: Option<&HashMap<String, BTreeSet<String>>>,
+    after: &HashMap<String, BTreeSet<String>>,
+    open: Option<&str>,
+    own_work: bool,
+) -> Vec<(String, usize, usize)> {
+    let Some(before) = before else {
+        return Vec::new();
+    };
+    let mut arrivals: Vec<(String, usize, usize)> = after
+        .iter()
+        .filter(|(id, _)| !(own_work && open == Some(id.as_str())))
+        .filter_map(|(id, now)| {
+            let new = now.difference(before.get(id)?).count();
+            (new > 0).then(|| (id.clone(), now.len(), new))
+        })
+        .collect();
+    arrivals.sort();
+    arrivals
+}
+
+/// Whether the queue the app holds for the open repository must load again:
+/// `answer`, the ids the status names for it, is not what the `queue` holds,
+/// and no reload was started for this answer yet (`asked_for`). A proposal
+/// that left the queue, replaced or decided elsewhere, would otherwise stay
+/// in it and fail to open.
+///
+/// One reload for each answer: the queue is read from whole proposal files
+/// and the status from their first fields, so a file that cannot be read
+/// would keep the two apart, and the app would load every 5 s for nothing.
+pub fn stale(
+    queue: &[String],
+    answer: Option<&BTreeSet<String>>,
+    asked_for: Option<&BTreeSet<String>>,
+) -> bool {
+    let Some(answer) = answer else {
+        return false;
+    };
+    let same = queue.len() == answer.len() && queue.iter().all(|id| answer.contains(id));
+    !same && asked_for != Some(answer)
 }
 
 /// How many new proposals the notice of each repository says, so that a
@@ -641,6 +694,14 @@ pub struct State {
     /// How many proposals wait in each repository, as `GET /v1/status` last
     /// said; `None` before the first answer and from an older backend.
     pub counts: Option<HashMap<String, usize>>,
+    /// Which proposals wait in each repository, by id, as the status last
+    /// said or as the app loaded them; `None` before the first answer that
+    /// names them and from a backend that only counts. News is told by
+    /// these when they are known ([`arrivals`]), else by the counts.
+    pub ids: Option<HashMap<String, BTreeSet<String>>>,
+    /// The repository and the answer the queue was last loaded again for
+    /// ([`stale`]).
+    pub reloaded_for: Option<(String, BTreeSet<String>)>,
     /// Whether the app's own work ran when the status was last asked for.
     pub asked_during_own_work: bool,
     /// Whether the work the app runs now is its own sync or the loading of
@@ -656,7 +717,7 @@ pub struct State {
     pub retire: Vec<String>,
     /// The notes of [`State::retire`] the user left out: they stay, as
     /// history, when the proposal is approved.
-    pub keep: std::collections::BTreeSet<String>,
+    pub keep: BTreeSet<String>,
 }
 
 #[cfg(test)]
@@ -1316,6 +1377,113 @@ mod tests {
         // When b is counted again, it is measured from the load.
         let full = map(&[("a", 2), ("b", 3)]);
         assert!(news(known.as_ref(), &full, Some("b"), false).is_empty());
+    }
+
+    fn sets(pairs: &[(&str, &[&str])]) -> HashMap<String, BTreeSet<String>> {
+        pairs
+            .iter()
+            .map(|(repo, ids)| {
+                (
+                    repo.to_string(),
+                    ids.iter().map(|id| id.to_string()).collect(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_proposal_the_app_did_not_know_is_news() {
+        let before = sets(&[("open", &["a"]), ("other", &[]), ("calm", &["x", "y"])]);
+        let after = sets(&[
+            ("open", &["a", "b", "c"]),
+            ("other", &["p"]),
+            ("calm", &["x", "y"]),
+        ]);
+        assert_eq!(
+            arrivals(Some(&before), &after, Some("open"), false),
+            vec![("open".to_string(), 3, 2), ("other".to_string(), 1, 1)]
+        );
+        // The app's own sync is no news in the open repository.
+        assert_eq!(
+            arrivals(Some(&before), &after, Some("open"), true),
+            vec![("other".to_string(), 1, 1)]
+        );
+        // The first answer that names proposals is the baseline.
+        assert!(arrivals(None, &after, Some("open"), false).is_empty());
+        // A repository seen for the first time has nothing to compare with.
+        let fresh = sets(&[("new", &["n"])]);
+        assert!(arrivals(Some(&before), &fresh, None, false).is_empty());
+        // Proposals that only left are no news.
+        let fewer = sets(&[("calm", &["x"])]);
+        assert!(arrivals(Some(&before), &fewer, None, false).is_empty());
+    }
+
+    /// What a count that rose never saw: the count stays the same.
+    #[test]
+    fn a_proposal_that_replaced_another_is_news() {
+        let before = sets(&[("repo", &["home-dc0105af8829", "unit-250dfb3ad1cd"])]);
+        let after = sets(&[("repo", &["home-5741bea6e5ac", "unit-250dfb3ad1cd"])]);
+        assert_eq!(
+            arrivals(Some(&before), &after, None, false),
+            vec![("repo".to_string(), 2, 1)]
+        );
+        // By the counts alone there is nothing to tell.
+        assert!(
+            news(
+                Some(&map(&[("repo", 2)])),
+                &map(&[("repo", 2)]),
+                None,
+                false
+            )
+            .is_empty()
+        );
+        // One left and another came, in two notes.
+        let swapped = sets(&[("repo", &["home-dc0105af8829", "other-000000000001"])]);
+        assert_eq!(
+            arrivals(Some(&before), &swapped, None, false),
+            vec![("repo".to_string(), 2, 1)]
+        );
+    }
+
+    #[test]
+    fn the_loaded_queue_is_the_baseline_of_the_ids_too() {
+        let mut known = Some(sets(&[("open", &["a"])]));
+        let queue: BTreeSet<String> = ids(&["a", "b"]).into_iter().collect();
+        loaded(&mut known, "open", queue);
+        let after = sets(&[("open", &["a", "b"])]);
+        assert!(arrivals(known.as_ref(), &after, Some("open"), false).is_empty());
+        // An answer that leaves a repository out keeps what was known of it.
+        take_counts(&mut known, sets(&[("other", &["p"])]));
+        assert_eq!(
+            known,
+            Some(sets(&[("open", &["a", "b"]), ("other", &["p"])]))
+        );
+        // Before the first answer there is no baseline to set.
+        let mut none: Option<HashMap<String, BTreeSet<String>>> = None;
+        loaded(&mut none, "open", BTreeSet::new());
+        assert_eq!(none, None);
+    }
+
+    #[test]
+    fn a_queue_that_is_not_what_the_status_names_loads_again_once() {
+        let set =
+            |ids: &[&str]| -> BTreeSet<String> { ids.iter().map(|id| id.to_string()).collect() };
+        let queue = ids(&["a", "b"]);
+        // The same proposals, in any order: nothing to load.
+        assert!(!stale(&queue, Some(&set(&["b", "a"])), None));
+        // One was replaced, one left, one came.
+        assert!(stale(&queue, Some(&set(&["a", "c"])), None));
+        assert!(stale(&queue, Some(&set(&["a"])), None));
+        assert!(stale(&queue, Some(&set(&["a", "b", "c"])), None));
+        assert!(stale(&[], Some(&set(&["a"])), None));
+        // Asked for this very answer already: a file that cannot be read
+        // must not make the app load every few seconds.
+        let answer = set(&["a", "c"]);
+        assert!(!stale(&queue, Some(&answer), Some(&answer)));
+        // Another answer is asked for again.
+        assert!(stale(&queue, Some(&set(&["a", "d"])), Some(&answer)));
+        // The status left the repository out, or the backend only counts.
+        assert!(!stale(&queue, None, None));
     }
 
     #[test]

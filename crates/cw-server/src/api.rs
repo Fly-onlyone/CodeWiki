@@ -282,21 +282,30 @@ async fn backend_status(State(state): State<AppState>) -> Json<Value> {
             pending_proposals(&data_dir, found)
         })
         .await;
-    report["proposals"] = json!(pending);
+    // Their number, which every client reads, and their ids, by which a
+    // newer client also sees a proposal that took the place of another.
+    // Both are of one count, so they name the same repositories.
+    let counts: std::collections::BTreeMap<&String, usize> =
+        pending.iter().map(|(id, ids)| (id, ids.len())).collect();
+    report["proposals"] = json!(counts);
+    report["pending"] = json!(pending);
     Json(report)
 }
 
-/// Count the pending proposals of each registered repository, by repository
-/// id, and tell each to `found`: `None` for one whose folder is gone or whose
-/// vault cannot be read.
-fn pending_proposals(data_dir: &std::path::Path, found: &mut dyn FnMut(String, pending::Found)) {
+/// Find the pending proposals of each registered repository, by repository
+/// id, and tell their ids to `found`: `None` for one whose folder is gone or
+/// whose vault cannot be read.
+fn pending_proposals(
+    data_dir: &std::path::Path,
+    found: &mut dyn FnMut(String, pending::Found<Vec<String>>),
+) {
     for entry in repos::load(data_dir).unwrap_or_default() {
         let root = PathBuf::from(&entry.path);
-        let count = root
+        let ids = root
             .is_dir()
-            .then(|| proposal::pending_count(&root.join(VAULT_DIR)).ok())
+            .then(|| proposal::pending_ids(&root.join(VAULT_DIR)).ok())
             .flatten();
-        found(entry.id, count);
+        found(entry.id, ids);
     }
 }
 

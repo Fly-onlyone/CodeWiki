@@ -33,6 +33,11 @@ raw-window-handle = "0.6"
 # The tray icon and its menu (it brings `muda` for the menu). GPUI has
 # neither. Without its default features, which are for Linux.
 tray-icon = { version = "0.26.1", default-features = false }
+# Already in the tree through GPUI, at this version and with these features.
+# The Windows notification the app sends itself, from a thread of its own
+# (`notifier.rs`): GPUI's own call may only be made while the window draws
+# nothing.
+windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
 # Already in the tree through GPUI. Reads and writes the one registry value
 # that starts the app with Windows.
 windows-registry = "0.100"

@@ -101,7 +101,7 @@ pub(crate) struct Inner {
     /// The background embedding job that runs, or the last that ran.
     pub jobs: embed_job::Jobs,
     /// The pending proposals of each repository, for `GET /v1/status`.
-    pub proposals: pending::ProposalCounts,
+    pub proposals: pending::ProposalCounts<Vec<String>>,
     /// Updates of a wiki finished since the start. A background embedding
     /// that sees it change starts its repository over.
     pub updates: AtomicU64,

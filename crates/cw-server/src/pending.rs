@@ -11,6 +11,10 @@
 //! made before the question may be older than what the app has loaded since,
 //! and the app would take the difference for news; a repository left out of
 //! an answer is only compared at the next one.
+//!
+//! What is found for a repository is the ids of its pending proposals
+//! (`T` is `Vec<String>` in the backend): their number alone does not change
+//! when a proposal replaces another, and the app would miss it.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -18,24 +22,35 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
-/// Pending proposals by repository id.
-pub(crate) type Counts = BTreeMap<String, usize>;
+/// What waits, by repository id.
+pub(crate) type Counts<T = usize> = BTreeMap<String, T>;
 
-/// What a count found for one repository: how many proposals wait there, or
-/// `None` when it is left out (its folder is gone, its vault cannot be read).
-pub(crate) type Found = Option<usize>;
+/// What a count found for one repository: what waits there, or `None` when
+/// it is left out (its folder is gone, its vault cannot be read).
+pub(crate) type Found<T = usize> = Option<T>;
 
 /// How long the status waits for a count.
 pub(crate) const WAIT: Duration = Duration::from_secs(1);
 
 /// The count that runs, if one does.
-#[derive(Clone, Default)]
-pub(crate) struct ProposalCounts(Arc<Mutex<Option<Arc<Count>>>>);
+pub(crate) struct ProposalCounts<T = usize>(Arc<Mutex<Option<Arc<Count<T>>>>>);
+
+impl<T> Clone for ProposalCounts<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<T> Default for ProposalCounts<T> {
+    fn default() -> Self {
+        Self(Arc::default())
+    }
+}
 
 /// A count under way.
-struct Count {
+struct Count<T> {
     /// What it has found so far, by repository id, with when.
-    found: Mutex<BTreeMap<String, (Found, Instant)>>,
+    found: Mutex<BTreeMap<String, (Found<T>, Instant)>>,
     /// Set once it is over, finished or not.
     over: watch::Sender<bool>,
 }
@@ -46,13 +61,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-impl ProposalCounts {
+impl<T: Clone + Send + 'static> ProposalCounts<T> {
     /// The repositories counted within `wait` from now. `count` counts every
     /// repository and tells each one it found; it runs on a thread of its
     /// own, and only when no count runs yet.
-    pub async fn get<F>(&self, wait: Duration, count: F) -> Counts
+    pub async fn get<F>(&self, wait: Duration, count: F) -> Counts<T>
     where
-        F: FnOnce(&mut dyn FnMut(String, Found)) + Send + 'static,
+        F: FnOnce(&mut dyn FnMut(String, Found<T>)) + Send + 'static,
     {
         let asked = Instant::now();
         let (running, mut over) = self.start(count);
@@ -62,9 +77,9 @@ impl ProposalCounts {
     }
 
     /// The count that runs, or a new one when none does.
-    fn start<F>(&self, count: F) -> (Arc<Count>, watch::Receiver<bool>)
+    fn start<F>(&self, count: F) -> (Arc<Count<T>>, watch::Receiver<bool>)
     where
-        F: FnOnce(&mut dyn FnMut(String, Found)) + Send + 'static,
+        F: FnOnce(&mut dyn FnMut(String, Found<T>)) + Send + 'static,
     {
         let mut slot = lock(&self.0);
         if let Some(running) = &*slot {
@@ -92,12 +107,12 @@ impl ProposalCounts {
 
 /// Ends a count when it is dropped, a panic included, and lets the next one
 /// run.
-struct End {
-    counts: ProposalCounts,
-    running: Arc<Count>,
+struct End<T> {
+    counts: ProposalCounts<T>,
+    running: Arc<Count<T>>,
 }
 
-impl Drop for End {
+impl<T> Drop for End<T> {
     fn drop(&mut self) {
         *lock(&self.counts.0) = None;
         self.running.over.send_replace(true);
@@ -105,11 +120,11 @@ impl Drop for End {
 }
 
 /// What a count found at or after `asked`, less the repositories it left out.
-fn fresh(found: &BTreeMap<String, (Found, Instant)>, asked: Instant) -> Counts {
+fn fresh<T: Clone>(found: &BTreeMap<String, (Found<T>, Instant)>, asked: Instant) -> Counts<T> {
     found
         .iter()
         .filter(|(_, (_, at))| *at >= asked)
-        .filter_map(|(id, (count, _))| Some((id.clone(), (*count)?)))
+        .filter_map(|(id, (count, _))| Some((id.clone(), count.clone()?)))
         .collect()
 }
 

@@ -6,7 +6,7 @@
 //! this module is a function of its arguments, so that the words can be
 //! tested without a backend or a tray.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use serde_json::Value;
 
@@ -31,6 +31,11 @@ pub struct Backend {
     /// from a backend too old to say. On slow storage it may lack some
     /// repositories: those the backend did not count in time.
     pub proposals: Option<HashMap<String, usize>>,
+    /// Which proposals wait in each repository, by their ids: the same
+    /// repositories as [`Backend::proposals`]. `None` from a backend that
+    /// only counts them (0.7.0 and older). The ids tell what the count
+    /// cannot: a proposal that took the place of another.
+    pub pending: Option<HashMap<String, BTreeSet<String>>>,
     /// A number that rises whenever a vault or a note an agent holds
     /// changes; the waiting notes are read again when it moves. An older
     /// backend does not send it.
@@ -75,6 +80,20 @@ pub fn parse(body: &Value) -> Backend {
                 .iter()
                 .filter_map(|(id, count)| {
                     Some((id.clone(), usize::try_from(count.as_u64()?).ok()?))
+                })
+                .collect()
+        }),
+        pending: body["pending"].as_object().map(|repos| {
+            repos
+                .iter()
+                .filter_map(|(id, ids)| {
+                    let ids = ids.as_array()?;
+                    Some((
+                        id.clone(),
+                        ids.iter()
+                            .filter_map(|id| id.as_str().map(str::to_string))
+                            .collect(),
+                    ))
                 })
                 .collect()
         }),
@@ -240,6 +259,7 @@ mod tests {
                 bridge: Bridge::Called(120),
                 model_job: None,
                 proposals: None,
+                pending: None,
                 notes_rev: Some(7),
             }
         );
@@ -253,6 +273,7 @@ mod tests {
                 bridge: Bridge::Never,
                 model_job: None,
                 proposals: None,
+                pending: None,
                 notes_rev: None,
             }
         );
@@ -272,6 +293,7 @@ mod tests {
                 bridge: Bridge::Never,
                 model_job: None,
                 proposals: None,
+                pending: None,
                 notes_rev: None,
             }
         );
@@ -299,6 +321,32 @@ mod tests {
         );
         // An older backend says nothing of proposals.
         assert_eq!(parse(&json!({ "now": 5 })).proposals, None);
+    }
+
+    #[test]
+    fn the_waiting_proposals_are_named_per_repository() {
+        let body = json!({
+            "now": 5,
+            "proposals": { "alpha": 2, "beta": 0 },
+            "pending": { "alpha": ["note-b", "note-a"], "beta": [] },
+        });
+        let pending = parse(&body).pending.unwrap();
+        assert_eq!(
+            pending["alpha"],
+            BTreeSet::from(["note-a".to_string(), "note-b".to_string()])
+        );
+        assert!(pending["beta"].is_empty());
+        assert_eq!(pending.len(), 2);
+        // What is no list is left out, and what is no id within a list.
+        let odd = json!({ "pending": { "alpha": 3, "beta": ["x", 7] } });
+        let pending = parse(&odd).pending.unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending["beta"], BTreeSet::from(["x".to_string()]));
+        // A backend that only counts them names none.
+        assert_eq!(
+            parse(&json!({ "now": 5, "proposals": { "alpha": 2 } })).pending,
+            None
+        );
     }
 
     #[test]

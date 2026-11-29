@@ -1811,10 +1811,54 @@ async fn the_status_counts_pending_proposals_per_repository() {
     let (id, ids) = repo_with_proposals(&h).await;
     let status = h.get("/v1/status").await;
     assert_eq!(status["proposals"][&id], 3, "{status}");
+    // And which they are, in the order of the queue.
+    let mut sorted = ids.clone();
+    sorted.sort();
+    assert_eq!(status["pending"][&id], json!(sorted), "{status}");
 
     h.post(&format!("/v1/repos/{id}/proposals/{}/reject", ids[0]), None)
         .await;
-    assert_eq!(h.get("/v1/status").await["proposals"][&id], 2);
+    let status = h.get("/v1/status").await;
+    assert_eq!(status["proposals"][&id], 2);
+    sorted.retain(|known| known != &ids[0]);
+    assert_eq!(status["pending"][&id], json!(sorted), "{status}");
+}
+
+/// A proposal that takes the place of a pending one for the same note leaves
+/// the count as it was. The ids tell the app that there is news.
+#[tokio::test]
+async fn the_status_names_a_proposal_that_replaced_another() {
+    let h = Harness::new();
+    let (id, ids) = repo_with_proposals(&h).await;
+    let before = h.get("/v1/status").await;
+    assert_eq!(before["proposals"][&id], 3);
+
+    let vault = h.repo.path().join("obsidian");
+    let old = cw_vault::proposal::get(&vault, &ids[0]).unwrap();
+    let current = fs::read_to_string(vault.join(&old.note_path)).unwrap();
+    let newer = cw_vault::proposal::create(
+        &vault,
+        &old.note_id,
+        &old.note_path,
+        &current,
+        &format!("{current}\nA newer text.\n"),
+        "replacement0001",
+        "test",
+    )
+    .unwrap();
+    assert_ne!(newer.id, ids[0]);
+
+    let after = h.get("/v1/status").await;
+    assert_eq!(after["proposals"][&id], 3, "{after}");
+    let pending: Vec<&str> = after["pending"][&id]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(pending.contains(&newer.id.as_str()), "{after}");
+    assert!(!pending.contains(&ids[0].as_str()), "{after}");
+    assert_ne!(after["pending"], before["pending"]);
 }
 
 fn git(root: &Path, args: &[&str]) {
@@ -1988,11 +2032,14 @@ async fn a_repository_whose_folder_is_gone_is_left_out_of_the_status() {
     let h = Harness::new();
     let gone = tempfile::tempdir().unwrap();
     let (id, _) = h.register(gone.path()).await;
-    assert_eq!(h.get("/v1/status").await["proposals"][&id], 0);
+    let status = h.get("/v1/status").await;
+    assert_eq!(status["proposals"][&id], 0);
+    assert_eq!(status["pending"][&id], json!([]));
     drop(gone);
     let (status, body) = h.call("GET", "/v1/status", Some(TOKEN), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["proposals"], json!({}));
+    assert_eq!(body["pending"], json!({}));
 }
 
 #[tokio::test]

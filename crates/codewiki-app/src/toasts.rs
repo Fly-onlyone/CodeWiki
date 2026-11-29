@@ -1,7 +1,9 @@
 //! Short messages for the user: what to show and where it goes.
 //!
 //! A [`Notice`] is shown as a toast in the window's corner while the window is
-//! on screen, and as a Windows notification while it is hidden or minimized.
+//! on screen, and as a Windows notification while it is hidden or minimized;
+//! news that comes unasked is both while the window lies behind another
+//! ([`place`]).
 //! Nothing here draws or touches GPUI's state: `main.rs` decides where a
 //! notice goes and draws the stack (`mui::snackbar`), and this module keeps
 //! what is shown and what a click on a Windows notification means.
@@ -24,7 +26,7 @@ pub const MAX_SHOWN: usize = 3;
 const MAX_SENT: usize = 8;
 
 /// The id of the one button a Windows notification has.
-const ACTION_ID: &str = "action";
+pub const ACTION_ID: &str = "action";
 
 /// The least time between two Windows notifications with one key that
 /// repeats ([`Notice::throttle`]), and how long one counts as live. Without
@@ -78,6 +80,36 @@ pub struct Notice {
     /// goes to Windows at most once in [`SYSTEM_GAP`]; any other is shown at
     /// once, since it says a state or the result of the user's own action.
     pub throttle: bool,
+}
+
+/// Where a notice is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// A toast in the window's corner.
+    Toast,
+    /// A Windows notification.
+    System,
+    /// Both: the toast for whoever looks at the window, the notification for
+    /// whoever does not.
+    Both,
+}
+
+/// Where a notice goes. `on_screen` says that the window is neither hidden
+/// in the tray nor minimized, `in_front` that it is the window the user
+/// works in, and `unasked` that the notice is news that comes by itself
+/// ([`Notice::throttle`]: new proposals), not the result of what the user
+/// just did in the window.
+///
+/// A window on screen may lie behind an editor or a terminal, where a toast
+/// is gone after a few seconds and nobody saw it. News that comes unasked
+/// then goes to Windows as well. Everything else keeps to the window while
+/// it is on screen: it answers something the user did there.
+pub fn place(unasked: bool, on_screen: bool, in_front: bool) -> Place {
+    match (on_screen, unasked && !in_front) {
+        (false, _) => Place::System,
+        (true, true) => Place::Both,
+        (true, false) => Place::Toast,
+    }
 }
 
 /// A notice on screen. `seq` tells it apart from an earlier one with the same
@@ -471,6 +503,48 @@ mod tests {
             toasts.offer(titled("a", "3"), t0 + secs(60)),
             Offer::Now(titled("a", "3"))
         );
+    }
+
+    #[test]
+    fn news_reaches_a_user_whose_window_lies_behind_another() {
+        // In front: a toast, whatever it says.
+        assert_eq!(place(true, true, true), Place::Toast);
+        assert_eq!(place(false, true, true), Place::Toast);
+        // On screen behind another window: news that came unasked goes to
+        // Windows too; the answer to what the user did stays in the window.
+        assert_eq!(place(true, true, false), Place::Both);
+        assert_eq!(place(false, true, false), Place::Toast);
+        // Hidden in the tray or minimized: Windows alone, as it was.
+        for unasked in [true, false] {
+            for in_front in [true, false] {
+                assert_eq!(place(unasked, false, in_front), Place::System);
+            }
+        }
+    }
+
+    /// A notice shown both ways is pushed first and offered second: the
+    /// other way round, the toast would drop the notice that waits its
+    /// minute for Windows.
+    #[test]
+    fn a_notice_shown_both_ways_still_waits_for_windows() {
+        let mut toasts = Toasts::default();
+        let start = Instant::now();
+        let news = notice("review:r");
+        assert!(news.throttle);
+        toasts.push(news.clone());
+        assert_eq!(toasts.offer(news.clone(), start), Offer::Now(news.clone()));
+        // Five seconds later the next poll has more news.
+        let later = start + Duration::from_secs(5);
+        let more = Notice {
+            title: "2 new reviews".into(),
+            ..news.clone()
+        };
+        toasts.push(more.clone());
+        assert!(matches!(
+            toasts.offer(more.clone(), later),
+            Offer::Later(Some(_))
+        ));
+        assert_eq!(toasts.take_due(start + SYSTEM_GAP), vec![more]);
     }
 
     #[test]

@@ -33,7 +33,7 @@ The request: `$ARGUMENTS`
 | any other text | That one note, by name or by path. Skip the list and get its brief. |
 | a number, or `all`, at the end | The most notes to write, or every waiting note. |
 
-**Starting without being asked.** After finishing a code change, write the notes about the changed files, at most 3, and tell the user in one line that the notes were written. When the session briefing says auto explaining is on, follow it: in Claude Code it launches the `codewiki:note-writer` agent. Otherwise a count of waiting notes is not a request: writing many notes spends the user's usage allowance, so it needs their request.
+**Starting without being asked.** After finishing a code change, write the notes about the changed files, at most 3, and tell the user in one line that the notes were written. When the session briefing says auto explaining is on, follow it: in Claude Code it launches the `codewiki:note-writer` agent. CodeWiki may order a sync alone, when the wiki is behind the code and no note waits: at the start of a session, or at the end of a turn after a commit. Step 1 of the procedure is that sync; it also removes the notes of code that is gone, and the run ends at step 5 when the list of step 2 is empty. Otherwise a count of waiting notes is not a request: writing many notes spends the user's usage allowance, so it needs their request.
 
 ## Procedure
 

@@ -162,16 +162,19 @@ pub fn head_commit(root: &Path) -> Option<String> {
 }
 
 /// True when the code moved on since the vault was generated at commit
-/// `generated`. Commits that touch only the vault do not count: committing
-/// the wiki must not make the wiki look out of date.
+/// `generated`. Commits that touch only what a sync never reads do not
+/// count (`cw_parse::Unlisted`): the vault itself, since committing the wiki
+/// must not make the wiki look out of date, an editor's folder, and what
+/// `.codewikiignore` names. An agent is ordered to sync a wiki that is
+/// behind, and such a sync would change nothing.
 pub fn vault_is_behind(root: &Path, generated: Option<&str>) -> bool {
     let head = head_commit(root);
     match (generated, head.as_deref()) {
         (Some(at), Some(head)) if at == head => false,
         (Some(at), Some(_)) => match changed_files(root, at) {
             Some(files) => {
-                let vault = format!("{}/", cw_core::VAULT_DIR);
-                files.iter().any(|file| !file.starts_with(&vault))
+                let unlisted = cw_parse::Unlisted::read(root);
+                files.iter().any(|file| !unlisted.covers(file))
             }
             // The commit is unknown here (rebased away, shallow clone).
             None => true,

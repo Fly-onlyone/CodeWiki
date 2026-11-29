@@ -7,11 +7,12 @@
 //! backend has; several go to the backend in one call. After a decision the
 //! queue loads again quietly and the next proposal opens.
 //!
-//! The status poll counts what waits in every repository; a count that rises
-//! is news (`take_proposal_counts`). What is selected, what opens next and
+//! The status poll says what waits in every repository; a proposal the app
+//! did not know is news, and a queue that is no longer what waits loads
+//! again (`take_proposal_counts`). What is selected, what opens next and
 //! what the user is told is worked out in `review.rs`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use cw_client::{Backend, DecideResult};
@@ -363,32 +364,53 @@ impl AppView {
         );
     }
 
-    /// Take the counts of waiting proposals from an answer of
-    /// `GET /v1/status`; `None` when there is no answer that counts them. A
-    /// count that rose is news: the user is told, and the open repository's
-    /// queue loads again, quietly.
+    /// Take what waits for review from an answer of `GET /v1/status`: the
+    /// `counts` of each repository, and the `ids` when the backend names the
+    /// proposals. `None` counts when there is no answer that counts them.
+    ///
+    /// A proposal the app did not know is news: the user is told. By the ids
+    /// that is also one that took the place of another, which leaves the
+    /// count as it was; a backend that only counts tells a count that rose.
+    /// The open repository's queue loads again, quietly, whenever it is no
+    /// longer what waits.
     pub(crate) fn take_proposal_counts(
         &mut self,
         counts: Option<HashMap<String, usize>>,
+        ids: Option<HashMap<String, BTreeSet<String>>>,
         cx: &mut Context<Self>,
     ) {
         let Some(counts) = counts else {
             self.review.counts = None;
+            self.review.ids = None;
             return;
         };
         let open = self.repo.as_ref().map(|repo| repo.id.clone());
         let own_work = review::own_work(self.review.own_work, self.busy.as_deref())
             || self.review.asked_during_own_work;
-        let news = review::news(
-            self.review.counts.as_ref(),
-            &counts,
-            open.as_deref(),
-            own_work,
-        );
+        let news = match &ids {
+            Some(ids) => review::arrivals(self.review.ids.as_ref(), ids, open.as_deref(), own_work),
+            None => review::news(
+                self.review.counts.as_ref(),
+                &counts,
+                open.as_deref(),
+                own_work,
+            ),
+        };
         review::take_counts(&mut self.review.counts, counts);
+        // What the status names for the open repository, to hold the loaded
+        // queue against.
+        let named = open
+            .as_ref()
+            .and_then(|open| ids.as_ref()?.get(open).cloned());
+        let counted_only = ids.is_none();
+        match ids {
+            Some(ids) => review::take_counts(&mut self.review.ids, ids),
+            None => self.review.ids = None,
+        }
+        self.reload_stale_queue(named, own_work, cx);
         for (id, count, increase) in news {
             log::info!("{increase} new proposals in {id}; {count} wait");
-            if open.as_deref() == Some(id.as_str()) && self.notes_loaded {
+            if counted_only && open.as_deref() == Some(id.as_str()) && self.notes_loaded {
                 // The loaded queue opens its first on an empty review page.
                 self.reload_notes(cx, |_, _| {});
             }
@@ -403,9 +425,67 @@ impl AppView {
             let live = self
                 .toasts
                 .live(&review::rise_key(&id), std::time::Instant::now());
-            let total = self.review.told.rose(&id, increase, live);
+            // Never more than wait: a proposal replaced while its notice was
+            // live came twice and waits once.
+            let total = self.review.told.rose(&id, increase, live).min(count);
             self.notify_user(review::rise_notice(&id, &name, total), cx);
         }
+    }
+
+    /// Load the open repository's queue again, quietly, when it is not what
+    /// the status `named` for it (`review::stale`): a proposal came, or one
+    /// left, replaced by a newer one or decided elsewhere. Not during the
+    /// app's own work, which loads the queue itself when it ends, and once
+    /// for each answer. A proposal on the page that no longer waits gives way
+    /// to the next.
+    fn reload_stale_queue(
+        &mut self,
+        named: Option<BTreeSet<String>>,
+        own_work: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(named), Some(repo)) = (named, self.repo.as_ref().map(|repo| repo.id.clone()))
+        else {
+            return;
+        };
+        if own_work || self.busy.is_some() || !self.notes_loaded {
+            return;
+        }
+        let order = self.review_order();
+        let asked_for = self
+            .review
+            .reloaded_for
+            .as_ref()
+            .filter(|(asked, _)| *asked == repo)
+            .map(|(_, ids)| ids);
+        if !review::stale(&order, Some(&named), asked_for) {
+            return;
+        }
+        log::info!(
+            "the review queue of {repo} is not what waits ({} loaded, {} wait); loading it again",
+            order.len(),
+            named.len()
+        );
+        self.review.reloaded_for = Some((repo, named));
+        let current = self.review_open().map(str::to_string);
+        self.reload_notes(cx, move |this, cx| {
+            // An empty review page is opened on the first by the load itself
+            // (`review_queue_grew`).
+            let Some(current) = current else {
+                return;
+            };
+            if !matches!(this.page, Page::Review { .. }) {
+                return;
+            }
+            let pending = this.review_order();
+            if pending.contains(&current) {
+                return;
+            }
+            match review::after_decision(&order, &pending, &[], Some(&current)) {
+                Some(next) => this.show_proposal(next, Show::InPlace, cx),
+                None => this.set_page(empty_review(), false),
+            }
+        });
     }
 
     /// The queue has loaded. The review page that says nothing waits, shown

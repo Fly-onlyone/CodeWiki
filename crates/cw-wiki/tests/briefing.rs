@@ -177,6 +177,199 @@ fn the_line_about_waiting_notes_goes_when_none_waits() {
     }
 }
 
+/// Mark every note that can be explained as explained, as after an agent
+/// wrote them all.
+fn explain_all(root: &Path) {
+    let vault = root.join("obsidian");
+    let mut meta = cw_vault::VaultMeta::load(&vault).unwrap();
+    for entry in meta.notes.values_mut().filter(|e| e.kind.explainable()) {
+        entry.explained = Some(cw_vault::Explained {
+            sections: vec![],
+            sources: vec![],
+            commit: None,
+        });
+    }
+    meta.save(&vault).unwrap();
+}
+
+/// The case nothing covered: every note is explained, then the code moves
+/// on. Which notes are behind is only found by a sync, so no note waits and
+/// the batch order has nothing to hang on.
+#[test]
+fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    git(r, &["init", "-q", "-b", "main"]);
+    write(r, ".codewikiignore", "docs/guide/\n");
+    write(r, "Cargo.toml", "[package]\nname = \"demo\"\n");
+    write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
+    commit(r, "first");
+    update(r);
+    explain_all(r);
+    commit(r, "the wiki");
+    let synced = cw_wiki::git::head_commit(r).unwrap();
+    assert_eq!(cw_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
+
+    // Up to date: nothing is ordered, by the briefing or at a turn's end.
+    let fresh = briefing::brief(r, Explain::ClaudeCode(DEFAULT)).unwrap();
+    assert!(fresh.text.contains("up to date"), "{}", fresh.text);
+    assert!(!fresh.text.contains("auto explaining"), "{}", fresh.text);
+    assert_eq!(fresh.ordered_head, None);
+    assert_eq!(
+        briefing::stop(r, DEFAULT, None).unwrap(),
+        briefing::Stop::Judged(synced.clone())
+    );
+    assert_eq!(
+        briefing::stop(r, DEFAULT, Some(&synced)).unwrap(),
+        briefing::Stop::Silent
+    );
+
+    // A commit a sync would not read changes nothing.
+    write(r, "docs/guide/page.md", "# Page\n");
+    commit(r, "the guide");
+    let guide = cw_wiki::git::head_commit(r).unwrap();
+    assert!(
+        briefing::session_start(r, Explain::ClaudeCode(DEFAULT))
+            .unwrap()
+            .contains("up to date")
+    );
+    assert_eq!(
+        briefing::stop(r, DEFAULT, Some(&synced)).unwrap(),
+        briefing::Stop::Judged(guide)
+    );
+
+    // The code moves on.
+    write(
+        r,
+        "src/lib.rs",
+        "//! Demo crate.\npub fn run() {}\npub fn more() {}\n",
+    );
+    commit(r, "more code");
+    let head = cw_wiki::git::head_commit(r).unwrap();
+    assert_eq!(cw_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
+
+    let facts = briefing::brief(r, Explain::Facts).unwrap();
+    assert!(facts.text.contains("The wiki is stale"), "{}", facts.text);
+    assert!(!facts.text.contains("auto explaining"), "{}", facts.text);
+    assert_eq!(facts.ordered_head, None);
+
+    let claude = briefing::brief(r, Explain::ClaudeCode(Count::All)).unwrap();
+    assert!(
+        claude.text.contains("The MCP tool `sync_wiki` brings it up to date. The user turned on auto explaining:")
+            && claude.text.contains("launch the `codewiki:note-writer` agent in the background to sync the wiki and explain up to 20 of the notes that wait after it"),
+        "{}",
+        claude.text
+    );
+    assert!(
+        !claude.text.contains("waiting for an explanation"),
+        "{}",
+        claude.text
+    );
+    assert_eq!(claude.ordered_head.as_deref(), Some(head.as_str()));
+
+    let codex = briefing::brief(r, Explain::Codex(DEFAULT)).unwrap();
+    assert!(
+        codex
+            .text
+            .contains("call `sync_wiki`, then explain up to 20 of the notes that wait after it")
+            && !codex.text.contains("note-writer"),
+        "{}",
+        codex.text
+    );
+    assert_eq!(codex.ordered_head.as_deref(), Some(head.as_str()));
+
+    for text in [&facts.text, &claude.text, &codex.text] {
+        assert!(text.lines().count() <= 5, "{text}");
+    }
+
+    // At the end of a turn: once for this commit.
+    match briefing::stop(r, Count::All, Some(&synced)).unwrap() {
+        briefing::Stop::Order {
+            head: ordered,
+            reason,
+        } => {
+            assert_eq!(ordered, head);
+            assert!(
+                reason.contains("the wiki is behind the code")
+                    && reason.contains("call the MCP tool `sync_wiki` once")
+                    && reason.contains(&format!("HEAD is {}", &head[..10])),
+                "{reason}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(
+        briefing::stop(r, Count::All, Some(&head)).unwrap(),
+        briefing::Stop::Silent
+    );
+
+    // The sync brings it up to date, and marks what the change left behind.
+    update(r);
+    assert_eq!(
+        briefing::stop(r, Count::All, None).unwrap(),
+        briefing::Stop::Judged(head)
+    );
+}
+
+/// With notes waiting, the batch that is ordered syncs first, so the stale
+/// line stays a fact; the commit is still the one the briefing ordered for.
+#[test]
+fn a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    git(r, &["init", "-q", "-b", "main"]);
+    write(r, "Cargo.toml", "[package]\nname = \"demo\"\n");
+    write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
+    commit(r, "first");
+    update(r);
+    write(r, "src/more.rs", "//! More.\npub fn more() {}\n");
+    commit(r, "more code");
+    let head = cw_wiki::git::head_commit(r).unwrap();
+
+    let claude = briefing::brief(r, Explain::ClaudeCode(DEFAULT)).unwrap();
+    assert!(
+        claude
+            .text
+            .contains("The MCP tool `sync_wiki` brings it up to date.\n"),
+        "{}",
+        claude.text
+    );
+    assert!(
+        claude.text.contains("Notes waiting for an explanation:")
+            && claude.text.contains(
+                "launch the `codewiki:note-writer` agent in the background to explain up to"
+            ),
+        "{}",
+        claude.text
+    );
+    assert!(!claude.text.contains("to sync the wiki"), "{}", claude.text);
+    assert_eq!(claude.ordered_head.as_deref(), Some(head.as_str()));
+    assert!(claude.text.lines().count() <= 5, "{}", claude.text);
+}
+
+/// A hook never orders the first wiki of a repository, and has nothing to
+/// compare without a commit.
+#[test]
+fn the_end_of_a_turn_orders_nothing_without_a_wiki_or_a_commit() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
+    assert_eq!(
+        briefing::stop(r, DEFAULT, None).unwrap(),
+        briefing::Stop::Silent
+    );
+    git(r, &["init", "-q", "-b", "main"]);
+    assert_eq!(
+        briefing::stop(r, DEFAULT, None).unwrap(),
+        briefing::Stop::Silent
+    );
+    commit(r, "first");
+    assert_eq!(
+        briefing::stop(r, DEFAULT, None).unwrap(),
+        briefing::Stop::Silent
+    );
+}
+
 #[test]
 fn the_waiting_line_orders_a_batch_for_each_host() {
     let dir = tempfile::tempdir().unwrap();

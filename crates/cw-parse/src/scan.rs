@@ -9,6 +9,7 @@ use cw_core::{
     source_hash,
 };
 use ignore::WalkBuilder;
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
 
 use crate::c::{CInput, parse_c};
 use crate::cfamily::{CPlan, merge as merge_c_family};
@@ -57,13 +58,66 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
+/// The file that names what CodeWiki leaves out of a repository, written
+/// like a `.gitignore`.
+const IGNORE_FILE: &str = ".codewikiignore";
+
+/// What [`list_files`] never lists, told from a repo-relative path alone,
+/// without a walk: the vault, a folder of [`SKIP_DIRS`], a `.git` link, and
+/// what the `.codewikiignore` at the root names. A change to such a path
+/// cannot change the wiki.
+///
+/// It is not the whole of what the walk leaves out: `.gitignore`, a
+/// `.codewikiignore` in a folder below the root and Go's `vendor` are not
+/// asked. A path this does not cover may therefore still be left out, so a
+/// caller that takes "not covered" for "may matter" errs on the safe side
+/// only.
+pub struct Unlisted {
+    ignore: Option<Gitignore>,
+}
+
+impl Unlisted {
+    /// The rules of the repository at `root`. A `.codewikiignore` that is
+    /// missing or cannot be read covers nothing.
+    pub fn read(root: &Path) -> Self {
+        let file = root.join(IGNORE_FILE);
+        let ignore = file
+            .is_file()
+            .then(|| {
+                let mut builder = GitignoreBuilder::new(root);
+                // A line that is no pattern is skipped, as the walk skips it.
+                let _ = builder.add(&file);
+                builder.build().ok()
+            })
+            .flatten();
+        Self { ignore }
+    }
+
+    /// Whether the walk never lists the file at the repo-relative `path`,
+    /// written with forward slashes. The file need not exist: a path a
+    /// commit deleted is judged like any other.
+    pub fn covers(&self, path: &str) -> bool {
+        let mut parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+        let Some(name) = parts.pop() else {
+            return false;
+        };
+        name == ".git"
+            || parts.first() == Some(&VAULT_DIR)
+            || parts.iter().any(|dir| SKIP_DIRS.contains(dir))
+            || self
+                .ignore
+                .as_ref()
+                .is_some_and(|ignore| ignore.matched_path_or_any_parents(path, false).is_ignore())
+    }
+}
+
 /// List indexable files under `root`, sorted, honoring `.gitignore`.
 pub fn list_files(root: &Path) -> Result<Vec<String>> {
     let mut out = Vec::new();
     let walker = WalkBuilder::new(root)
         .hidden(false)
         .require_git(false)
-        .add_custom_ignore_filename(".codewikiignore")
+        .add_custom_ignore_filename(IGNORE_FILE)
         .filter_entry(|e| {
             let name = e.file_name().to_string_lossy();
             let is_dir = e.file_type().is_some_and(|t| t.is_dir());
@@ -434,6 +488,65 @@ mod tests {
         let p = root.join(rel);
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         fs::write(p, text).unwrap();
+    }
+
+    /// `Unlisted` must never cover a file the walk lists, or a change to it
+    /// would be taken for one that cannot change the wiki.
+    #[test]
+    fn what_is_told_unlisted_by_its_path_is_never_listed() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        write(r, ".codewikiignore", "docs/guide/\n*.snap\n/ROADMAP.md\n");
+        let listed = [
+            ".codewikiignore",
+            ".github/workflows/ci.yml",
+            "README.md",
+            "docs/notes.md",
+            "nested/ROADMAP.md",
+            // Only the vault at the root is the wiki.
+            "nested/obsidian/note.md",
+            "src/lib.rs",
+            // A file may have the name of a skipped folder.
+            "src/target",
+        ];
+        let unlisted = [
+            ".idea/workspace.xml",
+            "ROADMAP.md",
+            "crates/app/target/debug/out.rs",
+            "docs/guide/README.md",
+            "docs/guide/the-app/review.md",
+            "node_modules/pkg/index.js",
+            "obsidian/01-Core/Note.md",
+            "obsidian/_HOME.md",
+            "src/case.snap",
+            "target/debug/junk.rs",
+        ];
+        for path in listed.iter().chain(&unlisted) {
+            write(r, path, "text\n");
+        }
+        // The fixture wrote over the ignore file.
+        write(r, ".codewikiignore", "docs/guide/\n*.snap\n/ROADMAP.md\n");
+
+        assert_eq!(list_files(r).unwrap(), listed);
+        let rules = Unlisted::read(r);
+        for path in listed {
+            assert!(!rules.covers(path), "{path} is listed");
+        }
+        for path in unlisted {
+            assert!(rules.covers(path), "{path} is never listed");
+        }
+        // A path that a commit deleted is judged by its name too.
+        assert!(rules.covers("docs/guide/gone.md"));
+        assert!(!rules.covers("src/gone.rs"));
+        assert!(rules.covers("sub/.git"));
+        assert!(!rules.covers(""));
+
+        // Without an ignore file only the fixed rules hold.
+        let bare = tempfile::tempdir().unwrap();
+        let rules = Unlisted::read(bare.path());
+        assert!(!rules.covers("docs/guide/README.md"));
+        assert!(rules.covers("obsidian/_HOME.md"));
+        assert!(rules.covers(".vscode/settings.json"));
     }
 
     fn fixture() -> tempfile::TempDir {

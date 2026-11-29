@@ -29,6 +29,7 @@ mod live;
 mod markdown;
 mod motion;
 mod mui;
+mod notifier;
 mod outline;
 mod pages;
 mod palette;
@@ -457,6 +458,16 @@ struct AppView {
     hwnd: Option<win32::Hwnd>,
     /// Whether the app has told Windows its name, which a notification needs.
     identity_set: bool,
+    /// Whether the name and the icon above the app's notifications are in
+    /// the registry (`identity::register`), which either way of sending one
+    /// needs.
+    identity_registered: bool,
+    /// The thread that sends a Windows notification while the window is on
+    /// screen (`notifier.rs`); started with the first such notification.
+    own_notifier: Option<notifier::Sender>,
+    /// The way into the app from outside GPUI, for a click on such a
+    /// notification.
+    to_app: async_channel::Sender<Event>,
     /// The open repository's notes that wait for a coding agent: the last
     /// answer to `GET /explanations?all=true`, `None` until one came.
     waiting: Option<Value>,
@@ -775,6 +786,9 @@ impl AppView {
             toasts: toasts::Toasts::default(),
             hwnd: win32::hwnd(window),
             identity_set: false,
+            identity_registered: false,
+            own_notifier: None,
+            to_app: events.0.clone(),
             waiting: None,
             waiting_seen: None,
             waiting_task: None,
@@ -1006,17 +1020,18 @@ impl AppView {
         match answer {
             Some(Ok(Some(body))) => {
                 let status = status::parse(&body);
-                self.take_proposal_counts(status.proposals.clone(), cx);
+                self.take_proposal_counts(status.proposals.clone(), status.pending.clone(), cx);
                 self.backend_status = status;
                 self.backend_silent = false;
             }
             Some(Ok(None)) => {
-                self.take_proposal_counts(None, cx);
+                self.take_proposal_counts(None, None, cx);
                 self.backend_status = status::Backend {
                     updating: Vec::new(),
                     bridge: status::Bridge::OldBackend,
                     model_job: None,
                     proposals: None,
+                    pending: None,
                     notes_rev: None,
                 };
                 self.backend_silent = false;
@@ -1029,7 +1044,7 @@ impl AppView {
                 self.backend_silent = true;
             }
             None => {
-                self.take_proposal_counts(None, cx);
+                self.take_proposal_counts(None, None, cx);
                 self.backend_status = status::Backend::default();
                 self.backend_silent = false;
             }
@@ -1209,13 +1224,27 @@ impl AppView {
             .is_none_or(|hwnd| win32::is_visible(hwnd) && !win32::is_minimized(hwnd))
     }
 
+    /// Whether the window is the one the user works in. A window on screen
+    /// may lie behind others, where nobody sees what it shows.
+    fn window_in_front(&self) -> bool {
+        self.hwnd.is_none_or(win32::is_foreground)
+    }
+
     /// Tell the user something: a toast in the window's corner while the
     /// window is on screen, a Windows notification while it is hidden or
-    /// minimized.
+    /// minimized, and both for news that comes unasked while the window is
+    /// on screen behind another (`toasts::place`).
     fn notify_user(&mut self, notice: toasts::Notice, cx: &mut Context<Self>) {
-        if self.window_on_screen() {
+        let place = toasts::place(
+            notice.throttle,
+            self.window_on_screen(),
+            self.window_in_front(),
+        );
+        if place != toasts::Place::System {
             let key = notice.key.clone();
-            let seq = self.toasts.push(notice);
+            // Before the offer to Windows: a toast takes the place of a
+            // notice that waits there with its key (`Toasts::push`).
+            let seq = self.toasts.push(notice.clone());
             log::info!("toast {key}");
             cx.spawn(async move |this, cx| {
                 cx.background_executor()
@@ -1230,11 +1259,19 @@ impl AppView {
             })
             .detach();
             cx.notify();
-        } else {
+        }
+        if place != toasts::Place::Toast {
             match self.toasts.offer(notice, std::time::Instant::now()) {
                 toasts::Offer::Now(notice) => {
                     log::info!("Windows notification {}", notice.key);
-                    self.show_system_notification(&notice, cx);
+                    if place == toasts::Place::Both {
+                        // The window is on screen: GPUI's call would have
+                        // Windows ask it to draw in the middle of this
+                        // update.
+                        self.send_own_notification(&notice);
+                    } else {
+                        self.show_system_notification(&notice, cx);
+                    }
                 }
                 toasts::Offer::Later(Some(wait)) => self.tell_when_due(wait, cx),
                 toasts::Offer::Later(None) => {}
@@ -1317,7 +1354,29 @@ impl AppView {
         }
     }
 
-    /// Show a notice as a Windows notification.
+    /// Write the name and the logo above the app's notifications to the
+    /// registry, once. Without them a notification still shows, so a failure
+    /// is only logged.
+    fn register_identity(&mut self) {
+        if self.identity_registered {
+            return;
+        }
+        self.identity_registered = true;
+        match identity::register(APP_IDENTITY, cw_core::APP_NAME, icons::LOGO_BYTES) {
+            Ok(written) if !written.is_empty() => log::info!(
+                "registered {APP_IDENTITY} for Windows notifications: wrote {}",
+                written.join(", ")
+            ),
+            Ok(_) => {}
+            Err(error) => log::warn!("could not register the notification icon: {error}"),
+        }
+    }
+
+    /// Show a notice as a Windows notification, GPUI's way. Only while the
+    /// window is hidden or minimized: the call waits for Windows, which
+    /// meanwhile asks a window on screen to draw, in the middle of the
+    /// update this runs in. For a window on screen there is
+    /// [`Self::send_own_notification`].
     fn show_system_notification(&mut self, notice: &toasts::Notice, cx: &mut Context<Self>) {
         // Windows shows a notification only of an app it knows by name. The
         // name is set once per process, just before its first Windows
@@ -1325,20 +1384,37 @@ impl AppView {
         // the window belongs to, so a run that never notifies keeps the
         // button Windows gave it at start.
         if !self.identity_set {
-            // The name and the logo above the notification. Without them it
-            // still shows, so a failure is only logged.
-            match identity::register(APP_IDENTITY, cw_core::APP_NAME, icons::LOGO_BYTES) {
-                Ok(written) if !written.is_empty() => log::info!(
-                    "registered {APP_IDENTITY} for Windows notifications: wrote {}",
-                    written.join(", ")
-                ),
-                Ok(_) => {}
-                Err(error) => log::warn!("could not register the notification icon: {error}"),
-            }
+            self.register_identity();
             cx.set_app_identity(APP_IDENTITY, cw_core::APP_NAME);
             self.identity_set = true;
         }
         cx.show_system_notification(toasts::system(notice));
+    }
+
+    /// Show a notice as a Windows notification while the window is on
+    /// screen, from the app's own thread for it (`notifier.rs`). A click on
+    /// it arrives as [`Event::Notification`], like a click on one GPUI sent.
+    /// The app's name is not given to the process here: a notifier made by
+    /// id does not need it, and the taskbar button stays as it is.
+    fn send_own_notification(&mut self, notice: &toasts::Notice) {
+        self.register_identity();
+        if self.own_notifier.is_none() {
+            let to_app = self.to_app.clone();
+            self.own_notifier = notifier::Sender::start(APP_IDENTITY, move |tag, action_id| {
+                _ = to_app.try_send(Event::Notification { tag, action_id });
+            });
+        }
+        let sent = self
+            .own_notifier
+            .as_ref()
+            .is_some_and(|notifier| notifier.show(notice));
+        if !sent {
+            // The toast in the window says it all the same.
+            log::warn!(
+                "no thread to send the Windows notification {} from",
+                notice.key
+            );
+        }
     }
 
     /// The window has just been hidden. The first time ever, say that the
@@ -2234,6 +2310,11 @@ impl AppView {
                 &mut self.review.counts,
                 &repo.id,
                 self.pending_proposals.len(),
+            );
+            review::loaded(
+                &mut self.review.ids,
+                &repo.id,
+                pending.iter().cloned().collect(),
             );
         }
         self.review_queue_grew(cx);
@@ -3689,7 +3770,8 @@ impl AppView {
                 match answer {
                     Ok(hits) => this.suggestions.show(&query, &hits),
                     Err(message) => {
-                        log::debug!("no suggestions for '{query}': {message}");
+                        // Never what was typed: a log holds no query.
+                        log::debug!("no suggestions: {message}");
                         this.suggestions.close();
                     }
                 }

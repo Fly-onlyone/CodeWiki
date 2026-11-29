@@ -9,7 +9,7 @@ use std::path::Path;
 
 use cw_core::{EdgeKind, Result, Symbol, SymbolKind, VAULT_DIR, Visibility};
 use cw_index::Index;
-use cw_parse::{EXTENSION_ATTR, GENERATED_ATTR, KOTEST_ATTR};
+use cw_parse::{CFG_TEST_ATTR, EXTENSION_ATTR, GENERATED_ATTR, KOTEST_ATTR};
 use cw_vault::lifecycle::{self, NoteState};
 use cw_vault::{Gone, Note, VaultMeta};
 use serde::{Deserialize, Serialize};
@@ -38,7 +38,7 @@ pub struct DeadSymbol {
 }
 
 /// Attributes that only describe an item and never make it reachable.
-pub(crate) const PASSIVE_ATTRS: [&str; 12] = [
+pub(crate) const PASSIVE_ATTRS: [&str; 13] = [
     "derive",
     "allow",
     "warn",
@@ -48,6 +48,7 @@ pub(crate) const PASSIVE_ATTRS: [&str; 12] = [
     "inline",
     "must_use",
     "cfg",
+    CFG_TEST_ATTR,
     "cfg_attr",
     "non_exhaustive",
     "repr",
@@ -68,10 +69,11 @@ const PASSIVE_CSHARP_ATTRS: [&str; 10] = [
 ];
 
 fn is_test_symbol(symbol: &Symbol) -> bool {
-    symbol
-        .attrs
-        .iter()
-        .any(|a| a == "test" || a.ends_with("::test") || is_csharp_test_attribute(a))
+    // An item compiled only for tests is test code, though its uses in
+    // `mod tests` are not indexed.
+    symbol.attrs.iter().any(|a| {
+        a == "test" || a.ends_with("::test") || a == CFG_TEST_ATTR || is_csharp_test_attribute(a)
+    })
         || symbol
             .file
             .split('/')
@@ -205,12 +207,15 @@ pub fn dead_code(index: &Index) -> Result<Vec<DeadSymbol>> {
         }
         let parent = symbol.parent.as_deref().and_then(|p| by_name.get(p));
         // Trait items and methods of types that implement a trait are reached
-        // through the trait, which the index cannot follow.
+        // through the trait, which the index cannot follow. A trait item has
+        // its trait's visibility, so a private trait's items are skipped too;
+        // a private method of an implementing type is no trait item.
         if symbol.kind == SymbolKind::Method
             && parent.is_some_and(|p| {
-                p.kind == SymbolKind::Trait || implements_trait.contains(&p.qualified)
+                p.kind == SymbolKind::Trait
+                    || (implements_trait.contains(&p.qualified)
+                        && symbol.visibility == Visibility::Public)
             })
-            && symbol.visibility == Visibility::Public
         {
             continue;
         }

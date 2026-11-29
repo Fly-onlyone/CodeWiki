@@ -39,7 +39,10 @@ pub use lang::{python_module, resolve_ts_import, ts_module};
 pub use pyroots::{PythonRoots, project_name as python_project_name};
 pub use python::{MAIN_GUARD_ATTR, parse_python};
 pub use resolve::{ExternalUse, Resolver};
-pub use rust::{CallSite, ImplFact, ModDecl, ParsedFile, TypeRef, UseImport, ValueRef, parse_rust};
+pub use rust::{
+    CFG_TEST_ATTR, CallSite, ImplFact, ModDecl, ParsedFile, TypeRef, UseImport, ValueRef,
+    parse_rust,
+};
 pub use scan::{RepoFacts, list_files, scan_repo};
 pub use typescript::{parse_typescript, parse_typescript_with};
 pub use workspace::{CrateInfo, DepSpec, Locked, module_path, owning_crate};

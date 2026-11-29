@@ -23,7 +23,7 @@ fn fixture() -> tempfile::TempDir {
     write(
         r,
         "crates/lib/src/lib.rs",
-        "//! Shapes.\n//!\n//! A user may list more in `crates/lib/shapes.toml`.\n\n/// Something with an area.\npub trait Shape {\n    /// Area in square units.\n    fn area(&self) -> f64;\n}\n\n/// A square.\npub struct Square(pub f64);\n\nimpl Shape for Square {\n    fn area(&self) -> f64 { side_squared(self.0) }\n}\n\nfn side_squared(side: f64) -> f64 { side * side }\n\nfn forgotten_helper() -> u8 { 7 }\n\n/// Public API nobody in the repo calls yet.\npub fn exported_but_unused() {}\n\n#[no_mangle]\nfn registered_elsewhere() {}\n\nconst UNUSED_LIMIT: u8 = 3;\n\n#[cfg(test)]\nmod tests {\n    fn test_only_helper() {}\n}\n",
+        "//! Shapes.\n//!\n//! A user may list more in `crates/lib/shapes.toml`.\n\n/// Something with an area.\npub trait Shape {\n    /// Area in square units.\n    fn area(&self) -> f64;\n}\n\n/// A square.\npub struct Square(pub f64);\n\nimpl Shape for Square {\n    fn area(&self) -> f64 { side_squared(self.0) }\n}\n\nfn side_squared(side: f64) -> f64 { side * side }\n\nfn forgotten_helper() -> u8 { 7 }\n\n/// Public API nobody in the repo calls yet.\npub fn exported_but_unused() {}\n\n#[no_mangle]\nfn registered_elsewhere() {}\n\nconst UNUSED_LIMIT: u8 = 3;\n\n#[cfg(test)]\nconst TEST_ONLY: u8 = 1;\n\n#[cfg(test)]\nmod tests {\n    fn test_only_helper() -> u8 { super::TEST_ONLY }\n}\n",
     );
     write(
         r,
@@ -79,6 +79,7 @@ fn finds_dead_code_without_false_alarms() {
         "::main",                // entry point
         "::exported_but_unused", // public API of a library
         "::test_only_helper",    // test code is not indexed
+        "::TEST_ONLY",           // compiled only for tests, read in `mod tests`
     ] {
         assert!(find(alive).is_none(), "{alive} was reported dead: {dead:?}");
     }
@@ -100,7 +101,13 @@ fn receivers_fixture() -> tempfile::TempDir {
     write(
         r,
         "crates/kit/src/lib.rs",
-        "//! Kit.\npub mod consts;\npub mod logs;\npub mod page;\npub mod tray;\npub mod units;\n",
+        "//! Kit.\npub mod consts;\npub mod lang;\npub mod logs;\npub mod page;\npub mod tray;\npub mod units;\n",
+    );
+    // A private trait called only through `&dyn`, as `testmap::LANGUAGES` is.
+    write(
+        r,
+        "crates/kit/src/lang.rs",
+        "//! Languages.\ntrait Lang {\n    fn covers(&self) -> bool { true }\n    fn name(&self) -> u8;\n}\n\nstruct Rust;\nstruct Go;\n\nimpl Lang for Rust {\n    fn name(&self) -> u8 { 1 }\n}\n\nimpl Lang for Go {\n    fn covers(&self) -> bool { false }\n    fn name(&self) -> u8 { 2 }\n}\n\nimpl Go {\n    fn never_called(&self) -> u8 { 3 }\n}\n\nstatic ALL: [&dyn Lang; 2] = [&Rust, &Go];\n\n/// The names of the languages that cover.\npub fn covered() -> Vec<u8> {\n    ALL.iter().filter(|l| l.covers()).map(|l| l.name()).collect()\n}\n",
     );
     write(
         r,
@@ -143,6 +150,8 @@ fn private_items_used_through_receivers_and_constants_are_alive() {
         "::units::Family::suffix", // `family.suffix()` inside `format!`
         "::consts::THUMB_PADDING", // read by `HALO`
         "::consts::STRENGTH",      // read by the anonymous assertion
+        "::lang::Lang::covers",    // a private trait's item, called through `&dyn`
+        "::lang::Lang::name",      // the same, with no default body
     ] {
         assert!(find(alive).is_none(), "{alive} was reported dead: {dead:?}");
     }
@@ -150,11 +159,14 @@ fn private_items_used_through_receivers_and_constants_are_alive() {
         !dead.iter().any(|d| d.qualified.ends_with("::_")),
         "the anonymous constant is not an item: {dead:?}"
     );
-    assert_eq!(
-        find("::page::Page::really_unused").map(|d| d.certainty),
-        Some(Certainty::Likely),
-        "{dead:?}"
-    );
+    // A private method of a type that implements a trait is no trait item.
+    for unused in ["::page::Page::really_unused", "::lang::Go::never_called"] {
+        assert_eq!(
+            find(unused).map(|d| d.certainty),
+            Some(Certainty::Likely),
+            "{unused}: {dead:?}"
+        );
+    }
 }
 
 #[test]

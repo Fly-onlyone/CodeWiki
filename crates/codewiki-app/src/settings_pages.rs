@@ -1244,7 +1244,7 @@ mod tests {
     impl Fixture {
         fn new() -> Self {
             Self {
-                themes: vec!["CodeWiki Violet".into(), "Nord".into()],
+                themes: vec!["Solarized Dark".into(), "Nord".into()],
                 settings: Some(defaults()),
                 error: None,
                 job: None,
@@ -1539,14 +1539,14 @@ mod tests {
         let doc = Fixture::new().page(Category::Appearance);
         let words = doc.words();
         assert!(
-            words.contains("Theme: Nord (CodeWiki Violet / Nord)"),
+            words.contains("Theme: Nord (Solarized Dark / Nord)"),
             "{words}"
         );
         assert!(words.contains("Your own themes load from the themes folder"));
         assert!(words.contains("Animations: follow Windows / reduced / full"));
         assert!(words.contains("Animations are off."));
         let actions = doc.actions();
-        assert!(actions.contains(&Action::Theme("CodeWiki Violet".into())));
+        assert!(actions.contains(&Action::Theme("Solarized Dark".into())));
         // Every theme has the icon it has in the theme menu; the other
         // selects have none.
         for block in doc.flat() {

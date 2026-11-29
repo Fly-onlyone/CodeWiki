@@ -81,10 +81,10 @@ mod tests {
     #[test]
     fn a_written_value_reads_back() {
         let scratch = Scratch::new("roundtrip");
-        write_in(&scratch.0, "theme", "CodeWiki Violet");
+        write_in(&scratch.0, "theme", "Solarized Dark");
         assert_eq!(
             read_in(&scratch.0, "theme").as_deref(),
-            Some("CodeWiki Violet")
+            Some("Solarized Dark")
         );
     }
 

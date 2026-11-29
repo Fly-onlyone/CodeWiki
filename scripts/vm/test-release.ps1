@@ -189,7 +189,7 @@ function Shot {
 
 # ---------------------------------------------------------------- pictures for the user guide (-GuideShots)
 # The guide's screenshots are the app's window alone, 1536x820 (the client area,
-# title bar included), in the default theme "CodeWiki Violet" (dark), saved as
+# title bar included), in the default theme "GitHub Dark Dimmed" (dark), saved as
 # PNG under screenshots\guide\. They are cropped from a screenshot of the
 # guest's screen: the rig has System.Drawing on the host, which is all a crop
 # needs. The cases that photograph a state another case makes take the picture

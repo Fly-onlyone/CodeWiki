@@ -1,15 +1,21 @@
 //! Bundled color themes and theme switching.
 //!
-//! `codewiki.json` is CodeWiki's own family: four hues, each dark and light,
-//! with the bundled fonts and a tighter radius. Dracula, Nord, Gruvbox and
-//! Rosé Pine were written for CodeWiki from the palettes their authors
-//! publish; every file carries the palette author's name and URL. Their
-//! backgrounds, surfaces, borders and fills are the published values. A
-//! color drawn as text or as an icon keeps its published hue and is as much
-//! lighter as it takes to be read on the app's glass.
+//! Every bundled theme was written for CodeWiki from a palette its author
+//! publishes, with the bundled fonts and a tighter radius; every file carries
+//! the palette author's name and URL. GitHub, Everforest, Solarized and Ayu
+//! come dark and light, and are the reference families (`bundled_themes`).
+//! Dracula, Nord, Gruvbox and Rosé Pine are dark only. Backgrounds, surfaces
+//! and borders are the published values, or a mix of two of them where the
+//! palette has no solid tone for the job. A color drawn as text or as an
+//! icon, or as a fill that carries text, keeps its published hue and is as
+//! much lighter (darker, in a light theme) as it takes to be read on the
+//! app's glass.
+//!
+//! No two bundled themes of one mode share a main color: their hues stand at
+//! least `MAIN_APART` apart, so that each theme has a look of its own.
 //!
 //! User themes dropped into `%APPDATA%\CodeWiki\themes` are loaded as well,
-//! and redrawn on the CodeWiki set's levels (`standard.rs`).
+//! and redrawn on the reference families' levels (`standard.rs`).
 
 use std::rc::Rc;
 
@@ -24,10 +30,16 @@ use crate::{prefs, standard};
 const SETTING: &str = "theme";
 
 /// Theme applied on first start.
-const DEFAULT_THEME: &str = "CodeWiki Violet";
+const DEFAULT_THEME: &str = "GitHub Dark Dimmed";
 
 /// Theme applied when the saved one is gone and its name says it was light.
-const DEFAULT_LIGHT_THEME: &str = "CodeWiki Violet Light";
+const DEFAULT_LIGHT_THEME: &str = "GitHub Light";
+
+/// The least the main colors of two bundled themes of one mode sit apart, in
+/// degrees of hue. Ayu Mirage's orange and Gruvbox's yellow are the nearest
+/// pair, 23 degrees apart.
+#[cfg(test)]
+const MAIN_APART: f64 = 20.0;
 
 /// A theme the user can choose.
 #[derive(Clone, Debug, PartialEq)]
@@ -135,7 +147,7 @@ fn apply(name: &str, cx: &mut App) -> bool {
         return false;
     };
     // A bundled theme is drawn as its file has it; one of the user's own, on
-    // the CodeWiki set's levels in its own hues.
+    // the reference families' levels in its own hues.
     let config = Rc::new(standard::standardize(&config));
     let baseline = cx.try_global::<Baseline>().cloned();
     Theme::update(cx, |theme| {
@@ -290,20 +302,15 @@ pub fn select(name: &str, cx: &mut App) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        BUNDLED, BUNDLED_NAMES, DEFAULT_LIGHT_THEME, DEFAULT_THEME, Entry, catalog, resolve,
-        swatches, to_hsla,
+        BUNDLED, BUNDLED_NAMES, DEFAULT_LIGHT_THEME, DEFAULT_THEME, Entry, MAIN_APART, catalog,
+        resolve, swatches, to_hsla,
     };
-    use crate::bundled_themes::CODEWIKI;
+    use crate::bundled_themes::REFERENCE;
     use crate::contrast::{AA, BLACK, PANE_FLOOR, WHITE, over, parse_hex, ratio, worst_ratio};
     use crate::fonts;
     use crate::glass::PANE_TINT;
     use gpui_kit::component::ThemeConfigColors;
     use std::collections::BTreeSet;
-
-    fn codewiki_themes() -> Vec<serde_json::Value> {
-        let set: serde_json::Value = serde_json::from_str(CODEWIKI).unwrap();
-        set["themes"].as_array().unwrap().clone()
-    }
 
     fn bundled_themes() -> Vec<serde_json::Value> {
         BUNDLED
@@ -315,27 +322,59 @@ mod tests {
             .collect()
     }
 
+    /// `resolve` tells the mode of a theme that is gone by its name, and the
+    /// two defaults are one family.
     #[test]
-    fn the_codewiki_family_is_four_hues_each_dark_and_light() {
-        let themes = codewiki_themes();
-        let names: Vec<&str> = themes.iter().map(|t| t["name"].as_str().unwrap()).collect();
-        assert_eq!(names.len(), 8);
-        assert!(names.contains(&DEFAULT_THEME));
-        for theme in &themes {
-            let name = theme["name"].as_str().unwrap();
-            let light = name.ends_with(" Light");
-            assert_eq!(
-                theme["mode"],
-                if light { "light" } else { "dark" },
-                "{name}"
-            );
-            let twin = if light {
-                name.trim_end_matches(" Light").to_string()
-            } else {
-                format!("{name} Light")
+    fn each_reference_family_is_a_dark_theme_and_a_light_one() {
+        let mut defaults = 0;
+        for content in REFERENCE {
+            let set: serde_json::Value = serde_json::from_str(content).unwrap();
+            let themes = set["themes"].as_array().unwrap();
+            let family = set["name"].as_str().unwrap();
+            let named = |mode: &str| -> Vec<&str> {
+                themes
+                    .iter()
+                    .filter(|theme| theme["mode"] == mode)
+                    .map(|theme| theme["name"].as_str().unwrap())
+                    .collect()
             };
-            assert!(names.contains(&twin.as_str()), "{name} has no twin");
+            let (dark, light) = (named("dark"), named("light"));
+            assert_eq!((dark.len(), light.len()), (1, 1), "{family}");
+            assert!(!dark[0].ends_with(" Light"), "{}", dark[0]);
+            assert_eq!(light[0], format!("{family} Light"));
+            if dark[0] == DEFAULT_THEME {
+                assert_eq!(light[0], DEFAULT_LIGHT_THEME);
+                defaults += 1;
+            }
         }
+        assert_eq!(defaults, 1, "the default theme is not a reference theme");
+    }
+
+    /// Every theme has a look of its own: no two of one mode are known by
+    /// the same main color.
+    #[test]
+    fn no_two_bundled_themes_of_one_mode_share_a_main_color() {
+        use crate::standard::{hue_apart, to_oklch};
+        let themes = bundled_themes();
+        let main = |theme: &serde_json::Value| {
+            to_oklch(parse_hex(theme["colors"]["primary.background"].as_str().unwrap()).unwrap())[2]
+        };
+        let mut failures = Vec::new();
+        for (index, first) in themes.iter().enumerate() {
+            for second in &themes[index + 1..] {
+                if first["mode"] != second["mode"] {
+                    continue;
+                }
+                let apart = hue_apart(main(first), main(second));
+                if apart < MAIN_APART {
+                    failures.push(format!(
+                        "{} and {} are {apart:.0} degrees apart",
+                        first["name"], second["name"]
+                    ));
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
     }
 
     fn entry(name: &str, dark: bool) -> Entry {
@@ -381,9 +420,9 @@ mod tests {
         let loaded = [
             ("Zebra", true),
             ("Nord", true),
-            ("CodeWiki Tide Light", false),
+            ("Solarized Light", false),
             ("Apricot", false),
-            ("CodeWiki Violet", true),
+            ("GitHub Dark Dimmed", true),
         ];
         let entries = catalog(loaded.into_iter().map(|(name, dark)| entry(name, dark)));
         let listed: Vec<(&str, bool)> = entries
@@ -393,10 +432,10 @@ mod tests {
         assert_eq!(
             listed,
             [
-                ("CodeWiki Violet", true),
+                ("GitHub Dark Dimmed", true),
                 ("Nord", true),
                 ("Zebra", true),
-                ("CodeWiki Tide Light", false),
+                ("Solarized Light", false),
                 ("Apricot", false),
             ]
         );
@@ -615,8 +654,8 @@ mod tests {
         /// The least a brand hue sits from a status hue of the same theme.
         const STATUS_APART: f64 = 30.0;
         /// Rosé Pine publishes six hues, and a theme has seven jobs for
-        /// them: three brand colors and four status colors. Its rose sits
-        /// beside its red, and its foam serves as both tertiary and info.
+        /// them: three brand colors and four status colors. Its foam serves
+        /// as both tertiary and info.
         const TOO_FEW_HUES: [&str; 1] = ["Rosé Pine"];
         let mut failures = Vec::new();
         for theme in bundled_themes() {

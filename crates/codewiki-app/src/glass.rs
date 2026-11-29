@@ -254,10 +254,10 @@ mod tests {
         parse_hex(value).unwrap()
     }
 
-    // CodeWiki Violet: background, foreground, muted foreground, link,
-    // primary.
-    const VIOLET: [&str; 5] = ["#0E0D15", "#E9E8EE", "#AAA8B6", "#E886C9", "#7C4DEE"];
-    const VIOLET_LIGHT: [&str; 5] = ["#FAFAFC", "#1A1A1E", "#4F4D5A", "#910F74", "#6D3FE0"];
+    // The default themes, GitHub Dark Dimmed and GitHub Light: background,
+    // foreground, muted foreground, link, primary.
+    const DEFAULT_DARK: [&str; 5] = ["#22272E", "#CDD9E5", "#AFBCCB", "#CBADFC", "#539BF5"];
+    const DEFAULT_LIGHT: [&str; 5] = ["#FFFFFF", "#1F2328", "#515962", "#6D37C5", "#0969DA"];
 
     fn levels(theme: [&str; 5], theme_dark: bool, system_dark: bool) -> Levels {
         let background = hex(theme[0]);
@@ -287,11 +287,11 @@ mod tests {
     }
 
     #[test]
-    fn a_codewiki_theme_gets_the_clearest_glass_on_a_matching_system() {
-        let dark = levels(VIOLET, true, true);
+    fn a_default_theme_gets_the_clearest_glass_on_a_matching_system() {
+        let dark = levels(DEFAULT_DARK, true, true);
         assert_eq!(dark.pane, PANE_FLOOR);
         assert_eq!(dark.chrome, CHROME_MATCHED_FLOOR);
-        let light = levels(VIOLET_LIGHT, false, false);
+        let light = levels(DEFAULT_LIGHT, false, false);
         assert_eq!(light.pane, PANE_FLOOR);
         assert_eq!(light.chrome, CHROME_MATCHED_FLOOR);
     }
@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn the_tinted_page_is_still_glass_and_the_chrome_no_denser() {
-        for (theme, dark) in [(VIOLET, true), (VIOLET_LIGHT, false)] {
+        for (theme, dark) in [(DEFAULT_DARK, true), (DEFAULT_LIGHT, false)] {
             let background = hex(theme[0]);
             let primary = hex(theme[4]);
             let levels = Levels::compute(
@@ -346,15 +346,15 @@ mod tests {
 
     #[test]
     fn chrome_is_denser_when_the_system_mode_is_the_other_one() {
-        let dark_on_light = levels(VIOLET, true, false);
+        let dark_on_light = levels(DEFAULT_DARK, true, false);
         assert!(dark_on_light.chrome >= CHROME_FLOOR, "{dark_on_light:?}");
-        let light_on_dark = levels(VIOLET_LIGHT, false, true);
+        let light_on_dark = levels(DEFAULT_LIGHT, false, true);
         assert!(light_on_dark.chrome >= CHROME_FLOOR, "{light_on_dark:?}");
     }
 
     #[test]
     fn chrome_is_never_denser_than_the_pane() {
-        for (theme, dark) in [(VIOLET, true), (VIOLET_LIGHT, false)] {
+        for (theme, dark) in [(DEFAULT_DARK, true), (DEFAULT_LIGHT, false)] {
             for system_dark in [true, false] {
                 let levels = levels(theme, dark, system_dark);
                 assert!(levels.chrome <= levels.pane, "{levels:?}");
@@ -364,7 +364,7 @@ mod tests {
 
     #[test]
     fn a_margin_is_the_clearest_glass_and_follows_the_chrome_on_the_other_side() {
-        for (theme, dark) in [(VIOLET, true), (VIOLET_LIGHT, false)] {
+        for (theme, dark) in [(DEFAULT_DARK, true), (DEFAULT_LIGHT, false)] {
             let matched = levels(theme, dark, dark);
             assert_eq!(matched.margin, MARGIN_MATCHED);
             assert!(matched.margin < matched.chrome, "{matched:?}");
@@ -397,7 +397,7 @@ mod tests {
             true,
             false,
         );
-        let strong = levels(VIOLET, true, false);
+        let strong = levels(DEFAULT_DARK, true, false);
         assert!(weak.pane > strong.pane, "{weak:?} vs {strong:?}");
         assert!(weak.pane <= 1.0);
     }

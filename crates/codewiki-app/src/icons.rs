@@ -117,10 +117,10 @@ app_icons! {
     SYMBOL = "data-object",
     FILE = "insert-drive-file",
     // Themes. The bat is from Pictogrammers' Material Design Icons.
-    THEME_VIOLET = "diamond",
-    THEME_EMBER = "whatshot",
-    THEME_LAGOON = "water",
-    THEME_TIDE = "tsunami",
+    THEME_GITHUB = "code",
+    THEME_EVERFOREST = "forest",
+    THEME_SOLARIZED = "wb-sunny",
+    THEME_AYU = "landscape",
     THEME_DRACULA = "bat",
     THEME_NORD = "ac-unit",
     THEME_GRUVBOX = "album",
@@ -128,14 +128,15 @@ app_icons! {
 }
 
 /// The icon that stands for the theme `name` in the theme menu. A light
-/// theme shares the icon of its dark twin; a theme the app does not know,
-/// such as one of the user's own, takes the palette.
+/// theme shares the icon of its dark twin, which is named after the family
+/// and its dark variant; a theme the app does not know, such as one of the
+/// user's own, takes the palette.
 pub fn for_theme(name: &str) -> Glyph {
     match name.strip_suffix(" Light").unwrap_or(name) {
-        "CodeWiki Violet" => THEME_VIOLET,
-        "CodeWiki Ember" => THEME_EMBER,
-        "CodeWiki Lagoon" => THEME_LAGOON,
-        "CodeWiki Tide" => THEME_TIDE,
+        "GitHub Dark Dimmed" | "GitHub" => THEME_GITHUB,
+        "Everforest Dark" | "Everforest" => THEME_EVERFOREST,
+        "Solarized Dark" | "Solarized" => THEME_SOLARIZED,
+        "Ayu Mirage" | "Ayu" => THEME_AYU,
         "Dracula" => THEME_DRACULA,
         "Nord" => THEME_NORD,
         "Gruvbox Dark" => THEME_GRUVBOX,
@@ -344,10 +345,10 @@ mod tests {
             assert_ne!(*icon, THEME, "{} has no icon", dark[index]);
             assert!(!icons[index + 1..].contains(icon), "{}", dark[index]);
         }
-        // A light theme shares its dark twin's icon.
-        for name in &BUNDLED_NAMES[8..] {
-            assert_eq!(for_theme(name), for_theme(name.trim_end_matches(" Light")));
-            assert_ne!(for_theme(name), THEME, "{name}");
+        // A light theme shares its dark twin's icon; the menu lists the
+        // twins in the same order.
+        for (name, twin) in BUNDLED_NAMES[8..].iter().zip(dark) {
+            assert_eq!(for_theme(name), for_theme(twin), "{name}");
         }
         assert_eq!(for_theme("My Own Theme"), THEME);
     }

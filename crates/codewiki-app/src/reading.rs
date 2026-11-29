@@ -57,7 +57,7 @@ fn heading_scale(level: u8) -> f32 {
 }
 
 /// The hue of a heading. The top three levels each take one of the theme's
-/// text colors, which the CodeWiki themes hold to AA; deeper levels keep the
+/// text colors, which the bundled themes hold to AA; deeper levels keep the
 /// body color.
 fn heading_hue(level: u8) -> Option<Hue> {
     match level {

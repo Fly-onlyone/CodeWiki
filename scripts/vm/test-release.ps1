@@ -433,6 +433,10 @@ $ExpectedReports = @(
     @{ Case = "ER1"; Program = "sentry-test"; Message = "^panic: .*test panic, sent on request"; Reason = "ER1 sends the test panic" }
     @{ Case = "S3"; Program = "mcp"; Message = "failed to start: connection closed: initialize request"; Reason = "S3 starts the bridge with no client behind it, to see whether Windows lets it run" }
     @{ Case = "RC2"; Program = "app"; Message = "could not start the backend \(codewiki\.exe\): program not found"; Reason = "RC2 starts the app with codewiki.exe held away" }
+    # Still an Error line of gpui in app.log, and no report: cw_telemetry sends
+    # it as trail only (is_pointer_on_another_desktop). An event in Sentry
+    # with this text is a defect.
+    @{ Case = "*"; Program = "app"; Message = "^: unable to get cursor position: Access is denied"; Reason = "gpui asks where the pointer is while Windows shows another desktop (sign-in, lock, UAC)" }
 )
 
 # Called at the end of every case, in one call to the guest: put the switch

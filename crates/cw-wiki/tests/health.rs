@@ -5,6 +5,7 @@ mod support;
 use std::fs;
 use std::path::Path;
 
+use cw_core::Confidence;
 use cw_index::Index;
 use cw_wiki::explanations::{self, Outcome, Submission, Written};
 use cw_wiki::health::{self, Certainty, DriftKind};
@@ -180,7 +181,20 @@ fn a_cycle_is_two_sibling_files_not_a_module_and_its_parent() {
     write(
         r,
         "crates/srv/src/lib.rs",
-        "//! Server.\npub mod a;\npub mod api;\npub mod b;\npub mod net;\n\n/// Shared state.\npub struct State;\n\n/// Serve.\npub fn serve() -> State { api::route() }\n",
+        "//! Server.\npub mod a;\npub mod api;\npub mod b;\npub mod net;\npub mod rows;\npub mod tidy;\n\n/// Shared state.\npub struct State;\n\n/// Serve.\npub fn serve() -> State { api::route() }\n",
+    );
+    // `tidy.rs` calls std's `Vec::retain`; the only `retain` of the
+    // repository is in `rows.rs`, which calls into `tidy.rs`. A guessed edge
+    // back is no cycle.
+    write(
+        r,
+        "crates/srv/src/rows.rs",
+        "//! Rows.\n/// Kept rows.\npub struct Selection(Vec<u8>);\n\nimpl Selection {\n    /// Keep the rows that pass.\n    pub fn retain(&mut self) { self.0.clear() }\n}\n\n/// Rows left.\npub fn left() -> u8 { crate::tidy::count() }\n",
+    );
+    write(
+        r,
+        "crates/srv/src/tidy.rs",
+        "//! Tidy.\n/// Count.\npub fn count() -> u8 {\n    let mut v = vec![1u8, 0];\n    v.retain(|x| *x > 0);\n    v.len() as u8\n}\n",
     );
     write(
         r,
@@ -211,7 +225,16 @@ fn a_cycle_is_two_sibling_files_not_a_module_and_its_parent() {
         "struct Received;\n\nimpl Received {\n    fn header(&self) -> u8 { 0 }\n}\n\n#[test]\nfn sends() {\n    let _ = srv::net::build();\n    assert_eq!(Received.header(), 0);\n}\n",
     );
 
-    let health = health::file_health(&indexed(r)).unwrap();
+    let index = indexed(r);
+    let guessed: Vec<_> = index
+        .edges()
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.src.ends_with("tidy::count") && e.dst.ends_with("::retain"))
+        .map(|e| e.confidence)
+        .collect();
+    assert_eq!(guessed, [Confidence::Low], "the case this test is about");
+    let health = health::file_health(&index).unwrap();
     let mut cyclic: Vec<&str> = health
         .iter()
         .filter(|h| h.findings.iter().any(|f| f.detector == "mutual-dependency"))

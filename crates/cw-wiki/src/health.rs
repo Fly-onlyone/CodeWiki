@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-use cw_core::{EdgeKind, Result, Symbol, SymbolKind, VAULT_DIR, Visibility};
+use cw_core::{Confidence, EdgeKind, Result, Symbol, SymbolKind, VAULT_DIR, Visibility};
 use cw_index::Index;
 use cw_parse::{CFG_TEST_ATTR, EXTENSION_ATTR, GENERATED_ATTR, KOTEST_ATTR};
 use cw_vault::lifecycle::{self, NoteState};
@@ -631,6 +631,10 @@ pub fn file_health(index: &Index) -> Result<Vec<FileHealth>> {
         .map(|s| (s.qualified.as_str(), s.file.as_str()))
         .collect();
     let mut fan_out: HashMap<&str, HashSet<&str>> = HashMap::new();
+    // The same without the edges matched by a bare name among several
+    // candidates: one such guess (std's `Vec::retain` read as a sibling's
+    // `retain`) is no proof that two files need each other.
+    let mut firm_out: HashMap<&str, HashSet<&str>> = HashMap::new();
     // (file of a module, file of a module it declares with `mod`).
     let mut declares: HashSet<(&str, &str)> = HashSet::new();
     let edges = index.edges()?;
@@ -646,6 +650,9 @@ pub fn file_health(index: &Index) -> Result<Vec<FileHealth>> {
             declares.insert((src, dst));
         } else if DEPENDENCY_KINDS.contains(&edge.kind) {
             fan_out.entry(src).or_default().insert(dst);
+            if edge.confidence > Confidence::Low {
+                firm_out.entry(src).or_default().insert(dst);
+            }
         }
     }
     let dead: HashMap<String, usize> = dead_code(index)?
@@ -741,12 +748,12 @@ pub fn file_health(index: &Index) -> Result<Vec<FileHealth>> {
         // exception: `lib.rs` declares `mod api;` and `api.rs` uses
         // `crate::State`, and neither is meant to move without the other.
         let path = file.path.as_str();
-        let mut mutual: Vec<&str> = fan_out
+        let mut mutual: Vec<&str> = firm_out
             .get(path)
             .into_iter()
             .flatten()
             .copied()
-            .filter(|other| fan_out.get(other).is_some_and(|back| back.contains(path)))
+            .filter(|other| firm_out.get(other).is_some_and(|back| back.contains(path)))
             .filter(|other| {
                 !declares.contains(&(path, *other)) && !declares.contains(&(*other, path))
             })

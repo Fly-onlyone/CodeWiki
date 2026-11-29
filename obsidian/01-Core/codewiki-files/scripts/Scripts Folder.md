@@ -38,11 +38,11 @@ The `scripts` folder holds the tools that build, ship and clear away CodeWiki on
 
 Folder `scripts`, in [[CodeWiki (codewiki-files)]].
 
-Holds 22 source files with 11078 lines in 3 folders: 20 in PowerShell and 2 in Batch.
+Holds 22 source files with 11520 lines in 3 folders: 20 in PowerShell and 2 in Batch.
 
 Folders below:
 
-- [[Vm Folder]] — 15 source files, 10363 lines
+- [[Vm Folder]] — 15 source files, 10805 lines
 
 Files:
 

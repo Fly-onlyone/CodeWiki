@@ -52,7 +52,7 @@ Defined at the crate root:
 - `pub fn send_test_report(name: &str)` — A report that a check can look for: an Error record, which becomes an event when reports are on.
 - `pub fn task_hub() -> Arc<sentry::Hub>` — the hub a task of its own reports through, so that what one request adds to its scope stays out of the others.
 
-And 12 more items.
+And 13 more items.
 
 ## Depends on
 

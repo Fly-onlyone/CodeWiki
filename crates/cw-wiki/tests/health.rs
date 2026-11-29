@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use cw_index::Index;
+use cw_wiki::explanations::{self, Outcome, Submission, Written};
 use cw_wiki::health::{self, Certainty, DriftKind};
 use cw_wiki::{analyze, generate, service};
 
@@ -247,7 +248,7 @@ fn reports_documentation_drift_and_coverage() {
     write(
         &vault,
         "04-Patterns/Area Pattern.md",
-        "---\ntags: [pattern]\n---\n\n# Area Pattern\n\n> Mine.\n\n## Source\n\n- `crates/lib/src/lib.rs` — the trait\n- `crates/lib/src/gone.rs` — removed long ago\n- `styles/createTransitions.js` — another project's file\n\n## See also\n\n- [[_index]]\n- [[No Such Note]]\n",
+        "---\ntags: [pattern]\n---\n\n# Area Pattern\n\n> Mine.\n\n## Source\n\n- `crates/lib/src/lib.rs` — the trait\n- `crates/lib/src/gone.rs` — removed long ago\n- `./crates/lib/src/old.rs` — removed too\n- `styles/createTransitions.js` — another project's file\n- `./util/text` — how another file imports it\n\n## See also\n\n- [[_index]]\n- [[No Such Note]]\n",
     );
     let facts = cw_parse::scan_repo(dir.path()).unwrap();
     generate(dir.path(), &facts, &analyze(&facts), None).unwrap();
@@ -272,9 +273,19 @@ fn reports_documentation_drift_and_coverage() {
             .any(|(k, d)| *k == DriftKind::DeadPath && d.contains("gone.rs")),
         "{kinds:?}"
     );
-    // A path that starts at no folder of the repository is not one of ours.
+    // Read from the repository root, `./crates/…` is still one of ours.
     assert!(
-        !kinds.iter().any(|(_, d)| d.contains("createTransitions")),
+        kinds
+            .iter()
+            .any(|(k, d)| *k == DriftKind::DeadPath && d.contains("`crates/lib/src/old.rs`")),
+        "{kinds:?}"
+    );
+    // A path that starts at no folder of the repository is not one of ours,
+    // and an import specifier names a file beside its importer.
+    assert!(
+        !kinds
+            .iter()
+            .any(|(_, d)| d.contains("createTransitions") || d.contains("util")),
         "{kinds:?}"
     );
     assert!(
@@ -289,6 +300,42 @@ fn reports_documentation_drift_and_coverage() {
     );
     assert_eq!(report.undocumented, ["crates/lib/src/extra.rs"]);
     assert!(report.coverage < 1.0);
+}
+
+#[test]
+fn checks_only_the_agents_sections_of_an_explained_note() {
+    let dir = fixture();
+    let root = dir.path();
+    let facts = cw_parse::scan_repo(root).unwrap();
+    generate(root, &facts, &analyze(&facts), None).unwrap();
+    let note = "01-Core/shapes/shapes.md";
+    let sent = Submission {
+        base: explanations::brief(root, note).unwrap().base,
+        sections: vec![Written {
+            heading: "How it works".into(),
+            text: "A file imports another as `./util/text`. The shapes once lived in `crates/lib/src/gone.rs`.".into(),
+        }],
+        model: Some("test-agent".into()),
+        ..Submission::default()
+    };
+    let outcome = explanations::submit(root, note, &sent).unwrap();
+    assert!(matches!(outcome, Outcome::Saved { .. }), "{outcome:?}");
+
+    let report = health::doc_drift(root, &indexed(root)).unwrap();
+    let dead: Vec<&str> = report
+        .drift
+        .iter()
+        .filter(|d| d.note == note && d.kind == DriftKind::DeadPath)
+        .map(|d| d.detail.as_str())
+        .collect();
+    // The rules' sections still say what the source's comment says
+    // (`crates/lib/shapes.toml`, a file a user may add): no drift there.
+    assert_eq!(
+        dead,
+        ["`crates/lib/src/gone.rs` is not in the repository"],
+        "{:?}",
+        report.drift
+    );
 }
 
 #[test]

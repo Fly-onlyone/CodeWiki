@@ -317,7 +317,29 @@ pub struct DocReport {
     pub undocumented: Vec<String>,
 }
 
-/// Does a backticked span look like a repo path (`src/a.rs`, `crates/x/`)?
+/// The lines of a note's text that stand outside its fenced code blocks.
+fn fenced_out(text: &str) -> impl Iterator<Item = &str> {
+    let mut in_fence = false;
+    text.lines().filter(move |line| {
+        if line.trim_start().starts_with("```") {
+            in_fence = !in_fence;
+            return false;
+        }
+        !in_fence
+    })
+}
+
+/// The repository path a backticked span names, read from the repository
+/// root as `gone::path_in` reads it: a leading `./` goes, and a span that
+/// climbs out with `..` names none. An import specifier (`./util/text`) is
+/// then no path of the repository unless its folder is one.
+fn repo_path(span: &str) -> Option<&str> {
+    let path = span.trim().trim_start_matches("./").trim_end_matches('/');
+    (looks_like_path(path) && !path.split('/').any(|part| matches!(part, "." | "..")))
+        .then_some(path)
+}
+
+/// Does a backticked span look like a repo path (`src/a.rs`, `crates/cw-core/`)?
 fn looks_like_path(span: &str) -> bool {
     let span = span.trim();
     span.contains('/')
@@ -409,37 +431,39 @@ pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
                 });
             }
         }
-        // A note that only CodeWiki's own rules wrote, and nobody edited,
-        // says what the comments in the source say: a path in it that is
-        // not in the repository is an example there (`docs/adr`), and the
-        // next sync writes the note anew in any case.
-        let copied = entry.model.is_none()
-            && matches!(
-                lifecycle::state(entry, Some(&text), false),
-                NoteState::Generated
-            );
-        if copied {
-            continue;
-        }
+        // What CodeWiki's own rules wrote in a note nobody edited says what
+        // the comments in the source say: a path in it that is not in the
+        // repository is an example there (`docs/adr`), and the next sync
+        // writes it anew in any case. So such a note is checked only in the
+        // sections an agent wrote (`Explained::sections`; the rules fill an
+        // agent's section until one does), and one no agent explained not at
+        // all.
+        let generated = matches!(
+            lifecycle::state(entry, Some(&text), false),
+            NoteState::Generated
+        );
+        let bodies: Vec<&str> = match (&entry.explained, generated) {
+            (_, false) => vec![text.as_str()],
+            (None, true) => continue,
+            (Some(explained), true) => note
+                .sections
+                .iter()
+                .filter(|s| explained.sections.contains(&s.heading))
+                .map(|s| s.body.as_str())
+                .collect(),
+        };
         let mut seen: HashSet<&str> = HashSet::new();
-        let mut in_fence = false;
-        for line in text.lines() {
-            if line.trim_start().starts_with("```") {
-                in_fence = !in_fence;
-                continue;
-            }
-            if in_fence {
-                continue;
-            }
+        for line in bodies.iter().flat_map(|body| fenced_out(body)) {
             for span in line.split('`').skip(1).step_by(2) {
-                let path = span.trim().trim_end_matches('/');
+                let Some(path) = repo_path(span) else {
+                    continue;
+                };
                 // Only a path that starts at a folder or file of the
                 // repository or the vault claims to be one of ours. A file of
                 // another project (MUI's `Tab/Tab.js`) or an API route
                 // (`releases/latest`) starts nowhere here.
                 let first = path.split('/').next().unwrap_or(path);
-                if looks_like_path(span)
-                    && (root.join(first).exists() || vault.join(first).exists())
+                if (root.join(first).exists() || vault.join(first).exists())
                     && !hashes.contains_key(path)
                     && !dirs.contains(path)
                     // Ignored paths (the vault, build output) are not indexed
@@ -853,5 +877,28 @@ mod tests {
         ] {
             assert!(!looks_like_path(no), "{no}");
         }
+    }
+
+    #[test]
+    fn reads_a_span_from_the_repository_root() {
+        assert_eq!(repo_path("crates/cw-core/"), Some("crates/cw-core"));
+        assert_eq!(repo_path("./crates/old.rs"), Some("crates/old.rs"));
+        assert_eq!(repo_path("./util/text"), Some("util/text"));
+        // A file beside the importer, or one a level up, is no path of ours.
+        for no in [
+            "./text.ts",
+            "./src/",
+            "../outside/a.rs",
+            "a/../b",
+            "\"./util/text\"",
+        ] {
+            assert_eq!(repo_path(no), None, "{no}");
+        }
+    }
+
+    #[test]
+    fn skips_the_fenced_lines_of_a_note() {
+        let text = "a `x/y`\n```rust\nlet p = \"x/z\";\n```\nb\n";
+        assert_eq!(fenced_out(text).collect::<Vec<_>>(), ["a `x/y`", "b"]);
     }
 }

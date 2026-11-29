@@ -10,6 +10,8 @@ tags: [core, cw-core, module]
 
 Gives every CodeWiki program a log file. The desktop app and the backend it starts have no console, so without files their reports would be lost. Each program appends to `<log dir>/<name>.log`. Past 1 MB (`LIMIT`) the file is moved to `<name>.old.log`, replacing the older one, so at most two files per program exist. A program run from a terminal also sees the lines on standard error.
 
+The module also keeps secrets out of the files. Below Info, only records of CodeWiki's own crates and GPUI are kept, whatever level is chosen.
+
 ## Source
 
 - `crates/cw-core/src/logs.rs` — module `cw_core::logs`
@@ -22,9 +24,11 @@ Gives every CodeWiki program a log file. The desktop app and the backend it star
 
 `dir` is `CODEWIKI_LOG_DIR` (made absolute, so a program started elsewhere finds it) or `<data dir>/logs` from [[Paths Module]]. `path(name)` adds the file name.
 
-The level lives in an atomic cell, so `set_level` can change it while the program runs and also sets the `log` crate's maximum level. The app's settings use `level_named` and `level_name` for the spelling: off, error, warn, info, debug, trace.
+The level lives in an atomic cell, so `set_level` can change it while the program runs and also sets the `log` crate's maximum level.
 
-Every line is `timestamp level target: message`, with a UTC timestamp in milliseconds written by `timestamp`.
+Every record passes two checks in `Logger::enabled`: the record's level must be at or above the chosen level, and `kept` must allow it. `kept` allows every record at Info and above. Below Info (Debug, Trace) it allows only targets whose first crate name is `codewiki`, `openui_lang`, `gpui`, or starts with `codewiki_`, `cw_` or `gpui_` (function `own`). So an HTTP client such as `ureq`, which at Debug and Trace writes request addresses with query strings and every byte sent, never reaches the file. That would include the backend token, an embedding server key and note text.
+
+Every line is `timestamp level target: message`, with a UTC timestamp in milliseconds.
 
 ## Items
 
@@ -69,9 +73,11 @@ And 10 more items.
 
 ## Gotchas
 
-- `rotate` needs the file closed in this process: Windows will not move an open file. The logger closes and reopens its file before rotating. If another process holds the file, the move fails and the next try waits for another megabyte of growth, instead of retrying on every line.
+- Raising the level to Debug or Trace does not show other crates' detail. This is deliberate. Their warnings and errors still appear.
+- The filter matches the crate name exactly or by prefix. A name that only looks like ours, such as `codewikix` or `x::cw_core`, is dropped. A test checks that every crate in the workspace passes, so a new crate logs like the others.
+- `rotate` needs the file closed in this process: Windows will not move an open file. The logger closes and reopens its file before rotating. If another process holds the file, the move fails and the next try waits for another megabyte of growth, not for every line.
 - Only one logger can be installed. A second `init` returns `None` and changes nothing.
-- `init` returns `None` also when the folder is not writable. Records then go to standard error only.
+- `init` also returns `None` when the folder is not writable. Records then go to standard error only.
 - `CODEWIKI_LOG` wins over a default level a program chooses, and an unknown value is ignored.
 - A release test script finds the start line by the words `started with`. Keep that text.
 

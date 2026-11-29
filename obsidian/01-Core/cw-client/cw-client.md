@@ -25,6 +25,8 @@ The crate answers one question: which backend does this client use? The order is
 
 Starting is serialized by a process-wide lock (`Starts`). It tracks the child started last, whether a start is under way, and whether starts are held. `hold_starts` lets the app block new backends during an update. `spawn_backend` runs `codewiki serve` beside this executable, or from `PATH`, with the data and log folders set in its environment.
 
+Every request is noted by `noted` at Debug level: method, route and status. `route` drops the query string first, so a search text never reaches the log.
+
 `DecideResult` and `decide_proposals` support approving or rejecting several wiki proposals in one request.
 
 ## Items
@@ -83,6 +85,7 @@ And 17 more items.
 - The backend child is started with no console window on Windows.
 - `check_remote` needs a token: passed in, or saved for the same address.
 - Error answers are not turned into transport errors. The agent is built with `http_status_as_error(false)` so the JSON message reaches the caller.
+- Log only what `noted` logs. The HTTP client's own Debug lines hold the full address, the token and the bytes sent; `cw_core::logs` drops every Debug and Trace line of other crates for that reason, and a test checks that a request leaves no token, query or body in the log.
 
 ## See also
 

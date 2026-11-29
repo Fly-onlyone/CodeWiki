@@ -24,7 +24,9 @@ Each proposal lives in a `proposals` folder under the metadata folder, as files 
 
 `create_retire` takes a list of `Retired` notes and makes one proposal for all of them, with id `retire-` and a hash of their paths and base hashes. The same notes found again leave the proposal alone and return `None`. Different notes replace it. An empty list removes a pending retire proposal. `close_retire` records the decision; deleting the notes is the caller's work, since only the caller knows what git holds.
 
-`approve` re-reads the note. If its hash is not `base_hash` any more, the proposal becomes `Superseded` and an error asks for a new proposal. Otherwise it writes the proposed text and marks the proposal `Approved`. `reject` marks it `Rejected`. `supersede` marks a pending proposal overtaken when what it says is no longer true. `pending_count` reads only the status of each record.
+`approve` re-reads the note. If its hash is not `base_hash` any more, the proposal becomes `Superseded` and an error asks for a new proposal. Otherwise it writes the proposed text and marks the proposal `Approved`. `reject` marks it `Rejected`. `supersede` marks a pending proposal overtaken when what it says is no longer true.
+
+`pending_ids` lists the ids of the pending proposals, reading only the id and status of each record, never a patch or a text. `pending_count` is its length. The backend status reports the ids, because a new proposal that replaces a pending one for the same note leaves the number unchanged.
 
 ## Items
 
@@ -76,6 +78,7 @@ And 9 more items.
 - Only pending proposals can be approved or rejected. Any other state is an error.
 - A retire proposal can be neither approved nor rejected with `approve` or `reject`; both refuse it. Use `close_retire`.
 - A decided retire proposal is never replaced or removed by a later sync.
+- Compare `pending_ids`, not `pending_count`, to see whether the queue changed. A replacement keeps the count.
 - `check_id` allows only letters, digits, dash and underscore. Ids come from API callers, so one must never name a path outside the folder.
 - A new note has an empty `base_hash`. Approval then expects that the file does not exist yet.
 - `approve` writes the text but does not update the note's manifest entry. The caller, for example `approve` in [[Explanations Module]], does that.

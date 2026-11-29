@@ -18,11 +18,11 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 
 ## How it works
 
-`hwnd` turns a GPUI `Window` into an `Hwnd`, a small wrapper that only this function can make. Every other window call takes an `Hwnd`, which is how the safe functions know the window is real. `hide`, `show`, `is_visible` and `is_minimized` call `ShowWindow`, `IsWindowVisible` and `IsIconic`.
+`hwnd` turns a GPUI `Window` into an `Hwnd`, a small wrapper that only this function can make. Every other window call takes an `Hwnd`, which is how the safe functions know the window is real. `hide`, `show`, `is_visible`, `is_minimized` and `is_foreground` call `ShowWindow`, `IsWindowVisible`, `IsIconic` and `GetForegroundWindow`.
 
 `keep_open` swaps the window procedure of the tray icon's hidden window for `tray_procedure`. That procedure answers `WM_CLOSE` with 0 and does nothing, and passes every other message to the old procedure, which `keep_open` saved in `TRAY_PROCEDURE`.
 
-`on_console_stop` stores a callback in `CONSOLE_STOP` and registers `console_handler`. On Ctrl+C or Ctrl+Break the handler calls the callback and reports the event as handled. Other events (console close, logoff, shutdown) go on to Windows.
+`on_console_stop` stores a callback in `CONSOLE_STOP` and registers `console_handler`. On Ctrl+C or Ctrl+Break the handler calls the callback and reports the event as handled. `main` passes a callback that sends `Event::Quit`, so the normal quit hook runs. Other events (console close, logoff, shutdown) go on to Windows.
 
 `small_icon_size`, `wheel_scroll_lines` and `allow_foreground` read a system setting or pass a process id by value. The first two fall back to 16 and 3 when the call fails.
 

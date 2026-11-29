@@ -8,9 +8,9 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-With auto explaining on, `codewiki hook stop` orders a sync when the wiki is behind the code, and `codewiki hook session-start` does at the start of a session. The stop hook runs at the end of every turn, so it must ask once for each commit and not again: an agent that declined, a sync that failed or a backend that is down would otherwise be ordered at every turn. One small text file for each repository, in `hook-head` under the data directory, holds the commit that was judged last: ordered for, or found not to be behind.
+Remembers, for each repository, the last commit an agent hook judged. With auto explaining on, `codewiki hook stop` orders a sync when the wiki is behind the code, and `codewiki hook session-start` does the same at the start of a session. The stop hook runs at the end of every turn, so it must ask once for each commit and not again. Without this memory, an agent that declined, a sync that failed or a backend that is down would be ordered again at every turn.
 
-It is the one thing a hook writes, and it is never in the repository.
+One small text file for each repository, in the `hook-head` folder of the data directory, holds the commit: either ordered for, or found not to be behind. It is the one thing a hook writes, and it is never in the repository.
 
 ## Source
 
@@ -18,10 +18,11 @@ It is the one thing a hook writes, and it is never in the repository.
 
 ## How it works
 
-1. `stop_hook` in [[codewiki]] calls `load`. `load` calls `file`. `file` calls `repo_id` in [[Paths Module]].
-2. `session_start_hook` and `stop_hook` in [[codewiki]] call `save`. `save` calls `file`, then `Error::io` in [[Error]].
+`file` builds the path: the data directory, then `hook-head`, then `<repo id>.txt`. The repo id comes from `repo_id` in [[Paths Module]], so two repositories never share a file.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`load` reads the file and trims it. It returns `None` when the file is missing, unreadable or empty. The stop hook compares the result with the current commit and stays quiet when they match.
+
+`save` creates the folder if needed, writes the commit and a newline into a `.tmp` draft next to the file, then renames the draft over the file. A reader sees the old text or the new text, never half of it. Any failure becomes an `Error::io` that names the path.
 
 ## Items
 
@@ -39,6 +40,13 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Used by
 
 - [[codewiki]] — from `session_start_hook`, `stop_hook`
+
+## Gotchas
+
+- `load` hides read errors: an unreadable file looks like "nothing judged yet", so the hook may order a sync again.
+- `save` can fail, for example when a file sits where the data folder should be. The caller gets an error, and the hook can then repeat its order on the next turn.
+- The file is plain text with one commit, trimmed on both sides. A file with only blanks counts as no commit.
+- The temporary draft name is fixed per repository. Two hooks saving at once for the same repository could collide on it.
 
 ## See also
 

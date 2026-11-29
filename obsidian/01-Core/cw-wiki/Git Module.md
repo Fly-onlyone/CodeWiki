@@ -18,7 +18,7 @@ Many places need small answers from git: what is HEAD, has the code moved since 
 
 Two private helpers run `git -C <root>`. `run` returns trimmed output; `raw` returns the output as printed and sets `core.quotepath=off`, so paths with other letters than ASCII stay readable. Both give a result only when git exits with success.
 
-`head_commit` runs `rev-parse --verify HEAD`. `changed_files` runs `diff --name-only base..HEAD`. `vault_is_behind` compares the commit the wiki was generated at with HEAD. If they are equal the wiki is current. If not, it lists the changed files and says behind only when at least one lies outside the vault folder. If the old commit is unknown (rebased away, shallow clone) the wiki counts as behind.
+`head_commit` runs `rev-parse --verify HEAD`. `changed_files` runs `diff --name-only base..HEAD`. `vault_is_behind` compares the commit the wiki was generated at with HEAD. If they are equal the wiki is current. If not, it lists the changed files and asks `Unlisted` ([[Scan Module]]) about each. The wiki counts as behind only when at least one file is not covered, that is, one a sync could read. The vault, an editor's folder, skipped folders and what `.codewikiignore` names do not count. If the old commit is unknown (rebased away, shallow clone) the wiki counts as behind.
 
 The rest serves notes whose subject is gone or moved:
 
@@ -64,7 +64,8 @@ The rest serves notes whose subject is gone or moved:
 
 ## Gotchas
 
-- Commits that touch only the vault never make the wiki look behind. Committing the wiki must not make it stale.
+- Commits that touch only files a sync never reads (the vault, an editor's folder, ignored paths) never make the wiki look behind. Committing the wiki must not make it stale, and an agent ordered to sync would find nothing to change.
+- `Unlisted` knows less than the real walk: it ignores `.gitignore` and nested ignore files. A commit touching only such paths still counts as behind. That errs on the safe side.
 - Without a HEAD (no repository, or no commit yet) the answers are `None`, and `vault_is_behind` compares the two optional values directly.
 - `changed` and `recoverable` strip the path prefix of `root` inside a bigger checkout, because `status` names paths from the top of the checkout. Without that, a repository inside a bigger one would read wrong paths.
 - Git before 2.31 does not know `--path-format=absolute`. It echoes the flag as an output line and prints relative paths. The code skips that line and reads relative paths against the root.

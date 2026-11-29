@@ -19,7 +19,7 @@ tags: [core, codewiki]
 
 `main` parses the command line with clap. Four kinds of command are handled before a repository is resolved.
 
-`hook session-start` is run by an agent host (`--agent claude-code` or `codex`) at the start of a session. It prints a short briefing for the repository. Any error or panic is swallowed, and the program exits with success, so a hook never breaks a session. `sentry-test` sends one test error report. `agents` edits the list of folders closed to agents. `serve` hands over to the [[Serve Module]], which runs the HTTP backend.
+`hook session-start` and `hook stop` are run by an agent host (`--agent claude-code` or `codex`). The first prints a short briefing at the start of a session. The second, `stop_hook`, runs at the end of an agent's turn and may hold the agent to a sync when the wiki is behind a commit, once for each commit. Any error or panic is swallowed and the program exits with success, so a hook never breaks a session. `sentry-test` sends one test error report. `agents` edits the list of folders closed to agents. `serve` hands over to the [[Serve Module]], which runs the HTTP backend.
 
 All other commands go through `run`. It resolves the repository root, loads the saved settings so the embedder chosen in the app is the one used here, then calls the wiki service or the index for that command and prints the result as text or, with `--json`, as pretty JSON. `print_report` shows what an update did: notes written, kept, proposed, removed, and how many explanations may be behind or are still missing.
 
@@ -27,7 +27,7 @@ All other commands go through `run`. It resolves the repository root, loads the 
 
 Only `serve` sends error reports. Other commands log warnings and errors only.
 
-The session-start hook finds the project folder from the `CLAUDE_PROJECT_DIR` variable when `--repo` is the default. It reads the agent's JSON from stdin only when auto explaining is on. `explain_for` then decides whether to ask the agent to explain waiting notes. In a linked worktree it only gives facts.
+The hooks find the project folder from `CLAUDE_PROJECT_DIR` when `--repo` is the default. `hook_input` reads the agent's JSON from stdin on a helper thread, only when auto explaining is on. `explain_for` then decides whether to ask the agent to explain waiting notes. In a linked worktree it only gives facts.
 
 ## Items
 
@@ -62,7 +62,8 @@ And 6 more private items with no comment.
 
 ## Gotchas
 
-- The hook must stay silent and succeed. Wrong arguments to `hook` also exit with success. `--help` and `--version` still print.
+- The hooks must stay silent and succeed. Wrong arguments to `hook` also exit with success. `--help` and `--version` still print.
+- The stop hook prints nothing unless it must hold the agent. Silence is also the answer for plan mode, a linked worktree, a closed folder, no wiki, an agent already held, or a commit judged before. A commit that cannot be recorded is not ordered for, or every turn would end in the same order.
 - A folder closed to coding agents, or one that holds a closed folder, gets no briefing. So does any run where the list cannot be read.
 - The hook reads stdin on a helper thread and waits one second, up to 64 KB. A host that keeps stdin open cannot hold up the session start.
 - `agents` never overwrites a list it cannot read. Every action then fails.

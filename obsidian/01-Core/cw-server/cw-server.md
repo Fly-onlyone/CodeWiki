@@ -19,11 +19,11 @@ cw-server is the HTTP API of the CodeWiki backend. It serves data only, with no 
 
 ## How it works
 
-`serve` binds the address, tells the caller the bound port through `on_bound` (useful for port 0), and builds the shared state with `state`. It then points semantic search at the embedder named in the settings and sets a one second inline embedding budget. On a blocking task it takes the write lock and tidies the repository list with `mark_worktrees` and `prune_worktrees`, then starts `embed_job::resume`. At last it runs axum with `api::routes`.
+`serve` binds the address, tells the caller the bound port through `on_bound` (useful for port 0), and builds the shared state with `state`. It then points semantic search at the embedder named in the settings and sets a one second inline embedding budget (`INLINE_BUDGET`). On a blocking task it takes the write lock and tidies the repository list with `mark_worktrees` and `prune_worktrees`, then starts `embed_job::resume`. At last it runs axum with `api::routes`.
 
 The stop future ends on the caller's `shutdown` future or on the `stop` notify of `POST /v1/shutdown`. It also closes the embedding job, so a background job does not keep the process alive. Running requests finish first.
 
-`router` builds the same router without a socket, for tests. `ServerConfig` holds the data folder, token, optional webhook secret, whether settings are writable, an environment reader and a `Host`. Tests replace `Host` and the reader, so no model server is called. See [[Api Module]] for routes and [[Inner]] for shared state.
+`router` builds the same router without a socket, for tests. `ServerConfig` holds the data folder, token, optional webhook secret, whether settings are writable, an environment reader and a `Host`. Tests replace `Host` and the reader, so no model server is called. The status route also reports pending proposals by their ids, counted in the background by the [[Pending Module]]. See [[Api Module]] for routes and [[Inner]] for shared state.
 
 ## Items
 

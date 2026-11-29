@@ -8,7 +8,9 @@ tags: [core, cw-server, module]
 
 ## What it does
 
-The app polls `GET /v1/status` every 5 seconds and treats an answer slower than 3 seconds as a lost backend. Counting proposals reads every registered repository, and a network share or a sleeping disk can take seconds. This module counts in the background and lets the status wait only `WAIT` (one second) for the result. A slow count keeps going. One count runs at a time, and a new question joins it.
+The app polls `GET /v1/status` every 5 seconds and treats an answer slower than 3 seconds as a lost backend. Finding the pending proposals reads every registered repository, and a network share or a sleeping disk can take seconds. This module does the counting in the background and lets the status wait only `WAIT` (one second) for the result. A slow count keeps going. One count runs at a time, and a new question joins it.
+
+What a count finds for a repository is generic (`T`). In the backend it is the list of ids of the pending proposals, not their number, because the number does not change when one proposal replaces another and the app would miss the change.
 
 ## Source
 
@@ -16,7 +18,7 @@ The app polls `GET /v1/status` every 5 seconds and treats an answer slower than 
 
 ## How it works
 
-`ProposalCounts::get` calls `start`. If a count runs, `start` returns it and a watch channel. If none runs, it creates a `Count`, stores it in the slot and runs the counting closure on a blocking thread. That closure reports each repository through a callback, which saves the number with the time it was found. `get` waits for the count to end or for `wait` to pass, then calls `fresh`.
+`ProposalCounts::get` calls `start`. If a count runs, `start` returns it and a watch channel. If none runs, it creates a `Count`, stores it in the slot and runs the counting closure on a blocking thread. That closure reports each repository through a callback, which saves what it found with the time it was found. `get` waits for the count to end or for `wait` to pass, then calls `fresh`, which keeps only repositories found at or after the moment of the question and drops those left out (`None`).
 
 `End` is held by the counting thread. Its `Drop` clears the slot and signals the end, also after a panic, so the next question starts a new count.
 
@@ -42,10 +44,11 @@ The app polls `GET /v1/status` every 5 seconds and treats an answer slower than 
 
 ## Gotchas
 
-- An answer holds only repositories counted after the question was asked. An older count could be older than what the app loaded since, and the app would show the difference as news. A repository missing from an answer is simply compared at the next one.
+- An answer holds only repositories counted after the question was asked. An older result could be older than what the app loaded since, and the app would show the difference as news. A repository missing from an answer is simply compared at the next one.
 - A repository whose folder is gone or whose vault cannot be read gives `None` and is left out.
 - A question that joins a running count starts no count of its own, so its closure never runs.
 - What a count found before a panic is still shown.
+- Changing what `T` holds back to a bare number would hide a proposal that replaces another.
 
 ## See also
 

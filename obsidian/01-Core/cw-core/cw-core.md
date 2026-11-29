@@ -65,6 +65,7 @@ Defined at the crate root:
 - `DEV_BUILD` is set at compile time by debug assertions. A debug build uses its own folders and name, so it never shares a backend, index or settings with an installed CodeWiki. A release build run from the sources does share them.
 - `MANIFEST_DIR` is inside the vault but is never rendered as notes; do not put readable content there.
 - Changing `CLAIM_MINUTES` changes how long other agents wait for a claimed note.
+- The shared logger keeps every record at Info and above, but below that only records from CodeWiki's own crates and GPUI. Debug and Trace lines of other crates, such as the HTTP client, are never written, because they hold request addresses with their query, bytes sent and the backend token. Raising the log level does not bring them back.
 - The crate must stay light: a heavy dependency added here is paid for by every other crate.
 
 ## See also

@@ -18,18 +18,17 @@ When a coding agent starts a session in a repository, this module builds the sho
 
 `vault_root` walks up from the start folder to find the nearest folder that holds a vault, so a session opened in a subfolder still finds the wiki.
 
-`session_start` then builds the text:
+`brief` builds the session-start text (`session_start` returns it alone):
 
 - If the vault has no notes or no home note, it says no wiki exists and points to the `sync_wiki` tool.
 - Otherwise it states the note count (`live_notes`, so notes kept after their code is gone are not counted) and the home note.
-- It compares the manifest's last indexed commit with git HEAD (`head_commit`, `vault_is_behind`). The text says: no HEAD, up to date, or stale with both short commit ids.
-- It counts pending proposals.
-- It adds a line about waiting notes when any wait, using `waiting_counts`.
+- It compares the manifest's last indexed commit with git HEAD (`head_commit`, `vault_is_behind`): no HEAD, up to date, or stale with both short commit ids.
+- It counts pending proposals and adds a line about waiting notes (`waiting_counts`).
 - It ends with a pointer to `get_overview` and `get_context`.
 
-The waiting-notes line ends with a sentence chosen by `explain_sentence`. `explain_for` returns an order (`ClaudeCode` or `Codex`, each with a [[Count]]) only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. In every other case it returns `Facts`, a sentence that only states what waits.
+The waiting-notes line ends with a sentence from `explain_sentence`. `explain_for` returns an order (`ClaudeCode` or `Codex`, each with a [[Count]]) only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. Otherwise it returns `Facts`. For Claude Code the order tells the agent to launch the `codewiki:note-writer` agent in the background. `launch_order` caps one agent at `MAX_LIMIT` (20) notes, so a larger count launches several agents. For Codex the order names the `write-notes` skill. When the wiki is behind but no note waits, `sync_sentence` orders a sync.
 
-For Claude Code the order tells the agent to launch the `codewiki:note-writer` agent in the background after the user's first message. `launch_order` caps one agent at `MAX_LIMIT` (20) notes, so a larger count launches several agents at once, each told how many notes to take. For Codex the order tells the agent to use the `write-notes` skill after the first request, 20 notes at a time. The count is capped by how many notes wait.
+`stop` serves the hook at the end of an agent's turn. It reads HEAD with one git call. It answers `Stop::Silent` when there is no commit, the commit was judged before (`seen`), or the vault has no notes or home note. It answers `Stop::Judged` when the wiki is not behind, and `Stop::Order` with a reason from `stop_reason` when it is: call `sync_wiki` once, then launch the note-writer agents.
 
 ## Items
 
@@ -70,8 +69,10 @@ For Claude Code the order tells the agent to launch the `codewiki:note-writer` a
 
 - The order to write notes is deliberately opt-in. Without it an agent might spend the user's usage allowance on notes at every session start.
 - Sessions with source `compact` or `fork` get facts only, never an order.
-- Linked worktrees never get the order, so parallel sessions do not all write notes at once. The caller passes the worktree flag; `explain_for` downgrades the order to facts.
-- A count above 20 launches several agents in one message. A count of all with many waiting notes can launch a dozen agents.
+- Linked worktrees never get the order, so parallel sessions do not all write notes at once.
+- `stop` judges each commit once. The caller must keep the commit that `Judged` and `Order` carry, or every turn ends in the same order. Uncommitted edits order nothing.
+- `stop` does not check auto explaining, plan mode, worktrees or closed folders. The caller must do that first.
+- A count above 20 launches several agents in one message.
 - The commit is shortened to 10 characters, and a missing manifest commit shows as unknown.
 - `HOME_NOTE` is fixed as `_HOME.md`; a vault without that file counts as having no wiki.
 

@@ -34,7 +34,7 @@ Each program calls `init` first in `main`. It replaces the plain log setup. Log 
 
 `init` returns a `Guard`. Hold it until `main` returns, because its drop sends what is queued. `flush` sends the queue early, waiting up to two seconds.
 
-The backend adds request traces. `trace_request` in the API module starts a transaction named by method and route, and sets its status from the HTTP status. It runs only while `sending` is true. `trace_name` skips the polled routes `/v1/health` and `/v1/status`. `task_hub` gives each request its own hub, so scope data stays apart. The trace rate is 0.1 unless `SENTRY_TRACES_SAMPLE_RATE` holds a number from 0 to 1.
+The backend adds request traces. `trace_request` in the API module starts a transaction named by method and route, and `span_status` maps the HTTP status to a Sentry status (success is Ok, 401 Unauthenticated, 404 NotFound, other 4xx InvalidArgument, 5xx InternalError). It runs only while `sending` is true. `trace_name` skips the polled routes `/v1/health` and `/v1/status`. `task_hub` gives each request its own hub, so scope data stays apart. The trace rate is 0.1 unless `SENTRY_TRACES_SAMPLE_RATE` holds a number from 0 to 1.
 
 The `scrub` module runs on every event and breadcrumb. It drops the host name and user, and the query, headers, cookies and body of a request. It replaces every absolute Windows path in a message with a placeholder. Each event is tagged with the program that sent it.
 
@@ -46,6 +46,8 @@ The only credential is the DSN, a project address. It comes from the `SENTRY_DSN
 
 - Turning the switch on takes effect at the next start. Turning it off holds within about five seconds: the file is read again at most every five seconds, and each event is checked before it is sent.
 - `send_default_pii` is false, and the scrub rules run in `before_send`. A new field on an event that holds user text needs a scrub rule.
+- The request log and the trace record method, path or route, status and time only. Never add the query, headers or body to either: they carry search text, notes and the bearer token. The trace uses the route, not the path, because the path holds ids and names.
+- The scrub rules cover events and breadcrumbs. The log files follow their own rules, set elsewhere.
 - A DSN that does not parse means no reports, with no error.
 - The environment name is `development` for a debug build and `production` for a release, unless `SENTRY_ENVIRONMENT` is set.
 - Request traces are recorded only while reports are sending.

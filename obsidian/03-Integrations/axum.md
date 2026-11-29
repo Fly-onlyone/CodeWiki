@@ -30,7 +30,7 @@ The router has two parts.
 - A protected router holds every route except two: `/repos`, `/repos/{id}/...`, `/workspace`, `/status`, `/settings`, `/embed/...`, `/shutdown` and the rest. The `require_token` middleware wraps it, and it is nested under `/v1`.
 - The outer router holds `/v1/health` and `/v1/hooks/git`, which sit outside the token layer. The hook route has its own body limit of 25 MB.
 
-Two more layers wrap the outer router: `log_request` and, outside it, `trace_request`, so what the log reports joins the trace. `with_state` hands the shared [[AppState]] to all of it.
+Two more layers wrap the outer router: `log_request`, and outside it `trace_request`, so what the log reports joins the trace. `with_state` hands the shared [[AppState]] to all of it.
 
 `router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`, so a test sends one request straight to the app. `serve` binds a TCP listener, publishes the bound address, configures semantic search, resumes the background embedding job, and runs `axum::serve` with a graceful shutdown. Slow work such as SQLite or file access goes through `blocking`, which uses `spawn_blocking`, so the async runtime stays free.
 

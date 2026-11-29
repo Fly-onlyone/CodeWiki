@@ -8,7 +8,9 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-A `Notice` is shown as a toast in the window's corner while the window is on screen, and as a Windows notification while it is hidden or minimized; news that comes unasked is both while the window lies behind another (`place`). Nothing here draws or touches GPUI's state: `main.rs` decides where a notice goes and draws the stack (`mui::snackbar`), and this module keeps what is shown and what a click on a Windows notification means.
+The app has short messages for the user: the backend connected, new proposals wait, a decision was made. This module holds what is shown and decides where each message goes. A message is a `Notice`. It shows as a toast in the window's corner while the window is on screen, and as a Windows notification while the window is hidden in the tray or minimized. News that comes unasked (new proposals) goes to both when the window is on screen but lies behind another window, since a toast there is gone before anyone sees it.
+
+Nothing here draws or touches GPUI. `main.rs` draws the stack and calls this module for state. [[Notifier Module]] sends the Windows side.
 
 ## Source
 
@@ -18,11 +20,13 @@ A `Notice` is shown as a toast in the window's corner while the window is on scr
 
 A `Notice` has a key, a tone, a topic (which gives the toast icon), a title, an optional body, an optional action button and a `throttle` flag.
 
-While the window is on screen, a notice goes to `Toasts::push`: at most three toasts stay (`MAX_SHOWN`), the oldest is pushed out and fades. A notice with the key of one already shown replaces it in place and gets a new sequence number. When the window is hidden or minimized, the notice goes to Windows instead. `system` converts it to a Windows notification whose tag is the key and whose one button, if the notice has an action, has a fixed id.
+`place(unasked, on_screen, in_front)` picks the target. Window not on screen: `Place::System`. On screen and in front: `Place::Toast`. On screen, behind another window, and the notice is unasked news: `Place::Both`. A reply to something the user did in the window stays a toast.
 
-`Toasts::sent` remembers the last eight notices sent, so `route` can turn a click on a Windows notification (by tag) into the action. Clicks on the button or the body both work; a click on any other button id is ignored.
+A toast goes to `Toasts::push`. At most three stay (`MAX_SHOWN`). The oldest is pushed out and fades. A notice with the key of a shown one replaces it and gets a new sequence number.
 
-For notices that can repeat at every status poll, `Toasts::offer` limits Windows to one per key per minute (`SYSTEM_GAP`). A throttled notice that comes too soon waits, and a newer one with the same key replaces it. `take_due` gives back those whose wait is over.
+A Windows notification goes through `Toasts::offer`. A notice with `throttle` set and a key shown less than `SYSTEM_GAP` (one minute) ago waits. A newer notice with the same key replaces the waiting one. `take_due` returns the ones whose wait is over, and `next_due` says when to look again. `live` tells whether a key is still before the user, as a toast, a recent notification or a waiting notice.
+
+`system` turns a notice into a Windows notification. Its tag is the key, and its one button, if the notice has an action, has the fixed id `ACTION_ID`. `Toasts::sent` keeps the last eight notices, so `route` can turn a click (by tag) into the action. A click on the button or the body works. Any other button id is ignored.
 
 ## Items
 
@@ -54,11 +58,11 @@ For notices that can repeat at every status poll, `Toasts::offer` limits Windows
 
 ## Gotchas
 
-- Expiry uses the sequence number. A timer from a replaced toast must not remove the newer one, so `expire` returns false for it.
+- Order matters for `Place::Both`: push the toast first, then offer to Windows. `push` drops a waiting notice with the same key, so the other order would lose the notice that waits its minute for Windows.
+- Expiry uses the sequence number. A timer of a replaced toast must not remove the newer one, so `expire` returns false for it.
 - Only notices with `throttle` set are delayed. Others, such as the result of the user's own action, show at once.
-- A Topic::App notice only ever goes to Windows, so its icon is never drawn.
-- Nothing here draws or touches GPUI. `main.rs` decides where a notice goes; this module only keeps state.
-- Only eight sent notices are kept, so a click on a very old Windows notification may do nothing.
+- A `Topic::App` notice only goes to Windows, so its icon is never drawn.
+- Only eight sent notices are kept, so a click on a very old Windows notification may do nothing. A later notice with the same tag also replaces the earlier one for clicks.
 
 ## See also
 

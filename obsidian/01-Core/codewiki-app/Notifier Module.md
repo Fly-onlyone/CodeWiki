@@ -8,11 +8,13 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-GPUI sends a notification on the app's thread, inside an update of the app. The call waits for Windows, and while it waits Windows delivers the messages of the app's window. A window on screen is then asked to draw in the middle of the update, cannot, and GPUI logs an error for each frame it had to skip (seen on 2026-11-29: nine `RefCell already borrowed` errors for one notification). A window that is hidden or minimized draws nothing, so GPUI's way is sound there, and `notify_user` keeps it for those.
+Shows a Windows notification for a `Notice` from a thread of its own, so the app's window is never asked to draw in the middle of an update.
 
-News that comes while the window is on screen behind another window needs a notification too, and gets it from here. The thread has no window: while it waits for Windows, nothing is delivered to anyone. It owns everything of Windows it makes, and a click comes back through the function given to `Sender::start`, on a thread of Windows' own.
+GPUI sends a notification on the app's thread, inside an update of the app. The call waits for Windows, and while it waits Windows delivers the messages of the app's window. A window on screen is asked to draw, cannot, and GPUI logs a `RefCell already borrowed` error for each skipped frame (nine for one notification, seen on 2026-11-29). A hidden or minimized window draws nothing, so GPUI's own way is fine there and stays in use.
 
-What it shows is what GPUI shows (`system_notifications.rs` of `gpui-pre-windows`): the same content and the same tag for a notice, so a notification sent one way takes the place of one sent the other way. The app's name and icon above it are the registry's, which `identity::register` writes; a notifier made by id needs nothing else.
+News that comes while the window is on screen behind another window gets its notification from this module. The thread has no window, so nothing is delivered to anyone while it waits.
+
+It shows what GPUI shows: the same content and the same tag. A notification sent one way replaces one sent the other way. The app name and icon come from the registry entry that `identity::register` writes.
 
 ## Source
 
@@ -20,7 +22,17 @@ What it shows is what GPUI shows (`system_notifications.rs` of `gpui-pre-windows
 
 ## How it works
 
-1. `AppView::send_own_notification` in [[codewiki-app]] calls `Sender::start`. `Sender::start` calls `run`. `run` calls `show`.
+`Sender::start` makes a channel and spawns a thread named `notifications` that runs `run`. It returns `None` if the thread cannot start. The caller (`AppView::send_own_notification`) then calls `Sender::show` with a `Notice`. `show` turns it into a `Job` (key, title, body, optional button label) and sends it down the channel. It returns false when the thread is gone.
+
+`run` takes jobs one by one until the `Sender` is dropped. For each job it calls the private `show`:
+
+- On the first job it creates the Windows notifier by app id and reads its setting once. If Windows has notifications off for the app, it logs a warning.
+- It builds the XML with `toast_xml` and sets the tag from `windows_tag`.
+- It hooks the click handler. A click calls the function given to `Sender::start` with the notice key and the button id. The id is `None` for a click on the body.
+- If a notification with the same key is still held, it hides that one first, so the new one replaces it.
+- It shows the notification and keeps it in a list, newest last. Only `MAX_HELD` (8) are kept; the oldest is dropped.
+
+A failure is logged and the loop goes on.
 
 ## Items
 
@@ -42,6 +54,15 @@ What it shows is what GPUI shows (`system_notifications.rs` of `gpui-pre-windows
 ## Used by
 
 - [[codewiki-app]] — from `AppView`, `send_own_notification`
+
+## Gotchas
+
+- The click function runs on a thread owned by Windows, not on the app's thread. It may only pass the click on.
+- Windows tells a click only to a notification the app still holds. After 8 newer notifications, a click on an old one does nothing.
+- If the user turned the app's notifications off, showing one succeeds and nothing appears. Only a single warning in the log says so.
+- The tag is a hash of the key, 16 hex digits, because Windows takes at most 64 characters. It must stay the same hash as GPUI's, or the two ways stop replacing each other.
+- `escape` drops characters XML forbids. Without that, Windows refuses the whole document, and a repository name could stop a notification.
+- The XML always has a silent audio element: these notifications make no sound.
 
 ## See also
 

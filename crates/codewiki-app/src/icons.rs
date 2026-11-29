@@ -337,7 +337,7 @@ mod tests {
 
     #[test]
     fn every_bundled_theme_has_an_icon_of_its_own() {
-        use crate::themes::BUNDLED_NAMES;
+        use crate::bundled_themes::BUNDLED_NAMES;
         let dark = &BUNDLED_NAMES[..8];
         let icons: Vec<Glyph> = dark.iter().map(|name| for_theme(name)).collect();
         for (index, icon) in icons.iter().enumerate() {

@@ -33,7 +33,7 @@ use gpui_kit::{
     IntoElement, LayoutId, Pixels, ScrollDelta, Window,
 };
 
-use crate::mui::motion::{LEVEL_HOLD, scaled};
+use crate::mui::motion_scale::scaled;
 use crate::prefs;
 
 /// The levels, in percent: Chrome's zoom levels from 50% to 200%.
@@ -47,6 +47,11 @@ const SETTING: &str = "zoom";
 
 /// A wheel pause longer than this starts a new gesture.
 const WHEEL_IDLE: Duration = Duration::from_millis(400);
+
+/// How long the zoom level stays in the title bar after a change. Not a
+/// motion of MUI or of TradingAgent: long enough to read the figure while the
+/// wheel turns, and gone soon after it stops.
+const LEVEL_HOLD: Duration = Duration::from_millis(1500);
 
 /// A precise scroll (two fingers on a touchpad, with Ctrl held) this far
 /// counts as one notch of a wheel.

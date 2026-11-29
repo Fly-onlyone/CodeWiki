@@ -16,6 +16,7 @@ use std::rc::Rc;
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeConfig, ThemeRegistry};
 use gpui_kit::{App, Global, Hsla, Pixels, Rgba, SharedString};
 
+use crate::bundled_themes::{BUNDLED, BUNDLED_NAMES};
 use crate::contrast::{self, Rgb};
 use crate::{prefs, standard};
 
@@ -27,34 +28,6 @@ const DEFAULT_THEME: &str = "CodeWiki Violet";
 
 /// Theme applied when the saved one is gone and its name says it was light.
 const DEFAULT_LIGHT_THEME: &str = "CodeWiki Violet Light";
-
-/// The bundled themes, in the order the theme menu lists them: the dark
-/// ones, then the light ones.
-pub(crate) const BUNDLED_NAMES: [&str; 12] = [
-    "CodeWiki Violet",
-    "CodeWiki Ember",
-    "CodeWiki Lagoon",
-    "CodeWiki Tide",
-    "Dracula",
-    "Nord",
-    "Gruvbox Dark",
-    "Rosé Pine",
-    "CodeWiki Violet Light",
-    "CodeWiki Ember Light",
-    "CodeWiki Lagoon Light",
-    "CodeWiki Tide Light",
-];
-
-/// The CodeWiki family. Kept apart from `BUNDLED` so tests can check it alone.
-pub(crate) const CODEWIKI: &str = include_str!("../themes/codewiki.json");
-
-pub(crate) const BUNDLED: [&str; 5] = [
-    CODEWIKI,
-    include_str!("../themes/dracula.json"),
-    include_str!("../themes/nord.json"),
-    include_str!("../themes/gruvbox.json"),
-    include_str!("../themes/rose-pine.json"),
-];
 
 /// A theme the user can choose.
 #[derive(Clone, Debug, PartialEq)]
@@ -317,9 +290,10 @@ pub fn select(name: &str, cx: &mut App) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        BUNDLED, BUNDLED_NAMES, CODEWIKI, DEFAULT_LIGHT_THEME, DEFAULT_THEME, Entry, catalog,
-        resolve, swatches, to_hsla,
+        BUNDLED, BUNDLED_NAMES, DEFAULT_LIGHT_THEME, DEFAULT_THEME, Entry, catalog, resolve,
+        swatches, to_hsla,
     };
+    use crate::bundled_themes::CODEWIKI;
     use crate::contrast::{AA, BLACK, PANE_FLOOR, WHITE, over, parse_hex, ratio, worst_ratio};
     use crate::fonts;
     use crate::glass::PANE_TINT;

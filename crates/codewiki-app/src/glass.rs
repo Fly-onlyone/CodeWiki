@@ -24,7 +24,7 @@
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{
-    App, Div, Hsla, ParentElement as _, Rgba, Styled as _, Window, WindowAppearance, div,
+    App, Div, Hsla, ParentElement as _, Styled as _, Window, WindowAppearance, div,
     linear_color_stop, linear_gradient, px,
 };
 
@@ -245,18 +245,6 @@ pub fn hairline(cx: &App) -> Div {
     ))
 }
 
-/// An opaque color to paint under every surface instead of the real backdrop,
-/// from `CODEWIKI_BACKDROP=#RRGGBB`.
-///
-/// A window capture cannot see Mica, so this is how the glass is checked: with
-/// a known color behind it, a capture shows exactly what each surface lets
-/// through.
-pub fn debug_backdrop() -> Option<Hsla> {
-    let value = std::env::var("CODEWIKI_BACKDROP").ok()?;
-    let [r, g, b] = contrast::parse_hex(value.trim())?;
-    Some(Rgba { r, g, b, a: 1.0 }.into())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,7 +300,7 @@ mod tests {
     /// the others, and would look like another app.
     #[test]
     fn every_bundled_theme_gets_the_clearest_glass_on_a_matching_system() {
-        for content in crate::themes::BUNDLED {
+        for content in crate::bundled_themes::BUNDLED {
             let set: serde_json::Value = serde_json::from_str(content).unwrap();
             for theme in set["themes"].as_array().unwrap() {
                 let color = |key: &str| hex(theme["colors"][key].as_str().unwrap());

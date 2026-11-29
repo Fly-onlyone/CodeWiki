@@ -26,9 +26,9 @@ use std::sync::LazyLock;
 use gpui_kit::component::{ThemeConfig, ThemeConfigColors};
 use serde_json::{Map, Value};
 
+use crate::bundled_themes::{BUNDLED_NAMES, CODEWIKI};
 use crate::contrast::{self, AA, BLACK, PANE_FLOOR, Rgb, WHITE};
 use crate::glass;
-use crate::themes::{BUNDLED_NAMES, CODEWIKI};
 
 /// What a color key is for, which decides the hue it is drawn in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -593,7 +593,7 @@ fn from_oklch(l: f64, c: f64, h: f64, gamut: f64) -> Rgb {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::themes::BUNDLED;
+    use crate::bundled_themes::BUNDLED;
 
     /// Themes as a user might write them, each hard for the standard in its
     /// own way: an accent too dark to read, a pastel light theme, no hue at

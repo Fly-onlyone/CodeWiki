@@ -57,7 +57,7 @@ And 15 more items.
 
 - [[Contrast Module]] — uses `AA`, `BLACK`, `PANE_FLOOR`, `Rgb`
 - [[Glass Module]] — uses `CHROME_MATCHED_FLOOR`, `CHROME_TINT`, `PANE_TINT`, `matched_backdrop`
-- [[Themes Module]] — uses `BUNDLED_NAMES`, `CODEWIKI`
+- [[Bundled Themes Module]] — uses `BUNDLED_NAMES`, `CODEWIKI`
 
 ## Used by
 

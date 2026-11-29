@@ -45,12 +45,12 @@ And 11 more private items with no comment.
 
 - [[Render Module]] — uses `Doc`, `HandZone`, `MAX_HAND_NOTES`, `MAX_LISTED`
 - [[Filemap Module]] — uses `folder`, `folder_sections`, `folder_summary`, `home_summary`
-- [[Plan Module]] — uses `FlowMessage`, `Plan`, `Planned`, `ZONE_ARCHITECTURE`
 - [[Repo]] — uses `Repo`, `children_of`, `module_count`, `subtree_rank`
+- [[Zones Module]] — uses `ZONE_ARCHITECTURE`, `ZONE_CORE`, `ZONE_INTEGRATIONS`, `ZONE_OPERATIONS`
 - [[Doctext Module]] — uses `clean_inline`, `doc_body`, `ensure_period`, `first_sentence`
 - [[Units]] — uses `all_rust`, `by_name`, `c_tests`, `of_file`
+- [[Plan Module]] — uses `FlowMessage`, `Plan`, `Planned`
 - [[Explain Module]] — uses `items`, `text`, `walk`
-- [[Pm Module]] — uses `install`, `run_script`
 
 ## Used by
 

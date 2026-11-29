@@ -40,6 +40,7 @@ Modules:
 - [[Autostart Module]] — starting the app when the user signs in to Windows.
 - [[Backdrop Module]] — the drifting backdrop: soft color under the glass.
 - [[Build Module]] — embeds the app's icon in the Windows program.
+- [[Bundled Themes Module]] — the themes that ship with the app: their files and the order the theme menu lists them in.
 - [[Connection Module]] — when the app tries to reach its backend again, and how.
 - [[Constellation Module]] — the constellation behind the glass: a made-up graph of notes and the links between them, which the backdrop (`backdrop.rs`) draws over its soft color.
 - [[Contrast Module]] — WCAG contrast arithmetic for translucent surfaces.

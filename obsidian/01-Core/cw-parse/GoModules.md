@@ -34,7 +34,7 @@ Members:
 
 ## Depends on
 
-- [[Lang Module]] — uses `sanitize`
+- [[Ident Module]] — uses `sanitize`
 
 ## Used by
 

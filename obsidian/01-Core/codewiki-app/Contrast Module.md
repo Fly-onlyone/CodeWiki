@@ -44,6 +44,7 @@ The glass and standard-colors code use these results to decide how opaque the ch
 - [[Standard Module]] — from `editor_colors`, `from_oklch`, `hex`, `nudge_texts`
 - [[Glass Module]] — from `DARK_MICA_LIMIT`, `LIGHT_MICA_LIMIT`, `UNKNOWN`, `compute`
 - [[Themes Module]] — from `swatches`, `to_hsla`, `to_rgb`
+- [[Backdrop Module]] — from `debug_backdrop`
 
 ## Gotchas
 

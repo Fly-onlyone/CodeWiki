@@ -56,12 +56,12 @@ Theme: `Sizes` holds the font, mono font and two radii. `rebased` keeps a base a
 - `pub fn base_rem(cx: &App) -> Pixels` — the rem at 100%: the theme's font size before zoom.
 - `pub struct FixedRem` — lays out and draws `child` with the rem at `rem`, whatever the window's is. GPUI resolves rems while it lays out and draws, not when an element is built, so a size in rems follows the rem in effect at that time.
 
-And 12 more items.
+And 13 more items.
 
 ## Depends on
 
-- [[Motion Module (mui)]] — uses `LEVEL_HOLD`, `scaled`
 - [[Prefs Module]] — uses `read`, `write`
+- [[Motion Scale Module]] — uses `scaled`
 
 ## Used by
 

@@ -38,7 +38,6 @@ An external import keeps one segment naming the package, and what it takes goes 
 - `pub(crate) fn collapse(raw: &str) -> String` — declaration text with whitespace collapsed and the body opener removed.
 - `pub(crate) fn dedent(text: &str) -> String` — remove the indentation shared by the lines after the first.
 - `pub(crate) fn block_doc(comment: &str) -> Option<String>` — text of a `/** ... */` comment with the markers and leading stars removed. Returns `None` for any other comment.
-- `pub(crate) fn sanitize(segment: &str) -> String` — make a path component usable as a name segment.
 - `pub(crate) fn starts_uppercase(name: &str) -> bool` — internal function, returns `bool`; called by `Extractor::call_by_name`, `Extractor::invocation`, `Extractor::member_call`, `Extractor::walk`.
 - `pub(crate) fn is_generic_param(name: &str) -> bool` — single uppercase letters are almost always generic parameters.
 - `pub(crate) fn marker_name(text: &str) -> String` — name of a decorator or annotation: the text after `@` up to its arguments.
@@ -50,13 +49,15 @@ An external import keeps one segment naming the package, and what it takes goes 
 - `pub(crate) fn java_default_package(path: &str) -> String` — module used for a Java file with no `package` declaration: its directory.
 - `pub(crate) fn csharp_default_namespace(path: &str) -> String` — module used for a C# file with no `namespace` declaration (the global namespace): its directory.
 - `pub(crate) fn nuget_ids(xml: &str) -> Vec<String>` — the NuGet package ids a project or props file names, in a `PackageReference` or a `PackageVersion`.
+- `pub(crate) struct GoBuild` — what the repository's Go build files say, which turns an import path into a package of the repository or a module outside it.
 - `pub(crate) fn link_imports(parsed: &mut [(String, ParsedFile)], nuget: &[String], go: &GoBuild)` — decide, for every Python, Java, Kotlin, C# and Go import, whether it names repository code, an outside package, or the language's own library. Imports of the last kind are dropped. Also records which Python package holds which module.
 
-And 17 more items.
+And 16 more items.
 
 ## Depends on
 
 - [[Language]] — uses `Language`, `from_path`
+- [[Ident Module]] — uses `sanitize`
 - [[Jsbuild Module]] — uses `resolve_source`
 - [[Rust Module]] — uses `ModDecl`
 - [[GoModules]] — uses `GoModules`

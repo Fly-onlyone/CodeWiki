@@ -29,6 +29,7 @@ Once per frame, `Levels::for_window` reads the active theme and whether Windows 
 ## Items
 
 - `pub(crate) const CHROME_MATCHED_FLOOR: f32` — chrome opacity when the backdrop is known to be on the theme's side: a dark theme on a dark system, or light on light.
+- `const CHROME_FLOOR: f32` — chrome opacity when it is not: a dark theme over a light backdrop needs far denser glass to keep muted text readable.
 - `pub(crate) const MARGIN_MATCHED: f32` — margin opacity when the backdrop is on the theme's side. A margin holds no text, so this is a matter of taste, not of contrast; chosen by eye on 2026-11-24. On the other side the margin takes the chrome's opacity: a dark page on clear light glass looks like a hole.
 - `pub(crate) const FADE: f32` — width of the fade from a margin to the reading column, in design units.
 - `const COLUMN_INSET: f32` — space at the column's full opacity on each side of its text, so that the fade never runs under a letter, in design units.
@@ -47,9 +48,8 @@ Once per frame, `Levels::for_window` reads the active theme and whether Windows 
 - `pub fn reading_surface(levels: Levels, margin: f32, cx: &App) -> Div` — the surface of a reading pane: clear margins `margin` wide (from `margin_width`) on each side, soft fades, and the column at the pane's opacity between them. Lay it under the page, filling the pane.
 - `pub fn tinted_border(cx: &App) -> Hsla` — the theme's border, pulled toward its primary color.
 - `pub fn hairline(cx: &App) -> Div` — A one-pixel strip across the top of a surface that starts in the primary color and fades out to the right. One pixel of the screen at every zoom, as a border is.
-- `pub fn debug_backdrop() -> Option<Hsla>` — an opaque color to paint under every surface instead of the real backdrop, from `CODEWIKI_BACKDROP=#RRGGBB`. A window capture cannot see Mica, so this is how the glass is checked: with a known color behind it, a capture shows exactly what each surface lets through.
 
-And 3 more items.
+And 2 more items.
 
 ## Depends on
 
@@ -61,7 +61,6 @@ And 3 more items.
 
 - [[codewiki-app]] — from `AppView`, `body`, `details`, `margin_width`
 - [[Surfaces Module]] — from `card`, `card_fill`, `card_piece`, `paper`
-- [[Backdrop Module]] — from `new`
 - [[Reading Module]] — from `style`
 - [[Standard Module]] — from `nudge_texts`
 

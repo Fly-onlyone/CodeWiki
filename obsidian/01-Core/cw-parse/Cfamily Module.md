@@ -61,7 +61,7 @@ And 7 more items.
 - [[Cdeps Module]] — uses `parse_conan_lock`, `parse_conanfile_py`, `parse_conanfile_txt`, `parse_vcpkg`
 - [[SymbolKind]] — uses `SymbolKind`, `is_type`
 - [[CPlan]] — uses `CPlan`, `find`
-- [[Lang Module]] — uses `sanitize`
+- [[Ident Module]] — uses `sanitize`
 - [[Symbol]] — uses `Symbol`
 - [[Cmake]] — uses `Cmake`
 - [[ParsedFile]] — uses `ParsedFile`

@@ -50,7 +50,7 @@ And 2 more private items with no comment.
 - [[Base Module]] — uses `Ink`, `OnClick`, `focus_ring`, `new`
 - [[Tokens Module]] — uses `easing`, `states`
 - [[Interaction Module]] — uses `current`
-- [[Motion Module (mui)]] — uses `scaled`
+- [[Motion Scale Module]] — uses `scaled`
 - [[Text Field Module]] — uses `HEIGHT`
 - [[Curve Module]] — uses `EASE_OUT`
 - [[Duration Module]] — uses `SHORTER`

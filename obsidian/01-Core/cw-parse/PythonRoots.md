@@ -35,7 +35,7 @@ Members:
 
 - [[Pyroots Module]] — uses `BUILD_FILES`, `SourceRoot`, `pyproject_roots`, `root`
 - [[Jsbuild Module]] — uses `ancestors`, `join`, `parent_dir`
-- [[Lang Module]] — uses `sanitize`
+- [[Ident Module]] — uses `sanitize`
 
 ## Used by
 

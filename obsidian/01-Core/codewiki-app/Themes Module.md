@@ -28,9 +28,7 @@ This module owns the color themes: it loads the bundled ones, loads the user's o
 
 - `const SETTING: &str` — name of the setting that remembers the chosen theme.
 - `const DEFAULT_THEME: &str` — theme applied on first start.
-- `pub(crate) const BUNDLED_NAMES: [&str; 12]` — the bundled themes, in the order the theme menu lists them: the dark ones, then the light ones.
-- `pub(crate) const CODEWIKI: &str` — the CodeWiki family. Kept apart from `BUNDLED` so tests can check it alone.
-- `pub(crate) const BUNDLED: [&str; 5]` — internal constant; used by `init`.
+- `const DEFAULT_LIGHT_THEME: &str` — theme applied when the saved one is gone and its name says it was light.
 - `pub struct Entry` — A theme the user can choose.
 - `pub struct Brand` — the three colors a theme is known by. Each has its own work, so that a theme shows more than one hue:
   - `primary` fills what the user acts on and what is chosen: buttons, the active tab, the selection, the focus ring.
@@ -38,6 +36,7 @@ This module owns the color themes: it loads the bundled ones, loads the user's o
   - `tertiary` marks what stands apart from both: the bar of the selected row, kind labels, quotes, table heads and second-level headings.
   A theme file carries them in keys the kit already reads: `primary.background`, `link` and `sidebar.primary.background`. The kit draws nothing of its own in the third.
 - `pub fn brand(cx: &App) -> Brand` — the brand colors of the active theme.
+- `const ICON_CONTRAST: f32` — an icon needs WCAG's 3:1 for graphics against what it is drawn on.
 - `struct Catalog` — the themes on offer, built once at start.
 - `fn user_theme_dir() -> Option<std::path::PathBuf>` — private function, returns `Option<std::path::PathBuf>`; called by `init`.
 - `struct Baseline` — fonts, radius and shadow as they were before any theme was applied. A theme file sets these only when it names them, and the values then stay for every later theme. Without a reset, a theme that names none of them would inherit the fonts and radius of whichever theme was active before. Captured before `zoom` starts, so the sizes are those at 100%.
@@ -51,11 +50,12 @@ This module owns the color themes: it loads the bundled ones, loads the user's o
 - `pub fn entries(cx: &App) -> &[Entry]` — the themes the user can choose, in menu order.
 - `pub fn select(name: &str, cx: &mut App) -> bool` — apply a theme by name and remember the choice. Returns false when no theme has that name.
 
-And 3 more items.
+And 1 more private item with no comment.
 
 ## Depends on
 
 - [[Prefs Module]] — uses `dir`, `read`, `write`
+- [[Bundled Themes Module]] — uses `BUNDLED`, `BUNDLED_NAMES`
 - [[Contrast Module]] — uses `Rgb`, `parse_hex`
 - [[Standard Module]] — uses `readable_on`, `standardize`
 - [[Zoom Module]] — uses `rebase_theme`
@@ -67,7 +67,6 @@ And 3 more items.
 - [[Backdrop Module]] — from `shapes`, `sky`
 - [[List Module]] — from `render`, `subheader`
 - [[Reading Module]] — from `frame`, `style`
-- [[Standard Module]] — from `REFERENCE`, `from_json`
 - [[Doc View Module]] — from `choice_tint`
 
 ## Gotchas

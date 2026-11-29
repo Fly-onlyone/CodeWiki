@@ -39,7 +39,8 @@ Members:
 
 ## Depends on
 
-- [[Motion Module (mui)]] — uses `EPSILON`, `scale`, `scaled`
+- [[Motion Scale Module]] — uses `scale`, `scaled`
+- [[Motion Module (mui)]] — uses `EPSILON`
 - [[Tokens Module]] — uses `easing`
 
 ## Used by

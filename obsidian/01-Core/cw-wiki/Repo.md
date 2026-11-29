@@ -59,7 +59,6 @@ Members:
 - [[RenderCtx]] — from `RenderCtx`, `new`, `render_crate`, `render_home`
 - [[Plan Module]] — from `enclosing_module`, `plan`, `startup_messages`
 - [[Explain Module]] — from `items`, `walk`
-- [[Manifests Module]] — from `declared`, `describe`
 - [[Generate Module]] — from `generate_with`
 - [[Render Module]] — from `top_children`
 

@@ -38,7 +38,7 @@ Members:
 ## Depends on
 
 - [[Git Module]] — uses `at_head`, `changed`, `history_paths`, `moves`
-- [[Generate Module]] — uses `illustration_path`
+- [[cw-illustrate]] — uses `file_for`
 - [[NoteEntry]] — uses `NoteEntry`
 
 ## Used by

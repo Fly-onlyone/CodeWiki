@@ -22,6 +22,7 @@ The helpers are small. `join_and` writes lists with an Oxford comma. `count` plu
 
 ## Items
 
+- `const MAX_MANIFESTS: usize` — build files named on one line of an integration note.
 - `type NoteDeps = HashMap<String, BTreeMap<String, BTreeSet<String>>>` — Note-level dependency edges: note id -> other note id -> symbol names.
 - `pub struct HandZone` — A top folder of the vault that holds notes their owner wrote by hand.
 - [[RenderCtx]] — struct
@@ -29,8 +30,6 @@ The helpers are small. `join_and` writes lists with an Oxford comma. `count` plu
 - `fn front(tags: &[String]) -> String` — private function, returns `String`; called by `Doc::new`, `RenderCtx::render_home`, `RenderCtx::render_index`.
 - `fn zone_label(segment: &str) -> &str` — `01-Core` -> `Core`; other folder names are kept.
 - `fn top_children<'a>(repo: &Repo<'a>, parent: &str, limit: usize) -> Vec<&'a Symbol>` — private function, returns `Vec<&'a Symbol>`; called by `RenderCtx::summary`.
-- `pub(crate) fn join_and(items: &[String]) -> String` — internal function, returns `String`; called by `FileMap::home_summary`, `RenderCtx::render_crate`, `RenderCtx::render_crate_flow`, `RenderCtx::render_operations` and 5 more.
-- `pub(crate) fn count(n: usize, noun: &str) -> String` — `1 module`, `3 modules`.
 - `fn language_name(language: Language) -> &'static str` — private function, returns `&'static str`; called by `RenderCtx::composition`, `RenderCtx::unit_language`.
 - `fn unit_noun(language: Language) -> &'static str` — what one unit of a language is called.
 - `fn external_noun(files: &BTreeSet<&str>) -> &'static str` — `crate` when only Rust files import the dependency, else `package`.
@@ -42,8 +41,11 @@ The helpers are small. `join_and` writes lists with an Oxford comma. `count` plu
 - `fn build_role(path: &str) -> &'static str` — what a build file outside Cargo is for.
 - `pub(crate) fn lower_first(text: &str) -> String` — lowercase the first letter unless the text starts with code or an acronym.
 - `fn starts_with_language_unit(text: &str) -> bool` — true for the sentence of a unit that starts with the name of its language and that name is an ordinary word: `Go module `app` with 3 packages.` keeps its capital, a sentence that starts with "Go to" does not. (`C`, `C++` and `C#` are never lowered, whatever follows.).
+- `const PROPER_NOUNS: [&str; 18]` — product and technology names that keep their capital at the start of a list item.
 
-And 6 more items.
+And 4 more items.
+
+Submodules: [[Explain Module]].
 
 ## Depends on
 
@@ -58,10 +60,8 @@ And 6 more items.
 ## Used by
 
 - [[RenderCtx]] — from `RenderCtx`, `composition`, `dep_bullets`, `link`
-- [[Filemap Module]] — from `file_lines`, `folder_bullet`, `folder_summary`, `holds`
-- [[Explain Module]] — from `items`
 - [[Generate Module]] — from `generate_with`
-- [[Tally]] — from `names_up_to`
+- [[Explain Module]] — from `items`
 
 ## Gotchas
 

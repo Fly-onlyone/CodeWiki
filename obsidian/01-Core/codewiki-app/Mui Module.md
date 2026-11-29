@@ -20,7 +20,7 @@ The file only declares the submodules, one per component family, and holds the s
 
 ## Items
 
-Submodules: [[Autocomplete Module]], [[Base Module]], [[Button Module]], [[Checkbox Module]], [[Feedback Module]], [[Interaction Module]], [[List Module]], [[Menu Module]], [[Motion Module (mui)]], [[Ripple Module]], [[Select Module]], [[Snackbar Module]], [[Surfaces Module]], [[Switch Module]], [[Tabs Module]], [[Text Field Module]], [[Tokens Module]].
+Submodules: [[Autocomplete Module]], [[Base Module]], [[Button Module]], [[Checkbox Module]], [[Feedback Module]], [[Interaction Module]], [[List Module]], [[Menu Module]], [[Motion Module (mui)]], [[Motion Scale Module]], [[Ripple Module]], [[Select Module]], [[Snackbar Module]], [[Surfaces Module]], [[Switch Module]], [[Tabs Module]], [[Text Field Module]], [[Tokens Module]].
 
 ## Gotchas
 

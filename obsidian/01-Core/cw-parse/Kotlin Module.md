@@ -41,6 +41,7 @@ And 3 more private items with no comment.
 - [[Sink]] — uses `Sink`, `between`, `inherits`, `new`
 - [[Error]] — uses `external`, `invalid`
 - [[Error Module]] — uses `Result`
+- [[Ident Module]] — uses `sanitize`
 - [[Visibility]] — uses `Visibility`
 - [[ParsedFile]] — uses `ParsedFile`
 

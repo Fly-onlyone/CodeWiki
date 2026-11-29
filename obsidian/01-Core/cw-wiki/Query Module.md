@@ -54,11 +54,11 @@ And 9 more items.
 - [[Index]] — uses `Index`, `crates`, `edges`, `edges_from`
 - [[VaultMeta]] — uses `VaultMeta`, `by_path`, `live_notes`, `load`
 - [[Error]] — uses `invalid`, `io`, `not_found`
+- [[cw-illustrate]] — uses `file_for`, `parse_pictures`
 - [[Model Module]] — uses `Edge`, `file_node`
 - [[Lifecycle Module]] — uses `NoteState`, `state`
 - [[Git Module]] — uses `head_commit`, `vault_is_behind`
 - [[NoteKind]] — uses `NoteKind`, `explainable`
-- [[cw-core]] — uses `VAULT_DIR`
 
 ## Used by
 

@@ -56,8 +56,8 @@ And 1 more private item with no comment.
 - [[Proposal Module]] — uses `Proposal`, `close_retire`, `get`
 - [[Error]] — uses `invalid`, `io`
 - [[cw-core]] — uses `VAULT_DIR`
+- [[cw-illustrate]] — uses `file_for`
 - [[Error Module]] — uses `Result`
-- [[Manifest Module]] — uses `body_hash`
 
 ## Used by
 

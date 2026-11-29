@@ -42,13 +42,13 @@ And 3 more private items with no comment.
 ## Depends on
 
 - [[Sink]] — uses `Sink`, `between`, `inherits`, `new`
-- [[Lang Module]] — uses `collapse`, `field_all`, `named`, `sanitize`
+- [[Lang Module]] — uses `collapse`, `field_all`, `named`
 - [[Error]] — uses `external`, `invalid`
 - [[Error Module]] — uses `Result`
 - [[Gomod Module]] — uses `guess_package_name`
+- [[Ident Module]] — uses `sanitize`
 - [[SymbolKind]] — uses `SymbolKind`
 - [[Visibility]] — uses `Visibility`
-- [[ParsedFile]] — uses `ParsedFile`
 
 ## Used by
 

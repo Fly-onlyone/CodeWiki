@@ -43,7 +43,7 @@ Reads Go's build files as plain text, with no Go tool involved. From `go.mod` it
 
 ## Depends on
 
-- [[Lang Module]] — uses `sanitize`
+- [[Ident Module]] — uses `sanitize`
 
 ## Used by
 

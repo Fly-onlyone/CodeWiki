@@ -58,9 +58,9 @@ The style checker for vault notes. It reads a note's text and returns a list of 
 
 - [[codewiki]] — from `note_style_skill_follows_the_lint`
 - [[Doctext Module]] — from `clean_line`
-- [[Explain Module]] — from `label`
 - [[Explanations Module]] — from `submit`
 - [[Generate Module]] — from `generate_with`
+- [[Explain Module]] — from `label`
 
 ## Gotchas
 

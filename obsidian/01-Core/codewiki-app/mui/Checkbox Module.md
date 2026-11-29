@@ -39,7 +39,7 @@ On render, `Base::new` tracks hover and focus. The hover tint fades with a trans
 - [[Base Module]] — uses `Ink`, `OnClick`, `focus_ring`, `new`
 - [[Interaction Module]] — uses `DARK`, `for_mode`
 - [[Tokens Module]] — uses `easing`, `states`
-- [[Motion Module (mui)]] — uses `scaled`
+- [[Motion Scale Module]] — uses `scaled`
 - [[Curve Module]] — uses `EASE_IN_OUT`
 - [[Duration Module]] — uses `SHORTEST`
 - [[Zoom Module]] — uses `px`

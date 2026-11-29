@@ -32,7 +32,7 @@ Notes about outside packages need facts: the version asked for, the version lock
 - `const SAVED: &str` — file under the vault's manifest folder that keeps the descriptions.
 - `pub struct Declared` — what one build file asks of a package.
 - `pub struct Packages` — what the repository's own files say about outside packages, beyond each unit's build file, and what is known of each package.
-- `pub fn declared(repo: &Repo, package: &str) -> Vec<Declared>` — what each build file that names `package` asks of it, one entry for each file. `package` is the name integrations go by: a crate as used in paths, an npm package, the first segment of a Python import, the first two of a Java one.
+- `pub fn declared(units: &Units, locked: &Packages, package: &str) -> Vec<Declared>` — what each build file that names `package` asks of it, one entry for each file. `package` is the name integrations go by: a crate as used in paths, an npm package, the first segment of a Python import, the first two of a Java one. `units` are the repository's, `locked` what its lock files say.
 - `fn cargo(unit: &Unit, package: &str, packages: &Packages) -> Option<Declared>` — private function, returns `Option<Declared>`; called by `declared`.
 - `fn other(unit: &Unit, package: &str) -> Vec<Declared>` — private function, returns `Vec<Declared>`; called by `declared`.
 - `js_locked` — the version a JavaScript lock file pins for `package`, which the `package.json` `manifest` asks for as `requirement`; empty when the unit has no lock file the reader knows.
@@ -48,7 +48,7 @@ Notes about outside packages need facts: the version asked for, the version lock
 - [[Machine]] — reads the files a build on this machine left behind: the sources cargo unpacked into its registry cache, and `node_modules`.
 - `fn saved_path(vault: &Path) -> PathBuf` — private function, returns `PathBuf`; called by `describe`, `load`.
 - `fn load(vault: &Path) -> BTreeMap<String, String>` — private function, returns `BTreeMap<String, String>`; called by `describe`.
-- `describe` — say what each of `packages` is and keep the answers in the vault at `vault`. What `info` finds on this machine wins; what it does not find is taken from the file an earlier run wrote. The file then holds exactly the packages named here that have a description, and is written only when that differs from what it held.
+- `describe` — say what each of `packages` is and keep the answers in the vault at `vault`. What `info` finds on this machine wins; what it does not find is taken from the file an earlier run wrote. The file then holds exactly the packages named here that have a description, and is written only when that differs from what it held. `units`, `locked` and `uses` are the repository's units, what its lock files say and what it imports.
 
 And 14 more items.
 

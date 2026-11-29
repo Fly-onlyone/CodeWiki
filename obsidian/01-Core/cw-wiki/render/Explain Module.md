@@ -12,7 +12,7 @@ Rules write each note from facts. Two parts of a note need more than a doc comme
 
 ## Source
 
-- `crates/cw-wiki/src/explain.rs` — module `cw_wiki::explain`
+- `crates/cw-wiki/src/render/explain.rs` — module `cw_wiki::render::explain`
 
 ## How it works
 

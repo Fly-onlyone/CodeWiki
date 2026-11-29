@@ -45,7 +45,7 @@ A press creates a `Wave` with its start time and optional press point. A release
 
 ## Depends on
 
-- [[Motion Module (mui)]] — uses `scaled`
+- [[Motion Scale Module]] — uses `scaled`
 - [[Tokens Module]] — uses `easing`
 - [[Curve Module]] — uses `EASE_IN_OUT`
 - [[Zoom Module]] — uses `px`

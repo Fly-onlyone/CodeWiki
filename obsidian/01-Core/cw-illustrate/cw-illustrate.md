@@ -31,6 +31,7 @@ tags: [core, cw-illustrate]
 Defined at the crate root:
 
 - `pub const EXTENSION: &str` — file extension of the file that keeps a note's pictures.
+- `pub fn file_for(note_path: &str) -> String` — vault path of the file that keeps the pictures of the note at `note_path`: beside it, with `EXTENSION` in place of `.md`.
 - `pub const MIN_STEPS: usize` — steps a flow has at least: one box explains nothing.
 - `pub const MAX_STEPS: usize` — steps a flow has at most. More do not fit a reader's eye, nor the note's column.
 - `pub const MAX_STEP_TITLE: usize` — characters of a step's title.
@@ -48,14 +49,13 @@ Defined at the crate root:
 - `pub fn check(source: &str) -> Document` — parse a picture and check it against the library.
 - `pub fn quote(text: &str) -> String` — quote text as an OpenUI Lang string literal.
 - `pub fn limits() -> String` — the limits of a picture, in words: for whoever writes one.
-- `fn element(node: &Node) -> Option<(&str, &Props)>` — private function, returns `Option<(&str, &Props)>`; called by `review`.
 - `fn text<'a>(props: &'a Props, key: &str) -> &'a str` — the text of the property `key`, and nothing for one left out.
 - `pub fn review(source: &str) -> Vec<String>` — what is wrong with a picture, one line for each fault; empty when the picture may be kept. It must parse, use only the library's components, and stay within the limits: a picture is a few boxes of plain words, and one that is larger explains less.
 - [[Picture]] — one picture of a note: the `## ` section it explains, and its source.
 - `pub fn parse_pictures(file: &str) -> Vec<Picture>` — the pictures a pictures file holds, in its order. Text before the first mark belongs to no section and is left out.
 - `pub fn serialize_pictures(pictures: &[Picture]) -> String` — the pictures file of `pictures`: each under a line that names its section. Empty for no pictures, in which case no file is kept.
 
-And 3 more items.
+And 4 more items.
 
 ## Depends on
 
@@ -67,12 +67,14 @@ And 3 more items.
 
 ## Used by
 
-- [[Explanations Module]] — from `brief`, `pictures_of`, `submit`
-- [[Generate Module]] — from `illustration_path`, `keep_placed_pictures`
+- [[Explanations Module]] — from `brief`, `pictures_of`, `record`, `submit`
+- [[Generate Module]] — from `carry_moves`, `follow_units`, `generate_with`, `keep_placed_pictures`
 - [[codewiki]] — from `picture_reference_follows_the_library`
 - [[codewiki-app]] — from `open_note_as`
 - [[Api Module]] — from `get_proposal`
+- [[Gone Module]] — from `retire`
 - [[Query Module]] — from `read_note_as`
+- [[Git]] — from `holds`
 
 ## Gotchas
 

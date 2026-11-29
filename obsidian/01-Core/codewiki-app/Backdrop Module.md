@@ -48,7 +48,6 @@ The drift stops when the window is inactive, under reduced motion, and when `dra
 - `const MAX_STEP: f32` — the longest step one frame may take, so that a stalled frame does not show as a jump.
 - `pub const STRENGTH: f32` — how strongly a shape colors the backdrop at its middle. `glass` allows for this much when it works out how opaque the chrome must be.
 - `const RINGS: usize` — discs in one shape. With 18 the steps between them showed as faint rings; at 48 each step is smaller than one level of an 8-bit display.
-- `const DISC_CORNERS: usize` — corners of the polygon that draws a disc.
 - `struct Shown` — whether the backdrop is drawn, as the setting says. A global, so that the shell and the app read it in every frame without a file.
 - `pub fn init(cx: &mut App)` — read the setting. Call once at start.
 - `pub fn shown(cx: &App) -> bool` — whether the backdrop is drawn: on until the user turns it off.
@@ -65,8 +64,9 @@ The drift stops when the window is inactive, under reduced motion, and when `dra
 - `pub struct Shell<V: Render>` — the window's outermost view: the drifting shapes, and `content` over them.
 - `type At = (f32, f32)` — A point in the screen's pixels, from the window's top left corner.
 - `struct Sky` — the sky of one frame, in the screen's pixels, ready to paint.
+- `fn debug_backdrop() -> Option<Hsla>` — an opaque color to paint under every surface instead of the real backdrop, from `CODEWIKI_BACKDROP=#RRGGBB`. A window capture cannot see Mica, so this is how the glass is checked: with a known color behind it, a capture shows exactly what each surface lets through.
 
-And 25 more items.
+And 26 more items.
 
 ## Depends on
 
@@ -74,7 +74,7 @@ And 25 more items.
 - [[Zoom Module]] — uses `Indicator`, `Wheel`, `base_rem`, `feed`
 - [[Doc View Module]] — uses `DocPage`, `PageSlot`, `bounds`, `notify_after_draw`
 - [[Prefs Module]] — uses `read`, `write`
-- [[Glass Module]] — uses `debug_backdrop`
+- [[Contrast Module]] — uses `parse_hex`
 - [[Themes Module]] — uses `of`
 - [[Win32 Module]] — uses `wheel_scroll_lines`
 

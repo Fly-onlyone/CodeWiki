@@ -24,6 +24,8 @@ Inside a function body `walk_body` records calls, type mentions and names used a
 
 ## Items
 
+- `pub const CFG_TEST_ATTR: &str` — attribute recorded, beside `cfg`, on an item compiled only for tests (`#[cfg(test)]`, `#[cfg(all(test, windows))]`). The parser skips the bodies of `mod tests`, so such an item's uses there are never seen.
+- `fn is_cfg_test(inner: &str) -> bool` — is the inside of an attribute (`cfg(all(test, windows))`) a `cfg` that names the word `test` and no `not(`? The same rule as the test scan's in `cw-wiki` (`rustscan::classify`).
 - [[UseImport]] — one name brought into scope by a `use` declaration.
 - `pub struct CallSite` — A call found in a function or method body.
 - `pub struct ImplFact` — `impl Trait for Type` or an inherent `impl Type`.
@@ -51,6 +53,7 @@ And 2 more private items with no comment.
 ## Used by
 
 - [[Sink]] — from `call`, `inherits`, `type_ref`, `value`
+- [[Health Module]] — from `PASSIVE_ATTRS`, `is_test_symbol`
 - [[Lang Module]] — from `link_imports`
 - [[Scan Module]] — from `scan_repo`
 - [[ParsedFile]] — from `ParsedFile`

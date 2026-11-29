@@ -44,6 +44,7 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 - `adopt_existing` — register notes found on disk that the manifest does not know.
 - `fn unit_subfolder(path: &str) -> Option<&str>` — the folder a vault path is in, when it is below a unit of `01-Core`.
 - `fn movable(id: &str) -> Option<(&str, &str)>` — what a note describes, for the kinds of subject that can move: the kind and the name alone, without the place. `type:engine::pricing::Price` gives `("type", "Price")`.
+- `carry_moves` — give each note whose subject moved to the planned note of that subject in its new place, so that what was written in it is kept. A subject that moves gets a new id, because the id names the place. The old note is then a note of something gone and the new one starts empty. Here the old entry takes the new id and the new path instead. Only a clear match counts: git saw the file move to the one planned note's file, or exactly one new note and one old note share kind and name. The files are not touched here. Returns the renames to make, old and new vault path, once the run can no longer fail before it writes.
 - `generate` — generate or update the vault of the repository at `root`, reading nothing but the repository: a package from outside it is described only by what an earlier run kept in the vault.
 - `generate_with` — `generate`, with `packages` to say what a package from outside the repository is.
 - `const CARRIED: &str` — how a line of `NoteEntry::behind` starts that says the note followed its subject to another place in the code.
@@ -51,9 +52,8 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 - `pub(crate) fn file_hash(root: &Path, path: &str) -> Option<String>` — the hash of the repository file `path` as it is now, made as a scan makes it; nothing for a file that is gone or leaves the repository.
 - `pub(crate) fn hash_holds(root: &Path, path: &str, hash: &str) -> bool` — whether the repository file `path` is as it was when the vault recorded `hash` for it. A hash recorded before a scan read CRLF as LF is of the file's raw bytes: it holds while those bytes stay the same, or every file with CRLF line endings would read as changed.
 - `struct Links<'a>` — which links of a note lead to a note once this run is over.
-- `pub fn illustration_path(note_path: &str) -> String` — vault path of the file that holds the pictures of the note at `note_path`.
 
-And 9 more items.
+And 8 more items.
 
 ## Depends on
 
@@ -63,19 +63,16 @@ And 9 more items.
 - [[Explanation Module]] — uses `Woven`, `extract`, `unlink_dead`, `weave`
 - [[NoteKind]] — uses `NoteKind`, `agent_sections`, `explainable`, `from_file_name`
 - [[Git]] — uses `Git`, `holds`, `moves`, `new`
-- [[cw-illustrate]] — uses `EXTENSION`, `parse_pictures`, `serialize_pictures`
+- [[cw-illustrate]] — uses `file_for`, `parse_pictures`, `serialize_pictures`
 - [[Note Module]] — uses `Note`, `parse`, `split`
 
 ## Used by
 
 - [[cw-wiki]] — from `an_explained_python_module_survives_the_change_of_its_module_path`, `an_explanation_follows_its_subject_to_a_new_place`, `an_integration_note_says_what_is_taken_and_at_which_version`, `kept_gone`
-- [[Explanations Module]] — from `brief`, `changed_since_sync`, `pictures_of`, `record`
+- [[Explanations Module]] — from `brief`, `changed_since_sync`, `submit`
 - [[Service Module]] — from `run_update`, `update`, `update_in`
 - [[Api Module]] — from `run_update`, `update_repo`
 - [[codewiki]] — from `print_report`
-- [[Gone Module]] — from `retire`
-- [[Query Module]] — from `read_note_as`
-- [[Git]] — from `holds`
 
 ## Gotchas
 

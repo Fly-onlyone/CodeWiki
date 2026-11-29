@@ -50,8 +50,8 @@ And 15 more items.
 ## Depends on
 
 - [[Tally]] — uses `Tally`, `add`, `folders`, `language_names`
-- [[Plan Module]] — uses `ZONE_CORE`, `cut`, `title_case`
-- [[Render Module]] — uses `count`, `join_and`
+- [[Words Module]] — uses `count`, `join_and`, `title_case`
+- [[Zones Module]] — uses `ZONE_CORE`, `cut`
 - [[Scan Module]] — uses `RepoFacts`
 - [[Units Module]] — uses `slug`
 - [[Language]] — uses `file_level_name`

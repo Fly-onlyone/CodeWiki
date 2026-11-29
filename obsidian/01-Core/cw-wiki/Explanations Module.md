@@ -63,13 +63,13 @@ And 23 more items.
 ## Depends on
 
 - [[Proposal Module]] — uses `Offer`, `Proposal`, `approve`, `create_agent`
-- [[cw-illustrate]] — uses `MAX_PICTURES`, `library`, `limits`, `parse_pictures`
+- [[cw-illustrate]] — uses `MAX_PICTURES`, `file_for`, `library`, `limits`
 - [[NoteKind]] — uses `NoteKind`, `agent_sections`, `explainable`, `fact_fences`
 - [[Error]] — uses `Error`, `invalid`, `io`, `not_found`
 - [[VaultMeta]] — uses `VaultMeta`, `load`, `registry`, `save`
-- [[Generate Module]] — uses `file_hash`, `hash_holds`, `illustration_path`
 - [[Explanation Module]] — uses `extract`, `weave`
 - [[Manifest Module]] — uses `Explained`, `body_hash`
+- [[Generate Module]] — uses `file_hash`, `hash_holds`
 
 ## Used by
 

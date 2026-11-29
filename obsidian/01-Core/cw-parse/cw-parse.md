@@ -33,6 +33,7 @@ Modules:
 - [[Go Module]] — go symbol and fact extraction.
 - [[Gomod Module]] — what Go's build files say: `go.mod`, `go.work` and `go.sum`, read as text.
 - [[Gradle Module]] — Gradle's version catalog, `gradle/libs.versions.toml`, read as TOML.
+- [[Ident Module]] — names made from paths: a folder or a file name as a segment of a qualified name.
 - [[Java Module]] — Java symbol and fact extraction.
 - [[Jsbuild Module]] — what the build files of a JavaScript or TypeScript repository say, read as data and never run: `tsconfig.json` and `jsconfig.json` (`baseUrl`, `paths`, `extends`), `package.json` (name, entry points, workspaces, the package manager), `pnpm-workspace.yaml`, and the lock files of npm, pnpm, Yarn and Bun.
 - [[Kotlin Module]] — Kotlin symbol and fact extraction.

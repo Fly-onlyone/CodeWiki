@@ -34,7 +34,7 @@ And 1 more private item with no comment.
 ## Depends on
 
 - [[Filemap Module]] — uses `MAX_LANGUAGES_NAMED`, `SourceFile`, `parent_dir`
-- [[Render Module]] — uses `count`, `join_and`
+- [[Words Module]] — uses `count`, `join_and`
 
 ## Used by
 

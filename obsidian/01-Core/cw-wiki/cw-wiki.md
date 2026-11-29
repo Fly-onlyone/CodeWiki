@@ -40,7 +40,6 @@ Modules:
 - [[Coverage Module]] — test coverage imported from LCOV (`lcov.info`) and Cobertura XML reports.
 - [[Decisions Module]] — decision records and the "why" query.
 - [[Doctext Module]] — from a doc comment to text that may stand in a note.
-- [[Explain Module]] — what a note says beyond its subject's own comment: the walk-through of what happens when the code is used, and the list of its items.
 - [[Explanations Module]] — explanations: what a coding agent writes into a note, and how.
 - [[Filemap Module]] — the file-level map: units and folders for source files of a language CodeWiki has no parser for.
 - [[Generate Module]] — the generation pipeline: scan, plan, freeze names, render, lint, write.
@@ -61,6 +60,8 @@ Modules:
 - [[Service Module]] — High-level operations shared by the CLI, the server and the MCP tools.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
 - [[Units Module]] — units: the top-level parts of a repository, each with its own folder under `01-Core`.
+- [[Words Module]] — the small words a note is written with: names in title case, counts with their noun, lists joined with "and".
+- [[Zones Module]] — the folders of the vault, one for each kind of note, and the rule that limits how many notes of a kind the planner keeps.
 
 ## Depends on
 

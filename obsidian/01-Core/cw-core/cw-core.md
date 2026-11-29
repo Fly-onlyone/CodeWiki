@@ -31,6 +31,7 @@ Modules:
 - [[Auto Explain Module]] — the switch for auto explaining.
 - [[Error Module]] — one error type shared by the engine crates.
 - [[Hash Module]] — content hashing used for change detection.
+- [[Hook Head Module]] — the commit an agent hook last judged, for each repository.
 - [[Logs Module]] — log files of the programs, under `<data dir>/logs`.
 - [[Model Module]] — data model shared between the parser, index, graph and API layers.
 - [[Paths Module]] — locations of per-user data.
@@ -54,10 +55,10 @@ Defined at the crate root:
 - [[Query Module]] — from `answer`, `list_notes`, `notes_citing`, `overview`
 - [[Explanations Module]] — from `approve_keeping`, `brief`, `fits_all`, `reject`
 - [[Api Module]] — from `health`, `pending_proposals`, `require_token`, `vault`
+- [[Briefing Module]] — from `brief`, `stop`, `vault_root`
 - [[Decisions Module]] — from `create`, `list`, `why`
 - [[Service Module]] — from `built`, `index_notes`, `is_stale`
 - [[codewiki]] — from `batch_and_claim_texts_follow_the_backend`, `run`
-- [[codewiki-mcp]] — from `connected`, `waiting_text`
 
 ## Gotchas
 

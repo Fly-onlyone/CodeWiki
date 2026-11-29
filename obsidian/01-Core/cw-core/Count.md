@@ -31,10 +31,10 @@ Members:
 
 ## Used by
 
+- [[Briefing Module]] — from `Explain`, `explain_for`, `stop`, `stop_launch`
 - [[Auto Explain Module]] — from `DEFAULT`, `PRESETS`, `load_count`, `save_count`
 - [[codewiki-app]] — from `AppView`, `read_auto_explain`
 - [[Settings Pages Module]] — from `Model`, `count_choices`
-- [[Briefing Module]] — from `Explain`, `explain_for`
 - [[Live Module]] — from `waiting_page`
 - [[Settings View Module]] — from `State`
 - [[Action]] — from `Action`

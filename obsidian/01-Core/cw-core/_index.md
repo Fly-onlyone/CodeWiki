@@ -4,7 +4,7 @@ tags: [moc, core, cw-core]
 
 # Core / cw-core — Map of Content
 
-> Notes for `cw-core`: 20 concepts.
+> Notes for `cw-core`: 21 concepts.
 
 ## Notes
 
@@ -16,6 +16,7 @@ tags: [moc, core, cw-core]
 - [[Error]] — `Error` enum defined in `cw_core::error` with 4 methods.
 - [[Error Module]] — one error type shared by the engine crates.
 - [[Hash Module]] — content hashing used for change detection.
+- [[Hook Head Module]] — the commit an agent hook last judged, for each repository.
 - [[Key]] — one setting: the environment variable that names it everywhere, and where it sits in the file.
 - [[Language]] — source language of a file.
 - [[Logs Module]] — log files of the programs, under `<data dir>/logs`.

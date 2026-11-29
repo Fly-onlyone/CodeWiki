@@ -30,9 +30,9 @@ Members:
 
 ## Used by
 
+- [[cw-wiki]] — from `a_submission_is_woven_into_the_note_and_recorded`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`, `every_lists_all_waiting_notes_and_marks_the_claimed`, `the_queue_lists_what_waits_and_counts_all_of_it`
 - [[Explanations Module]] — from `Outcome`, `Queue`, `count`, `fits_all`
-- [[cw-wiki]] — from `a_submission_is_woven_into_the_note_and_recorded`, `every_lists_all_waiting_notes_and_marks_the_claimed`, `the_queue_lists_what_waits_and_counts_all_of_it`, `the_waiting_line_orders_a_batch_for_each_host`
-- [[Briefing Module]] — from `session_start`
+- [[Briefing Module]] — from `brief`
 
 ## Gotchas
 

@@ -32,11 +32,9 @@ Counts from the status poll feed `news`, `loaded` and `take_counts`. A rise is n
 
 ## Items
 
-- `pub enum Kind` — what made a proposal.
 - `pub fn retire_notes(detail: &Value) -> Vec<String>` — the notes a retire proposal would delete, by vault path, from what `GET /v1/repos/{id}/proposals/{pid}` answered; none for any other proposal.
 - `pub fn retire_label(notes: usize, kept: usize) -> String` — the label of the button that approves a retire proposal of `notes` notes, `kept` of which the user left out.
 - `pub fn pending(proposals: &Value) -> Vec<Item>` — the pending proposals in what `GET /v1/repos/{id}/proposals` answered, in its order. A proposal with no kind is a sync's, as on the backend.
-- `pub struct Selection` — which proposals of the queue are selected, by id.
 - `pub fn next_after(order: &[String], decided: &[String], current: Option<&str>) -> Option<String>` — the proposal to open after a decision on `decided`: the first one after `current` in `order` that was not decided, else the nearest one before it, else none. With no `current`, or one not in `order`, the first that was not decided.
 - `after_decision` — the proposal to show once the queue has been loaded again after a decision. `order` is the queue before, `pending` after. The open one stays when it was not decided and still waits; otherwise the next one (`next_after`), and the first of the queue when that finds none. `None` only when nothing waits.
 - `pub fn clash_warning(items: &[Item], selection: &Selection) -> Option<String>` — the warning shown while the selection holds a sync's and an agent's proposal for the same note: approving both writes one, and the other no longer fits the note. `None` when there is no such pair.
@@ -50,10 +48,12 @@ Counts from the status poll feed `news`, `loaded` and `take_counts`. A rise is n
 - `to_reload` — which tabs must load their note again when next shown: each tab, given its page (a note's path, or `None` for any other page), that is not the `active` one and shows a note in `written`. Such a tab holds the note as it was, and an edit there would save that over the approved text. The active tab's slot is an old copy; the page on screen is dealt with apart.
 - `pub fn own_work(marked: bool, busy: Option<&str>) -> bool` — whether the app itself is busy with work that may add proposals to the open repository: its own sync, and the loading of the open repository's notes. `marked` says that the work running now is such work; a report that loads is not. Counts that rise meanwhile are the app's own doing; once the queue has loaded, it is what later counts are measured from (`loaded`).
 - `news` — the repositories to tell the user about: those whose count rose between `before` and `after` (`crate::status::rises`), less the open one while the app's own work runs, since the app knows of those proposals itself. Each is its id, its new count and by how much it rose.
-- `pub fn loaded(counts: &mut Option<HashMap<String, usize>>, open: &str, pending: usize)` — take the queue the app loaded for the open repository `open`, `pending` proposals long, as the count its rises are measured from: what the app loaded itself is no news, however fast its sync ran. Nothing changes before the first answer that counts.
-- `pub fn take_counts(known: &mut Option<HashMap<String, usize>>, answer: HashMap<String, usize>)` — take an answer of `GET /v1/status` into the counts the app knows: each repository in it gets its new count, and one it leaves out keeps the count known before. On slow storage the backend leaves out what it did not count in time, rather than give a count that may be older than what the app loaded since (`loaded`).
+- `pub fn loaded<T>(known: &mut Option<HashMap<String, T>>, open: &str, pending: T)` — take the queue the app loaded for the open repository `open` as what its news is measured from: `pending` is how many proposals it holds, for the counts, or which, for the ids. What the app loaded itself is no news, however fast its sync ran. Nothing changes before the first answer that says what waits.
+- `pub fn take_counts<T>(known: &mut Option<HashMap<String, T>>, answer: HashMap<String, T>)` — take an answer of `GET /v1/status` into what the app knows, the counts or the ids: each repository in it gets its new value, and one it leaves out keeps the value known before. On slow storage the backend leaves out what it did not count in time, rather than give a count that may be older than what the app loaded since (`loaded`).
+- `arrivals` — the repositories to tell the user about, by the ids of what waits: those where `after` names a proposal that `before` did not, less the open one while the app's own work runs. Each is its id, how many wait now and how many of them are new. Only a repository in both; with no `before`, which is the first answer that names proposals, there is nothing to compare. Unlike a count that rose (`news`), this also sees a proposal that took the place of a pending one for the same note, and one that came while another left: the count stays, and the user still has something new to review.
+- `stale` — whether the queue the app holds for the open repository must load again: `answer`, the ids the status names for it, is not what the `queue` holds, and no reload was started for this answer yet (`asked_for`). A proposal that left the queue, replaced or decided elsewhere, would otherwise stay in it and fail to open. One reload for each answer: the queue is read from whole proposal files and the status from their first fields, so a file that cannot be read would keep the two apart, and the app would load every 5 s for nothing.
 
-And 9 more items.
+And 11 more items.
 
 ## Depends on
 
@@ -68,6 +68,7 @@ And 9 more items.
 - [[Toasts Module]] — from `offer`, `push`, `sent`
 - [[Instance Module]] — from `listen`
 - [[Base Module]] — from `new`
+- [[Notifier Module]] — from `start`
 - [[Startup Module]] — from `touched`
 
 ## Gotchas

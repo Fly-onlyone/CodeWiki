@@ -40,7 +40,7 @@ The rest serves notes whose subject is gone or moved:
 - `pub fn recoverable(root: &Path) -> HashSet<String>` — Vault-relative paths of the notes git can bring back as they are now: tracked, and without a change since their last commit, staged or not. Empty outside a repository.
 - `fn run(root: &Path, args: &[&str]) -> Option<String>` — private function, returns `Option<String>`; called by `changed`, `changed_files`, `head_commit`, `is_linked_worktree` and 2 more.
 - `pub fn head_commit(root: &Path) -> Option<String>` — commit id of `HEAD`, or `None` outside a repository or before the first commit.
-- `pub fn vault_is_behind(root: &Path, generated: Option<&str>) -> bool` — true when the code moved on since the vault was generated at commit `generated`. Commits that touch only the vault do not count: committing the wiki must not make the wiki look out of date.
+- `pub fn vault_is_behind(root: &Path, generated: Option<&str>) -> bool` — true when the code moved on since the vault was generated at commit `generated`. Commits that touch only what a sync never reads do not count (`cw_parse::Unlisted`): the vault itself, since committing the wiki must not make the wiki look out of date, an editor's folder, and what `.codewikiignore` names. An agent is ordered to sync a wiki that is behind, and such a sync would change nothing.
 - `pub fn changed_files(root: &Path, base: &str) -> Option<Vec<String>>` — Repo-relative paths changed between `base` and `HEAD`. `None` when `base` is unknown to the repository (rebased away, shallow clone).
 - `pub fn is_linked_worktree(root: &Path) -> bool` — true when `root` is a linked worktree: its git directory is not the repository's common one. Any failure counts as false. Git 2.31 and later print both directories as absolute paths when asked with `--path-format=absolute`. An older git echoes the flag it does not know as a line of its own and prints paths relative to `root`, so that line is skipped and a relative path is read against `root`.
 - `pub fn repo_name(root: &Path) -> Option<String>` — the name of the repository at `root`, as its wiki calls it: the name of its folder. A linked worktree is a second copy of a repository in a folder named after a task, so it takes the name of its main checkout: a wiki synced in a worktree is the same wiki, and is merged back.
@@ -49,15 +49,16 @@ The rest serves notes whose subject is gone or moved:
 ## Depends on
 
 - [[cw-core]] — uses `VAULT_DIR`
+- [[Scan Module]] — uses `read`
 
 ## Used by
 
-- [[cw-wiki]] — from `a_deletion_that_is_not_committed_is_still_at_head`, `a_linked_worktree_is_told_from_the_main_checkout`, `a_repository_inside_a_bigger_checkout_reads_its_own_paths`, `a_wiki_synced_in_a_linked_worktree_keeps_the_name_of_its_repository`
+- [[cw-wiki]] — from `a_deletion_that_is_not_committed_is_still_at_head`, `a_linked_worktree_is_told_from_the_main_checkout`, `a_repository_inside_a_bigger_checkout_reads_its_own_paths`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`
 - [[Git]] — from `changed`, `head`, `history`, `moves`
 - [[Service Module]] — from `is_stale`, `reindex`, `run_update`
-- [[codewiki]] — from `session_start_hook`
+- [[Briefing Module]] — from `brief`, `stop`
+- [[codewiki]] — from `in_worktree`
 - [[Repos Module]] — from `main_of`
-- [[Briefing Module]] — from `session_start`
 - [[Explanations Module]] — from `submit`
 - [[Generate Module]] — from `generate_with`
 

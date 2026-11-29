@@ -30,6 +30,8 @@ When all files are parsed, the NuGet ids of every `.csproj` and `.props` file ar
 - `const SKIP_DIRS: [&str; 6]` — directories never worth indexing, on top of what `.gitignore` excludes.
 - `pub struct RepoFacts` — public struct; used by `Index::replace_facts`, `Repo`, `Repo::at`, `Repo::build` and 10 more.
 - `fn relative(root: &Path, path: &Path) -> Option<String>` — Repo-relative path with forward slashes.
+- `const IGNORE_FILE: &str` — the file that names what CodeWiki leaves out of a repository, written like a `.gitignore`.
+- `pub struct Unlisted` — what `list_files` never lists, told from a repo-relative path alone, without a walk: the vault, a folder of `SKIP_DIRS`, a `.git` link, and what the `.codewikiignore` at the root names. A change to such a path cannot change the wiki. It is not the whole of what the walk leaves out: `.gitignore`, a `.codewikiignore` in a folder below the root and Go's `vendor` are not asked. A path this does not cover may therefore still be left out, so a caller that takes "not covered" for "may matter" errs on the safe side only.
 - `pub fn list_files(root: &Path) -> Result<Vec<String>>` — list indexable files under `root`, sorted, honoring `.gitignore`.
 - `fn inner_doc(source: &str) -> String` — leading `//!` documentation of a file.
 - `fn merge_partial(symbols: &mut [Symbol], part: &Symbol)` — the parts of a C# partial type are one symbol. The part that says most about it stands for it: the one with the documentation comment, then the one that lists the base types. What another part carries, its attributes and a comment the first lacks, is added.
@@ -54,9 +56,9 @@ When all files are parsed, the NuGet ids of every `.csproj` and `.props` file ar
 - [[Generate Module]] — from `adopt_existing`, `generate`, `generate_with`
 - [[Analyze Module]] — from `analyze`, `dependency_graph`
 - [[Filemap Module]] — from `build`
+- [[Git Module]] — from `vault_is_behind`
 - [[Service Module]] — from `reindex`
 - [[Units Module]] — from `discover`
-- [[Index]] — from `replace_facts`
 
 ## Gotchas
 

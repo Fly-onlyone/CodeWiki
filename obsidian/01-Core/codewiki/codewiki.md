@@ -40,13 +40,14 @@ Defined at the crate root:
 - `fn agents(action: AgentsAction, json: bool) -> ExitCode` — run `codewiki agents`. A list that cannot be read is reported, never overwritten, and every action then fails.
 - `enum HookAgent` — the agent host that runs a hook.
 - `fn hook_input() -> Option<serde_json::Value>` — the JSON an agent host pipes to a hook, or `None` when there is none: stdin is a terminal, empty, not JSON, or does not arrive within a second. The read runs on a helper thread so a host that keeps stdin open cannot hold the session start.
+- `struct HookPlace` — where a hook runs.
+- `fn stop_hook(repo: &std::path::Path, agent: HookAgent)` — at the end of an agent's turn in the repository at `repo`: hold the agent to a sync when the wiki is behind a commit, once for each commit (`cw_wiki::briefing::stop`). It prints the JSON that makes Claude Code go on with a reason, and nothing in every other case: auto explaining is off, the host piped nothing in, the agent is already held by an order (`stop_hook_active`), plan mode, a linked worktree, a folder closed to agents, no wiki, or a commit that was judged before. Every failure is swallowed, and a commit that cannot be kept is not ordered for, or every turn would end in the same order.
 - `fn session_start_hook(repo: &std::path::Path, agent: HookAgent)` — print the session-start briefing for the repository at `repo`. Every failure is swallowed: a hook must never break the agent's session.
 - `fn print_json(encoded: serde_json::Result<String>) -> Result<()>` — print a result encoded with `serde_json::to_string_pretty`.
-- `fn run(cli: Cli) -> Result<()>` — private function, returns `Result<()>`; called by `main`.
 - `fn sentry_test(panic: bool) -> ExitCode` — `codewiki sentry-test`: one report through the same path an error or a panic of the backend takes.
 - `fn main() -> ExitCode` — private function, returns `ExitCode`.
 
-And 5 more private items with no comment.
+And 6 more private items with no comment.
 
 ## Depends on
 
@@ -57,7 +58,7 @@ And 5 more private items with no comment.
 - [[Gitintel Module]] — uses `change_risk`, `file_risk`, `hotspots`, `load`
 - [[Error]] — uses `Error`, `external`, `invalid`, `io`
 - [[cw-telemetry]] — uses `DSN_ENV`, `init`, `send_test_report`, `sending`
-- [[Coverage Module]] — uses `import`, `load`, `report`, `save`
+- [[Briefing Module]] — uses `brief`, `explain_for`, `stop`, `vault_root`
 
 ## Gotchas
 

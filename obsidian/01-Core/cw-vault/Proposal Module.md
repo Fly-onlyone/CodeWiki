@@ -28,7 +28,7 @@ Each proposal lives in a `proposals` folder under the metadata folder, as files 
 
 ## Items
 
-- `pub enum ProposalStatus` — public enum; used by `Proposal`, `Status`, `close_retire`.
+- `pub enum ProposalStatus` — public enum; used by `Head`, `Proposal`, `close_retire`.
 - `pub enum ProposalKind` — what made a proposal.
 - `pub struct Retired` — one note a retire proposal would delete.
 - `pub struct Offer` — what an agent's proposal carries beside the note's text.
@@ -40,7 +40,7 @@ Each proposal lives in a `proposals` folder under the metadata folder, as files 
 - `pub fn create_retire(vault: &Path, mut notes: Vec<Retired>) -> Result<Option<Proposal>>` — queue the proposal to delete `notes`, which their owner wrote about code that is gone: one proposal for all of them, which a person decides as a whole, leaving out the notes they want to keep. With no notes nothing is queued. A pending retire proposal for other notes is replaced; one for these same notes stays as it is, and `None` says so.
 - `pub fn close_retire(vault: &Path, id: &str, status: ProposalStatus) -> Result<Proposal>` — record the decision on the pending retire proposal `id`. What the decision does to the notes is the caller's work: it needs to know what git holds, which this crate does not.
 - `pub fn list(vault: &Path) -> Result<Vec<Proposal>>` — all proposals, sorted by id.
-- `pub fn pending_count(vault: &Path) -> Result<usize>` — how many proposals wait for a decision. Reads only the `status` of each proposal file, so a patch or a text is never loaded.
+- `pub fn pending_ids(vault: &Path) -> Result<Vec<String>>` — the ids of the proposals that wait for a decision, in the order of `list`. Reads only the `id` and the `status` of each proposal file, so a patch or a text is never loaded. The ids say more than their number: a proposal that replaces a pending one for the same note leaves the number as it was.
 - `pub fn get(vault: &Path, id: &str) -> Result<Proposal>` — public function, returns `Result<Proposal>`; called by `approve`, `approve_keeping`, `close_retire`, `get_proposal` and 3 more.
 - `pub fn proposed_text(vault: &Path, id: &str) -> Result<String>` — proposed full text of the note.
 - `pub fn patch_text(vault: &Path, id: &str) -> Result<String>` — public function, returns `Result<String>`; called by `get_proposal`.
@@ -49,7 +49,7 @@ Each proposal lives in a `proposals` folder under the metadata folder, as files 
 - `pub fn supersede(vault: &Path, id: &str) -> Result<()>` — mark the pending proposal `id` as overtaken: what it would write is no longer true of the repository, so it can no longer be approved. A proposal that is not pending is left as it is.
 - `pub fn reject(vault: &Path, id: &str) -> Result<Proposal>` — reject a pending proposal. The caller records `input_hash` on the note entry so the same change is not proposed again.
 
-And 8 more items.
+And 9 more items.
 
 ## Depends on
 
@@ -65,9 +65,9 @@ And 8 more items.
 - [[Api Module]] — from `ProposalDetail`, `approve_proposal`, `get_proposal`, `list_proposals`
 - [[Explanations Module]] — from `approve`, `approve_keeping`, `reject`, `submit`
 - [[Gone Module]] — from `keep_all`, `pending_retire`, `retire`
+- [[cw-server]] — from `repo_with_proposals`, `the_status_names_a_proposal_that_replaced_another`
 - [[codewiki]] — from `run`
-- [[cw-server]] — from `repo_with_proposals`
-- [[Briefing Module]] — from `session_start`
+- [[Briefing Module]] — from `brief`
 - [[Generate Module]] — from `generate_with`
 
 ## Gotchas

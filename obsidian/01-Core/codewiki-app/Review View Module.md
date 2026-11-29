@@ -48,7 +48,7 @@ Counts: `take_proposal_counts` compares the new status counts with the old, tell
 
 ## Used by
 
-- [[codewiki-app]] — from `decide_review`, `review_queue`, `review_queue_width`, `review_retire`
+- [[codewiki-app]] — from `decide_review`, `reload_stale_queue`, `review_queue`, `review_queue_width`
 
 ## Gotchas
 

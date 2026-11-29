@@ -37,7 +37,7 @@ A Windows notification shows a name and an icon in its header. For an app withou
 
 ## Used by
 
-- [[codewiki-app]] — from `show_system_notification`
+- [[codewiki-app]] — from `register_identity`
 
 ## Gotchas
 

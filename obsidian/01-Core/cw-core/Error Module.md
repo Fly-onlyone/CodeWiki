@@ -20,7 +20,7 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 
 ## Items
 
-- `pub type Result<T> = std::result::Result<T, Error>` — public type alias; used by `Embedder::embed`, `Embedder::embed_query`, `Embedder::probe`, `Facts::load` and 214 more.
+- `pub type Result<T> = std::result::Result<T, Error>` — public type alias; used by `Embedder::embed`, `Embedder::embed_query`, `Embedder::probe`, `Facts::load` and 216 more.
 - [[Error]] — enum
 
 ## Depends on
@@ -29,8 +29,8 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 
 ## Used by
 
-- [[Index]] — from `collect`, `crates`, `edges`, `edges_from`
 - [[Proposal Module]] — from `approve`, `check_id`, `close_retire`, `create`
+- [[Index]] — from `collect`, `crates`, `edges`, `edges_from`
 - [[Query Module]] — from `answer`, `check_vault_path`, `context`, `dependency_path`
 - [[cw-index]] — from `document_opening`, `documents`, `nearest`, `prune_vectors`
 - [[Explanations Module]] — from `approve`, `approve_keeping`, `brief`, `every`

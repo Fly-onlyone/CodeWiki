@@ -49,9 +49,9 @@ Members:
 - [[Query Module]] — from `find_entry`, `list_notes`, `notes_citing`, `read_note_as`
 - [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate_with`
 - [[Gone Module]] — from `after_removal`, `keep_all`, `retire`
+- [[Briefing Module]] — from `brief`, `stop`
 - [[Decisions Module]] — from `list`, `why`
 - [[Service Module]] — from `index_notes`, `is_stale`
-- [[codewiki]] — from `run`
 
 ## Gotchas
 

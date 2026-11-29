@@ -22,19 +22,23 @@ The app polls `GET /v1/status` every 5 seconds and treats an answer slower than 
 
 ## Items
 
-- `pub(crate) type Counts = BTreeMap<String, usize>` — pending proposals by repository id.
-- `pub(crate) type Found = Option<usize>` — what a count found for one repository: how many proposals wait there, or `None` when it is left out (its folder is gone, its vault cannot be read).
+- `pub(crate) type Counts<T = usize> = BTreeMap<String, T>` — what waits, by repository id.
+- `pub(crate) type Found<T = usize> = Option<T>` — what a count found for one repository: what waits there, or `None` when it is left out (its folder is gone, its vault cannot be read).
 - `pub(crate) const WAIT: Duration` — how long the status waits for a count.
-- `pub(crate) struct ProposalCounts` — the count that runs, if one does.
-- `struct Count` — A count under way.
+- [[ProposalCounts]] — the count that runs, if one does.
+- `struct Count<T>` — A count under way.
 - `fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T>` — private function, returns `MutexGuard<'_, T>`; called by `End::drop`, `ProposalCounts::get`, `ProposalCounts::start`.
-- `struct End` — ends a count when it is dropped, a panic included, and lets the next one run.
-- `fn fresh(found: &BTreeMap<String, (Found, Instant)>, asked: Instant) -> Counts` — what a count found at or after `asked`, less the repositories it left out.
+- `struct End<T>` — ends a count when it is dropped, a panic included, and lets the next one run.
+- `fn fresh<T: Clone>(found: &BTreeMap<String, (Found<T>, Instant)>, asked: Instant) -> Counts<T>` — what a count found at or after `asked`, less the repositories it left out.
+
+## Depends on
+
+- [[ProposalCounts]] — uses `ProposalCounts`
 
 ## Used by
 
+- [[ProposalCounts]] — from `ProposalCounts`, `get`, `start`
 - [[Api Module]] — from `backend_status`, `pending_proposals`
-- [[Inner]] — from `Inner`
 
 ## Gotchas
 

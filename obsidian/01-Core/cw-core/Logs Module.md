@@ -49,7 +49,7 @@ Every line is `timestamp level target: message`, with a UTC timestamp in millise
 - `pub fn init_console(default: LevelFilter)` — send `log` records at `default` and above (or at the level in `CODEWIKI_LOG`) to standard error only, for a command run in a terminal.
 - `pub fn timestamp(time: SystemTime) -> String` — `time` in UTC as `2026-11-13T20:03:13.123Z`, the form every log line starts with.
 
-And 8 more items.
+And 10 more items.
 
 ## Depends on
 
@@ -60,9 +60,9 @@ And 8 more items.
 ## Used by
 
 - [[codewiki-app]] — from `connect`, `main`, `open_logs`, `run_settings_action`
+- [[cw-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `spawn_backend`
 - [[cw-telemetry]] — from `flush`, `init`
 - [[codewiki]] — from `main`
-- [[cw-client]] — from `spawn_backend`
 - [[cw-embed]] — from `answer`
 - [[cw-server]] — from `stand_in`
 - [[Backend]] — from `start_in`

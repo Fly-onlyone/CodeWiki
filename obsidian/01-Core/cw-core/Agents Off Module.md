@@ -56,7 +56,7 @@ And 4 more private items with no comment.
 ## Used by
 
 - [[Guard Module]] — from `direct_path`, `hide_repos`, `repo_arg`, `session_folders`
-- [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `agents`, `session_start_hook`, `skills_stop_at_the_agents_refusal`
+- [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `agents`, `of`, `skills_stop_at_the_agents_refusal`
 - [[codewiki-app]] — from `keep_agents_out`, `let_agents_in`, `run_settings_action`
 - [[codewiki-mcp]] — from `call`, `listed_folders`, `screen`
 - [[Live Module]] — from `kept_by`

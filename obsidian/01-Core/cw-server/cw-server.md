@@ -56,10 +56,10 @@ Defined at the crate root:
 - [[cw-core]] — uses `CLIENT_HEADER`, `MCP_CLIENT`, `VERSION`
 - [[Jobs (cw-server)]] — uses `close`, `default`, `status`
 - [[Repos Module]] — uses `mark_worktrees`, `prune_worktrees`
+- [[Proposal Module]] — uses `create`, `get`
 - [[Service Module]] — uses `DOCUMENT_KINDS`, `open_existing_index_in`
 - [[Error]] — uses `external`, `invalid`
 - [[LocalEmbedder]] — uses `LocalEmbedder`, `default`
-- [[Error Module]] — uses `Result`
 
 ## Used by
 

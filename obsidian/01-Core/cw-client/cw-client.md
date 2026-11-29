@@ -52,23 +52,23 @@ Defined at the crate root:
 - `fn is_older(theirs: &str, ours: &str) -> bool` — whether a backend reporting `theirs` is older than this program. One that cannot be compared counts as not older, so it is kept.
 - `fn lock(starts: &Mutex<Starts>) -> MutexGuard<'_, Starts>` — private function, returns `MutexGuard<'_, Starts>`; called by `Backend::start_in`, `spawn_claimed`, `starts`.
 - `pub fn hold_starts(held: bool)` — keep this process from starting a backend, or let it again. The app holds starts while an update replaces the programs: a backend started then would run the program being replaced.
-- `spawn_claimed` — make the start that `Starts::claim` took on, and keep its child.
 - `fn spawn_backend(data_dir: &Path) -> Result<Child, String>` — start `codewiki serve` in the background.
+- `noted` — note a request in the log at Debug: its method, its route and how it ended. Never the query string, the token or a body. The HTTP client's own lines hold all three, and the logger keeps none of them (`cw_core::logs`).
 - `pub struct DecideResult` — what the backend did with one proposal of a batch.
 
-And 15 more items.
+And 17 more items.
 
 ## Depends on
 
 - [[Remote Module]] — uses `Remote`, `forget_in`, `normalized`, `save_in`
-- [[Logs Module]] — uses `LOG_DIR_ENV`, `dir`
+- [[Logs Module]] — uses `LOG_DIR_ENV`, `current_level`, `dir`, `init`
+- [[Backend]] — uses `connect`, `new`, `put`, `status`
 - [[Paths Module]] — uses `DATA_DIR_ENV`, `data_dir`
-- [[Backend]] — uses `new`, `status`
 
 ## Used by
 
-- [[codewiki-app]] — from `backend_to_stop`, `connect`, `connect_remote`, `install_update`
 - [[Backend]] — from `Backend`, `answers`, `connect`, `decide_proposals`
+- [[codewiki-app]] — from `backend_to_stop`, `connect`, `connect_remote`, `install_update`
 - [[codewiki-mcp]] — from `get_architecture`, `get_blast_radius`, `get_context`, `get_dependency_path`
 - [[Review Module]] — from `decided_notices`, `written`
 - [[Markdown Module]] — from `encode`

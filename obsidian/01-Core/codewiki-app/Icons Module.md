@@ -41,7 +41,7 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon. I
 
 ## Used by
 
-- [[codewiki-app]] — from `main`, `palette_view`, `recent_menu_view`, `settings_entry`
+- [[codewiki-app]] — from `main`, `palette_view`, `recent_menu_view`, `register_identity`
 - [[Doc View Module]] — from `choice_tint`, `draw`
 - [[Instance Module]] — from `listen`
 - [[Snackbar Module]] — from `snackbar`

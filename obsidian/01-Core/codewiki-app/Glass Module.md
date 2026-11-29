@@ -28,12 +28,12 @@ Once per frame, `Levels::for_window` reads the active theme and whether Windows 
 
 ## Items
 
+- `pub const BACKDROP_STRENGTH: f32` — how strongly a shape of the drifting backdrop colors it at its middle. The chrome's opacity is fitted to it, so it is kept here; `backdrop` reads it from here, and asks this module how strong its sky may be behind the chrome (`sky_behind_chrome`), so the two modules need each other in one direction only.
 - `pub(crate) const CHROME_MATCHED_FLOOR: f32` — chrome opacity when the backdrop is known to be on the theme's side: a dark theme on a dark system, or light on light.
-- `const CHROME_FLOOR: f32` — chrome opacity when it is not: a dark theme over a light backdrop needs far denser glass to keep muted text readable.
 - `pub(crate) const MARGIN_MATCHED: f32` — margin opacity when the backdrop is on the theme's side. A margin holds no text, so this is a matter of taste, not of contrast; chosen by eye on 2026-11-24. On the other side the margin takes the chrome's opacity: a dark page on clear light glass looks like a hole.
 - `pub(crate) const CHROME_TINT: f32` — share of the primary color mixed into every chrome surface.
 - `pub const PANE_TINT: f32` — share of the primary color mixed into the reading pane, as much as the chrome so that the page and its frame read as one surface.
-- `pub(crate) fn matched_backdrop(system_dark: bool) -> [Rgb; 2]` — what can be behind the chrome when the system is in the theme's mode: Mica, with the drifting backdrop over it. The drifting shapes are theme colors at `backdrop::STRENGTH`; taking them as pure white on a dark system and pure black on a light one bounds any color they can be.
+- `pub(crate) fn matched_backdrop(system_dark: bool) -> [Rgb; 2]` — what can be behind the chrome when the system is in the theme's mode: Mica, with the drifting backdrop over it. The drifting shapes are theme colors at `BACKDROP_STRENGTH`; taking them as pure white on a dark system and pure black on a light one bounds any color they can be.
 - `pub struct Levels` — opacity of the two kinds of surface, from 0 (clear) to 1 (solid).
 - `fn rgb(color: Hsla) -> Rgb` — private function, returns `Rgb`; called by `Levels::for_window`, `chrome_surface`, `sky_behind_chrome`, `texts`.
 - `fn system_dark(window: &Window) -> bool` — private function, returns `bool`; called by `Levels::compute`, `Levels::for_window`, `matched_backdrop`, `sky_behind_chrome`.
@@ -49,18 +49,18 @@ Once per frame, `Levels::for_window` reads the active theme and whether Windows 
 - `pub fn tinted_border(cx: &App) -> Hsla` — the theme's border, pulled toward its primary color.
 - `pub fn hairline(cx: &App) -> Div` — A one-pixel strip across the top of a surface that starts in the primary color and fades out to the right. One pixel of the screen at every zoom, as a border is.
 
-And 2 more items.
+And 10 more items.
 
 ## Depends on
 
 - [[Contrast Module]] — uses `BLACK`, `PANE_FLOOR`, `Rgb`, `WHITE`
-- [[Backdrop Module]] — uses `STRENGTH`
 - [[Zoom Module]] — uses `px`
 
 ## Used by
 
 - [[codewiki-app]] — from `AppView`, `body`, `details`, `new`
 - [[Surfaces Module]] — from `card`, `card_fill`, `card_piece`, `paper`
+- [[Backdrop Module]] — from `shapes`, `sky`
 - [[Reading Module]] — from `style`
 - [[Standard Module]] — from `nudge_texts`
 

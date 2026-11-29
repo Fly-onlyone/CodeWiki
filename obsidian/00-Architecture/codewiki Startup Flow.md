@@ -18,25 +18,25 @@ sequenceDiagram
     participant p0 as codewiki
     participant p1 as cw-telemetry
     participant p2 as Logs Module
-    participant p3 as Briefing Module
-    participant p4 as Paths Module
-    participant p5 as Agents Off Module
-    participant p6 as Auto Explain Module
-    participant p7 as Git Module
+    participant p3 as Auto Explain Module
+    participant p4 as Briefing Module
+    participant p5 as Hook Head Module
+    participant p6 as Paths Module
+    participant p7 as Agents Off Module
     p0->>p1: init()
     p0->>p2: init_console()
-    p0->>p3: vault_root()
-    p0->>p4: data_dir()
+    p0->>p3: load()
+    p0->>p3: load_count()
+    p0->>p4: explain_for()
+    p0->>p4: brief()
+    p0->>p5: save()
     p0->>p5: load()
-    p0->>p5: blocking()
-    p0->>p6: load()
-    p0->>p6: load_count()
-    p0->>p3: explain_for()
-    p0->>p7: is_linked_worktree()
-    p0->>p3: session_start()
+    p0->>p4: stop()
     p0->>p1: sending()
+    p0->>p6: data_dir()
     p0->>p1: send_test_report()
-    p0->>p5: unreadable()
+    p0->>p7: unreadable()
+    p0->>p7: file()
 ```
 
 `main` first parses the command line with clap. Then it picks one of four paths, in this order.
@@ -53,11 +53,11 @@ The diagram lists only calls that cross into another documented part. The long l
 - [[codewiki]]
 - [[cw-telemetry]]
 - [[Logs Module]]
+- [[Auto Explain Module]]
 - [[Briefing Module]]
+- [[Hook Head Module]]
 - [[Paths Module]]
 - [[Agents Off Module]]
-- [[Auto Explain Module]]
-- [[Git Module]]
 
 ## Gotchas
 

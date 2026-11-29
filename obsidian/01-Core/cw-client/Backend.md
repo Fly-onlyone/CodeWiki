@@ -69,7 +69,7 @@ And 6 more items.
 
 - [[codewiki-app]] — from `AppView`, `Reached`, `backend_to_stop`, `connect_remote`
 - [[codewiki-mcp]] — from `Bridge`, `call`, `connected`, `get_visible`
-- [[cw-client]] — from `check_remote_in`, `health_version`
+- [[cw-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `check_remote_in`, `health_version`, `noted`
 - [[Review View Module]] — from `decide`
 
 ## Gotchas

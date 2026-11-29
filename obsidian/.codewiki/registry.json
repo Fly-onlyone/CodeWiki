@@ -545,6 +545,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_core::hook_head",
+    "path": "01-Core/cw-core/Hook Head Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::icons",
     "path": "01-Core/codewiki-app/Icons Module.md",
     "kind": "concept"
@@ -805,6 +810,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::notifier",
+    "path": "01-Core/codewiki-app/Notifier Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_embed::OllamaEmbedder",
     "path": "01-Core/cw-embed/OllamaEmbedder.md",
     "kind": "concept"
@@ -897,6 +907,11 @@
   {
     "id": "mod:cw_vault::proposal",
     "path": "01-Core/cw-vault/Proposal Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_server::pending::ProposalCounts",
+    "path": "01-Core/cw-server/ProposalCounts.md",
     "kind": "concept"
   },
   {

@@ -12,14 +12,17 @@ use cw_vault::{NoteKind, Registry};
 
 use crate::analyze::DEPENDENCY_KINDS;
 use crate::doctext::{clean_inline, doc_body, ensure_period, first_sentence};
-use crate::explain;
 use crate::filemap;
 use crate::manifests;
-use crate::plan::{
-    Plan, Planned, Repo, Subject, ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS,
-    ZONE_PATTERNS,
-};
+use crate::plan::{Plan, Planned, Repo, Subject};
 use crate::units::{Unit, is_test_file};
+use crate::words::{count, join_and};
+use crate::zones::{
+    ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS,
+};
+
+// The walk-through of a note's calls, which only rendering uses.
+mod explain;
 
 const MAX_LISTED: usize = 8;
 const MAX_NAMES: usize = 4;
@@ -1062,7 +1065,7 @@ impl<'a> RenderCtx<'a> {
         // names one dependency in many manifests, mostly in the same words:
         // those share a line.
         let mut asking: Vec<(String, Vec<String>)> = Vec::new();
-        for d in manifests::declared(repo, krate) {
+        for d in manifests::declared(&repo.units, &repo.packages, krate) {
             let code =
                 |text: &str| (!text.is_empty() && !text.contains('`')).then(|| format!("`{text}`"));
             let mut asked: Vec<String> = Vec::new();
@@ -1924,24 +1927,6 @@ fn top_children<'a>(repo: &Repo<'a>, parent: &str, limit: usize) -> Vec<&'a Symb
     });
     items.truncate(limit);
     items
-}
-
-pub(crate) fn join_and(items: &[String]) -> String {
-    match items {
-        [] => String::new(),
-        [one] => one.clone(),
-        [a, b] => format!("{a} and {b}"),
-        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
-    }
-}
-
-/// `1 module`, `3 modules`.
-pub(crate) fn count(n: usize, noun: &str) -> String {
-    if n == 1 {
-        format!("1 {noun}")
-    } else {
-        format!("{n} {noun}s")
-    }
 }
 
 fn language_name(language: Language) -> &'static str {

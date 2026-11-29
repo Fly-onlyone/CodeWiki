@@ -288,10 +288,9 @@ pub fn read_note_as(root: &Path, path_or_name: &str, view: View) -> Result<NoteC
             left_out,
         });
     }
-    let pictures =
-        std::fs::read_to_string(vault.join(crate::generate::illustration_path(&entry.path)))
-            .map(|file| cw_illustrate::parse_pictures(&file))
-            .unwrap_or_default();
+    let pictures = std::fs::read_to_string(vault.join(cw_illustrate::file_for(&entry.path)))
+        .map(|file| cw_illustrate::parse_pictures(&file))
+        .unwrap_or_default();
     Ok(NoteContent {
         info: info(entry, &vault),
         text,

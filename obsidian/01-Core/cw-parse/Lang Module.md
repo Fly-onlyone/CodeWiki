@@ -18,14 +18,14 @@ This module holds what all the language extractors share: [[Python Module]], [[T
 
 The helpers are small. `named` and `field_all` list tree-sitter children. `dotted` and `split_qualified` cut names into segments. `collapse` squeezes a declaration into one line, drops a trailing `{`, `:`, `;` or `=`, and cuts it to 300 characters. `block_doc` reads a doc comment that starts with `/**`. `dedent` strips shared indent. `marker_name` reads a decorator name after `@`.
 
-Path rules: `python_module` starts the name at the outermost folder that has an `__init__.py`. `ts_module` is the path without the extension. `java_default_package` and `csharp_default_namespace` use the directory. `resolve_ts_import` follows a relative TypeScript import by trying the path, then each extension, then an `index` file.
+Path rules: `python_module` hands over to [[PythonRoots]]. `ts_module` is the path without the extension, each segment made a valid identifier by `sanitize`. `java_default_package` and `csharp_default_namespace` use the directory, also through `sanitize`. `sanitize` itself lives in [[Ident Module]]; this module only imports it. `resolve_ts_import` follows a relative TypeScript import by trying the path, then each extension, then an `index` file.
 
 `link_imports` runs once after all files are parsed. It builds the set of repository modules per language, then rewrites each file's imports:
 
 - Python: repository modules first, then modules next to the script, then the standard library list (dropped), else an external package.
 - Java and Kotlin: one shared package set. `java`, `javax`, `jdk`, `sun` (and `kotlin` for Kotlin) are dropped; the rest is external.
 - C#: `global using` lines are spread over every namespace. Platform namespaces (`System`, a few `Microsoft.*`) are dropped. Other outside namespaces are matched to a NuGet id from project files (`nuget_ids`), else named by their root.
-- Go: an import is a whole package. It is a repository package, dropped as standard library or generated code, or an outside module found from `go.mod` requires or a guess from the host (`GoBuild`).
+- Go: an import is a whole package. It is a repository package (its segments pass through `sanitize`), dropped as standard library or generated code, or an outside module found from `go.mod` requires or a guess from the host (`GoBuild`).
 
 An external import keeps one segment naming the package, and what it takes goes in the `external` field.
 
@@ -38,7 +38,6 @@ An external import keeps one segment naming the package, and what it takes goes 
 - `pub(crate) fn collapse(raw: &str) -> String` — declaration text with whitespace collapsed and the body opener removed.
 - `pub(crate) fn dedent(text: &str) -> String` — remove the indentation shared by the lines after the first.
 - `pub(crate) fn block_doc(comment: &str) -> Option<String>` — text of a `/** ... */` comment with the markers and leading stars removed. Returns `None` for any other comment.
-- `pub(crate) fn sanitize(segment: &str) -> String` — make a path component usable as a name segment.
 - `pub(crate) fn starts_uppercase(name: &str) -> bool` — internal function, returns `bool`; called by `Extractor::call_by_name`, `Extractor::invocation`, `Extractor::member_call`, `Extractor::walk`.
 - `pub(crate) fn is_generic_param(name: &str) -> bool` — single uppercase letters are almost always generic parameters.
 - `pub(crate) fn marker_name(text: &str) -> String` — name of a decorator or annotation: the text after `@` up to its arguments.
@@ -50,13 +49,15 @@ An external import keeps one segment naming the package, and what it takes goes 
 - `pub(crate) fn java_default_package(path: &str) -> String` — module used for a Java file with no `package` declaration: its directory.
 - `pub(crate) fn csharp_default_namespace(path: &str) -> String` — module used for a C# file with no `namespace` declaration (the global namespace): its directory.
 - `pub(crate) fn nuget_ids(xml: &str) -> Vec<String>` — the NuGet package ids a project or props file names, in a `PackageReference` or a `PackageVersion`.
+- `pub(crate) struct GoBuild` — what the repository's Go build files say, which turns an import path into a package of the repository or a module outside it.
 - `pub(crate) fn link_imports(parsed: &mut [(String, ParsedFile)], nuget: &[String], go: &GoBuild)` — decide, for every Python, Java, Kotlin, C# and Go import, whether it names repository code, an outside package, or the language's own library. Imports of the last kind are dropped. Also records which Python package holds which module.
 
-And 17 more items.
+And 16 more items.
 
 ## Depends on
 
 - [[Language]] — uses `Language`, `from_path`
+- [[Ident Module]] — uses `sanitize`
 - [[Jsbuild Module]] — uses `resolve_source`
 - [[Rust Module]] — uses `ModDecl`
 - [[GoModules]] — uses `GoModules`

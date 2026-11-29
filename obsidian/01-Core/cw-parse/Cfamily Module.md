@@ -61,7 +61,7 @@ And 7 more items.
 - [[Cdeps Module]] — uses `parse_conan_lock`, `parse_conanfile_py`, `parse_conanfile_txt`, `parse_vcpkg`
 - [[SymbolKind]] — uses `SymbolKind`, `is_type`
 - [[CPlan]] — uses `CPlan`, `find`
-- [[Lang Module]] — uses `sanitize`
+- [[Ident Module]] — uses `sanitize`
 - [[Symbol]] — uses `Symbol`
 - [[Cmake]] — uses `Cmake`
 - [[ParsedFile]] — uses `ParsedFile`
@@ -81,6 +81,7 @@ And 7 more items.
 - Matching a header to a source in different folders works only when each is the only one of its name. Two such pairs stay separate and get `_2` style suffixes.
 - Include reach is limited to three hops, so a deep include chain can leave a definition unmerged.
 - Conditions of `#if` are never evaluated, in this module or in the walker.
+- `module_name` makes each folder or file name safe with `sanitize`, which now lives in the [[Ident Module]], shared by every parser. A change there changes the module names of all languages, not only C.
 
 ## See also
 

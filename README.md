@@ -366,7 +366,7 @@ Each released version is also pushed as `ghcr.io/fly-onlyone/codewiki:<version>`
 
 ### GitHub Action
 
-To run CodeWiki in another repository's CI, use the action in this repository. It installs a released CodeWiki on the runner, runs `codewiki check`, and can hold the committed wiki to the code.
+To run CodeWiki in another repository's CI, use the action in this repository, listed on GitHub Marketplace as [CodeWiki Check](https://github.com/marketplace/actions/codewiki-check). It installs a released CodeWiki on the runner, runs `codewiki check`, and can hold the committed wiki to the code.
 
 ```yaml
 jobs:

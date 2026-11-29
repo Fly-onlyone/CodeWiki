@@ -94,7 +94,7 @@ The top layer holds the programs. [[codewiki]] is the command line and the backe
 
 The middle layer holds the engine. [[cw-server]] is the HTTP API of the backend and pulls together the wiki, vault, index, embedding, illustration and telemetry crates. [[cw-wiki]] is the generation pipeline. It uses [[cw-parse]] to read source, [[cw-index]] to keep the SQLite index, [[cw-vault]] for the note files, [[cw-graph]] for graphs, [[cw-embed]] for semantic search and [[cw-illustrate]] for note pictures.
 
-The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and errors. Twelve crates use it. [[cw-mermaid]], [[cw-update]] and [[openui-lang]] have no workspace dependencies.
+The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and errors. Twelve crates use it. [[cw-mermaid]], [[cw-update]] and [[openui-lang]] have no workspace dependencies. [[cw-mermaid]] only wraps the outside crate merman (version 0.11), with default features off and only the SVG, PNG, flowchart, sequence and state parts on.
 
 The app and the MCP bridge do not link the engine. Both reach the backend through [[cw-client]], which finds it, starts it if needed and makes the HTTP calls. So the app and the agents see the same backend. [[cw-telemetry]] is used by the programs and the server for opt-in error reports. The app also uses [[cw-update]] for self-update, [[cw-mermaid]] for diagrams and [[openui-lang]] for model-written UI, which [[cw-illustrate]] uses as well.
 
@@ -126,6 +126,7 @@ In the manifests, some dependencies carry a version (now 0.7.0) next to their pa
 - [[cw-core]] is the base of most crates. A change to it rebuilds nearly the whole workspace.
 - [[openui-lang]] has no dependencies on purpose, and [[cw-illustrate]] builds on it. Do not add a UI dependency to it.
 - A dependency with both a path and a version must keep the version equal to the crate's own version (0.7.0 now). Raise the version in the workspace and in every such entry together, or a publish build fails to resolve.
+- [[cw-mermaid]] turns merman's default features off on purpose: they pull in the EPL-2.0 ELK layout. Since merman 0.10 a PNG render needs the `system-fonts` feature, or every raster render fails.
 
 ## See also
 

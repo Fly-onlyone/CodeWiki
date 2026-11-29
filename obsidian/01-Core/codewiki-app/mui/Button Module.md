@@ -53,11 +53,11 @@ And 3 more private items with no comment.
 - [[Base Module]] — uses `Ink`, `OnClick`, `focus_ring`, `new`
 - [[Interaction Module]] — uses `current`, `lift`, `pressed`
 - [[Tokens Module]] — uses `easing`, `spec`, `states`
-- [[Motion Module (mui)]] — uses `SNAPPY`, `scaled`
 - [[Feedback Module]] — uses `tooltip`
+- [[Motion Module (mui)]] — uses `SNAPPY`
+- [[Motion Scale Module]] — uses `scaled`
 - [[Curve Module]] — uses `EASE_IN_OUT`
 - [[Duration Module]] — uses `SHORTEST`
-- [[Zoom Module]] — uses `px`
 
 ## Used by
 

@@ -16,23 +16,23 @@ Notes about outside packages need facts: the version asked for, the version lock
 
 ## How it works
 
-`Packages::read` reads the root `Cargo.toml` and `Cargo.lock`. The lock gives exact versions by crate name, and the published name (for example `tree-sitter` for `tree_sitter`).
+`Packages::read` takes a reader function for repository files. It reads the root `Cargo.toml` and `Cargo.lock` through it. The lock gives exact versions by crate name, and the published name (for example `tree-sitter` for `tree_sitter`).
 
-`declared` answers what each build file asks of a package, one entry per file. The reader depends on the unit's language:
+`declared` takes the repository's `Units`, the `Packages` and a package name. It does not need a `Repo`. It answers what each build file asks of the package, one entry per file. The reader depends on the unit's language:
 
 - Rust: `cargo` reads the dependency spec: requirement, features, and whether default features are off. A `workspace = true` spec is resolved through the root manifest. `Packages::locked` picks the locked version that the requirement accepts, by Cargo's default rule in `accepts`; if that cannot be told and the lock has only one version, that one is used.
 - C#: `nuget` reads project files, central versions and the lock file. Go: `go` reads `go.mod` and `go.sum`. C and C++: `cfamily` reads CMake, vcpkg and Conan files.
 - JavaScript: the requirement comes from `package.json`, the locked version from the unit's lock file via `js_locked`.
 - Java, Kotlin and Python: `other` matches Maven groups, Gradle strings and version catalogs, and Python specifiers.
 
-`describe` adds a one-line description for each package. It asks a `PackageInfo` (see [[Machine]]) with the published name and the locked version. If that finds nothing, it takes the text saved by an earlier run in `packages.json`. It rewrites the file only when the result differs. An empty result deletes the file.
+`describe` takes the units, the `Packages`, the imports found in the code (`ExternalUse`), the vault folder, the package names and a `PackageInfo`. The import tells it the language of each package. It asks the `PackageInfo` (see [[Machine]]) with the published name, the locked version and the folders of the JavaScript units. If that finds nothing, it takes the text saved by an earlier run in `packages.json`. It rewrites the file only when the result differs. An empty result deletes the file.
 
 ## Items
 
 - `const SAVED: &str` — file under the vault's manifest folder that keeps the descriptions.
 - `pub struct Declared` — what one build file asks of a package.
 - `pub struct Packages` — what the repository's own files say about outside packages, beyond each unit's build file, and what is known of each package.
-- `pub fn declared(repo: &Repo, package: &str) -> Vec<Declared>` — what each build file that names `package` asks of it, one entry for each file. `package` is the name integrations go by: a crate as used in paths, an npm package, the first segment of a Python import, the first two of a Java one.
+- `pub fn declared(units: &Units, locked: &Packages, package: &str) -> Vec<Declared>` — what each build file that names `package` asks of it, one entry for each file. `package` is the name integrations go by: a crate as used in paths, an npm package, the first segment of a Python import, the first two of a Java one. `units` are the repository's, `locked` what its lock files say.
 - `fn cargo(unit: &Unit, package: &str, packages: &Packages) -> Option<Declared>` — private function, returns `Option<Declared>`; called by `declared`.
 - `fn other(unit: &Unit, package: &str) -> Vec<Declared>` — private function, returns `Vec<Declared>`; called by `declared`.
 - `js_locked` — the version a JavaScript lock file pins for `package`, which the `package.json` `manifest` asks for as `requirement`; empty when the unit has no lock file the reader knows.
@@ -48,7 +48,7 @@ Notes about outside packages need facts: the version asked for, the version lock
 - [[Machine]] — reads the files a build on this machine left behind: the sources cargo unpacked into its registry cache, and `node_modules`.
 - `fn saved_path(vault: &Path) -> PathBuf` — private function, returns `PathBuf`; called by `describe`, `load`.
 - `fn load(vault: &Path) -> BTreeMap<String, String>` — private function, returns `BTreeMap<String, String>`; called by `describe`.
-- `describe` — say what each of `packages` is and keep the answers in the vault at `vault`. What `info` finds on this machine wins; what it does not find is taken from the file an earlier run wrote. The file then holds exactly the packages named here that have a description, and is written only when that differs from what it held.
+- `describe` — say what each of `packages` is and keep the answers in the vault at `vault`. What `info` finds on this machine wins; what it does not find is taken from the file an earlier run wrote. The file then holds exactly the packages named here that have a description, and is written only when that differs from what it held. `units`, `locked` and `uses` are the repository's units, what its lock files say and what it imports.
 
 And 14 more items.
 

@@ -29,17 +29,16 @@ Decides which wiki notes a repository gets. The vault is a set of curated concep
 7. Patterns: traits with 2 or more implementors, at most 10.
 8. A build note, notes for source no parser maps, one `_index` map per folder, then the home note.
 
-`pinned` holds the notes an agent explained. Every limit goes through `cut`, which keeps pinned notes past the limit, so an explanation is lost only when its subject is gone.
+Note folders come from the `ZONE_*` constants of [[Zones Module]]. Titles use `title_case` from [[Words Module]].
+
+`pinned` holds the notes an agent explained. Every limit goes through `cut` (also in [[Zones Module]]), which keeps pinned notes past the limit.
 
 `startup_messages` walks calls breadth-first from an entry point, to depth 4. It keeps only calls that cross from one note's owner to another, and stops at 14 messages. A flow with fewer than 2 messages is dropped.
 
 ## Items
 
-- `pub const ZONE_ARCHITECTURE: &str` — public constant; used by `RenderCtx::render_home`, `RenderCtx::summary`, `plan`.
-- `pub const ZONE_CORE: &str` — public constant; used by `RenderCtx::render_home`, `RenderCtx::summary`, `build`, `module_dir` and 1 more.
-- `pub const ZONE_INTEGRATIONS: &str` — public constant; used by `RenderCtx::render_home`, `RenderCtx::summary`, `plan`.
-- `pub const ZONE_PATTERNS: &str` — public constant; used by `RenderCtx::render_home`, `RenderCtx::summary`, `plan`.
-- `pub const ZONE_OPERATIONS: &str` — public constant; used by `RenderCtx::render_home`, `RenderCtx::summary`, `plan`.
+- `const MAX_FLOWS_PER_UNIT: usize` — startup flows drawn for one unit with several entry points.
+- `const MIN_MODULE_ITEMS: usize` — outside Rust every file is a module, so only those that hold this many items, or this many symbols counting nested ones, get a note.
 - `pub struct FlowMessage` — one step of a startup flow: `from` note calls into `to` note.
 - `pub enum Subject` — public enum; used by `Planned`.
 - `pub struct Planned` — public struct; used by `Doc::new`, `Plan`, `RenderCtx::render`, `RenderCtx::render_crate` and 14 more.
@@ -47,33 +46,30 @@ Decides which wiki notes a repository gets. The vault is a set of curated concep
 - [[Repo]] — lookup tables over the scanned facts.
 - `fn is_dotnet_build_file(path: &str) -> bool` — A file that builds or configures a .NET solution: the solution itself, the files every project below a folder takes, the SDK pin.
 - `fn module_title(module: &Symbol) -> String` — title of the note about `module`. A TypeScript `index` file is named after its folder.
-- `pub fn title_case(snake: &str) -> String` — `hash` -> `Hash`, `note_lifecycle` -> `Note Lifecycle`.
 - `fn is_test_path(qualified: &str) -> bool` — private function, returns `bool`; called by `Repo::is_test`.
 - `fn module_dir(unit: &Unit, module: &str) -> String` — vault folder for notes about `module` and the types it defines.
 - `fn files_of(symbol: &Symbol) -> Vec<String>` — the file a symbol stands in and, for C and C++ code, the files that define what a header declares: a change in either changes the note.
 - `fn enclosing_module<'a>(repo: &Repo<'a>, symbol: &'a Symbol) -> &'a str` — nearest enclosing module of a symbol (itself when it is a module).
-- `pub(crate) fn cut<T>(ranked: &mut Vec<T>, limit: usize, pinned: impl Fn(&T) -> bool)` — keep the first `limit` of `ranked`, and behind them every one that is pinned: a limit drops the least important notes, never an explained one.
 - `pub fn plan(repo: &Repo, covered: &HashMap<String, String>, pinned: &HashSet<String>) -> Plan` — select notes. `covered` maps source files already documented by adopted notes to the id of the adopted note; those files get no new module or type notes. `pinned` holds the ids of the notes a coding agent explained. Which modules, types, integrations and patterns get a note is a ranking with limits, and a ranking moves when other code changes. A pinned note keeps its place for as long as what it describes exists, so that an explanation is lost only with its subject.
 - `fn startup_messages(repo: &Repo, owner: &HashMap<String, String>, entry: &str) -> Vec<FlowMessage>` — follow calls outward from an entry point and keep those that cross from one note into another.
 
-And 9 more items.
+And 7 more private items with no comment.
 
 ## Depends on
 
 - [[Repo]] — uses `Repo`, `calls_from`, `children_of`, `descendants`
+- [[Zones Module]] — uses `ZONE_ARCHITECTURE`, `ZONE_CORE`, `ZONE_INTEGRATIONS`, `ZONE_OPERATIONS`
 - [[Language]] — uses `from_path`, `has_symbol_support`, `is_c_family`
 - [[Filemap Module]] — uses `FileMap`, `build`
 - [[Unit]] — uses `Unit`, `is_rust`
 - [[Units]] — uses `all_rust`, `index_of`
 - [[C Module]] — uses `IMPL_ATTR`
-- [[Symbol]] — uses `Symbol`
-- [[SymbolKind]] — uses `is_type`
+- [[Words Module]] — uses `title_case`
 
 ## Used by
 
 - [[RenderCtx]] — from `RenderCtx`, `new`, `render`, `render_crate`
 - [[Generate Module]] — from `carry_moves`, `follow_units`, `generate_with`, `planned_path`
-- [[Filemap Module]] — from `build`
 - [[Render Module]] — from `new`
 - [[Repo]] — from `is_test`
 

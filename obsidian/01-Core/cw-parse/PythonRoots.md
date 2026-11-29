@@ -35,7 +35,7 @@ Members:
 
 - [[Pyroots Module]] — uses `BUILD_FILES`, `SourceRoot`, `pyproject_roots`, `root`
 - [[Jsbuild Module]] — uses `ancestors`, `join`, `parent_dir`
-- [[Lang Module]] — uses `sanitize`
+- [[Ident Module]] — uses `sanitize`
 
 ## Used by
 
@@ -48,7 +48,7 @@ Members:
 ## Gotchas
 
 - `module` never returns an empty name. A file with no segments is named `__init__`.
-- Segments go through `sanitize`, so odd characters in folder names become safe ones.
+- Segments go through `sanitize` from [[Ident Module]], so odd characters in folder names become safe ones.
 - A repository with no build file still works, through the fallback rule.
 
 ## See also

@@ -4,7 +4,7 @@ tags: [moc, core, mui]
 
 # Core / codewiki-app / mui — Map of Content
 
-> Notes for `mui`: 19 concepts.
+> Notes for `mui`: 20 concepts.
 
 ## Notes
 
@@ -17,6 +17,7 @@ tags: [moc, core, mui]
 - [[List Module]] — `List`: rows that can be pressed, a heading over a group of them, and a folder that opens and closes.
 - [[Menu Module]] — `Menu`: a short list of choices that opens beside the control that asked for it.
 - [[Motion Module (mui)]] — how things move: springs, entrances and stagger.
+- [[Motion Scale Module]] — the factor every motion is stretched by.
 - [[Ripple Module]] — the ripple a control answers a press with.
 - [[Select Module]] — `Select`, in MUI's outlined variant and small size.
 - [[Snackbar Module]] — `Snackbar`: a short message in the window's corner.

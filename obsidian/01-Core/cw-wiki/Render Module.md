@@ -18,10 +18,15 @@ Turns each planned note into Markdown, with no model involved. Every sentence co
 
 `RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, or the file-level notes for source no parser maps (a unit or a folder). Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout, so agent-written sections and rule-written ones share one format. Map notes (`_index`) and the home note are built by hand and skip `Doc`. The home note also links the top folders of notes their owner wrote, so none is cut off from the map.
 
-The helpers are small. `join_and` writes lists with an Oxford comma. `count` pluralises. `zone_label` turns `01-Core` into `Core`. `language_name`, `unit_noun` and `external_noun` choose words such as crate or package. `build_role` names a build file. `lower_first` lowercases the first letter of a summary so it fits after a dash in a bullet. `cpp_override`, `csharp_override` and `kotlin_override` write the stub a type needs to take on a member of an interface, for pattern notes.
+The walk-through of calls and the item lists come from the child module `explain`, which now lives in its own file under the `render` folder (see [[Explain Module]]).
+
+The folder names come from the `ZONE_*` constants of [[Zones Module]]. `join_and` (lists with an Oxford comma) and `count` (pluralising) come from [[Words Module]]. They are imported, not defined here.
+
+The helpers that stay here are small. `zone_label` turns `01-Core` into `Core`. `language_name`, `unit_noun` and `external_noun` choose words such as crate or package. `build_role` names a build file. `lower_first` lowercases the first letter of a summary so it fits after a dash in a bullet. `cpp_override`, `csharp_override` and `kotlin_override` write the stub a type needs to take on a member of an interface, for pattern notes.
 
 ## Items
 
+- `const MAX_MANIFESTS: usize` — build files named on one line of an integration note.
 - `type NoteDeps = HashMap<String, BTreeMap<String, BTreeSet<String>>>` — Note-level dependency edges: note id -> other note id -> symbol names.
 - `pub struct HandZone` — A top folder of the vault that holds notes their owner wrote by hand.
 - [[RenderCtx]] — struct
@@ -29,8 +34,6 @@ The helpers are small. `join_and` writes lists with an Oxford comma. `count` plu
 - `fn front(tags: &[String]) -> String` — private function, returns `String`; called by `Doc::new`, `RenderCtx::render_home`, `RenderCtx::render_index`.
 - `fn zone_label(segment: &str) -> &str` — `01-Core` -> `Core`; other folder names are kept.
 - `fn top_children<'a>(repo: &Repo<'a>, parent: &str, limit: usize) -> Vec<&'a Symbol>` — private function, returns `Vec<&'a Symbol>`; called by `RenderCtx::summary`.
-- `pub(crate) fn join_and(items: &[String]) -> String` — internal function, returns `String`; called by `FileMap::home_summary`, `RenderCtx::render_crate`, `RenderCtx::render_crate_flow`, `RenderCtx::render_operations` and 5 more.
-- `pub(crate) fn count(n: usize, noun: &str) -> String` — `1 module`, `3 modules`.
 - `fn language_name(language: Language) -> &'static str` — private function, returns `&'static str`; called by `RenderCtx::composition`, `RenderCtx::unit_language`.
 - `fn unit_noun(language: Language) -> &'static str` — what one unit of a language is called.
 - `fn external_noun(files: &BTreeSet<&str>) -> &'static str` — `crate` when only Rust files import the dependency, else `package`.
@@ -42,8 +45,11 @@ The helpers are small. `join_and` writes lists with an Oxford comma. `count` plu
 - `fn build_role(path: &str) -> &'static str` — what a build file outside Cargo is for.
 - `pub(crate) fn lower_first(text: &str) -> String` — lowercase the first letter unless the text starts with code or an acronym.
 - `fn starts_with_language_unit(text: &str) -> bool` — true for the sentence of a unit that starts with the name of its language and that name is an ordinary word: `Go module `app` with 3 packages.` keeps its capital, a sentence that starts with "Go to" does not. (`C`, `C++` and `C#` are never lowered, whatever follows.).
+- `const PROPER_NOUNS: [&str; 18]` — product and technology names that keep their capital at the start of a list item.
 
-And 6 more items.
+And 4 more items.
+
+Submodules: [[Explain Module]].
 
 ## Depends on
 
@@ -58,10 +64,8 @@ And 6 more items.
 ## Used by
 
 - [[RenderCtx]] — from `RenderCtx`, `composition`, `dep_bullets`, `link`
-- [[Filemap Module]] — from `file_lines`, `folder_bullet`, `folder_summary`, `holds`
-- [[Explain Module]] — from `items`
 - [[Generate Module]] — from `generate_with`
-- [[Tally]] — from `names_up_to`
+- [[Explain Module]] — from `items`
 
 ## Gotchas
 

@@ -8,14 +8,16 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-Ctrl+wheel, Ctrl+= and Ctrl+- step through `LEVELS`; Ctrl+0 goes back to 100%. The level is remembered between runs.
+Zoom makes the whole app larger or smaller, as a browser zooms a page. Ctrl+wheel, Ctrl+= and Ctrl+- step through `LEVELS`; Ctrl+0 goes back to 100%. The level is remembered between runs.
 
 GPUI cannot change a window's scale: the display decides it. What GPUI offers is the rem, the size its `text_sm`, `p_2` and the like are measured in, which gpui-kit's root sets from the theme's font size on every frame. Most of the app is measured in pixels, though. So zoom works in two places:
 
-- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number (`width / px(1.)`) is then in design units too, so measuring and drawing agree at every level.
+- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number is then in design units too, so measuring and drawing agree at every level.
 - The theme. `sync_theme` scales its font sizes and radii, which moves the rem and with it every gpui-kit control.
 
 The title bar stays as it is, as a browser's does: it is built at 100% (`unscaled`) and laid out in the unzoomed rem (`FixedRem`).
+
+The level chip in the title bar stays visible for a hold time that is stretched by the motion scale from [[Motion Scale Module]], so a capture run with `CODEWIKI_MOTION_SCALE` can catch it.
 
 ## Source
 
@@ -31,7 +33,7 @@ Wheel input: `notches` converts a scroll delta into notches, using the Windows l
 
 Theme: `Sizes` holds the font, mono font and two radii. `rebased` keeps a base at 100%. If the theme still holds what zoom last wrote, the base stays. If something else changed the theme, its sizes become the new base. `sync_theme` runs every frame and writes only when needed.
 
-`show_indicator` sets a sequence number, and a timer hides the chip only if no later change came.
+`show_indicator` sets a sequence number, and a timer of `LEVEL_HOLD` (1.5 s, times the motion scale) hides the chip only if no later change came.
 
 ## Items
 
@@ -56,12 +58,12 @@ Theme: `Sizes` holds the font, mono font and two radii. `rebased` keeps a base a
 - `pub fn base_rem(cx: &App) -> Pixels` — the rem at 100%: the theme's font size before zoom.
 - `pub struct FixedRem` — lays out and draws `child` with the rem at `rem`, whatever the window's is. GPUI resolves rems while it lays out and draws, not when an element is built, so a size in rems follows the rem in effect at that time.
 
-And 12 more items.
+And 13 more items.
 
 ## Depends on
 
-- [[Motion Module (mui)]] — uses `LEVEL_HOLD`, `scaled`
 - [[Prefs Module]] — uses `read`, `write`
+- [[Motion Scale Module]] — uses `scaled`
 
 ## Used by
 

@@ -42,6 +42,7 @@ Members:
 
 - [[RenderCtx]] — from `entry_label`, `render_crate`, `render_crate_flow`, `render_home`
 - [[Repo]] — from `Repo`, `build`, `top_modules`, `unit_index`
+- [[Manifests Module]] — from `declared`, `describe`
 - [[Plan Module]] — from `plan`
 - [[Units Module]] — from `discover`
 

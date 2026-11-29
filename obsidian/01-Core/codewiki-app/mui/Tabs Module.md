@@ -48,12 +48,12 @@ And 3 more private items with no comment.
 
 - [[Base Module]] — uses `Ink`, `OnClick`, `OnSecondary`, `focus_ring`
 - [[Interaction Module]] — uses `current`, `pressed`
-- [[Motion Module (mui)]] — uses `SNAPPY`, `scaled`
+- [[Motion Module (mui)]] — uses `SNAPPY`
+- [[Motion Scale Module]] — uses `scaled`
 - [[Tokens Module]] — uses `easing`
 - [[Curve Module]] — uses `EASE_IN_OUT`
 - [[Duration Module]] — uses `SHORTEST`
 - [[Zoom Module]] — uses `px`
-- [[Spring]] — uses `policy`
 
 ## Used by
 

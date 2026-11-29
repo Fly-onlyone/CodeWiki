@@ -6,6 +6,28 @@
 use cw_core::{Error, Result, Symbol, SymbolKind, Visibility};
 use tree_sitter::{Node, Parser};
 
+/// Attribute recorded, beside `cfg`, on an item compiled only for tests
+/// (`#[cfg(test)]`, `#[cfg(all(test, windows))]`). The parser skips the
+/// bodies of `mod tests`, so such an item's uses there are never seen.
+pub const CFG_TEST_ATTR: &str = "cfg(test)";
+
+/// Is the inside of an attribute (`cfg(all(test, windows))`) a `cfg` that
+/// names the word `test` and no `not(`? The same rule as the test scan's
+/// in `cw-wiki` (`rustscan::classify`).
+fn is_cfg_test(inner: &str) -> bool {
+    let compact: String = inner.chars().filter(|c| !c.is_whitespace()).collect();
+    let Some(args) = compact.strip_prefix("cfg(") else {
+        return false;
+    };
+    let ident = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    !args.contains("not(")
+        && args.match_indices("test").any(|(at, _)| {
+            let before = at.checked_sub(1).map(|i| args.as_bytes()[i]);
+            let after = args.as_bytes().get(at + 4).copied();
+            !before.is_some_and(ident) && !after.is_some_and(ident)
+        })
+}
+
 /// One name brought into scope by a `use` declaration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UseImport {
@@ -235,6 +257,9 @@ impl<'a> Extractor<'a> {
                         .chars()
                         .take_while(|c| c.is_alphanumeric() || matches!(c, '_' | ':'))
                         .collect();
+                    if is_cfg_test(inner) {
+                        names.push(CFG_TEST_ATTR.to_string());
+                    }
                     if !name.is_empty() {
                         names.push(name);
                     }
@@ -908,6 +933,17 @@ fn free(w: &Widget) -> usize { LIMIT }
             sym(&p, "demo::free").signature,
             "fn free(w: &Widget) -> usize"
         );
+    }
+
+    #[test]
+    fn marks_items_compiled_only_for_tests() {
+        let src = "#[cfg(test)]\nconst X: u8 = 1;\n#[cfg(not(test))]\nconst Y: u8 = 1;\n#[cfg(windows)]\nconst Z: u8 = 1;\n#[cfg(all(test, windows))]\nfn both() {}\n#[cfg(feature = \"testing\")]\nfn feature() {}\n";
+        let p = parse_rust("src/lib.rs", "demo", src).unwrap();
+        assert_eq!(sym(&p, "demo::X").attrs, ["cfg", CFG_TEST_ATTR]);
+        assert_eq!(sym(&p, "demo::both").attrs, ["cfg", CFG_TEST_ATTR]);
+        for other in ["demo::Y", "demo::Z", "demo::feature"] {
+            assert_eq!(sym(&p, other).attrs, ["cfg"], "{other}");
+        }
     }
 
     #[test]

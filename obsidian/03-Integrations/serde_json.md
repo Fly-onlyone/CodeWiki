@@ -32,9 +32,11 @@ Imported by 31 source files. Main users:
 
 The app asks the backend over HTTP and gets a `Value`. A page function then reads fields by name, for example `value["nodes"].as_array()`. The functions in `live.rs`, `pages.rs`, `review.rs` and `settings_pages.rs` all take a `&Value` and return a page or a list of rows. The graph module builds `GraphData` this way in `from_json`. The settings pages read the settings answer by path and show a key's state (saved, unreadable) from it.
 
-The crate root keeps several answers as loose `Value`s. `parse_repos` splits the repository list into present and missing folders. The Open recent menu and Home's search list then pick from that list by path (`recent_menu_entries`). `take_status` parses the status poll with `status::parse`. The queue of waiting notes is stored as a `Value` in `AppView::waiting`; `None` means it has not been read yet. Search hits reach `hit_groups` the same way.
+The crate root keeps several answers as loose `Value`s. `parse_repos` splits the repository list into present and missing folders. The Open recent menu and Home's search list then pick from that list by path (`recent_menu_entries`). `take_status` parses the status poll with `status::parse`. The queue of waiting notes is stored as a `Value` in `AppView::waiting`; `None` means it has not been read yet.
 
-Writing goes the other way with `json!`. The review view sends `{"keep": ...}` when a proposal is approved and an empty object otherwise. The settings view sends a change as `{section: {field: value}}`, where the value is `{"set": ...}` or `{"remove": true}`; its test and cancel buttons post an empty object.
+Writing goes the other way with `json!`. The review view sends `{"keep": ...}` when a proposal is approved and an empty object otherwise. The settings view sends a change as `{section: {field: value}}`, where the value is `{"set": ...}` or `{"remove": true}`.
+
+The contrast standard in `standard.rs` parses the four reference theme files (the text held by `REFERENCE` in the `bundled_themes` module) into a `Value` in `Reference::from_json`. It reads the `themes` array of each file and averages the colors of each mode. It also reads and writes a user theme's colors through `Map<String, Value>`.
 
 The [[Instance Module]] uses `json!` to write one line of JSON per launch request. `encode` adds a protocol number, a token, the repo, the view and a tray flag. `decode` parses a line and accepts it only when the number matches and the token matches.
 

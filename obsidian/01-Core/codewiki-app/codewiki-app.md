@@ -40,6 +40,7 @@ Modules:
 - [[Autostart Module]] — starting the app when the user signs in to Windows.
 - [[Backdrop Module]] — the drifting backdrop: soft color under the glass.
 - [[Build Module]] — embeds the app's icon in the Windows program.
+- [[Bundled Themes Module]] — the themes that ship with the app: their files and the order the theme menu lists them in.
 - [[Connection Module]] — when the app tries to reach its backend again, and how.
 - [[Constellation Module]] — the constellation behind the glass: a made-up graph of notes and the links between them, which the backdrop (`backdrop.rs`) draws over its soft color.
 - [[Contrast Module]] — WCAG contrast arithmetic for translucent surfaces.
@@ -137,6 +138,7 @@ And 43 more items.
 - A launch with the tray option never shows its window until something asks for it; `placed` stops the app from showing a window GPUI has not yet positioned.
 - The backend is asked to stop with a short timeout, because GPUI waits only 200 ms for the quit hook.
 - The app must not gain a dependency on an engine crate. In the manifest, cw-core is for paths and logs only, and the backend is reached through cw-client.
+- Keep small shared pieces in modules of their own, as the bundled theme list, the motion scale and the backdrop check already are. The app's modules had call cycles, and these were split out to break them.
 
 ## See also
 

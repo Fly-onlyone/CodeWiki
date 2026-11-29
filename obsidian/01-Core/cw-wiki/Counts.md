@@ -8,7 +8,7 @@ tags: [core, cw-wiki]
 
 ## What it does
 
-A pair of numbers that says how many notes wait for a coding agent to explain them. One number counts notes whose explanation may be out of date. The other counts notes no agent has explained yet. The session briefing and the queue use it to tell the agent how much work waits.
+A pair of numbers that says how many notes wait for a coding agent to explain them. One number counts notes whose explanation may be out of date. The other counts notes no agent has explained yet. The session briefing and the queue use it to tell the agent how much work waits. It is defined in [[Explanations Module]].
 
 ## Source
 

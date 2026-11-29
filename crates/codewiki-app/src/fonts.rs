@@ -1,6 +1,6 @@
 //! Fonts bundled in the binary.
 //!
-//! The CodeWiki themes name these families. They are embedded so the app looks
+//! The bundled themes name these families. They are embedded so the app looks
 //! the same on a machine that has neither installed. Both are licensed under
 //! the SIL Open Font License; the license texts sit beside the font files.
 //!
@@ -12,7 +12,7 @@ use std::borrow::Cow;
 
 use gpui_kit::App;
 
-/// Family name of the bundled interface font. The CodeWiki themes must name
+/// Family name of the bundled interface font. The bundled themes must name
 /// exactly this; a test compares them.
 pub const UI_FAMILY: &str = "Inter";
 /// Family name of the bundled code font, checked the same way.

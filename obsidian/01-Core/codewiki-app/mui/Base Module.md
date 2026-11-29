@@ -42,9 +42,10 @@ State lives in a `Touch` entity keyed on the control's id: hover, pressed, the r
 ## Depends on
 
 - [[Ripple Module]] — uses `Point`, `Wave`, `finished`, `moving`
-- [[Motion Module (mui)]] — uses `PRESS_IN`, `PRESS_OUT`, `scaled`
+- [[Motion Module (mui)]] — uses `PRESS_IN`, `PRESS_OUT`
 - [[Curve Module]] — uses `EASE_IN_OUT`, `EASE_OUT`
 - [[Interaction Module]] — uses `current`
+- [[Motion Scale Module]] — uses `scaled`
 - [[Tokens Module]] — uses `easing`
 - [[Review Module]] — uses `retain`
 - [[Zoom Module]] — uses `px`

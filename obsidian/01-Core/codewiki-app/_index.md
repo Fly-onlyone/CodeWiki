@@ -4,7 +4,7 @@ tags: [moc, core, codewiki-app]
 
 # Core / codewiki-app — Map of Content
 
-> Notes for `codewiki-app`: 58 concepts.
+> Notes for `codewiki-app`: 59 concepts.
 
 ## Notes
 
@@ -13,6 +13,7 @@ tags: [moc, core, codewiki-app]
 - [[Backdrop Module]] — the drifting backdrop: soft color under the glass.
 - [[Block]] — A part of a page.
 - [[Build Module]] — embeds the app's icon in the Windows program.
+- [[Bundled Themes Module]] — the themes that ship with the app: their files and the order the theme menu lists them in.
 - [[Category]] — A group of settings, with a page of its own.
 - [[codewiki-app]] — CodeWiki desktop app for Windows.
 - [[Connection Module]] — when the app tries to reach its backend again, and how.
@@ -69,7 +70,7 @@ tags: [moc, core, codewiki-app]
 
 ## Folders
 
-- [[01-Core/codewiki-app/mui/_index|mui]] — 21 notes
+- [[01-Core/codewiki-app/mui/_index|mui]] — 22 notes
 
 ## See also
 

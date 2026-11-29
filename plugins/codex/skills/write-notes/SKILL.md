@@ -75,6 +75,7 @@ Rules for every section:
 - At most 300 words in a section.
 - Link to another note as `[[Note Name]]`, and only to a note whose name appears in this note or in the list of waiting notes. A link to a note that does not exist is refused.
 - No `#` or `##` heading inside a section; `###` is allowed. No Markdown link, no callout (`> [!note]`), no checklist, no file name with a line number such as `main.rs:42`.
+- A path in backticks names a file or folder of this repository: write it whole, from the repository root (`src/net/socket.rs`). Write an import specifier with its quotes, as the code has it (`"./util/text"`), and a made-up path or another project's file in plain words. CodeWiki reports a path in backticks that the repository does not hold.
 - Never copy a secret, a token or a key from the code into a note.
 
 ## Pictures

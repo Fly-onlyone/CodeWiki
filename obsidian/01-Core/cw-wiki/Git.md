@@ -38,7 +38,7 @@ Members:
 ## Depends on
 
 - [[Git Module]] — uses `at_head`, `changed`, `history_paths`, `moves`
-- [[Generate Module]] — uses `illustration_path`
+- [[cw-illustrate]] — uses `file_for`
 - [[NoteEntry]] — uses `NoteEntry`
 
 ## Used by
@@ -49,7 +49,7 @@ Members:
 ## Gotchas
 
 - `changed` and `head` are `Option`. They are `None` when git cannot answer, for example no repository. Then `has_at_head` is false.
-- `holds` checks the note file and its picture. A note with a picture that git does not hold counts as unsaved.
+- `holds` checks the note file and its picture file, whose path comes from `cw_illustrate::file_for`. A note with a picture that git does not hold counts as unsaved.
 
 ## See also
 

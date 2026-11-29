@@ -4,7 +4,7 @@ tags: [moc, core, cw-wiki]
 
 # Core / cw-wiki — Map of Content
 
-> Notes for `cw-wiki`: 45 concepts.
+> Notes for `cw-wiki`: 46 concepts.
 
 ## Notes
 
@@ -18,7 +18,6 @@ tags: [moc, core, cw-wiki]
 - [[cw-wiki]] — concept selection and wiki generation pipeline for CodeWiki.
 - [[Decisions Module]] — decision records and the "why" query.
 - [[Doctext Module]] — from a doc comment to text that may stand in a note.
-- [[Explain Module]] — what a note says beyond its subject's own comment: the walk-through of what happens when the code is used, and the list of its items.
 - [[Explanations Module]] — explanations: what a coding agent writes into a note, and how.
 - [[Filemap Module]] — the file-level map: units and folders for source files of a language CodeWiki has no parser for.
 - [[Generate Module]] — the generation pipeline: scan, plan, freeze names, render, lint, write.
@@ -53,9 +52,12 @@ tags: [moc, core, cw-wiki]
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.
 - [[Units Module]] — units: the top-level parts of a repository, each with its own folder under `01-Core`.
+- [[Words Module]] — the small words a note is written with: names in title case, counts with their noun, lists joined with "and".
+- [[Zones Module]] — the folders of the vault, one for each kind of note, and the rule that limits how many notes of a kind the planner keeps.
 
 ## Folders
 
+- [[01-Core/cw-wiki/render/_index|render]] — 1 notes
 - [[01-Core/cw-wiki/testmap/_index|testmap]] — 3 notes
 
 ## See also

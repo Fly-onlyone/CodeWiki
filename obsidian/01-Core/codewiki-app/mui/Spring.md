@@ -39,7 +39,8 @@ Members:
 
 ## Depends on
 
-- [[Motion Module (mui)]] — uses `EPSILON`, `scale`, `scaled`
+- [[Motion Scale Module]] — uses `scale`, `scaled`
+- [[Motion Module (mui)]] — uses `EPSILON`
 - [[Tokens Module]] — uses `easing`
 
 ## Used by
@@ -54,7 +55,7 @@ Members:
 ## Gotchas
 
 - `policy` takes an epsilon in the unit of the value it follows. The row bar's 0-to-1 progress uses 0.001, a row's or a button's hover uses 0.01, and the tab bar's place and width in pixels use 0.1.
-- All three outputs honor the motion scale. A spring made by hand from `SpringConfig` would not.
+- All three outputs honor the motion scale, which comes from [[Motion Scale Module]]. A spring made by hand from `SpringConfig` would not.
 - Every preset has a damping ratio below 1, so each overshoots a little. `BOUNCY`, under 0.7, does so visibly. Code that uses a spring's value as a size must clamp it, as the row bar's height and the tab bar's width do.
 
 ## See also

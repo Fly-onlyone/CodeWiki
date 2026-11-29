@@ -11,7 +11,6 @@
 //! Set `CODEWIKI_MOTION_SCALE` to a number above 1 to stretch every motion by
 //! that factor. A window capture can then catch an animation half way.
 
-use std::sync::OnceLock;
 use std::time::Duration;
 
 use gpui_kit::base::motion as kit;
@@ -20,6 +19,7 @@ use gpui_kit::{
     Styled, Window, sampled_easing,
 };
 
+pub use super::motion_scale::{scale, scaled};
 use super::tokens::{curve, duration, easing};
 use crate::zoom::px;
 
@@ -67,11 +67,6 @@ pub const PRESS_OUT: Duration = Duration::from_millis(250);
 /// How long the word "Saved" stays beside a setting. Not a motion of MUI or
 /// of TradingAgent: long enough to be read, and gone before the next change.
 pub const NOTE_HOLD: Duration = Duration::from_millis(2500);
-
-/// How long the zoom level stays in the title bar after a change. Not a
-/// motion of MUI or of TradingAgent: long enough to read the figure while the
-/// wheel turns, and gone soon after it stops.
-pub const LEVEL_HOLD: Duration = Duration::from_millis(1500);
 
 /// How long a toast stays on screen. Not a motion: the `autoHideDuration` of
 /// MUI's Snackbar docs example (`autoHideDuration={6000}`), long enough to read
@@ -133,25 +128,6 @@ impl Spring {
             .with_damping(self.damping_ratio())
             .with_epsilon(epsilon)
     }
-}
-
-/// The factor every motion is stretched by; 1 unless
-/// `CODEWIKI_MOTION_SCALE` says otherwise.
-pub fn scale() -> f32 {
-    static SCALE: OnceLock<f32> = OnceLock::new();
-    *SCALE.get_or_init(|| parse_scale(std::env::var("CODEWIKI_MOTION_SCALE").ok().as_deref()))
-}
-
-fn parse_scale(value: Option<&str>) -> f32 {
-    value
-        .and_then(|text| text.trim().parse::<f32>().ok())
-        .filter(|factor| factor.is_finite() && *factor >= 1.0)
-        .unwrap_or(1.0)
-}
-
-/// `duration` stretched by [`scale`].
-pub fn scaled(duration: Duration) -> Duration {
-    duration.mul_f32(scale())
 }
 
 /// How much of a side pane shows, from 0 (hidden) to 1 (shown), on the way
@@ -372,17 +348,6 @@ mod tests {
         let ratio = slow.response().as_secs_f32() / SNAPPY.response().as_secs_f32();
         assert!((ratio - 10.0).abs() < 1e-3, "{ratio}");
         assert_eq!(SNAPPY.slowed(1.0), SNAPPY);
-    }
-
-    #[test]
-    fn the_scale_is_read_strictly() {
-        assert_eq!(parse_scale(None), 1.0);
-        assert_eq!(parse_scale(Some("10")), 10.0);
-        assert_eq!(parse_scale(Some(" 2.5 ")), 2.5);
-        // Motion is never sped up, and nonsense is ignored.
-        for bad in ["0.5", "0", "-3", "fast", "", "inf", "NaN"] {
-            assert_eq!(parse_scale(Some(bad)), 1.0, "{bad}");
-        }
     }
 
     #[test]

@@ -451,8 +451,8 @@ fn follow_units(
         let old_path = entry.path.clone();
         renames.push((old_path.clone(), new_path.clone()));
         if entry.illustration.is_some() {
-            let pictures = illustration_path(&new_path);
-            renames.push((illustration_path(&old_path), pictures.clone()));
+            let pictures = cw_illustrate::file_for(&new_path);
+            renames.push((cw_illustrate::file_for(&old_path), pictures.clone()));
             entry.illustration = Some(pictures);
         }
         occupied.insert(new_path.to_lowercase());
@@ -581,8 +581,8 @@ fn carry_moves(
             if new_path != old_path {
                 renames.push((old_path.clone(), new_path.clone()));
                 if entry.illustration.is_some() {
-                    let pictures = illustration_path(&new_path);
-                    renames.push((illustration_path(&old_path), pictures.clone()));
+                    let pictures = cw_illustrate::file_for(&new_path);
+                    renames.push((cw_illustrate::file_for(&old_path), pictures.clone()));
                     entry.illustration = Some(pictures);
                 }
                 occupied.insert(new_path.to_lowercase());
@@ -664,7 +664,14 @@ pub fn generate_with(
             _ => None,
         })
         .collect();
-    repo.packages.descriptions = manifests::describe(&repo, &vault, &integrations, packages)?;
+    repo.packages.descriptions = manifests::describe(
+        &repo.units,
+        &repo.packages,
+        &repo.facts.external_uses,
+        &vault,
+        &integrations,
+        packages,
+    )?;
 
     // Freeze names. Existing notes keep their paths; a planned note that
     // collides with an adopted note by path or name takes over its entry.
@@ -1126,7 +1133,7 @@ pub fn generate_with(
     // note no agent explained is one that rules drew before; it goes.
     for entry in meta.notes.values_mut().filter(|e| e.explained.is_none()) {
         entry.illustration = None;
-        let full = vault.join(illustration_path(&entry.path));
+        let full = vault.join(cw_illustrate::file_for(&entry.path));
         match std::fs::remove_file(&full) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -1150,7 +1157,7 @@ pub fn generate_with(
             Err(e) => return Err(Error::io(&full, e)),
         }
         // Pictures have no meaning without their note.
-        let _ = std::fs::remove_file(vault.join(illustration_path(&entry.path)));
+        let _ = std::fs::remove_file(vault.join(cw_illustrate::file_for(&entry.path)));
         left.push(gone::Left {
             path: entry.path.clone(),
             text,
@@ -1316,7 +1323,7 @@ fn weave_kept(
 /// Keep the pictures of a note whose section the note `text` still has. A
 /// picture stands inside a section and has no place without it.
 fn keep_placed_pictures(vault: &Path, entry: &mut NoteEntry, text: &str) -> Result<()> {
-    let relative = illustration_path(&entry.path);
+    let relative = cw_illustrate::file_for(&entry.path);
     let full = vault.join(&relative);
     let Some(file) = read_optional(&full)? else {
         entry.illustration = None;
@@ -1336,15 +1343,6 @@ fn keep_placed_pictures(vault: &Path, entry: &mut NoteEntry, text: &str) -> Resu
         entry.illustration = Some(relative);
     }
     Ok(())
-}
-
-/// Vault path of the file that holds the pictures of the note at `note_path`.
-pub fn illustration_path(note_path: &str) -> String {
-    format!(
-        "{}.{}",
-        note_path.strip_suffix(".md").unwrap_or(note_path),
-        cw_illustrate::EXTENSION
-    )
 }
 
 fn write_note(path: &Path, text: &str) -> Result<()> {

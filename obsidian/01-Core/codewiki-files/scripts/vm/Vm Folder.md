@@ -62,6 +62,7 @@ Files:
 - A running recording repeats the last picture while the VM is off, so one file covers a restart.
 - `-Plugin` passes the host's Claude token to the guest. `Copy-ClaudeLogin` in `Vm.ps1` says what is handed over, and the token is taken back before the run ends.
 - Evidence of an earlier run in the same report folder is deleted at the start, so keep one folder per run.
+- Test cases that draw guide pictures start the app in the default theme, GitHub Dark Dimmed, at 100% zoom.
 
 ## See also
 

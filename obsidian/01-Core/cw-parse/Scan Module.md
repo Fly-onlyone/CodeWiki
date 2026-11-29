@@ -49,7 +49,7 @@ When all files are parsed, the NuGet ids of every `.csproj` and `.props` file ar
 
 ## Used by
 
-- [[cw-wiki]] — from `an_integration_note_says_what_is_taken_and_at_which_version`, `reports_documentation_drift_and_coverage`, `run`, `sync`
+- [[cw-wiki]] — from `an_integration_note_says_what_is_taken_and_at_which_version`, `checks_only_the_agents_sections_of_an_explained_note`, `reports_documentation_drift_and_coverage`, `run`
 - [[Repo]] — from `Repo`, `at`, `build`, `new`
 - [[Generate Module]] — from `adopt_existing`, `generate`, `generate_with`
 - [[Analyze Module]] — from `analyze`, `dependency_graph`

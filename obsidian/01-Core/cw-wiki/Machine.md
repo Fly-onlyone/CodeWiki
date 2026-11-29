@@ -16,15 +16,17 @@ A note about an outside package, such as a crate, an npm package or a NuGet pack
 
 ## How it works
 
-`Machine::new` takes the cargo home from `CARGO_HOME`, or from a `.cargo` folder in the user's home folder, and the NuGet folder from `NUGET_PACKAGES`, or `.nuget/packages` in the home folder. `with_cargo_home` lists the folders under `registry/src`, one per registry, in sorted order. `with_nuget` keeps the NuGet folder only if it exists.
+`Machine::new` takes the cargo home from `CARGO_HOME`, or from a `.cargo` folder in the user's home folder (`USERPROFILE`, else `HOME`). It takes the NuGet folder from `NUGET_PACKAGES`, or `.nuget/packages` in the home folder. `with_cargo_home` lists the folders under `registry/src`, one per registry, in sorted order. `with_nuget` keeps the NuGet folder only if it is a folder that exists.
 
-`describe` depends on the language:
+The `describe` and `describe_in` methods depend on the language:
 
 - Rust: it looks in each registry for a folder named after the package and its locked version, reads its `Cargo.toml` and takes the package description. Without a locked version it takes the newest copy whose folder name starts with the package name and a digit.
-- TypeScript and JavaScript: it reads `package.json` under `node_modules/<package>`, with whitespace folded to single spaces. `describe_in` also looks in the `node_modules` of each workspace folder first, then at the repository root, then in pnpm's hoisted store.
+- TypeScript and JavaScript: it reads `package.json` under `node_modules/<package>`, with whitespace folded to single spaces. `describe_in` also looks in the `node_modules` of each workspace folder it is given first, then at the repository root, and for each of these also in pnpm's hoisted store (`node_modules/.pnpm/node_modules`).
 - C#: it finds the NuGet folder named like the package, else the first that continues it, takes the locked version folder or the newest, and reads `description` from the `.nuspec`.
 
 Other languages give nothing.
+
+The free function `describe` in [[Manifests Module]] calls `describe_in`. It now gets the repository's units, lock data and imports as arguments, not a `Repo`, and passes the folders of the JavaScript units as `dirs`.
 
 ## Items
 

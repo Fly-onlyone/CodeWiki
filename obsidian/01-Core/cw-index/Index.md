@@ -64,7 +64,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[cw-wiki]] — from `a_healthy_repository_gets_no_suggestions`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `apply_writes_both_files_and_preserves_the_authors_text`, `cpp_fixture`
+- [[cw-wiki]] — from `a_cycle_is_two_sibling_files_not_a_module_and_its_parent`, `a_healthy_repository_gets_no_suggestions`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `apply_writes_both_files_and_preserves_the_authors_text`
 - [[Semantic Module]] — from `behind`, `embed_documents`, `embed_documents_with`, `embed_within`
 - [[Gitintel Module]] — from `blast_radius`, `change_risk`, `dependents_by_file`, `file_risk`
 - [[Query Module]] — from `answer`, `context`, `dependency_path`, `overview`

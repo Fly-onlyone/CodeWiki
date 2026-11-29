@@ -60,6 +60,7 @@ And 1 more private item with no comment.
 - Platform headers (`stdio.h`, `sys/types.h`, `windows.h`) and extensionless names (`vector`) are always unknown, never libraries.
 - Two sources of one name with no header, in different folders, are separate modules named in full, with `_2` style suffixes if still equal.
 - The module count is the same whether or not a file is vendored only through `c_module_map`, which ignores vendored files the same way.
+- Module names are built with `sanitize` from the [[Ident Module]], which every parser shares.
 
 ## See also
 

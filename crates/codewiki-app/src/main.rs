@@ -10,6 +10,7 @@
 
 mod autostart;
 mod backdrop;
+mod bundled_themes;
 mod connection;
 mod constellation;
 mod contrast;

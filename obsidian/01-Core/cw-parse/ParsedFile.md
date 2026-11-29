@@ -8,7 +8,7 @@ tags: [core, cw-parse]
 
 ## What it does
 
-`ParsedFile` is what a language extractor hands back for one source file. It is a bundle of lists: the symbols declared, the `use` imports, the calls, the impl and inheritance facts, the module declarations, the type mentions and the value mentions. It is plain data, with no behavior. The extractors for Rust, Python, TypeScript and Java all return this one shape, so everything after them works the same for every language.
+`ParsedFile` is what a language extractor hands back for one source file. It is a bundle of lists: the symbols declared, the `use` imports, the calls, the impl and inheritance facts, the module declarations, the type mentions and the value mentions. It is plain data, with no behavior. The extractors for every language return this one shape, so everything after them works the same for every language.
 
 ## Source
 
@@ -16,9 +16,11 @@ tags: [core, cw-parse]
 
 ## How it works
 
-An extractor fills the lists while it walks one syntax tree. [[Scan Module]] collects one `ParsedFile` per file and keeps the symbols. [[Lang Module]] then rewrites the imports of Python and Java files. After that the [[Resolver]] reads all the files together. It matches each call, type mention and import to a known symbol and produces the edges of the graph.
+An extractor fills the lists while it walks one syntax tree. [[Scan Module]] collects one `ParsedFile` per file and keeps the symbols. [[Lang Module]] then rewrites the imports of the Python, Java, Kotlin, C# and Go files. After that the [[Resolver]] reads all the files together. It matches each call, type mention and import to a known symbol and produces the edges of the graph.
 
 The lists hold raw, unresolved paths as they were written in the source. For example a call stores the path segments of the callee and the module it was made in. Name lookup is the Resolver's job, not the extractor's.
+
+A symbol in the list carries its attributes in `attrs`. The Rust extractor adds the marker `CFG_TEST_ATTR` (`cfg(test)`) next to `cfg` on an item that is compiled only for tests, such as `#[cfg(test)]` or `#[cfg(all(test, windows))]`. `#[cfg(not(test))]` does not get it.
 
 ## Items
 

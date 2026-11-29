@@ -1,0 +1,48 @@
+---
+tags: [core, cw-wiki, module]
+---
+
+# Zones Module
+
+> The folders of the vault, one for each kind of note, and the rule that limits how many notes of a kind the planner keeps.
+
+## What it does
+
+Names the top folders of the vault, one for each kind of note, and holds the rule that caps how many notes of a kind the planner keeps. The planner, the renderer and the file-level map all need these names, so they live in a module of their own and none of those has to import another for them.
+
+## Source
+
+- `crates/cw-wiki/src/zones.rs` — module `cw_wiki::zones`
+
+## How it works
+
+The five `ZONE_*` constants are the folder names: `00-Architecture` for the crate dependency flow and the startup flows, `01-Core` for a folder per unit, `03-Integrations` for the outside packages used most, `04-Patterns` for conventions, and `05-Operations` for build, test and run. The planner puts each note in one of them. The renderer matches on them to write the home note and each note's summary.
+
+`cut` is the cap. The planner sorts candidates by rank and calls `cut` with a limit. `cut` keeps the first `limit` items and, behind them, every item for which the `pinned` test is true. A pinned item is one whose note an agent already explained. So a limit drops the least important notes, never an explained one.
+
+## Items
+
+- `pub const ZONE_ARCHITECTURE: &str` — the crate dependency flow and the startup flows.
+- `pub const ZONE_CORE: &str` — A folder for each unit: its modules, types and folders.
+- `pub const ZONE_INTEGRATIONS: &str` — the outside packages the code uses most.
+- `pub const ZONE_PATTERNS: &str` — conventions to follow when adding code.
+- `pub const ZONE_OPERATIONS: &str` — how to build, test and run the project.
+- `pub(crate) fn cut<T>(ranked: &mut Vec<T>, limit: usize, pinned: impl Fn(&T) -> bool)` — keep the first `limit` of `ranked`, and behind them every one that is pinned: a limit drops the least important notes, never an explained one.
+
+## Used by
+
+- [[Plan Module]] — from `module_dir`, `plan`
+- [[RenderCtx]] — from `render_home`, `summary`
+- [[Filemap Module]] — from `build`
+
+## Gotchas
+
+- `cut` expects `ranked` to be in order already. It counts places from the start and does not sort.
+- Pinned items past the limit stay, so a kind can hold more notes than its limit.
+- The folder numbers skip `02`. The names are part of every note's path, so renaming one moves notes.
+- `cut` is `pub(crate)`. The constants are public.
+
+## See also
+
+- [[_index]]
+- [[cw-wiki]]

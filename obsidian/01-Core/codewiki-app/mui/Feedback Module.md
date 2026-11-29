@@ -56,7 +56,7 @@ And 7 more items.
 ## Depends on
 
 - [[Tone]] — uses `Tone`, `color`, `icon`
-- [[Motion Module (mui)]] — uses `scaled`
+- [[Motion Scale Module]] — uses `scaled`
 - [[Tokens Module]] — uses `easing`
 - [[Zoom Module]] — uses `px`
 

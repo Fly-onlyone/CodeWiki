@@ -8,7 +8,7 @@ tags: [core, cw-parse]
 
 ## What it does
 
-A `UseImport` is one name that a file brings into scope: a Rust `use`, a Python `import`, a TypeScript `import` or a Java `import`. It records the module the import sits in, the path as written, the name it binds (the alias), and whether it is a glob (`*`) or a public re-export. The resolver uses these to follow a bare name in a call back to the file that defines it.
+A `UseImport` is one name that a file brings into scope: a Rust `use`, or an import in Python, TypeScript, Java, Kotlin, C# or Go. It records the module the import sits in, the path as written, the name it binds (the alias), and whether it is a glob (`*`) or a public re-export. The resolver uses these to follow a bare name in a call back to the file that defines it.
 
 ## Source
 
@@ -18,7 +18,7 @@ A `UseImport` is one name that a file brings into scope: a Rust `use`, a Python 
 
 In Rust, `flatten_use` splits a `use a::{b, c as d}` into one `UseImport` for each name. In the other languages the extractor calls `Sink::import` for names that might be repository code, or `Sink::import_external` for a package that is certainly outside.
 
-After parsing, `link_imports` in [[Lang Module]] checks each Python and Java import. Repository code stays as it is. A language's own library is dropped. An outside package is rewritten: `path` shrinks to the package name and `external` holds what the file takes from it, such as `adapters.HTTPAdapter` or `*`. Those rows later become the external-use facts in the index.
+After parsing, `link_imports` in [[Lang Module]] checks each Python, Java, Kotlin, C# and Go import. Repository code stays as it is. A language's own library is dropped. An outside package is rewritten: `path` shrinks to the package name and `external` holds what the file takes from it, such as `adapters.HTTPAdapter` or `*`. Those rows later become the external-use facts in the index.
 
 ## Items
 

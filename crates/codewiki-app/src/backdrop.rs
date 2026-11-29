@@ -62,13 +62,14 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, Bounds, ContentMask, Context, DispatchPhase, Div, Entity, EntityId, Global,
-    Hsla, IntoElement, ParentElement as _, PathBuilder, Pixels, Point, Render, ScrollEvent,
+    Hsla, IntoElement, ParentElement as _, PathBuilder, Pixels, Point, Render, Rgba, ScrollEvent,
     StyleRefinement, Styled as _, Subscription, Window, canvas, div, point, px,
 };
 
 use crate::constellation::{self, CLUSTERS, Constellation, Pulse, Traffic};
+use crate::contrast;
 use crate::doc_view::{self, DocPage, PageSlot};
-use crate::{glass, prefs, win32, zoom};
+use crate::{prefs, win32, zoom};
 
 /// Seconds for the shapes to come back to where they started.
 const PERIOD: f32 = 90.0;
@@ -406,7 +407,7 @@ impl<V: Render> Shell<V> {
             sky: Constellation::new(),
             traffic: Traffic::new(TRAFFIC_SEED),
             clock: 0.0,
-            debug_backdrop: glass::debug_backdrop(),
+            debug_backdrop: debug_backdrop(),
             always_drift: std::env::var_os("CODEWIKI_BACKDROP_DRIFT").is_some(),
             software,
             phase: 0.0,
@@ -856,6 +857,18 @@ fn disc((x, y): At, radius: f32) -> [Point<Pixels>; DISC_CORNERS] {
         let angle = TAU * corner as f32 / DISC_CORNERS as f32;
         point(px(x + radius * angle.cos()), px(y + radius * angle.sin()))
     })
+}
+
+/// An opaque color to paint under every surface instead of the real backdrop,
+/// from `CODEWIKI_BACKDROP=#RRGGBB`.
+///
+/// A window capture cannot see Mica, so this is how the glass is checked: with
+/// a known color behind it, a capture shows exactly what each surface lets
+/// through.
+fn debug_backdrop() -> Option<Hsla> {
+    let value = std::env::var("CODEWIKI_BACKDROP").ok()?;
+    let [r, g, b] = contrast::parse_hex(value.trim())?;
+    Some(Rgba { r, g, b, a: 1.0 }.into())
 }
 
 #[cfg(test)]

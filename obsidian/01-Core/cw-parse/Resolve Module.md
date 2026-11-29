@@ -53,6 +53,7 @@ And 1 more private item with no comment.
 
 - [[Resolver]] — from `by_bare_name`, `lookup_c`, `resolve`, `resolve_abs`
 - [[Scan Module]] — from `RepoFacts`
+- [[Manifests Module]] — from `describe`
 - [[Index]] — from `external_uses`
 - [[RenderCtx]] — from `render_integration`
 

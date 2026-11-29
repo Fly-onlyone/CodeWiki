@@ -20,7 +20,7 @@ Holds everything needed to write the rule-made part of every planned note: the r
 
 `link` turns a note id into a wikilink. It returns `None` unless the note is planned in this run (or adopted). The registry may still hold notes from older runs that are about to be deleted, and linking to those would leave dead links. Map notes get a link with a label from `zone_label`.
 
-`render` builds a `Doc` and calls the renderer for the note's subject. Crate, module and type notes share one shape: What it does from the doc comment, Source, How it works from the explain walk, Items, Depends on, Used by, See also. Flow notes carry a Mermaid diagram: a flowchart for crate dependencies, a sequence diagram for startup messages. Integration notes list who imports the package and what build files ask of it. Pattern notes show a code skeleton in the language of the trait. The operations note lists commands read from build files, with `unit_commands` covering languages other than Rust. Notes for unmapped source (units and folders) take their sections from the file map. `render_index` and `render_home` write the maps and the reading path by hand.
+`render` builds a `Doc` and calls the renderer for the note's subject. Crate, module and type notes share one shape: What it does from the doc comment, Source, How it works from the explain walk (`explain::walk`, `explain::items`; see [[Explain Module]]), Items, Depends on, Used by, See also. Flow notes carry a Mermaid diagram: a flowchart for crate dependencies, a sequence diagram for startup messages. Integration notes list who imports the package and what build files ask of it, read through `manifests::declared`. Pattern notes show a code skeleton in the language of the trait. The operations note lists commands read from build files, with `unit_commands` covering languages other than Rust. Notes for unmapped source (units and folders) take their sections from the file map. `render_index` and `render_home` write the maps and the reading path by hand, with folder names from the `ZONE_*` constants of [[Zones Module]]. Sentences use `count` and `join_and` from [[Words Module]].
 
 ## Items
 
@@ -45,12 +45,12 @@ And 11 more private items with no comment.
 
 - [[Render Module]] — uses `Doc`, `HandZone`, `MAX_HAND_NOTES`, `MAX_LISTED`
 - [[Filemap Module]] — uses `folder`, `folder_sections`, `folder_summary`, `home_summary`
-- [[Plan Module]] — uses `FlowMessage`, `Plan`, `Planned`, `ZONE_ARCHITECTURE`
 - [[Repo]] — uses `Repo`, `children_of`, `module_count`, `subtree_rank`
+- [[Zones Module]] — uses `ZONE_ARCHITECTURE`, `ZONE_CORE`, `ZONE_INTEGRATIONS`, `ZONE_OPERATIONS`
 - [[Doctext Module]] — uses `clean_inline`, `doc_body`, `ensure_period`, `first_sentence`
 - [[Units]] — uses `all_rust`, `by_name`, `c_tests`, `of_file`
+- [[Plan Module]] — uses `FlowMessage`, `Plan`, `Planned`
 - [[Explain Module]] — uses `items`, `text`, `walk`
-- [[Pm Module]] — uses `install`, `run_script`
 
 ## Used by
 

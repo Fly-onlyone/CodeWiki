@@ -12,6 +12,7 @@ use cw_core::{Language, Symbol, SymbolKind, Visibility};
 use tree_sitter::Node;
 
 use crate::gomod::GoModules;
+use crate::ident::sanitize;
 use crate::jsbuild::resolve_source;
 use crate::pyroots::PythonRoots;
 use crate::rust::{CallSite, ImplFact, ModDecl, ParsedFile, TypeRef, UseImport, ValueRef};
@@ -280,20 +281,6 @@ pub(crate) fn block_doc(comment: &str) -> Option<String> {
         })
         .collect();
     Some(lines.join("\n").trim().to_string())
-}
-
-/// Make a path component usable as a name segment.
-pub(crate) fn sanitize(segment: &str) -> String {
-    segment
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect()
 }
 
 pub(crate) fn starts_uppercase(name: &str) -> bool {

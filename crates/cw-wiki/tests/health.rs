@@ -5,7 +5,9 @@ mod support;
 use std::fs;
 use std::path::Path;
 
+use cw_core::Confidence;
 use cw_index::Index;
+use cw_wiki::explanations::{self, Outcome, Submission, Written};
 use cw_wiki::health::{self, Certainty, DriftKind};
 use cw_wiki::{analyze, generate, service};
 
@@ -23,7 +25,7 @@ fn fixture() -> tempfile::TempDir {
     write(
         r,
         "crates/lib/src/lib.rs",
-        "//! Shapes.\n//!\n//! A user may list more in `crates/lib/shapes.toml`.\n\n/// Something with an area.\npub trait Shape {\n    /// Area in square units.\n    fn area(&self) -> f64;\n}\n\n/// A square.\npub struct Square(pub f64);\n\nimpl Shape for Square {\n    fn area(&self) -> f64 { side_squared(self.0) }\n}\n\nfn side_squared(side: f64) -> f64 { side * side }\n\nfn forgotten_helper() -> u8 { 7 }\n\n/// Public API nobody in the repo calls yet.\npub fn exported_but_unused() {}\n\n#[no_mangle]\nfn registered_elsewhere() {}\n\nconst UNUSED_LIMIT: u8 = 3;\n\n#[cfg(test)]\nmod tests {\n    fn test_only_helper() {}\n}\n",
+        "//! Shapes.\n//!\n//! A user may list more in `crates/lib/shapes.toml`.\n\n/// Something with an area.\npub trait Shape {\n    /// Area in square units.\n    fn area(&self) -> f64;\n}\n\n/// A square.\npub struct Square(pub f64);\n\nimpl Shape for Square {\n    fn area(&self) -> f64 { side_squared(self.0) }\n}\n\nfn side_squared(side: f64) -> f64 { side * side }\n\nfn forgotten_helper() -> u8 { 7 }\n\n/// Public API nobody in the repo calls yet.\npub fn exported_but_unused() {}\n\n#[no_mangle]\nfn registered_elsewhere() {}\n\nconst UNUSED_LIMIT: u8 = 3;\n\n#[cfg(test)]\nconst TEST_ONLY: u8 = 1;\n\n#[cfg(test)]\nmod tests {\n    fn test_only_helper() -> u8 { super::TEST_ONLY }\n}\n",
     );
     write(
         r,
@@ -79,6 +81,7 @@ fn finds_dead_code_without_false_alarms() {
         "::main",                // entry point
         "::exported_but_unused", // public API of a library
         "::test_only_helper",    // test code is not indexed
+        "::TEST_ONLY",           // compiled only for tests, read in `mod tests`
     ] {
         assert!(find(alive).is_none(), "{alive} was reported dead: {dead:?}");
     }
@@ -100,7 +103,13 @@ fn receivers_fixture() -> tempfile::TempDir {
     write(
         r,
         "crates/kit/src/lib.rs",
-        "//! Kit.\npub mod consts;\npub mod logs;\npub mod page;\npub mod tray;\npub mod units;\n",
+        "//! Kit.\npub mod consts;\npub mod lang;\npub mod logs;\npub mod page;\npub mod tray;\npub mod units;\n",
+    );
+    // A private trait called only through `&dyn`, as `testmap::LANGUAGES` is.
+    write(
+        r,
+        "crates/kit/src/lang.rs",
+        "//! Languages.\ntrait Lang {\n    fn covers(&self) -> bool { true }\n    fn name(&self) -> u8;\n}\n\nstruct Rust;\nstruct Go;\n\nimpl Lang for Rust {\n    fn name(&self) -> u8 { 1 }\n}\n\nimpl Lang for Go {\n    fn covers(&self) -> bool { false }\n    fn name(&self) -> u8 { 2 }\n}\n\nimpl Go {\n    fn never_called(&self) -> u8 { 3 }\n}\n\nstatic ALL: [&dyn Lang; 2] = [&Rust, &Go];\n\n/// The names of the languages that cover.\npub fn covered() -> Vec<u8> {\n    ALL.iter().filter(|l| l.covers()).map(|l| l.name()).collect()\n}\n",
     );
     write(
         r,
@@ -143,6 +152,8 @@ fn private_items_used_through_receivers_and_constants_are_alive() {
         "::units::Family::suffix", // `family.suffix()` inside `format!`
         "::consts::THUMB_PADDING", // read by `HALO`
         "::consts::STRENGTH",      // read by the anonymous assertion
+        "::lang::Lang::covers",    // a private trait's item, called through `&dyn`
+        "::lang::Lang::name",      // the same, with no default body
     ] {
         assert!(find(alive).is_none(), "{alive} was reported dead: {dead:?}");
     }
@@ -150,11 +161,14 @@ fn private_items_used_through_receivers_and_constants_are_alive() {
         !dead.iter().any(|d| d.qualified.ends_with("::_")),
         "the anonymous constant is not an item: {dead:?}"
     );
-    assert_eq!(
-        find("::page::Page::really_unused").map(|d| d.certainty),
-        Some(Certainty::Likely),
-        "{dead:?}"
-    );
+    // A private method of a type that implements a trait is no trait item.
+    for unused in ["::page::Page::really_unused", "::lang::Go::never_called"] {
+        assert_eq!(
+            find(unused).map(|d| d.certainty),
+            Some(Certainty::Likely),
+            "{unused}: {dead:?}"
+        );
+    }
 }
 
 #[test]
@@ -167,7 +181,20 @@ fn a_cycle_is_two_sibling_files_not_a_module_and_its_parent() {
     write(
         r,
         "crates/srv/src/lib.rs",
-        "//! Server.\npub mod a;\npub mod api;\npub mod b;\npub mod net;\n\n/// Shared state.\npub struct State;\n\n/// Serve.\npub fn serve() -> State { api::route() }\n",
+        "//! Server.\npub mod a;\npub mod api;\npub mod b;\npub mod net;\npub mod rows;\npub mod tidy;\n\n/// Shared state.\npub struct State;\n\n/// Serve.\npub fn serve() -> State { api::route() }\n",
+    );
+    // `tidy.rs` calls std's `Vec::retain`; the only `retain` of the
+    // repository is in `rows.rs`, which calls into `tidy.rs`. A guessed edge
+    // back is no cycle.
+    write(
+        r,
+        "crates/srv/src/rows.rs",
+        "//! Rows.\n/// Kept rows.\npub struct Selection(Vec<u8>);\n\nimpl Selection {\n    /// Keep the rows that pass.\n    pub fn retain(&mut self) { self.0.clear() }\n}\n\n/// Rows left.\npub fn left() -> u8 { crate::tidy::count() }\n",
+    );
+    write(
+        r,
+        "crates/srv/src/tidy.rs",
+        "//! Tidy.\n/// Count.\npub fn count() -> u8 {\n    let mut v = vec![1u8, 0];\n    v.retain(|x| *x > 0);\n    v.len() as u8\n}\n",
     );
     write(
         r,
@@ -198,7 +225,16 @@ fn a_cycle_is_two_sibling_files_not_a_module_and_its_parent() {
         "struct Received;\n\nimpl Received {\n    fn header(&self) -> u8 { 0 }\n}\n\n#[test]\nfn sends() {\n    let _ = srv::net::build();\n    assert_eq!(Received.header(), 0);\n}\n",
     );
 
-    let health = health::file_health(&indexed(r)).unwrap();
+    let index = indexed(r);
+    let guessed: Vec<_> = index
+        .edges()
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.src.ends_with("tidy::count") && e.dst.ends_with("::retain"))
+        .map(|e| e.confidence)
+        .collect();
+    assert_eq!(guessed, [Confidence::Low], "the case this test is about");
+    let health = health::file_health(&index).unwrap();
     let mut cyclic: Vec<&str> = health
         .iter()
         .filter(|h| h.findings.iter().any(|f| f.detector == "mutual-dependency"))
@@ -235,7 +271,7 @@ fn reports_documentation_drift_and_coverage() {
     write(
         &vault,
         "04-Patterns/Area Pattern.md",
-        "---\ntags: [pattern]\n---\n\n# Area Pattern\n\n> Mine.\n\n## Source\n\n- `crates/lib/src/lib.rs` — the trait\n- `crates/lib/src/gone.rs` — removed long ago\n- `styles/createTransitions.js` — another project's file\n\n## See also\n\n- [[_index]]\n- [[No Such Note]]\n",
+        "---\ntags: [pattern]\n---\n\n# Area Pattern\n\n> Mine.\n\n## Source\n\n- `crates/lib/src/lib.rs` — the trait\n- `crates/lib/src/gone.rs` — removed long ago\n- `./crates/lib/src/old.rs` — removed too\n- `styles/createTransitions.js` — another project's file\n- `./util/text` — how another file imports it\n\n## See also\n\n- [[_index]]\n- [[No Such Note]]\n",
     );
     let facts = cw_parse::scan_repo(dir.path()).unwrap();
     generate(dir.path(), &facts, &analyze(&facts), None).unwrap();
@@ -260,9 +296,19 @@ fn reports_documentation_drift_and_coverage() {
             .any(|(k, d)| *k == DriftKind::DeadPath && d.contains("gone.rs")),
         "{kinds:?}"
     );
-    // A path that starts at no folder of the repository is not one of ours.
+    // Read from the repository root, `./crates/…` is still one of ours.
     assert!(
-        !kinds.iter().any(|(_, d)| d.contains("createTransitions")),
+        kinds
+            .iter()
+            .any(|(k, d)| *k == DriftKind::DeadPath && d.contains("`crates/lib/src/old.rs`")),
+        "{kinds:?}"
+    );
+    // A path that starts at no folder of the repository is not one of ours,
+    // and an import specifier names a file beside its importer.
+    assert!(
+        !kinds
+            .iter()
+            .any(|(_, d)| d.contains("createTransitions") || d.contains("util")),
         "{kinds:?}"
     );
     assert!(
@@ -277,6 +323,42 @@ fn reports_documentation_drift_and_coverage() {
     );
     assert_eq!(report.undocumented, ["crates/lib/src/extra.rs"]);
     assert!(report.coverage < 1.0);
+}
+
+#[test]
+fn checks_only_the_agents_sections_of_an_explained_note() {
+    let dir = fixture();
+    let root = dir.path();
+    let facts = cw_parse::scan_repo(root).unwrap();
+    generate(root, &facts, &analyze(&facts), None).unwrap();
+    let note = "01-Core/shapes/shapes.md";
+    let sent = Submission {
+        base: explanations::brief(root, note).unwrap().base,
+        sections: vec![Written {
+            heading: "How it works".into(),
+            text: "A file imports another as `./util/text`. The shapes once lived in `crates/lib/src/gone.rs`.".into(),
+        }],
+        model: Some("test-agent".into()),
+        ..Submission::default()
+    };
+    let outcome = explanations::submit(root, note, &sent).unwrap();
+    assert!(matches!(outcome, Outcome::Saved { .. }), "{outcome:?}");
+
+    let report = health::doc_drift(root, &indexed(root)).unwrap();
+    let dead: Vec<&str> = report
+        .drift
+        .iter()
+        .filter(|d| d.note == note && d.kind == DriftKind::DeadPath)
+        .map(|d| d.detail.as_str())
+        .collect();
+    // The rules' sections still say what the source's comment says
+    // (`crates/lib/shapes.toml`, a file a user may add): no drift there.
+    assert_eq!(
+        dead,
+        ["`crates/lib/src/gone.rs` is not in the repository"],
+        "{:?}",
+        report.drift
+    );
 }
 
 #[test]

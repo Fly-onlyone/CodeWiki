@@ -154,7 +154,7 @@ pub fn parse_go(
         module.to_string()
     };
     let module = if module.is_empty() {
-        crate::lang::sanitize(&package)
+        crate::ident::sanitize(&package)
     } else {
         module
     };

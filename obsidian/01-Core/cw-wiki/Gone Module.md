@@ -56,8 +56,8 @@ And 1 more private item with no comment.
 - [[Proposal Module]] — uses `Proposal`, `close_retire`, `get`
 - [[Error]] — uses `invalid`, `io`
 - [[cw-core]] — uses `VAULT_DIR`
+- [[cw-illustrate]] — uses `file_for`
 - [[Error Module]] — uses `Result`
-- [[Manifest Module]] — uses `body_hash`
 
 ## Used by
 
@@ -70,6 +70,7 @@ And 1 more private item with no comment.
 - Only links to notes that just left are changed. Other dead links are the owner's to mend.
 - Folders starting with a dot, `_Templates` and `_Attachments` are never swept.
 - A note that names no repository path is never judged gone.
+- A note's picture file goes with it. Its path is `cw_illustrate::file_for` of the note's path, and the note is kept as unsaved when git does not hold that file.
 
 ## See also
 

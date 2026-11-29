@@ -17,7 +17,7 @@ cw-parse turns a repository's source files into facts: symbols, imports, calls, 
 
 ## How it works
 
-The crate is a library with one module per language, plus modules that read build files as data and never run them (Cargo, Go, Gradle, CMake, tsconfig and package.json, Python roots, C dependency files). `lib.rs` only declares them and re-exports the main entry points. `scan_repo` in [[Scan Module]] is the front door. It lists files with `list_files`, reads each `Cargo.toml` through [[Workspace Module]], reads the other build files, and sends each source file to its parser, for example `parse_rust`, `parse_python`, `parse_typescript_with`, `parse_java`, `parse_go` or `parse_c`. It returns a `RepoFacts` value.
+The crate is a library with one module per language, plus modules that read build files as data and never run them (Cargo, Go, Gradle, CMake, tsconfig and package.json, Python roots, C dependency files). `lib.rs` declares them and re-exports the main entry points, including `CFG_TEST_ATTR`, the marker for items compiled only for tests. One module, `ident`, is private: it holds `sanitize`, which turns a folder or file name into a segment of a qualified name, and the Python, TypeScript, Java, Kotlin, C#, Go and Python-roots code import it from there. `scan_repo` in [[Scan Module]] is the front door. It lists files with `list_files`, reads each `Cargo.toml` through [[Workspace Module]], reads the other build files, and sends each source file to its parser, for example `parse_rust`, `parse_python`, `parse_typescript_with`, `parse_java`, `parse_go` or `parse_c`. It returns a `RepoFacts` value.
 
 The parsers only see one file at a time, so names stay unresolved. After parsing, `link_imports` in [[Lang Module]] sorts each import into repository code, an outside package or a language's own library. [[Resolve Module]] then links a call or type name to the symbol it means, using imports and the crate layout. [[Lang Module]] also holds the helpers and the fact collector [[Sink]] shared by the extractors.
 
@@ -33,6 +33,7 @@ Modules:
 - [[Go Module]] — go symbol and fact extraction.
 - [[Gomod Module]] — what Go's build files say: `go.mod`, `go.work` and `go.sum`, read as text.
 - [[Gradle Module]] — Gradle's version catalog, `gradle/libs.versions.toml`, read as TOML.
+- [[Ident Module]] — names made from paths: a folder or a file name as a segment of a qualified name.
 - [[Java Module]] — Java symbol and fact extraction.
 - [[Jsbuild Module]] — what the build files of a JavaScript or TypeScript repository say, read as data and never run: `tsconfig.json` and `jsconfig.json` (`baseUrl`, `paths`, `extends`), `package.json` (name, entry points, workspaces, the package manager), `pnpm-workspace.yaml`, and the lock files of npm, pnpm, Yarn and Bun.
 - [[Kotlin Module]] — Kotlin symbol and fact extraction.

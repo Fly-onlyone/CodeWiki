@@ -74,8 +74,9 @@ use std::collections::HashSet;
 use cw_core::{Error, Result, SymbolKind, Visibility};
 use tree_sitter::{Node, Parser};
 
+use crate::ident::sanitize;
 use crate::lang::{
-    Sink, block_doc, collapse, dotted, java_default_package, named, sanitize, starts_uppercase,
+    Sink, block_doc, collapse, dotted, java_default_package, named, starts_uppercase,
 };
 use crate::rust::ParsedFile;
 

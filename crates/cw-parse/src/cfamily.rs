@@ -37,7 +37,7 @@ use crate::cdeps::{
     names_library, parse_conan_lock, parse_conanfile_py, parse_conanfile_txt, parse_vcpkg,
 };
 use crate::cmake::{Cmake, read_cmake};
-use crate::lang::sanitize;
+use crate::ident::sanitize;
 use crate::rust::ParsedFile;
 
 const HEADER_EXTENSIONS: [&str; 9] = ["h", "hpp", "hh", "hxx", "h++", "hp", "inl", "ipp", "tpp"];

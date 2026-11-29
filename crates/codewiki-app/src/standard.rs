@@ -5,19 +5,21 @@
 //! one. Under the app's glass that spread shows as themes that are far too
 //! dark or too bright, with text that cannot be read. A bundled theme was
 //! written for this app and is drawn as its file has it. Any other theme,
-//! which is one of the user's own, is redrawn on the CodeWiki set's levels:
-//! each color role takes the lightness and saturation the CodeWiki themes of
-//! the same mode give it, in the theme's own hue. Code syntax colors stay as
-//! the author made them.
+//! which is one of the user's own, is redrawn on the reference families'
+//! levels: each color role takes the lightness and saturation the reference
+//! themes of the same mode give it, in the theme's own hue. The reference
+//! families are the four bundled ones that come dark and light
+//! (`bundled_themes::REFERENCE`). Code syntax colors stay as the author made
+//! them.
 //!
 //! A bundled theme has three brand hues: primary, secondary and tertiary
 //! (`themes::Brand`). A foreign theme seldom names more than one, so the
 //! other two are found among the colors it does name, or set beside the
 //! primary hue on the color wheel.
 //!
-//! The levels are read from `codewiki.json` itself, so they follow any change
-//! to the CodeWiki set. Text colors are then nudged until they keep the
-//! contrast `glass` and the theme tests ask of the CodeWiki themes.
+//! The levels are read from the reference themes' files themselves, so they
+//! follow any change to them. Text colors are then nudged until they keep the
+//! contrast `glass` and the theme tests ask of the bundled themes.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -26,9 +28,9 @@ use std::sync::LazyLock;
 use gpui_kit::component::{ThemeConfig, ThemeConfigColors};
 use serde_json::{Map, Value};
 
+use crate::bundled_themes::{self, BUNDLED_NAMES};
 use crate::contrast::{self, AA, BLACK, PANE_FLOOR, Rgb, WHITE};
 use crate::glass;
-use crate::themes::{BUNDLED_NAMES, CODEWIKI};
 
 /// What a color key is for, which decides the hue it is drawn in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +51,7 @@ enum Role {
     OnFill(&'static str),
 }
 
-/// Every color key the CodeWiki themes set, with its role.
+/// Every color key the bundled themes set, with its role.
 const ROLES: [(&str, Role); 59] = [
     ("background", Role::Neutral),
     ("foreground", Role::Neutral),
@@ -115,7 +117,7 @@ const ROLES: [(&str, Role); 59] = [
     ("info.foreground", Role::OnFill("info.background")),
 ];
 
-/// Colors that carry text on the page, held to AA as the CodeWiki themes are
+/// Colors that carry text on the page, held to AA as the bundled themes are
 /// (`themes.rs`). The first three are also the texts `glass` fits the
 /// chrome's opacity to.
 const TEXT_KEYS: [&str; 10] = [
@@ -135,7 +137,7 @@ const GLASS_TEXTS: usize = 3;
 const ICON_KEYS: [&str; 4] = ["base.red", "base.green", "base.yellow", "base.blue"];
 const ICON_CONTRAST: f32 = 3.0;
 
-/// Keys that take another key's final color, as they do in the CodeWiki set.
+/// Keys that take another key's final color, as they do in the bundled themes.
 const FOLLOWERS: [(&str, &str); 3] = [
     ("link.hover", "link"),
     ("link.active", "link"),
@@ -176,7 +178,7 @@ const COLOR_GAMUT: f64 = 0.95;
 /// One step of the contrast nudge, in OKLCH lightness.
 const NUDGE: f64 = 0.005;
 
-/// One color key's level in the CodeWiki set: mean OKLCH lightness and
+/// One color key's level in the reference themes: mean OKLCH lightness and
 /// chroma, mean hue (used when a theme has no hue of its own for the key),
 /// and mean alpha.
 #[derive(Clone, Copy, Debug)]
@@ -194,10 +196,12 @@ struct Reference {
     bundled: HashSet<&'static str>,
 }
 
-static REFERENCE: LazyLock<Reference> = LazyLock::new(|| Reference::from_json(CODEWIKI));
+static REFERENCE: LazyLock<Reference> =
+    LazyLock::new(|| Reference::from_json(&bundled_themes::REFERENCE));
 
 impl Reference {
-    fn from_json(content: &str) -> Self {
+    /// The mean levels of the themes in `files`, each a theme set.
+    fn from_json(files: &[&str]) -> Self {
         #[derive(Default)]
         struct Sum {
             l: f64,
@@ -207,9 +211,15 @@ impl Reference {
             alpha: f32,
             count: u32,
         }
-        let set: Value = serde_json::from_str(content).expect("codewiki.json is valid JSON");
+        let sets: Vec<Value> = files
+            .iter()
+            .map(|content| serde_json::from_str(content).expect("a reference theme is valid JSON"))
+            .collect();
+        let themes = sets
+            .iter()
+            .flat_map(|set| set["themes"].as_array().into_iter().flatten());
         let mut sums: [HashMap<String, Sum>; 2] = Default::default();
-        for theme in set["themes"].as_array().into_iter().flatten() {
+        for theme in themes {
             let mode = usize::from(theme["mode"] == "dark");
             for (key, value) in theme["colors"].as_object().into_iter().flatten() {
                 let Some((rgb, alpha)) = value.as_str().and_then(parse_rgba) else {
@@ -247,7 +257,7 @@ impl Reference {
     }
 }
 
-/// `config` on the CodeWiki set's levels. The bundled themes, and any
+/// `config` on the reference themes' levels. The bundled themes, and any
 /// theme whose colors cannot be read, are returned unchanged.
 pub fn standardize(config: &ThemeConfig) -> ThemeConfig {
     let reference = &*REFERENCE;
@@ -593,7 +603,7 @@ fn from_oklch(l: f64, c: f64, h: f64, gamut: f64) -> Rgb {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::themes::BUNDLED;
+    use crate::bundled_themes::BUNDLED;
 
     /// Themes as a user might write them, each hard for the standard in its
     /// own way: an accent too dark to read, a pastel light theme, no hue at
@@ -752,11 +762,11 @@ mod tests {
     }
 
     /// Every bundled theme and every foreign one, standardized, reads as the
-    /// CodeWiki themes are required to: text at AA on the page, a card and
-    /// the tinted page; icons at 3:1; the page itself at the CodeWiki set's
-    /// lightness.
+    /// bundled themes are required to: text at AA on the page, a card and
+    /// the tinted page; icons at 3:1; the page itself at the reference
+    /// themes' lightness.
     #[test]
-    fn every_theme_meets_the_codewiki_rules_once_standardized() {
+    fn every_theme_meets_the_bundled_rules_once_standardized() {
         let mut failures = Vec::new();
         for content in BUNDLED.into_iter().chain([FOREIGN]) {
             for config in configs(content) {
@@ -789,8 +799,8 @@ mod tests {
                         }
                     }
                 }
-                // The CodeWiki themes are the reference; each sits near, not
-                // on, their mean.
+                // A bundled theme keeps its own level; the reference themes
+                // each sit near, not on, their mean.
                 if !REFERENCE.bundled.contains(name.as_str()) {
                     let levels = if theme.mode.is_dark() {
                         &REFERENCE.dark

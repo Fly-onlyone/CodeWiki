@@ -29,6 +29,7 @@ Once per frame, `Levels::for_window` reads the active theme and whether Windows 
 ## Items
 
 - `pub(crate) const CHROME_MATCHED_FLOOR: f32` — chrome opacity when the backdrop is known to be on the theme's side: a dark theme on a dark system, or light on light.
+- `const CHROME_FLOOR: f32` — chrome opacity when it is not: a dark theme over a light backdrop needs far denser glass to keep muted text readable.
 - `pub(crate) const MARGIN_MATCHED: f32` — margin opacity when the backdrop is on the theme's side. A margin holds no text, so this is a matter of taste, not of contrast; chosen by eye on 2026-11-24. On the other side the margin takes the chrome's opacity: a dark page on clear light glass looks like a hole.
 - `pub(crate) const CHROME_TINT: f32` — share of the primary color mixed into every chrome surface.
 - `pub const PANE_TINT: f32` — share of the primary color mixed into the reading pane, as much as the chrome so that the page and its frame read as one surface.
@@ -47,9 +48,8 @@ Once per frame, `Levels::for_window` reads the active theme and whether Windows 
 - `pub fn reading_surface(levels: Levels, side: Side, cx: &App) -> Div` — the surface of a reading pane: a clear `side` (from `side`) at each edge, margin then fade, and the column at the pane's opacity between them. Lay it under the page, filling the pane.
 - `pub fn tinted_border(cx: &App) -> Hsla` — the theme's border, pulled toward its primary color.
 - `pub fn hairline(cx: &App) -> Div` — A one-pixel strip across the top of a surface that starts in the primary color and fades out to the right. One pixel of the screen at every zoom, as a border is.
-- `pub fn debug_backdrop() -> Option<Hsla>` — an opaque color to paint under every surface instead of the real backdrop, from `CODEWIKI_BACKDROP=#RRGGBB`. A window capture cannot see Mica, so this is how the glass is checked: with a known color behind it, a capture shows exactly what each surface lets through.
 
-And 10 more items.
+And 2 more items.
 
 ## Depends on
 
@@ -61,7 +61,6 @@ And 10 more items.
 
 - [[codewiki-app]] — from `AppView`, `body`, `details`, `new`
 - [[Surfaces Module]] — from `card`, `card_fill`, `card_piece`, `paper`
-- [[Backdrop Module]] — from `new`, `sky`
 - [[Reading Module]] — from `style`
 - [[Standard Module]] — from `nudge_texts`
 
@@ -69,9 +68,10 @@ And 10 more items.
 
 - Chrome is never denser than the pane, by design. A test checks it for both modes.
 - When the system mode and the theme mode differ, the margin copies the chrome. The source says a dark page on clear light glass looks like a hole.
-- A window capture cannot see Mica. Set `CODEWIKI_BACKDROP=#RRGGBB` and `debug_backdrop` returns a solid color to paint under everything, so a capture shows what each surface lets through.
+- A window capture cannot see Mica. Set `CODEWIKI_BACKDROP=#RRGGBB` and the [[Backdrop Module]] paints that solid color under everything, so a capture shows what each surface lets through. That check lives in the backdrop's own file, not here.
 - Margin and fade sizes are design units. Draw them through the zoom `px`, not raw pixels. `hairline` is the exception: it stays one screen pixel at every zoom.
 - A test requires every bundled theme to reach the clearest glass on a matching system. A new theme with weak text would get denser glass and look like another app.
+- `matched_backdrop` assumes the drifting shapes can be as bright as white on a dark system, or as dark as black on a light one, at `backdrop::STRENGTH`. A stronger backdrop makes the chrome denser.
 
 ## See also
 

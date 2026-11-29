@@ -1,0 +1,16 @@
+---
+tags: [moc, core, render]
+---
+
+# Core / cw-wiki / render — Map of Content
+
+> Notes for `render`: 1 concepts.
+
+## Notes
+
+- [[Explain Module]] — what a note says beyond its subject's own comment: the walk-through of what happens when the code is used, and the list of its items.
+
+## See also
+
+- [[_HOME]]
+- [[01-Core/cw-wiki/_index|cw-wiki]]

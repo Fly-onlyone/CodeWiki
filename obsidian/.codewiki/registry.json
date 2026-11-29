@@ -100,6 +100,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::bundled_themes",
+    "path": "01-Core/codewiki-app/Bundled Themes Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::mui::button",
     "path": "01-Core/codewiki-app/mui/Button Module.md",
     "kind": "concept"
@@ -405,8 +410,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:cw_wiki::explain",
-    "path": "01-Core/cw-wiki/Explain Module.md",
+    "id": "mod:cw_wiki::render::explain",
+    "path": "01-Core/cw-wiki/render/Explain Module.md",
     "kind": "concept"
   },
   {
@@ -542,6 +547,11 @@
   {
     "id": "mod:codewiki_app::icons",
     "path": "01-Core/codewiki-app/Icons Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_parse::ident",
+    "path": "01-Core/cw-parse/Ident Module.md",
     "kind": "concept"
   },
   {
@@ -757,6 +767,11 @@
   {
     "id": "mod:codewiki_app::mui::motion",
     "path": "01-Core/codewiki-app/mui/Motion Module (mui).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_app::mui::motion_scale",
+    "path": "01-Core/codewiki-app/mui/Motion Scale Module.md",
     "kind": "concept"
   },
   {
@@ -1395,6 +1410,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::words",
+    "path": "01-Core/cw-wiki/Words Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_parse::workspace",
     "path": "01-Core/cw-parse/Workspace Module.md",
     "kind": "concept"
@@ -1402,6 +1422,11 @@
   {
     "id": "mod:cw_server::workspace",
     "path": "01-Core/cw-server/Workspace Module (cw-server).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::zones",
+    "path": "01-Core/cw-wiki/Zones Module.md",
     "kind": "concept"
   },
   {
@@ -1532,6 +1557,11 @@
   {
     "id": "index:01-Core/cw-wiki",
     "path": "01-Core/cw-wiki/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/cw-wiki/render",
+    "path": "01-Core/cw-wiki/render/_index.md",
     "kind": "index"
   },
   {

@@ -11,11 +11,12 @@ and contain no text copied from GPL-licensed template files.
 Third-party material bundled with this product
 -----------------------------------------------
 
-The theme files dracula.json, gruvbox.json, nord.json and rose-pine.json in
-crates/codewiki-app/themes/ were written for CodeWiki. They use the color
-values published by the palette authors named in each file's "author" and
-"url" fields (Dracula, Gruvbox, Nord, Rosé Pine), whose projects are MIT
-licensed.
+The theme files in crates/codewiki-app/themes/ (ayu.json, dracula.json,
+everforest.json, github.json, gruvbox.json, nord.json, rose-pine.json and
+solarized.json) were written for CodeWiki. They use the color values
+published by the palette authors named in each file's "author" and "url"
+fields (Ayu, Dracula, Everforest, GitHub's Primer primitives, Gruvbox, Nord,
+Rosé Pine, Solarized), whose projects are MIT licensed.
 
 The fonts in crates/codewiki-app/fonts/ are embedded in the desktop app,
 unmodified, under the SIL Open Font License, Version 1.1:

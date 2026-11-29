@@ -8,23 +8,17 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-A few large soft shapes in the theme's colors sit behind every surface and drift slowly. They are what the glass has to show when the wallpaper behind the window is plain.
+This module draws the soft, slowly drifting color that sits under the app's glass surfaces. When the wallpaper behind the window is plain, the glass would show nothing; the backdrop gives it something to show.
 
-gpui-kit has no radial gradient, and its box shadow spreads a blur this wide so thin that the color all but vanishes. A shape is therefore a stack of faint discs, each smaller than the last, which adds up to a color that is strongest in the middle and fades to nothing at the rim.
+A shape is a stack of faint discs, each smaller than the last, because gpui-kit has no radial gradient. In the clear margins beside the reading column it also draws a sky of notes and the links between them, with light that runs along the links, often while a wiki is being written. The user can turn the whole backdrop off in Settings, Appearance.
 
-Over the color lies a sky of notes and the links between them (`constellation.rs`), which says what the app is about. It is drawn in the clear margins beside the reading column (`Margins`): there the page's glass is at its thinnest and carries no text, so the sky can be strong without making anything harder to read. Light runs along the links there: now and then by itself, and often while a wiki is being written (`set_writing`). What is near the pointer brightens.
+A zoomed or narrow window has no margins, so the sky is also drawn behind the sidebar and the details pane. Those carry text, so there each color of the sky is only as strong as that text allows (`glass::sky_behind_chrome`), and nothing moves along the links. None of it is behind the column, where it would pull the eye off the text.
 
-A zoomed or narrow window has no margins, so the sky is also drawn behind the sidebar and the details pane. Those are chrome, whose glass `glass` fits to `STRENGTH` of the shapes alone, and they carry text: there each color of the sky is only as strong as that text allows (`glass::sky_behind_chrome`), and nothing moves along the links. None of it is behind the column, where it would pull the eye off the text.
+`Shell` is the window's outermost view. It draws the shapes, then the app and the generated page as cached views, so a drifting frame redraws only the shell. The shell draws the title bar itself in every frame, because GPUI forgets the window control areas of a cached view. It also takes Ctrl+wheel for zoom.
 
-Settings → Appearance turns the whole backdrop off (`set_shown`): plain Mica behind the glass, and a page as dense as its column.
+The drift stops when the window is inactive, under reduced motion, and when Direct3D draws on the processor.
 
-`Shell` is the window's outermost view. It draws the shapes and, on top, the app and the generated page, each as a cached view. Only the shell is redrawn when the shapes move; the app and the page keep their last frames until they change themselves, and neither is redrawn when the other is.
-
-The title bar is the exception: the shell draws it itself, in every frame. GPUI keeps the hit areas of a cached view but not its window control areas (the minimize, maximize and close buttons and the part that drags the window; `window_control_hitboxes` in gpui's `window.rs` is cleared for each frame and filled only by a view that is drawn anew). While the title bar was part of the cached app, the buttons and the bar did nothing in every frame where only the shapes had moved, which with the drift on is nearly every frame.
-
-The shell also takes Ctrl+wheel for `zoom`, ahead of everything under the pointer, and draws the title bar at 100% whatever the zoom. Its shapes are shares of the window and keep GPUI's own pixels.
-
-The shapes stand still when the window is inactive and under reduced motion, so an idle or backgrounded window costs nothing; so do the sky, its pulses and the pointer's light. They also stand still when Direct3D runs on the processor (a virtual machine, a remote session, a broken graphics driver): there every frame of the drift is drawn by the processor, and in a clean-Windows test an idle window kept both cores of the machine busy and starved everything else.
+The module also holds `debug_backdrop`: with `CODEWIKI_BACKDROP=#RRGGBB` set, the shell paints that opaque color instead of the real backdrop, so a window capture, which cannot see Mica, shows what each surface lets through.
 
 ## Source
 
@@ -67,8 +61,9 @@ The drift stops when the window is inactive, under reduced motion, and when `dra
 - `pub struct Shell<V: Render>` — the window's outermost view: the drifting shapes, and `content` over them.
 - `type At = (f32, f32)` — A point in the screen's pixels, from the window's top left corner.
 - `struct Sky` — the sky of one frame, in the screen's pixels, ready to paint.
+- `fn debug_backdrop() -> Option<Hsla>` — an opaque color to paint under every surface instead of the real backdrop, from `CODEWIKI_BACKDROP=#RRGGBB`. A window capture cannot see Mica, so this is how the glass is checked: with a known color behind it, a capture shows exactly what each surface lets through.
 
-And 28 more items.
+And 26 more items.
 
 ## Depends on
 
@@ -77,6 +72,7 @@ And 28 more items.
 - [[Doc View Module]] — uses `DocPage`, `PageSlot`, `bounds`, `notify_after_draw`
 - [[Glass Module]] — uses `debug_backdrop`, `sky_behind_chrome`
 - [[Prefs Module]] — uses `read`, `write`
+- [[Contrast Module]] — uses `parse_hex`
 - [[Themes Module]] — uses `of`
 - [[Win32 Module]] — uses `wheel_scroll_lines`
 

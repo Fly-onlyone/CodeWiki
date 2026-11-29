@@ -19,11 +19,10 @@ use cw_parse::cdeps::{
 };
 use cw_parse::cmake::declared_packages;
 use cw_parse::workspace::{dependency_specs, locked_versions, package_description};
-use cw_parse::{JsLock, Locked, go_sum_versions, parse_go_mod, parse_version_catalog};
+use cw_parse::{ExternalUse, JsLock, Locked, go_sum_versions, parse_go_mod, parse_version_catalog};
 use serde::{Deserialize, Serialize};
 
-use crate::plan::Repo;
-use crate::units::{Manifest, Unit, xml_attribute, xml_element, xml_elements};
+use crate::units::{Manifest, Unit, Units, xml_attribute, xml_element, xml_elements};
 
 /// File under the vault's manifest folder that keeps the descriptions.
 const SAVED: &str = "packages.json";
@@ -145,25 +144,21 @@ fn accepts(asked: &[u64], version: &[u64]) -> bool {
 /// What each build file that names `package` asks of it, one entry for
 /// each file. `package` is the name integrations go by: a crate as used in
 /// paths, an npm package, the first segment of a Python import, the first
-/// two of a Java one.
-pub fn declared(repo: &Repo, package: &str) -> Vec<Declared> {
+/// two of a Java one. `units` are the repository's, `locked` what its
+/// lock files say.
+pub fn declared(units: &Units, locked: &Packages, package: &str) -> Vec<Declared> {
     let mut found: Vec<Declared> = Vec::new();
-    for unit in &repo.units.list {
+    for unit in &units.list {
         let of_unit = if unit.is_rust() {
-            cargo(unit, package, &repo.packages).into_iter().collect()
+            cargo(unit, package, locked).into_iter().collect()
         } else {
             let mut asked = other(unit, package);
             if unit.pm.is_some() {
                 for declared in &mut asked {
                     let manifest = unit.manifests.iter().find(|m| m.path == declared.manifest);
                     if let Some(manifest) = manifest {
-                        declared.locked = js_locked(
-                            unit,
-                            &repo.packages,
-                            manifest,
-                            package,
-                            &declared.requirement,
-                        );
+                        declared.locked =
+                            js_locked(unit, locked, manifest, package, &declared.requirement);
                     }
                 }
             }
@@ -935,9 +930,12 @@ fn load(vault: &Path) -> BTreeMap<String, String> {
 /// `vault`. What `info` finds on this machine wins; what it does not find
 /// is taken from the file an earlier run wrote. The file then holds exactly
 /// the packages named here that have a description, and is written only
-/// when that differs from what it held.
+/// when that differs from what it held. `units`, `locked` and `uses` are
+/// the repository's units, what its lock files say and what it imports.
 pub fn describe(
-    repo: &Repo,
+    units: &Units,
+    locked: &Packages,
+    uses: &[ExternalUse],
     vault: &Path,
     packages: &[&str],
     info: &dyn PackageInfo,
@@ -945,18 +943,15 @@ pub fn describe(
     let before = load(vault);
     let mut known: BTreeMap<String, String> = BTreeMap::new();
     for package in packages {
-        let language = repo
-            .facts
-            .external_uses
+        let language = uses
             .iter()
             .find(|u| u.krate == *package)
             .map_or(Language::Other, |u| Language::from_path(&u.file));
-        let version = declared(repo, package)
+        let version = declared(units, locked, package)
             .into_iter()
             .map(|d| d.locked)
             .find(|locked| !locked.is_empty());
-        let folders: Vec<&str> = repo
-            .units
+        let folders: Vec<&str> = units
             .list
             .iter()
             .filter(|u| u.pm.is_some())
@@ -965,7 +960,7 @@ pub fn describe(
         let found = info
             .describe_in(
                 language,
-                repo.packages.published(package),
+                locked.published(package),
                 version.as_deref(),
                 &folders,
             )
@@ -1005,6 +1000,7 @@ pub fn describe(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::plan::Repo;
 
     fn packages(lock: &str) -> Packages {
         Packages::read(&|path| (path == "Cargo.lock").then(|| lock.to_string()))
@@ -1066,7 +1062,7 @@ mod tests {
         let repo = Repo::at(root, &facts, &[]);
 
         assert_eq!(
-            declared(&repo, "axum"),
+            declared(&repo.units, &repo.packages, "axum"),
             [Declared {
                 manifest: "Cargo.toml".into(),
                 requirement: "0.8".into(),
@@ -1076,14 +1072,28 @@ mod tests {
             }]
         );
         // A dependency of the tests is declared too, and not locked here.
-        assert_eq!(declared(&repo, "tempfile")[0].requirement, "3");
-        assert_eq!(declared(&repo, "tempfile")[0].locked, "");
-        assert!(declared(&repo, "serde").is_empty());
+        assert_eq!(
+            declared(&repo.units, &repo.packages, "tempfile")[0].requirement,
+            "3"
+        );
+        assert_eq!(
+            declared(&repo.units, &repo.packages, "tempfile")[0].locked,
+            ""
+        );
+        assert!(declared(&repo.units, &repo.packages, "serde").is_empty());
 
         let vault = root.join(cw_core::VAULT_DIR);
         let saved = saved_path(&vault);
         let wanted = ["axum", "tempfile"];
-        let known = describe(&repo, &vault, &wanted, &OnlyAxum).unwrap();
+        let known = describe(
+            &repo.units,
+            &repo.packages,
+            &repo.facts.external_uses,
+            &vault,
+            &wanted,
+            &OnlyAxum,
+        )
+        .unwrap();
         assert_eq!(known.get("axum").map(String::as_str), Some("Web framework"));
         assert!(!known.contains_key("tempfile"));
         let text = std::fs::read_to_string(&saved).unwrap();
@@ -1093,12 +1103,28 @@ mod tests {
         );
 
         // A machine that knows nothing writes the same.
-        let again = describe(&repo, &vault, &wanted, &NoPackageInfo).unwrap();
+        let again = describe(
+            &repo.units,
+            &repo.packages,
+            &repo.facts.external_uses,
+            &vault,
+            &wanted,
+            &NoPackageInfo,
+        )
+        .unwrap();
         assert_eq!(again, known);
         assert_eq!(std::fs::read_to_string(&saved).unwrap(), text);
 
         // A package that is no integration any more leaves the file.
-        let none = describe(&repo, &vault, &[], &NoPackageInfo).unwrap();
+        let none = describe(
+            &repo.units,
+            &repo.packages,
+            &repo.facts.external_uses,
+            &vault,
+            &[],
+            &NoPackageInfo,
+        )
+        .unwrap();
         assert!(none.is_empty());
         assert!(!saved.exists());
     }

@@ -7,9 +7,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-use cw_core::{EdgeKind, Result, Symbol, SymbolKind, VAULT_DIR, Visibility};
+use cw_core::{Confidence, EdgeKind, Result, Symbol, SymbolKind, VAULT_DIR, Visibility};
 use cw_index::Index;
-use cw_parse::{EXTENSION_ATTR, GENERATED_ATTR, KOTEST_ATTR};
+use cw_parse::{CFG_TEST_ATTR, EXTENSION_ATTR, GENERATED_ATTR, KOTEST_ATTR};
 use cw_vault::lifecycle::{self, NoteState};
 use cw_vault::{Gone, Note, VaultMeta};
 use serde::{Deserialize, Serialize};
@@ -38,7 +38,7 @@ pub struct DeadSymbol {
 }
 
 /// Attributes that only describe an item and never make it reachable.
-pub(crate) const PASSIVE_ATTRS: [&str; 12] = [
+pub(crate) const PASSIVE_ATTRS: [&str; 13] = [
     "derive",
     "allow",
     "warn",
@@ -48,6 +48,7 @@ pub(crate) const PASSIVE_ATTRS: [&str; 12] = [
     "inline",
     "must_use",
     "cfg",
+    CFG_TEST_ATTR,
     "cfg_attr",
     "non_exhaustive",
     "repr",
@@ -68,10 +69,11 @@ const PASSIVE_CSHARP_ATTRS: [&str; 10] = [
 ];
 
 fn is_test_symbol(symbol: &Symbol) -> bool {
-    symbol
-        .attrs
-        .iter()
-        .any(|a| a == "test" || a.ends_with("::test") || is_csharp_test_attribute(a))
+    // An item compiled only for tests is test code, though its uses in
+    // `mod tests` are not indexed.
+    symbol.attrs.iter().any(|a| {
+        a == "test" || a.ends_with("::test") || a == CFG_TEST_ATTR || is_csharp_test_attribute(a)
+    })
         || symbol
             .file
             .split('/')
@@ -205,12 +207,15 @@ pub fn dead_code(index: &Index) -> Result<Vec<DeadSymbol>> {
         }
         let parent = symbol.parent.as_deref().and_then(|p| by_name.get(p));
         // Trait items and methods of types that implement a trait are reached
-        // through the trait, which the index cannot follow.
+        // through the trait, which the index cannot follow. A trait item has
+        // its trait's visibility, so a private trait's items are skipped too;
+        // a private method of an implementing type is no trait item.
         if symbol.kind == SymbolKind::Method
             && parent.is_some_and(|p| {
-                p.kind == SymbolKind::Trait || implements_trait.contains(&p.qualified)
+                p.kind == SymbolKind::Trait
+                    || (implements_trait.contains(&p.qualified)
+                        && symbol.visibility == Visibility::Public)
             })
-            && symbol.visibility == Visibility::Public
         {
             continue;
         }
@@ -312,7 +317,29 @@ pub struct DocReport {
     pub undocumented: Vec<String>,
 }
 
-/// Does a backticked span look like a repo path (`src/a.rs`, `crates/x/`)?
+/// The lines of a note's text that stand outside its fenced code blocks.
+fn fenced_out(text: &str) -> impl Iterator<Item = &str> {
+    let mut in_fence = false;
+    text.lines().filter(move |line| {
+        if line.trim_start().starts_with("```") {
+            in_fence = !in_fence;
+            return false;
+        }
+        !in_fence
+    })
+}
+
+/// The repository path a backticked span names, read from the repository
+/// root as `gone::path_in` reads it: a leading `./` goes, and a span that
+/// climbs out with `..` names none. An import specifier (`./util/text`) is
+/// then no path of the repository unless its folder is one.
+fn repo_path(span: &str) -> Option<&str> {
+    let path = span.trim().trim_start_matches("./").trim_end_matches('/');
+    (looks_like_path(path) && !path.split('/').any(|part| matches!(part, "." | "..")))
+        .then_some(path)
+}
+
+/// Does a backticked span look like a repo path (`src/a.rs`, `crates/cw-core/`)?
 fn looks_like_path(span: &str) -> bool {
     let span = span.trim();
     span.contains('/')
@@ -404,37 +431,39 @@ pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
                 });
             }
         }
-        // A note that only CodeWiki's own rules wrote, and nobody edited,
-        // says what the comments in the source say: a path in it that is
-        // not in the repository is an example there (`docs/adr`), and the
-        // next sync writes the note anew in any case.
-        let copied = entry.model.is_none()
-            && matches!(
-                lifecycle::state(entry, Some(&text), false),
-                NoteState::Generated
-            );
-        if copied {
-            continue;
-        }
+        // What CodeWiki's own rules wrote in a note nobody edited says what
+        // the comments in the source say: a path in it that is not in the
+        // repository is an example there (`docs/adr`), and the next sync
+        // writes it anew in any case. So such a note is checked only in the
+        // sections an agent wrote (`Explained::sections`; the rules fill an
+        // agent's section until one does), and one no agent explained not at
+        // all.
+        let generated = matches!(
+            lifecycle::state(entry, Some(&text), false),
+            NoteState::Generated
+        );
+        let bodies: Vec<&str> = match (&entry.explained, generated) {
+            (_, false) => vec![text.as_str()],
+            (None, true) => continue,
+            (Some(explained), true) => note
+                .sections
+                .iter()
+                .filter(|s| explained.sections.contains(&s.heading))
+                .map(|s| s.body.as_str())
+                .collect(),
+        };
         let mut seen: HashSet<&str> = HashSet::new();
-        let mut in_fence = false;
-        for line in text.lines() {
-            if line.trim_start().starts_with("```") {
-                in_fence = !in_fence;
-                continue;
-            }
-            if in_fence {
-                continue;
-            }
+        for line in bodies.iter().flat_map(|body| fenced_out(body)) {
             for span in line.split('`').skip(1).step_by(2) {
-                let path = span.trim().trim_end_matches('/');
+                let Some(path) = repo_path(span) else {
+                    continue;
+                };
                 // Only a path that starts at a folder or file of the
                 // repository or the vault claims to be one of ours. A file of
                 // another project (MUI's `Tab/Tab.js`) or an API route
                 // (`releases/latest`) starts nowhere here.
                 let first = path.split('/').next().unwrap_or(path);
-                if looks_like_path(span)
-                    && (root.join(first).exists() || vault.join(first).exists())
+                if (root.join(first).exists() || vault.join(first).exists())
                     && !hashes.contains_key(path)
                     && !dirs.contains(path)
                     // Ignored paths (the vault, build output) are not indexed
@@ -602,6 +631,10 @@ pub fn file_health(index: &Index) -> Result<Vec<FileHealth>> {
         .map(|s| (s.qualified.as_str(), s.file.as_str()))
         .collect();
     let mut fan_out: HashMap<&str, HashSet<&str>> = HashMap::new();
+    // The same without the edges matched by a bare name among several
+    // candidates: one such guess (std's `Vec::retain` read as a sibling's
+    // `retain`) is no proof that two files need each other.
+    let mut firm_out: HashMap<&str, HashSet<&str>> = HashMap::new();
     // (file of a module, file of a module it declares with `mod`).
     let mut declares: HashSet<(&str, &str)> = HashSet::new();
     let edges = index.edges()?;
@@ -617,6 +650,9 @@ pub fn file_health(index: &Index) -> Result<Vec<FileHealth>> {
             declares.insert((src, dst));
         } else if DEPENDENCY_KINDS.contains(&edge.kind) {
             fan_out.entry(src).or_default().insert(dst);
+            if edge.confidence > Confidence::Low {
+                firm_out.entry(src).or_default().insert(dst);
+            }
         }
     }
     let dead: HashMap<String, usize> = dead_code(index)?
@@ -712,12 +748,12 @@ pub fn file_health(index: &Index) -> Result<Vec<FileHealth>> {
         // exception: `lib.rs` declares `mod api;` and `api.rs` uses
         // `crate::State`, and neither is meant to move without the other.
         let path = file.path.as_str();
-        let mut mutual: Vec<&str> = fan_out
+        let mut mutual: Vec<&str> = firm_out
             .get(path)
             .into_iter()
             .flatten()
             .copied()
-            .filter(|other| fan_out.get(other).is_some_and(|back| back.contains(path)))
+            .filter(|other| firm_out.get(other).is_some_and(|back| back.contains(path)))
             .filter(|other| {
                 !declares.contains(&(path, *other)) && !declares.contains(&(*other, path))
             })
@@ -848,5 +884,28 @@ mod tests {
         ] {
             assert!(!looks_like_path(no), "{no}");
         }
+    }
+
+    #[test]
+    fn reads_a_span_from_the_repository_root() {
+        assert_eq!(repo_path("crates/cw-core/"), Some("crates/cw-core"));
+        assert_eq!(repo_path("./crates/old.rs"), Some("crates/old.rs"));
+        assert_eq!(repo_path("./util/text"), Some("util/text"));
+        // A file beside the importer, or one a level up, is no path of ours.
+        for no in [
+            "./text.ts",
+            "./src/",
+            "../outside/a.rs",
+            "a/../b",
+            "\"./util/text\"",
+        ] {
+            assert_eq!(repo_path(no), None, "{no}");
+        }
+    }
+
+    #[test]
+    fn skips_the_fenced_lines_of_a_note() {
+        let text = "a `x/y`\n```rust\nlet p = \"x/z\";\n```\nb\n";
+        assert_eq!(fenced_out(text).collect::<Vec<_>>(), ["a `x/y`", "b"]);
     }
 }

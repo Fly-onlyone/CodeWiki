@@ -16,7 +16,9 @@ A read-only index over one scan of the repository. The scan gives flat lists of 
 
 ## How it works
 
-`Repo::new` builds the tables from facts alone. `Repo::at` also reads manifests from the checked-out folder, so it can name non-Rust units and read package descriptions. Both go through `build`, which loops once over symbols (by name, children by parent) and once over edges (outgoing, incoming, and implementors for `Implements` edges). Rank comes from the page rank in the metrics.
+`Repo::new` builds the tables from facts alone, with an empty `Packages`. `Repo::at` also reads manifests from the checked-out folder through one reader function: it finds the units and calls `Packages::read` with it, so it can name non-Rust units and read package data. Both go through `build`, which loops once over symbols (by name, children by parent) and once over edges (outgoing, incoming, and implementors for `Implements` edges). Rank comes from the page rank in the metrics.
+
+The `units` and `packages` fields are public. Code that needs only those, such as `declared` and `describe` in [[Manifests Module]], takes them as arguments, so it does not need a whole `Repo`.
 
 Queries are plain lookups. `calls_from` keeps only call edges, orders them by call site and keeps each callee once. `unit_of` finds the unit by symbol, or by Rust path when the symbol is unknown. `top_modules` lists the modules right below a unit's root; for units with no root it scans all modules of the unit and drops those nested in another module of the unit. `descendants` and `subtree_rank` add up everything nested below a symbol.
 
@@ -59,7 +61,6 @@ Members:
 - [[RenderCtx]] — from `RenderCtx`, `new`, `render_crate`, `render_home`
 - [[Plan Module]] — from `enclosing_module`, `plan`, `startup_messages`
 - [[Explain Module]] — from `items`, `walk`
-- [[Manifests Module]] — from `declared`, `describe`
 - [[Generate Module]] — from `generate_with`
 - [[Render Module]] — from `top_children`
 

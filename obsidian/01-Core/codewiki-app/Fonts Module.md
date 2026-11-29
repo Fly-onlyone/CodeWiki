@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-This module puts two fonts inside the app program: Inter for the interface and JetBrains Mono for code. The CodeWiki themes name these two families. Because the font files are embedded, the app looks the same on a computer that has neither font installed. Both fonts use the SIL Open Font License, and the license texts sit beside the font files.
+This module puts two fonts inside the app program: Inter for the interface and JetBrains Mono for code. The bundled themes name these two families. Because the font files are embedded, the app looks the same on a computer that has neither font installed. Both fonts use the SIL Open Font License, and the license texts sit beside the font files.
 
 The files are static, one per weight. Variable builds are smaller, but DirectWrite lists variable Inter as "Inter Variable Text", a name a theme cannot use on every system.
 
@@ -24,7 +24,7 @@ If `add_fonts` fails, `register` prints a line to standard error and returns. Th
 
 ## Items
 
-- `pub const UI_FAMILY: &str` — family name of the bundled interface font. The CodeWiki themes must name exactly this; a test compares them.
+- `pub const UI_FAMILY: &str` — family name of the bundled interface font. The bundled themes must name exactly this; a test compares them.
 - `pub const MONO_FAMILY: &str` — family name of the bundled code font, checked the same way.
 - `pub fn register(cx: &App)` — register the bundled fonts with the text system. Call before any theme is applied.
 

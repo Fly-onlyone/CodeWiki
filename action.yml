@@ -1,4 +1,4 @@
-name: CodeWiki
+name: CodeWiki Check
 description: >-
   Run CodeWiki on a repository in CI: report its findings, and check that the
   committed wiki is what the code generates.

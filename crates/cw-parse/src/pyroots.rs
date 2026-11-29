@@ -24,8 +24,8 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use crate::ident::sanitize;
 use crate::jsbuild::{ancestors, join, join_norm, parent_dir};
-use crate::lang::sanitize;
 
 /// Build files that make a folder a Python project.
 const BUILD_FILES: [&str; 3] = ["pyproject.toml", "setup.py", "setup.cfg"];

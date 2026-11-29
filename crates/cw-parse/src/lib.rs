@@ -8,6 +8,7 @@ pub mod csharp;
 pub mod go;
 pub mod gomod;
 pub mod gradle;
+mod ident;
 pub mod java;
 pub mod jsbuild;
 pub mod kotlin;

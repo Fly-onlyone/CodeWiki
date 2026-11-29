@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::lang::sanitize;
+use crate::ident::sanitize;
 
 /// One `require` line.
 #[derive(Debug, Clone, PartialEq, Eq)]

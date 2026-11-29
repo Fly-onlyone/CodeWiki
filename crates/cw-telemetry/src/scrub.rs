@@ -5,11 +5,12 @@
 //! repository and often the user. So every absolute path in a message, an
 //! exception or a breadcrumb becomes [`PATH`]. The host name, the user, and
 //! the query string, headers, cookies and body of a request are dropped. A
-//! loaded program is named by its file name alone.
+//! loaded program is named by its file name alone, and so is the source file
+//! of a log record, which the build wrote as a path of its own machine.
 
 use std::borrow::Cow;
 
-use sentry::protocol::{Breadcrumb, DebugImage, Event};
+use sentry::protocol::{Breadcrumb, Context, DebugImage, Event, Value};
 
 /// What an absolute path is replaced by.
 pub const PATH: &str = "<path>";
@@ -47,6 +48,21 @@ pub fn event(mut event: Event<'static>, program: &str) -> Event<'static> {
         for image in &mut event.debug_meta.to_mut().images {
             if let DebugImage::Symbolic(image) = image {
                 image.name = file_name(&image.name).to_string();
+            }
+        }
+    }
+    // The log integration names the source file of a record as the build
+    // wrote it: an absolute path of the machine that built the program.
+    for context in event.contexts.values_mut() {
+        if let Context::Other(fields) = context {
+            for (key, value) in fields.iter_mut() {
+                if let Value::String(text) = value {
+                    if key == "logger.file" {
+                        *text = file_name(text).to_string();
+                    } else {
+                        scrub_string(text);
+                    }
+                }
             }
         }
     }
@@ -273,6 +289,37 @@ mod tests {
             code_id: None,
             debug_file: Some("codewiki.pdb".into()),
         })
+    }
+
+    #[test]
+    fn the_source_file_of_a_log_record_keeps_only_its_name() {
+        let mut event = Event::default();
+        event.contexts.insert(
+            "Rust Log Metadata".into(),
+            Context::Other(
+                [
+                    (
+                        "logger.file".to_string(),
+                        Value::from(r"D:\packages\cargo\registry\src\gpui\src\window.rs"),
+                    ),
+                    ("logger.line".to_string(), Value::from(700)),
+                    (
+                        "logger.note".to_string(),
+                        Value::from(r"read C:\Users\me\a.txt"),
+                    ),
+                ]
+                .into_iter()
+                .collect(),
+            ),
+        );
+
+        let event = super::event(event, "app");
+        let Some(Context::Other(fields)) = event.contexts.get("Rust Log Metadata") else {
+            panic!("the context is gone");
+        };
+        assert_eq!(fields["logger.file"], "window.rs");
+        assert_eq!(fields["logger.line"], 700);
+        assert_eq!(fields["logger.note"], "read <path>");
     }
 
     #[test]

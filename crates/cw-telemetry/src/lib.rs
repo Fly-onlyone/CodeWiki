@@ -16,7 +16,8 @@
 //! [`init`] replaces `cw_core::logs::init`: records still go to the log file,
 //! and an Error record also becomes a report, while Info and Warn records go
 //! along with the next report as its trail. The Error records of a lost
-//! graphics device that the UI recovers from are only trail too. A panic is
+//! graphics device that the UI recovers from are only trail too, and so is
+//! the pointer's place refused while Windows shows another desktop. A panic is
 //! reported with its
 //! backtrace. Before anything leaves the machine it is scrubbed ([`scrub`]):
 //! no host name, no absolute path, and no query string, headers or body of a
@@ -292,9 +293,10 @@ fn log_filter(metadata: &log::Metadata<'_>) -> LogFilter {
 }
 
 /// What a log record sends: what [`log_filter`] says, except that the
-/// records of a recovered graphics device loss go only as trail.
+/// records of a recovered graphics device loss, and of a pointer that
+/// another desktop holds, go only as trail.
 fn map_record(record: &log::Record<'_>) -> Vec<RecordMapping> {
-    if is_recovered_gpu_reset(record) {
+    if is_recovered_gpu_reset(record) || is_pointer_on_another_desktop(record) {
         return vec![RecordMapping::Breadcrumb(breadcrumb_from_record(record))];
     }
     let filter = log_filter(record.metadata());
@@ -327,6 +329,22 @@ fn is_recovered_gpu_reset(record: &log::Record<'_>) -> bool {
         && message.contains("0x887A0005"))
         || (from_gpui && message.starts_with("Failed to resize renderer, invalidating devices"))
         || message == "missing render target view"
+}
+
+/// Whether a record is gpui's failed read of the pointer's place while
+/// Windows shows a desktop that is not the user's: the sign-in screen, where
+/// an app started with Windows already draws, the lock screen or a UAC
+/// prompt. `GetCursorPos` then answers "Access is denied" (`0x80070005`),
+/// gpui goes on without the place, and nothing is wrong with the app: with
+/// "Start with Windows" on it was a report at every sign-in (the guest run of
+/// 2026-11-29, case AS2). Any other failure of that read stays a report.
+/// gpui's `log_err` leaves the record's target empty.
+fn is_pointer_on_another_desktop(record: &log::Record<'_>) -> bool {
+    if record.level() != log::Level::Error {
+        return false;
+    }
+    let message = record.args().to_string();
+    message.starts_with("unable to get cursor position") && message.contains("0x80070005")
 }
 
 /// Send what is queued, waiting up to two seconds. For a program that is
@@ -512,6 +530,28 @@ mod tests {
                 log::Level::Error,
                 "gpui_windows::platform",
                 "DirectX device lost detected: Error { code: HRESULT(0x887A0006) }"
+            ),
+            "E"
+        );
+    }
+
+    #[test]
+    fn a_pointer_held_by_another_desktop_is_only_trail() {
+        let error = log::Level::Error;
+        // As Sentry received it from an app that Windows started at sign-in.
+        assert_eq!(
+            mapped(
+                error,
+                "",
+                "unable to get cursor position: Access is denied. (0x80070005)"
+            ),
+            "B"
+        );
+        assert_eq!(
+            mapped(
+                error,
+                "",
+                "unable to get cursor position: The handle is invalid. (0x80070006)"
             ),
             "E"
         );

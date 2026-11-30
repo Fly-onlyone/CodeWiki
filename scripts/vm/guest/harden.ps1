@@ -72,7 +72,20 @@ if ($Audit) {
     }
 } else {
 # Protection is only as good as what it knows: fetch today's definitions.
-Invoke-Step "Defender definitions" { Update-MpSignature }
+Invoke-Step "Defender definitions" {
+    # The usual source can answer "completed with errors" for a guest whose
+    # definitions are weeks old (the checkpoint "Clean" on 2026-11-30, twice):
+    # then Microsoft Update, then Microsoft's own download centre.
+    $problem = $null
+    foreach ($source in $null, "MicrosoftUpdateServer", "MMPC") {
+        try {
+            if ($source) { Update-MpSignature -UpdateSource $source -ErrorAction Stop } else { Update-MpSignature -ErrorAction Stop }
+            $problem = $null
+            break
+        } catch { $problem = $_ }
+    }
+    if ($problem) { throw $problem }
+}
 Invoke-Step "Defender scanning" {
     Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false `
         -DisableScriptScanning $false -DisableBlockAtFirstSeen $false -DisableArchiveScanning $false

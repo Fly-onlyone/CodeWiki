@@ -62,7 +62,7 @@ use std::rc::Rc;
 
 use cw_client::{Backend, encode};
 use gpui_kit::base::motion::{Presence, Transition};
-use gpui_kit::base::{MarkdownNode, TextView, TextViewState, markdown_ast};
+use gpui_kit::base::{GlobalState, MarkdownNode, TextView, TextViewState, markdown_ast};
 use gpui_kit::component::input::{
     Editor, EditorState, Escape, InputEvent, InputState, MoveDown, MoveUp,
 };
@@ -6425,7 +6425,7 @@ fn title_bar(app: &Entity<AppView>, window: &mut Window, cx: &mut App) -> AnyEle
     let zoom_chip = Presence::new("zoom-indicator", zoom::indicator_shown(cx))
         .transition(Transition::new(mui::motion::scaled(mui::motion::EXIT)))
         .sample(window, cx);
-    TitleBar::new()
+    let bar = TitleBar::new()
         .bg(levels.chrome(glass::tinted(cx.theme().title_bar, cx)))
         .child(
             h_flex()
@@ -6444,7 +6444,18 @@ fn title_bar(app: &Entity<AppView>, window: &mut Window, cx: &mut App) -> AnyEle
                             .opacity(zoom_chip.progress),
                     )
                 }),
-        )
+        );
+    div()
+        .w_full()
+        .flex_none()
+        // A press on the bar moves the window, and Windows keeps the release
+        // of such a press to itself. The text selection of the page would
+        // begin with the press and never end: the next turn of the wheel
+        // then selected the note from its top to the pointer.
+        .on_mouse_down(MouseButton::Left, |_, _, cx| {
+            GlobalState::suppress_text_selection(cx);
+        })
+        .child(bar)
         .into_any_element()
 }
 

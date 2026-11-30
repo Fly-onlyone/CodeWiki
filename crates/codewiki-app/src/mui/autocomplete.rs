@@ -26,7 +26,7 @@ use std::sync::Arc;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    Anchor, App, Bounds, ElementId, InteractiveElement as _, IntoElement, MouseButton,
+    Anchor, App, Bounds, ElementId, Hsla, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, Pixels, RenderOnce, ScrollHandle, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, anchored, deferred, div, point,
 };
@@ -34,15 +34,55 @@ use gpui_kit::{
 use super::list::{self, ListItemButton};
 use super::motion::{Enter, EnterExt as _};
 use super::surfaces;
+use crate::contrast::{self, Rgb};
 use crate::icons::Glyph;
 use crate::zoom::px;
 
-/// The list casts the shadow of the app's menus (`Popover.js`: elevation 8).
+/// The list is raised as the app's menus are (`Popover.js`: elevation 8).
 /// `Autocomplete.js` gives its `Paper` no elevation of its own, so `Paper.js`
 /// defaults to 1, and at 1 the list did not stand out from a page of rows
 /// like its own: on Home the projects showed cut off right under the
 /// suggestions and the two read as one doubled list.
 const ELEVATION: usize = 8;
+
+/// `styles/getOverlayAlpha.js`: how much white `Paper.js` lays over a raised
+/// surface in a dark theme, `4.5 * ln(elevation + 1) + 2` percent. A shadow
+/// hardly shows on a dark page, so there the lighter surface is what lifts
+/// the list off it: 12% at elevation 8.
+fn overlay_alpha(elevation: usize) -> f32 {
+    if elevation == 0 {
+        return 0.0;
+    }
+    ((4.5 * (elevation as f32 + 1.0).ln() + 2.0) / 100.0).min(1.0)
+}
+
+/// How much white the list's surface takes in a dark theme: MUI's share for
+/// its elevation, or the most below it that still leaves each of `texts`
+/// readable on the surface (`contrast::AA`). The quiet second line of a row
+/// is the first to go: at MUI's 12% it fell under AA in Everforest Dark. A
+/// text that is not readable on the plain surface either does not hold the
+/// list down.
+fn lift(surface: Rgb, texts: &[Rgb]) -> f32 {
+    const STEP: f32 = 0.005;
+    let holds = |share: f32| {
+        let lifted = contrast::over(contrast::WHITE, share, surface);
+        texts.iter().all(|&text| {
+            contrast::ratio(text, surface) < contrast::AA
+                || contrast::ratio(text, lifted) >= contrast::AA
+        })
+    };
+    let mut share = overlay_alpha(ELEVATION);
+    while share > 0.0 && !holds(share) {
+        share = (share - STEP).max(0.0);
+    }
+    share
+}
+
+/// A theme color as the contrast module takes it.
+fn rgb(color: Hsla) -> Rgb {
+    let color = color.to_rgb();
+    [color.r, color.g, color.b]
+}
 /// `Autocomplete.js`, listbox: `maxHeight: '40vh'`.
 const HEIGHT_SHARE: f32 = 0.4;
 /// `Autocomplete.js`, listbox: `padding: '8px 0'`.
@@ -227,7 +267,23 @@ impl RenderOnce for Listbox {
             scroll.handle.clone()
         });
 
+        let surface = {
+            let theme = cx.theme();
+            if theme.is_dark() {
+                let texts = [rgb(theme.popover_foreground), rgb(theme.muted_foreground)];
+                let white = Hsla {
+                    h: 0.0,
+                    s: 0.0,
+                    l: 1.0,
+                    a: lift(rgb(theme.popover), &texts),
+                };
+                theme.popover.blend(white)
+            } else {
+                theme.popover
+            }
+        };
         let paper = surfaces::paper(ELEVATION, cx)
+            .bg(surface)
             .w(self.anchor.size.width)
             .overflow_hidden()
             .occlude()
@@ -253,5 +309,57 @@ impl RenderOnce for Listbox {
                 .child(paper),
         )
         .with_priority(1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_raised_surface_gets_muis_overlay() {
+        assert_eq!(overlay_alpha(0), 0.0);
+        // `getOverlayAlpha.js`: 5% at elevation 1, 12% at 8, 16% at 24.
+        assert!((overlay_alpha(1) - 0.051).abs() < 0.001);
+        assert!((overlay_alpha(8) - 0.119).abs() < 0.001);
+        assert!((overlay_alpha(24) - 0.165).abs() < 0.001);
+        assert!(overlay_alpha(ELEVATION) > overlay_alpha(1));
+    }
+
+    /// The lighter surface must not cost the list its text: a row's label
+    /// and the quieter line under it, in every bundled dark theme.
+    #[test]
+    fn the_lifted_list_keeps_every_bundled_dark_theme_readable() {
+        use crate::contrast::{AA, WHITE};
+        let mut themes = 0;
+        let mut least = 1.0_f32;
+        for content in crate::bundled_themes::BUNDLED {
+            let set: serde_json::Value = serde_json::from_str(content).unwrap();
+            for theme in set["themes"].as_array().unwrap() {
+                if theme["mode"] != "dark" {
+                    continue;
+                }
+                let color = |key: &str| {
+                    theme["colors"][key]
+                        .as_str()
+                        .and_then(contrast::parse_hex)
+                        .unwrap_or_else(|| panic!("{} has no {key}", theme["name"]))
+                };
+                let popover = color("popover.background");
+                let texts = [color("popover.foreground"), color("muted.foreground")];
+                let share = lift(popover, &texts);
+                let surface = contrast::over(WHITE, share, popover);
+                for text in texts {
+                    let ratio = contrast::ratio(text, surface);
+                    assert!(ratio >= AA, "{}: {ratio} at {share}", theme["name"]);
+                }
+                least = least.min(share);
+                themes += 1;
+            }
+        }
+        assert!(themes >= 8, "{themes} dark themes");
+        // Lighter than the plain surface in every theme, or the list does
+        // not stand out there.
+        assert!(least >= 0.04, "the least lift is {least}");
     }
 }

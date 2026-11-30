@@ -4337,15 +4337,18 @@ impl AppView {
             )
             .child({
                 let view = cx.entity_id();
+                let mut button = IconButton::new("open-recent", icons::HISTORY)
+                    .small()
+                    .toggled(self.recent_menu_open)
+                    .disabled(self.backend.is_none())
+                    .on_click(cx.listener(|this, _, window, cx| this.open_recent_menu(window, cx)));
+                // The menu hangs under the button, where the tooltip would
+                // lie over its first row while the pointer still rests there.
+                if !self.recent_menu_open {
+                    button = button.tooltip("Open recent");
+                }
                 self.recent_anchor.track(
-                    IconButton::new("open-recent", icons::HISTORY)
-                        .tooltip("Open recent")
-                        .small()
-                        .toggled(self.recent_menu_open)
-                        .disabled(self.backend.is_none())
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.open_recent_menu(window, cx)),
-                        ),
+                    button,
                     // An open menu follows its button when the window is resized.
                     move |_, cx| doc_view::notify_after_draw(view, cx),
                 )
@@ -4513,14 +4516,16 @@ impl AppView {
             })
             .child({
                 let view = cx.entity_id();
+                let mut button = IconButton::new("theme", icons::THEME)
+                    .tint(icons::tint(icons::THEME, cx))
+                    .small()
+                    .on_click(cx.listener(|this, _, window, cx| this.open_theme_menu(window, cx)));
+                // As for Open recent: no tooltip over the menu it opened.
+                if !self.theme_menu_open {
+                    button = button.tooltip(format!("Theme: {}", cx.theme().theme_name()));
+                }
                 self.theme_anchor.track(
-                    IconButton::new("theme", icons::THEME)
-                        .tint(icons::tint(icons::THEME, cx))
-                        .tooltip(format!("Theme: {}", cx.theme().theme_name()))
-                        .small()
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.open_theme_menu(window, cx)),
-                        ),
+                    button,
                     // An open menu follows its button when the window is resized.
                     move |_, cx| doc_view::notify_after_draw(view, cx),
                 )

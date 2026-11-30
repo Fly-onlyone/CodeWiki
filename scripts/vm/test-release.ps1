@@ -2151,13 +2151,21 @@ Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the 
         Start-GuestApp -Arguments $guestRepo, "settings:appearance"
         Wait-AppPage -TimeoutSec 12
         Hold-For 1.5 -Reason "the page's entrance animation"
+        # The Tabs card is under Zoom, below the fold of a window this size:
+        # the wheel takes the page to its end, where the card is in view.
+        $settings = Get-GuestWindowInfo "codewiki-app"
+        if ($settings) {
+            Move-Pointer -X ($settings.Left + [int]($settings.Width / 2)) -Y ($settings.Top + [int]($settings.Height / 2))
+            Wait-ScreenSettled -TimeoutSec 1
+            Send-Scroll -12; Wait-ScreenSettled -TimeoutSec 3
+        }
         $taken += Shot "tabs-settings"
     } finally {
         Stop-GuestApp
         Set-GuestTabPref "tabs"; Set-GuestTabPref "new_tab"
     }
     Add-Result -Id "TT1" -Title "Tab tools" -Expect "both menus open at the pointer; no row keeps a mark after its menu closes; three tabs, then one; no strip with tabs off; a tab per note with new tabs on" -Status note -Shots $taken `
-        -Observed "window placed at 992x688 on _HOME. Right-clicked Core > Overview, Escape, pointer to the title bar; Ctrl+clicked Operations > Build and Test, middle-clicked Core > Overview; right-clicked the first tab, Down, Enter; then tabs.txt = off and a Ctrl+click on Build and Test; then new_tab.txt = on and clicks on Core > Overview and Build and Test; both files removed after. Read the screenshots: (1) a menu at the pointer with 'Open in new tab' and 'Copy note path', the row tinted; (2) no menu and no row filled except the open note's; (3) three tabs: Wiki map, Build and Test, Overview, the last selected; (4) a menu under the first tab: Close, Close others, Close to the right, Close all, Reveal in sidebar, Copy note path; (5) one tab, Wiki map; (6) no tab strip, the page shows Build and Test; (7) three tabs: Wiki map, Overview, Build and Test; (8) Settings > Appearance with a Tabs card: 'Tabs' on and 'Open notes in a new tab' off (it may need the page scrolled: the card is under Zoom)"
+        -Observed "window placed at 992x688 on _HOME. Right-clicked Core > Overview, Escape, pointer to the title bar; Ctrl+clicked Operations > Build and Test, middle-clicked Core > Overview; right-clicked the first tab, Down, Enter; then tabs.txt = off and a Ctrl+click on Build and Test; then new_tab.txt = on and clicks on Core > Overview and Build and Test; both files removed after. Read the screenshots: (1) a menu at the pointer with 'Open in new tab' and 'Copy note path', the row tinted; (2) no menu and no row filled except the open note's; (3) three tabs: Wiki map, Build and Test, Overview, the last selected; (4) a menu under the first tab: Close, Close others, Close to the right, Close all, Reveal in sidebar, Copy note path; (5) one tab, Wiki map; (6) no tab strip, the page shows Build and Test; (7) three tabs: Wiki map, Overview, Build and Test; (8) Settings > Appearance, scrolled to its end, with a Tabs card: 'Tabs' on and 'Open notes in a new tab' on, as new_tab.txt still says here"
 }
 
 # ---------------------------------------------------------------- AC1, how many notes a session explains (0.5.0)
@@ -2767,6 +2775,12 @@ Test-Case "Z1" "Zoom the whole app with Ctrl+wheel" "two notches up zoom in, two
     Wait-ScreenSettled -TimeoutSec 1
     $a = Shot "zoom-100"
     $start = (Invoke-GuestScript -Script $read).Output.Trim()
+    # A turn of the wheel down and back with no key held. Start-GuestApp
+    # clicked the title bar; until 0.8.1 that click began a text selection
+    # that never ended, and the wheel then selected the note from its top to
+    # the pointer. The picture after it must show no selected text.
+    Send-Scroll -1; Wait-ScreenSettled -TimeoutSec 2; Send-Scroll 1; Wait-ScreenSettled -TimeoutSec 2
+    $wheel = Shot "zoom-plain-wheel"
     Send-CtrlWheel 1; Wait-ScreenSettled -TimeoutSec 1
     Send-CtrlWheel 1; Wait-ScreenSettled -TimeoutSec 3
     $zoomed = (Invoke-GuestScript -Script $read).Output.Trim()
@@ -2783,8 +2797,8 @@ Test-Case "Z1" "Zoom the whole app with Ctrl+wheel" "two notches up zoom in, two
     $up = [int]::TryParse($zoomed, [ref]$level) -and $level -gt 100
     $ok = $up -and $back -eq "100" -and $reset -eq "100"
     Add-Result -Id "Z1" -Title "Zoom the whole app with Ctrl+wheel" -Expect "zoom.txt: above 100 after two notches up, 100 after two down, 100 after Ctrl+0" `
-        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $b, $c, $d) `
-        -Observed "zoom.txt at the start '$start'; after two notches up with Ctrl held '$zoomed'; after two down '$back'; after one up and Ctrl+0 '$reset'; read the screenshots: the second is larger than the first and shows the level chip in the title bar, the third and fourth look like the first (the title bar never changes size)"
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $wheel, $b, $c, $d) `
+        -Observed "zoom.txt at the start '$start'; after two notches up with Ctrl held '$zoomed'; after two down '$back'; after one up and Ctrl+0 '$reset'; read the screenshots: the second, after a plain turn of the wheel down and back, looks like the first; the third is larger and shows the level chip in the title bar; the fourth and fifth look like the first (the title bar never changes size); in none of them is any text of the note selected"
     Stop-GuestApp
 }
 

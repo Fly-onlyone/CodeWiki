@@ -4,7 +4,7 @@ tags: [core, cw-core]
 
 # Visibility
 
-> `Visibility` enum defined in `cw_core::model` with 2 methods.
+> Who can reach a symbol.
 
 ## What it does
 
@@ -24,8 +24,8 @@ Declared as `pub enum Visibility`.
 
 Members:
 
-- `pub fn as_str(self) -> &'static str` — public method, returns `&'static str`.
-- `pub fn parse(s: &str) -> Self` — public method, returns `Self`; called by `symbol_from_row`.
+- `pub fn as_str(self) -> &'static str` — the lowercase name of the visibility, as it is stored. `Visibility::parse` reads it back.
+- `pub fn parse(s: &str) -> Self` — the visibility of a name written by `Visibility::as_str`; any other text gives `Private`.
 
 ## Used by
 

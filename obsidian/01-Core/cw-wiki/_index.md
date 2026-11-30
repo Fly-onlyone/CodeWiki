@@ -47,7 +47,7 @@ tags: [moc, core, cw-wiki]
 - [[Slot]] — the place that holds the embedder in use.
 - [[Tally]] — files, lines, folders and languages of a set of source files.
 - [[TestFn]] — A `#[test]`-like function found in a file.
-- [[TestKind]] — `TestKind` enum defined in `cw_wiki::testmap`.
+- [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.

@@ -20,8 +20,8 @@ Declared as `pub(crate) struct ProposalCounts<T = usize>`.
 
 Members:
 
-- `fn clone(&self) -> Self` — public method, returns `Self`; called by `ProposalCounts::start`.
-- `fn default() -> Self` — public method, returns `Self`; called by `state`.
+- `fn clone(&self) -> Self` — A handle to the same count slot, not a new one.
+- `fn default() -> Self` — A slot with no count running.
 - `get` — the repositories counted within `wait` from now. `count` counts every repository and tells each one it found; it runs on a thread of its own, and only when no count runs yet.
 - `start` — the count that runs, or a new one when none does.
 

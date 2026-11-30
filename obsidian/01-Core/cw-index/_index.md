@@ -10,7 +10,7 @@ tags: [moc, core, cw-index]
 
 - [[cw-index]] — SQLite index: files, symbols, edges, metrics and full-text search for CodeWiki.
 - [[Document]] — one searchable unit.
-- [[Index]] — `Index` struct defined in `cw_index::store` with 19 methods.
+- [[Index]] — the index: a SQLite database of the structural facts of a repository.
 - [[Schema Module]] — database schema.
 - [[Search Module]] — Full-text search over notes, symbols and files (SQLite FTS5, BM25).
 - [[Store Module]] — reads and writes of structural facts.

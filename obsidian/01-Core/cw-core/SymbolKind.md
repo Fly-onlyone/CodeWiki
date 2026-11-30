@@ -4,7 +4,7 @@ tags: [core, cw-core]
 
 # SymbolKind
 
-> `SymbolKind` enum defined in `cw_core::model` with 3 methods.
+> What kind of item a symbol is.
 
 ## What it does
 
@@ -26,8 +26,8 @@ Declared as `pub enum SymbolKind`.
 
 Members:
 
-- `pub fn as_str(self) -> &'static str` — public method, returns `&'static str`.
-- `pub fn parse(s: &str) -> Option<Self>` — public method, returns `Option<Self>`; called by `symbol_from_row`.
+- `pub fn as_str(self) -> &'static str` — the snake_case name of the kind, as it is stored. `SymbolKind::parse` reads it back.
+- `pub fn parse(s: &str) -> Option<Self>` — the kind of a name written by `SymbolKind::as_str`; `None` for any other text.
 - `pub fn is_type(self) -> bool` — types are the symbols that can earn their own concept note.
 
 ## Used by

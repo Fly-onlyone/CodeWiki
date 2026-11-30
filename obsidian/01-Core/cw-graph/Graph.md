@@ -4,7 +4,7 @@ tags: [core, cw-graph]
 
 # Graph
 
-> `Graph` struct defined in `cw_graph::graph` with 7 methods.
+> A directed weighted graph.
 
 ## What it does
 
@@ -26,10 +26,10 @@ Members:
 
 - `from_weighted` — build from weighted pairs. Parallel edges are merged by summing weights; self loops are dropped. Nodes are sorted by name for determinism.
 - `from_edges` — build from resolved edges, keeping only `kinds` and weighting each edge by its confidence.
-- `pub fn len(&self) -> usize` — public method, returns `usize`; called by `Graph::from_weighted`, `Graph::undirected`.
-- `pub fn is_empty(&self) -> bool` — public method, returns `bool`.
-- `pub fn edge_count(&self) -> usize` — public method, returns `usize`.
-- `pub fn id(&self, name: &str) -> Option<usize>` — public method, returns `Option<usize>`.
+- `pub fn len(&self) -> usize` — the number of nodes.
+- `pub fn is_empty(&self) -> bool` — true when the graph has no node.
+- `pub fn edge_count(&self) -> usize` — the number of edges, counted along the outgoing lists.
+- `pub fn id(&self, name: &str) -> Option<usize>` — the number of the node called `name`; `None` when there is no such node.
 - `pub fn undirected(&self) -> Vec<Vec<(usize, f64)>>` — symmetric adjacency: weights of both directions summed per neighbor.
 
 ## Depends on

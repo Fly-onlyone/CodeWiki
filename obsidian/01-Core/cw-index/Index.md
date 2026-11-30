@@ -4,7 +4,7 @@ tags: [core, cw-index]
 
 # Index
 
-> `Index` struct defined in `cw_index::store` with 19 methods.
+> The index: a SQLite database of the structural facts of a repository.
 
 ## What it does
 
@@ -30,24 +30,24 @@ Declared as `pub struct Index`.
 
 Members:
 
-- `pub fn open(path: &Path) -> Result<Self>` — public method, returns `Result<Self>`; called by `open_existing_index_in`, `open_index`, `open_index_in`.
-- `pub fn open_in_memory() -> Result<Self>` — public method, returns `Result<Self>`.
+- `pub fn open(path: &Path) -> Result<Self>` — open the index at `path`, creating the file and its folders. An index with another schema version is dropped and starts empty.
+- `pub fn open_in_memory() -> Result<Self>` — an index that lives in memory only, with the same schema, for tests.
 - `fn init(conn: Connection) -> Result<Self>` — private method, returns `Result<Self>`; called by `Index::open`, `Index::open_in_memory`.
 - `pub fn replace_facts(&mut self, facts: &RepoFacts) -> Result<()>` — replace every structural fact in one transaction.
-- `pub fn set_meta(&self, key: &str, value: &str) -> Result<()>` — public method, returns `Result<()>`.
-- `pub fn meta(&self, key: &str) -> Result<Option<String>>` — public method, returns `Result<Option<String>>`.
-- `pub fn files(&self) -> Result<Vec<FileRecord>>` — public method, returns `Result<Vec<FileRecord>>`.
-- `pub fn symbols(&self) -> Result<Vec<Symbol>>` — public method, returns `Result<Vec<Symbol>>`.
-- `pub fn symbol(&self, qualified: &str) -> Result<Option<Symbol>>` — public method, returns `Result<Option<Symbol>>`.
-- `pub fn symbols_in_file(&self, file: &str) -> Result<Vec<Symbol>>` — public method, returns `Result<Vec<Symbol>>`.
+- `pub fn set_meta(&self, key: &str, value: &str) -> Result<()>` — store `value` under `key`, replacing any earlier value.
+- `pub fn meta(&self, key: &str) -> Result<Option<String>>` — the value stored under `key`; `None` when there is none.
+- `pub fn files(&self) -> Result<Vec<FileRecord>>` — every indexed file, ordered by path.
+- `pub fn symbols(&self) -> Result<Vec<Symbol>>` — every symbol, ordered by qualified name.
+- `pub fn symbol(&self, qualified: &str) -> Result<Option<Symbol>>` — the symbol with this qualified name; `None` when there is none.
+- `pub fn symbols_in_file(&self, file: &str) -> Result<Vec<Symbol>>` — the symbols of one file, in source order.
 - `pub fn find_symbols(&self, needle: &str, limit: usize) -> Result<Vec<Symbol>>` — symbols whose bare or qualified name contains `needle`, exact bare-name matches first.
-- `pub fn edges(&self) -> Result<Vec<Edge>>` — public method, returns `Result<Vec<Edge>>`.
-- `pub fn edges_from(&self, node: &str) -> Result<Vec<Edge>>` — public method, returns `Result<Vec<Edge>>`.
-- `pub fn edges_to(&self, node: &str) -> Result<Vec<Edge>>` — public method, returns `Result<Vec<Edge>>`.
-- `pub fn crates(&self) -> Result<Vec<CrateInfo>>` — public method, returns `Result<Vec<CrateInfo>>`.
-- `pub fn external_uses(&self) -> Result<Vec<ExternalUse>>` — public method, returns `Result<Vec<ExternalUse>>`.
-- `pub fn replace_metrics(&mut self, metrics: &[(String, NodeMetrics)]) -> Result<()>` — public method, returns `Result<()>`.
-- `pub fn metrics(&self) -> Result<Vec<(String, NodeMetrics)>>` — public method, returns `Result<Vec<(String, NodeMetrics)>>`; called by `Index::replace_metrics`.
+- `pub fn edges(&self) -> Result<Vec<Edge>>` — every edge, ordered by source, destination and kind.
+- `pub fn edges_from(&self, node: &str) -> Result<Vec<Edge>>` — the edges that leave `node`, ordered by destination and kind.
+- `pub fn edges_to(&self, node: &str) -> Result<Vec<Edge>>` — the edges that arrive at `node`, ordered by source and kind.
+- `pub fn crates(&self) -> Result<Vec<CrateInfo>>` — the crates found in the repository, ordered by name.
+- `pub fn external_uses(&self) -> Result<Vec<ExternalUse>>` — the external crates each file imports, with the names it takes from them, ordered by crate and file.
+- `pub fn replace_metrics(&mut self, metrics: &[(String, NodeMetrics)]) -> Result<()>` — replace every stored metric in one transaction. Each pair is a node and its metrics.
+- `pub fn metrics(&self) -> Result<Vec<(String, NodeMetrics)>>` — every stored metric with its node, ordered by node.
 
 And 1 more private item with no comment.
 

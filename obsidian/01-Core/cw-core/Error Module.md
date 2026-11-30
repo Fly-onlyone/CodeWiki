@@ -20,8 +20,8 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 
 ## Items
 
-- `pub type Result<T> = std::result::Result<T, Error>` — public type alias; used by `Embedder::embed`, `Embedder::embed_query`, `Embedder::probe`, `Facts::load` and 216 more.
-- [[Error]] — enum
+- `pub type Result<T> = std::result::Result<T, Error>` — `Result` with this crate's `Error` as the error type.
+- [[Error]] — the error every engine crate returns.
 
 ## Depends on
 

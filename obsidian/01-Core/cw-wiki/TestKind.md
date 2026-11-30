@@ -4,7 +4,7 @@ tags: [core, cw-wiki]
 
 # TestKind
 
-> `TestKind` enum defined in `cw_wiki::testmap`.
+> Where a test is written.
 
 ## What it does
 

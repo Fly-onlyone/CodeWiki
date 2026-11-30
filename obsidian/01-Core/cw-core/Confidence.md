@@ -30,9 +30,9 @@ Declared as `pub enum Confidence`.
 
 Members:
 
-- `pub fn weight(self) -> f64` — public method, returns `f64`.
-- `pub fn as_str(self) -> &'static str` — public method, returns `&'static str`.
-- `pub fn parse(s: &str) -> Self` — public method, returns `Self`; called by `edge_from_row`.
+- `pub fn weight(self) -> f64` — the weight an edge of this confidence gets in graph measures: 0.25 low, 0.6 medium, 1.0 high.
+- `pub fn as_str(self) -> &'static str` — the lowercase name of the confidence, as it is stored. `Confidence::parse` reads it back.
+- `pub fn parse(s: &str) -> Self` — the confidence of a name written by `Confidence::as_str`; any other text gives `Low`.
 
 ## Used by
 

@@ -31,8 +31,8 @@ The module is a table of constants plus a few small functions that turn them int
 - `pub const SPACING: f32` — one step of MUI's spacing scale (`theme.spacing(1)`).
 - `pub fn easing(points: [f32; 4]) -> impl Fn(f32) -> f32` — an easing function for one of the `curve` constants.
 - `pub struct StateOpacity` — how strongly a state tints a control. `styles/createPalette.js`, the `action` object of the light and the dark palette.
-- `pub const LIGHT_STATES: StateOpacity` — public constant; used by `LIGHT_RATIO`, `states`.
-- `pub const DARK_STATES: StateOpacity` — public constant; used by `LIGHT_RATIO`, `states`.
+- `pub const LIGHT_STATES: StateOpacity` — the state opacities of a light theme.
+- `pub const DARK_STATES: StateOpacity` — the state opacities of a dark theme.
 - `pub fn states(dark: bool) -> StateOpacity` — the state opacities for a dark or a light theme.
 - `const UMBRA: f32` — opacity of the three layers of an elevation shadow. `styles/shadows.js`.
 - `pub const MAX_ELEVATION: usize` — the highest elevation MUI defines.

@@ -28,10 +28,10 @@ Declared as `pub struct Library`.
 
 Members:
 
-- `pub fn new(root: Option<&'static str>) -> Self` — public method, returns `Self`; called by `library`.
+- `pub fn new(root: Option<&'static str>) -> Self` — an empty library. `root` names the component that may serve as the entry when a program has no `root` statement.
 - `pub fn component(mut self, name: &'static str, params: &[(&'static str, Kind, bool)]) -> Self` — add a component. `params` lists `(name, kind, required)`.
-- `pub fn get(&self, name: &str) -> Option<&Component>` — public method, returns `Option<&Component>`.
-- `pub fn names(&self) -> impl Iterator<Item = &'static str> + '_` — public method, returns `impl Iterator<Item = &'static str> + '_`.
+- `pub fn get(&self, name: &str) -> Option<&Component>` — the component called `name`, if the library has one.
+- `pub fn names(&self) -> impl Iterator<Item = &'static str> + '_` — the names of all components, in sorted order.
 - `pub fn signatures(&self) -> String` — one line per component, in the signature form the specification uses in prompts: `Stat(label: string, value: string, trend?: string)`.
 
 ## Depends on

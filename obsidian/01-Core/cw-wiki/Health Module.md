@@ -26,23 +26,23 @@ The dead-path check depends on who wrote the note. A generated note no agent exp
 
 ## Items
 
-- `pub enum Certainty` — public enum; used by `DeadSymbol`.
-- `pub struct DeadSymbol` — public struct; used by `dead_code`.
+- `pub enum Certainty` — how sure the index is that a symbol is unused.
+- `pub struct DeadSymbol` — A symbol that nothing references, with where it is and why it is listed. `lines` is its length in lines.
 - `pub(crate) const PASSIVE_ATTRS: [&str; 13]` — attributes that only describe an item and never make it reachable.
 - `fn is_kotlin_dispatch(symbol: &Symbol) -> bool` — A Kotlin member the language reaches by itself: one that overrides, which the supertype's callers reach, and an operator, which an expression calls.
 - `fn is_go_entry_point(symbol: &Symbol) -> bool` — the functions the Go runtime calls: `main`, and each `init`.
 - `fn is_go_api(symbol: &Symbol, by_name: &HashMap<&str, &Symbol>) -> bool` — an exported Go name outside `package main` and outside an `internal` folder is the package's API, which code outside the repository may use.
 - `fn is_csharp_main(symbol: &Symbol) -> bool` — A C# program's `Main`, which the runtime calls.
 - `pub fn dead_code(index: &Index) -> Result<Vec<DeadSymbol>>` — symbols nothing refers to. Reported: functions, methods, types, constants and statics with no incoming call, reference or implementation edge. Skipped: entry points, tests, trait items and trait-impl methods (reached by dynamic dispatch), enum and struct members, and anything public in a library crate (it is API).
-- `pub enum DriftKind` — public enum; used by `Drift`.
-- `pub struct Drift` — public struct; used by `DocReport`, `doc_drift`.
-- `pub struct DocReport` — public struct; used by `doc_drift`.
+- `pub enum DriftKind` — what is wrong with the note, as `Drift` reports it.
+- `pub struct Drift` — one way a note has drifted from the repository. `note` is the note, `detail` says what is missing or changed.
+- `pub struct DocReport` — how much of the code the notes cover, and where they have drifted.
 - `fn fenced_out(text: &str) -> impl Iterator<Item = &str>` — the lines of a note's text that stand outside its fenced code blocks.
 - `fn repo_path(span: &str) -> Option<&str>` — the repository path a backticked span names, read from the repository root as `gone::path_in` reads it: a leading `./` goes, and a span that climbs out with `..` names none. An import specifier (`./util/text`) is then no path of the repository unless its folder is one.
 - `fn looks_like_path(span: &str) -> bool` — does a backticked span look like a repo path (`src/a.rs`, `crates/cw-core/`)?
 - `pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport>` — where the documentation no longer matches the code.
-- `pub struct Finding` — public struct; used by `FileHealth`, `file_health`.
-- `pub struct FileHealth` — public struct; used by `file_health`.
+- `pub struct Finding` — one thing a detector found in a file.
+- `pub struct FileHealth` — the health of one source file: its score and the findings that lowered it.
 - `pub(crate) const MANY_METHODS: usize` — internal constant; used by `extract_types`, `file_health`.
 - `fn parameter_count(signature: &str) -> usize` — number of parameters in a function signature, not counting a receiver. Counts top-level commas of the first parenthesised group, so generic arguments and nested tuples do not inflate it.
 - `pub fn file_health(index: &Index) -> Result<Vec<FileHealth>>` — health score for every source file with symbol support, worst first.

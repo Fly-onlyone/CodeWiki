@@ -20,7 +20,7 @@ A graph is built with `from_weighted` or `from_edges`. The second one keeps only
 
 ## Items
 
-- [[Graph]] — struct
+- [[Graph]] — A directed weighted graph.
 
 ## Gotchas
 

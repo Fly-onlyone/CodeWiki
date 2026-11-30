@@ -4,7 +4,7 @@ tags: [core, openui-lang]
 
 # Node
 
-> `Node` enum defined in `openui_lang::eval` with 4 methods.
+> A value of the evaluated tree: a literal, a list, a map or a component call.
 
 ## What it does
 
@@ -28,8 +28,8 @@ Declared as `pub enum Node`.
 
 Members:
 
-- `pub fn as_text(&self) -> Option<&str>` — public method, returns `Option<&str>`; called by `text`.
-- `pub fn as_list(&self) -> &[Node]` — public method, returns `&[Node]`; called by `list_of`, `review`.
+- `pub fn as_text(&self) -> Option<&str>` — the text of a `Text` node; `None` for any other node.
+- `pub fn as_list(&self) -> &[Node]` — the items of a `List` node; empty for any other node.
 - `fn display(&self) -> String` — text form used by string concatenation.
 
 And 1 more private item with no comment.

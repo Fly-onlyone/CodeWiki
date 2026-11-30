@@ -22,13 +22,13 @@ Small state changes use the short ones: checkbox, switch, icon buttons and list 
 
 ## Items
 
-- `pub const SHORTEST: Duration` — public constant; used by `Checkbox::render`, `IconButton::render`, `ListItemButton::render`, `Switch::render` and 1 more.
-- `pub const SHORTER: Duration` — public constant; used by `Select::render`, `TextField::render`, `table_row`.
-- `pub const SHORT: Duration` — public constant.
-- `pub const STANDARD: Duration` — public constant; used by `ListFolder::render`, `glide`.
-- `pub const COMPLEX: Duration` — public constant.
-- `pub const ENTERING_SCREEN: Duration` — public constant; used by `drawer`.
-- `pub const LEAVING_SCREEN: Duration` — public constant; used by `drawer`.
+- `pub const SHORTEST: Duration` — 150 ms, for small changes such as a switch or a hover tint.
+- `pub const SHORTER: Duration` — 200 ms.
+- `pub const SHORT: Duration` — 250 ms.
+- `pub const STANDARD: Duration` — 300 ms.
+- `pub const COMPLEX: Duration` — 375 ms, the longest.
+- `pub const ENTERING_SCREEN: Duration` — 225 ms, for something that enters the screen.
+- `pub const LEAVING_SCREEN: Duration` — 195 ms, for something that leaves the screen.
 
 ## Used by
 

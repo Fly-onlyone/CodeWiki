@@ -28,10 +28,10 @@ Every enum has `as_str` and `parse` for the text stored in the index. They seria
 
 - [[Language]] — source language of a file.
 - `pub struct FileRecord` — one indexed source file. `path` is repo-relative with forward slashes.
-- [[SymbolKind]] — enum
-- [[Visibility]] — enum
+- [[SymbolKind]] — what kind of item a symbol is.
+- [[Visibility]] — who can reach a symbol.
 - [[Symbol]] — A named code entity.
-- `pub enum EdgeKind` — public enum; used by `DEPENDENCY_KINDS`, `Edge`, `Graph::from_edges`, `Resolver::resolve`.
+- `pub enum EdgeKind` — what a directed edge between two nodes means.
 - [[Confidence]] — how sure the resolver is that an edge is real.
 - `pub struct Edge` — A directed relation between two nodes. A node is a symbol's qualified name, or a repo-relative file path prefixed with `file:` for file-level nodes.
 - `pub fn file_node(path: &str) -> String` — node id for a file-level node.

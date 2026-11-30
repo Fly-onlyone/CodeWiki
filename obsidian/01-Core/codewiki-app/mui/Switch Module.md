@@ -31,8 +31,8 @@ The knob is wired through `Base::attach` for hover, focus ring, ripple and keybo
 - `const PADDING: f32` — `Switch.js`, `SwitchRoot`: `padding: 12` around the track.
 - `pub const INSET: f32` — how far the track is from the switch's left edge. A row that lines the track up with what is above it pulls the switch left by this much, as MUI's `FormControlLabel` does (`marginLeft: -11`).
 - `const TRACK_WIDTH: f32` — `Switch.js`, `SwitchRoot`: `width: 34 + 12 * 2`, `height: 14 + 12 * 2`.
-- `pub const WIDTH: f32` — public constant; used by `Switch::render`.
-- `pub const HEIGHT: f32` — public constant; used by `Switch::render`.
+- `pub const WIDTH: f32` — width of a whole switch: the track and the padding on both sides.
+- `pub const HEIGHT: f32` — height of a whole switch: the track and the padding above and below.
 - `const THUMB: f32` — `Switch.js`, `SwitchThumb`: `width: 20`, `height: 20`.
 - `const THUMB_PADDING: f32` — `SwitchBase.js`, `SwitchBaseRoot`: `padding: 9` around the thumb.
 - `const HALO: f32` — the round area around the thumb.

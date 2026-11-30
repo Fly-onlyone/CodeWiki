@@ -9,10 +9,10 @@ tags: [moc, core, openui-lang]
 ## Notes
 
 - [[Eval Module]] — static evaluation of a program into a tree of elements.
-- [[Kind]] — `Kind` enum defined in `openui_lang::eval`.
+- [[Kind]] — the type a component parameter expects.
 - [[Lexer Module]] — tokenizer for OpenUI Lang.
 - [[Library]] — the set of components a program may use.
-- [[Node]] — `Node` enum defined in `openui_lang::eval` with 4 methods.
+- [[Node]] — A value of the evaluated tree: a literal, a list, a map or a component call.
 - [[openui-lang]] — parser and static evaluator for OpenUI Lang.
 - [[Parser Module]] — statement splitting and expression parsing.
 

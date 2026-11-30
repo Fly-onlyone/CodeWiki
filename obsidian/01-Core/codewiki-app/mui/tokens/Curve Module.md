@@ -25,10 +25,10 @@ Pass a curve to `tokens::easing`. It returns a function that maps the share of t
 
 ## Items
 
-- `pub const EASE_IN_OUT: [f32; 4]` — public constant; used by `Base::new`, `Checkbox::render`, `IconButton::render`, `ListFolder::render` and 7 more.
-- `pub const EASE_OUT: [f32; 4]` — public constant; used by `Base::new`, `Select::render`, `TextField::render`, `drawer`.
-- `pub const EASE_IN: [f32; 4]` — public constant.
-- `pub const SHARP: [f32; 4]` — public constant; used by `drawer`.
+- `pub const EASE_IN_OUT: [f32; 4]` — `easeInOut`: speeds up, then slows down. MUI's default curve.
+- `pub const EASE_OUT: [f32; 4]` — `easeOut`: starts fast and slows down, for something that enters the screen.
+- `pub const EASE_IN: [f32; 4]` — `easeIn`: starts slow and speeds up, for something that leaves the screen.
+- `pub const SHARP: [f32; 4]` — `sharp`: for something that may return to the screen at any moment.
 
 ## Used by
 

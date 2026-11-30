@@ -29,8 +29,8 @@ Declared as `pub enum Language`.
 Members:
 
 - `pub fn from_path(path: &str) -> Self` — detect the language from a repo-relative path.
-- `pub fn as_str(self) -> &'static str` — public method, returns `&'static str`; called by `Language::file_level_name`, `Language::from_path`.
-- `pub fn parse(s: &str) -> Self` — public method, returns `Self`; called by `Index::files`.
+- `pub fn as_str(self) -> &'static str` — the lowercase name of the language, as it is stored and serialized. `Language::parse` reads it back.
+- `pub fn parse(s: &str) -> Self` — the language of a name written by `Language::as_str`; any other text gives `Other`.
 - `pub fn has_symbol_support(self) -> bool` — true when symbols and edges are extracted for this language.
 - `pub fn is_c_family(self) -> bool` — C and C++ are one family: they share headers, modules and names, and a `.h` file may be either.
 - `pub fn file_level_name(path: &str) -> Option<&'static str>` — display name of the language of a source file that CodeWiki has no parser for, read from the extension alone: `C#` for `Program.cs`. Such a file is mapped at file level: its folder, language and size are known, its symbols are not. `None` for a file of a language with symbol support (a parser maps it), for data and prose (Markdown, JSON, YAML, TOML, text, lock files, images) and for anything else. A language that gets a parser leaves this table by giving its extensions a `Language` variant that has symbol support. C and C++ have parsers and are not in the table; `.m` and `.mm` are Objective-C and stay file-level.

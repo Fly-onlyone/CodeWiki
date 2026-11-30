@@ -25,8 +25,8 @@ Writes follow one pattern: open a transaction, delete the old rows, insert the n
 ## Items
 
 - `pub(crate) fn db(context: &'static str) -> impl Fn(rusqlite::Error) -> Error` — internal function, returns `impl Fn(rusqlite::Error) -> Error`; called by `Index::collect`, `Index::document_opening`, `Index::documents`, `Index::init` and 17 more.
-- `pub struct NodeMetrics` — public struct; used by `Index::metrics`, `Index::replace_metrics`, `Repo::at`, `Repo::build` and 5 more.
-- [[Index]] — struct
+- `pub struct NodeMetrics` — the graph measures of one node, as `replace_metrics` stores them and `metrics` reads them: PageRank, betweenness, the strongly connected component and community it belongs to, and its layout position (`x`, `y`).
+- [[Index]] — the index: a SQLite database of the structural facts of a repository.
 
 And 3 more private items with no comment.
 

@@ -28,11 +28,11 @@ How each language finds tests: Rust scans the text lexically, because the struct
 
 ## Items
 
-- [[TestKind]] — enum
-- `pub struct TestCase` — public struct; used by `CSharpTests::command`, `CTests::command`, `GoTests::command`, `JsTests::command` and 7 more.
+- [[TestKind]] — where a test is written.
+- `pub struct TestCase` — one test: its name and the line it starts on.
 - `pub struct TestFile` — A file that contains tests.
 - `pub struct FileTests` — how one source file is tested.
-- `pub struct TestMap` — public struct; used by `test_map`.
+- `pub struct TestMap` — the tests of a repository and how they reach its source files.
 - `struct Env<'a>` — what a language's test code is, found in a repository. Built once for a run from the index and the checkout.
 - `trait TestLanguage: Sync` — the two things that differ between languages: what a test is, and the command that runs one. Everything else about the map is reachability over the dependency graph.
 - `fn language_of(language: Language) -> Option<&'static dyn TestLanguage>` — private function, returns `Option<&'static dyn TestLanguage>`; called by `gather`.
@@ -46,7 +46,7 @@ How each language finds tests: Rust scans the text lexically, because the struct
 - `distances` — Breadth-first distances from `start` along `next`, `start` itself at 0.
 - `pub fn test_map(root: &Path, index: &Index) -> Result<TestMap>` — tests per file and the files nothing tests.
 - `pub struct ImpactedTestFile` — A test file worth running after a change.
-- `pub struct Impact` — public struct; used by `impacted_tests`.
+- `pub struct Impact` — the tests that a set of changed files impacts.
 - `pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<Impact>` — tests to run when `changed` files change: tests in the changed files, and tests in every file that depends on them, however many hops away.
 
 And 21 more items.

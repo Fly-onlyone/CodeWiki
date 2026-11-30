@@ -24,14 +24,14 @@ For a component call, `component` finds it in the library and maps positional ar
 
 ## Items
 
-- [[Node]] — enum
-- [[Kind]] — enum
-- `pub struct Param` — public struct; used by `Component`, `Library::component`.
-- `pub struct Component` — public struct; used by `Library`, `Library::component`, `Library::get`.
+- [[Node]] — A value of the evaluated tree: a literal, a list, a map or a component call.
+- [[Kind]] — the type a component parameter expects.
+- `pub struct Param` — one positional parameter of a component.
+- `pub struct Component` — A component the library knows: its name and parameters.
 - [[Library]] — the set of components a program may use.
-- `pub enum Severity` — public enum; used by `Evaluator::error`, `LangError`.
-- `pub struct LangError` — public struct; used by `Document`, `Evaluator`, `Evaluator::error`.
-- `pub struct Document` — public struct; used by `check`, `evaluate`.
+- `pub enum Severity` — how serious a problem is. Only `Error` makes a document invalid; see `Document::is_valid`.
+- `pub struct LangError` — A problem found while evaluating a program.
+- `pub struct Document` — the result of evaluating a program: its tree and every problem found on the way.
 - `const MAX_REF_DEPTH: usize` — references deeper than this are a cycle or a pathological program.
 - `fn member(object: &Node, field: &str) -> Node` — `object.field`; on a list it plucks the field from every element.
 - `pub fn evaluate(program: &Program, library: &Library) -> Document` — evaluate a parsed program against a library.

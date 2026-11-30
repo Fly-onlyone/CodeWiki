@@ -10,7 +10,7 @@ tags: [moc, core, cw-graph]
 
 - [[Community Module]] — community detection.
 - [[cw-graph]] — graph construction, metrics, community detection and layout for CodeWiki.
-- [[Graph]] — `Graph` struct defined in `cw_graph::graph` with 7 methods.
+- [[Graph]] — A directed weighted graph.
 - [[Graph Module]] — directed weighted graph over string-named nodes.
 - [[Layout Module]] — Force-directed layout.
 - [[Metrics Module]] — centrality and connectivity metrics.

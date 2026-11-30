@@ -13,7 +13,7 @@ tags: [moc, core, cw-core]
 - [[Confidence]] — how sure the resolver is that an edge is real.
 - [[Count]] — how many waiting notes a session explains.
 - [[cw-core]] — shared identifiers, hashing, configuration and error types for CodeWiki.
-- [[Error]] — `Error` enum defined in `cw_core::error` with 4 methods.
+- [[Error]] — the error every engine crate returns.
 - [[Error Module]] — one error type shared by the engine crates.
 - [[Hash Module]] — content hashing used for change detection.
 - [[Hook Head Module]] — the commit an agent hook last judged, for each repository.
@@ -27,8 +27,8 @@ tags: [moc, core, cw-core]
 - [[Settings]] — what `settings.json` holds.
 - [[Settings Module (cw-core)]] — settings the backend keeps for its user: which embedder serves semantic search, and the keys and addresses it needs.
 - [[Symbol]] — A named code entity.
-- [[SymbolKind]] — `SymbolKind` enum defined in `cw_core::model` with 3 methods.
-- [[Visibility]] — `Visibility` enum defined in `cw_core::model` with 2 methods.
+- [[SymbolKind]] — what kind of item a symbol is.
+- [[Visibility]] — who can reach a symbol.
 
 ## Folders
 

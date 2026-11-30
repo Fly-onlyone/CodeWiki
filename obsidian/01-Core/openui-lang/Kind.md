@@ -4,7 +4,7 @@ tags: [core, openui-lang]
 
 # Kind
 
-> `Kind` enum defined in `openui_lang::eval`.
+> The type a component parameter expects.
 
 ## What it does
 

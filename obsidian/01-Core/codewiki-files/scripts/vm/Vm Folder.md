@@ -38,11 +38,11 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 Folder `scripts/vm`, inside [[Scripts Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 15 source files with 10824 lines in 2 folders: 15 in PowerShell.
+Holds 15 source files with 10837 lines in 2 folders: 15 in PowerShell.
 
 Folders below:
 
-- [[Guest Folder]] — 10 source files, 1149 lines
+- [[Guest Folder]] — 10 source files, 1162 lines
 
 Files:
 

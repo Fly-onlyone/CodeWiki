@@ -34,11 +34,11 @@ Inside the guest, `guest/agent.ps1` is a long-running helper that runs the scrip
 
 ## Items
 
-Holds 22 source files with 11539 lines in 3 folders: 20 in PowerShell and 2 in Batch.
+Holds 22 source files with 11552 lines in 3 folders: 20 in PowerShell and 2 in Batch.
 
 Folders:
 
-- [[Scripts Folder]] — 22 source files, 11539 lines
+- [[Scripts Folder]] — 22 source files, 11552 lines
 
 ## Gotchas
 

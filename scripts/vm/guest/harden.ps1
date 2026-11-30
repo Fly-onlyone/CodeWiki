@@ -84,7 +84,11 @@ Invoke-Step "Defender definitions" {
             break
         } catch { $problem = $_ }
     }
-    if ($problem) { throw $problem }
+    # Every source can say "completed with errors" and still have brought the
+    # definitions (seen on 2026-11-30: all three said so, and the definitions
+    # were those of the same day). What the step is for decides: definitions
+    # no older than a day. The age is in whole days.
+    if ($problem -and (Get-MpComputerStatus).AntivirusSignatureAge -gt 1) { throw $problem }
 }
 Invoke-Step "Defender scanning" {
     Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false `

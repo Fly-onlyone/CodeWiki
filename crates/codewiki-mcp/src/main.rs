@@ -16,7 +16,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode,
 };
-use rmcp::service::RequestContext;
+use rmcp::service::{RequestContext, ServerInitializeError};
 use rmcp::transport::stdio;
 use rmcp::{
     ErrorData as McpError, RoleServer, ServerHandler, ServiceExt, schemars, tool, tool_handler,
@@ -1957,7 +1957,15 @@ async fn main() -> std::process::ExitCode {
     let service = match Bridge::default().serve(stdio()).await {
         Ok(service) => service,
         Err(e) => {
-            log::error!("codewiki-mcp: failed to start: {e}");
+            // A host that closes the bridge before its first message, because
+            // it only looked whether the program starts or ended itself, is
+            // no fault of the bridge: an Error record would be a report that
+            // says nothing a developer can act on.
+            if matches!(e, ServerInitializeError::ConnectionClosed(_)) {
+                log::warn!("codewiki-mcp: the client left before its first message: {e}");
+            } else {
+                log::error!("codewiki-mcp: failed to start: {e}");
+            }
             return std::process::ExitCode::FAILURE;
         }
     };

@@ -431,7 +431,6 @@ Set-Content $errorLinesFile "" -NoNewline
 $ExpectedReports = @(
     @{ Case = "ER1"; Program = "sentry-test"; Message = "test report from .*, sent on request"; Reason = "ER1 sends the test report" }
     @{ Case = "ER1"; Program = "sentry-test"; Message = "^panic: .*test panic, sent on request"; Reason = "ER1 sends the test panic" }
-    @{ Case = "S3"; Program = "mcp"; Message = "failed to start: connection closed: initialize request"; Reason = "S3 starts the bridge with no client behind it, to see whether Windows lets it run" }
     @{ Case = "RC2"; Program = "app"; Message = "could not start the backend \(codewiki\.exe\): program not found"; Reason = "RC2 starts the app with codewiki.exe held away" }
     # Still an Error line of gpui in app.log, and no report: cw_telemetry sends
     # it as trail only (is_pointer_on_another_desktop). An event in Sentry
@@ -2238,8 +2237,16 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
     if (-not $before) { throw "no backend.json while the app is open" }
     $mark = Get-AppLogMark
     Stop-GuestBackend
+    if ($GuideShots) {
+        # The banner stays for a second or two, until the first try to reach
+        # a backend succeeds: it fell between the burst's frames, which are
+        # two seconds apart (0.8.0). The picture is taken the moment the app
+        # says its backend is lost.
+        [void](Wait-AppLog -Pattern "the backend stopped answering" -Since $mark -TimeoutSec 25 -What "the app says its backend is lost")
+        Hold-For 0.4 -Exact -Reason "RC1: the banner's entrance, before its guide picture"
+        Save-GuideShot -Name "reconnect-banner.png"
+    }
     $sheet = Save-ShotBurst "backend-lost-and-back" -Seconds 40 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast backend") }
-    if ($GuideShots) { Save-GuideBurstFrame -Name "reconnect-banner.png" -Offset -1 }
     $after = Wait-NewBackend -Not $before.Pid
     $lines = Get-AppLogSince $mark "toast|Windows notification|backend"
     $toast = [bool]($lines | Where-Object { $_ -match "toast backend" })

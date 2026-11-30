@@ -7204,12 +7204,20 @@ New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' 
             Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", $powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\update-server.ps1", "-Folder", $serve
             [void](Wait-GuestPort -Port 8765 -TimeoutSec 6 -What "the stand-in update server listens")
         }
+        # The check runs once a day (update_checked.txt), and the app of an
+        # earlier case may have run it today: the old app then asks nobody
+        # and offers nothing. A full pass uninstalls before this case, which
+        # clears the file; a short case list does not (0.8.1).
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\update_checked.txt" -ErrorAction SilentlyContinue' | Out-Null
+        # For the guide's picture of the offer: the default theme, not the one a theme case left.
+        if ($GuideShots) { Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\theme.txt" -ErrorAction SilentlyContinue' | Out-Null }
         # The app checks when it starts; Home then offers the update.
         Start-GuestApp -Arguments $guestRepo
         # The old package writes no ready line: the screen standing still.
         Wait-AppPage -Legacy -TimeoutSec 25
         Hold-For 1.5 -Reason "the page's entrance animation"
         $a = Shot "update-offered"
+        if ($GuideShots) { Save-GuideShot -Name "update-notice.png" -Frame (Join-Path $shots $a) }
         Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
         Send-Text "update codewiki"; Wait-ScreenSettled -TimeoutSec 3
         $b = Shot "update-in-palette"

@@ -82,6 +82,7 @@ pub struct Metrics {
 }
 
 impl Metrics {
+    /// The sizes of a button of this `kind` and `scale`, in pixels.
     pub fn of(kind: Kind, scale: Scale) -> Self {
         // MUI gives an outlined button one pixel less padding each way, to
         // make room for its border. The sum is the same as for a filled one.
@@ -217,6 +218,7 @@ pub struct Button {
 }
 
 impl Button {
+    /// A button with no label, no icon and no click handler: outlined, primary, medium and enabled. `id` keys its hover, focus and animation state.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -231,6 +233,7 @@ impl Button {
         }
     }
 
+    /// The text of the button.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = label.into();
         self
@@ -242,36 +245,43 @@ impl Button {
         self
     }
 
+    /// Draw the button filled, as the main action.
     pub fn contained(mut self) -> Self {
         self.kind = Kind::Contained;
         self
     }
 
+    /// Draw the button as text only, with no border and no fill.
     pub fn text(mut self) -> Self {
         self.kind = Kind::Text;
         self
     }
 
+    /// Draw the button in the error color in place of the primary one.
     pub fn error(mut self) -> Self {
         self.tone = Tone::Error;
         self
     }
 
+    /// Draw the button at MUI's small size.
     pub fn small(mut self) -> Self {
         self.scale = Scale::Small;
         self
     }
 
+    /// A disabled button takes no click and is drawn in the disabled colors.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
+    /// Show `text` as a tooltip when the pointer rests on the button.
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         self.tooltip = Some(text.into());
         self
     }
 
+    /// What to do when the button is clicked. A disabled button does not call it.
     pub fn on_click(
         mut self,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -282,6 +292,7 @@ impl Button {
 }
 
 impl RenderOnce for Button {
+    /// Draws the button in its kind, tone and scale, with the hover, press, focus and ripple effects.
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = Base::new(&self.id, self.disabled, window, cx);
         let look = interaction::current(cx);
@@ -439,6 +450,7 @@ pub struct IconButton {
 }
 
 impl IconButton {
+    /// An enabled, untoggled icon button of medium size that shows `icon`. `id` keys its hover, focus and animation state.
     pub fn new(id: impl Into<ElementId>, icon: Glyph) -> Self {
         Self {
             id: id.into(),
@@ -459,6 +471,7 @@ impl IconButton {
         self
     }
 
+    /// Draw the button at MUI's small size.
     pub fn small(mut self) -> Self {
         self.scale = Scale::Small;
         self
@@ -471,16 +484,19 @@ impl IconButton {
         self
     }
 
+    /// A disabled button takes no click and is drawn in the disabled colors.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
+    /// Show `text` as a tooltip when the pointer rests on the button.
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         self.tooltip = Some(text.into());
         self
     }
 
+    /// What to do when the button is clicked. A disabled button does not call it.
     pub fn on_click(
         mut self,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -491,6 +507,7 @@ impl IconButton {
 }
 
 impl RenderOnce for IconButton {
+    /// Draws the icon button with the hover, press, focus and ripple effects.
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = Base::new(&self.id, self.disabled, window, cx);
         let look = interaction::current(cx);
@@ -612,6 +629,7 @@ pub struct ToggleButtonGroup {
 }
 
 impl ToggleButtonGroup {
+    /// A group with one button for each of `labels`, none of them chosen and no handler. `id` keys its state.
     pub fn new(id: impl Into<SharedString>, labels: Vec<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -621,11 +639,13 @@ impl ToggleButtonGroup {
         }
     }
 
+    /// The index of the chosen button; `None` when none is chosen. The group does not change it itself; the caller sets it from its own state.
     pub fn selected(mut self, index: Option<usize>) -> Self {
         self.selected = index;
         self
     }
 
+    /// What to do when a button is chosen; it is given the index of that button.
     pub fn on_select(mut self, on_select: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(std::rc::Rc::new(on_select));
         self
@@ -633,6 +653,7 @@ impl ToggleButtonGroup {
 }
 
 impl RenderOnce for ToggleButtonGroup {
+    /// Draws the buttons side by side, the chosen one filled with the primary color.
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let look = interaction::current(cx);
         let theme = cx.theme();

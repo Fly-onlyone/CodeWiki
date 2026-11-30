@@ -21,21 +21,32 @@ pub const SPACING: f32 = 8.0;
 pub mod duration {
     use super::Duration;
 
+    /// 150 ms, for small changes such as a switch or a hover tint.
     pub const SHORTEST: Duration = Duration::from_millis(150);
+    /// 200 ms.
     pub const SHORTER: Duration = Duration::from_millis(200);
+    /// 250 ms.
     pub const SHORT: Duration = Duration::from_millis(250);
+    /// 300 ms.
     pub const STANDARD: Duration = Duration::from_millis(300);
+    /// 375 ms, the longest.
     pub const COMPLEX: Duration = Duration::from_millis(375);
+    /// 225 ms, for something that enters the screen.
     pub const ENTERING_SCREEN: Duration = Duration::from_millis(225);
+    /// 195 ms, for something that leaves the screen.
     pub const LEAVING_SCREEN: Duration = Duration::from_millis(195);
 }
 
 /// The control points of MUI's easing curves. `createTransitions.js`,
 /// `easing`.
 pub mod curve {
+    /// `easeInOut`: speeds up, then slows down. MUI's default curve.
     pub const EASE_IN_OUT: [f32; 4] = [0.4, 0.0, 0.2, 1.0];
+    /// `easeOut`: starts fast and slows down, for something that enters the screen.
     pub const EASE_OUT: [f32; 4] = [0.0, 0.0, 0.2, 1.0];
+    /// `easeIn`: starts slow and speeds up, for something that leaves the screen.
     pub const EASE_IN: [f32; 4] = [0.4, 0.0, 1.0, 1.0];
+    /// `sharp`: for something that may return to the screen at any moment.
     pub const SHARP: [f32; 4] = [0.4, 0.0, 0.6, 1.0];
 }
 
@@ -58,6 +69,7 @@ pub struct StateOpacity {
     pub disabled_background: f32,
 }
 
+/// The state opacities of a light theme.
 pub const LIGHT_STATES: StateOpacity = StateOpacity {
     hover: 0.04,
     selected: 0.08,
@@ -67,6 +79,7 @@ pub const LIGHT_STATES: StateOpacity = StateOpacity {
     disabled_background: 0.12,
 };
 
+/// The state opacities of a dark theme.
 pub const DARK_STATES: StateOpacity = StateOpacity {
     hover: 0.08,
     selected: 0.16,
@@ -189,6 +202,7 @@ pub struct TextSpec {
 }
 
 impl Variant {
+    /// Every variant, in the order they are declared.
     pub const ALL: [Self; 13] = [
         Self::H1,
         Self::H2,
@@ -205,6 +219,7 @@ impl Variant {
         Self::Overline,
     ];
 
+    /// The size, weight, line height and case of this variant's text.
     pub fn spec(self) -> TextSpec {
         let spec = |size, weight, line_height| TextSpec {
             size,

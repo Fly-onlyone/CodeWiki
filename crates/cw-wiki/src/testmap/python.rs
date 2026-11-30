@@ -171,14 +171,17 @@ impl PythonTests {
 }
 
 impl TestLanguage for PythonTests {
+    /// The language this entry follows.
     fn language(&self) -> Language {
         Language::Python
     }
 
+    /// Any Python test file, `conftest.py` included.
     fn is_test_file(&self, _: &Env, path: &str) -> bool {
         is_test_path(path)
     }
 
+    /// The `test_*` functions and the test methods of the file; none for `conftest.py`.
     fn tests(&self, env: &Env, path: &str, _: &str) -> Vec<TestCase> {
         if path.ends_with("conftest.py") {
             return Vec::new();

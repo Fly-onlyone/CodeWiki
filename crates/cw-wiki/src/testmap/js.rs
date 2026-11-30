@@ -240,18 +240,22 @@ impl JsTests {
 }
 
 impl TestLanguage for JsTests {
+    /// TypeScript stands for both languages; see `covers`.
     fn language(&self) -> Language {
         Language::TypeScript
     }
 
+    /// True for TypeScript and JavaScript.
     fn covers(&self, language: Language) -> bool {
         matches!(language, Language::TypeScript | Language::JavaScript)
     }
 
+    /// True for a file `is_test_path` accepts.
     fn is_test_file(&self, _: &Env, path: &str) -> bool {
         is_test_path(path)
     }
 
+    /// The titled `test`, `it` and `describe` calls of a test file; none for any other file.
     fn tests(&self, _: &Env, path: &str, text: &str) -> Vec<TestCase> {
         if is_test_path(path) {
             find_tests(text)
@@ -262,6 +266,7 @@ impl TestLanguage for JsTests {
         }
     }
 
+    /// The command that runs the file through its package's runner and manager.
     fn command(&self, env: &Env, path: &str, _: TestKind, _: &[TestCase]) -> String {
         let mut dir = parent_dir(path);
         while !dir.is_empty() && env.js.package_at(dir).is_none() {

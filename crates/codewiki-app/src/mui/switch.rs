@@ -35,7 +35,9 @@ pub const INSET: f32 = PADDING;
 /// `Switch.js`, `SwitchRoot`: `width: 34 + 12 * 2`, `height: 14 + 12 * 2`.
 const TRACK_WIDTH: f32 = 34.0;
 const TRACK_HEIGHT: f32 = 14.0;
+/// Width of a whole switch: the track and the padding on both sides.
 pub const WIDTH: f32 = TRACK_WIDTH + 2.0 * PADDING;
+/// Height of a whole switch: the track and the padding above and below.
 pub const HEIGHT: f32 = TRACK_HEIGHT + 2.0 * PADDING;
 /// `Switch.js`, `SwitchThumb`: `width: 20`, `height: 20`.
 const THUMB: f32 = 20.0;
@@ -114,6 +116,7 @@ pub struct Look {
 }
 
 impl Look {
+    /// The colors for a switch that is `on` or off, `disabled` or not, on a `dark` or light theme. `foreground` is the page's text color and `primary` the theme's primary color.
     pub fn of(on: bool, disabled: bool, dark: bool, foreground: Hsla, primary: Hsla) -> Self {
         let thumb = match (on, disabled) {
             (true, false) => primary,
@@ -158,6 +161,7 @@ pub struct Switch {
 }
 
 impl Switch {
+    /// An off, enabled switch with no change handler. `id` keys its focus and animation state.
     pub fn new(id: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -167,16 +171,19 @@ impl Switch {
         }
     }
 
+    /// Whether the switch is on. The switch does not toggle itself; the caller sets this from its own state.
     pub fn on(mut self, on: bool) -> Self {
         self.on = on;
         self
     }
 
+    /// A disabled switch takes no click and is drawn in the disabled colors.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
+    /// What to do when the switch is clicked; it is given the value the switch would take, the opposite of the current one.
     pub fn on_change(mut self, on_change: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(on_change));
         self
@@ -184,6 +191,7 @@ impl Switch {
 }
 
 impl RenderOnce for Switch {
+    /// Draws the switch and moves its thumb, track and halo toward the state set by `on` and `disabled`.
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let id = ElementId::Name(self.id.clone());
         let base = Base::new(&id, self.disabled, window, cx);

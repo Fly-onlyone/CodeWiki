@@ -36,12 +36,14 @@ pub(crate) const WAIT: Duration = Duration::from_secs(1);
 pub(crate) struct ProposalCounts<T = usize>(Arc<Mutex<Option<Arc<Count<T>>>>>);
 
 impl<T> Clone for ProposalCounts<T> {
+    /// A handle to the same count slot, not a new one.
     fn clone(&self) -> Self {
         Self(self.0.clone())
     }
 }
 
 impl<T> Default for ProposalCounts<T> {
+    /// A slot with no count running.
     fn default() -> Self {
         Self(Arc::default())
     }
@@ -113,6 +115,7 @@ struct End<T> {
 }
 
 impl<T> Drop for End<T> {
+    /// Frees the slot for the next count and tells the waiting questions it is over.
     fn drop(&mut self) {
         *lock(&self.counts.0) = None;
         self.running.over.send_replace(true);

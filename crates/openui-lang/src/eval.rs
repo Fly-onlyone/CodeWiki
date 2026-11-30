@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use crate::parser::{Expr, Program, format_number};
 
+/// A value of the evaluated tree: a literal, a list, a map or a component call.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
     Null,
@@ -25,6 +26,7 @@ pub enum Node {
 }
 
 impl Node {
+    /// The text of a `Text` node; `None` for any other node.
     pub fn as_text(&self) -> Option<&str> {
         match self {
             Node::Text(s) => Some(s),
@@ -32,6 +34,7 @@ impl Node {
         }
     }
 
+    /// The items of a `List` node; empty for any other node.
     pub fn as_list(&self) -> &[Node] {
         match self {
             Node::List(items) => items,
@@ -61,6 +64,7 @@ impl Node {
     }
 }
 
+/// The type a component parameter expects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Text,
@@ -73,6 +77,7 @@ pub enum Kind {
     Any,
 }
 
+/// One positional parameter of a component.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Param {
     pub name: &'static str,
@@ -80,6 +85,7 @@ pub struct Param {
     pub required: bool,
 }
 
+/// A component the library knows: its name and parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Component {
     pub name: &'static str,
@@ -97,6 +103,7 @@ pub struct Library {
 }
 
 impl Library {
+    /// An empty library. `root` names the component that may serve as the entry when a program has no `root` statement.
     pub fn new(root: Option<&'static str>) -> Self {
         Self {
             components: BTreeMap::new(),
@@ -123,10 +130,12 @@ impl Library {
         self
     }
 
+    /// The component called `name`, if the library has one.
     pub fn get(&self, name: &str) -> Option<&Component> {
         self.components.get(name)
     }
 
+    /// The names of all components, in sorted order.
     pub fn names(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.components.keys().copied()
     }
@@ -164,12 +173,14 @@ impl Library {
     }
 }
 
+/// How serious a problem is. Only `Error` makes a document invalid; see [`Document::is_valid`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Severity {
     Warning,
     Error,
 }
 
+/// A problem found while evaluating a program.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LangError {
     /// Specification error code, for example `unknown-component`.
@@ -180,6 +191,7 @@ pub struct LangError {
     pub statement: String,
 }
 
+/// The result of evaluating a program: its tree and every problem found on the way.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
     /// `None` when there is no usable entry.

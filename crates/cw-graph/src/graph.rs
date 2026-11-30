@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use cw_core::{Edge, EdgeKind};
 
+/// A directed weighted graph. Nodes are numbered by their place in `nodes`, and `out` and `inc` are indexed by that number.
 #[derive(Debug, Clone, Default)]
 pub struct Graph {
     pub nodes: Vec<String>,
@@ -75,18 +76,22 @@ impl Graph {
         )
     }
 
+    /// The number of nodes.
     pub fn len(&self) -> usize {
         self.nodes.len()
     }
 
+    /// True when the graph has no node.
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
     }
 
+    /// The number of edges, counted along the outgoing lists.
     pub fn edge_count(&self) -> usize {
         self.out.iter().map(Vec::len).sum()
     }
 
+    /// The number of the node called `name`; `None` when there is no such node.
     pub fn id(&self, name: &str) -> Option<usize> {
         self.index.get(name).copied()
     }

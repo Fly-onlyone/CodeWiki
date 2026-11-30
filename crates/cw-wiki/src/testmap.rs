@@ -38,6 +38,7 @@ use crate::units::{
     is_csharp_test_attribute, is_jvm_test_file, is_test_file, xml_attribute, xml_elements,
 };
 
+/// Where a test is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TestKind {
@@ -48,6 +49,7 @@ pub enum TestKind {
     Integration,
 }
 
+/// One test: its name and the line it starts on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TestCase {
     pub name: String,
@@ -76,6 +78,7 @@ pub struct FileTests {
     pub indirect: Vec<String>,
 }
 
+/// The tests of a repository and how they reach its source files.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TestMap {
     pub tests_total: usize,
@@ -180,14 +183,17 @@ fn language_of(language: Language) -> Option<&'static dyn TestLanguage> {
 struct RustTests;
 
 impl TestLanguage for RustTests {
+    /// The language this entry follows: Rust.
     fn language(&self) -> Language {
         Language::Rust
     }
 
+    /// A file `is_test_path` accepts.
     fn is_test_file(&self, _: &Env, path: &str) -> bool {
         is_test_path(path)
     }
 
+    /// The tests the scan of the text found.
     fn tests(&self, _: &Env, _: &str, text: &str) -> Vec<TestCase> {
         Scanned::new(text)
             .tests
@@ -199,6 +205,7 @@ impl TestLanguage for RustTests {
             .collect()
     }
 
+    /// The cargo command for the file's crate.
     fn command(&self, env: &Env, path: &str, kind: TestKind, _: &[TestCase]) -> String {
         command(&env.crates, path, kind)
     }
@@ -297,6 +304,7 @@ fn is_csharp_test(symbol: &Symbol) -> bool {
 }
 
 impl TestLanguage for CSharpTests {
+    /// The language this entry follows: C#.
     fn language(&self) -> Language {
         Language::CSharp
     }
@@ -307,6 +315,7 @@ impl TestLanguage for CSharpTests {
             || Self::project(env, path).is_some_and(|project| env.test_projects.contains(project))
     }
 
+    /// The methods that carry a test framework's attribute, named `Class.method`.
     fn tests(&self, env: &Env, path: &str, _: &str) -> Vec<TestCase> {
         env.symbols_of(path)
             .iter()
@@ -508,6 +517,7 @@ fn split_go_command(command: &str) -> (String, Vec<String>, Vec<String>) {
 }
 
 impl TestLanguage for GoTests {
+    /// The language this entry follows: Go.
     fn language(&self) -> Language {
         Language::Go
     }
@@ -517,6 +527,7 @@ impl TestLanguage for GoTests {
         is_test_file(path)
     }
 
+    /// The test, fuzz, example and benchmark functions of the file.
     fn tests(&self, env: &Env, path: &str, _: &str) -> Vec<TestCase> {
         env.symbols_of(path)
             .iter()
@@ -870,18 +881,22 @@ fn split_jvm_command(command: &str) -> (String, Option<Vec<String>>, bool) {
 }
 
 impl TestLanguage for JvmTests {
+    /// Java stands for both languages; see `covers`.
     fn language(&self) -> Language {
         Language::Java
     }
 
+    /// True for Java and Kotlin.
     fn covers(&self, language: Language) -> bool {
         matches!(language, Language::Java | Language::Kotlin)
     }
 
+    /// True for a file `is_jvm_test_file` accepts.
     fn is_test_file(&self, _: &Env, path: &str) -> bool {
         is_jvm_test_file(path)
     }
 
+    /// The test classes and methods of the file, named `Class` or `Class.method`.
     fn tests(&self, env: &Env, path: &str, _: &str) -> Vec<TestCase> {
         env.symbols_of(path)
             .iter()
@@ -1092,10 +1107,12 @@ impl CTests {
 }
 
 impl TestLanguage for CTests {
+    /// C++ stands for the whole C family; see `covers`.
     fn language(&self) -> Language {
         Language::Cpp
     }
 
+    /// True for every language of the C family.
     fn covers(&self, language: Language) -> bool {
         language.is_c_family()
     }
@@ -1559,6 +1576,7 @@ pub struct ImpactedTestFile {
     pub command: String,
 }
 
+/// The tests that a set of changed files impacts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Impact {
     pub changed: Vec<String>,

@@ -55,6 +55,7 @@ impl Language {
         }
     }
 
+    /// The lowercase name of the language, as it is stored and serialized. [`Language::parse`] reads it back.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Rust => "rust",
@@ -75,6 +76,7 @@ impl Language {
         }
     }
 
+    /// The language of a name written by [`Language::as_str`]; any other text gives `Other`.
     pub fn parse(s: &str) -> Self {
         match s {
             "rust" => Self::Rust,
@@ -188,6 +190,7 @@ pub struct FileRecord {
     pub lines: u32,
 }
 
+/// What kind of item a symbol is. Kinds that only some languages have are noted on the variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SymbolKind {
@@ -222,6 +225,7 @@ pub enum SymbolKind {
 }
 
 impl SymbolKind {
+    /// The snake_case name of the kind, as it is stored. [`SymbolKind::parse`] reads it back.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Module => "module",
@@ -241,6 +245,7 @@ impl SymbolKind {
         }
     }
 
+    /// The kind of a name written by [`SymbolKind::as_str`]; `None` for any other text.
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
             "module" => Self::Module,
@@ -270,6 +275,7 @@ impl SymbolKind {
     }
 }
 
+/// Who can reach a symbol. In Rust, `Crate` stands for a restricted `pub`, such as `pub(crate)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Visibility {
@@ -279,6 +285,7 @@ pub enum Visibility {
 }
 
 impl Visibility {
+    /// The lowercase name of the visibility, as it is stored. [`Visibility::parse`] reads it back.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Public => "public",
@@ -287,6 +294,7 @@ impl Visibility {
         }
     }
 
+    /// The visibility of a name written by [`Visibility::as_str`]; any other text gives `Private`.
     pub fn parse(s: &str) -> Self {
         match s {
             "public" => Self::Public,
@@ -321,6 +329,7 @@ pub struct Symbol {
     pub attrs: Vec<String>,
 }
 
+/// What a directed edge between two nodes means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EdgeKind {
@@ -337,6 +346,7 @@ pub enum EdgeKind {
 }
 
 impl EdgeKind {
+    /// The snake_case name of the kind, as it is stored. [`EdgeKind::parse`] reads it back.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Imports => "imports",
@@ -347,6 +357,7 @@ impl EdgeKind {
         }
     }
 
+    /// The kind of a name written by [`EdgeKind::as_str`]; `None` for any other text.
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
             "imports" => Self::Imports,
@@ -373,6 +384,7 @@ pub enum Confidence {
 }
 
 impl Confidence {
+    /// The weight an edge of this confidence gets in graph measures: 0.25 low, 0.6 medium, 1.0 high.
     pub fn weight(self) -> f64 {
         match self {
             Self::Low => 0.25,
@@ -381,6 +393,7 @@ impl Confidence {
         }
     }
 
+    /// The lowercase name of the confidence, as it is stored. [`Confidence::parse`] reads it back.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Low => "low",
@@ -389,6 +402,7 @@ impl Confidence {
         }
     }
 
+    /// The confidence of a name written by [`Confidence::as_str`]; any other text gives `Low`.
     pub fn parse(s: &str) -> Self {
         match s {
             "high" => Self::High,

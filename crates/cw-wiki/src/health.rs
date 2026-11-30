@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::analyze::DEPENDENCY_KINDS;
 use crate::units::{is_csharp_test_attribute, is_kotlin_entry, is_test_file};
 
+/// How sure the index is that a symbol is unused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Certainty {
@@ -26,6 +27,7 @@ pub enum Certainty {
     Likely,
 }
 
+/// A symbol that nothing references, with where it is and why it is listed. `lines` is its length in lines.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeadSymbol {
     pub qualified: String,
@@ -283,6 +285,7 @@ pub fn dead_code(index: &Index) -> Result<Vec<DeadSymbol>> {
     Ok(out)
 }
 
+/// What is wrong with the note, as `Drift` reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DriftKind {
@@ -299,6 +302,7 @@ pub enum DriftKind {
     SubjectGone,
 }
 
+/// One way a note has drifted from the repository. `note` is the note, `detail` says what is missing or changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Drift {
     pub note: String,
@@ -306,6 +310,7 @@ pub struct Drift {
     pub detail: String,
 }
 
+/// How much of the code the notes cover, and where they have drifted.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DocReport {
     pub drift: Vec<Drift>,
@@ -512,6 +517,7 @@ pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
     })
 }
 
+/// One thing a detector found in a file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finding {
     /// Stable detector id, for example `long-function`.
@@ -521,6 +527,7 @@ pub struct Finding {
     pub penalty: u32,
 }
 
+/// The health of one source file: its score and the findings that lowered it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileHealth {
     pub path: String,

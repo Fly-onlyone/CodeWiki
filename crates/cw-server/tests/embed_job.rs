@@ -96,6 +96,7 @@ impl Gate {
 struct Opens(&'static Gate);
 
 impl Drop for Opens {
+    /// Opens the gate when dropped, so a test that fails still lets its job go on.
     fn drop(&mut self) {
         *lock(&self.0.shut) = false;
         self.0.opened.notify_all();
@@ -111,10 +112,12 @@ struct StandIn {
 }
 
 impl Embedder for StandIn {
+    /// The name `stand-in`, which is not the name the index was built with.
     fn name(&self) -> String {
         "stand-in".into()
     }
 
+    /// Waits at the gate if there is one, then embeds with the word-form embedder after a short pause.
     fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
         if let Some(gate) = self.gate {
             gate.pass();
@@ -123,6 +126,7 @@ impl Embedder for StandIn {
         self.local.embed(texts)
     }
 
+    /// One text per batch, so a test can watch the job between batches.
     fn batch_size(&self) -> usize {
         1
     }
@@ -150,10 +154,12 @@ fn held() -> Option<Arc<dyn Embedder>> {
 struct Failing(&'static AtomicUsize);
 
 impl Embedder for Failing {
+    /// The name `failing`.
     fn name(&self) -> String {
         "failing".into()
     }
 
+    /// Counts the call and fails, as an embedder whose server is down does.
     fn embed(&self, _texts: &[String]) -> Result<Vec<Vec<f32>>> {
         self.0.fetch_add(1, Ordering::SeqCst);
         Err(Error::invalid("the server did not answer"))

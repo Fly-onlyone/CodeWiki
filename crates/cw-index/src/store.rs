@@ -15,6 +15,7 @@ pub(crate) fn db(context: &'static str) -> impl Fn(rusqlite::Error) -> Error {
     move |e| Error::external(context, e)
 }
 
+/// The graph measures of one node, as `replace_metrics` stores them and `metrics` reads them: PageRank, betweenness, the strongly connected component and community it belongs to, and its layout position (`x`, `y`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct NodeMetrics {
     pub pagerank: f64,
@@ -25,6 +26,7 @@ pub struct NodeMetrics {
     pub y: f32,
 }
 
+/// The index: a SQLite database of the structural facts of a repository. It is a cache that can be rebuilt from the repository.
 pub struct Index {
     pub(crate) conn: Connection,
 }
@@ -68,6 +70,7 @@ fn edge_from_row(row: &Row) -> rusqlite::Result<Edge> {
 }
 
 impl Index {
+    /// Open the index at `path`, creating the file and its folders. An index with another schema version is dropped and starts empty.
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
@@ -78,6 +81,7 @@ impl Index {
         Self::init(conn)
     }
 
+    /// An index that lives in memory only, with the same schema, for tests.
     pub fn open_in_memory() -> Result<Self> {
         Self::init(Connection::open_in_memory().map_err(db("opening the index"))?)
     }
@@ -173,6 +177,7 @@ impl Index {
         tx.commit().map_err(&err)
     }
 
+    /// Store `value` under `key`, replacing any earlier value.
     pub fn set_meta(&self, key: &str, value: &str) -> Result<()> {
         self.conn
             .execute(
@@ -183,6 +188,7 @@ impl Index {
             .map_err(db("writing metadata"))
     }
 
+    /// The value stored under `key`; `None` when there is none.
     pub fn meta(&self, key: &str) -> Result<Option<String>> {
         self.conn
             .query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
@@ -202,6 +208,7 @@ impl Index {
         rows.collect::<rusqlite::Result<Vec<T>>>().map_err(&err)
     }
 
+    /// Every indexed file, ordered by path.
     pub fn files(&self) -> Result<Vec<FileRecord>> {
         self.collect(
             "SELECT path, language, hash, bytes, lines FROM files ORDER BY path",
@@ -220,6 +227,7 @@ impl Index {
         )
     }
 
+    /// Every symbol, ordered by qualified name.
     pub fn symbols(&self) -> Result<Vec<Symbol>> {
         self.collect(
             &format!("SELECT {SYMBOL_COLUMNS} FROM symbols ORDER BY qualified"),
@@ -228,6 +236,7 @@ impl Index {
         )
     }
 
+    /// The symbol with this qualified name; `None` when there is none.
     pub fn symbol(&self, qualified: &str) -> Result<Option<Symbol>> {
         self.conn
             .query_row(
@@ -239,6 +248,7 @@ impl Index {
             .map_err(db("reading a symbol"))
     }
 
+    /// The symbols of one file, in source order.
     pub fn symbols_in_file(&self, file: &str) -> Result<Vec<Symbol>> {
         self.collect(
             &format!("SELECT {SYMBOL_COLUMNS} FROM symbols WHERE file = ?1 ORDER BY start_line, qualified"),
@@ -263,6 +273,7 @@ impl Index {
         )
     }
 
+    /// Every edge, ordered by source, destination and kind.
     pub fn edges(&self) -> Result<Vec<Edge>> {
         self.collect(
             "SELECT src, dst, kind, confidence, site FROM edges ORDER BY src, dst, kind",
@@ -271,6 +282,7 @@ impl Index {
         )
     }
 
+    /// The edges that leave `node`, ordered by destination and kind.
     pub fn edges_from(&self, node: &str) -> Result<Vec<Edge>> {
         self.collect(
             "SELECT src, dst, kind, confidence, site FROM edges WHERE src = ?1 ORDER BY dst, kind",
@@ -279,6 +291,7 @@ impl Index {
         )
     }
 
+    /// The edges that arrive at `node`, ordered by source and kind.
     pub fn edges_to(&self, node: &str) -> Result<Vec<Edge>> {
         self.collect(
             "SELECT src, dst, kind, confidence, site FROM edges WHERE dst = ?1 ORDER BY src, kind",
@@ -287,6 +300,7 @@ impl Index {
         )
     }
 
+    /// The crates found in the repository, ordered by name.
     pub fn crates(&self) -> Result<Vec<CrateInfo>> {
         let rows = self.collect("SELECT json FROM crates ORDER BY name", [], |r| {
             r.get::<_, String>(0)
@@ -296,6 +310,7 @@ impl Index {
             .collect()
     }
 
+    /// The external crates each file imports, with the names it takes from them, ordered by crate and file.
     pub fn external_uses(&self) -> Result<Vec<ExternalUse>> {
         self.collect(
             "SELECT file, krate, names FROM external_uses ORDER BY krate, file",
@@ -312,6 +327,7 @@ impl Index {
         )
     }
 
+    /// Replace every stored metric in one transaction. Each pair is a node and its metrics.
     pub fn replace_metrics(&mut self, metrics: &[(String, NodeMetrics)]) -> Result<()> {
         let err = db("writing metrics");
         let tx = self.conn.transaction().map_err(&err)?;
@@ -336,6 +352,7 @@ impl Index {
         tx.commit().map_err(&err)
     }
 
+    /// Every stored metric with its node, ordered by node.
     pub fn metrics(&self) -> Result<Vec<(String, NodeMetrics)>> {
         self.collect(
             "SELECT node, pagerank, betweenness, scc, community, x, y FROM metrics ORDER BY node",

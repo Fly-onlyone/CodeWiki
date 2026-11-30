@@ -30,7 +30,10 @@ The field keeps the keyboard focus the whole time. A row's own press never moves
 
 ## Items
 
-- `const ELEVATION: usize` — the list casts the shadow of the app's menus (`Popover.js`: elevation 8). `Autocomplete.js` gives its `Paper` no elevation of its own, so `Paper.js` defaults to 1, and at 1 the list did not stand out from a page of rows like its own: on Home the projects showed cut off right under the suggestions and the two read as one doubled list.
+- `const ELEVATION: usize` — the list is raised as the app's menus are (`Popover.js`: elevation 8). `Autocomplete.js` gives its `Paper` no elevation of its own, so `Paper.js` defaults to 1, and at 1 the list did not stand out from a page of rows like its own: on Home the projects showed cut off right under the suggestions and the two read as one doubled list.
+- `fn overlay_alpha(elevation: usize) -> f32` — `styles/getOverlayAlpha.js`: how much white `Paper.js` lays over a raised surface in a dark theme, `4.5 * ln(elevation + 1) + 2` percent. A shadow hardly shows on a dark page, so there the lighter surface is what lifts the list off it: 12% at elevation 8.
+- `fn lift(surface: Rgb, texts: &[Rgb]) -> f32` — how much white the list's surface takes in a dark theme: MUI's share for its elevation, or the most below it that still leaves each of `texts` readable on the surface (`contrast::AA`). The quiet second line of a row is the first to go: at MUI's 12% it fell under AA in Everforest Dark. A text that is not readable on the plain surface either does not hold the list down.
+- `fn rgb(color: Hsla) -> Rgb` — A theme color as the contrast module takes it.
 - `const HEIGHT_SHARE: f32` — `Autocomplete.js`, listbox: `maxHeight: '40vh'`.
 - `const LIST_PADDING: f32` — `Autocomplete.js`, listbox: `padding: '8px 0'`.
 - `const EMPTY_PADDING: (f32, f32)` — `Autocomplete.js`, `noOptions`: `padding: '14px 16px'`.
@@ -44,6 +47,7 @@ The field keeps the keyboard focus the whole time. A row's own press never moves
 
 ## Depends on
 
+- [[Contrast Module]] — uses `AA`, `Rgb`, `WHITE`, `over`
 - [[List Module]] — uses `new`, `secondary`, `subheader`
 - [[Motion Module (mui)]] — uses `MENU`, `enter`
 - [[Surfaces Module]] — uses `paper`

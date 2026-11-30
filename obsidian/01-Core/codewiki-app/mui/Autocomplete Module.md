@@ -30,7 +30,7 @@ The field keeps the keyboard focus the whole time. A row's own press never moves
 
 ## Items
 
-- `const ELEVATION: usize` — `Autocomplete.js` gives its `Paper` no elevation of its own: `Paper.js` defaults to 1.
+- `const ELEVATION: usize` — the list casts the shadow of the app's menus (`Popover.js`: elevation 8). `Autocomplete.js` gives its `Paper` no elevation of its own, so `Paper.js` defaults to 1, and at 1 the list did not stand out from a page of rows like its own: on Home the projects showed cut off right under the suggestions and the two read as one doubled list.
 - `const HEIGHT_SHARE: f32` — `Autocomplete.js`, listbox: `maxHeight: '40vh'`.
 - `const LIST_PADDING: f32` — `Autocomplete.js`, listbox: `padding: '8px 0'`.
 - `const EMPTY_PADDING: (f32, f32)` — `Autocomplete.js`, `noOptions`: `padding: '14px 16px'`.

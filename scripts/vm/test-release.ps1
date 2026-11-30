@@ -1856,6 +1856,7 @@ $layout = @{
     recentIcon  = @(397, 61)    # the toolbar's Open recent icon button, after Back
     searchField = @(464, 61)    # the toolbar's search field, just after its icon (a click on the icon does not focus it)
     tab         = @(330, 112)   # the first tab
+    tab2        = @(440, 112)   # the second tab, when the first is 'Wiki map' (it ends near 370)
     noteLink    = @(354, 540)   # the link 'cw-core' of _HOME, with the window at 992x688
     detailsBlank = @(-130, 600) # empty space in the details pane of _HOME, below its source list
     reviewAll   = @(311, 158)   # the review queue's header checkbox (select all)
@@ -1957,15 +1958,20 @@ Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and lin
     $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
     if (-not $info) { throw "the app has no window" }
     Wait-ScreenSettled -TimeoutSec 3
-    # In two runs the note's text was shown selected once the pointer passed
-    # over it after the start's click on the title bar, with no button down;
-    # it did not happen by hand. A click on empty space first leaves no
-    # selection to mistake for a hover.
-    $x, $y = Get-LayoutPoint -Info $info -Name "detailsBlank"
+    # A second tab, and back to the first: the open tab shows no hover, so
+    # the pointer must rest on one that is not open. Ctrl+click on Operations
+    # > Build and Test opens and shows it; a click on the first tab shows
+    # _HOME again. (Until 0.8.1 the start's click on the title bar left a text
+    # selection open, and the note's text was shown selected once the pointer
+    # passed over it; a click on empty space stood here to end it. Z1 holds
+    # the fix.)
+    $x, $y = Get-LayoutPoint -Info $info -Name "sidebarRow2"
+    Send-Click -X $x -Y $y -Hold "ctrl"; Wait-ScreenSettled -TimeoutSec 3
+    $x, $y = Get-LayoutPoint -Info $info -Name "tab"
     Send-RestedClick -X $x -Y $y
-    Wait-ScreenSettled -TimeoutSec 1
+    Wait-ScreenSettled -TimeoutSec 3
     $taken = @()
-    foreach ($target in "neutral", "sidebarRow", "homeIcon", "recentIcon", "tab", "noteLink") {
+    foreach ($target in "neutral", "sidebarRow", "homeIcon", "recentIcon", "tab2", "noteLink") {
         $x, $y = Get-LayoutPoint -Info $info -Name $target
         Move-Pointer -X $x -Y $y
         Hold-For 1.2 -Reason "HV1: the pointer rests on the control before its picture (hover)"
@@ -1989,7 +1995,7 @@ Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and lin
     $taken += Shot "selected-row"
     Stop-GuestApp
     Add-Result -Id "HV1" -Title "Hover, press and selection" -Expect "each hovered control differs from the first picture; the pressed row is darker; the open note's row carries the bar" -Status note -Shots $taken `
-        -Observed "window placed at 992x688; pointer rested 1.2 s on: the title bar (rest), a sidebar row, the Home icon, the Open recent icon, the first tab and the link 'cw-core' of _HOME; the row held down: $pressed; read the screenshots: the row fills and shifts right with its icon grown, the Home and Open recent icons grow and brighten, the tab tints, the link gets a solid underline; the pressed row fills darker; in the last the row of the note opened by the press has a glowing bar at its left edge"
+        -Observed "window placed at 992x688; pointer rested 1.2 s on: the title bar (rest), a sidebar row, the Home icon, the Open recent icon, the second tab (Build and Test, opened by a Ctrl+click and not the one shown) and the link 'cw-core' of _HOME; the row held down: $pressed; read the screenshots: the row fills and shifts right with its icon grown, the Home and Open recent icons grow and brighten, the second tab tints, the link gets a solid underline; the pressed row fills darker; in the last the row of the note opened by the press has a glowing bar at its left edge"
 }
 
 # ---------------------------------------------------------------- TB1, CH1 and WT1, a narrow window (0.5.0)
@@ -2540,7 +2546,7 @@ Test-Case "SG1" "Search suggests while typing" "typing in the toolbar's search f
     $ok = $shown -ge 0.01 -and $moved -ge 0.05
     Add-Result -Id "SG1" -Title "Search suggests while typing" -Expect "a list appears under the field; the page changes to the chosen note" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($empty, $listed, $opened) `
-        -Observed "typed 'paths' into the search field: $([math]::Round($shown * 100, 1)) percent of the window changed; Down, Enter: $([math]::Round($moved * 100, 1)) percent changed; read the screenshots: groups 'Notes', 'Symbols', 'Files' under the field, then the Paths note"
+        -Observed "typed 'paths' into the search field: $([math]::Round($shown * 100, 1)) percent of the window changed; Down, Enter: $([math]::Round($moved * 100, 1)) percent changed; read the screenshots: the empty field; a list under it in groups, 'Notes' first, then 'Symbols' and 'Files' as far as the list's height shows them (it scrolls: a last row cut by its lower edge is that); then the Paths note"
     Stop-GuestApp
 }
 
@@ -2782,7 +2788,12 @@ Test-Case "Z1" "Zoom the whole app with Ctrl+wheel" "two notches up zoom in, two
     Send-Scroll -1; Wait-ScreenSettled -TimeoutSec 2; Send-Scroll 1; Wait-ScreenSettled -TimeoutSec 2
     $wheel = Shot "zoom-plain-wheel"
     Send-CtrlWheel 1; Wait-ScreenSettled -TimeoutSec 1
-    Send-CtrlWheel 1; Wait-ScreenSettled -TimeoutSec 3
+    # The level chip stays in the title bar for 1.5 s after a step
+    # (zoom.rs, LEVEL_HOLD): its picture is taken at once, the page's after
+    # the screen has settled.
+    Send-CtrlWheel 1
+    $chip = Shot "zoom-chip"
+    Wait-ScreenSettled -TimeoutSec 3
     $zoomed = (Invoke-GuestScript -Script $read).Output.Trim()
     $b = Shot "zoom-in"
     Send-CtrlWheel -1; Wait-ScreenSettled -TimeoutSec 1
@@ -2797,8 +2808,8 @@ Test-Case "Z1" "Zoom the whole app with Ctrl+wheel" "two notches up zoom in, two
     $up = [int]::TryParse($zoomed, [ref]$level) -and $level -gt 100
     $ok = $up -and $back -eq "100" -and $reset -eq "100"
     Add-Result -Id "Z1" -Title "Zoom the whole app with Ctrl+wheel" -Expect "zoom.txt: above 100 after two notches up, 100 after two down, 100 after Ctrl+0" `
-        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $wheel, $b, $c, $d) `
-        -Observed "zoom.txt at the start '$start'; after two notches up with Ctrl held '$zoomed'; after two down '$back'; after one up and Ctrl+0 '$reset'; read the screenshots: the second, after a plain turn of the wheel down and back, looks like the first; the third is larger and shows the level chip in the title bar; the fourth and fifth look like the first (the title bar never changes size); in none of them is any text of the note selected"
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $wheel, $chip, $b, $c, $d) `
+        -Observed "zoom.txt at the start '$start'; after two notches up with Ctrl held '$zoomed'; after two down '$back'; after one up and Ctrl+0 '$reset'; read the screenshots: the second, after a plain turn of the wheel down and back, looks like the first; the third, taken at once after the second notch, shows the level chip (125%) in the title bar; the fourth is the page at that level, larger, the chip gone again; the fifth and sixth look like the first (the title bar never changes size); in none of them is any text of the note selected"
     Stop-GuestApp
 }
 
@@ -3267,7 +3278,7 @@ Test-Case "HS1" "Home's search suggests recent projects" "typing in the field li
     $ok = $listed -ge 0.03 -and $closed -ge 0.03 -and $back -lt 0.01 -and [bool]$line
     Add-Result -Id "HS1" -Title "Home's search suggests recent projects" -Expect "a list under the field for 'hs-' (two projects); Escape empties the field and closes the list; Down, Enter opens a project" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($empty, $typed, $chosen, $escaped, $opened) `
-        -Observed "typed 'hs-' with hs-alpha and hs-beta opened before: $([math]::Round($listed * 100, 1)) percent of the band under the field changed with the list; Down; Escape: $([math]::Round($closed * 100, 1)) percent changed back, $([math]::Round($back * 100, 1)) percent from the empty field; typed again, Down, Enter: the app's log says '$line'; read the screenshots: the list 'Recent projects' with hs-beta above hs-alpha and one row marked, then the empty field with no list, then the opened project"
+        -Observed "typed 'hs-' with hs-alpha and hs-beta opened before: $([math]::Round($listed * 100, 1)) percent of the band under the field changed with the list; Down; Escape: $([math]::Round($closed * 100, 1)) percent changed back, $([math]::Round($back * 100, 1)) percent from the empty field; typed again, Down, Enter: the app's log says '$line'; read the screenshots: the empty field; the list 'Recent projects' with hs-beta above hs-alpha and no row marked; the same list with hs-beta marked after Down; the empty field with no list; the opened project"
     Stop-GuestApp
     Complete-HsCase "HS1"
 }

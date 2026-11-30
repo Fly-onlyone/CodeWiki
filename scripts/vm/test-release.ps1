@@ -7134,6 +7134,10 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeWiki\marker.txt') -Value 'setting
 # Ends the app and removes the installation U2 made, data included, and the
 # Apps entry U2 made to stand for a setup-installed old copy.
 function Remove-UpdateTestInstall {
+    # The purge below deletes the logs: take their Error lines first. In
+    # 0.8.1 Sentry held an event of U2's old bridge that the rig's list did
+    # not, because the case had removed the log before its end.
+    Sync-GuestErrorReporting -Case $script:Timing.Case
     Stop-GuestApp
     Invoke-GuestExe -Exe "C:\Windows\System32\cmd.exe" -TimeoutSec 120 -Arguments "/c", "$guestTarget\uninstall.cmd", "-PurgeData" | Out-Null
     Invoke-GuestScript -Script "Remove-Item -LiteralPath '$setupEntryKey' -Recurse -Force -ErrorAction SilentlyContinue" | Out-Null

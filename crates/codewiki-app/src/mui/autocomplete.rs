@@ -37,9 +37,12 @@ use super::surfaces;
 use crate::icons::Glyph;
 use crate::zoom::px;
 
-/// `Autocomplete.js` gives its `Paper` no elevation of its own: `Paper.js`
-/// defaults to 1.
-const ELEVATION: usize = 1;
+/// The list casts the shadow of the app's menus (`Popover.js`: elevation 8).
+/// `Autocomplete.js` gives its `Paper` no elevation of its own, so `Paper.js`
+/// defaults to 1, and at 1 the list did not stand out from a page of rows
+/// like its own: on Home the projects showed cut off right under the
+/// suggestions and the two read as one doubled list.
+const ELEVATION: usize = 8;
 /// `Autocomplete.js`, listbox: `maxHeight: '40vh'`.
 const HEIGHT_SHARE: f32 = 0.4;
 /// `Autocomplete.js`, listbox: `padding: '8px 0'`.

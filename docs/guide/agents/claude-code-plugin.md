@@ -13,6 +13,7 @@ The plugin connects Claude Code to the wiki and the index. It adds four things:
 * **A briefing when a session starts.** Four or five lines tell Claude whether the repository has a wiki, whether the wiki is behind the latest commit, how many proposals wait for review, how many notes wait for an explanation, and which tools to call first. See [The session-start briefing](claude-code-plugin.md#the-session-start-briefing).
 * **The skill `write-notes`**, also the command `/codewiki:write-notes`. With it Claude explains the notes that wait. See [Agent-written notes](writing-notes.md).
 * **The agent `note-writer`.** With [auto explaining](writing-notes.md#auto-explaining) on, it writes notes in the background when a session starts.
+* **A check when a turn ends.** With auto explaining on, a commit made in the session gets the wiki synced, and the notes it left behind explained. See [The check at the end of a turn](claude-code-plugin.md#the-check-at-the-end-of-a-turn).
 
 ## Install the plugin
 
@@ -101,7 +102,7 @@ The CodeWiki MCP tools `get_overview` (architecture and index status) and `get_c
 ### What each line tells Claude
 
 * **The wiki.** How many notes it has, and where its home note is. The home note maps the architecture and links every area.
-* **Up to date or stale.** The wiki is stale when files outside `obsidian/` changed since the commit the wiki was written from. Committing the wiki itself does not make it stale. If git no longer knows that commit, after a rebase or in a shallow clone, the wiki counts as stale. A stale line names both commits and points Claude to `sync_wiki`. In a folder without git, the line says that the wiki cannot be compared with HEAD.
+* **Up to date or stale.** The wiki is stale when files that a sync reads changed since the commit the wiki was written from. Committing the wiki itself does not make it stale, and neither does a change to a file named in `.codewikiignore` or to an editor's folder. If git no longer knows that commit, after a rebase or in a shallow clone, the wiki counts as stale. A stale line names both commits and points Claude to `sync_wiki`. With [auto explaining](writing-notes.md#auto-explaining) on, a fresh session and no note waiting yet, the line ends with an order: start one `note-writer` that syncs the wiki and explains what waits after it. In a folder without git, the line says that the wiki cannot be compared with HEAD.
 * **Pending proposals.** How many changes to notes you edited wait for your review. The line warns Claude that those notes may lag behind the code. See [Review](../the-app/review.md).
 * **Notes that wait.** Shown only when some do. The line states how many are behind the code and how many were never explained, and says to write notes when you ask, or for files Claude changed. With [auto explaining](writing-notes.md#auto-explaining) on and a fresh session, the end of the line is an order to start the `note-writer` agent instead.
 * **Where to start.** `get_overview` and `get_context` answer from the wiki, and Claude is told to call them before it explores the code by hand. See [MCP tools](mcp-tools.md).
@@ -117,7 +118,7 @@ The CodeWiki MCP tool `sync_wiki` generates it. After that, `get_overview` and `
 
 ### What it reads, and what it does not do
 
-The command reads the wiki's manifest and its proposals, and asks git for the latest commit. It does not start the backend, does not open the index and writes nothing. It does not update the wiki either: Claude decides whether to call `sync_wiki`.
+The command reads the wiki's manifest and its proposals, and asks git for the latest commit. It does not start the backend, does not open the index and writes nothing in the repository. It does not update the wiki either: Claude calls `sync_wiki`, when you ask, when it sees fit, or when auto explaining orders it.
 
 It starts in the project folder and goes up through the folders above it until it finds a wiki. A session started in a subfolder of the repository still gets the briefing.
 
@@ -142,6 +143,31 @@ codewiki --repo <folder> hook session-start
 ```
 
 If it prints nothing, see [Troubleshooting](../troubleshooting.md#claude-does-not-mention-the-wiki-when-a-session-starts).
+
+## The check at the end of a turn
+
+When Claude finishes a turn, the plugin runs `codewiki hook stop`. It keeps the wiki up with commits made during a session, which the briefing at the start cannot know of.
+
+With [auto explaining](writing-notes.md#auto-explaining) on, the command looks whether the wiki is behind the latest commit. If it is, Claude does not stop yet. It is told to:
+
+1. call `sync_wiki` once;
+2. start `note-writer` agents if the sync says that notes wait, within your **Notes per session**;
+3. tell you in one line what was done.
+
+The sync finds the notes whose explanation is behind the code, and removes the notes of code that is gone.
+
+The command asks once for each commit, whatever comes of it: a sync that fails is not asked for again at every turn. The next fresh session asks again. It keeps the commit in the data folder, in `hook-head`, and writes nothing in the repository.
+
+It says nothing:
+
+* when auto explaining is off;
+* for changes that are not committed;
+* for a commit that touches only the wiki, or only files CodeWiki never reads;
+* in plan mode, in a linked git worktree and in a [folder kept from coding agents](keep-agents-out.md);
+* when the repository has no wiki yet;
+* on any error.
+
+The hook has a 10 second timeout. A run usually costs one call to git.
 
 ## Update or remove the plugin
 

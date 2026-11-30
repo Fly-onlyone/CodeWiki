@@ -66,6 +66,8 @@ The hook needs `--agent codex`. Without it, the hook gives the order that Claude
 
 With [auto explaining](writing-notes.md#auto-explaining) on, the briefing tells Codex to use the `write-notes` skill after your first request, for as many notes as **Notes per session** says (20 by default, or Unlimited). Codex lists 20 notes at a time. Codex has no background agent: it writes the notes itself, after it finishes your request.
 
+When the wiki is behind the latest commit and no note waits yet, the briefing tells Codex to call `sync_wiki` after your first request, and to explain what waits after it. Codex has no check at the end of a turn, so a commit made in a session is picked up when the next session starts.
+
 ## Update or remove the plugin
 
 Codex installs a copy of the plugin. After you install a new CodeWiki version, replace the copy:

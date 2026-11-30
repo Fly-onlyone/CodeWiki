@@ -388,13 +388,13 @@ pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Pass
 - A rerun gets a new `-Report` folder; the script empties the screenshots of a folder it is given again. `-Only A1,C1` runs single cases after the usual setup; most cases build on earlier ones.
 - The script stops the guest at its end, but not when it fails during setup. Afterwards: `Get-VM "Tiny 11"`; when it is not `Off`, `Stop-VM -Name "Tiny 11" -Force`.
 - Keeping the guest current, as under "A checkpoint goes stale" above: `Update-GuestWindows -Pattern '^(?!.*(Preview|Windows 11, version)).*$'`, rename the old checkpoint to `<name> (before update <date>)`. Delete an old checkpoint only when the user says so.
-- Against the published release, after the tag. R1 downloads the package in the guest and compares it with `-Zip` and with its `.sha256`; U2 installs the previous version and lets it update itself from the real GitHub; ER1 sends its two reports from the published build:
+- Against the published release, after the tag. R1 downloads the package in the guest and compares it with `-Zip` and with its `.sha256`; U2 installs the previous version and lets it update itself from the real GitHub. A second run, `-Only C1,C5,ER1` with the same `-Zip`, sends ER1's two reports from the published build (see "Reading Sentry after a pass"):
 
 ```
 gh release download v<version> --repo Fly-onlyone/CodeWiki --pattern "*.zip*" --dir <scratchpad folder>
 pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Password "" `
     -Snapshot "Clean GPU" -Gpu -Zip <scratchpad folder>\CodeWiki-<version>-windows-x64.zip `
-    -OldZip dist\old\CodeWiki-<previous>-windows-x64.zip -ReleaseTag v<version> -RealRelease -Only R1,U2,ER1 `
+    -OldZip dist\old\CodeWiki-<previous>-windows-x64.zip -ReleaseTag v<version> -RealRelease -Only R1,U2 `
     -Report report\vm-test-<date>-<version>-published *> report\vm-test-<date>-<version>-published.log
 ```
 
@@ -407,7 +407,7 @@ The owner's choices of 2026-11-29: the agent reads Sentry with the Sentry MCP to
 - Hold the events against `logs\error-lines.jsonl` by program (the tag `program`), message and time. A line of a program that the rig ended by force within seconds (`Stop-GuestApp`) may be missing in Sentry and is listed as not delivered. A line of a program that lived on must be there. An event with no line is judged like a line.
 - ER1's two events (tag `program:sentry-test`) are the proof of the path: both there, no host name, no user, no city or country, no absolute path, and stack frames that name CodeWiki's functions. Frames without names mean the build's debug files were not sent.
 - The report gets a section "Error reports": the table of lines and events, ER1's proof, what was expected and why. Then resolve the pass's issues (`update_issue`), so that the next pass's events show as new.
-- The pass against the published release adds ER1 (`-Only R1,U2,ER1`): its events come from the published build, whose debug files `release.yml` sent.
+- The published release gets ER1 too, in a run of its own with the install cases: `-Only C1,C5,ER1` with `-Zip` the downloaded package. Its events come from the published build, whose debug files `release.yml` sent. ER1 does not go into the run with R1 and U2: that list installs nothing before it, and ER1 then fails with all three checks false (0.8.0).
 
 ### Traps of this machine
 

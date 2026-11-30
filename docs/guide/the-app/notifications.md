@@ -13,6 +13,7 @@ When something happens that you may want to know, CodeWiki tells you.
 
 * **While the window is on screen**, a small notice appears at the bottom right. It shows the app's logo and name, a close button, and a line with an icon, a title and, sometimes, a button. At most three show at once, and each stays about six seconds. A newer notice about the same thing replaces the older one.
 * **While the window is hidden or minimized**, a Windows notification takes its place.
+* **While the window is on screen behind another window**, the notice about new reviews shows both ways, so that you see it while you work in your editor or terminal. The other notices stay in the window: they answer something you did there.
 
 ![A notice at the bottom right of the window: 3 new reviews in cw-core, with the button Open review](../.gitbook/assets/toast-new-reviews.png)
 
@@ -27,7 +28,9 @@ When something happens that you may want to know, CodeWiki tells you.
 | **Written to \<note>**, **Approved \<n>**, **Rejected \<n>** | You decided proposals. See [Review](review.md).                                                                            |
 | **CodeWiki is still running**                                | The first time you close the window. See [Tray and closing](tray.md). Windows shows this one.                              |
 
-The notice about new reviews counts per project. Your own sync does not raise it. Notices that come while the first is still showing add up. Windows gets at most one such notification a minute for each project.
+The notice about new reviews counts per project. A proposal that replaces one that already waits for the same note counts as new: there is a newer text to review. Your own sync does not raise it. Notices that come while the first is still showing add up. Windows gets at most one such notification a minute for each project.
+
+The Review page keeps up by itself: when a proposal comes, is replaced or is decided somewhere else, the queue loads again within a few seconds.
 
 ## When the backend does not answer
 

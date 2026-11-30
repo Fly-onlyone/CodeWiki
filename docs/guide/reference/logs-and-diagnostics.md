@@ -23,6 +23,12 @@ A log that grows past 1 MB is moved aside to a file ending in `.old.log`. Other 
 The logs name the folders of your projects. Read them before you post them in public.
 {% endhint %}
 
+The logs hold no token, no key, nothing you searched for and no text of a note, at any level. Below **Info** they keep only what CodeWiki and its window toolkit say themselves, never the details of the HTTP client.
+
+{% hint style="danger" %}
+CodeWiki 0.7.0 and older wrote every request to `app.log` at the level **Trace**, with the token of the backend in it. If you ever chose that level, delete `app.log` and `app.old.log` before you share them, and quit and start the app once: the backend then makes a new token.
+{% endhint %}
+
 ## Open the logs
 
 * Settings → Diagnostics → **Logs** → **Logs folder** → **Open**.
@@ -40,8 +46,8 @@ Settings → Diagnostics → **Logs** → **App log level** chooses how much `ap
 | **Errors only**                   | Errors.                 |
 | **Warnings and errors**           | Warnings and errors.    |
 | **Info: the usual amount**        | The usual amount.       |
-| **Debug: every request and call** | Every request and call. |
-| **Trace: everything**             | Everything.             |
+| **Debug: every request and call** | Every request and call: the method, the route and how it ended. |
+| **Trace: everything**             | Everything CodeWiki and its window toolkit report.              |
 
 The change applies at once. It does not change the backend's log.
 

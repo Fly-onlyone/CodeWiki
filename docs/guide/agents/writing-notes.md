@@ -92,6 +92,17 @@ It writes 20 notes per session by default, stale ones first, so it uses your all
 
 Several sessions at once get different notes: a listed note is lent to one agent for 30 minutes.
 
+### After the code changes
+
+Which notes are behind the code, and which describe code that is gone, is only found by a sync. Auto explaining starts that sync for you:
+
+* **When a session starts fresh** and the wiki is behind the latest commit while no note waits yet, the briefing orders a sync. Claude Code starts one `note-writer` that syncs first and then explains what waits. Codex calls `sync_wiki` after your first request.
+* **After a commit in a Claude Code session**, at the end of that turn, Claude calls `sync_wiki` once. It starts note-writers only if the sync says that notes wait, and tells you in one line.
+
+The sync removes the notes of code that is gone. A note you wrote or edited is never removed this way: it waits in [Review](../the-app/review.md).
+
+One commit is asked for once. Nothing is asked for changes you have not committed, or for a commit that touches only the wiki or files CodeWiki never reads, such as those named in `.codewikiignore`.
+
 Auto explaining does not run:
 
 * in a session in a linked git worktree;

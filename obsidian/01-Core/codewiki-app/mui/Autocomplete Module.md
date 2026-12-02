@@ -12,7 +12,7 @@ This module draws the list of choices that hangs under a text field while you ty
 
 It only draws. The owner, here the app's main view, keeps the state: which choices there are, which row is highlighted, and whether the list is open. A `Listbox` is built anew in every frame from that state, as `Choice` rows under `Group` headings, and reports a chosen row by its number through `on_select`.
 
-The sizes follow MUI's `Autocomplete.js`: a paper as wide as the field, at most 40% of the window high, 8 pixels of padding above and below the rows, and a quiet line such as "No results" when no group has a choice.
+The sizes follow MUI's `Autocomplete.js`: a paper as wide as the field, at most 40% of the window high, 8 pixels of padding above and below the rows, and a quiet line (by default "No options", set with `empty`) when no group has a choice. Two MUI features are left out: 48 pixel touch rows and sticky group headings.
 
 ## Source
 
@@ -20,13 +20,15 @@ The sizes follow MUI's `Autocomplete.js`: a paper as wide as the field, at most 
 
 ## How it works
 
-`render` walks the groups in order. A group with no choices is skipped. Each group gets a heading from `subheader` in [[List Module]], then one ListItemButton for each choice, numbered across all groups. A choice with a `secondary` line gets a taller two-line row. The number given to `highlighted` draws that row as if the pointer were on it: it takes the row's hover fill, shift and icon growth, so the key-driven row looks the same as a hovered one. Real hover and press use the shared strengths from [[Interaction Module]], including the press fill and recoil.
+`render` walks the groups in order. A group with no choices is skipped. Each group gets a heading from `subheader` in [[List Module]], then one ListItemButton for each choice, numbered across all groups. A choice with a `secondary` line gets a taller two-line row. The number given to `highlighted` draws that row as if the pointer were on it, so the key-driven row looks the same as a hovered one. Real hover and press use the shared strengths from [[Interaction Module]].
 
-The rows sit in a scrolling column. A `Scroll` kept per list remembers which row it last brought into view, and scrolls only when the highlighted row changes, so the arrow keys can move the highlight past the visible part. The scroll handle counts the headings among the column's children, so `render` keeps a second count that includes them.
+The rows sit in a scrolling column. A `Scroll` kept per list remembers which row it last brought into view, and scrolls only when the highlighted row changes, so the user can still scroll by hand while the highlight stays. The scroll handle counts the headings among the column's children, so `render` keeps a second count that includes them.
 
-The column sits on a paper from [[Surfaces Module]] with the width of `anchor`, the field's bounds. `anchored` hangs it 4 pixels under the field's bottom left corner and keeps it 16 pixels inside the window. `deferred` draws it above the page, and it fades and drops in with the menu entrance from [[Motion Module (mui)]].
+The column sits on a paper from [[Surfaces Module]] at elevation 8, with the width of `anchor`, the field's bounds. In a dark theme `lift` lays white over the paper, MUI's share for that elevation (about 12%). It lowers the share step by step when a text, such as the quiet second line, would fall under the AA contrast from [[Contrast Module]]. Without the lift the list blended into the page of rows under it.
 
-The field keeps the keyboard focus the whole time. A row's own press never moves the focus, because the row's base stops the press and prevents the default. The paper does the same for every other press on the list. A click on a row calls `on_select` with the row's number.
+`anchored` hangs the paper 4 pixels under the field's bottom left corner and keeps it 16 pixels inside the window. `deferred` draws it above the page, and it fades and drops in with the menu entrance from [[Motion Module (mui)]].
+
+The field keeps the keyboard focus. The paper stops the press and prevents the default for every press on the list, so a click never moves the focus. A click on a row calls `on_select` with the row's number.
 
 ## Items
 
@@ -64,6 +66,7 @@ The field keeps the keyboard focus the whole time. A row's own press never moves
 - A row is chosen on click, not on press. A wrapper's mouse-down handler never fires, because the row's base stops the press there.
 - The row numbers that `highlighted` and `on_select` use count rows across groups, skipping empty groups. The owner must count the same way, or the highlighted row and the chosen hit differ.
 - `anchor` must be the field's bounds from the last frame. The owner tracks them with `AnchorBounds` and draws no list before the field has been drawn once.
+- The dark-theme lift is capped by contrast. A theme whose texts are already hard to read on its popover gets less lift, down to none.
 
 ## See also
 

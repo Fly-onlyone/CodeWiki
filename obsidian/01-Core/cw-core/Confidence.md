@@ -22,7 +22,7 @@ The levels:
 - `Medium`: matched by bare name, with one candidate in scope. Weight 0.6.
 - `Low`: matched by bare name, with several candidates. Weight 0.25.
 
-`weight` gives that number. The type derives ordering, so `High > Low`. `as_str` gives "high", "medium" or "low", and `parse` converts back from the text stored in the index; [[Store Module]] calls `parse` when it reads an edge row.
+`weight` gives that number. The type derives ordering, with `Low` first and `High` last, so `High > Low`. `as_str` gives "high", "medium" or "low", and `parse` converts back from the text stored in the index; [[Store Module]] calls `parse` when it reads an edge row. Serde writes the same lowercase names.
 
 ## Items
 
@@ -44,6 +44,7 @@ Members:
 
 - `parse` turns any unknown text into `Low`, the safest reading. A typo in stored data never raises confidence.
 - The weights are plain numbers in `weight`; changing them changes every ranking built from edges.
+- The variant order (`Low`, `Medium`, `High`) defines the comparison. Do not reorder the variants.
 
 ## See also
 

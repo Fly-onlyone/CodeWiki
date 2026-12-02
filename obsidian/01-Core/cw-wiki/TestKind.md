@@ -16,7 +16,7 @@ Says what sort of file a test sits in. `Unit` means the tests are inside a sourc
 
 ## How it works
 
-The language readers in [[Testmap Module]] set the kind while they scan a file. The kind then decides how the command that runs the tests is written, as in the JavaScript and Python readers. It is saved with the map, as the lowercase words `unit` and `integration`.
+The language readers in [[Testmap Module]] set the kind while they scan a file. Each language has one entry that implements `TestLanguage`: Rust, C#, Go, the JVM languages, C and C++, Python and JavaScript or TypeScript. The kind is then an input to that entry's `command`, which builds the line that runs the tests. For Rust, `Integration` gives `cargo test -p <package> --test <name>`, and only for a file directly in `tests/`. `Unit` gives a `--lib` or `--bins` run, narrowed to the module path. The JavaScript and Python readers use the kind the same way. The kind is saved with the map, as the lowercase words `unit` and `integration`.
 
 ## Items
 

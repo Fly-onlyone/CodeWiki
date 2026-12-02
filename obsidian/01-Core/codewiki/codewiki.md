@@ -21,13 +21,13 @@ tags: [core, codewiki]
 
 `hook session-start` and `hook stop` are run by an agent host (`--agent claude-code` or `codex`). The first prints a short briefing at the start of a session. The second, `stop_hook`, runs at the end of an agent's turn and may hold the agent to a sync when the wiki is behind a commit, once for each commit. Any error or panic is swallowed and the program exits with success, so a hook never breaks a session. `sentry-test` sends one test error report. `agents` edits the list of folders closed to agents. `serve` hands over to the [[Serve Module]], which runs the HTTP backend.
 
-All other commands go through `run`. It resolves the repository root, loads the saved settings so the embedder chosen in the app is the one used here, then calls the wiki service or the index for that command and prints the result as text or, with `--json`, as pretty JSON. `print_report` shows what an update did: notes written, kept, proposed, removed, and how many explanations may be behind or are still missing.
+All other commands go through `run`. It resolves the repository root, loads the saved settings so the embedder chosen in the app is the one used here, then calls the wiki service or the index and prints the result as text or, with `--json`, as pretty JSON. `print_report` shows what an update did: notes written, kept, proposed, removed, and how many explanations are behind or missing.
 
-`check` runs every analysis for CI. It prints text, SARIF or JUnit, can write to a file, and exits with status 1 when a finding reaches `--fail-on`. `approve` and `reject` apply or discard a proposal and update the note's record in the vault.
+`check` runs every analysis for CI. It prints text, SARIF or JUnit, can write to a file, and exits with status 1 when a finding reaches `--fail-on`. `approve` and `reject` apply or discard a proposal.
 
-Only `serve` sends error reports. Other commands log warnings and errors only.
+Only `serve` sends error reports. Other commands log warnings and errors to the console.
 
-The hooks find the project folder from `CLAUDE_PROJECT_DIR` when `--repo` is the default. `hook_input` reads the agent's JSON from stdin on a helper thread, only when auto explaining is on. `explain_for` then decides whether to ask the agent to explain waiting notes. In a linked worktree it only gives facts.
+The hooks find the project folder from `CLAUDE_PROJECT_DIR` when `--repo` is the default. `hook_input` reads the agent's JSON from stdin on a helper thread. `explain_for` decides whether to ask the agent to explain waiting notes. In a linked worktree it only gives facts.
 
 ## Items
 
@@ -69,7 +69,8 @@ And 6 more private items with no comment.
 - `agents` never overwrites a list it cannot read. Every action then fails.
 - `sentry-test` fails with an error when error reports are off.
 - `coverage --report` takes a path relative to where the command runs, not to `--repo`.
-- This crate is the only one that links the whole engine: wiki, index, vault and server. The `cw-server` dependency carries a version next to its path, which must follow the workspace version.
+- `cw-illustrate` is a dev-dependency only: the tests use its picture limits.
+- This crate is the only one that links the whole engine. The `cw-server` dependency carries a version next to its path, which must follow the workspace version.
 
 ## See also
 

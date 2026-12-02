@@ -30,13 +30,13 @@ Each program calls `init` first in `main`. It replaces the plain log setup. Log 
 - A panic is reported by Sentry's own hook, with a backtrace. The log record of the panic is left out.
 - Records from `sentry`, `ureq` and `rustls` are ignored, so the sender never reports on itself.
 - The app's `page` records name the note that was drawn, so they are ignored too.
-- A graphics device loss that the UI recovers from is trail only. A hung or reset device stays a report.
+- Two Error cases are trail only: a graphics device loss that the UI recovers from, and a refused read of the pointer position while Windows shows another desktop (sign-in, lock screen). A hung or reset device stays a report.
 
 `init` returns a `Guard`. Hold it until `main` returns, because its drop sends what is queued. `flush` sends the queue early, waiting up to two seconds.
 
-The backend adds request traces. `trace_request` in the API module starts a transaction named by method and route, and `span_status` maps the HTTP status to a Sentry status (success is Ok, 401 Unauthenticated, 404 NotFound, other 4xx InvalidArgument, 5xx InternalError). It runs only while `sending` is true. `trace_name` skips the polled routes `/v1/health` and `/v1/status`. `task_hub` gives each request its own hub, so scope data stays apart. The trace rate is 0.1 unless `SENTRY_TRACES_SAMPLE_RATE` holds a number from 0 to 1.
+The backend adds request traces. `trace_request` in the API module starts a transaction named by method and route, and `span_status` maps the HTTP status to a Sentry status. It runs only while `sending` is true. `trace_name` skips the polled routes `/v1/health` and `/v1/status`. `task_hub` gives each request its own hub. The trace rate is 0.1 unless `SENTRY_TRACES_SAMPLE_RATE` holds a number from 0 to 1.
 
-The `scrub` module runs on every event and breadcrumb. It drops the host name and user, and the query, headers, cookies and body of a request. It replaces every absolute Windows path in a message with a placeholder. Each event is tagged with the program that sent it.
+The `scrub` module runs on every event and breadcrumb. It drops the host name and user, and the query, headers, cookies and body of a request. It replaces every absolute Windows path in a message, exception or breadcrumb with a placeholder. Loaded programs and the log record's source file keep only their file name. Each event is tagged with the program that sent it.
 
 ## Auth mode
 
@@ -51,7 +51,7 @@ The only credential is the DSN, a project address. It comes from the `SENTRY_DSN
 - A DSN that does not parse means no reports, with no error.
 - The environment name is `development` for a debug build and `production` for a release, unless `SENTRY_ENVIRONMENT` is set.
 - Request traces are recorded only while reports are sending.
-- A path with spaces is cut off after at most three words unless a later word holds the path separator, so an odd path can leak a tail.
+- A path with spaces is followed past a space only if one of the next three words holds its separator, so an odd path can leak a tail.
 - Debug builds keep the switch under a different folder name than release builds.
 
 ## See also

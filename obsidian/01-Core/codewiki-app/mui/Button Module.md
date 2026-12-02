@@ -18,7 +18,7 @@ A filled button rises one pixel and glows on hover. TradingAgent also shrinks it
 
 ## How it works
 
-`Button::render` makes a `Base` (see [[Base Module]]) for hover, press and focus, then decides where each color is heading: gradient ends, text and border, from the kind (contained, outlined, text) and the disabled flag. Transitions move the colors there over 200 ms.
+`Button::render` makes a `Base` (see [[Base Module]]) for hover, press and focus, then decides where each color is heading: gradient ends, text and border, from the kind (contained, outlined, text) and the disabled flag. Transitions move the colors there over 200 ms; the press value moves over 100 ms.
 
 On press, `base.press` (0 to 1) acts in two ways. A contained button's gradient stops are darkened with `lift` by `press_darken`. Other kinds get `pressed`, which raises their fill toward the pressed fill. The element also moves down by `sink` times the press. A spring raises a contained button by `LIFT` while hovered and not pressed, and `glow` builds the shadow stack from the hover and press progress.
 
@@ -72,6 +72,7 @@ And 3 more private items with no comment.
 - A tinted `IconButton` uses the tint for icon, hover fill and ripple. A disabled one stays neutral.
 - Disabled buttons show no hover, lift or glow.
 - Outlined buttons take the 2 px border out of their padding, so all kinds are the same height.
+- `ToggleButtonGroup` does not change its own selection. The caller sets `selected` from its state.
 
 ## See also
 

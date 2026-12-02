@@ -8,9 +8,9 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-Each one is copied from Material UI 6.5 or from the TradingAgent theme that restyles it, and names the file it came from. Where the two differ, the TradingAgent value is used. Sizes are in pixels at MUI's 16 px root.
+The one place for the fixed design numbers behind the app's controls: transition times, easing curves, state opacities, shadows, text styles and the spacing step. Components read these constants instead of writing raw numbers, so every control animates and tints the same way.
 
-MUI paths are relative to `@mui/material`; TradingAgent paths to its `frontend/src/theme`.
+Each value is copied from Material UI (MUI) 6.5 or from the TradingAgent theme that restyles it, and a comment names the source file. Where the two differ, the TradingAgent value is used. Sizes are in pixels at MUI's 16 px root.
 
 ## Source
 
@@ -20,8 +20,8 @@ MUI paths are relative to `@mui/material`; TradingAgent paths to its `frontend/s
 
 The module is a table of constants plus a few small functions that turn them into GPUI values.
 
-- `duration` and `curve` (see [[Duration Module]] and [[Curve Module]]) hold MUI's transition times and easing control points. `easing` turns four control points into a function from time share to progress share.
-- `states` returns the hover, selected, focus, activated and disabled opacities. A dark theme tints more strongly than a light one.
+- `duration` and `curve` (see [[Duration Module]] and [[Curve Module]]) hold MUI's transition times and easing control points. `easing` turns four control points into a function from time share to progress share, using `cubic_bezier`.
+- `states` returns the hover, selected, focus, activated and disabled opacities. A dark theme tints more strongly than a light one. [[Interaction Module]] derives its light ratio from these two tables.
 - `elevation` returns the three box shadows (umbra, penumbra, ambient) for a level from 0 to 24. `elevation_between` blends two levels by a progress value, for a surface that rises or settles. The blur is clamped to zero because a spring can overshoot. Sizes go through the zoom module's `px`.
 - `Variant` lists MUI's thirteen text styles, and `Variant::spec` gives the size, weight, line height and capitals flag of each. These are TradingAgent's values, which override MUI's.
 - `SPACING` is one step, 8 px, of MUI's spacing scale.
@@ -67,7 +67,7 @@ Submodules: [[Curve Module]], [[Duration Module]].
 - Where MUI and TradingAgent differ, TradingAgent wins. For example, the button style is not in capitals and is semibold.
 - Levels above 24 draw as 24, so a bad level is safe.
 - The `ELEVATION` table has `rustfmt::skip`, so reformatting does not scramble the 25 rows.
-- Elevation is a function of zoom. Do not cache the shadow list across a zoom change.
+- Elevation goes through `px`, which follows the zoom. Do not cache the shadow list across a zoom change.
 - `Overline` is the only variant with uppercase set; `text` in [[Surfaces Module]] applies it.
 - A comment on each constant names its MUI source file. Keep it when you change a value, so the next reader can check it.
 

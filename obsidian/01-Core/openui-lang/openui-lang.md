@@ -10,7 +10,7 @@ tags: [core, openui-lang]
 
 OpenUI Lang is a compact language in which a model describes a user interface as a list of `name = Component(args)` statements. This crate parses that text and checks it against a library of allowed components. It turns the result into a plain tree of nodes. It is an independent Rust implementation, written against the published 1.0 specification and the behavior of the reference parser.
 
-The crate has no dependencies, not even UI ones. Drawing the tree is the caller's job. The app uses it to turn model-written text into something it can render.
+The crate has no UI dependencies. Drawing the tree is the caller's job. The app uses it to turn model-written text into something it can render.
 
 ## Source
 
@@ -19,11 +19,11 @@ The crate has no dependencies, not even UI ones. Drawing the tree is the caller'
 
 ## How it works
 
-A caller follows four steps. It builds a `Library` of allowed components. It calls `parse` on the model's text to get a `Program`. It calls `evaluate` with the program and the library to get a `Document`. It renders `Document.root`, which is a `Node` tree.
+A caller follows four steps. It builds a `Library` of allowed components with `component`, each with positional parameters of a `Kind`. It calls `parse` on the model's text to get a `Program`. It calls `evaluate` with the program and the library to get a `Document`. It renders `Document.root`, which is a `Node` tree.
 
-`evaluate` starts at the `root` statement, or at the library's root component if there is none. It follows references, computes expressions and checks each component against the library. Problems go into `Document.errors` with codes from the specification. A bad component becomes `Null` and the rest still renders. `is_valid` is true when there is a root and no error-level problem.
+`evaluate` starts at the `root` statement. If there is none, it falls back to the library's root component and records a warning. With neither, the document has no root and an error. It follows references, computes expressions and checks each component call against the library. Problems go into `Document.errors` with codes from the specification and a `Severity`. A bad component becomes `Null` and the rest still renders. `is_valid` is true when there is a root and no `Error` severity problem.
 
-The crate root only re-exports types from the [[Parser Module]], the [[Lexer Module]] and the eval module.
+The crate root only re-exports types from the [[Parser Module]] and the [[Eval Module]]; the [[Lexer Module]] is a public module.
 
 ## Items
 
@@ -39,9 +39,10 @@ Modules:
 
 ## Gotchas
 
-- Only warnings do not stop rendering. Any error-level code makes `is_valid` false even when part of the tree renders.
-- The language is static here: queries, mutations and actions are reported as warnings and produce nothing.
+- Only warnings leave a document valid. Any `Error` severity makes `is_valid` false even when part of the tree renders.
+- The language is static here: `Query`, `Mutation`, `Action` and custom functions produce a warning and nothing else.
 - Partial input is normal. Check `Document.incomplete` to know that the text was auto-closed.
+- Positional arguments map to parameters by order, so required parameters must come first in a library definition.
 
 ## See also
 

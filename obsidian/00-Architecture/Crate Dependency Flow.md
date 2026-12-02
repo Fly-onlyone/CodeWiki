@@ -94,13 +94,13 @@ The top layer holds the programs. [[codewiki]] is the command line and the backe
 
 The middle layer holds the engine. [[cw-server]] is the HTTP API of the backend. [[cw-wiki]] is the generation pipeline. It uses [[cw-parse]] to read source, [[cw-index]] to keep the SQLite index, [[cw-vault]] for the note files, [[cw-graph]] for graphs, [[cw-embed]] for semantic search and [[cw-illustrate]] for note pictures.
 
-The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and errors. Twelve crates use it. [[cw-mermaid]], [[cw-update]] and [[openui-lang]] have no workspace dependencies. [[cw-mermaid]] wraps the outside crate merman (version 0.11) with default features off.
+The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and errors. Twelve crates use it. [[cw-mermaid]], [[cw-update]] and [[openui-lang]] have no workspace dependencies. [[cw-mermaid]] wraps the outside crate merman (0.11) with default features off.
 
 The app and the MCP bridge do not link the engine. Both reach the backend through [[cw-client]], which finds it, starts it if needed and makes the HTTP calls. [[cw-telemetry]] gives the programs and the server opt-in error reports. The app also uses [[cw-update]] for self-update, [[cw-mermaid]] for diagrams and [[openui-lang]] for model-written UI, which [[cw-illustrate]] uses too.
 
-The app also has Windows-only outside dependencies: the tray icon, the registry value that starts the app with Windows, raw Win32 calls, and the `windows` crate. The `windows` crate sends the app's own toast notifications from a thread of its own, because GPUI's notification call may only be made while the window draws nothing.
+The app has Windows-only outside dependencies: the tray icon, the registry value that starts the app with Windows, raw Win32 calls, and the `windows` crate for toast notifications from a thread of its own.
 
-Some dependencies carry a version (now 0.7.0) next to their path. These are crates published on their own, such as cw-embed, cw-illustrate, cw-mermaid and openui-lang. The same crate can be versioned in one manifest and path-only in another: the app uses cw-client by path only, the MCP bridge adds the version.
+Some dependencies carry a version (now 0.8.1, the workspace version) next to their path: cw-client, cw-server, cw-embed, cw-illustrate, cw-mermaid and openui-lang, in the manifests that need them. The same crate can be versioned in one manifest and path-only in another. The diagram leaves out dev-dependencies, such as cw-illustrate in the tests of codewiki and cw-wiki.
 
 ## Depends on
 
@@ -127,8 +127,8 @@ Some dependencies carry a version (now 0.7.0) next to their path. These are crat
 - Keep the arrows pointing down. The app must not depend on the engine crates. It goes through [[cw-client]] over HTTP. The app takes [[cw-core]] only for paths and log files.
 - [[cw-core]] is the base of most crates. A change to it rebuilds nearly the whole workspace.
 - [[openui-lang]] has no dependencies on purpose, and [[cw-illustrate]] builds on it. Do not add a UI dependency to it.
-- A dependency with both a path and a version must keep the version equal to the crate's own version (0.7.0 now). Raise the version in the workspace and in every such entry together, or a publish build fails to resolve.
-- [[cw-mermaid]] turns merman's default features off on purpose: they pull in the EPL-2.0 ELK layout. Since merman 0.10 a PNG render needs the `system-fonts` feature, or every raster render fails.
+- A dependency with both a path and a version must keep the version equal to the workspace version (0.8.1 now). Raise the workspace version and every such entry together, or a publish build fails to resolve.
+- [[cw-mermaid]] turns merman's default features off on purpose: they pull in the EPL-2.0 ELK layout. A PNG render needs the `system-fonts` feature, or every raster render fails.
 - The app's `windows`, `windows-sys` and `windows-registry` crates are already in the tree through GPUI. Keep their versions and features in line with GPUI, or the build pulls in a second copy.
 
 ## See also

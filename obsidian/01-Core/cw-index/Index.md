@@ -8,7 +8,7 @@ tags: [core, cw-index]
 
 ## What it does
 
-`Index` is the SQLite database that holds everything CodeWiki knows about a repository: files, symbols, the edges between them (calls, uses), crate info, graph metrics, search documents and vectors. The scanner writes facts into it. The query, health, risk and API code read facts out. It is the one place the rest of the program asks "what is in this code".
+`Index` is the SQLite database that holds everything CodeWiki knows about a repository: files, symbols, the edges between them (calls, uses), crate info, graph metrics, search documents and vectors. The scanner writes facts into it. The query, health, risk and API code read facts out. It is the one place the rest of the program asks "what is in this code". It is a cache: it can always be rebuilt from the repository, which is why a changed schema version simply wipes it.
 
 ## Source
 

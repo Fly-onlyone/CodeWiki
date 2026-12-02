@@ -81,6 +81,7 @@ Modules:
 - `TEMPLATE_VERSION` is exported from `generate`. A change to how notes are laid out is tied to it, so check it when you change a template.
 - `KeptGone` and `Moved` are re-exported so callers can read what a sync did with notes whose code is gone or moved. They are part of `Report`.
 - The manifest gives the two sibling crates `cw-embed` and `cw-illustrate` an explicit version next to their path, while the other workspace crates have a path only. When the workspace version changes, change those two numbers too, or a release build that resolves them by version breaks.
+- `cw-illustrate` is listed twice: once as a normal dependency with a version, and once under `[dev-dependencies]` with a path only. Tests use the second entry, so it needs no version bump.
 
 ## See also
 

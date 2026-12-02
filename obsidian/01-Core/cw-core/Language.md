@@ -16,11 +16,11 @@ Names the source language of an indexed file. It decides which parser runs, how 
 
 ## How it works
 
-`from_path` looks only at the extension, lower-cased: for example `rs`, `py` and `pyi`, `ts` `tsx` `mts` `cts`, `js` `jsx` `mjs` `cjs`, `java`, `cs`, `go`, `kt`, `c` and `h`, the C++ extensions, `md`, `toml`, `json`, `yml` and `yaml`. No extension, or an unknown one, gives `Other`. A `.gradle.kts` file is a build script, so it is `Other`, as is a Maven `pom.xml`. A `.h` file is C here; the scan tells C++ headers apart because it knows the other files.
+`from_path` looks at the extension, lower-cased: for example `rs`, `py` and `pyi`, `ts` `tsx` `mts` `cts`, `js` `jsx` `mjs` `cjs`, `java`, `cs`, `go`, `kt` and `kts`, `c` and `h`, the C++ extensions (`cc`, `cpp`, `hpp`, `inl` and more), `md`, `toml`, `json`, `yml` and `yaml`. No extension, or an unknown one, gives `Other`. A `.gradle.kts` file is a build script, so it is `Other`, as is a Maven `pom.xml`. A `.h` file is C here; the scan tells C++ headers apart because it knows the other files.
 
 `as_str` and `parse` convert to and from the lowercase text stored in the index, where [[Index]] calls `parse`. `has_symbol_support` is true for the ten code languages; callers use it to decide whether symbol-level work makes sense. `is_c_family` groups C and C++, which share headers and names.
 
-`file_level_name` gives a display name such as Swift, Ruby, SQL or Terraform for a source file with no parser. It returns `None` for any language with a parser, for data and prose, and for unknown extensions. Such a file is mapped by folder, language and size only. A language that gains a parser leaves this table by getting its own `Language` variant.
+`file_level_name` gives a display name such as Swift, Ruby, SQL or Terraform for a source file with no parser. It returns `None` when `from_path` finds a known language, for data and prose, and for unknown extensions. Such a file is mapped by folder, language and size only. A language that gains a parser leaves this table by getting its own `Language` variant.
 
 ## Items
 
@@ -48,10 +48,11 @@ Members:
 
 ## Gotchas
 
-- Detection ignores content and file names. A `Makefile` or a shebang script is `Other`.
+- Detection uses the extension, not the content. A `Makefile` or a shebang script is `Other`. The one file-name rule is `.gradle.kts`, which is `Other` and not Kotlin.
 - `parse` maps any unknown text to `Other` instead of failing. A language added to the enum but not to `parse` silently reads back as `Other`.
 - Adding a variant means updating `from_path`, `as_str`, `parse` and `has_symbol_support` together.
-- Do not list a language in `file_level_name` once it has a variant with symbol support: the function returns `None` for those anyway, and the table would mislead.
+- Do not list a language in `file_level_name` once it has a variant: the function returns `None` for those anyway, and the table would mislead.
+- `.m` and `.mm` are Objective-C and stay file-level.
 
 ## See also
 

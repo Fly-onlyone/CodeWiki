@@ -16,7 +16,7 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 
 ## How it works
 
-[[Error]] has four cases: file trouble with the path, invalid data, not found, and a wrapped failure from another library. Each has a constructor (`io`, `invalid`, `not_found`, `external`), so callers write `Error::invalid("...")` instead of building the variant. `external` takes the operation's name and the library error, and keeps only the error's text. The message shown is built by `thiserror`.
+[[Error]] has four cases: `Io` (file trouble with the path), `Invalid`, `NotFound`, and `External` (a failure from another library). Each has a constructor (`io`, `invalid`, `not_found`, `external`), so callers write `Error::invalid("...")` instead of building the variant. `external` takes the operation's name and the library error, and keeps only the error's text. The message shown is built by `thiserror`.
 
 ## Items
 
@@ -42,6 +42,7 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 
 - `external` stores a string, so the original error type and its source chain are lost. Match on it before wrapping if you need it.
 - Only `Io` carries a path. Add the path to `Invalid` messages yourself.
+- `Io` is the only case that keeps its source error; `External` has just a context and a message.
 
 ## See also
 

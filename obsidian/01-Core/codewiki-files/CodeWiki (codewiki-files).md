@@ -28,7 +28,7 @@ Two paths matter.
 
 ### The VM test
 
-`test-release.ps1` is the main program of the rig. It restores the guest from a checkpoint, copies the zip and setup program in, then runs numbered cases (such as A1, C1, IS1 to IS8) that install, use and uninstall the release. It saves screenshots, a recording and `results.json` under a report folder. `Vm.ps1` is dot-sourced by it and drives the guest: PowerShell Direct for files and commands, a scheduled task for programs on the desktop, and the Hyper-V WMI provider for screenshots, keyboard and mouse. It also writes a timing log and has `Wait-Until` for condition polls.
+`test-release.ps1` is the main program of the rig. It restores the guest from a checkpoint, copies the zip and setup program in, then runs numbered cases (such as A1, C1, IS1 to IS8) that install, use and uninstall the release. It saves screenshots, a recording and `results.json` under a report folder. Switches pick the checkpoint and the extras: a graphics card, Windows hardening, self-update, the Claude Code plugin, and the guide's pictures. `Vm.ps1` is dot-sourced by it and drives the guest: PowerShell Direct for files and commands, a scheduled task for programs on the desktop, and the Hyper-V WMI provider for screenshots, keyboard and mouse. It also writes a timing log and has `Wait-Until` for condition polls.
 
 Inside the guest, `guest/agent.ps1` is a long-running helper that runs the scripts the host sends, so each call does not start a new PowerShell. `guest/probe.ps1` prints one JSON document of what the machine has and what CodeWiki left on it (install files, PATH, shortcut, processes, backend health, registry values, crash events). The test calls it between cases.
 
@@ -43,10 +43,11 @@ Folders:
 ## Gotchas
 
 - The guest scripts run under Windows PowerShell 5.1. The host scripts need PowerShell 7 and the Hyper-V module.
-- The agent takes a request by renaming its json file, and the host may cancel the same way, so only one side wins. A script that never started is run again the old way. A script that started is never run twice.
+- The agent takes a request by renaming its json file, and the host may cancel the same way, so only one side wins. A script that never started is run again the old way. A script that started is never run twice. `-NoGuestAgent` skips the helper and runs every script the old way.
 - Only a script that ends by timeout has its child processes killed. One that ends by itself leaves its children alone, because an uninstaller returns at once while a copy of it goes on deleting.
 - The host asks the guest for state with `probe.ps1 -Quick` while the app runs. The full probe is slow.
-- The rig decides only what a program can decide. Whether a page looks right is for whoever reads the screenshots.
+- The rig decides only what a program can decide, such as exit codes, files and processes. Whether a page looks right is for whoever reads the screenshots.
+- There is no fixed sleep in a case. It waits for a condition, with a deadline.
 - `release-notes.ps1` warns, and does not stop, when the highlights file for the version is missing.
 - `test-release.ps1` with `-Plugin` copies the host's Claude login token into the guest and takes it back before the run ends.
 

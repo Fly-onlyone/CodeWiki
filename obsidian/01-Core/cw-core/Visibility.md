@@ -16,7 +16,7 @@ tags: [core, cw-core]
 
 ## How it works
 
-`as_str` turns the value into the text `public`, `crate` or `private`. The store writes that text into its table. `parse` does the reverse when `symbol_from_row` reads a row back. The language modules in `cw-parse` build the enum directly in their own `visibility` helpers.
+`as_str` turns the value into the text `public`, `crate` or `private`. The store writes that text into its table. `parse` does the reverse when `symbol_from_row` reads a row back; any other text gives `Private`. The language modules in `cw-parse` build the enum directly in their own `visibility` helpers.
 
 ## Items
 

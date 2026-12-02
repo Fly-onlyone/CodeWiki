@@ -35,11 +35,11 @@ Crates enable the `derive` feature and write `#[derive(Serialize, Deserialize)]`
 Common attributes in the code:
 
 - `rename_all` sets how names look on the wire. `Language` in `cw-core` uses lowercase. Most other enums there, such as symbol and edge kinds, use snake_case.
-- `default` fills a missing field. The request bodies and query structs in the API use it on most optional fields, so a client may leave a field out. `default = "..."` names a function, as for the search limit (`default_limit`, `default_search_limit`).
+- `default` fills a missing field. The request bodies and query structs in the API use it on most optional fields, so a client may leave a field out. `default = "..."` names a function, as for the search limit.
 - `skip_serializing_if` leaves out an empty field, such as an empty list, or an unset optional field of a repository entry in the list file.
 - `flatten` merges a nested struct into its parent object. The API uses it in a response that adds fields to an inner struct.
 
-In the MCP bridge, parameter structs derive `Deserialize` next to `schemars::JsonSchema`. The doc comment on each field becomes the tool's field description, and the many optional parameters carry `default`. The `agents_off` module saves its folder list as a small JSON document with a `version` field. The `cw-illustrate` crate derives both traits on the types of a note's pictures. The file that keeps them is named by `cw_illustrate::file_for`: the note's path with `.openui` in place of `.md`.
+In the MCP bridge, parameter structs derive `Deserialize` next to `schemars::JsonSchema`. The doc comment on each field becomes the tool's field description, and the many optional parameters carry `default`. The `agents_off` module saves its folder list as a small JSON document with a `version` field. The `cw-illustrate` crate derives both traits on the types of a note's pictures. The index store encodes some facts, such as a crate and its dependency names, with `serde_json` into text columns.
 
 ## Auth mode
 
@@ -52,6 +52,7 @@ No sign-in. serde holds no secret and talks to no service.
 - Files with a `version` field, such as the agents-off list, refuse a version they do not know instead of guessing.
 - On the MCP side, a doc comment on a parameter field is the text an agent reads. Editing it changes the tool's description.
 - An unknown field in a request body is ignored unless the type says otherwise, so a misspelled option fails silently.
+- A stored column that fails to decode is an error for crates, but a dependency name list falls back to empty.
 
 ## See also
 

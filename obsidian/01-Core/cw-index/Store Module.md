@@ -18,9 +18,9 @@ This module is the core of the index database. It defines the [[Index]] struct t
 
 `db` is a small helper. Given a context string such as "writing facts", it returns a closure that turns a `rusqlite::Error` into a CodeWiki `Error` carrying that context. Every query in the crate uses it.
 
-`symbol_from_row` and `edge_from_row` turn a database row back into a `Symbol` or an `Edge`. Text columns like kind and confidence are parsed back into enums. The `attrs` column is a comma-joined string and is split again on read.
+`symbol_from_row` and `edge_from_row` turn a database row back into a `Symbol` or an `Edge`. Text columns like kind and confidence are parsed back into enums; an unknown symbol kind reads as a function and an unknown edge kind as a reference. The `attrs` column is a comma-joined string and is split again on read.
 
-Writes follow one pattern: open a transaction, delete the old rows, insert the new ones, commit. A failure in the middle leaves the old data in place.
+Writes follow one pattern: open a transaction, delete the old rows, insert the new ones, commit. A failure in the middle leaves the old data in place. The index is a cache, so a changed schema version drops everything and starts empty.
 
 ## Items
 

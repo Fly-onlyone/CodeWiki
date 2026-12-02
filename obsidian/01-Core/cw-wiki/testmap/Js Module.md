@@ -24,6 +24,8 @@ End-to-end specs are test files too, but they reach the app through a browser, n
 
 `JsTests::command` walks up to the nearest folder with a `package.json`, then asks [[JsRepo]] for the package manager of that folder. It picks the runner in this order: what the file imports (`runner_in_imports`), else what the package's `test` script runs, else its dependencies (`package_runner`, falling back to the workspace root's package). It then writes the command through [[Pm Module]], for example `pnpm exec vitest run a.test.ts`.
 
+Two runners skip the package manager. `bun test` gets `./<path>` from the repository root. `node --test` is written directly, with `cd <package> &&` in front when the package is below the root.
+
 `JsTests::commands` folds the files of many impacted tests into one run per package and runner. It uses `split_files` to separate the program from the files at the end.
 
 ## Items

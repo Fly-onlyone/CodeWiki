@@ -18,7 +18,7 @@ The one error enum of the engine crates, behind the `Result` alias in [[Error Mo
 
 Code builds errors with four constructors. `io` takes the path and the I/O error, so the message says where it failed. `invalid` is for bad input, bad files or refused requests. `not_found` names what is missing. `external` takes the failed operation and any displayable error, and keeps its text.
 
-Messages are formed by `thiserror`: `I/O error at <path>: ...`, `invalid data: ...`, `not found: ...`, and `<context>: <message>`. Server code such as [[Api Module]] turns the case into an HTTP answer.
+Messages are formed by `thiserror`: `I/O error at <path>: ...`, `invalid data: ...`, `not found: ...`, and `<context>: <message>`. Server code such as [[Api Module]] wraps the error in its own `ApiError`.
 
 ## Items
 

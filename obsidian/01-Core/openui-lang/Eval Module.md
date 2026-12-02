@@ -16,9 +16,9 @@ Turns a parsed OpenUI Lang program into a tree of elements that a renderer can d
 
 ## How it works
 
-`evaluate` takes a `Program` and a [[Library]]. It picks the entry: the statement named `root`. Without one, it takes the first statement that calls the library's root component and records a warning. If nothing fits, it records an error. `resolve` then evaluates the entry statement. A reference to another statement is resolved the same way, with a stack of the statements being evaluated, to find cycles. References deeper than 64 levels count as a cycle.
+`evaluate` takes a `Program` and a [[Library]]. A program with no statements gives a `parse-failed` error and no root. Otherwise it picks the entry: the statement named `root`. Without one, it takes the first statement that calls the library's root component and records a `no-root` warning. If nothing fits, it records a `no-root` error. `resolve` then evaluates the entry statement. A reference to another statement is resolved the same way, with a stack of the statements being evaluated. A statement already on the stack, or a stack 64 levels deep, is a cycle: it gives a `runtime-error` and null.
 
-`eval` computes each expression into a [[Node]]: text, number, bool, list, map or element. It handles unary and binary operators (with short-circuit `&&` and `||`), ternaries, member access and indexing. A few built-in functions work on lists: `Count`, `Sum`, `Avg`, `Min`, `Max`, `First`, `Last`, `Round`, `Abs`, `Floor`, `Ceil`.
+`eval` computes each expression into a [[Node]]: text, number, bool, list, map or element. It handles unary and binary operators (with short-circuit `&&` and `||`, which return an operand), ternaries, member access and indexing. A few built-in functions work on lists: `Count`, `Sum`, `Avg`, `Min`, `Max`, `First`, `Last`, `Round`, `Abs`, `Floor`, `Ceil`.
 
 For a component call, `component` finds it in the library and maps positional arguments to parameters by order. A missing, null or wrongly typed required value is an error, and that component is dropped as null. The rest still renders. The result is a `Document` with the root node, the errors, and an `incomplete` flag for partial input.
 

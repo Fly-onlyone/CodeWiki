@@ -8,7 +8,7 @@ tags: [core, cw-core]
 
 ## What it does
 
-`SymbolKind` names what sort of code item a symbol is: module, function, method, struct, enum, union, trait, impl, const, static, type alias, macro, class or interface. The parser sets it for every item it finds, and the index, the graph and the wiki read it. One enum serves all indexed languages: `Class` covers classes in Python, TypeScript, Java, C#, Kotlin and C++ (and Java and C# records), `Interface` covers interfaces in several languages, and C and C++ items map onto `Struct`, `Enum`, `Const`, `Static`, `Macro` and `Module` (a header).
+`SymbolKind` names what sort of code item a symbol is: module, function, method, struct, enum, union, trait, impl, const, static, type alias, macro, class or interface. The parser sets it for every item it finds, and the index, the graph and the wiki read it. One enum serves all indexed languages: `Class` covers classes in Python, TypeScript, Java, C#, Kotlin and C++ (also Java and C# records and a Kotlin `object`), `Interface` covers interfaces in several languages, and C and C++ items map onto `Struct`, `Enum`, `Const`, `Static`, `Macro` and `Module` (a header).
 
 ## Source
 

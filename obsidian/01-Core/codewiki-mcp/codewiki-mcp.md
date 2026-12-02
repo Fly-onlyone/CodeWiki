@@ -8,7 +8,7 @@ tags: [core, codewiki-mcp]
 
 ## What it does
 
-`codewiki-mcp` is the program a coding agent starts to use CodeWiki. It speaks the Model Context Protocol (MCP) over standard input and output. It holds no data of its own. Each tool the agent calls, such as `get_context`, `search_codebase` or `submit_note`, becomes an HTTP call to the CodeWiki backend through [[cw-client]]. The answer is turned into text an agent reads easily.
+`codewiki-mcp` is the program a coding agent starts to use CodeWiki. It speaks the Model Context Protocol (MCP) over standard input and output, with the `rmcp` library. It holds no data of its own. Each tool the agent calls, such as `get_context`, `search_codebase` or `submit_note`, becomes an HTTP call to the CodeWiki backend through [[cw-client]]. The answer is turned into text an agent reads easily.
 
 Standard output carries the protocol, so nothing else may be printed there. Logs go to the log file and to standard error.
 
@@ -19,13 +19,13 @@ Standard output carries the protocol, so nothing else may be printed there. Logs
 
 ## How it works
 
-`main` starts [[cw-telemetry]], builds one `Bridge` and serves it on stdio until the agent closes the connection.
+`main` starts [[cw-telemetry]], builds one `Bridge` and serves it on stdio until the agent closes the connection. If the host closes the pipe before its first message, `main` logs a warning and exits with failure; any other start error is logged as an error.
 
 The bridge connects to the backend on the first tool call, through `connected`. It keeps only a success. A failed start is tried again on the next call. A backend that stops answering, for example because the app stopped it to install an update, is dropped and found again.
 
 Each tool is a method on `Bridge`. It runs its work on a blocking task through `call`, which finds the repository (by id, name or path, defaulting to the agent's working folder), calls the backend, and returns JSON. Tools that span repositories use `call_global` instead. The tool then formats that JSON, for example `waiting_text`, `brief_text` and `outcome_text` for the note-writing tools.
 
-Before any tool runs, `call_tool` runs `screen`. It reads the list of folders the user kept from coding agents, in the [[Agents Off Module]]. A call for a closed folder gets a refusal text as a normal result, and no backend is started. `call` checks again once the repository id is known. Tools that span projects, such as `list_repos`, hide the listed projects through the [[Guard Module]].
+Before any tool runs, `call_tool` runs `screen` on a blocking task. It reads the list of folders the user kept from coding agents, in the [[Agents Off Module]]. A call for a closed folder gets a refusal text as a normal result, and no backend is started. `call` checks again once the repository id is known. Tools that span projects, such as `list_repos`, hide the listed projects through the [[Guard Module]].
 
 When an agent lists waiting notes with a claim, the bridge gives that listing an agent id, built by `ClaimIds`. A submission then sends the id its note was listed under. A note that a sync has removed meanwhile gets a plain "No such note, skip it" answer (`no_such_note`), not an error.
 
@@ -79,6 +79,7 @@ And 26 more items.
 - Each claiming listing gets its own id. One id for all would hand a second batch the notes the first still holds, when a main agent and its background writers share one bridge.
 - `search_codebase` and `get_refactoring_plan` clamp `limit` to 1 to 50, and `list_waiting_notes` caps the batch it asks for.
 - `get_architecture` reads at most six flow notes.
+- A host that only checks that the program starts and then closes the pipe is logged as a warning, so it makes no error report.
 - The `cw-client` dependency carries a version next to its path, so it must follow the workspace version.
 
 ## See also

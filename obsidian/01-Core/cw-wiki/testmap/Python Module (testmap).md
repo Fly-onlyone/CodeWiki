@@ -20,11 +20,11 @@ The project's own tool wraps the command when its files say which: `uv run`, `po
 
 ## How it works
 
-`read_project` walks from the project folder up through its ancestors. It marks the project as pytest when it finds `pytest.ini`, a `conftest.py`, a `[pytest]` section in `tox.ini`, `[tool:pytest]` in `setup.cfg`, `[tool.pytest` in `pyproject.toml`, or the whole word `pytest` in build or requirements files (`word`). It picks a command prefix from `uv.lock`, `poetry.lock`, `pdm.lock` or hatch environments. The nearest prefix wins. Results are kept per folder in `Env::py_projects`.
+`read_project` walks from the project folder up through its ancestors. It marks the project as pytest when it finds `pytest.ini`, a `conftest.py`, a `[pytest]` section in `tox.ini`, `[tool:pytest]` in `setup.cfg`, `[tool.pytest` in `pyproject.toml`, or the whole word `pytest` (`word`) in `pyproject.toml`, `setup.cfg`, `setup.py`, `Pipfile` or the requirements files. It picks a command prefix from `uv.lock`, `poetry.lock`, `pdm.lock` or hatch environments. The nearest prefix wins. Results are kept per folder in `Env::py_projects`. The project folder itself comes from the Python roots (`PythonRoots`).
 
 [[PythonTests]] builds the command. For pytest it uses ids like `path::Class::test`. Past 8 ids it names the file. For unittest it uses the dotted module name from the scan, `pkg.mod.Class.method`.
 
-`is_unittest_class` reads the bases from the class signature and follows a base of the same file up to 4 levels. `split_command` and `words` read a command back into a head and arguments, so many files can be merged into one run. `file_of` and `unittest_module` turn an id back into its file or module.
+`is_unittest_class` reads the bases from the class signature and follows a base of the same file up to 4 levels. `split_command` and `words` read a command back into a head and arguments, so many files can be merged into one run. When a file is named whole, the ids inside it are dropped. `file_of` and `unittest_module` turn an id back into its file or module.
 
 ## Items
 

@@ -8,9 +8,9 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-Sizes, opacities and timing are MUI's (`Switch/Switch.js` and `internal/SwitchBase.js`); TradingAgent does not restyle the switch. A track with a round thumb that slides along it; around the thumb a round area that tints under the pointer and carries the ripple.
+An on/off control for a setting that takes effect the moment it is clicked, like Material UI's Switch. It is a small track with a round thumb that slides along it. Around the thumb sits a round area that tints under the pointer and carries the ripple and the focus ring. Sizes, opacities and timing are MUI's; TradingAgent does not restyle the switch.
 
-In MUI an invisible input covers the whole switch, so a click anywhere on it toggles. Here the thumb's area is the control (hover, ripple, keyboard) and the track takes clicks of its own.
+In MUI an invisible input covers the whole switch, so a click anywhere on it toggles. Here the thumb's area is the control (hover, ripple, keyboard) and the track takes clicks of its own. The settings screen draws it through [[Doc View Module]].
 
 ## Source
 
@@ -18,11 +18,11 @@ In MUI an invisible input covers the whole switch, so a click anywhere on it tog
 
 ## How it works
 
-The owner holds the value. A `Switch` gets an id, `on`, `disabled` and an `on_change` callback; a click calls it with the opposite of the current value.
+The owner holds the value. A `Switch` gets an id, `on`, `disabled` and an `on_change` callback; a click calls it with the opposite of the current value. The switch never flips itself.
 
-`Look::of` picks three colors. The thumb is primary when on, a grey when off, and a lightened or darkened primary when on and disabled. The track is primary at 50% when on, the text color at 38% (light) or 30% (dark) when off, and much fainter when disabled. The ink, used for the hover halo and ripple, is primary when on and the "active" grey when off.
+`Look::of` picks three colors. The thumb is primary when on, a grey when off, and a lightened (light theme) or darkened (dark theme) primary when on and disabled. The track is primary at 50% when on, the text color at 38% (light) or 30% (dark) when off, and much fainter when disabled. The ink, used for the hover halo and ripple, is primary when on and the "active" grey when off.
 
-`render` runs four transitions of `duration::SHORTEST`: the thumb progress from 0 to 1, the thumb color, the track color and the halo. The knob is a 38 px round area placed `halo_left(progress)` pixels from the left, up to 20 px. Inside it the 20 px thumb has a small shadow. The track sits under it, 34 by 14, inset 12 px.
+`render` runs four transitions of `duration::SHORTEST`: the thumb progress from 0 to 1, the thumb color, the track color and the halo. The halo fades in to the hover strength from [[Interaction Module]]. The knob is a 38 px round area placed `halo_left(progress)` pixels from the left, up to 20 px. Inside it the 20 px thumb has a small shadow. The track sits under it, 34 by 14, inset 12 px.
 
 The knob is wired through `Base::attach` for hover, focus ring, ripple and keyboard. The track has its own click handler and a pointer cursor.
 

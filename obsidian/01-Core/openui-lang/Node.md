@@ -47,7 +47,7 @@ And 1 more private item with no comment.
 
 ## Gotchas
 
-- `display` returns an empty string for lists, maps and elements, so joining one of them into text adds nothing.
+- `display` returns an empty string for `Null`, lists, maps and elements, so joining one of them into text adds nothing.
 - An empty list, an empty map and any element count as true.
 - `Node` derives `PartialEq` on `f64`, so two NaN numbers are not equal.
 

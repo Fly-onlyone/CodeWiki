@@ -31,7 +31,7 @@ Imported by 37 source files. Main users:
 
 The version is pinned exactly in the app's manifest (`=0.9.1`), because the API changes between releases. Files import from `gpui_kit`, `gpui_kit::component` (theme, icons, inputs, title bar), `gpui_kit::base` (markdown, text, motion) and `gpui_kit::prelude`.
 
-In `main`, the app is built with `gpui_kit::application().with_assets(icons::AppAssets)`. Inside `run` the setup order is: `gpui_kit::init`, then the app's `motion`, `backdrop` and `tab_prefs` init, then `fonts::register`, then `themes::init`, then `zoom::init`. Fonts come before any theme is applied. Zoom comes after the themes because it reads the theme's sizes as its 100% sizes.
+In `main`, the app is built with `gpui_kit::application().with_assets(icons::AppAssets)`. Inside the run closure the setup order is: `gpui_kit::init`, then the app's `motion`, `backdrop` and `tab_prefs` init, then `fonts::register`, then `themes::init`, then `zoom::init`. Fonts come before any theme is applied. Zoom comes after the themes because it reads the theme's sizes as its 100% sizes.
 
 The window is opened with `gpui_kit::open_window` and the Windows Mica backdrop. The [[Icons Module]] supplies `AppAssets`: the app's own SVG icons and logo first, then the kit's default assets. The [[Glass Module]] and the [[Backdrop Module]] read the active theme and draw see-through surfaces over Mica. `BACKDROP_STRENGTH`, how strongly a drifting shape colors the sky, is defined in `glass` and imported by `backdrop`, so the two modules depend on each other in one direction only. The bundled themes live in `bundled_themes`, which `themes`, `standard` and the tests in `glass` and `icons` all read.
 

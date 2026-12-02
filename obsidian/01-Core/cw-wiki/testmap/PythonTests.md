@@ -16,7 +16,7 @@ The Python entry in the test map's list of languages. It fills in the two things
 
 ## How it works
 
-`is_test_file` calls `is_test_path`. `tests` asks the scanned symbols of the file for functions and methods that `name_of` accepts, such as `test_a` or `TestC::test_m`, and skips `conftest.py`. `command` finds the owning project with `project_dir` (through [[PythonRoots]]), reads its settings once with `project`, and writes either a pytest line or a unittest line. `commands` merges the commands of all impacted files by their head, up to and including the runner. Past 8 names it names files. Past 8 files it runs the whole project. A file named whole swallows the ids inside it.
+`is_test_file` calls `is_test_path`. `tests` asks the scanned symbols of the file for functions and methods that `name_of` accepts, such as `test_a` or `TestC::test_m`, and skips `conftest.py`. `command` finds the owning project with `project_dir` (through [[PythonRoots]]), reads its settings once with `project`, and writes either a pytest line or a unittest line. Pytest is used when the project names it or the test file imports `pytest`. A project below the root gets `cd <folder> &&` in front. `commands` merges the commands of all impacted files by their head, up to and including the runner. Past 8 names it names files. Past 8 files it runs the whole project. A file named whole swallows the ids inside it.
 
 ## Items
 

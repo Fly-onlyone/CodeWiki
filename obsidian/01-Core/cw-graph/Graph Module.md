@@ -16,7 +16,7 @@ This module holds the one data structure the graph crate works on: [[Graph]], a 
 
 ## How it works
 
-A graph is built with `from_weighted` or `from_edges`. The second one keeps only the edge kinds asked for and uses each edge's confidence as its weight, so a weakly resolved link counts less. The build step sorts and removes duplicate node names, then gives each name a number, so the numbering depends only on the names. Parallel edges add their weights and self loops are dropped. The graph keeps an outgoing list and an incoming list per node, both sorted. `undirected` makes a symmetric list for the community and layout code, adding the weights of both directions.
+A graph is built with `from_weighted` or `from_edges`. The second one keeps only the edge kinds asked for and uses each edge's confidence as its weight, so a weakly resolved link counts less. The build step sorts and removes duplicate node names, then gives each name a number, so the numbering depends only on the names. Parallel edges add their weights and self loops are dropped. The graph keeps an outgoing list and an incoming list per node, both sorted. `undirected` makes a symmetric list for the community and layout code, adding the weights of both directions. `len`, `is_empty` and `edge_count` count nodes and edges (along the outgoing lists), and `id` turns a name into its number, or `None`.
 
 ## Items
 

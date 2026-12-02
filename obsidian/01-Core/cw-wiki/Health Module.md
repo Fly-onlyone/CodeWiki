@@ -16,13 +16,13 @@ This module finds three kinds of trouble: code nothing uses, notes that no longe
 
 ## How it works
 
-`dead_code` marks a symbol as referenced when it has an incoming call, reference or implement edge. A type is alive when any of its methods is used. It skips modules, impls, macros, entry points (`main`, Go `main` and `init`, a C# `Main`, Kotlin overrides and operators), all items of a trait (a private trait's too), public methods of types that implement a trait, and API: public in a library crate, an exported Go name outside `internal`, or what a C or C++ header declares. `is_test_symbol` counts an item marked `CFG_TEST_ATTR` (`#[cfg(test)]`) as a test. What remains is `Likely` only when the symbol is Rust, private and has no attribute that could register it. Otherwise it is `Possible`, with the reason in words.
+`dead_code` marks a symbol as referenced when it has an incoming call, reference or implement edge. A type is alive when any of its methods is used. It skips modules, impls, macros, entry points (`main`, Go `main` and `init`, a C# `Main`, Kotlin overrides and operators, C loader entries such as `DllMain`), symbols marked `GENERATED_ATTR` (generated code is nobody's to delete), all items of a trait, public methods of types that implement a trait, and API: public in a library crate, an exported Go name outside `internal`, or what a C or C++ header declares. `is_test_symbol` counts an item marked `CFG_TEST_ATTR` (`#[cfg(test)]`) as a test. What remains is `Likely` only when the symbol is Rust, private and has no attribute that could register it. Otherwise it is `Possible`, with the reason in words.
 
 `doc_drift` goes through every note. A note whose subject is gone gets one `SubjectGone` finding and is checked no further. Other notes can report a cited source that is gone, a source that changed since a hand-edited note was reviewed, a wikilink that matches no note, and a backticked path that is not in the repository.
 
-The dead-path check depends on who wrote the note. A generated note no agent explained is skipped. A generated note an agent explained is checked only in the sections the agent wrote (`Explained::sections`). Any other note is checked whole. `repo_path` reads a span from the repository root: a leading `./` goes, and a span with `..` names no path.
+The dead-path check depends on who wrote the note. A generated note no agent explained is skipped. A generated note an agent explained is checked only in the sections the agent wrote. Any other note is checked whole. `repo_path` reads a span from the repository root: a leading `./` goes, and a span with `..` names no path.
 
-`file_health` starts each source file at 10 and subtracts penalties for long files and functions, large types, high fan-out, mutual dependency, many parameters, undocumented or wide API, and dead code. The lowest score is 1. The mutual-dependency check uses only edges above `Confidence::Low`, so one guessed edge does not tangle two files. Fan-out counts every edge.
+`file_health` starts each source file at 10 and subtracts penalties for long files and functions, large types, high fan-out, mutual dependency, many parameters, undocumented or wide API, and dead code. The lowest score is 1. Mutual dependency uses only edges above `Confidence::Low`, so one guess does not tangle two files. Fan-out counts every edge.
 
 ## Items
 

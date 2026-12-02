@@ -22,7 +22,7 @@ Edge kinds are imports, calls, implements, references and declares. For a call, 
 
 Every enum has `as_str` and `parse` for the text stored in the index. They serialize with serde, in lower case or snake case.
 
-`SymbolKind::is_type` marks structs, enums, unions, traits, classes and interfaces. Only those can earn their own concept note. `Visibility` has three levels: public, crate and private.
+`SymbolKind::is_type` marks structs, enums, unions, traits, classes and interfaces. Only those can earn their own concept note. `Visibility` has three levels: public, crate and private. Kinds that only some languages have (such as `Class`, `Interface` or the C and C++ uses of `Struct` and `Const`) are described on the variant.
 
 ## Items
 
@@ -55,7 +55,7 @@ Every enum has `as_str` and `parse` for the text stored in the index. They seria
 ## Gotchas
 
 - `Language`, `Visibility` and `Confidence` parse unknown text to a default (`Other`, `Private`, `Low`). `SymbolKind` and `EdgeKind` return `None`, so [[Store Module]] must decide what a bad row means.
-- `Symbol.attrs` was added later with `serde(default)`, so older stored data still loads.
+- `Symbol.attrs` and `Edge.site` carry `serde(default)`, so older stored data without them still loads.
 - Line numbers are 1-based and inclusive.
 - File paths use forward slashes and are relative to the repository root.
 

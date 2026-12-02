@@ -16,9 +16,13 @@ Removes private data from an error report before it leaves the machine. The logs
 
 ## How it works
 
-`event` clears the server name and user. It strips the request's query, cookies, body, headers and environment, and cuts the query and fragment from its URL. It then runs `scrub_string` over the message, log entry, culprit, exception values and breadcrumb messages. Debug image names are cut to the file name. At last it tags the event with the program name. `breadcrumb` scrubs one breadcrumb message.
+`event` clears the server name and user. It strips the request's query, cookies, body, headers and environment, and cuts the query and fragment from its URL. It then runs `scrub_string` over the message, log entry, culprit, exception values and breadcrumb messages. Debug image names are cut to the file name.
 
-`paths` scans the text and, at each position, asks `path_at` whether an absolute Windows path starts there. Three forms count: a drive (`C:\` or `D:/`), a share (`\\server\`) and the verbatim prefix (`\\?\`). The path runs until a quote, colon, pipe, angle bracket or space. Past a space, `continued` looks at the next three words. If one of them holds the path's separator, the path goes on. That is how `C:\Users\Software Tester\AppData` stays whole. Trailing sentence punctuation stays outside the path. If nothing matches, `paths` returns the input without copying.
+The log integration adds a context of free-form fields (`Context::Other`) to each event. It names the record's source file as the build wrote it: an absolute path of the machine that built the program. So `event` keeps only the file name of the field `logger.file`, and runs `scrub_string` over every other string value of such a context. Values that are not strings, such as `logger.line`, stay as they are.
+
+At last `event` tags the event with the program name. `breadcrumb` scrubs one breadcrumb message.
+
+`paths` scans the text and, at each position, asks `path_at` whether an absolute Windows path starts there. Three forms count: a drive (`C:\` or `D:/`), a share (`\\server\`) and the verbatim prefix (`\\?\`). The path runs until a quote, colon, pipe, angle bracket or space. Past a space, `continued` looks at the next three words. If one of them holds the path's separator, the path goes on. Trailing sentence punctuation stays outside the path. If nothing matches, `paths` returns the input without copying.
 
 ## Items
 

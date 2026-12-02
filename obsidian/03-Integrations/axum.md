@@ -27,12 +27,12 @@ Imported by 4 source files. Main users:
 
 The router has two parts.
 
-- A protected router holds every route except two: `/repos`, `/repos/{id}/...`, `/workspace`, `/status`, `/settings`, `/embed/...`, `/shutdown` and the rest. The `require_token` middleware wraps it, and it is nested under `/v1`.
-- The outer router holds `/v1/health` and `/v1/hooks/git`, which sit outside the token layer. The hook route has its own body limit of 25 MB.
+- A protected router holds every route except two: `/repos`, `/repos/{id}/...`, `/workspace`, `/status`, `/settings`, `/embed/...` and `/shutdown`. The `require_token` middleware wraps it, and it is nested under `/v1`.
+- The outer router holds `/v1/health` and `/v1/hooks/git`, which sit outside the token layer. The hook route has its own body limit.
 
 Two more layers wrap the outer router: `log_request`, and outside it `trace_request`, so what the log reports joins the trace. `with_state` hands the shared [[AppState]] to all of it.
 
-`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`, so a test sends one request straight to the app. `serve` binds a TCP listener, publishes the bound address, configures semantic search, resumes the background embedding job, and runs `axum::serve` with a graceful shutdown. Slow work such as SQLite or file access goes through `blocking`, which uses `spawn_blocking`, so the async runtime stays free.
+`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`, so a test sends one request straight to the app. The embedding job tests do the same, each in a test program of its own, because `serve` sets process-wide state (the embedder and its inline budget). `serve` binds a TCP listener, publishes the bound address, configures semantic search, resumes the background embedding job, and runs `axum::serve` with a graceful shutdown. Slow work such as SQLite or file access goes through `blocking`, which uses `spawn_blocking`, so the async runtime stays free.
 
 ## Auth mode
 
@@ -50,6 +50,7 @@ The git webhook cannot send that token. It is signed instead. `webhook_signed` a
 - Without a webhook secret, the hook route answers 404, not 401.
 - Updates, whether from the update route or the webhook, share one write lock. A second update waits, yet is already counted as running.
 - Route parameters use the `{id}` form of this axum version.
+- A test that builds the router should first configure the embedder with no model server, or an update may call a real one.
 
 ## See also
 

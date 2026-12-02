@@ -18,9 +18,9 @@ What a count finds for a repository is generic (`T`). In the backend it is the l
 
 ## How it works
 
-`ProposalCounts::get` calls `start`. If a count runs, `start` returns it and a watch channel. If none runs, it creates a `Count`, stores it in the slot and runs the counting closure on a blocking thread. That closure reports each repository through a callback, which saves what it found with the time it was found. `get` waits for the count to end or for `wait` to pass, then calls `fresh`, which keeps only repositories found at or after the moment of the question and drops those left out (`None`).
+`ProposalCounts::get` calls `start`. If a count runs, `start` returns it and a watch channel. If none runs, it creates a `Count`, stores it in the slot and runs the counting closure on a blocking thread (`spawn_blocking`). That closure reports each repository through a callback, which saves what it found with the time it was found. `get` waits for the count to end or for `wait` to pass, then calls `fresh`, which keeps only repositories found at or after the moment of the question and drops those left out (`None`).
 
-`End` is held by the counting thread. Its `Drop` clears the slot and signals the end, also after a panic, so the next question starts a new count.
+`End` moves into the counting thread. Its `Drop` clears the slot and signals the end, also after a panic, so the next question starts a new count. The mutex helper `lock` ignores poisoning, so what a count found before a panic can still be read.
 
 ## Items
 

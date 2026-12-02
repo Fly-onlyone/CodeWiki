@@ -45,7 +45,7 @@ Small state changes use the short ones: checkbox, switch, icon buttons and list 
 
 - Wrap a duration in `motion::scaled` before use. The scale follows the user's motion setting, and a raw constant ignores it.
 - Leaving is faster than entering, on purpose: 195 against 225 ms. MUI does the same.
-- `SHORT` and `COMPLEX` have no user in the app today.
+- `SHORT` and `COMPLEX` may have no user in the app. Check before you rely on them.
 
 ## See also
 

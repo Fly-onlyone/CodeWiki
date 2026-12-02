@@ -35,11 +35,11 @@ These scripts run inside the Hyper-V test guest, not on the host. The host test 
 
 ### Setup tools
 
-`harden.ps1` turns Defender, attack surface reduction rules, SmartScreen, the firewall, UAC and LSA protection up, then prints what is in force and which step failed. With `-Audit` it only moves named rules from block to audit. `update-windows.ps1` installs the monthly Windows update through the Update Agent and logs to a file whose last line starts with DONE or FAILED.
+`harden.ps1` runs elevated and turns protection up in named steps, each wrapped so one failure does not stop the rest. It fetches Defender definitions (default source, then Microsoft Update, then the download centre), then sets scanning, cloud protection, unwanted-app blocking, network protection, controlled folder access, all attack surface reduction rules, UAC on the secure desktop, SmartScreen in block mode, the firewall and LSA protection. It ends with one JSON document of what is in force and which steps failed. With `-Audit` and a list of rule GUIDs it only moves those rules from block to audit. `update-windows.ps1` installs the monthly Windows update through the Update Agent and logs to a file whose last line starts with DONE or FAILED.
 
 ### Agent stand-ins
 
-`mcp-brief.ps1` and `mcp-write.ps1` speak JSON-RPC over stdio to the bridge: `list_waiting_notes`, `get_note_brief`, `submit_note`. `mcp-write.ps1` also sends an old base and a wrong heading to check they are refused, then checks claims between two agents. Both print `key: value` lines for the host.
+`mcp-brief.ps1` and `mcp-write.ps1` speak JSON-RPC over stdio to the bridge: `list_waiting_notes`, `get_note_brief`, `submit_note`. `mcp-write.ps1` also sends an old base and a wrong heading to check they are refused, then checks claims between two agents.
 
 ## Items
 
@@ -63,7 +63,9 @@ Files:
 ## Gotchas
 
 - Most guest scripts run under Windows PowerShell 5.1, so they avoid PowerShell 7 syntax.
-- `harden.ps1` only turns protection up. It adds no exclusion, because what Windows then stops is the finding.
+- `harden.ps1` only turns protection up. It adds no exclusion and allows no program, because what Windows then stops is the finding. `-Audit` is the one exception, used after a run has recorded that a rule stops CodeWiki's programs.
+- A definitions update can report "completed with errors" from every source and still bring current definitions. The step fails only if the definitions are older than a day.
+- LSA protection set by `harden.ps1` is in force only after the next restart of Windows.
 - `update-windows.ps1` runs as a scheduled task as SYSTEM, because the Windows Update Agent refuses to download or install from a remote session such as PowerShell Direct.
 - `serve-logged.ps1` starts the server in the user's folder. From Task Scheduler the folder is `System32`, and one model server failed there with "Access is denied".
 - `embed-server.ps1` casts the vectors to `double[]`. Without the cast, Windows PowerShell 5.1 wraps the array in an object in the JSON.

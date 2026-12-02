@@ -28,7 +28,9 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 ### A test run
 
-`test-release.ps1` dot-sources `Vm.ps1`, restores a checkpoint, starts the guest, copies in the zip and setup program, and runs the cases in order. Each case waits on conditions, not fixed sleeps. It writes screenshots, `results.json`, a timing log and a recording into one report folder. `-Only` and `-Skip` choose cases. `-NoGpuSubset` runs the list of cases that suit a guest without a graphics card.
+`test-release.ps1` dot-sources `Vm.ps1`, restores a checkpoint, starts the guest, copies in the zip and setup program, and runs the cases in order. Each case waits on conditions (`Wait-Until` and its kin), not fixed sleeps; a deliberate pause uses `Hold-For` with a reason. It writes screenshots, `results.json`, a timing log and a recording into one report folder.
+
+Switches shape the run: `-Only` and `-Skip` choose cases (ids, `-Skip` takes wildcards); `-Gpu` uses the graphics checkpoint; `-NoGpuSubset` runs the list of cases that suit a guest without a card; `-Hardened` runs everything under Windows' strictest protection; `-OldZip` tests self-update; `-Plugin` tests the Claude Code plugin; `-GuideShots` also takes the user guide's pictures; `-Previous` compares timing with an earlier run.
 
 ### Recording
 
@@ -62,7 +64,8 @@ Files:
 - A running recording repeats the last picture while the VM is off, so one file covers a restart.
 - `-Plugin` passes the host's Claude token to the guest. `Copy-ClaudeLogin` in `Vm.ps1` says what is handed over, and the token is taken back before the run ends.
 - Evidence of an earlier run in the same report folder is deleted at the start, so keep one folder per run.
-- Test cases that draw guide pictures start the app in the default theme, GitHub Dark Dimmed, at 100% zoom.
+- `-Only` adds case ER9 on its own, because it judges the Error lines of whatever ran.
+- Guide pictures are the app window alone, 1536x820, in the default theme GitHub Dark Dimmed at 100% zoom.
 
 ## See also
 

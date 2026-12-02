@@ -1,0 +1,10 @@
+# Confirmed false positives of gitleaks, one fingerprint a line (see
+# .github/workflows/security.yml). The scan of the whole history found them
+# on 2026-11-30. None is a secret:
+#
+# The guest test's stand-in settings file: the base64 of "vmtest-not-a-key".
+48c1f668b166c3c63e0020a94281f20a00a538c9:scripts/vm/test-release.ps1:generic-api-key:2170
+48c1f668b166c3c63e0020a94281f20a00a538c9:scripts/vm/test-release.ps1:generic-api-key:2171
+# Unit tests of the settings file: the hex digits 00 11 22 ... ff in a row.
+9b57fc92cf4805e0acef6f701c77931b8f123773:crates/cw-core/src/settings.rs:generic-api-key:652
+e75ca8bc5c1977e1c83bd53800978bfd98e6e44c:crates/cw-core/src/settings.rs:generic-api-key:573

@@ -32,7 +32,7 @@ serde_json = "1"
 raw-window-handle = "0.6"
 # The tray icon and its menu (it brings `muda` for the menu). GPUI has
 # neither. Without its default features, which are for Linux.
-tray-icon = { version = "0.26.1", default-features = false }
+tray-icon = { version = "0.27.0", default-features = false }
 # Already in the tree through GPUI, at this version and with these features.
 # The Windows notification the app sends itself, from a thread of its own
 # (`notifier.rs`): GPUI's own call may only be made while the window draws

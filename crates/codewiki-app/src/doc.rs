@@ -42,6 +42,8 @@ pub enum Action {
     AutoExplainCount(cw_core::auto_explain::Count),
     /// Start the app on the wiki map of the repository it opens, or on Home.
     OpenLast(bool),
+    /// Keep which folders of the sidebar are open for the next run, or stop.
+    RememberFolders(bool),
     /// Draw the backdrop, its color and its sky of notes, or leave plain
     /// Mica behind the glass.
     Backdrop(bool),

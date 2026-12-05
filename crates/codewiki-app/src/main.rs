@@ -19,6 +19,7 @@ mod diagrams;
 mod doc;
 mod doc_view;
 mod editor;
+mod find;
 mod fonts;
 mod glass;
 mod graph;
@@ -44,6 +45,7 @@ mod settings;
 mod settings_layout;
 mod settings_pages;
 mod settings_view;
+mod sidebar_tree;
 mod standard;
 mod startup;
 mod status;
@@ -57,14 +59,15 @@ mod update;
 mod win32;
 mod zoom;
 
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use cw_client::{Backend, encode};
 use gpui_kit::base::motion::{Presence, Transition};
-use gpui_kit::base::{GlobalState, MarkdownNode, TextView, TextViewState, markdown_ast};
+use gpui_kit::base::{
+    GlobalState, MarkdownNode, RangeHighlight, TextView, TextViewState, markdown_ast,
+};
 use gpui_kit::component::input::{
-    Editor, EditorState, Escape, InputEvent, InputState, MoveDown, MoveUp,
+    Editor, EditorState, Escape, InputEvent, InputState, MoveDown, MoveUp, Search,
 };
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -103,7 +106,8 @@ actions!(
         OpenSettings,
         ZoomIn,
         ZoomOut,
-        ZoomReset
+        ZoomReset,
+        FindInNote
     ]
 );
 
@@ -135,7 +139,11 @@ fn shortcuts<E: InteractiveElement>(el: E, view: WeakEntity<AppView>) -> E {
     let el = on::<SaveNote, _>(el, &view, |this, _, cx| this.save_edit(cx));
     let el = on::<ToggleSidebar, _>(el, &view, |this, _, cx| this.toggle_pane(Pane::Sidebar, cx));
     let el = on::<ToggleDetails, _>(el, &view, |this, _, cx| this.toggle_pane(Pane::Details, cx));
-    on::<OpenSettings, _>(el, &view, |this, _, cx| this.open_settings(None, cx))
+    let el = on::<OpenSettings, _>(el, &view, |this, _, cx| this.open_settings(None, cx));
+    let el = on::<FindInNote, _>(el, &view, |this, window, cx| this.open_find(window, cx));
+    // Ctrl+F in a text field is the field's own `Search`, which a field that
+    // has no search of its own (all of the app's) hands on to here.
+    on::<Search, _>(el, &view, |this, window, cx| this.open_find(window, cx))
 }
 
 /// Most entries the palette lists at once.
@@ -499,6 +507,26 @@ struct AppView {
     /// A note to show in the sidebar: its folder opens and the list scrolls
     /// to its row.
     reveal: Option<Reveal>,
+    /// Which of the open repository's folders the sidebar shows open.
+    folders: sidebar_tree::Tree,
+    /// The note whose folder was last opened because it was shown: a note
+    /// shown again (a reload, a tab) does not open a folder closed since.
+    folders_revealed: Option<String>,
+    /// The sidebar's filter of the notes, by name and folder.
+    sidebar_filter: Entity<InputState>,
+    /// The notes the filter leaves, in the order they are drawn, which Up,
+    /// Down and Enter move through as they do through the search field's
+    /// suggestions.
+    sidebar_matches: suggest::Suggestions,
+    /// Whether the find bar is open over the note.
+    find_open: bool,
+    /// What the find bar looks for.
+    find_input: Entity<InputState>,
+    /// The matches of find in note, and the one it is at.
+    finder: find::Finder,
+    /// The text view last searched, its text then and the query: a new
+    /// parse, another view or another query searches again.
+    find_seen: Option<(EntityId, gpui_kit::base::RenderedText, String)>,
     /// Set while the current note is open in the editor.
     editing: Option<Editing>,
     /// The text view of the note on show; `None` on other pages.
@@ -714,6 +742,31 @@ impl AppView {
                     .unwrap_or(false)
             }),
         });
+        // The sidebar's filter works on the notes in memory, at once.
+        let sidebar_filter = cx.new(|cx| InputState::new(window, cx).placeholder(FILTER_HINT));
+        let filter_subscription = cx.subscribe_in(
+            &sidebar_filter,
+            window,
+            |this, input, event: &InputEvent, _, cx| match event {
+                InputEvent::Change => {
+                    let text = input.read(cx).value().to_string();
+                    this.filter_notes(&text, cx);
+                }
+                InputEvent::PressEnter { .. } => this.open_filtered(cx),
+                _ => {}
+            },
+        );
+        // Find in note searches the note's view as it is typed in.
+        let find_input = cx.new(|cx| InputState::new(window, cx).placeholder(FIND_HINT));
+        let find_subscription = cx.subscribe_in(
+            &find_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| match event {
+                InputEvent::Change => this.refresh_find(cx),
+                InputEvent::PressEnter { shift, .. } => this.find_step(!*shift, cx),
+                _ => {}
+            },
+        );
         let recent_menu_focus = cx.focus_handle();
         let recent_menu_blur = cx.on_blur(&recent_menu_focus, window, |this, window, cx| {
             this.close_recent_menu(false, window, cx);
@@ -804,6 +857,14 @@ impl AppView {
             context_menu_focus,
             sidebar_scroll: ScrollHandle::new(),
             reveal: None,
+            folders: sidebar_tree::Tree::default(),
+            folders_revealed: None,
+            sidebar_filter,
+            sidebar_matches: suggest::Suggestions::default(),
+            find_open: false,
+            find_input,
+            finder: find::Finder::default(),
+            find_seen: None,
             editing: None,
             reader: None,
             outline_jump: None,
@@ -862,6 +923,8 @@ impl AppView {
             _subscriptions: vec![
                 subscription,
                 home_subscription,
+                filter_subscription,
+                find_subscription,
                 palette_subscription,
                 appearance,
                 theme_menu_blur,
@@ -2245,6 +2308,10 @@ impl AppView {
         self.recent = startup::remember(&repo.path);
         log::info!("repository: {} ({})", repo.name, repo.path);
         let from_home = matches!(self.page, Page::Home);
+        // Each repository has folders of its own, as they were left when
+        // the setting keeps them.
+        self.folders = sidebar_tree::load(&repo.id);
+        self.folders_revealed = None;
         self.repo = Some(repo);
         // Nothing of the repository left behind may show, on Home least of
         // all, while the new one loads.
@@ -2501,6 +2568,218 @@ impl AppView {
         }
     }
 
+    /// Ctrl+F: open the find bar over the note, or the editor's preview, and
+    /// put the focus in it, with the text selected in the note when it is
+    /// one short line. On a page that is no note it does nothing.
+    fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(body) = self.body_state().cloned() else {
+            return;
+        };
+        let selected = body.read(cx).selected_text();
+        let selected = selected.trim();
+        // Not over what is being typed: Ctrl+F in the bar only keeps it.
+        let prefill = (!selected.is_empty()
+            && !selected.contains('\n')
+            && selected.chars().count() <= FIND_PREFILL
+            && !self.find_focused(window, cx))
+        .then(|| selected.to_string());
+        self.find_open = true;
+        self.find_input.update(cx, |input, cx| {
+            if let Some(text) = prefill {
+                input.set_value(text, window, cx);
+            }
+            input.focus(window, cx);
+        });
+        self.find_seen = None;
+        self.refresh_find(cx);
+        cx.notify();
+    }
+
+    /// Close the find bar, take its marks off the note and the preview, and
+    /// give the focus back to the page.
+    fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.find_open = false;
+        self.finder.clear();
+        self.find_seen = None;
+        let views = [
+            self.reader.as_ref().map(|reader| reader.state.clone()),
+            self.editing.as_ref().map(|editing| editing.preview.clone()),
+        ];
+        for view in views.into_iter().flatten() {
+            view.update(cx, |state, cx| state.clear_range_highlights(cx));
+        }
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// Search the note's view for the find bar's text, when the view, its
+    /// text or the query changed since the last search: at the first match
+    /// for another view or query, at the same one for the same note's text
+    /// built again (a diagram drawn). Marks every match, the current one
+    /// apart, and brings a new current match into view.
+    fn refresh_find(&mut self, cx: &mut Context<Self>) {
+        if !self.find_open {
+            return;
+        }
+        let Some(body) = self.body_state().cloned() else {
+            return;
+        };
+        let text = body.read(cx).rendered_text();
+        let query = self.find_input.read(cx).value().to_string();
+        let view = body.entity_id();
+        let same_search = self
+            .find_seen
+            .as_ref()
+            .is_some_and(|(seen, _, asked)| *seen == view && *asked == query);
+        if same_search {
+            if self
+                .find_seen
+                .as_ref()
+                .is_some_and(|(_, seen, _)| *seen == text)
+            {
+                return;
+            }
+            self.finder.search_again(text.as_str(), &query);
+        } else {
+            self.finder.search(text.as_str(), &query);
+        }
+        self.find_seen = Some((view, text, query));
+        self.mark_finds(&body, !same_search, cx);
+    }
+
+    /// Enter and Shift+Enter in the find bar, and its arrows: on to the
+    /// next match, or back to the previous one.
+    fn find_step(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let Some(body) = self.body_state().cloned() else {
+            return;
+        };
+        if forward {
+            self.finder.next();
+        } else {
+            self.finder.previous();
+        }
+        self.mark_finds(&body, true, cx);
+    }
+
+    /// Mark the finder's matches in `body`, the current one apart, and, when
+    /// `reveal`, scroll the current one into view.
+    fn mark_finds(&self, body: &Entity<TextViewState>, reveal: bool, cx: &mut Context<Self>) {
+        let under = glass::tinted_pane(cx.theme().background, cx);
+        let (any, at) = (
+            mui::interaction::found(cx, under, false),
+            mui::interaction::found(cx, under, true),
+        );
+        let current = self.finder.at();
+        let marks: Vec<RangeHighlight> = self
+            .finder
+            .matches()
+            .iter()
+            .enumerate()
+            .map(|(ix, range)| {
+                RangeHighlight::new(range.clone(), if Some(ix) == current { at } else { any })
+            })
+            .collect();
+        let shown = self.finder.current().filter(|_| reveal);
+        body.update(cx, |state, cx| {
+            if marks.is_empty() {
+                state.clear_range_highlights(cx);
+            } else if let Err(e) = state.set_range_highlights(marks, cx) {
+                log::warn!("find in note: {e}");
+            }
+            if let Some(range) = shown
+                && let Err(e) = state.reveal_range(range, cx)
+            {
+                log::warn!("find in note: {e}");
+            }
+        });
+        cx.notify();
+    }
+
+    /// Whether the find bar's field has the focus.
+    fn find_focused(&self, window: &Window, cx: &App) -> bool {
+        self.find_open && self.find_input.read(cx).focus_handle(cx).is_focused(window)
+    }
+
+    /// Before a frame: the find bar closes on a page that is no note, and
+    /// searches again when the note's view or its text changed.
+    fn sync_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.find_open {
+            return;
+        }
+        if self.body_state().is_none() {
+            let had_focus = self.find_focused(window, cx);
+            self.find_open = false;
+            self.finder.clear();
+            self.find_seen = None;
+            if had_focus {
+                window.focus(&self.focus, cx);
+            }
+            return;
+        }
+        let before = self
+            .find_seen
+            .as_ref()
+            .map(|(view, text, _)| (*view, text.clone()));
+        self.refresh_find(cx);
+        let after = self
+            .find_seen
+            .as_ref()
+            .map(|(view, text, _)| (*view, text.clone()));
+        if before != after {
+            // Marked while the frame is built: make sure one follows.
+            doc_view::notify_after_draw(cx.entity_id(), cx);
+        }
+    }
+
+    /// The find bar over the note: the field, the counter, the previous and
+    /// next match, and close.
+    fn find_bar(&self, cx: &mut Context<Self>) -> Div {
+        let query = self.find_input.read(cx).value().to_string();
+        let none = self.finder.matches().is_empty();
+        h_flex()
+            .w_full()
+            .px_2()
+            .py_1()
+            .gap_1()
+            .items_center()
+            .justify_end()
+            .border_b_1()
+            .border_color(glass::tinted_border(cx))
+            .child(
+                div()
+                    .w(px(FIND_FIELD_WIDTH))
+                    .child(TextField::new("find-in-note", &self.find_input).icon(icons::SEARCH)),
+            )
+            .child(
+                div()
+                    .min_w(px(FIND_COUNTER_WIDTH))
+                    .px_1()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(self.finder.label(&query)),
+            )
+            .child(
+                IconButton::new("find-previous", icons::FIND_PREVIOUS)
+                    .tooltip("Previous match (Shift+Enter)")
+                    .small()
+                    .disabled(none)
+                    .on_click(cx.listener(|this, _, _, cx| this.find_step(false, cx))),
+            )
+            .child(
+                IconButton::new("find-next", icons::FIND_NEXT)
+                    .tooltip("Next match (Enter)")
+                    .small()
+                    .disabled(none)
+                    .on_click(cx.listener(|this, _, _, cx| this.find_step(true, cx))),
+            )
+            .child(
+                IconButton::new("find-close", icons::CLOSE)
+                    .tooltip("Close (Escape)")
+                    .small()
+                    .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
+            )
+    }
+
     /// Start the glide of the body to the heading in block `block_ix`. It
     /// does not go into the history: Back leaves the note, not the place.
     fn jump_to_heading(&mut self, block_ix: usize, cx: &mut Context<Self>) {
@@ -2734,6 +3013,15 @@ impl AppView {
         self.home_suggestions.clear();
         // The menu hangs from the toolbar of the page that was left.
         self.recent_menu_open = false;
+        // A note that is shown has its folder open in the sidebar.
+        if let Page::Note { path, .. } = &self.page
+            && self.folders_revealed.as_ref() != Some(path)
+        {
+            self.folders_revealed = Some(path.clone());
+            if self.folders.reveal(path) {
+                self.save_folders();
+            }
+        }
         self.prepare_page();
     }
 
@@ -3048,6 +3336,10 @@ impl AppView {
             Command::CloseTab => self.close_tabs(tab_ops::Close::One(self.active_tab), cx),
             Command::ToggleSidebar => self.toggle_pane(Pane::Sidebar, cx),
             Command::ToggleDetails => self.toggle_pane(Pane::Details, cx),
+            Command::FilterNotes => self.focus_filter(window, cx),
+            Command::FindInNote => self.open_find(window, cx),
+            Command::CollapseFolders => self.collapse_folders(cx),
+            Command::ExpandFolders => self.expand_folders(cx),
             Command::Reconnect => self.reconnect(cx),
             Command::OpenFolder => self.open_folder(cx),
             Command::OpenLogs => self.open_logs(cx),
@@ -3609,6 +3901,9 @@ impl AppView {
         if !self.sidebar_open {
             self.toggle_pane(Pane::Sidebar, cx);
         }
+        if self.folders.reveal(&path) {
+            self.save_folders();
+        }
         self.reveal = Some(Reveal {
             path,
             row: list::Placed::default(),
@@ -4083,6 +4378,18 @@ impl AppView {
                 );
                 cx.notify();
             }
+            Action::RememberFolders(on) => {
+                sidebar_tree::set_remember(*on);
+                log::info!(
+                    "remember the sidebar's folders: {}",
+                    if *on { "on" } else { "off" }
+                );
+                // From now on: what is open now is what the next start shows.
+                if *on {
+                    self.save_folders();
+                }
+                cx.notify();
+            }
             Action::Backdrop(on) => {
                 backdrop::set_shown(*on, cx);
                 log::info!("background graph: {}", if *on { "on" } else { "off" });
@@ -4138,106 +4445,234 @@ impl AppView {
         cx.open_with_system(&dir);
     }
 
+    /// The open repository's notes as the sidebar lists them.
+    fn sidebar_notes(&self) -> Vec<sidebar_tree::Note<'_>> {
+        self.notes
+            .iter()
+            .map(|note| sidebar_tree::Note {
+                path: &note.path,
+                title: &note.title,
+                label: match note.title.as_str() {
+                    "_index" => "Overview".to_string(),
+                    WIKI_MAP => "Wiki map".to_string(),
+                    title => title.to_string(),
+                },
+            })
+            .collect()
+    }
+
+    /// The sidebar's filter now holds `text`: list the notes it leaves for
+    /// the keys, none highlighted.
+    fn filter_notes(&mut self, text: &str, cx: &mut Context<Self>) {
+        if text.trim().is_empty() {
+            self.sidebar_matches.clear();
+        } else {
+            let targets: Vec<live::HitTarget> = {
+                let notes = self.sidebar_notes();
+                let zones = sidebar_tree::layout(&notes, text);
+                sidebar_tree::drawn(&zones)
+                    .map(|row| live::HitTarget {
+                        icon: icons::NOTE,
+                        label: row.note.label.clone(),
+                        detail: String::new(),
+                        code: false,
+                        action: Action::Note(row.note.path.to_string()),
+                    })
+                    .collect()
+            };
+            self.sidebar_matches
+                .show_targets(text, vec![("Notes", targets)]);
+        }
+        cx.notify();
+    }
+
+    /// Enter in the sidebar's filter: the note the keys highlight, or the
+    /// first one matched by its name, or the first one left.
+    fn open_filtered(&mut self, cx: &mut Context<Self>) {
+        let chosen = match self.filter_highlight() {
+            Some(path) => Some(path.to_string()),
+            None => {
+                let text = self.sidebar_filter.read(cx).value().to_string();
+                let notes = self.sidebar_notes();
+                let zones = sidebar_tree::layout(&notes, &text);
+                sidebar_tree::first_match(&zones)
+                    .filter(|_| !text.trim().is_empty())
+                    .map(str::to_string)
+            }
+        };
+        if let Some(path) = chosen {
+            self.open_note_for_user(path, false, cx);
+        }
+    }
+
+    /// The note the keys highlight in the sidebar's filtered list.
+    fn filter_highlight(&self) -> Option<&str> {
+        match self.sidebar_matches.chosen().map(|hit| &hit.action) {
+            Some(Action::Note(path)) => Some(path),
+            _ => None,
+        }
+    }
+
+    /// Whether the sidebar's filter has the focus.
+    fn filter_focused(&self, window: &Window, cx: &App) -> bool {
+        self.sidebar_filter
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+    }
+
+    /// Escape in the sidebar's filter: the first empties it, which gives the
+    /// tree back as it was; the next leaves it.
+    fn filter_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.sidebar_filter.read(cx).value().to_string();
+        if text.is_empty() {
+            window.focus(&self.focus, cx);
+        } else {
+            self.sidebar_filter
+                .update(cx, |input, cx| input.set_value("", window, cx));
+            self.filter_notes("", cx);
+        }
+        cx.notify();
+    }
+
+    /// Show the sidebar, if it is hidden, and put the focus in its filter.
+    fn focus_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.sidebar_open {
+            self.toggle_pane(Pane::Sidebar, cx);
+        }
+        self.sidebar_filter
+            .update(cx, |input, cx| input.focus(window, cx));
+        cx.notify();
+    }
+
+    /// Open the sidebar's folder `id` when it is closed, close it when it is
+    /// open.
+    fn toggle_folder(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.folders.toggle(id);
+        self.save_folders();
+        cx.notify();
+    }
+
+    /// Close every folder of the sidebar, that of the note on show too.
+    fn collapse_folders(&mut self, cx: &mut Context<Self>) {
+        if self.folders.collapse_all() {
+            self.save_folders();
+        }
+        cx.notify();
+    }
+
+    /// Open every folder of the sidebar.
+    fn expand_folders(&mut self, cx: &mut Context<Self>) {
+        let ids = sidebar_tree::folder_ids(self.notes.iter().map(|note| note.path.as_str()));
+        if self.folders.expand_all(ids.iter().map(String::as_str)) {
+            self.save_folders();
+        }
+        cx.notify();
+    }
+
+    /// Keep which folders are open for the open repository, when the
+    /// setting says to.
+    fn save_folders(&self) {
+        if let Some(repo) = &self.repo {
+            sidebar_tree::store(&repo.id, &self.folders);
+        }
+    }
+
     fn sidebar(&self, cx: &mut Context<Self>) -> Div {
         let current = match &self.page {
             Page::Note { path, .. } => path.as_str(),
             _ => "",
         };
-        // Group notes by zone, then by folder below the zone.
-        let mut zones: BTreeMap<String, BTreeMap<String, Vec<&NoteInfo>>> = BTreeMap::new();
-        for note in &self.notes {
-            let mut parts = note.path.splitn(2, '/');
-            let (zone, rest) = match (parts.next(), parts.next()) {
-                (Some(zone), Some(rest)) => (zone.to_string(), rest),
-                _ => (String::new(), note.path.as_str()),
-            };
-            let folder = rest
-                .rsplit_once('/')
-                .map(|(f, _)| f)
-                .unwrap_or("")
-                .to_string();
-            zones
-                .entry(zone)
-                .or_default()
-                .entry(folder)
-                .or_default()
-                .push(note);
-        }
+        let notes = self.sidebar_notes();
+        let filter = self.sidebar_filter.read(cx).value().to_string();
+        let filtering = !filter.trim().is_empty();
+        let keyed = self.filter_highlight();
         // The row whose menu is open is marked while it is.
         let menu_on = match self.context_menu.as_ref().map(|menu| &menu.target) {
             Some(MenuTarget::Note(path)) => path.as_str(),
             _ => "",
         };
         let reveal = self.reveal.as_ref();
-        let item = |note: &NoteInfo, level: usize, cx: &mut Context<Self>| {
-            let path = note.path.clone();
+        let item = |row: &sidebar_tree::Row, level: usize, cx: &mut Context<Self>| {
+            let note = row.note;
+            let path = note.path.to_string();
             let pressed = path.clone();
             let view = cx.entity().downgrade();
             let placed = reveal
                 .filter(|reveal| reveal.path == note.path)
                 .map(|reveal| reveal.row.clone());
-            let label = match note.title.as_str() {
-                "_index" => "Overview".to_string(),
-                WIKI_MAP => "Wiki map".to_string(),
-                title => title.to_string(),
-            };
-            let icon = match note.title.as_str() {
+            let icon = match note.title {
                 "_index" => icons::OVERVIEW,
                 WIKI_MAP => icons::MAP,
                 _ => icons::NOTE,
             };
-            ListItemButton::new(SharedString::from(format!("note:{}", note.path)), label)
-                .icon(icon)
-                .tint(icons::tint(icon, cx))
-                .level(level)
-                .selected(note.path == current)
-                .highlighted(!menu_on.is_empty() && note.path == menu_on)
-                .placed(placed)
-                // Ctrl+click opens the note in a tab of its own.
-                .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                    this.open_note_for_user(path.clone(), event.modifiers().control, cx)
-                }))
-                .on_secondary(move |button, at, window, cx| {
-                    _ = view.update(cx, |this, cx| {
-                        this.note_secondary(pressed.clone(), button, at, window, cx)
-                    });
-                })
+            ListItemButton::new(
+                SharedString::from(format!("note:{}", note.path)),
+                note.label.clone(),
+            )
+            .found(row.matched.clone())
+            .icon(icon)
+            .tint(icons::tint(icon, cx))
+            .level(level)
+            .selected(note.path == current)
+            .highlighted((!menu_on.is_empty() && note.path == menu_on) || keyed == Some(note.path))
+            .placed(placed)
+            // Ctrl+click opens the note in a tab of its own.
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                this.open_note_for_user(path.clone(), event.modifiers().control, cx)
+            }))
+            .on_secondary(move |button, at, window, cx| {
+                _ = view.update(cx, |this, cx| {
+                    this.note_secondary(pressed.clone(), button, at, window, cx)
+                });
+            })
         };
 
         let mut list = v_flex().pb_2();
-        for (zone, folders) in &zones {
-            let label = if zone.is_empty() {
+        let zones = sidebar_tree::layout(&notes, &filter);
+        if filtering && zones.is_empty() {
+            list = list.child(
+                div()
+                    .px_4()
+                    .py_3()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child("No notes match"),
+            );
+        }
+        for zone in zones {
+            let label = if zone.name.is_empty() {
                 "Vault".to_string()
             } else {
-                zone_label(zone)
+                zone_label(zone.name)
             };
             list = list.child(list::subheader(label, cx));
-            for (folder, notes) in folders {
-                let mut notes = notes.clone();
-                // Map notes first, then the rest by title.
-                notes.sort_by_key(|n| (!n.title.starts_with('_'), n.title.to_lowercase()));
-                if folder.is_empty() {
-                    for note in notes {
-                        list = list.child(item(note, 0, cx));
+            for folder in zone.folders {
+                let Some(id) = folder.id else {
+                    for row in &folder.rows {
+                        list = list.child(item(row, 0, cx));
                     }
+                    continue;
+                };
+                let rows: Vec<ListItemButton> =
+                    folder.rows.iter().map(|r| item(r, 1, cx)).collect();
+                let folder_row = ListFolder::new(
+                    format!("folder:{id}"),
+                    folder.name.to_string(),
+                    icons::FOLDER,
+                    icons::EXPAND,
+                )
+                .tint(icons::tint(icons::FOLDER, cx))
+                .rows(rows);
+                // While the filter holds text, every folder it leaves is
+                // shown open, and the remembered set is left as it is.
+                list = list.child(if filtering {
+                    folder_row.open(true).found(folder.matched)
                 } else {
-                    let open = notes.iter().any(|n| n.path == current);
-                    let revealed =
-                        reveal.is_some_and(|reveal| notes.iter().any(|n| n.path == reveal.path));
-                    let rows: Vec<ListItemButton> = notes.iter().map(|n| item(n, 1, cx)).collect();
-                    list = list.child(
-                        ListFolder::new(
-                            format!("folder:{zone}/{folder}"),
-                            folder.clone(),
-                            icons::FOLDER,
-                            icons::EXPAND,
-                        )
-                        .tint(icons::tint(icons::FOLDER, cx))
-                        .open_at_first(open)
-                        .reveal(revealed)
-                        .rows(rows),
-                    );
-                }
+                    folder_row.open(self.folders.is_open(&id)).on_toggle(
+                        cx.listener(move |this, _: &ClickEvent, _, cx| this.toggle_folder(&id, cx)),
+                    )
+                });
             }
         }
 
@@ -4251,18 +4686,47 @@ impl AppView {
             .bg(self.glass.chrome(glass::tinted(theme.sidebar, cx)))
             .text_color(theme.sidebar_foreground)
             .child(
-                v_flex()
-                    .px_4()
+                h_flex()
+                    .pl_4()
+                    .pr_2()
                     .py_3()
-                    .child(div().font_bold().child(cw_core::APP_NAME))
+                    .gap_1()
+                    .items_center()
                     .child(
-                        div().text_xs().text_color(theme.muted_foreground).child(
-                            self.repo
-                                .as_ref()
-                                .map(|r| r.name.clone())
-                                .unwrap_or_default(),
-                        ),
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().font_bold().child(cw_core::APP_NAME))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .truncate()
+                                    .child(
+                                        self.repo
+                                            .as_ref()
+                                            .map(|r| r.name.clone())
+                                            .unwrap_or_default(),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        IconButton::new("collapse-folders", icons::COLLAPSE_ALL)
+                            .tooltip("Collapse all folders")
+                            .small()
+                            .on_click(cx.listener(|this, _, _, cx| this.collapse_folders(cx))),
+                    )
+                    .child(
+                        IconButton::new("expand-folders", icons::EXPAND_ALL)
+                            .tooltip("Expand all folders")
+                            .small()
+                            .on_click(cx.listener(|this, _, _, cx| this.expand_folders(cx))),
                     ),
+            )
+            .child(
+                div().px_3().pb_2().child(
+                    TextField::new("sidebar-filter", &self.sidebar_filter).icon(icons::SEARCH),
+                ),
             )
             // Scrolled through a handle of the view's own, so that a note can
             // be revealed in it (`reveal_note`).
@@ -5234,6 +5698,7 @@ impl AppView {
                 .when_some(self.error.clone(), |this, error| {
                     this.child(div().p_2().child(feedback::alert(Tone::Error, error, cx)))
                 })
+                .when(self.find_open, |this| this.child(self.find_bar(cx)))
                 .child(self.edit_view(editing, cx))
                 .into_any_element(),
             None => self.viewer(cx).into_any_element(),
@@ -5264,6 +5729,10 @@ impl AppView {
             .when_some(self.agent_view_notice(cx), |this, notice| {
                 this.child(bar(notice))
             })
+            .when(
+                self.find_open && matches!(self.page, Page::Note { .. }),
+                |this| this.child(bar(self.find_bar(cx))),
+            )
             .child(self.on_reading_glass(page, side, cx))
     }
 
@@ -6158,6 +6627,7 @@ impl Render for AppView {
         self.sync_settings_fields(window, cx);
         // The note's view and the outline's glide, before either is drawn.
         self.sync_reader(cx);
+        self.sync_find(window, cx);
         self.step_outline(window, cx);
         self.announce_page(cx);
         // A menu hangs from where its button was when it opened; a new zoom
@@ -6227,9 +6697,15 @@ impl Render for AppView {
                     this.suggestions.close();
                     cx.stop_propagation();
                     cx.notify();
+                } else if this.find_focused(window, cx) {
+                    this.close_find(window, cx);
+                    cx.stop_propagation();
+                } else if this.filter_focused(window, cx) {
+                    this.filter_escape(window, cx);
+                    cx.stop_propagation();
                 }
             }))
-            .capture_action(cx.listener(|this, _: &MoveDown, _, cx| {
+            .capture_action(cx.listener(|this, _: &MoveDown, window, cx| {
                 if this.palette_open {
                     let count = this.palette_matches(cx).len();
                     this.palette_selected =
@@ -6240,15 +6716,23 @@ impl Render for AppView {
                     this.suggestions.down();
                     cx.stop_propagation();
                     cx.notify();
+                } else if this.filter_focused(window, cx) {
+                    this.sidebar_matches.down();
+                    cx.stop_propagation();
+                    cx.notify();
                 }
             }))
-            .capture_action(cx.listener(|this, _: &MoveUp, _, cx| {
+            .capture_action(cx.listener(|this, _: &MoveUp, window, cx| {
                 if this.palette_open {
                     this.palette_selected = this.palette_selected.saturating_sub(1);
                     cx.stop_propagation();
                     cx.notify();
                 } else if this.suggestions.is_open() {
                     this.suggestions.up();
+                    cx.stop_propagation();
+                    cx.notify();
+                } else if this.filter_focused(window, cx) {
+                    this.sidebar_matches.up();
                     cx.stop_propagation();
                     cx.notify();
                 }
@@ -6386,6 +6870,15 @@ const SEARCH_HINT: &str = "Search notes, symbols, files…";
 const SEARCH_HINT_SHORT: &str = "Search…";
 /// The placeholder of Home's search.
 const HOME_SEARCH_HINT: &str = "Find a recent project…";
+/// The placeholder of the sidebar's filter.
+const FILTER_HINT: &str = "Filter notes";
+/// The placeholder of find in note.
+const FIND_HINT: &str = "Find in note";
+/// The longest text selected in the note that opens find in note with it.
+const FIND_PREFILL: usize = 200;
+/// The find bar's field, and the room its counter keeps, in design units.
+const FIND_FIELD_WIDTH: f32 = 280.0;
+const FIND_COUNTER_WIDTH: f32 = 72.0;
 
 /// The placeholder for a search field `width` design units wide (icon and
 /// padding included): the whole hint, a short one, or none, where the
@@ -6680,6 +7173,7 @@ fn main() {
             KeyBinding::new("ctrl-tab", NextTab, None),
             KeyBinding::new("alt-left", GoBack, None),
             KeyBinding::new("ctrl-s", SaveNote, None),
+            KeyBinding::new("ctrl-f", FindInNote, None),
             KeyBinding::new("ctrl-b", ToggleSidebar, None),
             KeyBinding::new("ctrl-alt-b", ToggleDetails, None),
             KeyBinding::new("ctrl-,", OpenSettings, None),

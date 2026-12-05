@@ -17,10 +17,10 @@ use gpui_kit::base::motion::{self as kit, MotionReveal};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Bounds, BoxShadow, ClickEvent, Div, ElementId, FontWeight, Hsla,
-    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point,
-    RenderOnce, SharedString, Styled as _, Transformation, Window, canvas, div, point, radians,
-    size,
+    AnyElement, App, Bounds, BoxShadow, ClickEvent, Div, ElementId, FontWeight, HighlightStyle,
+    Hsla, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point,
+    RenderOnce, SharedString, Styled as _, StyledText, Transformation, Window, canvas, div, point,
+    radians, size,
 };
 
 use super::base::{Base, Ink, OnClick, OnSecondary, focus_ring, secondary};
@@ -138,6 +138,7 @@ pub fn subheader(label: impl Into<SharedString>, cx: &App) -> Div {
 pub struct ListItemButton {
     id: ElementId,
     label: SharedString,
+    found: Option<std::ops::Range<usize>>,
     icon: Option<Glyph>,
     tint: Option<Hsla>,
     selected: bool,
@@ -177,6 +178,7 @@ impl ListItemButton {
         Self {
             id: id.into(),
             label: label.into(),
+            found: None,
             icon: None,
             tint: None,
             selected: false,
@@ -220,6 +222,15 @@ impl ListItemButton {
     /// How deeply the row is nested: 0 for a top row.
     pub fn level(mut self, level: usize) -> Self {
         self.level = level;
+        self
+    }
+
+    /// Wash the part `range` of the label (a byte range of it) as text a
+    /// search found (`interaction::found`, over the sidebar's surface, where
+    /// the filtered list is). A range that is not one of the label is left
+    /// out.
+    pub fn found(mut self, range: Option<std::ops::Range<usize>>) -> Self {
+        self.found = range;
         self
     }
 
@@ -338,6 +349,27 @@ impl RenderOnce for ListItemButton {
         let grown = 1.0 + look.icon_growth * hover;
         let (bar_left, bar_height) = bar_place(look.bar_width, shown);
         let label_color = selected.then_some(accent);
+        let found = self
+            .found
+            .filter(|range| {
+                range.start < range.end
+                    && range.end <= self.label.len()
+                    && self.label.is_char_boundary(range.start)
+                    && self.label.is_char_boundary(range.end)
+            })
+            .map(|range| {
+                let wash = HighlightStyle {
+                    // A filtered list is the sidebar's.
+                    background_color: Some(interaction::found(
+                        cx,
+                        crate::glass::tinted(cx.theme().sidebar, cx),
+                        false,
+                    )),
+                    ..Default::default()
+                };
+                (range, wash)
+            });
+        let label = StyledText::new(self.label).with_highlights(found);
 
         let element = h_flex()
             .id(self.id.clone())
@@ -400,7 +432,7 @@ impl RenderOnce for ListItemButton {
                             .truncate()
                             .when(self.code, |label| label.font_family(mono))
                             .when_some(label_color, |label, color| label.text_color(color))
-                            .child(self.label),
+                            .child(label),
                     )
                     .when_some(self.secondary, |text, secondary| {
                         text.child(
@@ -439,6 +471,10 @@ impl RenderOnce for ListItemButton {
 }
 
 /// A row that opens and closes the rows under it.
+///
+/// Whether it is open is the caller's: it says so with [`ListFolder::open`]
+/// in every frame, and a press on the header asks it to change through
+/// [`ListFolder::on_toggle`]. The folder only animates between the two.
 #[derive(IntoElement)]
 pub struct ListFolder {
     id: SharedString,
@@ -446,8 +482,9 @@ pub struct ListFolder {
     icon: Glyph,
     tint: Option<Hsla>,
     arrow: Glyph,
-    open_at_first: bool,
-    reveal: bool,
+    found: Option<std::ops::Range<usize>>,
+    open: bool,
+    on_toggle: Option<OnClick>,
     rows: Vec<ListItemButton>,
 }
 
@@ -465,8 +502,9 @@ impl ListFolder {
             icon,
             tint: None,
             arrow,
-            open_at_first: false,
-            reveal: false,
+            found: None,
+            open: false,
+            on_toggle: None,
             rows: Vec::new(),
         }
     }
@@ -477,17 +515,27 @@ impl ListFolder {
         self
     }
 
-    /// Whether the folder is open when it first appears. After that it is
-    /// as the user left it.
-    pub fn open_at_first(mut self, open: bool) -> Self {
-        self.open_at_first = open;
+    /// Wash the part `range` of the folder's label; see
+    /// [`ListItemButton::found`].
+    pub fn found(mut self, range: Option<std::ops::Range<usize>>) -> Self {
+        self.found = range;
         self
     }
 
-    /// Open the folder now, however the user left it: one of its rows is
-    /// to be shown.
-    pub fn reveal(mut self, reveal: bool) -> Self {
-        self.reveal = reveal;
+    /// Whether the folder is open in this frame. A change slides its rows in
+    /// or out.
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = open;
+        self
+    }
+
+    /// What a press on the folder's header does: open or close it. Without
+    /// one, the header shows the folder as it is and a press changes nothing.
+    pub fn on_toggle(
+        mut self,
+        on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_toggle = Some(std::rc::Rc::new(on_toggle));
         self
     }
 
@@ -500,12 +548,7 @@ impl ListFolder {
 impl RenderOnce for ListFolder {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let id = ElementId::Name(self.id.clone());
-        let open_at_first = self.open_at_first;
-        let state = window.use_keyed_state(id.clone(), cx, |_, _| open_at_first);
-        if self.reveal && !*state.read(cx) {
-            state.update(cx, |open, _| *open = true);
-        }
-        let open = *state.read(cx);
+        let open = self.open;
         let muted = cx.theme().muted_foreground;
 
         // MUI's `Collapse` and the half turn of its `ExpandMore` arrow.
@@ -514,25 +557,20 @@ impl RenderOnce for ListFolder {
         let target = if open { 1.0 } else { 0.0 };
         let shown = kit::transition((id.clone(), "shown"), target, policy, window, cx);
 
-        let toggle = state.clone();
-        let header = ListItemButton::new(
+        let mut header = ListItemButton::new(
             ElementId::NamedChild(id.clone().into(), "row".into()),
             self.label,
         )
         .icon(self.icon)
         .tint(self.tint)
+        .found(self.found)
         .trailing(
             Icon::new(self.arrow)
                 .with_size(px(ICON))
                 .text_color(muted)
                 .rotate(radians(std::f32::consts::PI * shown)),
-        )
-        .on_click(move |_, _, cx| {
-            toggle.update(cx, |open, cx| {
-                *open = !*open;
-                cx.notify();
-            });
-        });
+        );
+        header.on_click = self.on_toggle;
 
         v_flex()
             .child(header)

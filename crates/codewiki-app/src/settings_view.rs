@@ -1287,6 +1287,7 @@ impl AppView {
                     auto_update: update::auto_check(),
                     autostart: crate::autostart::enabled(),
                     open_last: crate::startup::open_last(),
+                    remember_folders: crate::sidebar_tree::remember(),
                     backdrop: crate::backdrop::shown(cx),
                     tabs: crate::tab_prefs::tabs(cx),
                     new_tab: crate::tab_prefs::new_tab_switch(cx),

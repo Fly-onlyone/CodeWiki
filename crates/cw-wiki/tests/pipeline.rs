@@ -504,6 +504,103 @@ fn git_names_the_end_of_a_move_among_several() {
     assert_eq!(report.link_rate, 1.0);
 }
 
+/// A note that moves must not take a name another note owns. The deeper
+/// `pricing` module got `Pricing Module (mui)` from the registry; at the
+/// crate's top its planned name is the plain `Pricing Module`, which the
+/// engine's own note has. Before the fix the sync failed with "note name
+/// 'pricing module' is used by both ...".
+#[test]
+fn a_moved_note_keeps_a_name_that_is_unique_in_the_vault() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    write(
+        root,
+        "crates/engine/src/lib.rs",
+        "//! Order matching engine.
+pub mod book;
+pub mod zui;
+pub mod pricing;
+",
+    );
+    write(
+        root,
+        "crates/engine/src/zui.rs",
+        "//! Screens.
+pub mod pricing;
+",
+    );
+    write(
+        root,
+        "crates/engine/src/zui/pricing.rs",
+        "//! Price labels.
+
+/// Format a tick count.
+pub fn label(ticks: u64) -> String { ticks.to_string() }
+",
+    );
+    run(root);
+    let deep = "01-Core/engine/zui/Pricing Module (zui).md";
+    let own = "01-Core/engine/Pricing Module.md";
+    assert!(vault.join(deep).exists() && vault.join(own).exists());
+    git(root, &["init", "-q", "-b", "main"]);
+    commit_all(root, "code and wiki");
+    let other = read(&vault, own);
+
+    // The deeper module's file moves into a new crate, where its note would
+    // be planned as `Pricing Module` again.
+    write(
+        root,
+        "crates/money/Cargo.toml",
+        "[package]
+name = \"money\"
+",
+    );
+    write(
+        root,
+        "crates/money/src/lib.rs",
+        "//! Money.
+pub mod pricing;
+",
+    );
+    git(
+        root,
+        &[
+            "mv",
+            "crates/engine/src/zui/pricing.rs",
+            "crates/money/src/pricing.rs",
+        ],
+    );
+    write(
+        root,
+        "crates/engine/src/zui.rs",
+        "//! Screens.
+",
+    );
+    commit_all(root, "move the labels to money");
+
+    let report = run(root);
+    let kept = "01-Core/money/Pricing Module (zui).md";
+    assert_eq!(
+        report.moved,
+        [cw_wiki::Moved {
+            from: deep.into(),
+            to: kept.into()
+        }],
+        "{report:?}"
+    );
+    assert!(vault.join(kept).exists() && !vault.join(deep).exists());
+    assert_eq!(entry_of(root, kept).id, "mod:money::pricing");
+    assert_eq!(read(&vault, own), other);
+    assert!(!vault.join("01-Core/money/Pricing Module.md").exists());
+
+    let again = run(root);
+    assert!(
+        again.written.is_empty() && again.moved.is_empty() && again.removed.is_empty(),
+        "{again:?}"
+    );
+}
+
 fn hand_note(title: &str, body: &str) -> String {
     format!("---\ntags: [notes]\n---\n\n# {title}\n\n> Mine.\n\n{body}\n")
 }

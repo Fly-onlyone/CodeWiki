@@ -487,6 +487,13 @@ fn follow_units(
     Ok(renames)
 }
 
+/// The name of the note at a vault path: its file name without `.md`,
+/// lowercased, as the registry compares names.
+fn file_stem_lower(path: &str) -> String {
+    let file = path.rsplit('/').next().unwrap_or(path);
+    file.trim_end_matches(".md").to_lowercase()
+}
+
 /// What a note describes, for the kinds of subject that can move: the kind
 /// and the name alone, without the place. `type:engine::pricing::Price`
 /// gives `("type", "Price")`.
@@ -504,6 +511,12 @@ fn movable(id: &str) -> Option<(&str, &str)> {
 /// Here the old entry takes the new id and the new path instead. Only a
 /// clear match counts: git saw the file move to the one planned note's
 /// file, or exactly one new note and one old note share kind and name.
+///
+/// The note takes the planned file name of the new subject only when no other
+/// note has that name (compared without case): names are unique in the whole
+/// vault, because links resolve by name, and the old note may carry a name the
+/// registry made unique (`Motion Module (mui)`). Otherwise it keeps its own
+/// file name, which is unique, in the folder of the new subject.
 ///
 /// The files are not touched here. Returns the renames to make, old and new
 /// vault path, once the run can no longer fail before it writes.
@@ -541,6 +554,12 @@ fn carry_moves(
     let mut taken: HashSet<&str> = HashSet::new();
     let mut occupied: HashSet<String> =
         meta.notes.values().map(|e| e.path.to_lowercase()).collect();
+    let mut names: HashSet<String> = meta
+        .notes
+        .values()
+        .filter(|e| !matches!(e.kind, NoteKind::Home | NoteKind::Index))
+        .map(|e| file_stem_lower(&e.path))
+        .collect();
     for ((kind, name), old_ids) in &left {
         let Some(candidates) = fresh.get(&(kind.as_str(), name.as_str())) else {
             continue;
@@ -570,7 +589,20 @@ fn carry_moves(
             };
             // The new place must be free: a file already there is not ours
             // to replace.
-            let new_path = target.map(planned_path);
+            let new_path = target.map(|target| {
+                let planned = planned_path(target);
+                let own = file_stem_lower(&entry.path);
+                let name = file_stem_lower(&planned);
+                if name == own || !names.contains(&name) {
+                    return planned;
+                }
+                let file = entry.path.rsplit('/').next().unwrap_or(&entry.path);
+                if target.dir.is_empty() {
+                    file.to_string()
+                } else {
+                    format!("{}/{file}", target.dir)
+                }
+            });
             let free_place = new_path.as_ref().is_some_and(|path| {
                 *path == entry.path
                     || (!occupied.contains(&path.to_lowercase()) && !vault.join(path).exists())
@@ -605,6 +637,7 @@ fn carry_moves(
                     entry.illustration = Some(pictures);
                 }
                 occupied.insert(new_path.to_lowercase());
+                names.insert(file_stem_lower(&new_path));
                 entry.path = new_path;
             }
             entry.id = target.id.clone();

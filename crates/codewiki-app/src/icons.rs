@@ -4,34 +4,28 @@
 //! in `icons/`, built from the path data of `@mui/icons-material`, and is
 //! embedded in the binary here.
 //!
-//! Every icon the app draws is a constant here. gpui-kit's own components
-//! draw a few Lucide icons of their own; those come from the kit's assets.
+//! Every icon the app draws is a constant here. The few the `mui` controls
+//! draw themselves (close, the tones, the checkbox's, the select's arrow) are
+//! the `gpui-mui` crate's, and the app names the ones it draws too. gpui-kit's
+//! own components draw a few Lucide icons of their own; those come from the
+//! kit's assets.
 
 use std::borrow::Cow;
 
-use gpui_kit::assets::{Assets, IconNamed};
 use gpui_kit::component::{ActiveTheme as _, Theme};
 use gpui_kit::{App, AssetSource, Hsla, Result, SharedString};
+pub use gpui_mui::icons::{CLOSE, Glyph, INFO};
 
 use crate::palette::Command;
 
-/// An icon of the app: the path its SVG is served under.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Glyph(&'static str);
-
-impl IconNamed for Glyph {
-    fn path(self) -> SharedString {
-        self.0.into()
-    }
-}
-
-/// Where the app's icons are served, apart from the kit's under `icons/`.
+/// Where the app's icons are served, apart from the kit's under `icons/` and
+/// the `gpui-mui` crate's.
 const FOLDER_PATH: &str = "icons/material/";
 
 /// Declare the app's icons: embed each file, and name it as a constant.
 macro_rules! app_icons {
     ($($name:ident = $file:literal),* $(,)?) => {
-        $(pub const $name: Glyph = Glyph(concat!("icons/material/", $file, ".svg"));)*
+        $(pub const $name: Glyph = Glyph::new(concat!("icons/material/", $file, ".svg"));)*
         /// Every icon above, with its bytes.
         const EMBEDDED: &[(Glyph, &[u8])] = &[
             $(($name, include_bytes!(concat!("../icons/", $file, ".svg")))),*
@@ -53,7 +47,6 @@ app_icons! {
     AGENT = "smart-toy",
     EDIT = "edit",
     SAVE = "save",
-    CLOSE = "close",
     COMMANDS = "keyboard-command-key",
     GRAPH = "hub",
     HOTSPOTS = "local-fire-department",
@@ -91,10 +84,6 @@ app_icons! {
     UPDATE = "system-update-alt",
     EXTERNAL = "open-in-new",
     COPY = "content-copy",
-    SUCCESS = "check-circle-outline",
-    INFO = "info-outlined",
-    WARNING = "report-problem-outlined",
-    ERROR = "error-outline",
     EXPAND = "expand-more",
     // Every folder of the sidebar closed, or every one open.
     COLLAPSE_ALL = "unfold-less",
@@ -102,8 +91,6 @@ app_icons! {
     // The previous and the next match of find in note.
     FIND_PREVIOUS = "keyboard-arrow-up",
     FIND_NEXT = "keyboard-arrow-down",
-    // The arrow of a select.
-    DROP_DOWN = "arrow-drop-down",
     // Categories of the settings that have no page of their own to borrow
     // an icon from.
     BACKEND = "dns",
@@ -114,10 +101,6 @@ app_icons! {
     // right; the left one is the same path mirrored.
     SIDEBAR = "view-sidebar-left",
     DETAILS = "view-sidebar",
-    // The three states of a checkbox, as MUI's `Checkbox` draws them.
-    CHECK_BOX = "check-box",
-    CHECK_BOX_BLANK = "check-box-outline-blank",
-    CHECK_BOX_INDETERMINATE = "indeterminate-check-box",
     // Pages.
     CHECK = "check",
     SYMBOL = "data-object",
@@ -254,8 +237,9 @@ pub fn tint(icon: Glyph, cx: &App) -> Option<Hsla> {
     hue(icon).map(|hue| hue.color(cx.theme()))
 }
 
-/// The app's asset source: its own icons first, then gpui-kit's defaults,
-/// which the kit's components need.
+/// The app's asset source: its own icons first, then the `gpui-mui` crate's,
+/// which hands the rest to gpui-kit's defaults, which the kit's components
+/// need.
 pub struct AppAssets;
 
 impl AssetSource for AppAssets {
@@ -263,19 +247,19 @@ impl AssetSource for AppAssets {
         if path == LOGO {
             return Ok(Some(Cow::Borrowed(LOGO_BYTES)));
         }
-        match EMBEDDED.iter().find(|(glyph, _)| glyph.0 == path) {
+        match EMBEDDED.iter().find(|(glyph, _)| glyph.as_str() == path) {
             Some((_, bytes)) => Ok(Some(Cow::Borrowed(bytes))),
-            None => Assets.load(path),
+            None => gpui_mui::Assets.load(path),
         }
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
         let mut paths: Vec<SharedString> = EMBEDDED
             .iter()
-            .filter(|(glyph, _)| glyph.0.starts_with(path) || FOLDER_PATH.starts_with(path))
-            .map(|(glyph, _)| glyph.0.into())
+            .filter(|(glyph, _)| glyph.as_str().starts_with(path) || FOLDER_PATH.starts_with(path))
+            .map(|(glyph, _)| glyph.as_str().into())
             .collect();
-        for path in Assets.list(path)? {
+        for path in gpui_mui::Assets.list(path)? {
             if !paths.contains(&path) {
                 paths.push(path);
             }
@@ -286,6 +270,8 @@ impl AssetSource for AppAssets {
 
 #[cfg(test)]
 mod tests {
+    use gpui_kit::assets::IconNamed as _;
+
     use super::*;
 
     #[test]
@@ -317,7 +303,9 @@ mod tests {
     #[test]
     fn the_kit_default_icons_still_load() {
         // Drawn by gpui-kit's own components, not named by the app.
-        for path in ["icons/chevron-right.svg", "icons/chevron-down.svg"] {
+        // And the `gpui-mui` crate's, which its controls draw.
+        let close = CLOSE.as_str();
+        for path in ["icons/chevron-right.svg", "icons/chevron-down.svg", close] {
             assert!(
                 matches!(AppAssets.load(path), Ok(Some(_))),
                 "{path} did not load"

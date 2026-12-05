@@ -17,7 +17,7 @@ use gpui_kit::{
 use super::motion::scaled;
 use super::tokens::easing;
 use crate::icons::{self, Glyph};
-use crate::zoom::px;
+use crate::scale::px;
 
 /// What kind of news something is. MUI's `severity`, and the `color` of a
 /// chip.

@@ -1,21 +1,29 @@
 //! The factor every motion is stretched by.
 //!
-//! Set `CODEWIKI_MOTION_SCALE` to a number above 1 to stretch every motion by
+//! A host calls [`set`] with a number above 1 to stretch every motion by
 //! that factor. A window capture can then catch an animation half way. The
-//! zoom indicator holds by it too, so it stands apart from `motion`, which
+//! host's timers can hold by it too, so it stands apart from `motion`, which
 //! draws in the zoomed unit.
 
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-/// The factor every motion is stretched by; 1 unless
-/// `CODEWIKI_MOTION_SCALE` says otherwise.
+/// The factor every motion is stretched by; 1 unless the host [`set`] it.
 pub fn scale() -> f32 {
-    static SCALE: OnceLock<f32> = OnceLock::new();
-    *SCALE.get_or_init(|| parse_scale(std::env::var("CODEWIKI_MOTION_SCALE").ok().as_deref()))
+    f32::from_bits(SCALE.load(Ordering::Relaxed))
 }
 
-fn parse_scale(value: Option<&str>) -> f32 {
+/// The bits of [`scale`], 1.0 at start.
+static SCALE: AtomicU32 = AtomicU32::new(0x3f80_0000);
+
+/// Stretch every motion by `factor`; one [`parse_scale`] would refuse is 1.
+pub fn set(factor: f32) {
+    let factor = Some(factor).filter(|factor| factor.is_finite() && *factor >= 1.0);
+    SCALE.store(factor.unwrap_or(1.0).to_bits(), Ordering::Relaxed);
+}
+
+/// The factor a text names, such as a host's environment variable.
+pub fn parse_scale(value: Option<&str>) -> f32 {
     value
         .and_then(|text| text.trim().parse::<f32>().ok())
         .filter(|factor| factor.is_finite() && *factor >= 1.0)

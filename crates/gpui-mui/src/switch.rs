@@ -24,7 +24,7 @@ use super::base::{Base, Ink, OnClick, focus_ring};
 use super::interaction;
 use super::motion::scaled;
 use super::tokens::{self, curve, duration, easing};
-use crate::zoom::px;
+use crate::scale::px;
 
 /// `Switch.js`, `SwitchRoot`: `padding: 12` around the track.
 const PADDING: f32 = 12.0;

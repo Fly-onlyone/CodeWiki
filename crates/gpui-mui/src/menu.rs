@@ -32,7 +32,7 @@ use super::list::{self, ListItemButton};
 use super::motion::{Enter, EnterExt as _};
 use super::surfaces;
 use crate::icons::Glyph;
-use crate::zoom::px;
+use crate::scale::px;
 
 /// `Popover.js`: `elevation = 8`.
 const ELEVATION: usize = 8;

@@ -29,7 +29,7 @@ use super::motion::scaled;
 use super::text_field::HEIGHT;
 use super::tokens::{self, curve, duration, easing};
 use crate::icons::{self, Glyph};
-use crate::zoom::px;
+use crate::scale::px;
 
 /// `OutlinedInput.js`, `size: 'small'`: `padding: '8.5px 14px'`.
 const PADDING: f32 = 14.0;

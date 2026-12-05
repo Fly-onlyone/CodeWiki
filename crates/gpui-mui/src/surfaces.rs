@@ -13,8 +13,8 @@ use gpui_kit::{
 };
 
 use super::tokens::{self, Variant};
-use crate::glass;
-use crate::zoom::px;
+use crate::host::Host;
+use crate::scale::px;
 
 /// MUI's `CardContent`: `padding: 16`.
 pub const CARD_PADDING: f32 = 16.0;
@@ -41,14 +41,11 @@ fn card_shadow() -> Vec<BoxShadow> {
     ]
 }
 
-/// The fill of a card: the theme's surface color, as dense as the reading
-/// pane, so text on it keeps its contrast.
+/// The fill of a card: the theme's surface color, as dense as the host's
+/// reading pane (`Host::pane_opacity`), so text on it keeps its contrast.
 pub fn card_fill(cx: &App) -> Hsla {
-    let levels = cx
-        .try_global::<glass::Levels>()
-        .copied()
-        .unwrap_or(glass::Levels::OPAQUE);
-    levels.pane(cx.theme().secondary)
+    let opacity = (Host::of(cx).pane_opacity)(cx);
+    cx.theme().secondary.opacity(opacity)
 }
 
 /// A card: a bordered, tinted surface for one group of content. Its children
@@ -60,7 +57,7 @@ pub fn card(cx: &App) -> Div {
         .overflow_hidden()
         .rounded(theme.radius_lg)
         .border_1()
-        .border_color(glass::tinted_border(cx))
+        .border_color((Host::of(cx).border)(cx))
         .bg(card_fill(cx))
         .shadow(card_shadow())
         // The primary tint lies over the fill, as in TradingAgent's
@@ -75,7 +72,7 @@ pub fn card(cx: &App) -> Div {
         )
         // GPUI clips to rectangles, so a line the full width of the card would
         // show past its rounded corners. It starts and ends where they do.
-        .child(div().px(theme.radius_lg).child(glass::hairline(cx)))
+        .child(div().px(theme.radius_lg).child((Host::of(cx).hairline)(cx)))
 }
 
 /// Which part of a card a piece is, when a card is drawn in pieces.
@@ -98,7 +95,7 @@ pub fn card_piece(piece: Piece, cx: &App) -> Div {
         .overflow_hidden()
         .border_l_1()
         .border_r_1()
-        .border_color(glass::tinted_border(cx))
+        .border_color((Host::of(cx).border)(cx))
         .bg(card_fill(cx))
         .child(
             div()
@@ -112,7 +109,7 @@ pub fn card_piece(piece: Piece, cx: &App) -> Div {
         Piece::Top => body
             .border_t_1()
             .rounded_t(radius)
-            .child(div().px(radius).child(glass::hairline(cx))),
+            .child(div().px(radius).child((Host::of(cx).hairline)(cx))),
         Piece::Middle => body,
         Piece::Bottom => body.border_b_1().rounded_b(radius),
     }
@@ -133,7 +130,7 @@ pub fn paper(elevation: usize, cx: &App) -> Div {
     v_flex()
         .rounded(theme.radius_lg)
         .border_1()
-        .border_color(glass::tinted_border(cx))
+        .border_color((Host::of(cx).border)(cx))
         .bg(theme.popover)
         .text_color(theme.popover_foreground)
         .shadow(tokens::elevation(elevation))

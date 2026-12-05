@@ -1085,6 +1085,7 @@ dependencies = [
  "cw-update",
  "embed-resource",
  "gpui-kit",
+ "gpui-mui",
  "log",
  "openui-lang",
  "raw-window-handle",
@@ -2721,6 +2722,13 @@ dependencies = [
  "rust-embed",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "gpui-mui"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
 ]
 
 [[package]]

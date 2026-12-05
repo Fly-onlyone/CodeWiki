@@ -36,7 +36,7 @@ use super::motion::{Enter, EnterExt as _};
 use super::surfaces;
 use crate::contrast::{self, Rgb};
 use crate::icons::Glyph;
-use crate::zoom::px;
+use crate::scale::px;
 
 /// The list is raised as the app's menus are (`Popover.js`: elevation 8).
 /// `Autocomplete.js` gives its `Paper` no elevation of its own, so `Paper.js`
@@ -62,7 +62,7 @@ fn overlay_alpha(elevation: usize) -> f32 {
 /// is the first to go: at MUI's 12% it fell under AA in Everforest Dark. A
 /// text that is not readable on the plain surface either does not hold the
 /// list down.
-fn lift(surface: Rgb, texts: &[Rgb]) -> f32 {
+pub fn lift(surface: Rgb, texts: &[Rgb]) -> f32 {
     const STEP: f32 = 0.005;
     let holds = |share: f32| {
         let lifted = contrast::over(contrast::WHITE, share, surface);
@@ -324,42 +324,5 @@ mod tests {
         assert!((overlay_alpha(8) - 0.119).abs() < 0.001);
         assert!((overlay_alpha(24) - 0.165).abs() < 0.001);
         assert!(overlay_alpha(ELEVATION) > overlay_alpha(1));
-    }
-
-    /// The lighter surface must not cost the list its text: a row's label
-    /// and the quieter line under it, in every bundled dark theme.
-    #[test]
-    fn the_lifted_list_keeps_every_bundled_dark_theme_readable() {
-        use crate::contrast::{AA, WHITE};
-        let mut themes = 0;
-        let mut least = 1.0_f32;
-        for content in crate::bundled_themes::BUNDLED {
-            let set: serde_json::Value = serde_json::from_str(content).unwrap();
-            for theme in set["themes"].as_array().unwrap() {
-                if theme["mode"] != "dark" {
-                    continue;
-                }
-                let color = |key: &str| {
-                    theme["colors"][key]
-                        .as_str()
-                        .and_then(contrast::parse_hex)
-                        .unwrap_or_else(|| panic!("{} has no {key}", theme["name"]))
-                };
-                let popover = color("popover.background");
-                let texts = [color("popover.foreground"), color("muted.foreground")];
-                let share = lift(popover, &texts);
-                let surface = contrast::over(WHITE, share, popover);
-                for text in texts {
-                    let ratio = contrast::ratio(text, surface);
-                    assert!(ratio >= AA, "{}: {ratio} at {share}", theme["name"]);
-                }
-                least = least.min(share);
-                themes += 1;
-            }
-        }
-        assert!(themes >= 8, "{themes} dark themes");
-        // Lighter than the plain surface in every theme, or the list does
-        // not stand out there.
-        assert!(least >= 0.04, "the least lift is {least}");
     }
 }

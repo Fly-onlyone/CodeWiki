@@ -13,7 +13,6 @@ mod backdrop;
 mod bundled_themes;
 mod connection;
 mod constellation;
-mod contrast;
 mod diagram_view;
 mod diagrams;
 mod doc;
@@ -74,6 +73,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::component::{TITLE_BAR_HEIGHT, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+// Kept under its old path: the glass, the themes and their tests use it.
+use gpui_mui::contrast;
 use serde_json::{Value, json};
 
 use doc::{Action, Doc};
@@ -7235,6 +7236,12 @@ impl AppView {
 }
 
 fn main() {
+    // Set `CODEWIKI_MOTION_SCALE` to a number above 1 to stretch every motion
+    // by that factor, so that a window capture can catch an animation half
+    // way. Read once, before anything moves.
+    mui::motion_scale::set(mui::motion_scale::parse_scale(
+        std::env::var("CODEWIKI_MOTION_SCALE").ok().as_deref(),
+    ));
     // A release build has no console, so nothing the app or GPUI reports
     // would be kept anywhere: every record at Info and above goes to
     // `logs\app.log`, GPUI's own included (it names the graphics adapter it
@@ -7267,6 +7274,17 @@ fn main() {
     let app = gpui_kit::application().with_assets(icons::AppAssets);
     app.run(move |cx| {
         gpui_kit::init(cx);
+        // What the `mui` controls draw in the app's own way: its glass, its
+        // brand colors, and the name and logo of a toast's header (the name
+        // Windows shows above the app's notifications).
+        let mut host = mui::Host {
+            name: Some(cw_core::APP_NAME.into()),
+            logo: Some(icons::LOGO.into()),
+            ..mui::Host::DEFAULT
+        };
+        glass::lend(&mut host);
+        themes::lend(&mut host);
+        host.set(cx);
         motion::init(cx);
         backdrop::init(cx);
         tab_prefs::init(cx);

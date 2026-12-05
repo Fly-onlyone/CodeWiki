@@ -349,6 +349,20 @@ pub fn reading_surface(levels: Levels, side: Side, cx: &App) -> Div {
         .child(strip().w(px(margin)).bg(edge))
 }
 
+/// Lend the `mui` controls the glass: a card as dense as the reading pane of
+/// the frame being drawn, chrome and borders tinted, and the hairline.
+pub fn lend(host: &mut gpui_mui::Host) {
+    host.pane_opacity = |cx| {
+        cx.try_global::<Levels>()
+            .copied()
+            .unwrap_or(Levels::OPAQUE)
+            .pane
+    };
+    host.tinted = tinted;
+    host.border = tinted_border;
+    host.hairline = hairline;
+}
+
 /// The theme's border, pulled toward its primary color.
 pub fn tinted_border(cx: &App) -> Hsla {
     let theme = cx.theme();

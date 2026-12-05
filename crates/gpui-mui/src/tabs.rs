@@ -24,7 +24,7 @@ use super::base::{Base, Ink, OnClick, OnSecondary, focus_ring, secondary};
 use super::interaction::{self, pressed};
 use super::motion::{SNAPPY, scaled};
 use super::tokens::{curve, duration, easing};
-use crate::zoom::px;
+use crate::scale::px;
 
 /// `MuiTab`: `minHeight: 44`.
 pub const HEIGHT: f32 = 44.0;

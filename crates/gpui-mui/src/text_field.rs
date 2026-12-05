@@ -28,7 +28,7 @@ use super::interaction;
 use super::motion::scaled;
 use super::tokens::{self, Variant, curve, duration, easing};
 use crate::icons::Glyph;
-use crate::zoom::px;
+use crate::scale::px;
 
 /// `OutlinedInput.js`, `size: 'small'`: `padding: '8.5px 14px'` around a line
 /// of `1.4375em` at 16 px.

@@ -22,6 +22,8 @@ cw-mermaid = { version = "0.8.1", path = "../cw-mermaid" }
 # Updates its own installation; see AGENTS.md.
 cw-update = { path = "../cw-update" }
 gpui-kit = "=0.9.1"
+# The controls, drawn to Material UI's measurements; see AGENTS.md.
+gpui-mui = { version = "0.1.0", path = "../gpui-mui" }
 log = "0.4"
 openui-lang = { version = "0.8.1", path = "../openui-lang" }
 serde_json = "1"

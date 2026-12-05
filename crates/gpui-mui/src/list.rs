@@ -27,9 +27,9 @@ use super::base::{Base, Ink, OnClick, OnSecondary, focus_ring, secondary};
 use super::interaction::{self, Interaction, lift, pressed};
 use super::motion::{SNAPPY, scaled};
 use super::tokens::{curve, duration, easing};
+use crate::host::Host;
 use crate::icons::Glyph;
-use crate::themes;
-use crate::zoom::px;
+use crate::scale::px;
 
 /// A dense `ListItemButton`: 4 px above and below a 14 px label with MUI's
 /// 4 px text margins.
@@ -119,8 +119,8 @@ fn bar_place(width: f32, shown: f32) -> (f32, f32) {
     (left, BAR_HEIGHT * shown.clamp(0.0, 1.0))
 }
 
-/// The heading over a group of rows, in the theme's secondary color, which
-/// is its link color.
+/// The heading over a group of rows, in the secondary accent
+/// (`Host::secondary`, the theme's link color by default).
 pub fn subheader(label: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .px(px(INSET + PADDING))
@@ -129,7 +129,7 @@ pub fn subheader(label: impl Into<SharedString>, cx: &App) -> Div {
         .items_center()
         .text_size(px(FONT))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(themes::brand(cx).secondary)
+        .text_color((Host::of(cx).secondary)(cx.theme()))
         .child(label.into())
 }
 
@@ -295,7 +295,7 @@ impl RenderOnce for ListItemButton {
         let (primary, foreground, muted) =
             (theme.primary, theme.foreground, theme.muted_foreground);
         let radius = theme.radius / px(1.);
-        let bar = themes::Brand::of(theme).tertiary;
+        let bar = (Host::of(cx).tertiary)(theme);
         let accent = lift(look.selected_label.color(theme), look.label_lift);
         let (selected, hovered) = (self.selected, base.hovered || self.highlighted);
         let mono = theme.mono_font_family.clone();
@@ -362,7 +362,7 @@ impl RenderOnce for ListItemButton {
                     // A filtered list is the sidebar's.
                     background_color: Some(interaction::found(
                         cx,
-                        crate::glass::tinted(cx.theme().sidebar, cx),
+                        (Host::of(cx).tinted)(cx.theme().sidebar, cx),
                         false,
                     )),
                     ..Default::default()

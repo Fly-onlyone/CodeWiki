@@ -17,8 +17,9 @@ use super::button::{Button, IconButton};
 use super::feedback::Tone;
 use super::surfaces;
 use super::tokens::Variant;
+use crate::host::Host;
 use crate::icons::{self, Glyph};
-use crate::zoom::px;
+use crate::scale::px;
 
 /// `Snackbar.js`: `bottom: 24` and `right: 24` from the `sm` breakpoint up.
 pub const OFFSET: f32 = 24.0;
@@ -46,12 +47,11 @@ const ICON_GAP: f32 = 12.0;
 /// The line under the title is a size smaller than the title.
 const BODY_FONT: f32 = 13.0;
 /// The app's own: the logo in the header, as large as in the title bar, and
-/// its distance from the app's name.
+/// its distance from the app's name. The name and the logo are the host's
+/// (`Host::name`, `Host::logo`); a header without them holds the close
+/// button alone.
 const LOGO: f32 = 16.0;
 const LOGO_GAP: f32 = 8.0;
-/// The name in the header: the one Windows shows above the app's
-/// notifications, "CodeWiki Dev" for a development build.
-const APP_NAME: &str = cw_core::APP_NAME;
 
 /// What a toast shows and does.
 pub struct Content {
@@ -84,13 +84,18 @@ pub fn snackbar(id: impl Into<ElementId>, content: Content, cx: &App) -> Statefu
             .on_click(move |event, window, cx| on_click(event, window, cx))
     });
     let on_close = content.on_close;
+    let host = Host::of(cx);
     let header = h_flex()
         .w_full()
         .gap(px(LOGO_GAP))
         .items_center()
-        .child(img(icons::LOGO).size(px(LOGO)).flex_none())
+        .children(
+            host.logo
+                .clone()
+                .map(|logo| img(logo).size(px(LOGO)).flex_none()),
+        )
         .child(
-            surfaces::text(Variant::Caption, APP_NAME)
+            surfaces::text(Variant::Caption, host.name.clone().unwrap_or_default())
                 .flex_1()
                 .text_color(theme.muted_foreground),
         )

@@ -22,7 +22,7 @@ use super::interaction;
 use super::motion::scaled;
 use super::tokens::{self, curve, duration, easing};
 use crate::icons::{self, Glyph};
-use crate::zoom::px;
+use crate::scale::px;
 
 /// `SvgIcon.js`, `fontSize: 'small'`: `pxToRem(20)`. `Checkbox.js` gives
 /// its icons the checkbox's own size.

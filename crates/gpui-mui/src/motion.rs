@@ -8,8 +8,8 @@
 //! GPUI cannot scale an element, so the entrances here keep Framer's fade and
 //! travel and leave out its scale.
 //!
-//! Set `CODEWIKI_MOTION_SCALE` to a number above 1 to stretch every motion by
-//! that factor. A window capture can then catch an animation half way.
+//! A host that sets the motion factor above 1 (`motion_scale::set`) stretches
+//! every motion by it. A window capture can then catch an animation half way.
 
 use std::time::Duration;
 
@@ -21,7 +21,7 @@ use gpui_kit::{
 
 pub use super::motion_scale::{scale, scaled};
 use super::tokens::{curve, duration, easing};
-use crate::zoom::px;
+use crate::scale::px;
 
 /// A spring as Framer Motion describes one.
 #[derive(Debug, Clone, Copy, PartialEq)]

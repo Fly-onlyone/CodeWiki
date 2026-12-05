@@ -27,7 +27,7 @@ use super::interaction::{self, pressed};
 use super::motion::{SNAPPY, scaled};
 use super::tokens::{self, Variant, curve, duration, easing};
 use crate::icons::Glyph;
-use crate::zoom::px;
+use crate::scale::px;
 
 /// `Button.js`: the narrowest a button gets.
 const MIN_WIDTH: f32 = 64.0;

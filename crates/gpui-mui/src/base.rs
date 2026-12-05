@@ -22,7 +22,7 @@ use super::interaction;
 use super::motion::{PRESS_IN, PRESS_OUT, scaled};
 use super::ripple::{self, Wave};
 use super::tokens::{curve, easing};
-use crate::zoom::px;
+use crate::scale::px;
 
 /// What a click does.
 pub type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;

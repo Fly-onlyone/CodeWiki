@@ -23,7 +23,6 @@
 // This module turns design units into GPUI's pixels, with GPUI's `px`.
 #![allow(clippy::disallowed_methods)]
 
-use std::cell::Cell;
 use std::panic::Location;
 use std::time::{Duration, Instant};
 
@@ -33,7 +32,12 @@ use gpui_kit::{
     IntoElement, LayoutId, Pixels, ScrollDelta, Window,
 };
 
-use crate::mui::motion_scale::scaled;
+use gpui_mui::motion_scale::scaled;
+/// The zoom as a factor, 1 at 100%, and `n` design units in GPUI's pixels at
+/// the current zoom. The `gpui-mui` crate keeps the factor, so that its
+/// controls and the app's own sizes zoom as one.
+pub use gpui_mui::scale::{factor, px};
+
 use crate::prefs;
 
 /// The levels, in percent: Chrome's zoom levels from 50% to 200%.
@@ -57,25 +61,10 @@ const LEVEL_HOLD: Duration = Duration::from_millis(1500);
 /// counts as one notch of a wheel.
 const PIXELS_PER_NOTCH: f32 = 50.0;
 
-thread_local! {
-    /// The zoom as a factor. Thread-local because only the main thread
-    /// draws; each test runs on a thread of its own and sees 1.
-    static FACTOR: Cell<f32> = const { Cell::new(1.0) };
-}
-
-/// The zoom as a factor, 1 at 100%.
-pub fn factor() -> f32 {
-    FACTOR.with(Cell::get)
-}
-
+/// Make `factor` the zoom. The factor is thread-local, because only the main
+/// thread draws; each test runs on a thread of its own and sees 1.
 fn set_factor(factor: f32) {
-    FACTOR.with(|cell| cell.set(factor));
-}
-
-/// `n` design units in GPUI's pixels, at the current zoom.
-#[inline]
-pub fn px(n: f32) -> Pixels {
-    gpui_kit::px(n * factor())
+    gpui_mui::scale::set_scale(factor);
 }
 
 /// Run `build` at 100%: what it measures with [`px`] is not zoomed. The

@@ -86,6 +86,13 @@ pub fn brand(cx: &App) -> Brand {
     Brand::of(cx.theme())
 }
 
+/// Lend the `mui` controls the brand: their secondary and tertiary accents
+/// are the theme's.
+pub fn lend(host: &mut gpui_mui::Host) {
+    host.secondary = |theme| Brand::of(theme).secondary;
+    host.tertiary = |theme| Brand::of(theme).tertiary;
+}
+
 /// An icon needs WCAG's 3:1 for graphics against what it is drawn on.
 const ICON_CONTRAST: f32 = 3.0;
 

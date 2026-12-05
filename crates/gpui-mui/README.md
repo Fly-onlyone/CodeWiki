@@ -94,7 +94,9 @@ against 0.9.1; a consumer who meets a break with a later 0.9.x should pin
 
 ## Setting up a host
 
-Three things, once, at start:
+gpui-kit is set up as in any program that uses it: `gpui_kit::init(cx)` when
+the application starts, before a window opens. Then three things for this
+crate, once, at start:
 
 1. **Assets.** The controls draw a few Material Icons, which `gpui_mui::Assets`
    serves; for any other path it hands over to gpui-kit's own assets, which

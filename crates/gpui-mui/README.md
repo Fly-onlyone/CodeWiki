@@ -40,6 +40,10 @@ The repository may be private: cargo then needs git credentials for it
 git client's). A project that runs `cargo deny` must allow this git source in
 `deny.toml` (`[sources] allow-git`).
 
+The crate depends on gpui-kit `0.9.1` or any later 0.9.x. It is built and tested
+against 0.9.1; a consumer who meets a break with a later 0.9.x should pin
+`=0.9.1`.
+
 ## Setting up a host
 
 Three things, once, at start:

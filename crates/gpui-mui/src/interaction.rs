@@ -3,7 +3,7 @@
 //!
 //! MUI's own strengths (`styles/createPalette.js`, the `action` object) and
 //! TradingAgent's sidebar (`components/layout/Sidebar.tsx`) were too faint
-//! on the app's glass, so the values in [`DARK`] are stronger. They were
+//! on the host's glass, so the values in [`DARK`] are stronger. They were
 //! chosen by eye on 2026-11-25, in a temporary editor beside the running app.
 //!
 //! [`DARK`] holds the values for a dark theme. A light theme takes them

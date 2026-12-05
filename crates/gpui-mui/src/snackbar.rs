@@ -2,7 +2,7 @@
 //!
 //! Sizes are MUI's (`Snackbar/Snackbar.js`, `SnackbarContent/SnackbarContent.js`).
 //! MUI's snackbar carries a message and an action. This one also has a
-//! header, as a Windows notification does: the app's logo and name, and a
+//! header, as a Windows notification does: the host's logo and name, and a
 //! close button. Before the message is the icon of what it is about, in the
 //! tone's color, where an alert (`feedback::alert`) has its tone icon.
 
@@ -25,7 +25,7 @@ use crate::scale::px;
 pub const OFFSET: f32 = 24.0;
 /// `SnackbarContent.js`: `minWidth: 288` from the `sm` breakpoint up.
 pub const MIN_WIDTH: f32 = 288.0;
-/// MUI sets no largest width. This is the app's own, so that a long line wraps
+/// MUI sets no largest width. This is the host's own choice, so that a long line wraps
 /// before it fills the window.
 pub const MAX_WIDTH: f32 = 568.0;
 /// The space between two toasts: `theme.spacing(1)`.
@@ -46,8 +46,8 @@ const ICON: f32 = 22.0;
 const ICON_GAP: f32 = 12.0;
 /// The line under the title is a size smaller than the title.
 const BODY_FONT: f32 = 13.0;
-/// The app's own: the logo in the header, as large as in the title bar, and
-/// its distance from the app's name. The name and the logo are the host's
+/// The host's own: the logo in the header, as large as in a title bar, and
+/// its distance from the host's name. The name and the logo are the host's
 /// (`Host::name`, `Host::logo`); a header without them holds the close
 /// button alone.
 const LOGO: f32 = 16.0;

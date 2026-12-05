@@ -38,7 +38,7 @@ use crate::contrast::{self, Rgb};
 use crate::icons::Glyph;
 use crate::scale::px;
 
-/// The list is raised as the app's menus are (`Popover.js`: elevation 8).
+/// The list is raised as the host's menus are (`Popover.js`: elevation 8).
 /// `Autocomplete.js` gives its `Paper` no elevation of its own, so `Paper.js`
 /// defaults to 1, and at 1 the list did not stand out from a page of rows
 /// like its own: on Home the projects showed cut off right under the
@@ -56,12 +56,22 @@ fn overlay_alpha(elevation: usize) -> f32 {
     ((4.5 * (elevation as f32 + 1.0).ln() + 2.0) / 100.0).min(1.0)
 }
 
-/// How much white the list's surface takes in a dark theme: MUI's share for
-/// its elevation, or the most below it that still leaves each of `texts`
-/// readable on the surface (`contrast::AA`). The quiet second line of a row
-/// is the first to go: at MUI's 12% it fell under AA in Everforest Dark. A
-/// text that is not readable on the plain surface either does not hold the
-/// list down.
+/// How much white the list's surface takes in a dark theme.
+///
+/// `surface` is the opaque color the list would have without the lift, and
+/// `texts` are the colors drawn on it (all as sRGB, channels `0.0..=1.0`).
+/// The result is the share of white laid over `surface`, from `0.0` (no lift)
+/// up to MUI's share for the list's elevation (12% at elevation 8); pass it
+/// to `contrast::over(contrast::WHITE, share, surface)` for the lifted color.
+///
+/// The share is the largest one in that range, in steps of 0.5 percentage
+/// points down from MUI's, at which every text in `texts` that reaches
+/// `contrast::AA` on `surface` still reaches it on the lifted surface. So
+/// lifting never makes a text that was readable fall under AA: in the worst
+/// case the share falls to `0.0`. A text that is under AA on `surface`
+/// already is ignored, and does not hold the share down. The quiet second
+/// line of a row is the first to hold it down: at MUI's 12% it fell under AA
+/// in Everforest Dark.
 pub fn lift(surface: Rgb, texts: &[Rgb]) -> f32 {
     const STEP: f32 = 0.005;
     let holds = |share: f32| {
@@ -90,10 +100,10 @@ const LIST_PADDING: f32 = 8.0;
 /// `Autocomplete.js`, `noOptions`: `padding: '14px 16px'`.
 const EMPTY_PADDING: (f32, f32) = (14.0, 16.0);
 /// Between the field and the list. MUI's popper touches the field; the
-/// app's menus hang 4 pixels under theirs, and so does this list.
+/// host's menus hang 4 pixels under theirs, and so does this list.
 const GAP: f32 = 4.0;
 /// `Popover.js`: `marginThreshold = 16`, the least distance to the window's
-/// edge, as for the app's menus.
+/// edge, as for the host's menus.
 const WINDOW_MARGIN: f32 = 16.0;
 
 /// What a chosen row does: it is given the row's place in the list.

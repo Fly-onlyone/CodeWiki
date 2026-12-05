@@ -14,4 +14,6 @@ publish = false
 workspace = true
 
 [dependencies]
+# Any 0.9.x on purpose: a library does not pin exactly. Built and tested
+# against 0.9.1; the app pins that version exactly.
 gpui-kit = "0.9.1"

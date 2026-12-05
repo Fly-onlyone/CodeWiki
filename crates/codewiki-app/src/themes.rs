@@ -315,9 +315,9 @@ mod tests {
         resolve, swatches, to_hsla,
     };
     use crate::bundled_themes::REFERENCE;
-    use crate::contrast::{AA, BLACK, PANE_FLOOR, WHITE, over, parse_hex, ratio, worst_ratio};
+    use crate::contrast::{AA, BLACK, WHITE, over, parse_hex, ratio, worst_ratio};
     use crate::fonts;
-    use crate::glass::PANE_TINT;
+    use crate::glass::{PANE_FLOOR, PANE_TINT};
     use gpui_kit::component::ThemeConfigColors;
     use std::collections::BTreeSet;
 

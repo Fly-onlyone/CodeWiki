@@ -29,8 +29,8 @@ use gpui_kit::component::{ThemeConfig, ThemeConfigColors};
 use serde_json::{Map, Value};
 
 use crate::bundled_themes::{self, BUNDLED_NAMES};
-use crate::contrast::{self, AA, BLACK, PANE_FLOOR, Rgb, WHITE};
-use crate::glass;
+use crate::contrast::{self, AA, BLACK, Rgb, WHITE};
+use crate::glass::{self, PANE_FLOOR};
 
 /// What a color key is for, which decides the hue it is drawn in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

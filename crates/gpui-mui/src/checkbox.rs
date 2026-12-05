@@ -7,7 +7,7 @@
 //! area tints under the pointer and carries the ripple.
 //!
 //! MUI swaps the icon at once and does not ease the tint; here the tint eases
-//! over `duration.shortest`, as the app's other controls do.
+//! over `duration.shortest`, as the host's other controls do.
 
 use gpui_kit::base::motion as kit;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
@@ -90,7 +90,7 @@ impl Look {
         };
         // `Checkbox.js`, `&:hover`: `alpha(palette[color].main,
         // action.hoverOpacity)`, in the checkbox's color whether or not it
-        // is checked. The opacity is the app's own, as for every control
+        // is checked. The opacity is the host's own, as for every control
         // (`interaction.rs`).
         Self {
             icon,

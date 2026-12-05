@@ -1,4 +1,4 @@
-//! `Alert`, `Chip`, `LinearProgress` and the tooltip: how the app tells the
+//! `Alert`, `Chip`, `LinearProgress` and the tooltip: how the host tells the
 //! user something.
 //!
 //! Sizes are MUI's (`Alert/Alert.js`, `Chip/Chip.js`,

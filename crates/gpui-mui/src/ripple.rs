@@ -23,7 +23,7 @@ use crate::scale::px;
 /// `TouchRipple.js`, `DURATION`: the time a ripple takes to grow, and to fade.
 pub const DURATION: Duration = Duration::from_millis(550);
 /// `enterKeyframe`: the opacity a ripple starts and ends its growth at.
-/// The app's controls take theirs from `interaction`; this is MUI's.
+/// The host's controls take theirs from `interaction`; this is MUI's.
 #[cfg(test)]
 const ENTER_OPACITY: (f32, f32) = (0.1, 0.3);
 /// Sides of the polygon that stands in for the disc.

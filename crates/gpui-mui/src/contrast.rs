@@ -13,11 +13,6 @@ pub const WHITE: Rgb = [1.0; 3];
 /// The contrast ratio WCAG AA asks of body text.
 pub const AA: f32 = 4.5;
 
-/// The least opaque the reading pane may be. Every text color of the CodeWiki
-/// themes is checked at this value; at 0.85 the status colors of the light
-/// themes fall below AA.
-pub const PANE_FLOOR: f32 = 0.88;
-
 /// Parse `#RRGGBB`. An alpha pair after it is ignored.
 pub fn parse_hex(hex: &str) -> Option<Rgb> {
     let digits = hex.strip_prefix('#')?;

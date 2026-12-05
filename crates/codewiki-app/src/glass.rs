@@ -33,7 +33,12 @@ use gpui_kit::{
     linear_color_stop, linear_gradient, px,
 };
 
-use crate::contrast::{self, BLACK, PANE_FLOOR, Rgb, WHITE};
+use crate::contrast::{self, BLACK, Rgb, WHITE};
+
+/// The least opaque the reading pane may be. Every text color of the CodeWiki
+/// themes is checked at this value; at 0.85 the status colors of the light
+/// themes fall below AA.
+pub const PANE_FLOOR: f32 = 0.88;
 
 /// How strongly a shape of the drifting backdrop colors it at its middle.
 /// The chrome's opacity is fitted to it, so it is kept here; `backdrop`

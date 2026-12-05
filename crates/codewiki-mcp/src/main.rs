@@ -1681,6 +1681,14 @@ fn sync_text(report: &Value) -> String {
     if !waiting.is_empty() {
         summary.push_str(&format!(" {waiting} Call list_waiting_notes to see them."));
     }
+    // Said apart, or an agent would look for them in a queue that leaves
+    // them out. An older backend sends none.
+    if count("behind_edited") > 0 {
+        summary.push_str(&format!(
+            " {} notes edited by hand may also be behind the code. They are not in the queue: their owner updates them.",
+            count("behind_edited")
+        ));
+    }
     // What became of notes whose subject is gone or moved, in the words
     // the backend chose. An older backend sends none.
     for line in report["summary"].as_array().into_iter().flatten() {
@@ -2579,6 +2587,20 @@ mod tests {
                 "Total notes: 5. 1 explained notes got new facts and kept their explanation. 5 notes wait for an explanation: 2 behind the code, 3 never explained. Call list_waiting_notes to see them."
             ),
             "{busy}"
+        );
+        // A note its owner edited is no note of the queue: it is not in the
+        // count an agent acts on.
+        let edited = sync_text(&json!({
+            "written": [], "kept": 4, "proposed": [], "removed": [], "adopted": [],
+            "notes_total": 5, "merged": [], "behind": [], "behind_edited": ["a.md", "b.md"],
+            "unexplained": 0,
+        }));
+        assert!(!edited.contains("wait for an explanation"), "{edited}");
+        assert!(
+            edited.ends_with(
+                "Total notes: 5. 2 notes edited by hand may also be behind the code. They are not in the queue: their owner updates them."
+            ),
+            "{edited}"
         );
     }
 

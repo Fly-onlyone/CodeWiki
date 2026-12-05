@@ -609,8 +609,10 @@ pub fn sync_page(report: &Value) -> Doc {
     // CodeWiki writes each note's facts; a coding agent explains it.
     let unexplained = report["unexplained"].as_u64().unwrap_or(0) as usize;
     let waiting = count("behind") + unexplained;
-    if waiting > 0 || count("merged") > 0 {
-        doc.push(Block::Stats(vec![
+    // Behind too, but their owner's: no agent's queue lists them.
+    let edited = count("behind_edited");
+    if waiting > 0 || count("merged") > 0 || edited > 0 {
+        let mut stats = vec![
             Stat::new("Facts refreshed, explanation kept", count("merged")),
             Stat::new("Explanation may be behind", count("behind")).tone(if count("behind") > 0 {
                 Tone::Warning
@@ -618,7 +620,11 @@ pub fn sync_page(report: &Value) -> Doc {
                 Tone::Neutral
             }),
             Stat::new("Not explained yet", unexplained),
-        ]));
+        ];
+        if edited > 0 {
+            stats.push(Stat::new("Behind, edited by hand", edited));
+        }
+        doc.push(Block::Stats(stats));
     }
     if waiting > 0 {
         doc.push(Block::Alert {
@@ -2087,6 +2093,18 @@ mod tests {
         assert!(words.contains("Not explained yet: 3"));
         assert!(words.contains("5 notes wait for a coding agent to explain them."));
         assert!(words.contains("/codewiki:write-notes"));
+        assert!(!words.contains("edited by hand"), "{words}");
+
+        // A note its owner edited is shown apart and waits for no agent.
+        let page = sync_page(&json!({
+            "written": [], "kept": 8, "proposed": [], "removed": [], "adopted": [],
+            "notes_total": 8, "link_rate": 1.0,
+            "merged": [], "behind": [], "behind_edited": ["a"], "unexplained": 0
+        }));
+        let words = page.words();
+        assert!(words.contains("Explanation may be behind: 0"), "{words}");
+        assert!(words.contains("Behind, edited by hand: 1"), "{words}");
+        assert!(!words.contains("wait for a coding agent"), "{words}");
     }
 
     /// A queue as `GET /explanations?all=true` answers it: behind first, a

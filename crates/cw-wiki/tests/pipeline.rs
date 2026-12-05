@@ -2442,8 +2442,10 @@ fn an_explained_note_changed_by_hand_gets_a_proposal_with_the_explanation() {
     assert!(proposed.contains("of one cent"), "{proposed}");
     assert!(proposed.contains(PRICE_WORKS));
     assert!(proposed.contains("- My own warning."));
-    // The explanation is behind, whoever edited the note.
-    assert_eq!(report.behind, [PRICE]);
+    // The explanation is behind, whoever edited the note. It is told apart
+    // from the notes that wait for an agent: this one is its owner's.
+    assert_eq!(report.behind_edited, [PRICE]);
+    assert!(report.behind.is_empty(), "{report:?}");
 }
 
 #[test]

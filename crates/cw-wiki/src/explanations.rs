@@ -128,8 +128,9 @@ fn untouched(vault: &Path, entry: &NoteEntry) -> bool {
 
 /// Why the note waits for an agent, if it does. A note its owner edited
 /// does not: what an agent wrote for it would only be a proposal, again at
-/// every run.
-fn waits(vault: &Path, entry: &NoteEntry) -> Option<Why> {
+/// every run. A sync counts by this rule too, so that its report and the
+/// queue agree.
+pub(crate) fn waits(vault: &Path, entry: &NoteEntry) -> Option<Why> {
     // A note kept after its subject went has nothing left to explain.
     if !entry.kind.explainable() || entry.gone.is_some() {
         return None;

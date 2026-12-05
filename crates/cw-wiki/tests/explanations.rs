@@ -458,6 +458,52 @@ fn a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again() {
 }
 
 #[test]
+fn a_sync_counts_as_waiting_only_what_the_queue_lists() {
+    let dir = repo();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    let mut sent = submission(root, PRICE, &[("Gotchas", GOTCHA)]);
+    sent.read = vec!["crates/engine/src/book.rs".into()];
+    assert!(matches!(submit(root, PRICE, &sent), Outcome::Saved { .. }));
+
+    // Its owner adds a line to the explained note. Then a file the agent
+    // read changes; the note's own facts do not.
+    let note = read(&vault, PRICE);
+    write(&vault, PRICE, &format!("{note}\nA line its owner wrote.\n"));
+    let book = read(root, "crates/engine/src/book.rs")
+        .replace("self.best = price;", "self.best = price; let _ = 0;");
+    write(root, "crates/engine/src/book.rs", &book);
+    let report = sync(root);
+
+    // The explanation may be behind, and the note keeps the reason.
+    assert_eq!(report.behind_edited, [PRICE], "{report:?}");
+    assert_eq!(
+        entry(root, PRICE).behind,
+        ["crates/engine/src/book.rs changed"]
+    );
+    // No agent rewrites a note its owner changed. It is in no queue, so the
+    // sync does not say that it waits: an agent told of a waiting note would
+    // look for it and find none.
+    assert!(report.behind.is_empty(), "{report:?}");
+    assert_eq!(
+        explanations::waiting_counts(root).unwrap(),
+        Counts {
+            behind: report.behind.len(),
+            unexplained: report.unexplained
+        }
+    );
+    let queue = explanations::queue(
+        root,
+        &Scope {
+            limit: Some(20),
+            ..Scope::default()
+        },
+    )
+    .unwrap();
+    assert!(!queue.notes.iter().any(|n| n.path == PRICE), "{queue:?}");
+}
+
+#[test]
 fn a_submission_with_faults_writes_nothing_and_names_each() {
     let dir = repo();
     let root = dir.path();

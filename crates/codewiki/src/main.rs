@@ -494,6 +494,10 @@ fn print_report(report: &cw_wiki::Report, json: bool) -> Result<()> {
     for path in &report.behind {
         println!("  explanation may be behind in {path}");
     }
+    // Not in the agents' queue: what an agent wrote would be a proposal.
+    for path in &report.behind_edited {
+        println!("  explanation may be behind in {path}, a note edited by hand: yours to update");
+    }
     // What became of notes whose subject is gone or moved.
     for line in &report.summary {
         println!("{line}");

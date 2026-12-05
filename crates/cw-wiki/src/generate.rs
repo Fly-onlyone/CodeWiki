@@ -18,6 +18,7 @@ use cw_vault::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::explanations;
 use crate::gone::{self, Verdict};
 use crate::manifests::{self, NoPackageInfo, PackageInfo};
 use crate::plan::{Plan, Planned, Repo, Subject, plan};
@@ -40,9 +41,15 @@ pub struct Report {
     #[serde(default)]
     pub merged: Vec<String>,
     /// Notes whose explanation may be behind the code: a file it was
-    /// written from changed since.
+    /// written from changed since. These are the notes the agents' queue
+    /// lists as behind ([`explanations::waiting_counts`]), no other.
     #[serde(default)]
     pub behind: Vec<String>,
+    /// Notes whose explanation may be behind the code and that their owner
+    /// changed. No agent's queue lists them: what an agent wrote for one
+    /// would only be a proposal. They are their owner's to bring up to date.
+    #[serde(default)]
+    pub behind_edited: Vec<String>,
     /// Notes that stay although what they describe is gone, in the order
     /// of their paths.
     #[serde(default)]
@@ -1123,10 +1130,10 @@ pub fn generate_with(
 
         let Some(explained) = &mut entry.explained else {
             entry.behind.clear();
-            // A note its owner changed is not in the agents' queue: what
-            // an agent wrote for it would only be a proposal.
-            let untouched = state != NoteState::HumanEdited && state != NoteState::HumanEditedStale;
-            report.unexplained += usize::from(note.kind.explainable() && untouched);
+            // The rule of the agents' queue counts, so that a sync and the
+            // queue say the same number. A note its owner changed is not in
+            // the queue: what an agent wrote for it would only be a proposal.
+            report.unexplained += usize::from(explanations::waits(&vault, entry).is_some());
             continue;
         };
         // The explanation was written from files. One that reads otherwise
@@ -1160,10 +1167,16 @@ pub fn generate_with(
                 .cloned(),
         );
         behind.extend(moved);
-        if !behind.is_empty() {
-            report.behind.push(path.clone());
-        }
         entry.behind = behind;
+        // The rule of the agents' queue says which of these wait for an
+        // agent, so that a sync and the queue name the same notes. A note
+        // its owner changed keeps its reasons, and is told apart.
+        if !entry.behind.is_empty() && entry.kind.explainable() {
+            match explanations::waits(&vault, entry) {
+                Some(_) => report.behind.push(path.clone()),
+                None => report.behind_edited.push(path.clone()),
+            }
+        }
     }
     // A picture explains what a note says, and rules cannot tell what a
     // thing is for: they draw none. Only an agent that explained a note

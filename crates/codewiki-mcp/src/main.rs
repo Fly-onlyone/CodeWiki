@@ -846,7 +846,9 @@ impl Bridge {
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .filter(|n| n["kind"] == "flow")
+                    // A note whose file is gone is still listed until the
+                    // next sync; reading it fails, and the others are whole.
+                    .filter(|n| n["kind"] == "flow" && n["state"] != "missing")
                     .take(6)
                 {
                     let path = note["path"].as_str().unwrap_or("");

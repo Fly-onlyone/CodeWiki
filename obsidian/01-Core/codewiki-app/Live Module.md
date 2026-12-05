@@ -20,15 +20,17 @@ The app calls a page function after it has the backend's answer. `AppView::open_
 
 Small helpers read the JSON. `string` gives an empty text for a missing field, `list` an empty list for a missing array, and `number` a dash for null. Rows come from `symbol_row`, `file_row` and `note_rows`, each with an `Action`.
 
-Search hits go through `hit_groups`, which sorts them under Notes, Symbols and Files, then by the backend's ranking. `hit_target` decides what a hit opens, and `plain_snippet` strips Markdown from a snippet.
+Search hits go through `hit_groups`, which sorts them under Notes, Symbols and Files. `hit_target` decides what a hit opens, and `plain_snippet` strips Markdown from a snippet.
 
-`proposal_page` shows one review proposal as a diff, with an alert that says who proposed it and how many pictures approving adds. A proposal of kind retire goes to `retire_page`: it lists the notes that name only gone files, and warns that approving deletes the ticked ones.
+`proposal_page` shows one review proposal as a diff. A retire proposal goes to `retire_page`, which lists the notes that name only gone files and warns that approving deletes the ticked ones.
 
-`home_page` puts the logo first. It adds an alert when a newer release waits, and another when the open repository has no wiki yet. The search block appears only when a registered project was opened in the app before (`home_has_search`). Then come the Open folder row, the projects newest first (`by_recency`), and a Folder not found list for projects whose folder is away.
+`sync_page` shows what a sync did. Its stats count notes whose explanation may be behind and those never explained, and an alert says how many wait for a coding agent. A fourth stat, Behind, edited by hand, shows only when `behind_edited` is not empty. Those notes are behind too, but no agent's queue lists them, so the waiting count leaves them out.
 
-`recent_matches` feeds Home's search: projects whose name holds the query, then those whose folder matches, newest first. `path_matches` decides a folder with `word_start` of the [[Find Module]], the match the sidebar's filter uses: a word of the path must start with the query, unless the query has a slash.
+`home_page` puts the logo first. It adds an alert when a newer release waits, and another when the open repository has no wiki yet. The search block appears only when a project was opened in the app before (`home_has_search`). Then come the Open folder row, the projects newest first, and a Folder not found list.
 
-`waiting_page` shows the notes that wait for a coding agent. `explanation_lines` and `agent_view_line` give the details pane its lines. `kept_by` checks the file system and answers with `Kept`.
+`recent_matches` feeds Home's search. `path_matches` uses `word_start` of the [[Find Module]].
+
+`waiting_page` shows the notes that wait for a coding agent. `explanation_lines` and `agent_view_line` give the details pane its lines. `kept_by` checks the file system.
 
 ## Items
 

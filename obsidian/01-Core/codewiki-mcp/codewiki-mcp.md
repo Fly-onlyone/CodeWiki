@@ -21,13 +21,15 @@ Standard output carries the protocol, so nothing else may be printed there. Logs
 
 `main` starts [[cw-telemetry]], builds one `Bridge` and serves it on stdio until the agent closes the connection. If the host closes the pipe before its first message, `main` logs a warning and exits with failure; any other start error is logged as an error.
 
-The bridge connects to the backend on the first tool call, through `connected`. It keeps only a success. A failed start is tried again on the next call. A backend that stops answering, for example because the app stopped it to install an update, is dropped and found again.
+The bridge connects to the backend on the first tool call, through `connected`. It keeps only a success, so a failed start is tried again on the next call. A backend that stops answering, for example because the app stopped it to install an update, is dropped and found again.
 
-Before any tool runs, `call_tool` runs `screen` on a blocking task. `screen` reads the list of folders the user kept from coding agents, in the [[Agents Off Module]]. With an empty list the call passes. Otherwise it checks the session folders, then a `repo` argument given as a path, with no backend. Only a `repo` given as an id or name connects, for one listing of repositories. A refused call gets a refusal text as a normal result, and no backend is started for it.
+Before any tool runs, `call_tool` runs `screen` on a blocking task. `screen` reads the list of folders the user kept from coding agents, in the [[Agents Off Module]]. With an empty list the call passes. Otherwise it checks the session folders, then a `repo` given as a path, with no backend. Only a `repo` given as an id or name connects. A refused call gets a refusal text as a normal result.
 
-Each tool is a method on `Bridge`. It runs its work on a blocking task through `call`, which reads the list again, finds the repository (by id, name or path, defaulting to the agent's working folder), checks that its folder is not kept, calls the backend, and returns JSON. Tools that span repositories use `call_global` and hide the listed projects through the [[Guard Module]]. The tool then formats the JSON, for example `waiting_text` and `brief_text`.
+Each tool is a method on `Bridge`. It runs on a blocking task through `call`, which reads the list again, finds the repository (by id, name or path, defaulting to the agent's working folder), checks that its folder is not kept, calls the backend, and returns JSON. Tools that span repositories use `call_global` and hide the listed projects through the [[Guard Module]]. The tool then formats the JSON, for example `waiting_text`.
 
-When an agent lists waiting notes with a claim, `ClaimIds` gives that listing an agent id, and a submission sends the id its note was listed under. A note that a sync has removed meanwhile gets a plain "No such note, skip it" answer, not an error.
+`sync_text` words the answer of `sync_wiki`. The waiting count holds only the notes the agents' queue lists. Behind notes edited by hand are said apart, as their owner's to update.
+
+A listing that claims notes gets its own agent id from `ClaimIds`. A submission sends the id its note was listed under.
 
 ## Items
 

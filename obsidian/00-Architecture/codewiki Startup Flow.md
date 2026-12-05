@@ -48,7 +48,7 @@ sequenceDiagram
 3. **`agents`.** Edits or lists the folders kept from coding agents.
 4. **Everything else, through `run`.** `serve` calls `cw_telemetry::init`, the only command that sends error reports. Every other command calls `init_console` at warning level. `run` then resolves the repository root, loads settings through `data_dir`, and dispatches to the matching `cw_wiki` function.
 
-The diagram lists only calls into other documented parts. The analysis commands such as `health` or `risk` go to `cw-wiki` and `cw-server`, which have their own notes.
+The `update` command ends in `print_report`. It lists the notes whose explanation may be behind the code in two groups: those an agent can explain, and, on separate lines, those edited by hand, marked as the owner's to update. The diagram lists only calls into other documented parts.
 
 ## Depends on
 

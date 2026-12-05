@@ -29,9 +29,11 @@ sequenceDiagram
 
 First it calls `cw_telemetry::init` with the name `mcp` and the Info level. That sets up the log through the [[Logs Module]], with the log file and standard error as sinks. It also installs the [[Scrub Module]] hooks (`event` and `breadcrumb`), which strip paths and request data from error reports. Reports are sent only when the user turned them on.
 
-Then it builds a `Bridge` and calls `serve` on the stdio transport. The bridge holds no backend yet. The backend connection is made on the first tool call, by `connected`, so listing the tools never starts a backend. `main` then waits until the agent closes the connection. If the host closes the pipe before its first message, `main` logs a warning, not an error, and returns failure. Any other failed start or failed wait logs an error and returns failure. A clean close returns success.
+Then it builds a `Bridge` and calls `serve` on the stdio transport. The bridge holds no backend yet. The backend connection is made on the first tool call, by `connected`, so listing the tools never starts a backend. `main` then waits until the agent closes the connection. If the host closes the pipe before its first message, `main` logs a warning and returns failure. Any other failed start or wait logs an error and returns failure. A clean close returns success.
 
-Once serving, each tool call goes through `call_tool`. It first runs `screen` on a blocking thread, which reads the list of folders kept from coding agents and refuses calls for those folders. A refusal is returned as normal text, not as an error. Only then does the router run the tool. Inside the tool, `Bridge::call` checks the repository the call really reaches against the same list, and `answered` turns a late refusal into text too. The diagram shows startup only, so this per-call path is not in it.
+Once serving, each tool call goes through `call_tool`. It first runs `screen` on a blocking thread, which reads the list of folders kept from coding agents and refuses calls for those folders. A refusal is returned as normal text, not as an error. Only then does the router run the tool. Inside the tool, `Bridge::call` checks the repository the call really reaches against the same list, and `answered` turns a late refusal into text too.
+
+`sync_text` turns the answer of `sync_wiki` into text. The waiting count covers only notes the agents' queue lists. Notes edited by hand that may be behind are said apart (`behind_edited`), as their owner's to update. An older backend sends none.
 
 A note whose file is gone is handled in text: `get_architecture` skips it, `read_note` warns above it, and `get_note_brief` and `submit_note` answer "No such note".
 

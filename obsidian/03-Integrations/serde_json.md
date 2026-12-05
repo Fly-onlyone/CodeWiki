@@ -48,7 +48,7 @@ No sign-in. The token in the instance message is a random 128-bit value that pro
 
 ## Gotchas
 
-- Indexing a `Value` never panics. A missing field gives `Null`, and `as_str` on `Null` gives `None`. Code must pick a default on purpose, such as an empty string or zero. A renamed server field then shows as empty text, not as an error.
+- Indexing a `Value` never panics. A missing field gives `Null`, and `as_str` on `Null` gives `None`. Code must pick a default on purpose, such as an empty string or zero. A renamed server field then shows as empty text, not as an error. The sync page relies on this: an older backend sends no `behind_edited`, so its count is 0 and the stat is left out.
 - Numbers: `as_u64` returns `None` for a negative or fractional number, and `as_f64` accepts integers too.
 - A page function given the wrong shape, such as a string where a list is expected, yields an empty page. The review queue's `pending` has a test for this.
 - A search hit of a kind the app does not open gives `None` from `hit_target` in `live.rs` and is skipped.

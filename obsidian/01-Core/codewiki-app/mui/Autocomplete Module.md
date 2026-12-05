@@ -68,6 +68,7 @@ The field keeps the keyboard focus. The paper stops the press and prevents the d
 - The row numbers that `highlighted` and `on_select` use count rows across groups, skipping empty groups. The owner must count the same way, or the highlighted row and the chosen hit differ.
 - `anchor` must be the field's bounds from the last frame. The owner tracks them with `AnchorBounds` and draws no list before the field has been drawn once.
 - The dark-theme lift is capped by contrast. A theme whose texts are already hard to read on its popover gets less lift, down to none.
+- The list uses the shared strengths of [[Interaction Module]] for hover and press only. Its own `lift` is a different function, for the paper's white overlay, and the found-text wash does not touch it.
 
 ## See also
 

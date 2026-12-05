@@ -22,7 +22,9 @@ The values in `DARK` are stronger than MUI's own and TradingAgent's, because tho
 
 `current(cx)` reads the active theme and returns the right set. Every `mui` control calls it at render time, so a theme switch takes effect at once.
 
-Three helpers do the color work. `lift` changes only lightness and clamps it to 0..1, so a tinted icon keeps its hue and saturation. `pressed` raises a fill's alpha toward the pressed alpha by a progress from 0 to 1; it never lowers it. `found_wash` gives the color behind text a search found: the theme's yellow, at the lightness `found_tone`, made opaque over the surface behind the text. The alpha is `found_current` for the match the find bar is at, and `found` for every other match. The sidebar's filter and find in note both use it, and `found` applies it in the active theme.
+Three helpers do the color work. `lift` changes only lightness and clamps it to 0..1, so a tinted icon keeps its hue and saturation. `pressed` raises a fill's alpha toward the pressed alpha by a progress from 0 to 1; it never lowers it. `found_wash` gives the color behind text a search found: the theme's yellow at a chosen lightness, made opaque over the surface behind the text. Every match uses `found_tone` at strength `found`. The match the find bar is at has its own pair, `found_current_tone` and `found_current`. The sidebar's filter and find in note both use it, and `found` applies it in the active theme.
+
+On a dark theme the tone of a match is 0.30 and its strength 0.30. The current match is a deeper amber (tone 0.18) laid stronger (0.74).
 
 `Accent` names which theme color a selected or switched-on control takes: `Primary`, or `Secondary`, which is the theme's link color.
 
@@ -32,7 +34,7 @@ Three helpers do the color work. `lift` changes only lightness and clamps it to 
 - `pub enum Accent` — A color a selected or switched-on control takes, from the active theme.
 - `pub struct Interaction` — the strengths. Fills are opacities of the control's color, lifts are changes of lightness, lengths are in pixels.
 - `pub const DARK: Interaction` — the values for a dark theme, chosen by eye on 2026-11-25.
-- `const LIGHT_FOUND: (f32, f32, f32)` — the wash of found text on a light theme, where the dark theme's amber would darken the page under dark text; chosen with the contrast test, on 2026-12-05.
+- `const LIGHT_FOUND: (f32, f32, f32, f32)` — the wash of found text on a light theme, where the dark theme's amber would darken the page under dark text; chosen with the contrast test, on 2026-12-05: the tone, the strength of a match, and the same two of the current match.
 - `pub fn current(cx: &App) -> Interaction` — the values in effect for the active theme.
 - `pub fn found_wash(yellow: Hsla, under: Hsla, look: &Interaction, at: bool) -> Hsla` — the wash behind text a search found on the opaque surface `under`, from the theme's `yellow`: behind the match find in note is at when `at`, else behind any match. Opaque.
 - `pub fn found(cx: &App, under: Hsla, at: bool) -> Hsla` — `found_wash` in the active theme.
@@ -62,7 +64,8 @@ Three helpers do the color work. `lift` changes only lightness and clamps it to 
 - Row fills do not halve in light mode. Only the state fills do.
 - A lift is signed. Add a new lift field to the negated list in `for_mode`, or light themes will brighten instead of darken.
 - `pressed` leaves a fill that is already stronger than the pressed alpha untouched, so a press never weakens a selected control.
-- Found text keeps its own color on the wash, so the wash must stay light enough for dark text and dark enough for light text. `LIGHT_FOUND` was chosen with the contrast test, which holds text on both washes to AA. Retune the three numbers together.
+- Found text keeps its own color on the wash, and a link can sit on it. The dark tone was raised from 0.20 to 0.30 because the wash was too faint to spot. At 0.30, no strength of the current match kept a link at AA on every dark theme (Dracula is the narrowest). So the current match has its own tone and strength. Do not give it the tone of the other matches again.
+- The contrast test `every_bundled_theme_reads_on_the_wash_of_found_text` holds text on both washes to AA. Retune the tone and the strength of a wash together, and the light values in `LIGHT_FOUND` too.
 - Tests pin the order of strengths (row hover < selected < selected hover < pressed). A retune that breaks it fails a test.
 
 ## See also

@@ -18,7 +18,9 @@ A pair of numbers that says how many notes wait for a coding agent to explain th
 
 `Counts` has two fields. `behind` counts notes that were explained, but a file the explanation was written from has changed since. `unexplained` counts notes written by rules only. `total` adds them.
 
-`waits` decides whether one note waits, and `all_waiting` collects them, behind first. `count` builds the pair from that list: those marked `Behind` are counted as behind, everything else is unexplained. `waiting_counts` does this for a whole repository's vault. `queue` also carries a `Counts` in its `waiting` field, counted over the whole vault, not only the notes that fit the filter. A saved submission reports the new `Counts` too, so the agent sees how many still wait.
+`waits` decides whether one note waits. It is the single rule of the queue, and a sync uses it too (`pub(crate)`), so the sync report and the queue name the same notes. `all_waiting` collects the waiting notes, behind first. `count` builds the pair from that list: those marked `Behind` are counted as behind, everything else is unexplained. `waiting_counts` does this for a whole repository's vault. `queue` also carries a `Counts` in its `waiting` field, counted over the whole vault, not only the notes that fit the filter. A saved submission reports the new `Counts` too, so the agent sees how many still wait.
+
+A sync applies `waits` to each note it finds behind. A note that waits is in the report's `behind`. A note its owner edited is not counted here, and the report lists it apart as `behind_edited`.
 
 ## Items
 
@@ -36,7 +38,7 @@ Members:
 
 ## Gotchas
 
-- A note only counts as waiting when nobody edited it. `untouched` checks that its origin is generated and that its body hash still matches. A note its owner edited is not counted, because what an agent writes for it would only be a proposal, again on every run.
+- A note only counts as waiting when nobody edited it. `untouched` checks that its origin is generated and that its body hash still matches. A note its owner edited is not counted, because what an agent writes for it would only be a proposal, again on every run. A sync reports such a note apart, as behind and edited by hand.
 - Notes whose kind cannot be explained are not counted.
 - A note kept after the code it describes is gone (its `gone` mark is set) is not counted either: it has nothing left to explain.
 - A note that was explained and has no reason to be behind is not counted.

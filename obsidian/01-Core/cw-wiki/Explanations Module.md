@@ -18,9 +18,9 @@ The agent never sends a whole note, only its own sections, so it cannot change a
 
 ## How it works
 
-A note waits when its kind can be explained, it has not been kept after its subject went, nobody edited it, and either no agent explained it (`Unexplained`) or an explained note has reasons it may be behind (`Behind`). `all_waiting` lists them, behind first, then by path. `queue` filters by folder and source files, drops notes that another agent holds, and cuts to the limit (clamped to 1 through `MAX_LIMIT`).
+`waits` is the one rule of the queue: a note waits when its kind can be explained, it has not been kept after its subject went, nobody edited it, and either no agent explained it (`Unexplained`) or an explained note has reasons it may be behind (`Behind`). A sync counts by the same rule (`pub(crate)`), so its report and the queue agree. `all_waiting` lists the waiting notes, behind first, then by path. `queue` filters by folder and source files, drops notes that another agent holds, and cuts to the limit (clamped to 1 through `MAX_LIMIT`).
 
-`brief` returns the note text, the agent's sections, the files to read, the limits, and a `base`: the body hash of the note as it is now. It reads the note's pictures from the file `cw_illustrate::file_for` names.
+`brief` returns the note text, the agent's sections, the files to read, the limits, and a `base`: the body hash of the note as it is now. It also reads the note's pictures.
 
 `submit` goes through gates in order:
 
@@ -29,11 +29,11 @@ A note waits when its kind can be explained, it has not been kept after its subj
 - No source file may have changed since the last sync, else `SyncFirst`.
 - Each section must be one the agent owns, sent once, non-empty, within the word limit, with no `#` or `##` heading, and no code block where code is a fact.
 - The woven note must pass the strict linter. A fault the note already had is ignored.
-- Pictures must name an owned section that exists, at most one per section, and pass `cw_illustrate::review`.
+- Pictures must name an owned section, at most one per section, and pass `cw_illustrate::review`.
 
-If all pass, the text is woven in, and `record` stores who explained it, from which source hashes, and at which commit, and clears the behind reasons. `record` also writes the pictures file at the path `cw_illustrate::file_for` gives, or deletes it when the pictures text is empty. A note edited by its owner, or adopted, is not written: `create_agent` files a proposal, and the outcome is `Proposed`.
+If all pass, the text is woven in, and `record` stores who explained it, from which source hashes, and at which commit, and clears the behind reasons. `record` also writes the pictures file, or deletes it when the pictures text is empty. A note edited by its owner, or adopted, is not written: `create_agent` files a proposal, and the outcome is `Proposed`.
 
-`approve_keeping` sends a retire proposal to the `gone` module. `reject` of a retire proposal keeps all its notes as history. `decide_all` runs a batch.
+`approve_keeping` sends a retire proposal to the `gone` module. `decide_all` runs a batch.
 
 ## Items
 

@@ -22,13 +22,12 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 - Ask the plan module which notes should exist. Files covered by adopted notes get no new notes.
 - Follow subjects. `carry_moves` gives a note whose type, module or pattern moved to the new planned note, when git saw the move or one old and one new note share kind and name. `follow_units` moves notes into the folder of a renamed unit.
 - Freeze names. Existing notes keep their paths. New notes get a free name from the registry.
-- Judge hand-written notes with `gone::cited`. Moved paths are rewritten when git holds the note. A note that names no path is judged by its links: `gone::dangling` finds links where none leads to a note. `gone::of_adopted` gives the verdict. A note with only gone paths, or only dangling links, is queued with the others in one retire proposal. A run deletes none.
+- Judge hand-written notes with `gone::cited`, and by their links with `gone::dangling` when they name no path. `gone::of_adopted` gives the verdict. Notes that are gone are queued in one retire proposal. A run deletes none.
 - Render every draft and lint it in strict mode. Any lint error aborts the run.
 - For each planned note, hash the draft with the template version. A new note is written. A known note goes through `lifecycle::state` and `lifecycle::action`: keep, merge, propose or regenerate. A merge (`weave_kept`) keeps the agent's sections and pictures.
 - Then the behind check. Each file an explanation was written from is hashed again. A changed or missing file puts a line in `NoteEntry::behind`.
-- Notes CodeWiki wrote whose subject is gone are removed, or kept and marked `gone`. Pending proposals for them are superseded.
-
-`file_hash` re-hashes one file the way a scan does. `hash_holds` also accepts the raw-byte hash.
+- Sort the behind notes with `explanations::waits`, the rule of the agents' queue. A note that waits goes to `Report::behind`. An explained note its owner edited goes to `Report::behind_edited`, since an agent could only propose for it. Unexplained notes are counted with the same rule.
+- Notes CodeWiki wrote whose subject is gone are removed, or kept and marked `gone`.
 
 ## Items
 
@@ -80,11 +79,12 @@ And 8 more items.
 - Raise `TEMPLATE_VERSION` when rendering changes and every note must refresh. It is part of every input hash.
 - First contact with an adopted note only records its input hash and keeps it. Only later source changes raise a proposal.
 - A run never deletes a hand-written note. It proposes, and a person decides.
+- The sync report and the agents' queue count by one rule, `explanations::waits`. A behind note edited by hand is in `behind_edited`, not in `behind`, and no agent is asked for it. Its owner updates it.
 - When the target of a moved subject is not clear, the note is listed in `possible_moves` and nothing is carried over.
 - Two notes with the same name cannot both be managed. The second is skipped and listed in the report.
 - Folders starting with a dot, `_Templates` and `_Attachments` are not adopted.
 - When the action is keep, the note's recorded sources are still refreshed to the current hashes. Without that, a brief would ask for a sync that changes nothing.
-- Rules draw no pictures. A picture file of a note that no agent explained is deleted on every run. The file's path comes from `cw_illustrate::file_for`, the same function [[Explanations Module]] uses; a note that moves takes its pictures file along.
+- Rules draw no pictures. A picture file of a note that no agent explained is deleted on every run.
 - `file_hash` returns nothing for a missing file or one outside the repository.
 - A hash taken from raw bytes holds only while those bytes stay the same. A sync renews it, so only a real change marks a note behind.
 

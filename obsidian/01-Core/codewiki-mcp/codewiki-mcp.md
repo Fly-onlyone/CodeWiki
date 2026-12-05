@@ -23,11 +23,11 @@ Standard output carries the protocol, so nothing else may be printed there. Logs
 
 The bridge connects to the backend on the first tool call, through `connected`. It keeps only a success. A failed start is tried again on the next call. A backend that stops answering, for example because the app stopped it to install an update, is dropped and found again.
 
-Each tool is a method on `Bridge`. It runs its work on a blocking task through `call`, which finds the repository (by id, name or path, defaulting to the agent's working folder), calls the backend, and returns JSON. Tools that span repositories use `call_global` instead. The tool then formats that JSON, for example `waiting_text`, `brief_text` and `outcome_text` for the note-writing tools.
+Before any tool runs, `call_tool` runs `screen` on a blocking task. `screen` reads the list of folders the user kept from coding agents, in the [[Agents Off Module]]. With an empty list the call passes. Otherwise it checks the session folders, then a `repo` argument given as a path, with no backend. Only a `repo` given as an id or name connects, for one listing of repositories. A refused call gets a refusal text as a normal result, and no backend is started for it.
 
-Before any tool runs, `call_tool` runs `screen` on a blocking task. It reads the list of folders the user kept from coding agents, in the [[Agents Off Module]]. A call for a closed folder gets a refusal text as a normal result, and no backend is started. `call` checks again once the repository id is known. Tools that span projects, such as `list_repos`, hide the listed projects through the [[Guard Module]].
+Each tool is a method on `Bridge`. It runs its work on a blocking task through `call`, which reads the list again, finds the repository (by id, name or path, defaulting to the agent's working folder), checks that its folder is not kept, calls the backend, and returns JSON. Tools that span repositories use `call_global` and hide the listed projects through the [[Guard Module]]. The tool then formats the JSON, for example `waiting_text` and `brief_text`.
 
-When an agent lists waiting notes with a claim, the bridge gives that listing an agent id, built by `ClaimIds`. A submission then sends the id its note was listed under. A note that a sync has removed meanwhile gets a plain "No such note, skip it" answer (`no_such_note`), not an error.
+When an agent lists waiting notes with a claim, `ClaimIds` gives that listing an agent id, and a submission sends the id its note was listed under. A note that a sync has removed meanwhile gets a plain "No such note, skip it" answer, not an error.
 
 ## Items
 
@@ -73,10 +73,11 @@ And 26 more items.
 ## Gotchas
 
 - Never print to standard output. It would corrupt the protocol.
-- A list of kept folders that cannot be read refuses the call. It never counts as an empty list.
+- A list of kept folders that cannot be read refuses the call. It never counts as an empty list. The same holds when the working folder cannot be read: the tools are off for that call.
 - Refusals reach the agent as ordinary text, not as errors. `answered` converts the marked error back to text.
+- `screen` and `call` both check, on purpose. `screen` may have had no backend to look a name up, so only the id that `call` resolves is trusted.
 - A repository given by name or relative path is turned into an id or an absolute path before the backend sees it, so the backend never reads it against its own folder.
-- Each claiming listing gets its own id. One id for all would hand a second batch the notes the first still holds, when a main agent and its background writers share one bridge.
+- Each claiming listing gets its own id. One id for all would hand a second batch the notes the first still holds.
 - `search_codebase` and `get_refactoring_plan` clamp `limit` to 1 to 50, and `list_waiting_notes` caps the batch it asks for.
 - `get_architecture` reads at most six flow notes.
 - A host that only checks that the program starts and then closes the pipe is logged as a warning, so it makes no error report.

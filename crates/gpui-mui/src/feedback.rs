@@ -141,6 +141,9 @@ pub fn alert_action(action: impl IntoElement) -> Div {
 /// `Chip.js`, `size: 'small'`: 24 px high, with 8 px beside a 13 px label.
 const CHIP_SMALL: (f32, f32) = (24.0, 8.0);
 const CHIP_FONT: f32 = 13.0;
+/// `Chip/Chip.js` (9.6.0), `ChipRoot`: `lineHeight: 1.5`. 6.5.0 set none, so
+/// the label took the line height of the page.
+const CHIP_LINE: f32 = 1.5;
 /// `MuiChip`: `borderRadius: max(br - 2, 4)`.
 const CHIP_RADIUS_INSET: f32 = 2.0;
 /// `MuiChip`, `filled`: the color at 15% behind the label.
@@ -165,6 +168,7 @@ pub fn chip(label: impl Into<SharedString>, tone: Tone, filled: bool, cx: &App) 
         .items_center()
         .rounded(px(radius))
         .text_size(px(CHIP_FONT))
+        .line_height(px(CHIP_FONT * CHIP_LINE))
         .font_weight(FontWeight::MEDIUM)
         .text_color(text)
         .whitespace_nowrap()

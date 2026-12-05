@@ -93,6 +93,9 @@ pub fn word_start(path: &str, query: &str) -> Option<Range<usize>> {
 pub struct Finder {
     matches: Vec<Range<usize>>,
     at: usize,
+    /// The text to search is not there yet: the counter says nothing
+    /// rather than "No results".
+    waiting: bool,
 }
 
 impl Finder {
@@ -100,14 +103,32 @@ impl Finder {
     pub fn search(&mut self, text: &str, query: &str) {
         self.matches = matches(text, query);
         self.at = 0;
+        self.waiting = false;
     }
 
     /// Search `text`, the same note's text built again, for `query`, and
     /// stay at the match of the same number when it is still there, else at
-    /// the last.
-    pub fn search_again(&mut self, text: &str, query: &str) {
+    /// the last; a text with no match keeps the number for the next one.
+    /// Whether the current match is to be brought into view: there was no
+    /// match before and there is one now, as when a long note's text, which
+    /// is parsed off the UI thread, arrives after the search began.
+    pub fn search_again(&mut self, text: &str, query: &str) -> bool {
+        let had = !self.matches.is_empty();
         self.matches = matches(text, query);
-        self.at = self.at.min(self.matches.len().saturating_sub(1));
+        if let Some(last) = self.matches.len().checked_sub(1) {
+            self.at = self.at.min(last);
+        }
+        self.waiting = false;
+        !had && !self.matches.is_empty()
+    }
+
+    /// Forget every match while the text to search for another note is not
+    /// there yet; the counter says nothing until it is searched.
+    pub fn wait(&mut self) {
+        *self = Self {
+            waiting: true,
+            ..Self::default()
+        };
     }
 
     /// Forget every match.
@@ -145,10 +166,11 @@ impl Finder {
     }
 
     /// What the find bar's counter says for `query`: "3/12", "No results",
-    /// or nothing while the query is empty.
+    /// or nothing while the query is empty or the text is not there yet.
     pub fn label(&self, query: &str) -> String {
         match self.at() {
             _ if query.is_empty() => String::new(),
+            None if self.waiting => String::new(),
             Some(at) => format!("{}/{}", at + 1, self.matches.len()),
             None => "No results".to_string(),
         }
@@ -202,12 +224,15 @@ mod tests {
         finder.search("a a a a", "a");
         finder.next();
         finder.next();
-        finder.search_again("a a a a a", "a");
+        assert!(!finder.search_again("a a a a a", "a"), "in view already");
         assert_eq!(finder.at(), Some(2), "the same match");
         finder.search_again("a a", "a");
         assert_eq!(finder.at(), Some(1), "the last there is");
         finder.search_again("b", "a");
         assert_eq!(finder.at(), None);
+        // Matches that come back keep the number and are brought into view.
+        assert!(finder.search_again("a a a", "a"));
+        assert_eq!(finder.at(), Some(1));
         // A new search starts at the first match.
         finder.search("a a a", "a");
         finder.next();
@@ -215,6 +240,36 @@ mod tests {
         assert_eq!(finder.at(), Some(0));
         finder.clear();
         assert_eq!(finder, Finder::default());
+    }
+
+    #[test]
+    fn a_long_note_parsed_late_shows_its_first_match_and_says_nothing_meanwhile() {
+        let mut finder = Finder::default();
+        // Another note whose text is not parsed yet: no "No results".
+        finder.wait();
+        assert_eq!((finder.at(), finder.label("graph")), (None, String::new()));
+        // Its text arrives: the first match, brought into view.
+        assert!(finder.search_again("graph and graph", "graph"));
+        assert_eq!(finder.label("graph"), "1/2");
+        // Searched for real, a text with no match says so.
+        finder.search("nothing here", "graph");
+        assert_eq!(finder.label("graph"), "No results");
+    }
+
+    #[test]
+    fn a_rebuilt_view_of_the_same_note_keeps_the_place() {
+        let mut finder = Finder::default();
+        finder.search("a a a a a", "a");
+        for _ in 0..3 {
+            finder.next();
+        }
+        assert_eq!(finder.label("a"), "4/5");
+        // The note reloaded: the same text in a new view keeps "4/5".
+        assert!(!finder.search_again("a a a a a", "a"));
+        assert_eq!(finder.label("a"), "4/5");
+        // Fewer matches now: the last there is.
+        finder.search_again("a a", "a");
+        assert_eq!(finder.label("a"), "2/2");
     }
 
     /// The text of each match.

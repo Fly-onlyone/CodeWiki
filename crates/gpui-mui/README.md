@@ -31,7 +31,18 @@ corners or space letters apart; the module docs say how each is worked around.
 Following Material UI 9.6.0: in a row of tabs, one tab is the tab stop and the
 arrow keys, Home and End move the focus along it (`Tabs`); typing on a closed
 select chooses the next choice that begins with the letters typed (`Select`).
-The app's settings page gives its selects the second.
+
+A row of tabs is one tab stop only if nothing inside a tab is another: give a
+button in a tab, such as a close button, `IconButton::tab_stop(false)`. Give
+each tab a `Tab::key` when tabs can close or move, so that the focus stays
+with its tab.
+
+Typing on a closed select is off until the host asks for it with
+`Select::typeahead`, because each key that finds another choice makes it at
+once. Enable it only for a select whose change is cheap and idempotent and
+takes effect before the next key, such as a theme or a zoom level. Leave it
+off where a choice starts a request whose answers can come back in another
+order: the setting could end on one choice and the control on another.
 
 ## Not ported
 
@@ -56,6 +67,12 @@ Things Material UI 9.6.0 and Motion 15.0.1 ship that this crate leaves out:
   the host's.
 - **Keys that open a closed `Select`**: Enter and Space open it, as they do any
   control; ArrowUp and ArrowDown do not.
+- **Right-to-left layouts**: upstream swaps Left and Right in a row of tabs
+  when the theme's direction is `rtl` (`useRovingTabIndex`'s `isRtl`). The
+  crate lays its controls out left to right only, and the arrows always move
+  the way they point.
+- **`selectionFollowsFocus`** on `Tabs`: off by default upstream, and not
+  offered here. The arrow keys move the focus only; Enter or Space selects.
 
 ## Using it
 

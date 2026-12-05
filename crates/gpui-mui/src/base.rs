@@ -145,7 +145,9 @@ impl Base {
 
     /// Whether Tab stops at the control. Every control does, until a parent
     /// that moves the focus with the arrow keys leaves one stop for the
-    /// whole row (MUI's roving `tabIndex`, `utils/useRovingTabIndex.js`).
+    /// whole row (MUI's roving `tabIndex`,
+    /// `useRovingTabIndex/useRovingTabIndex.js` in `@mui/utils`), or a
+    /// control inside another is left out of the order (`tabIndex={-1}`).
     /// Call before [`attach`](Self::attach), which reads the handle.
     pub fn set_tab_stop(&self, tab_stop: bool, cx: &mut App) {
         self.state.update(cx, |touch, _| {

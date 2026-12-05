@@ -445,6 +445,7 @@ pub struct IconButton {
     scale: Scale,
     toggled: bool,
     disabled: bool,
+    tab_stop: bool,
     tooltip: Option<SharedString>,
     on_click: Option<OnClick>,
 }
@@ -459,9 +460,21 @@ impl IconButton {
             scale: Scale::default(),
             toggled: false,
             disabled: false,
+            tab_stop: true,
             tooltip: None,
             on_click: None,
         }
+    }
+
+    /// Whether Tab stops at the button; it does unless told otherwise. A
+    /// button inside a control that is one tab stop of its own, such as the
+    /// close button of a tab in a row of [`Tabs`](crate::tabs::Tabs), is
+    /// left out, as MUI leaves an element out with `tabIndex={-1}`: the
+    /// pointer still presses it, and a press with the pointer never gives
+    /// focus.
+    pub fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.tab_stop = tab_stop;
+        self
     }
 
     /// Show the button as switched on, such as the button of a pane that
@@ -510,6 +523,7 @@ impl RenderOnce for IconButton {
     /// Draws the icon button with the hover, press, focus and ripple effects.
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = Base::new(&self.id, self.disabled, window, cx);
+        base.set_tab_stop(self.tab_stop, cx);
         let look = interaction::current(cx);
         let theme = cx.theme();
         let states = tokens::states(theme.is_dark());

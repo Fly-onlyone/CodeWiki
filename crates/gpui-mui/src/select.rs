@@ -13,12 +13,17 @@
 //! MUI turns the arrow upside down while the list is open. The kit's icon
 //! cannot be turned, so the arrow stays as it is.
 //!
-//! While the list is closed, typing chooses: the letters typed in quick
+//! While the list is closed, typing can choose: the letters typed in quick
 //! succession pick the next choice that begins with them, as Material UI
 //! 9.6.0 does (`Select/SelectInput.js`, `Select/utils/closedTypeahead.js`).
-//! The owner gives the labels and what to do with the choice
-//! ([`Select::typeahead`]); [`Typeahead`] holds the logic apart from any
-//! window. The list itself is a [`Menu`], whose keys are in `menu`.
+//! A select does it only when its owner asks ([`Select::typeahead`]), with
+//! the labels and what to do with the choice: each key that finds a new
+//! choice makes it at once, so an owner asks only where making a choice is
+//! cheap, takes effect at once and gives the same result when made twice.
+//! [`Typeahead`] holds the logic apart from any window. The word is
+//! forgotten when the select loses the focus (`SelectInput.js`,
+//! `handleBlur`). A dead key types nothing ([`typed_text`]). The list itself
+//! is a [`Menu`], whose keys are in `menu`.
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -126,6 +131,15 @@ impl Typeahead {
         *self = Self::default();
     }
 
+    /// Whether the select has the focus. A select that has lost it forgets
+    /// the word (`SelectInput.js`, `handleBlur`), so that a space typed
+    /// after the focus comes back opens the list.
+    pub fn follow_focus(&mut self, focused: bool) {
+        if !focused && !self.buffer.is_empty() {
+            self.reset();
+        }
+    }
+
     /// Whether a word is being typed: a space then belongs to it, and does
     /// not open the list.
     pub fn active(&self, now: Instant) -> bool {
@@ -210,6 +224,30 @@ impl Typeahead {
     }
 }
 
+/// The text a key types for typeahead, or `None` for a key that types
+/// nothing. `SelectInput.js` leaves out a key held with Ctrl, Alt or Meta
+/// (and AltGr, which Windows reports as Ctrl and Alt), a composition, and a
+/// key whose `event.key` is not one character, as a dead key's is "Dead".
+///
+/// GPUI on Windows gives a dead key its mark as `key_char` ("^", "´") and
+/// sets `prefer_character_input` (`process_key` in gpui-pre-windows'
+/// `events.rs`: `ToUnicode` returns less than 0). With no Ctrl, Alt or
+/// Windows key held nothing else sets it there, so it marks the dead key
+/// (GPUI also sets it on a key it replays after a binding of several keys
+/// fails to complete, `Window::replay_pending_input`, which a host without
+/// such bindings never meets). An
+/// IME does not compose on a select: GPUI takes the IME from the window
+/// while the focused element registers no text input (`update_ime_enabled`,
+/// same file), and a composed text goes only to such an input, never as a
+/// key down.
+pub fn typed_text(event: &KeyDownEvent) -> Option<&str> {
+    let modifiers = event.keystroke.modifiers;
+    if modifiers.control || modifiers.alt || modifiers.platform || event.prefer_character_input {
+        return None;
+    }
+    event.keystroke.key_char.as_deref()
+}
+
 /// What choosing a choice with a key does: it is given the choice's place.
 type OnChoose = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
@@ -247,10 +285,17 @@ impl Select {
         }
     }
 
-    /// Let typing choose while the list is closed. `labels` are the labels
-    /// of all the choices, in the order of the list, and `selected` the place
-    /// of the one in effect; `on_choose` is called with the place of the one
-    /// typing found.
+    /// Let typing choose while the list is closed; without this a select
+    /// leaves typed keys alone. `labels` are the labels of all the choices,
+    /// in the order of the list, and `selected` the place of the one in
+    /// effect; `on_choose` is called with the place of the one typing found.
+    ///
+    /// It is called on every key that finds another choice, so "dark"
+    /// typed quickly can choose three in a row. Ask for this only where a
+    /// choice is cheap, takes effect before the next key and gives the same
+    /// result when made twice: a choice that starts a request whose answer
+    /// comes back later, in any order, can leave the setting on one choice
+    /// and the control on another.
     pub fn typeahead(
         mut self,
         labels: impl IntoIterator<Item = impl Into<SharedString>>,
@@ -292,6 +337,12 @@ impl Select {
         self.on_click = Some(Rc::new(on_click));
         self
     }
+
+    /// Whether typed keys choose: only on a closed, enabled select whose
+    /// owner asked for it ([`typeahead`](Self::typeahead)).
+    fn takes_typing(&self) -> bool {
+        self.search.is_some() && !self.disabled && !self.open
+    }
 }
 
 impl RenderOnce for Select {
@@ -300,6 +351,13 @@ impl RenderOnce for Select {
         let typed = window.use_keyed_state((self.id.clone(), "typeahead"), cx, |_, _| {
             Typeahead::default()
         });
+        // The focus moving away ends a word. A move of the focus refreshes
+        // the window, and GPUI draws a refreshed window before it hands on
+        // the next key (`Window::focus`, `Window::dispatch_key_event`), so
+        // the word is gone before a key can reach the select again.
+        let has_focus = base.handle(cx).is_focused(window);
+        typed.update(cx, |typed, _| typed.follow_focus(has_focus));
+        let takes_typing = self.takes_typing();
         let theme = cx.theme();
         let dark = theme.is_dark();
         let states = tokens::states(dark);
@@ -422,13 +480,9 @@ impl RenderOnce for Select {
             ) as OnClick
         });
         let element = base.attach(element, ink, self.disabled, on_click, cx);
-        match self.search.filter(|_| !self.disabled && !self.open) {
+        match self.search.filter(|_| takes_typing) {
             Some(search) => element.on_key_down(move |event: &KeyDownEvent, window, cx| {
-                let modifiers = event.keystroke.modifiers;
-                if modifiers.control || modifiers.alt || modifiers.platform {
-                    return;
-                }
-                let Some(text) = event.keystroke.key_char.as_deref() else {
+                let Some(text) = typed_text(event) else {
                     return;
                 };
                 let outcome = typed.update(cx, |typed, _| {
@@ -451,6 +505,7 @@ impl RenderOnce for Select {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui_kit::{Keystroke, Modifiers};
 
     #[test]
     fn the_menu_is_as_wide_as_its_control() {
@@ -592,6 +647,111 @@ mod tests {
                 "{text:?}"
             );
         }
+    }
+
+    #[test]
+    fn losing_the_focus_forgets_the_word() {
+        let labels = labels(&["Light", "Dark", "Dark blue"]);
+        let mut typeahead = Typeahead::default();
+        let now = Instant::now();
+        assert_eq!(typeahead.press("d", &labels, Some(0), now), Typed::Chose(1));
+        // Still focused: the word stays, and a space belongs to it.
+        typeahead.follow_focus(true);
+        assert!(typeahead.active(now + Duration::from_millis(100)));
+        // Shift+Tab away and Tab back within the pause: the word is gone,
+        // and a space opens the list again.
+        typeahead.follow_focus(false);
+        typeahead.follow_focus(true);
+        let soon = now + Duration::from_millis(200);
+        assert!(!typeahead.active(soon));
+        assert_eq!(typeahead.press(" ", &labels, Some(1), soon), Typed::Ignored);
+        // And "d" starts a new word from the choice in effect, not "dd".
+        assert_eq!(
+            typeahead.press("d", &labels, Some(1), soon),
+            Typed::Chose(2)
+        );
+    }
+
+    fn key(key_char: Option<&str>, modifiers: Modifiers, dead: bool) -> KeyDownEvent {
+        KeyDownEvent {
+            keystroke: Keystroke {
+                modifiers,
+                key: "x".into(),
+                key_char: key_char.map(Into::into),
+            },
+            is_held: false,
+            prefer_character_input: dead,
+        }
+    }
+
+    #[test]
+    fn a_plain_key_types_its_character() {
+        let shifted = Modifiers {
+            shift: true,
+            ..Modifiers::default()
+        };
+        assert_eq!(
+            typed_text(&key(Some("d"), Modifiers::default(), false)),
+            Some("d")
+        );
+        assert_eq!(typed_text(&key(Some("D"), shifted, false)), Some("D"));
+        assert_eq!(
+            typed_text(&key(Some("é"), Modifiers::default(), false)),
+            Some("é")
+        );
+    }
+
+    #[test]
+    fn a_dead_key_a_modified_key_and_a_key_with_no_text_type_nothing() {
+        // A dead key: Windows gives its mark, flagged as character input.
+        assert_eq!(
+            typed_text(&key(Some("^"), Modifiers::default(), true)),
+            None
+        );
+        assert_eq!(
+            typed_text(&key(Some("´"), Modifiers::default(), true)),
+            None
+        );
+        for modifiers in [
+            Modifiers {
+                control: true,
+                ..Modifiers::default()
+            },
+            Modifiers {
+                alt: true,
+                ..Modifiers::default()
+            },
+            Modifiers {
+                platform: true,
+                ..Modifiers::default()
+            },
+            // AltGr, as Windows reports it.
+            Modifiers {
+                control: true,
+                alt: true,
+                ..Modifiers::default()
+            },
+        ] {
+            assert_eq!(
+                typed_text(&key(Some("d"), modifiers, false)),
+                None,
+                "{modifiers:?}"
+            );
+        }
+        assert_eq!(typed_text(&key(None, Modifiers::default(), false)), None);
+    }
+
+    #[test]
+    fn a_select_takes_typing_only_when_its_owner_asks_and_its_list_is_closed() {
+        let asked =
+            || Select::new("theme", "Light").typeahead(["Light", "Dark"], Some(0), |_, _, _| {});
+        // Not asked: typed letters are left alone, as a select that changes
+        // a setting through a slow request needs.
+        assert!(!Select::new("model", "a").takes_typing());
+        assert!(asked().takes_typing());
+        // The open list has keys of its own, and a disabled select takes none.
+        assert!(!asked().open(true).takes_typing());
+        assert!(!asked().disabled(true).takes_typing());
     }
 
     #[test]

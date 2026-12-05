@@ -9,12 +9,22 @@
 //! semibold, and a tab under the pointer is tinted and its label brightens,
 //! at the strengths in `interaction`.
 //!
-//! One tab is a tab stop and the arrow keys move the focus along the row,
-//! as in Material UI 9.6.0 (`Tabs/Tabs.js`, `utils/useRovingTabIndex.js` in
-//! `@mui/utils`): Left and Right, Home and End, wrapping at the ends. Tab
-//! stops at the selected tab, or at the one the keys have moved to while the
-//! focus is in the row. Moving the focus does not select; Enter or Space
-//! does, as `selectionFollowsFocus` is off by default.
+//! The row is one tab stop and the arrow keys move the focus along it, as in
+//! Material UI 9.6.0 (`Tabs/Tabs.js`, and
+//! `useRovingTabIndex/useRovingTabIndex.js` in `@mui/utils`): Left and
+//! Right, Home and End, wrapping at the ends. Tab stops at the selected tab,
+//! or at the one the keys have moved to while the focus is in the row.
+//! Moving the focus does not select; Enter or Space does, as
+//! `selectionFollowsFocus` is off by default. Something pressable inside a
+//! tab, such as a close button, must stay out of the tab order
+//! ([`IconButton::tab_stop`](crate::button::IconButton::tab_stop)), or Tab
+//! would stop at it too.
+//!
+//! A tab's state, its focus among it, is kept under its [`Tab::key`], so the
+//! focus stays on the same tab while others close or move. When the tab
+//! that has the focus goes, the focus moves to the selected tab rather than
+//! being lost with it; MUI leaves it to the browser, which drops it on the
+//! page.
 
 use std::rc::Rc;
 
@@ -84,6 +94,17 @@ pub fn tab_stop(selected: usize, focused: Option<usize>, count: usize) -> usize 
     focused.unwrap_or(selected).min(count.saturating_sub(1))
 }
 
+/// Where the focus goes when the tab with the key `held` had it in the last
+/// frame and the row's tabs now have `keys`: nowhere while that tab is still
+/// in the row, wherever it has moved, for its focus is kept under its key;
+/// to the selected tab once it is gone. `None` too when no tab is left.
+pub fn refocus(held: u64, keys: &[u64], selected: usize) -> Option<usize> {
+    if keys.is_empty() || keys.contains(&held) {
+        return None;
+    }
+    Some(selected.min(keys.len() - 1))
+}
+
 /// What choosing the tab at an index does.
 type OnSelect = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 /// What a press of the right or the middle button on the tab at an index
@@ -95,6 +116,7 @@ type OnTabSecondary = Rc<dyn Fn(usize, MouseButton, Point<Pixels>, &mut Window, 
 pub struct Tab {
     label: SharedString,
     suffix: Option<AnyElement>,
+    key: Option<u64>,
 }
 
 impl Tab {
@@ -102,7 +124,17 @@ impl Tab {
         Self {
             label: label.into(),
             suffix: None,
+            key: None,
         }
+    }
+
+    /// What the tab is known by from frame to frame, so that its state, the
+    /// focus among it, stays with it while tabs before it close or the row
+    /// is reordered: a number no other tab of the row has. Without one a
+    /// tab is known by its place. Give every tab of a row a key, or none.
+    pub fn key(mut self, key: u64) -> Self {
+        self.key = Some(key);
+        self
     }
 
     pub fn suffix(mut self, suffix: impl IntoElement) -> Self {
@@ -190,16 +222,55 @@ impl RenderOnce for Tabs {
             scroll.update(cx, |(_, shown), _| *shown = selected);
         }
 
+        // Each tab's state is kept under its key, its place when it has none.
+        let keys: Vec<u64> = self
+            .tabs
+            .iter()
+            .enumerate()
+            .map(|(index, tab)| tab.key.unwrap_or(index as u64))
+            .collect();
+        let tab_id = |key: u64| ElementId::NamedInteger(self.id.clone(), key);
         // Tab stops at one tab: the one the keys are on, else the selected.
-        let bases: Vec<Base> = (0..count)
-            .map(|index| {
-                let id = ElementId::NamedInteger(self.id.clone(), index as u64);
-                Base::new(&id, false, window, cx)
-            })
+        let bases: Vec<Base> = keys
+            .iter()
+            .map(|key| Base::new(&tab_id(*key), false, window, cx))
             .collect();
         let handles: Vec<FocusHandle> = bases.iter().map(|base| base.handle(cx)).collect();
         let focused = handles.iter().position(|handle| handle.is_focused(window));
-        let stop = tab_stop(self.selected, focused, count);
+        // The tab that had the focus in the last frame, with its handle: once
+        // the tab is gone, nothing else holds the handle the window's focus is
+        // still on.
+        let held = window.use_keyed_state(
+            ElementId::NamedChild(row_id.clone().into(), "held".into()),
+            cx,
+            |_, _| None::<(u64, FocusHandle)>,
+        );
+        let lost = match focused {
+            Some(place) => {
+                let now = (keys[place], handles[place].clone());
+                held.update(cx, |held, _| *held = Some(now));
+                None
+            }
+            None => held
+                .update(cx, |held, _| held.take())
+                .filter(|(_, gone)| gone.is_focused(window))
+                .and_then(|(key, gone)| Some((refocus(key, &keys, self.selected)?, gone))),
+        };
+        if let Some((target, gone)) = &lost {
+            // Not while the frame is drawn: once it is, and only if nothing
+            // else has taken the focus meanwhile.
+            let (gone, to) = (gone.clone(), handles[*target].clone());
+            window.defer(cx, move |window, cx| {
+                if gone.is_focused(window) {
+                    to.focus(window, cx);
+                }
+            });
+        }
+        let stop = tab_stop(
+            self.selected,
+            focused.or(lost.map(|(target, _)| target)),
+            count,
+        );
         for (index, base) in bases.iter().enumerate() {
             base.set_tab_stop(index == stop, cx);
         }
@@ -256,8 +327,8 @@ impl RenderOnce for Tabs {
             .overflow_x_scroll()
             .track_scroll(&handle);
 
-        for ((index, tab), base) in self.tabs.into_iter().enumerate().zip(bases) {
-            let id = ElementId::NamedInteger(self.id.clone(), index as u64);
+        for (((index, tab), base), key) in self.tabs.into_iter().enumerate().zip(bases).zip(keys) {
+            let id = tab_id(key);
             let selected = index == self.selected;
             let policy =
                 kit::Transition::new(scaled(duration::SHORTEST)).ease(easing(curve::EASE_IN_OUT));
@@ -355,31 +426,97 @@ impl RenderOnce for Tabs {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_arrow_keys_move_the_focus_and_wrap() {
-        let at = |current, name| focus_target(current, 3, focus_key(name).unwrap());
-        assert_eq!(at(0, "right"), 1);
-        assert_eq!(at(2, "right"), 0);
-        assert_eq!(at(0, "left"), 2);
-        assert_eq!(at(2, "left"), 1);
-        assert_eq!(at(1, "home"), 0);
-        assert_eq!(at(1, "end"), 2);
+    /// Presses the keys `names` in a row of `count` tabs with the focus on
+    /// `from`, and gives where the focus is after each.
+    fn rove(from: usize, count: usize, names: &[&str]) -> Vec<usize> {
+        names
+            .iter()
+            .scan(from, |at, name| {
+                *at = focus_target(*at, count, focus_key(name).unwrap());
+                Some(*at)
+            })
+            .collect()
     }
 
     #[test]
-    fn other_keys_leave_the_focus_alone() {
-        for name in ["up", "down", "enter", "space", "a", "tab"] {
+    fn the_arrow_keys_wrap_at_both_ends() {
+        // Right from the last tab comes round to the first, Left from the
+        // first to the last.
+        assert_eq!(rove(2, 4, &["right", "right", "right"]), [3, 0, 1]);
+        assert_eq!(rove(1, 4, &["left", "left", "left"]), [0, 3, 2]);
+        // Home and End go to the ends from anywhere, and stay there.
+        assert_eq!(rove(2, 4, &["home", "home", "end", "end"]), [0, 0, 3, 3]);
+        // A row of one has nowhere to go.
+        assert_eq!(rove(0, 1, &["left", "right", "home", "end"]), [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn only_the_arrows_home_and_end_move_the_focus() {
+        // Up and Down are a vertical row's; Enter and Space select.
+        for name in ["up", "down", "enter", "space", "a", "tab", "delete"] {
             assert_eq!(focus_key(name), None, "{name}");
         }
     }
 
     #[test]
-    fn tab_stops_at_the_selected_tab_until_the_keys_are_in_the_row() {
-        assert_eq!(tab_stop(2, None, 4), 2);
-        assert_eq!(tab_stop(2, Some(0), 4), 0);
-        // A selection past the end, as when the last tab has just closed.
-        assert_eq!(tab_stop(9, None, 4), 3);
-        assert_eq!(tab_stop(0, None, 0), 0);
+    fn tab_stops_at_the_focused_tab_while_the_focus_is_in_the_row() {
+        // (selected, focused, count, the tab stop)
+        for (selected, focused, count, stop) in [
+            // The focus is outside: Tab comes into the row at the selection.
+            (2, None, 4, 2),
+            // The keys moved the focus to the first tab: Shift+Tab out and
+            // Tab back comes to it, not to the selection.
+            (2, Some(0), 4, 0),
+            (2, Some(2), 4, 2),
+            // The selection is past the end, as for a frame after the last
+            // tab closes.
+            (9, None, 4, 3),
+            (0, None, 1, 0),
+            (0, None, 0, 0),
+        ] {
+            assert_eq!(
+                tab_stop(selected, focused, count),
+                stop,
+                "selected {selected}, focused {focused:?}, {count} tabs"
+            );
+        }
+    }
+
+    #[test]
+    fn the_keys_then_tab_out_and_back_return_to_where_they_left_the_focus() {
+        // Tab 1 of 4 selected; Right three times wraps round to the first.
+        let at = *rove(1, 4, &["right", "right", "right"]).last().unwrap();
+        assert_eq!(at, 0);
+        assert_eq!(tab_stop(1, Some(at), 4), 0);
+    }
+
+    #[test]
+    fn closing_another_tab_leaves_the_focus_on_its_tab() {
+        // The keys are on the last tab (key 13) and Ctrl+W closes the
+        // selected one (key 11): the focused tab is still there, one place
+        // to the left, and keeps the focus and the tab stop.
+        let keys = [10, 12, 13];
+        assert_eq!(refocus(13, &keys, 1), None);
+        let place = keys.iter().position(|key| *key == 13);
+        assert_eq!(tab_stop(1, place, keys.len()), 2);
+    }
+
+    #[test]
+    fn the_focus_follows_its_tab_when_the_row_is_reordered() {
+        let keys = [13, 10, 11, 12];
+        assert_eq!(refocus(13, &keys, 2), None);
+        let place = keys.iter().position(|key| *key == 13);
+        assert_eq!(tab_stop(2, place, keys.len()), 0);
+    }
+
+    #[test]
+    fn the_focus_goes_to_the_selected_tab_when_its_own_tab_closes() {
+        // The focused tab (key 13) has closed; tab 1 is selected.
+        assert_eq!(refocus(13, &[10, 11, 12], 1), Some(1));
+        // The selection can be past the end for a frame: the last tab.
+        assert_eq!(refocus(13, &[10], 3), Some(0));
+        // With no tab left there is nowhere to go.
+        assert_eq!(refocus(13, &[], 0), None);
     }
 
     #[test]

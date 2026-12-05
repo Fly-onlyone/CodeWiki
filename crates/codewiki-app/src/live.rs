@@ -470,8 +470,9 @@ fn push_some(line: &mut Line, names: &[&str], before: &str, after: &str) {
 }
 
 /// A retire proposal: the notes their owner wrote that name only files that
-/// are gone, or link only to notes that do not exist, each with the proof. The check boxes that leave a note out
-/// stand above this page (`review_view.rs`).
+/// are gone, or link only to notes that do not exist, each with the proof.
+/// The check boxes that leave a note out stand above this page
+/// (`review_view.rs`).
 fn retire_page(proposal: &Value) -> Doc {
     let mut doc = Doc::new("Notes about code that is gone");
     doc.push(Block::Text(vec![text(string(proposal, "reason"))]));

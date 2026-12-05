@@ -3,7 +3,10 @@
 //! The springs are the ones TradingAgent gives Framer Motion
 //! (`frontend/src/utils/animations/variants.ts`). Framer describes a spring by
 //! stiffness, damping and mass, and so does GPUI, so the values carry over as
-//! they are.
+//! they are. Motion 15.0.1 still takes them as physics, where stiffness,
+//! damping and mass override duration and bounce
+//! (`motion-dom`, `animation/generators/spring.mjs`); all four springs here
+//! are underdamped, which its rewritten overdamped path does not touch.
 //!
 //! GPUI cannot scale an element, so the entrances here keep Framer's fade and
 //! travel and leave out its scale.

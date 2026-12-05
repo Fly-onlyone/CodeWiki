@@ -1,6 +1,6 @@
 //! The numbers behind the components.
 //!
-//! Each one is copied from Material UI 6.5 or from the TradingAgent theme
+//! Each one is copied from Material UI 9.6.0 or from the TradingAgent theme
 //! that restyles it, and names the file it came from. Where the two differ,
 //! the TradingAgent value is used. Sizes are in pixels at MUI's 16 px root.
 //!

@@ -1,9 +1,10 @@
 //! Components drawn to Material UI's measurements.
 //!
 //! GPUI is native, so Material UI itself cannot be used. Each component
-//! here follows the anatomy, sizes and behaviour of its MUI 6 namesake, with
-//! the changes the TradingAgent theme makes to it. Colors come from the
-//! active gpui-kit theme.
+//! here follows the anatomy, sizes and behaviour of its namesake in Material
+//! UI 9.6.0, with the changes the TradingAgent theme makes to it, and the
+//! springs are Motion 15.0.1's kind. Colors come from the active gpui-kit
+//! theme.
 //!
 //! Three things GPUI cannot do shape the result: it cannot scale an element,
 //! blur what is behind one, or space letters apart.

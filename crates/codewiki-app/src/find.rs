@@ -6,6 +6,11 @@
 //! string that was searched, on character boundaries, whatever is in it.
 //! A match that starts or ends inside what one character lower-cased to
 //! takes that whole character.
+//!
+//! The sidebar's filter matches with [`first`] and [`word_start`]; find in
+//! note (Ctrl+F) keeps its place among the matches in a [`Finder`], over the
+//! text the note's view renders (`TextViewState::rendered_text`), whose
+//! byte ranges its highlights take.
 
 use std::ops::Range;
 
@@ -82,9 +87,135 @@ pub fn word_start(path: &str, query: &str) -> Option<Range<usize>> {
         .find(|hit| anywhere || hit.start == 0 || path[..hit.start].ends_with(WORD_BREAKS))
 }
 
+/// Where find in note stands: the matches of its query in the text it last
+/// searched, and the one it is at.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Finder {
+    matches: Vec<Range<usize>>,
+    at: usize,
+}
+
+impl Finder {
+    /// Search `text` for `query` anew, at its first match.
+    pub fn search(&mut self, text: &str, query: &str) {
+        self.matches = matches(text, query);
+        self.at = 0;
+    }
+
+    /// Search `text`, the same note's text built again, for `query`, and
+    /// stay at the match of the same number when it is still there, else at
+    /// the last.
+    pub fn search_again(&mut self, text: &str, query: &str) {
+        self.matches = matches(text, query);
+        self.at = self.at.min(self.matches.len().saturating_sub(1));
+    }
+
+    /// Forget every match.
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Every match, first to last.
+    pub fn matches(&self) -> &[Range<usize>] {
+        &self.matches
+    }
+
+    /// The number of the match it is at, from 0; `None` with no match.
+    pub fn at(&self) -> Option<usize> {
+        (self.at < self.matches.len()).then_some(self.at)
+    }
+
+    /// The match it is at.
+    pub fn current(&self) -> Option<Range<usize>> {
+        self.matches.get(self.at).cloned()
+    }
+
+    /// On to the next match, from the last back to the first.
+    pub fn next(&mut self) {
+        if !self.matches.is_empty() {
+            self.at = (self.at + 1) % self.matches.len();
+        }
+    }
+
+    /// Back to the previous match, from the first round to the last.
+    pub fn previous(&mut self) {
+        if !self.matches.is_empty() {
+            self.at = (self.at + self.matches.len() - 1) % self.matches.len();
+        }
+    }
+
+    /// What the find bar's counter says for `query`: "3/12", "No results",
+    /// or nothing while the query is empty.
+    pub fn label(&self, query: &str) -> String {
+        match self.at() {
+            _ if query.is_empty() => String::new(),
+            Some(at) => format!("{}/{}", at + 1, self.matches.len()),
+            None => "No results".to_string(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_finder_steps_through_its_matches_and_wraps_around() {
+        let mut finder = Finder::default();
+        assert_eq!(finder.label(""), "");
+        finder.search("one two one three ONE", "one");
+        assert_eq!(finder.matches(), [0..3, 8..11, 18..21]);
+        assert_eq!((finder.at(), finder.label("one")), (Some(0), "1/3".into()));
+        finder.next();
+        finder.next();
+        assert_eq!(finder.current(), Some(18..21));
+        finder.next();
+        assert_eq!(finder.label("one"), "1/3", "after the last comes the first");
+        finder.previous();
+        assert_eq!(
+            finder.label("one"),
+            "3/3",
+            "before the first comes the last"
+        );
+        finder.previous();
+        assert_eq!(finder.current(), Some(8..11));
+    }
+
+    #[test]
+    fn a_query_with_no_match_says_so_and_does_not_move() {
+        let mut finder = Finder::default();
+        finder.search("abc", "zzz");
+        assert_eq!(finder.label("zzz"), "No results");
+        assert_eq!((finder.at(), finder.current()), (None, None));
+        finder.next();
+        finder.previous();
+        assert_eq!(finder.at(), None);
+        // An empty query finds nothing, and the counter says nothing.
+        finder.search("abc", "");
+        assert!(finder.matches().is_empty());
+        assert_eq!(finder.label(""), "");
+    }
+
+    #[test]
+    fn text_built_again_keeps_the_place_when_it_can() {
+        let mut finder = Finder::default();
+        finder.search("a a a a", "a");
+        finder.next();
+        finder.next();
+        finder.search_again("a a a a a", "a");
+        assert_eq!(finder.at(), Some(2), "the same match");
+        finder.search_again("a a", "a");
+        assert_eq!(finder.at(), Some(1), "the last there is");
+        finder.search_again("b", "a");
+        assert_eq!(finder.at(), None);
+        // A new search starts at the first match.
+        finder.search("a a a", "a");
+        finder.next();
+        finder.search("a a a", "a");
+        assert_eq!(finder.at(), Some(0));
+        finder.clear();
+        assert_eq!(finder, Finder::default());
+    }
 
     /// The text of each match.
     fn found<'a>(text: &'a str, query: &str) -> Vec<&'a str> {

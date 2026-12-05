@@ -63,9 +63,11 @@ use std::rc::Rc;
 
 use cw_client::{Backend, encode};
 use gpui_kit::base::motion::{Presence, Transition};
-use gpui_kit::base::{GlobalState, MarkdownNode, TextView, TextViewState, markdown_ast};
+use gpui_kit::base::{
+    GlobalState, MarkdownNode, RangeHighlight, TextView, TextViewState, markdown_ast,
+};
 use gpui_kit::component::input::{
-    Editor, EditorState, Escape, InputEvent, InputState, MoveDown, MoveUp,
+    Editor, EditorState, Escape, InputEvent, InputState, MoveDown, MoveUp, Search,
 };
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -104,7 +106,8 @@ actions!(
         OpenSettings,
         ZoomIn,
         ZoomOut,
-        ZoomReset
+        ZoomReset,
+        FindInNote
     ]
 );
 
@@ -136,7 +139,11 @@ fn shortcuts<E: InteractiveElement>(el: E, view: WeakEntity<AppView>) -> E {
     let el = on::<SaveNote, _>(el, &view, |this, _, cx| this.save_edit(cx));
     let el = on::<ToggleSidebar, _>(el, &view, |this, _, cx| this.toggle_pane(Pane::Sidebar, cx));
     let el = on::<ToggleDetails, _>(el, &view, |this, _, cx| this.toggle_pane(Pane::Details, cx));
-    on::<OpenSettings, _>(el, &view, |this, _, cx| this.open_settings(None, cx))
+    let el = on::<OpenSettings, _>(el, &view, |this, _, cx| this.open_settings(None, cx));
+    let el = on::<FindInNote, _>(el, &view, |this, window, cx| this.open_find(window, cx));
+    // Ctrl+F in a text field is the field's own `Search`, which a field that
+    // has no search of its own (all of the app's) hands on to here.
+    on::<Search, _>(el, &view, |this, window, cx| this.open_find(window, cx))
 }
 
 /// Most entries the palette lists at once.
@@ -511,6 +518,15 @@ struct AppView {
     /// Down and Enter move through as they do through the search field's
     /// suggestions.
     sidebar_matches: suggest::Suggestions,
+    /// Whether the find bar is open over the note.
+    find_open: bool,
+    /// What the find bar looks for.
+    find_input: Entity<InputState>,
+    /// The matches of find in note, and the one it is at.
+    finder: find::Finder,
+    /// The text view last searched, its text then and the query: a new
+    /// parse, another view or another query searches again.
+    find_seen: Option<(EntityId, gpui_kit::base::RenderedText, String)>,
     /// Set while the current note is open in the editor.
     editing: Option<Editing>,
     /// The text view of the note on show; `None` on other pages.
@@ -740,6 +756,17 @@ impl AppView {
                 _ => {}
             },
         );
+        // Find in note searches the note's view as it is typed in.
+        let find_input = cx.new(|cx| InputState::new(window, cx).placeholder(FIND_HINT));
+        let find_subscription = cx.subscribe_in(
+            &find_input,
+            window,
+            |this, _, event: &InputEvent, _, cx| match event {
+                InputEvent::Change => this.refresh_find(cx),
+                InputEvent::PressEnter { shift, .. } => this.find_step(!*shift, cx),
+                _ => {}
+            },
+        );
         let recent_menu_focus = cx.focus_handle();
         let recent_menu_blur = cx.on_blur(&recent_menu_focus, window, |this, window, cx| {
             this.close_recent_menu(false, window, cx);
@@ -834,6 +861,10 @@ impl AppView {
             folders_revealed: None,
             sidebar_filter,
             sidebar_matches: suggest::Suggestions::default(),
+            find_open: false,
+            find_input,
+            finder: find::Finder::default(),
+            find_seen: None,
             editing: None,
             reader: None,
             outline_jump: None,
@@ -893,6 +924,7 @@ impl AppView {
                 subscription,
                 home_subscription,
                 filter_subscription,
+                find_subscription,
                 palette_subscription,
                 appearance,
                 theme_menu_blur,
@@ -2536,6 +2568,218 @@ impl AppView {
         }
     }
 
+    /// Ctrl+F: open the find bar over the note, or the editor's preview, and
+    /// put the focus in it, with the text selected in the note when it is
+    /// one short line. On a page that is no note it does nothing.
+    fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(body) = self.body_state().cloned() else {
+            return;
+        };
+        let selected = body.read(cx).selected_text();
+        let selected = selected.trim();
+        // Not over what is being typed: Ctrl+F in the bar only keeps it.
+        let prefill = (!selected.is_empty()
+            && !selected.contains('\n')
+            && selected.chars().count() <= FIND_PREFILL
+            && !self.find_focused(window, cx))
+        .then(|| selected.to_string());
+        self.find_open = true;
+        self.find_input.update(cx, |input, cx| {
+            if let Some(text) = prefill {
+                input.set_value(text, window, cx);
+            }
+            input.focus(window, cx);
+        });
+        self.find_seen = None;
+        self.refresh_find(cx);
+        cx.notify();
+    }
+
+    /// Close the find bar, take its marks off the note and the preview, and
+    /// give the focus back to the page.
+    fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.find_open = false;
+        self.finder.clear();
+        self.find_seen = None;
+        let views = [
+            self.reader.as_ref().map(|reader| reader.state.clone()),
+            self.editing.as_ref().map(|editing| editing.preview.clone()),
+        ];
+        for view in views.into_iter().flatten() {
+            view.update(cx, |state, cx| state.clear_range_highlights(cx));
+        }
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// Search the note's view for the find bar's text, when the view, its
+    /// text or the query changed since the last search: at the first match
+    /// for another view or query, at the same one for the same note's text
+    /// built again (a diagram drawn). Marks every match, the current one
+    /// apart, and brings a new current match into view.
+    fn refresh_find(&mut self, cx: &mut Context<Self>) {
+        if !self.find_open {
+            return;
+        }
+        let Some(body) = self.body_state().cloned() else {
+            return;
+        };
+        let text = body.read(cx).rendered_text();
+        let query = self.find_input.read(cx).value().to_string();
+        let view = body.entity_id();
+        let same_search = self
+            .find_seen
+            .as_ref()
+            .is_some_and(|(seen, _, asked)| *seen == view && *asked == query);
+        if same_search {
+            if self
+                .find_seen
+                .as_ref()
+                .is_some_and(|(_, seen, _)| *seen == text)
+            {
+                return;
+            }
+            self.finder.search_again(text.as_str(), &query);
+        } else {
+            self.finder.search(text.as_str(), &query);
+        }
+        self.find_seen = Some((view, text, query));
+        self.mark_finds(&body, !same_search, cx);
+    }
+
+    /// Enter and Shift+Enter in the find bar, and its arrows: on to the
+    /// next match, or back to the previous one.
+    fn find_step(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let Some(body) = self.body_state().cloned() else {
+            return;
+        };
+        if forward {
+            self.finder.next();
+        } else {
+            self.finder.previous();
+        }
+        self.mark_finds(&body, true, cx);
+    }
+
+    /// Mark the finder's matches in `body`, the current one apart, and, when
+    /// `reveal`, scroll the current one into view.
+    fn mark_finds(&self, body: &Entity<TextViewState>, reveal: bool, cx: &mut Context<Self>) {
+        let under = glass::tinted_pane(cx.theme().background, cx);
+        let (any, at) = (
+            mui::interaction::found(cx, under, false),
+            mui::interaction::found(cx, under, true),
+        );
+        let current = self.finder.at();
+        let marks: Vec<RangeHighlight> = self
+            .finder
+            .matches()
+            .iter()
+            .enumerate()
+            .map(|(ix, range)| {
+                RangeHighlight::new(range.clone(), if Some(ix) == current { at } else { any })
+            })
+            .collect();
+        let shown = self.finder.current().filter(|_| reveal);
+        body.update(cx, |state, cx| {
+            if marks.is_empty() {
+                state.clear_range_highlights(cx);
+            } else if let Err(e) = state.set_range_highlights(marks, cx) {
+                log::warn!("find in note: {e}");
+            }
+            if let Some(range) = shown
+                && let Err(e) = state.reveal_range(range, cx)
+            {
+                log::warn!("find in note: {e}");
+            }
+        });
+        cx.notify();
+    }
+
+    /// Whether the find bar's field has the focus.
+    fn find_focused(&self, window: &Window, cx: &App) -> bool {
+        self.find_open && self.find_input.read(cx).focus_handle(cx).is_focused(window)
+    }
+
+    /// Before a frame: the find bar closes on a page that is no note, and
+    /// searches again when the note's view or its text changed.
+    fn sync_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.find_open {
+            return;
+        }
+        if self.body_state().is_none() {
+            let had_focus = self.find_focused(window, cx);
+            self.find_open = false;
+            self.finder.clear();
+            self.find_seen = None;
+            if had_focus {
+                window.focus(&self.focus, cx);
+            }
+            return;
+        }
+        let before = self
+            .find_seen
+            .as_ref()
+            .map(|(view, text, _)| (*view, text.clone()));
+        self.refresh_find(cx);
+        let after = self
+            .find_seen
+            .as_ref()
+            .map(|(view, text, _)| (*view, text.clone()));
+        if before != after {
+            // Marked while the frame is built: make sure one follows.
+            doc_view::notify_after_draw(cx.entity_id(), cx);
+        }
+    }
+
+    /// The find bar over the note: the field, the counter, the previous and
+    /// next match, and close.
+    fn find_bar(&self, cx: &mut Context<Self>) -> Div {
+        let query = self.find_input.read(cx).value().to_string();
+        let none = self.finder.matches().is_empty();
+        h_flex()
+            .w_full()
+            .px_2()
+            .py_1()
+            .gap_1()
+            .items_center()
+            .justify_end()
+            .border_b_1()
+            .border_color(glass::tinted_border(cx))
+            .child(
+                div()
+                    .w(px(FIND_FIELD_WIDTH))
+                    .child(TextField::new("find-in-note", &self.find_input).icon(icons::SEARCH)),
+            )
+            .child(
+                div()
+                    .min_w(px(FIND_COUNTER_WIDTH))
+                    .px_1()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(self.finder.label(&query)),
+            )
+            .child(
+                IconButton::new("find-previous", icons::FIND_PREVIOUS)
+                    .tooltip("Previous match (Shift+Enter)")
+                    .small()
+                    .disabled(none)
+                    .on_click(cx.listener(|this, _, _, cx| this.find_step(false, cx))),
+            )
+            .child(
+                IconButton::new("find-next", icons::FIND_NEXT)
+                    .tooltip("Next match (Enter)")
+                    .small()
+                    .disabled(none)
+                    .on_click(cx.listener(|this, _, _, cx| this.find_step(true, cx))),
+            )
+            .child(
+                IconButton::new("find-close", icons::CLOSE)
+                    .tooltip("Close (Escape)")
+                    .small()
+                    .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
+            )
+    }
+
     /// Start the glide of the body to the heading in block `block_ix`. It
     /// does not go into the history: Back leaves the note, not the place.
     fn jump_to_heading(&mut self, block_ix: usize, cx: &mut Context<Self>) {
@@ -3093,6 +3337,7 @@ impl AppView {
             Command::ToggleSidebar => self.toggle_pane(Pane::Sidebar, cx),
             Command::ToggleDetails => self.toggle_pane(Pane::Details, cx),
             Command::FilterNotes => self.focus_filter(window, cx),
+            Command::FindInNote => self.open_find(window, cx),
             Command::CollapseFolders => self.collapse_folders(cx),
             Command::ExpandFolders => self.expand_folders(cx),
             Command::Reconnect => self.reconnect(cx),
@@ -5453,6 +5698,7 @@ impl AppView {
                 .when_some(self.error.clone(), |this, error| {
                     this.child(div().p_2().child(feedback::alert(Tone::Error, error, cx)))
                 })
+                .when(self.find_open, |this| this.child(self.find_bar(cx)))
                 .child(self.edit_view(editing, cx))
                 .into_any_element(),
             None => self.viewer(cx).into_any_element(),
@@ -5483,6 +5729,10 @@ impl AppView {
             .when_some(self.agent_view_notice(cx), |this, notice| {
                 this.child(bar(notice))
             })
+            .when(
+                self.find_open && matches!(self.page, Page::Note { .. }),
+                |this| this.child(bar(self.find_bar(cx))),
+            )
             .child(self.on_reading_glass(page, side, cx))
     }
 
@@ -6377,6 +6627,7 @@ impl Render for AppView {
         self.sync_settings_fields(window, cx);
         // The note's view and the outline's glide, before either is drawn.
         self.sync_reader(cx);
+        self.sync_find(window, cx);
         self.step_outline(window, cx);
         self.announce_page(cx);
         // A menu hangs from where its button was when it opened; a new zoom
@@ -6446,6 +6697,9 @@ impl Render for AppView {
                     this.suggestions.close();
                     cx.stop_propagation();
                     cx.notify();
+                } else if this.find_focused(window, cx) {
+                    this.close_find(window, cx);
+                    cx.stop_propagation();
                 } else if this.filter_focused(window, cx) {
                     this.filter_escape(window, cx);
                     cx.stop_propagation();
@@ -6618,6 +6872,13 @@ const SEARCH_HINT_SHORT: &str = "Search…";
 const HOME_SEARCH_HINT: &str = "Find a recent project…";
 /// The placeholder of the sidebar's filter.
 const FILTER_HINT: &str = "Filter notes";
+/// The placeholder of find in note.
+const FIND_HINT: &str = "Find in note";
+/// The longest text selected in the note that opens find in note with it.
+const FIND_PREFILL: usize = 200;
+/// The find bar's field, and the room its counter keeps, in design units.
+const FIND_FIELD_WIDTH: f32 = 280.0;
+const FIND_COUNTER_WIDTH: f32 = 72.0;
 
 /// The placeholder for a search field `width` design units wide (icon and
 /// padding included): the whole hint, a short one, or none, where the
@@ -6912,6 +7173,7 @@ fn main() {
             KeyBinding::new("ctrl-tab", NextTab, None),
             KeyBinding::new("alt-left", GoBack, None),
             KeyBinding::new("ctrl-s", SaveNote, None),
+            KeyBinding::new("ctrl-f", FindInNote, None),
             KeyBinding::new("ctrl-b", ToggleSidebar, None),
             KeyBinding::new("ctrl-alt-b", ToggleDetails, None),
             KeyBinding::new("ctrl-,", OpenSettings, None),

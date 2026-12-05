@@ -54,6 +54,8 @@ pub enum Command {
     ToggleDetails,
     /// Show the sidebar and put the focus in its filter.
     FilterNotes,
+    /// Open the find bar over the note on show.
+    FindInNote,
     /// Close every folder of the sidebar.
     CollapseFolders,
     /// Open every folder of the sidebar.
@@ -147,6 +149,7 @@ pub fn actions() -> Vec<Entry> {
         ("Toggle sidebar", Command::ToggleSidebar),
         ("Toggle details pane", Command::ToggleDetails),
         ("Filter notes", Command::FilterNotes),
+        ("Find in note", Command::FindInNote),
         ("Collapse all folders", Command::CollapseFolders),
         ("Expand all folders", Command::ExpandFolders),
         ("Zoom in", Command::ZoomIn),
@@ -309,6 +312,7 @@ mod tests {
             Command::ExpandFolders
         );
         assert_eq!(filter(&all, "filter", 5)[0].command, Command::FilterNotes);
+        assert_eq!(filter(&all, "find in", 5)[0].command, Command::FindInNote);
     }
 
     #[test]

@@ -107,6 +107,17 @@ pub struct Interaction {
     pub link_lift: f32,
     pub link_underline: f32,
     pub link_underline_px: f32,
+
+    /// The wash behind text a search found. Text keeps its own color on
+    /// it, so it is the theme's yellow drawn at the lightness `found_tone`
+    /// (dark amber on a dark theme, bright yellow on a light one), laid
+    /// opaque over the surface behind the text at `found` for every match
+    /// (the sidebar's filter, find in note) and at `found_current` for the
+    /// match find in note is at. `every_bundled_theme_reads_on_the_wash_of_
+    /// found_text` in `themes.rs` holds text on both to AA.
+    pub found_tone: f32,
+    pub found: f32,
+    pub found_current: f32,
 }
 
 /// The values for a dark theme, chosen by eye on 2026-11-25.
@@ -149,7 +160,16 @@ pub const DARK: Interaction = Interaction {
     link_lift: 0.10,
     link_underline: 1.0,
     link_underline_px: 1.5,
+
+    found_tone: 0.20,
+    found: 0.30,
+    found_current: 0.58,
 };
+
+/// The wash of found text on a light theme, where the dark theme's amber
+/// would darken the page under dark text; chosen with the contrast test, on
+/// 2026-12-05.
+const LIGHT_FOUND: (f32, f32, f32) = (0.70, 0.35, 0.75);
 
 impl Interaction {
     /// The values for a dark or a light theme.
@@ -169,6 +189,9 @@ impl Interaction {
             icon_button_lift: -self.icon_button_lift,
             toggled_icon_lift: -self.toggled_icon_lift,
             link_lift: -self.link_lift,
+            found_tone: LIGHT_FOUND.0,
+            found: LIGHT_FOUND.1,
+            found_current: LIGHT_FOUND.2,
             ..self
         }
     }
@@ -177,6 +200,23 @@ impl Interaction {
 /// The values in effect for the active theme.
 pub fn current(cx: &App) -> Interaction {
     DARK.for_mode(cx.theme().is_dark())
+}
+
+/// The wash behind text a search found on the opaque surface `under`,
+/// from the theme's `yellow`: behind the match find in note is at when `at`,
+/// else behind any match. Opaque.
+pub fn found_wash(yellow: Hsla, under: Hsla, look: &Interaction, at: bool) -> Hsla {
+    let tone = Hsla {
+        l: look.found_tone,
+        a: if at { look.found_current } else { look.found },
+        ..yellow
+    };
+    Hsla { a: 1.0, ..under }.blend(tone)
+}
+
+/// [`found_wash`] in the active theme.
+pub fn found(cx: &App, under: Hsla, at: bool) -> Hsla {
+    found_wash(cx.theme().yellow, under, &current(cx), at)
 }
 
 /// `color` made `amount` lighter, or darker for a negative amount. Hue and

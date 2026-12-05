@@ -1020,21 +1020,12 @@ pub fn recent_matches(projects: &[Project], recent: &[String], query: &str) -> V
         .collect()
 }
 
-/// Where a word of a folder path starts: after one of these.
-const WORD_BREAKS: [char; 6] = ['\\', '/', '-', '_', '.', ' '];
-
-/// Whether the folder `path` matches `query`, which is lowercase. Only
-/// where a folder name, or a word in one, starts with it: the folders every
-/// path goes through, such as `AppData\Local`, would otherwise match a
-/// query as short as "al". A query that holds a separator, such as
-/// `src\api`, names a piece of the path and matches anywhere in it.
+/// Whether the folder `path` matches `query`, ignoring case: only where a
+/// folder name, or a word in one, starts with it, or anywhere for a query
+/// that holds a separator ([`crate::find::word_start`], which the sidebar's
+/// filter shares).
 fn path_matches(path: &str, query: &str) -> bool {
-    let path = path.to_lowercase();
-    if query.contains(['\\', '/']) {
-        return path.contains(query);
-    }
-    path.match_indices(query)
-        .any(|(at, _)| at == 0 || path[..at].ends_with(WORD_BREAKS))
+    crate::find::word_start(path, query).is_some()
 }
 
 /// The page shown when no backend could be reached: that the app keeps

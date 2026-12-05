@@ -193,6 +193,7 @@ pub fn for_command(command: &Command) -> Glyph {
         Command::CloseTab | Command::Quit => CLOSE,
         Command::ToggleSidebar => SIDEBAR,
         Command::ToggleDetails => DETAILS,
+        Command::FilterNotes => SEARCH,
         Command::CollapseFolders => COLLAPSE_ALL,
         Command::ExpandFolders => EXPAND_ALL,
         Command::Reconnect => SYNC,

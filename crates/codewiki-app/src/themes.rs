@@ -643,6 +643,77 @@ mod tests {
         assert!(failures.is_empty(), "{failures:#?}");
     }
 
+    /// Text found by a search keeps its own color over the theme's yellow
+    /// wash (`interaction::found`), and must still read, AA on every bundled
+    /// theme: a sidebar row's label, plain and selected, under the filter's
+    /// wash, and a note's body text and its links and headings (the link
+    /// color) under find in note's wash and under the stronger one of the
+    /// match it is at.
+    #[test]
+    fn every_bundled_theme_reads_on_the_wash_of_found_text() {
+        /// The least distance in sRGB that tells a wash from what is under it.
+        const FOUND_APART: f32 = 0.05;
+        use crate::glass::CHROME_TINT;
+        use crate::mui::interaction::{Accent, DARK, found_wash, lift};
+        let rgb = |color: gpui_kit::Hsla| {
+            let color = color.to_rgb();
+            [color.r, color.g, color.b]
+        };
+        let mut failures = Vec::new();
+        for theme in bundled_themes() {
+            let name = theme["name"].as_str().unwrap();
+            let look = DARK.for_mode(theme["mode"] == "dark");
+            let color = |key: &str| parse_hex(theme["colors"][key].as_str().unwrap()).unwrap();
+            let primary = color("primary.background");
+            let yellow = to_hsla(color("base.yellow"));
+            let chrome = to_hsla(over(primary, CHROME_TINT, color("sidebar.background")));
+            let pane = to_hsla(over(primary, PANE_TINT, color("background")));
+            let wash = |under, at| rgb(found_wash(yellow, under, &look, at));
+            let accent = match look.selected_label {
+                Accent::Primary => "primary.background",
+                Accent::Secondary => "link",
+            };
+            let selected_label = rgb(lift(to_hsla(color(accent)), look.label_lift));
+            let cases = [
+                ("a row", color("foreground"), wash(chrome, false)),
+                ("a selected row", selected_label, wash(chrome, false)),
+                ("a match", color("foreground"), wash(pane, false)),
+                ("a link match", color("link"), wash(pane, false)),
+                ("the current match", color("foreground"), wash(pane, true)),
+                ("the current link match", color("link"), wash(pane, true)),
+            ];
+            // The wash is opaque: the glass behind it does not show.
+            for (what, text, fill) in cases {
+                let contrast = ratio(text, fill);
+                if contrast < AA {
+                    failures.push(format!("{name}: text on {what} is {contrast:.2}:1"));
+                }
+            }
+            // The match find in note is at stands out from the others, and
+            // every match from the page; by hue as much as by lightness, so
+            // by their distance in sRGB.
+            let apart = |a: [f32; 3], b: [f32; 3]| {
+                a.iter()
+                    .zip(b)
+                    .map(|(a, b)| (a - b).powi(2))
+                    .sum::<f32>()
+                    .sqrt()
+            };
+            let (page, any, at) = (rgb(pane), wash(pane, false), wash(pane, true));
+            for (what, distance) in [
+                ("a match", apart(page, any)),
+                ("the current match", apart(any, at)),
+            ] {
+                if distance < FOUND_APART {
+                    failures.push(format!(
+                        "{name}: {what} is {distance:.3} from what is under it"
+                    ));
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    }
+
     /// A theme is told by three hues, not one: the secondary color is a
     /// neighbour of the primary one, the tertiary color sits far from both,
     /// and neither can be taken for a status color.

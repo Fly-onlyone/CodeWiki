@@ -17,10 +17,10 @@ use gpui_kit::base::motion::{self as kit, MotionReveal};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Bounds, BoxShadow, ClickEvent, Div, ElementId, FontWeight, Hsla,
-    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point,
-    RenderOnce, SharedString, Styled as _, Transformation, Window, canvas, div, point, radians,
-    size,
+    AnyElement, App, Bounds, BoxShadow, ClickEvent, Div, ElementId, FontWeight, HighlightStyle,
+    Hsla, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point,
+    RenderOnce, SharedString, Styled as _, StyledText, Transformation, Window, canvas, div, point,
+    radians, size,
 };
 
 use super::base::{Base, Ink, OnClick, OnSecondary, focus_ring, secondary};
@@ -138,6 +138,7 @@ pub fn subheader(label: impl Into<SharedString>, cx: &App) -> Div {
 pub struct ListItemButton {
     id: ElementId,
     label: SharedString,
+    found: Option<std::ops::Range<usize>>,
     icon: Option<Glyph>,
     tint: Option<Hsla>,
     selected: bool,
@@ -177,6 +178,7 @@ impl ListItemButton {
         Self {
             id: id.into(),
             label: label.into(),
+            found: None,
             icon: None,
             tint: None,
             selected: false,
@@ -220,6 +222,15 @@ impl ListItemButton {
     /// How deeply the row is nested: 0 for a top row.
     pub fn level(mut self, level: usize) -> Self {
         self.level = level;
+        self
+    }
+
+    /// Wash the part `range` of the label (a byte range of it) as text a
+    /// search found (`interaction::found`, over the sidebar's surface, where
+    /// the filtered list is). A range that is not one of the label is left
+    /// out.
+    pub fn found(mut self, range: Option<std::ops::Range<usize>>) -> Self {
+        self.found = range;
         self
     }
 
@@ -338,6 +349,27 @@ impl RenderOnce for ListItemButton {
         let grown = 1.0 + look.icon_growth * hover;
         let (bar_left, bar_height) = bar_place(look.bar_width, shown);
         let label_color = selected.then_some(accent);
+        let found = self
+            .found
+            .filter(|range| {
+                range.start < range.end
+                    && range.end <= self.label.len()
+                    && self.label.is_char_boundary(range.start)
+                    && self.label.is_char_boundary(range.end)
+            })
+            .map(|range| {
+                let wash = HighlightStyle {
+                    // A filtered list is the sidebar's.
+                    background_color: Some(interaction::found(
+                        cx,
+                        crate::glass::tinted(cx.theme().sidebar, cx),
+                        false,
+                    )),
+                    ..Default::default()
+                };
+                (range, wash)
+            });
+        let label = StyledText::new(self.label).with_highlights(found);
 
         let element = h_flex()
             .id(self.id.clone())
@@ -400,7 +432,7 @@ impl RenderOnce for ListItemButton {
                             .truncate()
                             .when(self.code, |label| label.font_family(mono))
                             .when_some(label_color, |label, color| label.text_color(color))
-                            .child(self.label),
+                            .child(label),
                     )
                     .when_some(self.secondary, |text, secondary| {
                         text.child(
@@ -450,6 +482,7 @@ pub struct ListFolder {
     icon: Glyph,
     tint: Option<Hsla>,
     arrow: Glyph,
+    found: Option<std::ops::Range<usize>>,
     open: bool,
     on_toggle: Option<OnClick>,
     rows: Vec<ListItemButton>,
@@ -469,6 +502,7 @@ impl ListFolder {
             icon,
             tint: None,
             arrow,
+            found: None,
             open: false,
             on_toggle: None,
             rows: Vec::new(),
@@ -478,6 +512,13 @@ impl ListFolder {
     /// The hue of the folder's icon; see [`ListItemButton::tint`].
     pub fn tint(mut self, tint: Option<Hsla>) -> Self {
         self.tint = tint;
+        self
+    }
+
+    /// Wash the part `range` of the folder's label; see
+    /// [`ListItemButton::found`].
+    pub fn found(mut self, range: Option<std::ops::Range<usize>>) -> Self {
+        self.found = range;
         self
     }
 
@@ -522,6 +563,7 @@ impl RenderOnce for ListFolder {
         )
         .icon(self.icon)
         .tint(self.tint)
+        .found(self.found)
         .trailing(
             Icon::new(self.arrow)
                 .with_size(px(ICON))

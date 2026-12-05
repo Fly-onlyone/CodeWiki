@@ -18,9 +18,10 @@
 //! (`prefs`). With the setting off nothing is read or written, and the
 //! files already written stay.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
-use crate::prefs;
+use crate::{find, prefs};
 
 /// The setting that says whether the open folders are kept between runs.
 const REMEMBER: &str = "remember_folders";
@@ -55,7 +56,17 @@ pub struct Folder<'a> {
     pub id: Option<String>,
     /// Its path below the zone.
     pub name: &'a str,
-    pub notes: Vec<&'a Note<'a>>,
+    /// Where a filter's text is in `name`.
+    pub matched: Option<Range<usize>>,
+    pub rows: Vec<Row<'a>>,
+}
+
+/// A note's row.
+pub struct Row<'a> {
+    pub note: &'a Note<'a>,
+    /// Where a filter's text is in the note's label; `None` without a
+    /// filter, or when the row is shown because its folder matched.
+    pub matched: Option<Range<usize>>,
 }
 
 /// Where the note at `path` is drawn: its zone, and its folder below the
@@ -83,17 +94,31 @@ fn folder_id(zone: &str, folder: &str) -> String {
 /// `notes` grouped by zone, then by folder, each in the order the sidebar
 /// draws them: zones and folders by name, and in a folder the maps (whose
 /// titles start with `_`) first, then the rest by title.
-pub fn layout<'a>(notes: &'a [Note<'a>]) -> Vec<Zone<'a>> {
-    let mut zones: std::collections::BTreeMap<&str, std::collections::BTreeMap<&str, Vec<&Note>>> =
-        std::collections::BTreeMap::new();
+///
+/// With a `filter` (trimmed, not empty) only the notes it matches are
+/// left, ignoring case: those whose label holds it, and those whose folder
+/// below the zone has a word that starts with it (`find::word_start`, as
+/// Home's search matches a folder). In a folder the notes matched by name
+/// come before those its folder brought, and a zone or a folder with no
+/// note left is left out.
+pub fn layout<'a>(notes: &'a [Note<'a>], filter: &str) -> Vec<Zone<'a>> {
+    let filter = filter.trim();
+    let mut zones: BTreeMap<&str, BTreeMap<&str, Vec<Row>>> = BTreeMap::new();
     for note in notes {
         let (zone, folder) = place(note.path);
+        let matched = find::first(&note.label, filter);
+        let shown = filter.is_empty()
+            || matched.is_some()
+            || (!folder.is_empty() && find::word_start(folder, filter).is_some());
+        if !shown {
+            continue;
+        }
         zones
             .entry(zone)
             .or_default()
             .entry(folder)
             .or_default()
-            .push(note);
+            .push(Row { note, matched });
     }
     zones
         .into_iter()
@@ -101,19 +126,43 @@ pub fn layout<'a>(notes: &'a [Note<'a>]) -> Vec<Zone<'a>> {
             name: zone,
             folders: folders
                 .into_iter()
-                .map(|(folder, mut notes)| {
-                    notes.sort_by_key(|note| {
-                        (!note.title.starts_with('_'), note.title.to_lowercase())
+                .map(|(folder, mut rows)| {
+                    rows.sort_by_key(|row| {
+                        (
+                            !filter.is_empty() && row.matched.is_none(),
+                            !row.note.title.starts_with('_'),
+                            row.note.title.to_lowercase(),
+                        )
                     });
                     Folder {
                         id: (!folder.is_empty()).then(|| folder_id(zone, folder)),
                         name: folder,
-                        notes,
+                        matched: find::word_start(folder, filter),
+                        rows,
                     }
                 })
                 .collect(),
         })
         .collect()
+}
+
+/// The rows of `zones` in the order they are drawn, each with whether it
+/// was matched by its name: the order the keys move through a filtered
+/// sidebar in.
+pub fn drawn<'z, 'a>(zones: &'z [Zone<'a>]) -> impl Iterator<Item = &'z Row<'a>> {
+    zones
+        .iter()
+        .flat_map(|zone| &zone.folders)
+        .flat_map(|folder| &folder.rows)
+}
+
+/// The note Enter opens in a filtered sidebar: the first drawn whose name
+/// matched, else the first drawn.
+pub fn first_match<'a>(zones: &[Zone<'a>]) -> Option<&'a str> {
+    drawn(zones)
+        .find(|row| row.matched.is_some())
+        .or_else(|| drawn(zones).next())
+        .map(|row| row.note.path)
 }
 
 /// Which folders of one repository's sidebar are open.
@@ -275,14 +324,123 @@ mod tests {
             note("01-Core/_index.md", "_index"),
             note("_HOME.md", "_HOME"),
         ];
-        let zones = layout(&notes);
+        let zones = layout(&notes, "  ");
         let names: Vec<&str> = zones.iter().map(|zone| zone.name).collect();
         assert_eq!(names, ["", "01-Core", "02-Flows"]);
         let core = &zones[1];
         assert_eq!(core.folders[0].id, None);
         assert_eq!(core.folders[1].id.as_deref(), Some("01-Core/b"));
-        let titles: Vec<&str> = core.folders[1].notes.iter().map(|n| n.title).collect();
+        let titles: Vec<&str> = core.folders[1].rows.iter().map(|r| r.note.title).collect();
         assert_eq!(titles, ["_index", "alpha", "Zeta"]);
+        assert!(drawn(&zones).all(|row| row.matched.is_none()));
+    }
+
+    /// The notes a filter leaves, in the order they are drawn, each with
+    /// the text it matched in its label.
+    fn filtered<'a>(notes: &'a [Note<'a>], filter: &str) -> Vec<(&'a str, Option<String>)> {
+        let zones = layout(notes, filter);
+        drawn(&zones)
+            .map(|row| {
+                (
+                    row.note.path,
+                    row.matched
+                        .clone()
+                        .map(|range| row.note.label[range].to_string()),
+                )
+            })
+            .collect()
+    }
+
+    fn corpus() -> Vec<Note<'static>> {
+        vec![
+            note("_HOME.md", "_HOME"),
+            note("01-Core/crates/cw-graph/Graph Module.md", "Graph Module"),
+            note("01-Core/crates/cw-graph/Layout.md", "Layout"),
+            note("01-Core/crates/cw-core/Paths.md", "Paths"),
+            note("01-Core/crates/cw-core/Paragraph.md", "Paragraph"),
+            note("02-Flows/Sync.md", "Sync"),
+        ]
+    }
+
+    #[test]
+    fn a_filter_keeps_the_notes_whose_name_or_folder_matches() {
+        let notes = corpus();
+        assert_eq!(
+            filtered(&notes, " GRAPH "),
+            [
+                // "Paragraph" holds the text inside a word: a name may.
+                (
+                    "01-Core/crates/cw-core/Paragraph.md",
+                    Some("graph".to_string())
+                ),
+                // In the folder that matched, the note matched by name
+                // first, then the rest of the folder.
+                (
+                    "01-Core/crates/cw-graph/Graph Module.md",
+                    Some("Graph".to_string())
+                ),
+                ("01-Core/crates/cw-graph/Layout.md", None),
+            ]
+        );
+        // A folder matches only where a word of it starts.
+        assert!(filtered(&notes, "ore").is_empty());
+        assert_eq!(filtered(&notes, "core").len(), 2);
+        // A zone with nothing left is not drawn, nor is a folder.
+        let zones = layout(&notes, "sync");
+        assert_eq!(zones.len(), 1);
+        assert_eq!(zones[0].name, "02-Flows");
+        assert!(layout(&notes, "zzz").is_empty(), "No notes match");
+    }
+
+    #[test]
+    fn a_matched_folder_says_where_its_name_matched() {
+        let notes = corpus();
+        let zones = layout(&notes, "cw-g");
+        let folder = &zones[0].folders[0];
+        assert_eq!(folder.id.as_deref(), Some("01-Core/crates/cw-graph"));
+        assert_eq!(&folder.name[folder.matched.clone().unwrap()], "cw-g");
+    }
+
+    #[test]
+    fn enter_opens_the_first_note_matched_by_its_name() {
+        let notes = corpus();
+        // "cw-graph" brings "Layout" by its folder; "Graph Module" is
+        // matched by its name and leads.
+        let zones = layout(&notes, "graph m");
+        assert_eq!(
+            first_match(&zones),
+            Some("01-Core/crates/cw-graph/Graph Module.md")
+        );
+        let zones = layout(&notes, "layout");
+        assert_eq!(
+            first_match(&zones),
+            Some("01-Core/crates/cw-graph/Layout.md")
+        );
+        // With only folder matches, the first drawn.
+        let zones = layout(&notes, "cw-core");
+        assert_eq!(
+            first_match(&zones),
+            Some("01-Core/crates/cw-core/Paragraph.md")
+        );
+        assert_eq!(first_match(&layout(&notes, "zzz")), None);
+    }
+
+    #[test]
+    fn filtering_does_not_change_the_remembered_folders() {
+        let notes = corpus();
+        let mut tree = Tree::default();
+        tree.toggle("01-Core/crates/cw-core");
+        let before = tree.clone();
+        // Drawing a filtered sidebar reads the tree and writes nothing to
+        // it: the folders it shows open are open only while it filters.
+        let zones = layout(&notes, "graph");
+        assert!(drawn(&zones).count() > 0);
+        assert_eq!(tree, before);
+        assert!(!tree.is_open("01-Core/crates/cw-graph"));
+        // Clearing the filter gives the whole tree back as it was.
+        let all = layout(&notes, "");
+        assert_eq!(drawn(&all).count(), notes.len());
+        assert_eq!(tree.to_text(), "01-Core/crates/cw-core");
     }
 
     #[test]

@@ -2546,6 +2546,41 @@ fn an_explained_note_changed_by_hand_gets_a_proposal_with_the_explanation() {
 }
 
 #[test]
+fn an_input_change_the_note_does_not_show_queues_no_proposal() {
+    let dir = explained_price();
+    let vault = dir.path().join("obsidian");
+    let edited =
+        read(&vault, PRICE).replace(PRICE_GOTCHA, &format!("{PRICE_GOTCHA}\n- My own warning."));
+    write(&vault, PRICE, &edited);
+    assert!(run(dir.path()).proposed.is_empty());
+    let before = entry_of(dir.path(), PRICE);
+
+    // As after an update of CodeWiki that hashes the input otherwise: the
+    // note's input hash differs, the facts it prints do not.
+    let mut meta = VaultMeta::load(&vault).unwrap();
+    let id = meta.by_path(PRICE).unwrap().id.clone();
+    meta.notes.get_mut(&id).unwrap().input_hash = "written by an older version".into();
+    meta.save(&vault).unwrap();
+
+    let report = run(dir.path());
+    assert!(report.proposed.is_empty(), "{report:?}");
+    assert!(report.merged.is_empty() && report.written.is_empty());
+    assert!(proposal::list(&vault).unwrap().is_empty());
+    assert_eq!(read(&vault, PRICE), edited, "the note is untouched");
+    // Still its owner's note, with the input recorded.
+    let entry = entry_of(dir.path(), PRICE);
+    assert_eq!(entry.body_hash, before.body_hash);
+    assert_eq!(entry.input_hash, before.input_hash);
+
+    let again = run(dir.path());
+    assert!(again.proposed.is_empty(), "{again:?}");
+    assert!(again.merged.is_empty() && again.written.is_empty());
+    assert!(proposal::list(&vault).unwrap().is_empty());
+    assert_eq!(read(&vault, PRICE), edited);
+    assert_eq!(entry_of(dir.path(), PRICE), entry);
+}
+
+#[test]
 fn a_link_of_the_agents_to_a_note_that_is_gone_becomes_plain_words() {
     let dir = fixture();
     run(dir.path());

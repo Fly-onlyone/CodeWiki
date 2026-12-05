@@ -1140,24 +1140,38 @@ pub fn generate_with(
                         && p.input_hash == input_hash
                         && p.status == proposal::ProposalStatus::Pending
                 });
-                if !pending_same {
+                if pending_same {
+                    report.proposed.push(path.clone());
+                } else {
                     // The proposal is about the facts. What an agent
                     // wrote stays in what is proposed, and so does a
                     // section the owner added that rules do not write.
                     let proposed = weave_kept(entry, &current, draft, note.kind, &links, true).text;
-                    // Its owner sees the change in the proposal.
+                    // Its owner sees the change in the proposal, or, when
+                    // there is none, in nothing: the text does not change.
                     links.take_dead();
-                    proposal::create(
-                        &vault,
-                        &note.id,
-                        path,
-                        &current,
-                        &proposed,
-                        &input_hash,
-                        "cited source code changed",
-                    )?;
+                    if proposed == current {
+                        // The input changed in a way the note does not
+                        // show (a list cut off at "And N more", a fact
+                        // this kind does not print). Nothing to review:
+                        // record the input as approving would, or every
+                        // run would come back to it. The note stays its
+                        // owner's, so its file and body hash are kept.
+                        entry.input_hash = input_hash.clone();
+                        report.kept += 1;
+                    } else {
+                        proposal::create(
+                            &vault,
+                            &note.id,
+                            path,
+                            &current,
+                            &proposed,
+                            &input_hash,
+                            "cited source code changed",
+                        )?;
+                        report.proposed.push(path.clone());
+                    }
                 }
-                report.proposed.push(path.clone());
             }
         }
 

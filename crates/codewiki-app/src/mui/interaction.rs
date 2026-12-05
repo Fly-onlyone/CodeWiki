@@ -112,11 +112,15 @@ pub struct Interaction {
     /// it, so it is the theme's yellow drawn at the lightness `found_tone`
     /// (dark amber on a dark theme, bright yellow on a light one), laid
     /// opaque over the surface behind the text at `found` for every match
-    /// (the sidebar's filter, find in note) and at `found_current` for the
-    /// match find in note is at. `every_bundled_theme_reads_on_the_wash_of_
-    /// found_text` in `themes.rs` holds text on both to AA.
+    /// (the sidebar's filter, find in note). The match find in note is at
+    /// has a tone of its own, `found_current_tone`, laid at `found_current`:
+    /// on a dark theme a brighter amber laid that strongly would leave a
+    /// link too little contrast, so it is a deeper amber, laid stronger.
+    /// `every_bundled_theme_reads_on_the_wash_of_found_text` in `themes.rs`
+    /// holds text on both to AA.
     pub found_tone: f32,
     pub found: f32,
+    pub found_current_tone: f32,
     pub found_current: f32,
 }
 
@@ -161,15 +165,22 @@ pub const DARK: Interaction = Interaction {
     link_underline: 1.0,
     link_underline_px: 1.5,
 
-    found_tone: 0.20,
+    // The tone was 0.20 at first and too faint to spot; 0.30 was chosen by
+    // eye in the running app on 2026-12-05. At that tone no strength of the
+    // current match keeps a link on it at AA on every dark theme (Dracula
+    // is the narrowest), so the current match took a tone and a strength of
+    // its own, found with the contrast test: 4.62:1 at the least.
+    found_tone: 0.30,
     found: 0.30,
-    found_current: 0.58,
+    found_current_tone: 0.18,
+    found_current: 0.74,
 };
 
 /// The wash of found text on a light theme, where the dark theme's amber
 /// would darken the page under dark text; chosen with the contrast test, on
-/// 2026-12-05.
-const LIGHT_FOUND: (f32, f32, f32) = (0.70, 0.35, 0.75);
+/// 2026-12-05: the tone, the strength of a match, and the same two of the
+/// current match.
+const LIGHT_FOUND: (f32, f32, f32, f32) = (0.70, 0.35, 0.70, 0.75);
 
 impl Interaction {
     /// The values for a dark or a light theme.
@@ -191,7 +202,8 @@ impl Interaction {
             link_lift: -self.link_lift,
             found_tone: LIGHT_FOUND.0,
             found: LIGHT_FOUND.1,
-            found_current: LIGHT_FOUND.2,
+            found_current_tone: LIGHT_FOUND.2,
+            found_current: LIGHT_FOUND.3,
             ..self
         }
     }
@@ -206,11 +218,12 @@ pub fn current(cx: &App) -> Interaction {
 /// from the theme's `yellow`: behind the match find in note is at when `at`,
 /// else behind any match. Opaque.
 pub fn found_wash(yellow: Hsla, under: Hsla, look: &Interaction, at: bool) -> Hsla {
-    let tone = Hsla {
-        l: look.found_tone,
-        a: if at { look.found_current } else { look.found },
-        ..yellow
+    let (l, a) = if at {
+        (look.found_current_tone, look.found_current)
+    } else {
+        (look.found_tone, look.found)
     };
+    let tone = Hsla { l, a, ..yellow };
     Hsla { a: 1.0, ..under }.blend(tone)
 }
 

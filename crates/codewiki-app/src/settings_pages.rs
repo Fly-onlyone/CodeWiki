@@ -96,6 +96,8 @@ pub struct Model<'a> {
     pub autostart: Option<bool>,
     /// Whether the app starts on the wiki map of the repository it opens.
     pub open_last: bool,
+    /// Whether the sidebar keeps which of its folders are open.
+    pub remember_folders: bool,
     /// Whether the backdrop and its sky of notes are drawn.
     pub backdrop: bool,
     /// Whether the app shows tabs.
@@ -211,8 +213,28 @@ fn appearance(model: &Model) -> Vec<Block> {
         ),
         zoom_card(model),
         tabs_card(model),
+        sidebar_card(model),
         startup(model),
     ]
+}
+
+/// What the sidebar keeps between runs.
+fn sidebar_card(model: &Model) -> Block {
+    card(
+        "Sidebar",
+        vec![
+            Block::Switch {
+                label: "Remember which folders are collapsed".into(),
+                help: Some("For each repository, until the next start".into()),
+                on: model.remember_folders,
+                action: Action::RememberFolders(!model.remember_folders),
+                locked: None,
+            },
+            Block::Text(vec![text(
+                "The buttons beside the repository's name collapse or expand every folder.",
+            )]),
+        ],
+    )
 }
 
 /// Whether the app has tabs, and where a note the user opens goes.
@@ -1231,6 +1253,7 @@ mod tests {
         auto_update: bool,
         autostart: Option<bool>,
         open_last: bool,
+        remember_folders: bool,
         backdrop: bool,
         tabs: bool,
         new_tab: bool,
@@ -1264,6 +1287,7 @@ mod tests {
                 auto_update: true,
                 autostart: Some(false),
                 open_last: false,
+                remember_folders: true,
                 backdrop: true,
                 tabs: true,
                 new_tab: false,
@@ -1303,6 +1327,7 @@ mod tests {
                     auto_update: self.auto_update,
                     autostart: self.autostart,
                     open_last: self.open_last,
+                    remember_folders: self.remember_folders,
                     backdrop: self.backdrop,
                     tabs: self.tabs,
                     new_tab: self.new_tab,
@@ -1393,6 +1418,31 @@ mod tests {
         let on = fixture.page(Category::Appearance);
         assert!(on.words().contains("Open the last repository: on"));
         assert!(on.actions().contains(&Action::OpenLast(false)));
+    }
+
+    #[test]
+    fn the_sidebar_remembers_its_folders_until_turned_off() {
+        let mut fixture = Fixture::new();
+        let on = fixture.page(Category::Appearance);
+        assert!(
+            on.words()
+                .contains("Remember which folders are collapsed: on"),
+            "{}",
+            on.words()
+        );
+        assert!(
+            on.words()
+                .contains("For each repository, until the next start")
+        );
+        assert!(on.actions().contains(&Action::RememberFolders(false)));
+
+        fixture.remember_folders = false;
+        let off = fixture.page(Category::Appearance);
+        assert!(
+            off.words()
+                .contains("Remember which folders are collapsed: off")
+        );
+        assert!(off.actions().contains(&Action::RememberFolders(true)));
     }
 
     #[test]

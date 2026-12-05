@@ -96,6 +96,9 @@ app_icons! {
     WARNING = "report-problem-outlined",
     ERROR = "error-outline",
     EXPAND = "expand-more",
+    // Every folder of the sidebar closed, or every one open.
+    COLLAPSE_ALL = "unfold-less",
+    EXPAND_ALL = "unfold-more",
     // The arrow of a select.
     DROP_DOWN = "arrow-drop-down",
     // Categories of the settings that have no page of their own to borrow
@@ -190,6 +193,8 @@ pub fn for_command(command: &Command) -> Glyph {
         Command::CloseTab | Command::Quit => CLOSE,
         Command::ToggleSidebar => SIDEBAR,
         Command::ToggleDetails => DETAILS,
+        Command::CollapseFolders => COLLAPSE_ALL,
+        Command::ExpandFolders => EXPAND_ALL,
         Command::Reconnect => SYNC,
         Command::OpenFolder | Command::OpenLogs => FOLDER,
         Command::CheckUpdates | Command::InstallUpdate => UPDATE,

@@ -11,8 +11,23 @@
 //! starts closed, as every folder did before the app kept the set; and the
 //! folder of the note that is opened is added (`reveal`), so a folder starts
 //! open when it holds the note on show.
+//!
+//! "Remember which folders are collapsed" (Settings → Appearance, on unless
+//! `remember_folders.txt` says `off`) keeps the set of each repository in a
+//! file of its own, `sidebar_folders-<repo id>.txt`, one folder id per line
+//! (`prefs`). With the setting off nothing is read or written, and the
+//! files already written stay.
 
 use std::collections::BTreeSet;
+
+use crate::prefs;
+
+/// The setting that says whether the open folders are kept between runs.
+const REMEMBER: &str = "remember_folders";
+/// The start of the name of the setting that holds a repository's set.
+const SAVED: &str = "sidebar_folders-";
+/// The longest repository id a file name takes whole.
+const ID_CAP: usize = 100;
 
 /// A note as the sidebar lists it.
 pub struct Note<'a> {
@@ -120,11 +135,106 @@ impl Tree {
         }
     }
 
+    /// Close every folder, that of the note on show too. Whether any was
+    /// open.
+    pub fn collapse_all(&mut self) -> bool {
+        let changed = !self.open.is_empty();
+        self.open.clear();
+        changed
+    }
+
+    /// Open every folder of `ids`, the folders the sidebar lists. Whether
+    /// any was closed.
+    pub fn expand_all<'a>(&mut self, ids: impl IntoIterator<Item = &'a str>) -> bool {
+        let mut changed = false;
+        for id in ids {
+            changed |= self.open.insert(id.to_string());
+        }
+        changed
+    }
+
+    /// The set as it is saved: one folder id per line.
+    pub fn to_text(&self) -> String {
+        self.open.iter().cloned().collect::<Vec<_>>().join("\n")
+    }
+
+    /// The set `text` saved. A line that is no folder id (blank, or without
+    /// a zone and a folder) is left out; an id of a folder that is gone is
+    /// kept, and names nothing the sidebar draws.
+    pub fn from_text(text: &str) -> Self {
+        let open = text
+            .lines()
+            .map(str::trim)
+            .filter(|line| {
+                line.split_once('/')
+                    .is_some_and(|(zone, folder)| !zone.is_empty() && !folder.is_empty())
+            })
+            .map(str::to_string)
+            .collect();
+        Self { open }
+    }
+
     /// Open the folder of the note at `path`, so that its row shows.
     /// Whether that changed anything: a note directly in a zone, or one
     /// whose folder is open, changes nothing.
     pub fn reveal(&mut self, path: &str) -> bool {
         folder_of(path).is_some_and(|id| self.open.insert(id))
+    }
+}
+
+/// The ids of the folders the notes at `paths` are drawn in.
+pub fn folder_ids<'a>(paths: impl IntoIterator<Item = &'a str>) -> BTreeSet<String> {
+    paths.into_iter().filter_map(folder_of).collect()
+}
+
+/// Whether the open folders are kept between runs: on until the user turns
+/// it off.
+pub fn remember() -> bool {
+    remembers(prefs::read(REMEMBER).as_deref())
+}
+
+fn remembers(stored: Option<&str>) -> bool {
+    stored != Some("off")
+}
+
+pub fn set_remember(on: bool) {
+    prefs::write(REMEMBER, if on { "on" } else { "off" });
+}
+
+/// The name of the setting that holds the set of the repository `repo_id`.
+/// The backend's ids are safe in a file name already; one from elsewhere
+/// is made so, a character at a time.
+fn saved_name(repo_id: &str) -> String {
+    let safe: String = repo_id
+        .chars()
+        .take(ID_CAP)
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("{SAVED}{safe}")
+}
+
+/// The set saved for the repository `repo_id`, or an empty one: with the
+/// setting off, or nothing saved.
+pub fn load(repo_id: &str) -> Tree {
+    if !remember() {
+        return Tree::default();
+    }
+    prefs::read(&saved_name(repo_id))
+        .map(|text| Tree::from_text(&text))
+        .unwrap_or_default()
+}
+
+/// Keep `tree` as the set of the repository `repo_id`, unless the setting
+/// is off.
+pub fn store(repo_id: &str, tree: &Tree) {
+    if remember() {
+        prefs::write(&saved_name(repo_id), &tree.to_text());
     }
 }
 
@@ -185,6 +295,73 @@ mod tests {
         assert!(!tree.is_open("01-Core/b"));
         // A folder nobody named stays closed.
         assert!(!tree.is_open("nowhere/at all"));
+    }
+
+    #[test]
+    fn collapse_all_closes_every_folder_and_expand_all_opens_those_listed() {
+        let notes = [
+            "01-Core/a/One.md",
+            "01-Core/b/c/Two.md",
+            "01-Core/_index.md",
+            "02-Flows/x/Three.md",
+        ];
+        let ids = folder_ids(notes);
+        assert_eq!(
+            ids.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["01-Core/a", "01-Core/b/c", "02-Flows/x"]
+        );
+        let mut tree = Tree::default();
+        tree.reveal("01-Core/a/One.md");
+        assert!(tree.expand_all(ids.iter().map(String::as_str)));
+        assert!(ids.iter().all(|id| tree.is_open(id)));
+        assert!(
+            !tree.expand_all(ids.iter().map(String::as_str)),
+            "no change"
+        );
+        assert!(tree.collapse_all());
+        // The folder of the note on show closes too.
+        assert!(ids.iter().all(|id| !tree.is_open(id)));
+        assert!(!tree.collapse_all(), "nothing left to close");
+    }
+
+    #[test]
+    fn the_saved_text_reads_back_the_same_set() {
+        let mut tree = Tree::default();
+        tree.toggle("01-Core/b");
+        tree.toggle("02-Flows/x y/z");
+        let text = tree.to_text();
+        assert_eq!(text, "01-Core/b\n02-Flows/x y/z");
+        assert_eq!(Tree::from_text(&text), tree);
+        assert_eq!(Tree::from_text(""), Tree::default());
+    }
+
+    #[test]
+    fn lines_that_are_no_folder_are_ignored() {
+        let tree = Tree::from_text("\r\n  01-Core/b \r\nloose\n/b\n01-Core/\n\n");
+        assert_eq!(tree.to_text(), "01-Core/b");
+        // An id of a folder that is gone is harmless.
+        let tree = Tree::from_text("09-Gone/old");
+        assert!(tree.is_open("09-Gone/old"));
+        assert!(!tree.is_open("01-Core/b"));
+    }
+
+    #[test]
+    fn remembering_is_on_unless_turned_off() {
+        assert!(remembers(None));
+        assert!(remembers(Some("on")));
+        assert!(remembers(Some("anything")));
+        assert!(!remembers(Some("off")));
+    }
+
+    #[test]
+    fn each_repository_saves_in_a_file_of_its_own_with_a_safe_name() {
+        assert_eq!(
+            saved_name("codewiki-1a2b3c"),
+            "sidebar_folders-codewiki-1a2b3c"
+        );
+        assert_ne!(saved_name("a-1"), saved_name("b-1"));
+        assert_eq!(saved_name(r"C:\x/y:z*?"), "sidebar_folders-C__x_y_z__");
+        assert!(saved_name(&"x".repeat(500)).len() <= SAVED.len() + ID_CAP);
     }
 
     #[test]

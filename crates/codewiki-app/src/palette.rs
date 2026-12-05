@@ -52,6 +52,10 @@ pub enum Command {
     ToggleSidebar,
     /// Hide the details pane, or show it again.
     ToggleDetails,
+    /// Close every folder of the sidebar.
+    CollapseFolders,
+    /// Open every folder of the sidebar.
+    ExpandFolders,
     /// Try to reach the backend again; listed only while it is unreachable.
     Reconnect,
     /// Ask for a folder and open it as a repository.
@@ -140,6 +144,8 @@ pub fn actions() -> Vec<Entry> {
         ("Close tab", Command::CloseTab),
         ("Toggle sidebar", Command::ToggleSidebar),
         ("Toggle details pane", Command::ToggleDetails),
+        ("Collapse all folders", Command::CollapseFolders),
+        ("Expand all folders", Command::ExpandFolders),
         ("Zoom in", Command::ZoomIn),
         ("Zoom out", Command::ZoomOut),
         ("Reset zoom", Command::ZoomReset),
@@ -286,6 +292,19 @@ mod tests {
         let found = filter(&actions(), "waiting", 5);
         assert_eq!(found[0].label, "Show waiting notes");
         assert_eq!(found[0].command, Command::Waiting);
+    }
+
+    #[test]
+    fn the_sidebar_folders_collapse_and_expand_from_the_palette() {
+        let all = actions();
+        assert_eq!(
+            filter(&all, "collapse", 5)[0].command,
+            Command::CollapseFolders
+        );
+        assert_eq!(
+            filter(&all, "expand all", 5)[0].command,
+            Command::ExpandFolders
+        );
     }
 
     #[test]

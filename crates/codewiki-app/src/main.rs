@@ -2252,15 +2252,16 @@ impl AppView {
         self.recent = startup::remember(&repo.path);
         log::info!("repository: {} ({})", repo.name, repo.path);
         let from_home = matches!(self.page, Page::Home);
+        // Each repository has folders of its own, as they were left when
+        // the setting keeps them.
+        self.folders = sidebar_tree::load(&repo.id);
+        self.folders_revealed = None;
         self.repo = Some(repo);
         // Nothing of the repository left behind may show, on Home least of
         // all, while the new one loads.
         self.notes.clear();
         self.notes_loaded = false;
         self.pending_proposals.clear();
-        // Each repository has folders of its own.
-        self.folders = sidebar_tree::Tree::default();
-        self.folders_revealed = None;
         self.history.clear();
         if from_home && matches!(landing, Landing::WikiMap | Landing::Review) {
             // Back leads to Home, where the repository was picked.
@@ -2749,7 +2750,9 @@ impl AppView {
             && self.folders_revealed.as_ref() != Some(path)
         {
             self.folders_revealed = Some(path.clone());
-            self.folders.reveal(path);
+            if self.folders.reveal(path) {
+                self.save_folders();
+            }
         }
         self.prepare_page();
     }
@@ -3065,6 +3068,8 @@ impl AppView {
             Command::CloseTab => self.close_tabs(tab_ops::Close::One(self.active_tab), cx),
             Command::ToggleSidebar => self.toggle_pane(Pane::Sidebar, cx),
             Command::ToggleDetails => self.toggle_pane(Pane::Details, cx),
+            Command::CollapseFolders => self.collapse_folders(cx),
+            Command::ExpandFolders => self.expand_folders(cx),
             Command::Reconnect => self.reconnect(cx),
             Command::OpenFolder => self.open_folder(cx),
             Command::OpenLogs => self.open_logs(cx),
@@ -3626,7 +3631,9 @@ impl AppView {
         if !self.sidebar_open {
             self.toggle_pane(Pane::Sidebar, cx);
         }
-        self.folders.reveal(&path);
+        if self.folders.reveal(&path) {
+            self.save_folders();
+        }
         self.reveal = Some(Reveal {
             path,
             row: list::Placed::default(),
@@ -4101,6 +4108,18 @@ impl AppView {
                 );
                 cx.notify();
             }
+            Action::RememberFolders(on) => {
+                sidebar_tree::set_remember(*on);
+                log::info!(
+                    "remember the sidebar's folders: {}",
+                    if *on { "on" } else { "off" }
+                );
+                // From now on: what is open now is what the next start shows.
+                if *on {
+                    self.save_folders();
+                }
+                cx.notify();
+            }
             Action::Backdrop(on) => {
                 backdrop::set_shown(*on, cx);
                 log::info!("background graph: {}", if *on { "on" } else { "off" });
@@ -4160,7 +4179,33 @@ impl AppView {
     /// open.
     fn toggle_folder(&mut self, id: &str, cx: &mut Context<Self>) {
         self.folders.toggle(id);
+        self.save_folders();
         cx.notify();
+    }
+
+    /// Close every folder of the sidebar, that of the note on show too.
+    fn collapse_folders(&mut self, cx: &mut Context<Self>) {
+        if self.folders.collapse_all() {
+            self.save_folders();
+        }
+        cx.notify();
+    }
+
+    /// Open every folder of the sidebar.
+    fn expand_folders(&mut self, cx: &mut Context<Self>) {
+        let ids = sidebar_tree::folder_ids(self.notes.iter().map(|note| note.path.as_str()));
+        if self.folders.expand_all(ids.iter().map(String::as_str)) {
+            self.save_folders();
+        }
+        cx.notify();
+    }
+
+    /// Keep which folders are open for the open repository, when the
+    /// setting says to.
+    fn save_folders(&self) {
+        if let Some(repo) = &self.repo {
+            sidebar_tree::store(&repo.id, &self.folders);
+        }
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> Div {
@@ -4265,17 +4310,41 @@ impl AppView {
             .bg(self.glass.chrome(glass::tinted(theme.sidebar, cx)))
             .text_color(theme.sidebar_foreground)
             .child(
-                v_flex()
-                    .px_4()
+                h_flex()
+                    .pl_4()
+                    .pr_2()
                     .py_3()
-                    .child(div().font_bold().child(cw_core::APP_NAME))
+                    .gap_1()
+                    .items_center()
                     .child(
-                        div().text_xs().text_color(theme.muted_foreground).child(
-                            self.repo
-                                .as_ref()
-                                .map(|r| r.name.clone())
-                                .unwrap_or_default(),
-                        ),
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().font_bold().child(cw_core::APP_NAME))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .truncate()
+                                    .child(
+                                        self.repo
+                                            .as_ref()
+                                            .map(|r| r.name.clone())
+                                            .unwrap_or_default(),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        IconButton::new("collapse-folders", icons::COLLAPSE_ALL)
+                            .tooltip("Collapse all folders")
+                            .small()
+                            .on_click(cx.listener(|this, _, _, cx| this.collapse_folders(cx))),
+                    )
+                    .child(
+                        IconButton::new("expand-folders", icons::EXPAND_ALL)
+                            .tooltip("Expand all folders")
+                            .small()
+                            .on_click(cx.listener(|this, _, _, cx| this.expand_folders(cx))),
                     ),
             )
             // Scrolled through a handle of the view's own, so that a note can

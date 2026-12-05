@@ -156,6 +156,8 @@ fn apply(name: &str, cx: &mut App) -> bool {
         }
         theme.apply_config(&config);
     });
+    // Windows draws the tray icon's menu; it takes the theme's mode from here.
+    crate::win32::prefer_menu_mode(cx.theme().is_dark());
     // The theme now holds its sizes at 100%; zoom scales them again.
     crate::zoom::rebase_theme(cx);
     cx.refresh_windows();

@@ -43,7 +43,7 @@ windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Noti
 windows-registry = "0.100"
 # Already in the tree through GPUI. The Win32 calls GPUI has no way to make;
 # all of them are in `win32.rs`.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 # Already in the tree through GPUI, which embeds its manifest with it.

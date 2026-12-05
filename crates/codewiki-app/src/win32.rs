@@ -14,8 +14,13 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 
 use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT, SetConsoleCtrlHandler};
+use windows_sys::Win32::System::LibraryLoader::{
+    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+};
+use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, CallWindowProcW, DefWindowProcW, GWLP_WNDPROC, GetForegroundWindow,
     GetSystemMetrics, IsIconic, IsWindowVisible, SM_CXSMICON, SPI_GETWHEELSCROLLLINES, SW_HIDE,
@@ -165,6 +170,136 @@ pub fn wheel_scroll_lines() -> u32 {
     if read == 0 { 3 } else { lines }
 }
 
+/// The first Windows build on which export 135 of `uxtheme.dll` is
+/// `SetPreferredAppMode`: Windows 10 1903. On 1809 (17763) the same number
+/// is `AllowDarkModeForApp(bool)`, and before that it is no such function.
+const PREFERRED_APP_MODE_BUILD: u32 = 18362;
+
+/// `PreferredAppMode::ForceDark` and `ForceLight`. The others are `Default`
+/// (0, always light) and `AllowDark` (1, as Windows is set).
+const FORCE_DARK: i32 = 2;
+const FORCE_LIGHT: i32 = 3;
+
+/// The mode [`prefer_menu_mode`] asks for: the app's theme, whatever
+/// Windows is set to.
+fn menu_mode(dark: bool) -> i32 {
+    if dark { FORCE_DARK } else { FORCE_LIGHT }
+}
+
+/// Whether export 135 of `uxtheme.dll` is `SetPreferredAppMode` on `build`.
+fn has_preferred_app_mode(build: u32) -> bool {
+    build >= PREFERRED_APP_MODE_BUILD
+}
+
+/// The two functions of `uxtheme.dll` that [`prefer_menu_mode`] calls.
+#[derive(Clone, Copy)]
+struct MenuModeCalls {
+    /// Export 135: takes a `PreferredAppMode`, returns the one before.
+    set_preferred_app_mode: unsafe extern "system" fn(i32) -> i32,
+    /// Export 136: drops the menu theme Windows keeps for the process.
+    flush_menu_themes: unsafe extern "system" fn(),
+}
+
+/// What [`prefer_menu_mode`] found on its first call; `None` when this
+/// Windows lacks it.
+static MENU_MODE: OnceLock<Option<MenuModeCalls>> = OnceLock::new();
+
+/// Draw the menus Windows draws for this process dark or light: the tray
+/// icon's menu, which `tray-icon` shows with `TrackPopupMenu` and which
+/// follows nothing of GPUI. Call it with the theme's mode, at the start and
+/// after each change of theme; the next menu opened takes it.
+///
+/// The mode is the whole process's. Windows has no documented call for it:
+/// these are `SetPreferredAppMode` and `FlushMenuThemes`, exports 135 and
+/// 136 of `uxtheme.dll`, found by number, as Notepad++ (`DarkMode.cpp`),
+/// ysc3839's win32-darkmode (`DarkMode.h`) and gpui-component's native menu
+/// (`native_menu/windows.rs`, the text fields' Cut/Copy/Paste menu) call
+/// them. Where they are missing, or the build is older than 1903, the menus
+/// stay light and one warning is logged.
+pub fn prefer_menu_mode(dark: bool) {
+    let calls = MENU_MODE.get_or_init(|| match menu_mode_calls() {
+        Ok(calls) => Some(calls),
+        Err(why) => {
+            log::warn!("the tray menu stays light: {why}");
+            None
+        }
+    });
+    let Some(calls) = calls else {
+        return;
+    };
+    // SAFETY: `menu_mode_calls` took both from `uxtheme.dll`, which stays
+    // loaded, on a build where they have these signatures. The first takes a
+    // number and the second nothing; neither reads memory of ours.
+    unsafe {
+        (calls.set_preferred_app_mode)(menu_mode(dark));
+        (calls.flush_menu_themes)();
+    }
+}
+
+/// The Windows build this runs on, as the kernel reports it whatever the
+/// program's manifest says.
+fn windows_build() -> Option<u32> {
+    let mut version = OSVERSIONINFOW {
+        dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
+        ..OSVERSIONINFOW::default()
+    };
+    // SAFETY: the call writes one OSVERSIONINFOW through the pointer, which
+    // points at `version`, alive and writable for the call, and whose size
+    // field names that structure.
+    let status = unsafe { RtlGetVersion(&raw mut version) };
+    (status == 0).then_some(version.dwBuildNumber)
+}
+
+/// Find `SetPreferredAppMode` and `FlushMenuThemes`, or say why not.
+fn menu_mode_calls() -> Result<MenuModeCalls, String> {
+    let build = windows_build().ok_or("the Windows build could not be read")?;
+    if !has_preferred_app_mode(build) {
+        return Err(format!("Windows build {build} is older than 1903"));
+    }
+    let name: Vec<u16> = "uxtheme.dll".encode_utf16().chain([0]).collect();
+    // SAFETY: `name` is a UTF-16 string ending in 0, alive for the call. The
+    // flag makes Windows look in System32 alone, so no file of that name
+    // elsewhere is loaded. The module is never freed: the functions taken
+    // from it are kept for as long as the process runs.
+    let module = unsafe {
+        LoadLibraryExW(
+            name.as_ptr(),
+            std::ptr::null_mut(),
+            LOAD_LIBRARY_SEARCH_SYSTEM32,
+        )
+    };
+    if module.is_null() {
+        return Err("uxtheme.dll could not be loaded".into());
+    }
+    let export = |ordinal: usize| {
+        // SAFETY: `module` is loaded and never freed. A name whose value fits
+        // in the low word asks for an export by its number, and Windows reads
+        // nothing through it.
+        unsafe { GetProcAddress(module, std::ptr::without_provenance(ordinal)) }
+    };
+    let (Some(set), Some(flush)) = (export(135), export(136)) else {
+        return Err("uxtheme.dll has no export 135 or 136".into());
+    };
+    // SAFETY: from build 18362 on, export 135 is `PreferredAppMode
+    // SetPreferredAppMode(PreferredAppMode)`, the enum an `int`, and 136 is
+    // `void FlushMenuThemes()`, both WINAPI, which is "system" (see
+    // `prefer_menu_mode` for the sources). Both are function pointers of the
+    // same size; only the signature they are called with changes.
+    let calls = unsafe {
+        MenuModeCalls {
+            set_preferred_app_mode: std::mem::transmute::<
+                unsafe extern "system" fn() -> isize,
+                unsafe extern "system" fn(i32) -> i32,
+            >(set),
+            flush_menu_themes: std::mem::transmute::<
+                unsafe extern "system" fn() -> isize,
+                unsafe extern "system" fn(),
+            >(flush),
+        }
+    };
+    Ok(calls)
+}
+
 /// Let the process `pid` bring one of its windows to the front.
 ///
 /// Windows lets only the process the user is working with take the
@@ -220,5 +355,36 @@ unsafe extern "system" fn console_handler(event: u32) -> windows_sys::core::BOOL
             1
         }
         _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{has_preferred_app_mode, menu_mode, menu_mode_calls, prefer_menu_mode};
+
+    #[test]
+    fn a_dark_theme_forces_dark_menus_and_a_light_one_light() {
+        assert_eq!(menu_mode(true), 2);
+        assert_eq!(menu_mode(false), 3);
+    }
+
+    /// 1809 has another function under the same number; 1903 is the first
+    /// with `SetPreferredAppMode`, and Windows 11 keeps it.
+    #[test]
+    fn the_mode_is_set_from_windows_10_1903_on() {
+        assert!(!has_preferred_app_mode(0));
+        assert!(!has_preferred_app_mode(17763));
+        assert!(has_preferred_app_mode(18362));
+        assert!(has_preferred_app_mode(19045));
+        assert!(has_preferred_app_mode(26100));
+    }
+
+    /// The calls are found on the Windows that runs the tests, and making
+    /// them neither fails nor ends the process.
+    #[test]
+    fn the_menu_calls_are_found_and_run_here() {
+        assert!(menu_mode_calls().is_ok());
+        prefer_menu_mode(true);
+        prefer_menu_mode(false);
     }
 }

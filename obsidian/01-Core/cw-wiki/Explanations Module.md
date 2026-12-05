@@ -77,6 +77,7 @@ And 23 more items.
 - [[Api Module]] — from `approve_proposal`, `decide_proposals`, `list_explanations`, `read_explanation`
 - [[Briefing Module]] — from `brief`, `explain_sentence`, `launch_order`, `stop_launch`
 - [[codewiki]] — from `batch_and_claim_texts_follow_the_backend`, `write_notes_skill_follows_the_tools_and_the_limits`
+- [[Generate Module]] — from `generate_with`
 
 ## Gotchas
 

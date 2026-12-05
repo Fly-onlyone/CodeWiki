@@ -43,6 +43,7 @@ The root view catches Up, Down and Escape while the list is open, before the sea
 - The lookup does not go through `AppView::run`. It shows no busy line and no error banner: a failed lookup only closes the list.
 - A backend older than this module does not know `mode=text` and ignores it. It answers with the full search, which asks the embedder each time.
 - Home's list is filled by `show_targets` from the projects in memory, so it has no pause and no lookup. Its Enter opens the first match when none is highlighted.
+- An open list keeps its own Escape. While `is_open` is true, Escape closes the list and the find bar stays open; a second Escape then reaches the find bar.
 
 ## See also
 

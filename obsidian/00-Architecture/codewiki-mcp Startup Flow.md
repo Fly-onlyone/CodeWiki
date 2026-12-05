@@ -33,6 +33,8 @@ Then it builds a `Bridge` and calls `serve` on the stdio transport. The bridge h
 
 Once serving, each tool call goes through `call_tool`. It first runs `screen` on a blocking thread, which reads the list of folders kept from coding agents and refuses calls for those folders. A refusal is returned as normal text, not as an error. Only then does the router run the tool. Inside the tool, `Bridge::call` checks the repository the call really reaches against the same list, and `answered` turns a late refusal into text too. The diagram shows startup only, so this per-call path is not in it.
 
+A note whose file is gone is handled in text: `get_architecture` skips it, `read_note` warns above it, and `get_note_brief` and `submit_note` answer "No such note".
+
 ## Depends on
 
 - [[codewiki-mcp]]

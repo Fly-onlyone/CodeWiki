@@ -440,6 +440,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::find",
+    "path": "01-Core/codewiki-app/Find Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::fonts",
     "path": "01-Core/codewiki-app/Fonts Module.md",
     "kind": "concept"
@@ -702,6 +707,11 @@
   {
     "id": "mod:cw_embed::list",
     "path": "01-Core/cw-embed/List Module (cw-embed).md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki_app::mui::list::ListItemButton",
+    "path": "01-Core/codewiki-app/mui/ListItemButton.md",
     "kind": "concept"
   },
   {
@@ -1193,6 +1203,11 @@
     "id": "integration:sha2",
     "path": "03-Integrations/sha2.md",
     "kind": "integration"
+  },
+  {
+    "id": "mod:codewiki_app::sidebar_tree",
+    "path": "01-Core/codewiki-app/Sidebar Tree Module.md",
+    "kind": "concept"
   },
   {
     "id": "type:cw_parse::lang::Sink",

@@ -20,11 +20,13 @@ The app calls a page function after it has the backend's answer. `AppView::open_
 
 Small helpers read the JSON. `string` gives an empty text for a missing field, `list` an empty list for a missing array, and `number` a dash for null. Rows come from `symbol_row`, `file_row` and `note_rows`, each with an `Action`.
 
-Search hits go through `hit_groups`, which sorts them under Notes, Symbols and Files, then by the backend's ranking. `hit_target` decides what a hit opens, and `plain_snippet` strips Markdown from a snippet. The suggestions in [[Suggest Module]] share this code.
+Search hits go through `hit_groups`, which sorts them under Notes, Symbols and Files, then by the backend's ranking. `hit_target` decides what a hit opens, and `plain_snippet` strips Markdown from a snippet.
 
-`proposal_page` shows one review proposal as a diff, with an alert that says whether a sync or a coding agent proposed it and how many pictures approving adds. A proposal of kind retire goes to `retire_page`: it lists the notes that name only gone files, and warns that approving deletes the ticked ones.
+`proposal_page` shows one review proposal as a diff, with an alert that says who proposed it and how many pictures approving adds. A proposal of kind retire goes to `retire_page`: it lists the notes that name only gone files, and warns that approving deletes the ticked ones.
 
-`home_page` puts the logo first. It adds an alert when a newer release waits, and another when the open repository has no wiki yet. The search block appears only when a registered project was opened in the app before (`home_has_search`). Then come the Open folder row, the projects newest first (`by_recency`), and a Folder not found list for projects whose folder is away, each with a Remove button. A project row shows open now, worktree of, its number of worktrees, and how agents are kept out (`Kept`). `recent_matches` feeds Home's search: names first, then folders (`path_matches`), newest first.
+`home_page` puts the logo first. It adds an alert when a newer release waits, and another when the open repository has no wiki yet. The search block appears only when a registered project was opened in the app before (`home_has_search`). Then come the Open folder row, the projects newest first (`by_recency`), and a Folder not found list for projects whose folder is away.
+
+`recent_matches` feeds Home's search: projects whose name holds the query, then those whose folder matches, newest first. `path_matches` decides a folder with `word_start` of the [[Find Module]], the match the sidebar's filter uses: a word of the path must start with the query, unless the query has a slash.
 
 `waiting_page` shows the notes that wait for a coding agent. `explanation_lines` and `agent_view_line` give the details pane its lines. `kept_by` checks the file system and answers with `Kept`.
 
@@ -58,6 +60,7 @@ And 22 more items.
 - [[Doc Module]] — uses `Line`, `Row`, `aside`, `code`
 - [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
 - [[Agents Off Module]] — uses `blocking`, `covering`, `normalize`
+- [[Find Module]] — uses `word_start`
 - [[Action]] — uses `Action`
 - [[Glyph]] — uses `Glyph`
 - [[Count]] — uses `Count`

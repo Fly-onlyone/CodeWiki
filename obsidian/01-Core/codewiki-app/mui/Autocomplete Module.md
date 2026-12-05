@@ -24,7 +24,7 @@ The sizes follow MUI's `Autocomplete.js`: a paper as wide as the field, at most 
 
 The rows sit in a scrolling column. A `Scroll` kept per list remembers which row it last brought into view, and scrolls only when the highlighted row changes, so the user can still scroll by hand while the highlight stays. The scroll handle counts the headings among the column's children, so `render` keeps a second count that includes them.
 
-The column sits on a paper from [[Surfaces Module]] at elevation 8, with the width of `anchor`, the field's bounds. In a dark theme `lift` lays white over the paper, MUI's share for that elevation (about 12%). It lowers the share step by step when a text, such as the quiet second line, would fall under the AA contrast from [[Contrast Module]]. Without the lift the list blended into the page of rows under it.
+The column sits on a paper from [[Surfaces Module]] at elevation 8, with the width of `anchor`, the field's bounds. In a dark theme `lift` lays white over the paper, MUI's share for that elevation (about 12%). It lowers the share step by step when a text, such as the quiet second line, would fall under the AA contrast from [[Contrast Module]].
 
 `anchored` hangs the paper 4 pixels under the field's bottom left corner and keeps it 16 pixels inside the window. `deferred` draws it above the page, and it fades and drops in with the menu entrance from [[Motion Module (mui)]].
 
@@ -50,8 +50,9 @@ The field keeps the keyboard focus. The paper stops the press and prevents the d
 ## Depends on
 
 - [[Contrast Module]] — uses `AA`, `Rgb`, `WHITE`, `over`
-- [[List Module]] — uses `new`, `secondary`, `subheader`
 - [[Motion Module (mui)]] — uses `MENU`, `enter`
+- [[ListItemButton]] — uses `new`, `secondary`
+- [[List Module]] — uses `subheader`
 - [[Surfaces Module]] — uses `paper`
 - [[Zoom Module]] — uses `px`
 - [[Glyph]] — uses `Glyph`

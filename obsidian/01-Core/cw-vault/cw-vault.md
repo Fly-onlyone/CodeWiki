@@ -17,7 +17,7 @@ The model of an Obsidian vault for CodeWiki. It knows what a note is and how to 
 
 ## How it works
 
-The crate is a library with seven modules, all declared in its root and re-exported from there:
+The crate is a library with seven modules, all declared in its root. The root re-exports their main types, so callers write `cw_vault::NoteEntry` or `cw_vault::Proposal`, including `Retired`, `Inferred` and `Offer` of the proposal queue.
 
 1. [[Note Module]] parses a note into title, summary, sections and links, and defines [[NoteKind]].
 2. [[Manifest Module]] stores the bookkeeping for every note, loaded as [[VaultMeta]].

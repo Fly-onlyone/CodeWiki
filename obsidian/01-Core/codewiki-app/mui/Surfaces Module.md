@@ -47,7 +47,7 @@ The card follows TradingAgent's look: tinted glass with a thin primary border, r
 ## Used by
 
 - [[Doc View Module]] — from `caption`, `code_block`, `column`, `draw`
-- [[codewiki-app]] — from `details`, `diagram_viewer_view`, `palette_view`, `review_details`
+- [[codewiki-app]] — from `details`, `diagram_viewer_view`, `find_bar`, `palette_view`
 - [[Illustration Module]] — from `flow`, `render`, `step`
 - [[Autocomplete Module]] — from `render`
 - [[Menu Module]] — from `render`

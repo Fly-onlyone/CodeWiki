@@ -4,7 +4,7 @@ tags: [core, codewiki-app]
 
 # Suggestions
 
-> `Suggestions` struct defined in `codewiki_app::suggest` with 14 methods.
+> `Suggestions` struct defined in `codewiki_app::suggest` with 15 methods.
 
 ## What it does
 
@@ -39,7 +39,8 @@ Members:
 - `pub fn is_open(&self) -> bool` — public method, returns `bool`.
 - `pub fn groups(&self) -> &[(&'static str, Vec<HitTarget>)]` — public method, returns `&[(&'static str, Vec<HitTarget>)]`; called by `Suggestions::show_targets`.
 - `pub fn highlighted(&self) -> Option<usize>` — public method, returns `Option<usize>`.
-- `fn count(&self) -> usize` — private method, returns `usize`; called by `Suggestions::down`.
+- `pub fn set_highlighted(&mut self, row: Option<usize>)` — highlight the row `row`, or none; a row past the last is none.
+- `fn count(&self) -> usize` — private method, returns `usize`; called by `Suggestions::down`, `Suggestions::set_highlighted`.
 - `pub fn target(&self, index: usize) -> Option<&HitTarget>` — the hit at `index`, counted across the groups.
 - `pub fn chosen(&self) -> Option<&HitTarget>` — the highlighted hit, which Enter opens.
 - `pub fn down(&mut self)` — down: into the list from the field, then on down it, stopping at the last row.
@@ -52,13 +53,13 @@ Members:
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `choose_recent`, `choose_suggestion`, `home_search_key`
+- [[codewiki-app]] — from `AppView`, `choose_recent`, `choose_suggestion`, `filter_highlight`
 
 ## Gotchas
 
 - `task` is public: dropping a lookup cancels it, so a new lookup must replace the old one rather than sit beside it.
 - `reopen` compares the trimmed text. After `clear` the query is empty, so it never reopens.
-- An empty result list is still open. `down` then does nothing, so Enter falls back to the field's own action.
+- An empty result list is still open. `down` then does nothing, so Enter falls back to the field's own action. `is_open` is also true then, so the list still takes Escape before the find bar does.
 - `anchor` is where the field was drawn last frame. The list hangs under it, so it is wrong for one frame after a move.
 
 ## See also

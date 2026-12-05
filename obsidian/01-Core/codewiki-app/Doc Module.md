@@ -23,17 +23,17 @@ A page function builds a [[Doc]] from backend data with these pieces.
 - `Stat` is a headline number with an optional hint and a tone. `Row` is a pressable row with an icon, a detail and optional aside buttons (`Aside`). `Choice` and `Press` feed choice groups, selects and button rows.
 - Settings controls are blocks too: `Switch`, `Select`, `Field`, `Secret`, `Setting`, `Choices` and `Buttons`. A control can carry a lock text that says why it cannot be changed, and a note that shows saving, saved or an error. A `Field` holds only an id: the typed text lives in the input the app keeps for that id.
 - `SecretState` says whether a secret setting is empty, being replaced, saved (with its last characters) or unreadable. Its `text` gives the line the page shows in place of the input.
-- `Progress` shows how far long work is. Without a share the bar only says work goes on, and a bar that is not `moving` stands still, as for work that waits.
+- `Progress` shows how far long work is. A bar that is not `moving` stands still, as for work that waits.
 - `Logo` draws the app's logo. `Search` marks the place of Home's search field. Its input belongs to the app, not to the `Doc`.
 
-Test-only helpers on `Doc` read a page back: `flat`, `tables`, `headings`, `words`, `actions` and `fields`. The doc view draws the result.
+Test-only helpers on `Doc` read a page back: `flat`, `tables`, `headings`, `words`, `actions` and `fields`.
 
 ## Items
 
 - [[Action]] — what following a link or pressing a row does.
 - [[Span]] — A stretch of text within a line.
 - `pub type Line = Vec<Span>` — A line of text made of spans.
-- `pub fn text(text: impl Into<String>) -> Span` — public function, returns `Span`; called by `Cell::text`, `Doc::text`, `Doc::words`, `agents_card` and 27 more.
+- `pub fn text(text: impl Into<String>) -> Span` — public function, returns `Span`; called by `Cell::text`, `Doc::text`, `Doc::words`, `agents_card` and 29 more.
 - `pub fn strong(text: impl Into<String>) -> Span` — public function, returns `Span`; called by `message_page`, `retire_page`, `review_empty_page`, `workspace_page`.
 - `pub fn code(text: impl Into<String>) -> Span` — public function, returns `Span`; called by `agents_card`, `appearance`, `backend`, `contracts_page` and 15 more.
 - `pub fn rich(source: &str) -> Line` — text from the backend, in which backticks mark code: `like this`.

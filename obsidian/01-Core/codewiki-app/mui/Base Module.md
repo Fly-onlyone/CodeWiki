@@ -54,12 +54,12 @@ State lives in a `Touch` entity keyed on the control's id: hover, pressed, the r
 
 - [[Button Module]] — from `Button`, `IconButton`, `render`
 - [[Checkbox Module]] — from `Checkbox`, `render`
-- [[List Module]] — from `ListItemButton`, `render`
 - [[Select Module]] — from `Select`, `render`
+- [[ListItemButton]] — from `ListItemButton`, `render`
 - [[codewiki-app]] — from `toasts_view`
 - [[Doc View Module]] — from `table_row`
+- [[List Module]] — from `ListFolder`
 - [[Snackbar Module]] — from `Content`
-- [[Switch Module]] — from `render`
 
 ## Gotchas
 

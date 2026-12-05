@@ -98,7 +98,7 @@ The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and 
 
 The app and the MCP bridge do not link the engine. Both reach the backend through [[cw-client]], which finds it, starts it if needed and makes the HTTP calls. [[cw-telemetry]] gives the programs and the server opt-in error reports. The app also uses [[cw-update]] for self-update, [[cw-mermaid]] for diagrams and [[openui-lang]] for model-written UI, which [[cw-illustrate]] uses too.
 
-The app has Windows-only outside dependencies: the tray icon, the registry value that starts the app with Windows, raw Win32 calls, and the `windows` crate for toast notifications from a thread of its own.
+The app has Windows-only outside dependencies: the tray icon, the registry value that starts the app with Windows, raw Win32 calls kept in one file, `raw-window-handle` to name the system window behind a GPUI one, and the `windows` crate for toast notifications from a thread of its own.
 
 Some dependencies carry a version (now 0.8.1, the workspace version) next to their path: cw-client, cw-server, cw-embed, cw-illustrate, cw-mermaid and openui-lang, in the manifests that need them. The same crate can be versioned in one manifest and path-only in another. The diagram leaves out dev-dependencies, such as cw-illustrate in the tests of codewiki and cw-wiki.
 

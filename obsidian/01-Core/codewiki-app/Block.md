@@ -24,7 +24,7 @@ Setting blocks carry no value of their own in two cases. A `Field` has an id, a 
 
 `Search` has the same shape: it holds nothing. The app owns the input and the list of suggestions under it, and the view draws them in the place the block marks.
 
-In tests, `Doc::flat` opens cards out into one list of blocks. `words` and `actions` use it to read a page's text and its actions.
+In tests, `Doc::flat` opens cards out into one list of blocks. `words` and `actions` use it to read a page's text and its actions. `words` writes nothing for `Logo` and `Search`.
 
 ## Items
 

@@ -44,11 +44,11 @@ The git webhook cannot send that token. It is signed instead. `webhook_signed` a
 
 - A route added outside the protected router has no token check. Add new routes to the protected one unless a signature replaces the token.
 - The bridge call is counted only after the token passes. Anyone can send the client header.
-- The request log and trace record method and route only, never the query, headers or body. They carry search text, notes and the token. The trace uses the matched route (with `{id}`), not the real path, so ids stay out of it. `/v1/health` and `/v1/status` are not traced, because clients poll them.
+- The request log and trace record method and route only, never the query, headers or body. They carry search text, notes and the token. The trace uses the matched route (with `{id}`), not the real path. `/v1/health` and `/v1/status` are not traced, because clients poll them.
 - Log levels: server errors are warnings, health checks stay at debug, refused or slow requests (over one second) are info.
-- The webhook answers 202 and runs the update afterwards. A git host waits only a few seconds.
-- Without a webhook secret, the hook route answers 404, not 401.
+- The webhook answers 202 and runs the update afterwards. Without a webhook secret it answers 404, not 401.
 - Updates, whether from the update route or the webhook, share one write lock. A second update waits, yet is already counted as running.
+- The note route answers 404 for an unknown note, a path that tries to leave the vault, and a note whose file was deleted outside the app until the next sync. A bad `view` value is 400.
 - Route parameters use the `{id}` form of this axum version.
 - A test that builds the router should first configure the embedder with no model server, or an update may call a real one.
 

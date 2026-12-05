@@ -16,7 +16,7 @@ A `Glyph` is one icon of the app. It is a small copy-able value that holds the a
 
 ## How it works
 
-The [[Icons Module]] creates every `Glyph` with the `app_icons!` macro. For each name the macro makes a public constant, with a path under `icons/material/`, and embeds the SVG file from the crate's `icons` folder with `include_bytes!` into a list called `EMBEDDED`. A missing file stops the build. `Glyph` implements gpui-kit's `IconNamed`, whose `path` method returns the stored path. When a component draws the icon, GPUI asks the asset source (`AppAssets`) for that path. `AppAssets` looks in `EMBEDDED` first and falls back to the kit's own assets.
+The [[Icons Module]] creates every `Glyph` with the `app_icons!` macro. For each name the macro makes a public constant, with a path under `icons/material/`, and embeds the SVG file from the crate's `icons` folder with `include_bytes!` into a list called `EMBEDDED`. A missing file stops the build. `Glyph` implements gpui-kit's `IconNamed`, whose `path` method returns the stored path. When a component draws the icon, GPUI asks the asset source (`AppAssets`) for that path. `AppAssets` looks in `EMBEDDED` first and falls back to the kit's own assets. The sidebar's collapse and expand buttons and the find bar's previous and next buttons use glyphs of their own, made the same way.
 
 ## Items
 
@@ -31,8 +31,8 @@ Members:
 - [[Doc Module]] — from `Aside`, `Choice`, `Row`, `new`
 - [[Icons Module]] — from `for_command`, `for_theme`, `hue`, `tint`
 - [[Button Module]] — from `Button`, `IconButton`, `icon`, `new`
-- [[List Module]] — from `ListFolder`, `ListItemButton`, `icon`, `new`
 - [[Autocomplete Module]] — from `Choice`, `new`
+- [[List Module]] — from `ListFolder`, `new`
 - [[Menu Module]] — from `MenuItem`, `icon`
 - [[Select Module]] — from `Select`, `icon`
 - [[Text Field Module]] — from `TextField`, `icon`

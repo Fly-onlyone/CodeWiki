@@ -24,13 +24,13 @@ How a row answers the pointer follows TradingAgent's sidebar, at the strengths i
 
 - Fill: `fill` picks an opacity of the primary color from the selected and hovered state. A transition eases it, then `pressed` raises it toward `row_pressed` by the press progress that `Base` keeps (see [[Base Module]]).
 - Hover: a spring runs from 0 to 1 and drives the right shift, the icon growth and the icon lift. While pressed, its target drops by the recoil share, so the row gives part of the shift back.
-- Bar: a second spring, with the knob's `bar_spring`, runs to 1 when selected. `bar_place` turns its value into the bar's left edge and height, so the bar grows from its middle while it slides in. It is drawn only while the spring is above 0.001.
+- Bar: a second spring runs to 1 when selected. `bar_place` turns its value into the bar's left edge and height, so the bar grows from its middle while it slides in. It is drawn only while the spring is above 0.001.
 
 The selected label's color is the theme's link color put through `lift`. `icon_color` picks the icon color. A tinted icon keeps its hue and is only lightened. An untinted icon is muted at rest, primary when hovered, and the label's color when selected.
 
-After the row is built, `base.attach` wires pointer, focus and ripple, and `on_secondary` adds the right and middle button handlers. If the caller passed a `Placed` cell, a canvas child writes the row's window bounds into it each frame. The app's sidebar uses this: `follow_reveal` in [[codewiki-app]] calls `offset_to_show` to get the least scroll that brings a row into view. `ROW_START` tells other pages, such as the review queue, where a row's content begins.
+After the row is built, `base.attach` wires pointer, focus and ripple, and `on_secondary` adds the right and middle button handlers. If the caller passed a `Placed` cell, a canvas child writes the row's window bounds into it each frame. The app's sidebar uses this: `follow_reveal` in [[codewiki-app]] calls `offset_to_show` to get the least scroll that brings a row into view.
 
-`ListFolder` keeps its open state under its id and eases a `shown` value. That value turns the arrow half a turn and drives `MotionReveal` for the rows. Closed and at rest, the rows are not built.
+`ListFolder` does not keep its open state. The caller passes it each frame with `open`, and a press on the header calls `on_toggle`. The folder only eases a `shown` value between the two. That value turns the arrow half a turn and drives `MotionReveal` for the rows. Closed and at rest, the rows are not built. The header is a `ListItemButton` and takes the same `tint` and `found` marks.
 
 ## Items
 
@@ -49,28 +49,28 @@ After the row is built, `base.attach` wires pointer, focus and ripple, and `on_s
 - `icon_color` — the color of a row's icon. One with a hue of its own keeps it, made `lifted` lighter. Else it is muted at rest, primary under the pointer, and the selected label's accent while selected.
 - `fn bar_place(width: f32, shown: f32) -> (f32, f32)` — where the bar of a selected row is, `shown` of the way in: its left edge and its height, centred on the row. It grows from its middle as it slides in from the left.
 - `pub fn subheader(label: impl Into<SharedString>, cx: &App) -> Div` — the heading over a group of rows, in the theme's secondary color, which is its link color.
-- `pub struct ListItemButton` — A row that can be pressed.
+- [[ListItemButton]] — A row that can be pressed.
 - `pub type Placed = std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>` — where a row was drawn in the last frame, in the window.
 - `offset_to_show` — the scroll offset that brings `row` into a list's `view` with the least movement, from the offset `current` it was drawn at. Offsets are GPUI's: 0 at the top, negative as the list scrolls down.
-- `pub struct ListFolder` — A row that opens and closes the rows under it.
+- `pub struct ListFolder` — A row that opens and closes the rows under it. Whether it is open is the caller's: it says so with `ListFolder::open` in every frame, and a press on the header asks it to change through `ListFolder::on_toggle`. The folder only animates between the two.
 
 And 4 more private items with no comment.
 
 ## Depends on
 
-- [[Base Module]] — uses `Ink`, `OnClick`, `OnSecondary`, `focus_ring`
-- [[Interaction Module]] — uses `Interaction`, `current`, `lift`, `pressed`
-- [[Duration Module]] — uses `SHORTEST`, `STANDARD`
-- [[Themes Module]] — uses `brand`, `of`
-- [[Motion Module (mui)]] — uses `SNAPPY`
+- [[ListItemButton]] — uses `ListItemButton`, `icon`, `new`, `trailing`
+- [[Interaction Module]] — uses `Interaction`, `lift`
+- [[Base Module]] — uses `OnClick`
 - [[Motion Scale Module]] — uses `scaled`
 - [[Tokens Module]] — uses `easing`
 - [[Curve Module]] — uses `EASE_IN_OUT`
+- [[Duration Module]] — uses `STANDARD`
+- [[Themes Module]] — uses `brand`
 
 ## Used by
 
-- [[codewiki-app]] — from `Reveal`, `details`, `follow_reveal`, `palette_view`
-- [[Doc View Module]] — from `draw_row`
+- [[codewiki-app]] — from `Reveal`, `details`, `follow_reveal`, `review_queue`
+- [[ListItemButton]] — from `ListItemButton`, `placed`, `render`
 - [[Autocomplete Module]] — from `render`
 - [[Menu Module]] — from `render`
 
@@ -79,9 +79,9 @@ And 4 more private items with no comment.
 - The bar spring starts at its target, so a row that first appears selected shows its bar at once, with no slide.
 - The bar spring may overshoot. `bar_place` clamps the height to 0..1 of the bar height, so the bar never goes negative or taller than the row.
 - The bar uses the theme's tertiary color, not primary, so it stands out from the primary fill. The row's fill and ripple stay primary.
-- On a light theme every lift is a darkening. The selected label and a tinted icon get darker, not lighter, so they still read on the row's fill. Row fills keep their dark-theme strength in both modes.
+- On a light theme every lift is a darkening. Row fills keep their dark-theme strength in both modes.
 - `highlighted` draws the row as hovered but does not trigger the press or ripple. Menus and the autocomplete list use it for the key-driven row.
-- A `ListFolder` is open only at first as `open_at_first` says. After that the user's state wins, except that `reveal` opens it now, because one of its rows is to be shown.
+- A `ListFolder` without `on_toggle` shows the folder as the caller says and a press changes nothing. The caller owns the state, so it can open or close every folder at once.
 - A control in `leading` or `trailing` takes its own press, since the base stops propagation. The row does not open then.
 - `Placed` holds the bounds of the last frame, so it is empty until the row has been drawn once.
 - Row ids must be unique and stable: the springs and transitions are keyed on them.

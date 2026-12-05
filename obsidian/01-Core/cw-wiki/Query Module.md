@@ -18,9 +18,9 @@ Serves the read side of the wiki to the app and to coding agents. The vault hold
 
 `list_notes` loads the vault metadata and turns each entry into a `NoteInfo` through `info`, sorted by path. `info` sets the lifecycle state, the `gone` reason when what the note describes has left the repository, and where the explanation stands. A note kind that is not explainable, and an adopted note nobody explained, get `None`. Otherwise it is `Waiting` (rules wrote it, no agent has), `Explained`, or `Behind` (the entry lists files that changed after the agent wrote).
 
-`read_note_as` finds the entry with `find_entry`. That tries the vault path, then the path with `.md` added, then the note name without case. The found path goes through `check_vault_path`. With `View::Whole` it returns the text and the note's pictures, read from the illustration file whose path `cw_illustrate::file_for` gives for the note. With `View::Agent` it runs `agent_view` and returns no pictures. `agent_view` cuts the rule-made `How it works` section from Concept notes only. The cut is skipped when an agent wrote that section.
+`read_note_as` finds the entry with `find_entry`. That tries the vault path, then the path with `.md` added, then the note name without case. The found path goes through `check_vault_path`. If the file is gone from disk while its entry is still in the manifest, the answer is a not-found error that says a sync will update the wiki, not an I/O failure. With `View::Whole` it returns the text and the note's pictures, read from the illustration file whose path `cw_illustrate::file_for` gives. With `View::Agent` it runs `agent_view` and returns no pictures. `agent_view` cuts the rule-made `How it works` section from Concept notes only. The cut is skipped when an agent wrote that section.
 
-`symbol_detail` finds a symbol by qualified or bare name. It collects `depends_on` and `used_by` from dependency edges, including the edges of its methods. It drops relations to itself and its own members, then sorts and removes duplicates. It also lists the notes that cite the symbol's file. `context` returns file detail (imports, importers) when the target is an indexed path, else symbol detail. `dependency_path` builds a graph of dependency edges and returns the shortest chain. `answer` searches notes and symbols and joins the summaries of up to 3 note hits.
+`symbol_detail` finds a symbol by qualified or bare name. It collects `depends_on` and `used_by` from dependency edges, including the edges of its methods, drops relations to itself and its own members, then sorts and removes duplicates. It also lists the notes that cite the symbol's file. `context` returns file detail when the target is an indexed path, else symbol detail. `dependency_path` builds a graph of dependency edges and returns the shortest chain. `answer` searches notes and symbols and joins the summaries of up to 3 note hits.
 
 `status` counts files, symbols, edges, live notes and pending proposals, and compares the vault commit with the head commit.
 
@@ -63,7 +63,7 @@ And 9 more items.
 ## Used by
 
 - [[Api Module]] — from `ask`, `context`, `dependency_path`, `list_notes`
-- [[cw-wiki]] — from `a_link_by_folder_path_opens_its_note`, `a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_submission_is_woven_into_the_note_and_recorded`
+- [[cw-wiki]] — from `a_link_by_folder_path_opens_its_note`, `a_listed_note_whose_file_is_gone_is_not_found`, `a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`
 - [[Explanations Module]] — from `brief`, `row`, `submit`
 - [[Workspace Module (cw-server)]] — from `summarize`
 
@@ -71,6 +71,7 @@ And 9 more items.
 
 - `write_note` leaves the manifest alone on purpose. The changed hash is what marks the note as human-edited, so CodeWiki stops overwriting it. The note must already exist.
 - `check_vault_path` rejects empty paths, `\`, `:`, a leading `/`, empty, `.`, `..` and hidden segments, and anything not ending in `.md`. A bad path gives an invalid error, an unknown note a not-found error.
+- A listed note whose file was deleted outside the app still shows in `list_notes`, but reading it is a not-found error until the next sync. Callers such as the server answer 404 for it.
 - `agent_view` ignores `## ` lines inside code fences. Only Concept notes are cut. Flow and other kinds come back whole.
 - `dependency_path` returns an empty list, not an error, when a symbol is not in the graph or no path exists. An unknown name is a not-found error.
 - A note with no summary adds nothing to `answer`. When no note has one, `answer` returns a fixed hint text.

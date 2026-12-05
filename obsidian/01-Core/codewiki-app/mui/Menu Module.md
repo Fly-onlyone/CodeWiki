@@ -53,9 +53,10 @@ And 1 more private item with no comment.
 
 ## Depends on
 
-- [[List Module]] — uses `icon`, `new`, `subheader`, `trailing`
+- [[ListItemButton]] — uses `icon`, `new`, `trailing`
 - [[Motion Module (mui)]] — uses `MENU`, `enter`
 - [[Surfaces Module]] — uses `divider`, `paper`
+- [[List Module]] — uses `subheader`
 - [[Zoom Module]] — uses `px`
 - [[Glyph]] — uses `Glyph`
 

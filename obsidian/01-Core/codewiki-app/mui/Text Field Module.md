@@ -50,8 +50,8 @@ And 4 more private items with no comment.
 
 ## Used by
 
+- [[codewiki-app]] — from `find_bar`, `palette_view`, `sidebar`, `toolbar`
 - [[Doc View Module]] — from `choices_row`, `draw`, `row`, `secret_control`
-- [[codewiki-app]] — from `palette_view`, `toolbar`
 - [[Select Module]] — from `render`
 
 ## Gotchas

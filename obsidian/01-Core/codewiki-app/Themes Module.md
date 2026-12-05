@@ -20,7 +20,7 @@ This module owns the color themes: it loads the bundled ones, loads the user's o
 
 `resolve` uses the saved name if the theme is still on offer. With no saved name it gives `DEFAULT_THEME`, which is GitHub Dark Dimmed. A saved name that is gone, such as an old CodeWiki Ember, falls back to the default of its mode: `DEFAULT_LIGHT_THEME` (GitHub Light) when the name ends in " Light", else `DEFAULT_THEME`. The setting is then rewritten.
 
-`apply` standardizes the config, restores the baseline, applies the config and rebases zoom so sizes are those at 100% before scaling. `select` applies by name and saves the choice through [[Prefs Module]].
+`apply` standardizes the config, restores the baseline, applies the config, tells the [[Win32 Module]] whether the theme is dark (`prefer_menu_mode`, so the tray icon's menu matches), and rebases zoom so sizes are those at 100% before scaling. `select` applies by name and saves the choice through [[Prefs Module]].
 
 `Brand::of` maps primary to the theme's primary, secondary to its link color, and tertiary to its sidebar primary. The kit draws nothing in the third, so the app uses it for what should stand apart.
 
@@ -61,6 +61,7 @@ And 1 more private item with no comment.
 - [[Bundled Themes Module]] — uses `BUNDLED`, `BUNDLED_NAMES`
 - [[Contrast Module]] — uses `Rgb`, `parse_hex`
 - [[Standard Module]] — uses `readable_on`, `standardize`
+- [[Win32 Module]] — uses `prefer_menu_mode`
 - [[Zoom Module]] — uses `rebase_theme`
 - [[Glyph]] — uses `path`
 
@@ -68,9 +69,10 @@ And 1 more private item with no comment.
 
 - [[codewiki-app]] — from `main`, `open_theme_menu`, `palette_matches`, `select_theme`
 - [[Backdrop Module]] — from `shapes`, `sky`
-- [[List Module]] — from `render`, `subheader`
 - [[Reading Module]] — from `frame`, `style`
 - [[Doc View Module]] — from `choice_tint`
+- [[List Module]] — from `subheader`
+- [[ListItemButton]] — from `render`
 
 ## Gotchas
 

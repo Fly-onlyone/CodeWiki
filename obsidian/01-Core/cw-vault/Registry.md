@@ -57,6 +57,7 @@ Members:
 - [[Lint Module]] — from `link_resolution_rate`, `lint`
 - [[Generate Module]] — from `Links`, `generate_with`
 - [[VaultMeta]] — from `registry`, `save`
+- [[Gone Module]] — from `dangling`
 
 ## Gotchas
 

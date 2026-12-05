@@ -72,8 +72,8 @@ And 3 more items.
 - [[Base Module]] — from `new`
 - [[Button Module]] — from `render`
 - [[Interaction Module]] — from `DARK`
-- [[List Module]] — from `render`
 - [[Menu Module]] — from `render`
+- [[Tabs Module]] — from `render`
 
 ## Gotchas
 

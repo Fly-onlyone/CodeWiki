@@ -51,7 +51,10 @@ No sign-in. The token in the instance message is a random 128-bit value that pro
 - Indexing a `Value` never panics. A missing field gives `Null`, and `as_str` on `Null` gives `None`. Code must pick a default on purpose, such as an empty string or zero. A renamed server field then shows as empty text, not as an error.
 - Numbers: `as_u64` returns `None` for a negative or fractional number, and `as_f64` accepts integers too.
 - A page function given the wrong shape, such as a string where a list is expected, yields an empty page. The review queue's `pending` has a test for this.
+- A search hit of a kind the app does not open gives `None` from `hit_target` in `live.rs` and is skipped.
 - `graph.rs` drops edges whose index is out of range or that point at themselves, so a bad answer cannot crash drawing.
+- The settings view sends a field as `{"set": value}` or `{"remove": true}`. A change to the embedder section is detected by reading that body (`changes_the_embedder`), so a new settings field in that section needs the check kept in step.
+- The embedding job is kept as a loose `Value` (`job_in`, `job_ended`). A `null` or missing `job` means no job; the end of a job is found by comparing the phase before and after.
 - `decode` returns `None` for any bad line, so a wrong or old message is ignored without a log entry.
 
 ## See also

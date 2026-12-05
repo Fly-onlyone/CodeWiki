@@ -18,11 +18,11 @@ The values in `DARK` are stronger than MUI's own and TradingAgent's, because tho
 
 ## How it works
 
-`DARK` is the only table of numbers. `Interaction::for_mode` turns it into the values for a light theme: state fills (hover, pressed, selected, toggled, tab fills) are multiplied by `LIGHT_RATIO`, which is the light hover over the dark hover from the token table (0.5). Every lift (icon, label, icon button, toggled icon, link) is negated, so a light theme darkens where a dark one brightens. Row fills, lengths, springs and ripple opacities stay as they are.
+`DARK` is the only table of numbers. `Interaction::for_mode` turns it into the values for a light theme: state fills (hover, pressed, selected, toggled, tab fills) are multiplied by `LIGHT_RATIO`, which is the light hover over the dark hover from the token table (0.5). Every lift (icon, label, icon button, toggled icon, link) is negated, so a light theme darkens where a dark one brightens. The found-text wash takes the separate `LIGHT_FOUND` values. Row fills, lengths, springs and ripple opacities stay as they are.
 
 `current(cx)` reads the active theme and returns the right set. Every `mui` control calls it at render time, so a theme switch takes effect at once.
 
-Two helpers do the color work. `lift` changes only lightness and clamps it to 0..1, so a tinted icon keeps its hue and saturation. `pressed` raises a fill's alpha toward the pressed alpha by a progress from 0 to 1; it never lowers it.
+Three helpers do the color work. `lift` changes only lightness and clamps it to 0..1, so a tinted icon keeps its hue and saturation. `pressed` raises a fill's alpha toward the pressed alpha by a progress from 0 to 1; it never lowers it. `found_wash` gives the color behind text a search found: the theme's yellow, at the lightness `found_tone`, made opaque over the surface behind the text. The alpha is `found_current` for the match the find bar is at, and `found` for every other match. The sidebar's filter and find in note both use it, and `found` applies it in the active theme.
 
 `Accent` names which theme color a selected or switched-on control takes: `Primary`, or `Secondary`, which is the theme's link color.
 
@@ -32,7 +32,10 @@ Two helpers do the color work. `lift` changes only lightness and clamps it to 0.
 - `pub enum Accent` — A color a selected or switched-on control takes, from the active theme.
 - `pub struct Interaction` — the strengths. Fills are opacities of the control's color, lifts are changes of lightness, lengths are in pixels.
 - `pub const DARK: Interaction` — the values for a dark theme, chosen by eye on 2026-11-25.
+- `const LIGHT_FOUND: (f32, f32, f32)` — the wash of found text on a light theme, where the dark theme's amber would darken the page under dark text; chosen with the contrast test, on 2026-12-05.
 - `pub fn current(cx: &App) -> Interaction` — the values in effect for the active theme.
+- `pub fn found_wash(yellow: Hsla, under: Hsla, look: &Interaction, at: bool) -> Hsla` — the wash behind text a search found on the opaque surface `under`, from the theme's `yellow`: behind the match find in note is at when `at`, else behind any match. Opaque.
+- `pub fn found(cx: &App, under: Hsla, at: bool) -> Hsla` — `found_wash` in the active theme.
 - `pub fn lift(color: Hsla, amount: f32) -> Hsla` — `color` made `amount` lighter, or darker for a negative amount. Hue and saturation stay, so a tinted icon keeps its kind.
 - `pub fn pressed(rest: Hsla, alpha: f32, progress: f32) -> Hsla` — `rest` on its way to the pressed fill `alpha`, `progress` of the way. A fill already stronger than the pressed one stays as it is.
 
@@ -44,14 +47,14 @@ Two helpers do the color work. `lift` changes only lightness and clamps it to 0.
 
 ## Used by
 
-- [[List Module]] — from `fill`, `icon_color`, `render`
 - [[Button Module]] — from `glow`, `render`
+- [[List Module]] — from `fill`, `icon_color`
+- [[codewiki-app]] — from `mark_finds`
 - [[Base Module]] — from `attach`
 - [[Checkbox Module]] — from `of`
 - [[Select Module]] — from `render`
 - [[Switch Module]] — from `render`
 - [[Tabs Module]] — from `render`
-- [[Text Field Module]] — from `render`
 
 ## Gotchas
 
@@ -59,6 +62,7 @@ Two helpers do the color work. `lift` changes only lightness and clamps it to 0.
 - Row fills do not halve in light mode. Only the state fills do.
 - A lift is signed. Add a new lift field to the negated list in `for_mode`, or light themes will brighten instead of darken.
 - `pressed` leaves a fill that is already stronger than the pressed alpha untouched, so a press never weakens a selected control.
+- Found text keeps its own color on the wash, so the wash must stay light enough for dark text and dark enough for light text. `LIGHT_FOUND` was chosen with the contrast test, which holds text on both washes to AA. Retune the three numbers together.
 - Tests pin the order of strengths (row hover < selected < selected hover < pressed). A retune that breaks it fails a test.
 
 ## See also

@@ -18,10 +18,10 @@ tags: [core, codewiki-app]
 
 A page starts with `Doc::new(title)`, optionally `lead`, and then fills itself with `push`, or with the shortcuts `heading` and `text`. The blocks stay in order. A [[Block]] such as a card holds its own list of blocks, so a page is a tree.
 
-Six methods exist only in tests and read a page back:
+Five methods exist only in tests and read a page back:
 
 - `flat` lists every block, with card bodies opened out.
-- `tables`, `headings` and `words` pick out tables, headings and all visible text, one block to a line.
+- `tables`, `headings` and `words` pick out tables, headings and all visible text, one block to a line. `words` also adds a control's help line.
 - `actions` lists every [[Action]] a link, row (and its aside buttons), button, choice, unlocked switch or select, or secret control carries. Disabled buttons are left out.
 - `fields` lists the inputs the page asks the user to fill in.
 

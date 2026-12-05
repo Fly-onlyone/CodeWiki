@@ -18,7 +18,7 @@ tags: [core, codewiki-app]
 
 Small helpers in the [[Doc Module]] build spans: `text`, `strong`, `code`, and the link makers `file`, `symbol` and `note`. `file` labels a link with its path. `symbol` labels it with the last part of the qualified name. Both set `code: true`, so the label is set in the code font. `note` takes any label and sets `code: false`.
 
-`rich` turns backend text into a line. It splits at backticks, so every second part, between two backticks, becomes a code span and the rest plain text. Empty parts are dropped.
+`rich` turns backend text into a line. It splits at backticks, so every second part, between two backticks, becomes a code span and the rest plain text. Empty parts are dropped. An unclosed backtick still shows its text.
 
 A table cell can wrap a span or a whole line through `From<Span>` and `From<Line>`.
 

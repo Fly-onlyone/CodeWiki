@@ -47,10 +47,10 @@ No sign-in. serde holds no secret and talks to no service.
 
 ## Gotchas
 
-- Adding a field without `#[serde(default)]` to a type that is read from disk breaks older files. Stored data such as symbol `attrs` and the optional fields of a registered repository use `default` for this reason.
+- Adding a field without `#[serde(default)]` to a type that is read from disk breaks older files. Stored data such as symbol `attrs`, the optional fields of a registered repository and a proposal's `kind` use `default` for this reason: a proposal file written before agents existed still reads, as a sync's.
 - A renamed enum variant changes the stored or sent text. `rename_all` is part of the format, so change it with care.
 - Files with a `version` field, such as the agents-off list, refuse a version they do not know instead of guessing.
-- On the MCP side, a doc comment on a parameter field is the text an agent reads. Editing it changes the tool's description.
+- On the MCP side, a doc comment on a parameter field is the text an agent reads, and every optional parameter needs `default`. Editing a comment changes the tool's description.
 - An unknown field in a request body is ignored unless the type says otherwise, so a misspelled option fails silently.
 - A stored column that fails to decode is an error for crates, but a dependency name list falls back to empty.
 

@@ -51,9 +51,7 @@ Modules:
 - [[Semantic Module]] — from `nearest`, `search_with`
 - [[Service Module]] — from `index_notes`, `reindex`
 - [[Run]] — from `plan`, `store`
-- [[codewiki]] — from `run`
 - [[Embed Job Module]] — from `embed_repo`
-- [[Query Module]] — from `answer`
 
 ## Gotchas
 

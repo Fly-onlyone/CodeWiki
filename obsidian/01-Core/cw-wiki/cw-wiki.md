@@ -68,7 +68,7 @@ Modules:
 
 - [[Explanations Module]] — uses `Brief`, `DEFAULT_LIMIT`, `MAX_LIMIT`, `MAX_SECTION_WORDS`
 - [[Git Module]] — uses `at_head`, `head_commit`, `history_paths`, `is_linked_worktree`
-- [[Proposal Module]] — uses `Proposal`, `get`, `list`, `patch_text`
+- [[Proposal Module]] — uses `Inferred`, `Proposal`, `get`, `list`
 - [[Ci Module]] — uses `CheckFinding`, `check`, `fails`, `to_junit`
 - [[Gitintel Module]] — uses `blast_radius`, `change_risk`, `file_risk`, `hotspots`
 - [[Coverage Module]] — uses `import`, `import_text`, `load`, `report`

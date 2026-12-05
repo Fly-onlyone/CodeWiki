@@ -38,6 +38,7 @@ Keeps the list of note names for a vault. Links between notes use the title only
 - [[Generate Module]] — from `generate_with`, `planned_path`
 - [[VaultMeta]] — from `registry`, `save`
 - [[Decisions Module]] — from `create`
+- [[Gone Module]] — from `dangling`
 
 ## Gotchas
 

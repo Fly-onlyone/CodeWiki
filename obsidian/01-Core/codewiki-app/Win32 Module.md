@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-GPUI, the UI toolkit, cannot do a few things Windows needs: hide a window to the tray, keep the tray icon alive on Alt+F4, read the mouse wheel setting, let a second launch take the foreground, and catch Ctrl+C from an IDE's Stop button. This module does them with raw Win32 calls.
+GPUI, the UI toolkit, cannot do a few things Windows needs: hide a window to the tray, keep the tray icon alive on Alt+F4, read the mouse wheel setting, let a second launch take the foreground, catch Ctrl+C from an IDE's Stop button, and draw the tray icon's menu dark when the theme is dark. This module does them with raw Win32 calls.
 
 It is the only module of the workspace allowed to use `unsafe`. Each call sits behind a safe function, and each has a SAFETY comment that says what it needs.
 
@@ -24,6 +24,8 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 
 `on_console_stop` stores a callback in `CONSOLE_STOP` and registers `console_handler`. On Ctrl+C or Ctrl+Break the handler calls the callback and reports the event as handled. `main` passes a callback that sends `Event::Quit`, so the normal quit hook runs. Other events (console close, logoff, shutdown) go on to Windows.
 
+`prefer_menu_mode(dark)` makes the menus Windows draws for this process dark or light. The tray icon's menu is one of them, and it follows nothing of GPUI. The first call looks up two unnamed exports of `uxtheme.dll` by number, `SetPreferredAppMode` and `FlushMenuThemes`, and keeps the result in `MENU_MODE`. Each call then sets the mode and flushes the menu themes. The theme code calls it from `apply`, so the menu follows every theme change. Where the build is older than Windows 10 1903, or the lookup fails, the menus stay light and one warning is logged.
+
 `small_icon_size`, `wheel_scroll_lines` and `allow_foreground` read a system setting or pass a process id by value. The first two fall back to 16 and 3 when the call fails.
 
 ## Items
@@ -37,13 +39,19 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 - `pub fn is_foreground(window: Hwnd) -> bool` — whether the window is the one the user works in: the foreground window. A window on screen behind another is not.
 - `static TRAY_PROCEDURE: AtomicIsize` — the window procedure the tray icon's window had before `keep_open` replaced it; 0 until then.
 - `pub fn keep_open(window: HWND)` — make the window behind the tray icon ignore a request to close. The tray icon lives in a window of its own that never shows. Opening the icon's menu makes that window the one that has the keyboard, and it stays so after the menu closes. Alt+F4 then goes to it. Windows' own answer to that is to destroy the window, and the icon went with it while the app ran on, with nothing left on screen to reach it by. The window must end only when the icon is dropped, which destroys it directly and asks nobody. `window` is what `TrayIcon::window_handle` returns: a window of this process that lives as long as the icon. Call this once, from the thread that made the icon, before that thread handles another message.
-- `tray_procedure` — the tray window's procedure after `keep_open`: a close request is answered as handled and does nothing; every other message goes to the procedure the window had before.
 - `pub fn small_icon_size() -> u32` — the side of a small icon, as in the notification area, in pixels on the main screen.
 - `pub fn wheel_scroll_lines() -> u32` — how many lines one notch of the mouse wheel scrolls, as set in Windows. GPUI reports a notch as that many lines; zoom counts notches.
+- `const PREFERRED_APP_MODE_BUILD: u32` — the first Windows build on which export 135 of `uxtheme.dll` is `SetPreferredAppMode`: Windows 10 1903. On 1809 (17763) the same number is `AllowDarkModeForApp(bool)`, and before that it is no such function.
+- `const FORCE_DARK: i32` — `PreferredAppMode::ForceDark` and `ForceLight`. The others are `Default` (0, always light) and `AllowDark` (1, as Windows is set).
+- `fn has_preferred_app_mode(build: u32) -> bool` — whether export 135 of `uxtheme.dll` is `SetPreferredAppMode` on `build`.
+- `struct MenuModeCalls` — the two functions of `uxtheme.dll` that `prefer_menu_mode` calls.
+- `pub fn prefer_menu_mode(dark: bool)` — draw the menus Windows draws for this process dark or light: the tray icon's menu, which `tray-icon` shows with `TrackPopupMenu` and which follows nothing of GPUI. Call it with the theme's mode, at the start and after each change of theme; the next menu opened takes it. The mode is the whole process's. Windows has no documented call for it: these are `SetPreferredAppMode` and `FlushMenuThemes`, exports 135 and 136 of `uxtheme.dll`, found by number, as Notepad++ (`DarkMode.cpp`), ysc3839's win32-darkmode (`DarkMode.h`) and gpui-component's native menu (`native_menu/windows.rs`, the text fields' Cut/Copy/Paste menu) call them. Where they are missing, or the build is older than 1903, the menus stay light and one warning is logged.
+- `fn windows_build() -> Option<u32>` — the Windows build this runs on, as the kernel reports it whatever the program's manifest says.
 - `pub fn allow_foreground(pid: u32)` — let the process `pid` bring one of its windows to the front. Windows lets only the process the user is working with take the foreground. A second launch of the app is that process: the user has just started it. It hands its request to the app that is already running, and that one, in the background until now, could only flash its taskbar button. The second launch calls this first, with the running app's id. It fails when this process may not take the foreground either; the window then flashes, which is all that can be done.
 - `static CONSOLE_STOP: OnceLock<Box<dyn Fn() + Send + Sync>>` — what `on_console_stop` was given; unset until then.
 - `pub fn on_console_stop(stop: impl Fn() + Send + Sync + 'static)` — call `stop` when the console the app runs in sends Ctrl+C or Ctrl+Break, as an IDE's Stop button does, instead of letting Windows end the process. Windows' own answer ends the process at once, with exit code 0xc000013a. That skips `on_app_quit`, so the backend is never asked to stop: started with no console, it never sees the Ctrl+C and runs on, serving the old build and keeping its file locked. `stop` runs on a thread Windows makes for the event; it should hand the request over and return. A release build has no console, so there the handler never runs. The first call counts; later ones do nothing.
-- `unsafe extern "system" fn console_handler(event: u32) -> windows_sys::core::BOOL` — the console control handler `on_console_stop` adds: Ctrl+C and Ctrl+Break go to its `stop` and count as handled; every other event (the console closing, logoff, shutdown) goes on to Windows' own answer.
+
+And 6 more items.
 
 ## Depends on
 
@@ -55,6 +63,7 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 - [[codewiki-app]] — from `AppView`, `listen`, `main`, `new`
 - [[Backdrop Module]] — from `render`
 - [[Instance Module]] — from `hand_over`
+- [[Themes Module]] — from `apply`
 - [[Tray Module]] — from `new`
 
 ## Gotchas
@@ -65,6 +74,7 @@ It is the only module of the workspace allowed to use `unsafe`. Each call sits b
 - Without `keep_open`, Alt+F4 on the tray window destroys it and the icon vanishes while the app keeps running.
 - `on_console_stop`: the first call wins; later calls do nothing. The callback runs on a thread Windows makes, so hand the request over and return. Release builds have no console, so it never fires there.
 - Without it, Ctrl+C ends the process at once (exit code 0xc000013a), skips the quit hook, and leaves the backend running with its file locked.
+- `prefer_menu_mode` relies on undocumented exports found by number. The mode is the whole process's, and the next menu opened takes it. A menu already open does not change.
 - `allow_foreground` can fail. Then the window only flashes in the taskbar.
 
 ## See also

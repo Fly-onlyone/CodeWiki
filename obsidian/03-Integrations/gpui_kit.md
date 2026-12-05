@@ -49,9 +49,12 @@ No sign-in. It is a local library with no network access.
 - The outline and link hover depend on the patched `gpui-base` in `vendor`: `headings`, `block_top` and `LinkHoverStyle` do not exist in the published crate. After a kit upgrade, drop the patch or port it again.
 - A font family the text system does not list falls back to the system font silently. `fonts::register` warns only in debug builds, and a test compares family names with the bundled themes.
 - The toolkit paints the theme background over the whole window, which hides the backdrop. After opening the window, `main` sets the root's background to transparent.
-- The toolkit cannot blur content inside a window. The glass look comes from the window backdrop plus partly transparent colors, so check text contrast against each theme. `BACKDROP_STRENGTH` is asserted at most 0.3 at compile time, because the chrome's opacity is fitted to it; a stronger sky would force the chrome nearly opaque.
+- The toolkit cannot blur content inside a window. The glass look comes from the window backdrop plus partly transparent colors, so check text contrast against each theme. `BACKDROP_STRENGTH` is asserted at most 0.3 at compile time.
 - The kit's own components draw a few Lucide icons. They load only because `AppAssets` falls back to the kit's assets, and a test checks it. Do not drop that fallback. An unknown icon path is an error, not a blank.
-- `main.rs` imports `gpui_kit::*`, so a name clash is easy to cause when adding a type with a common name.
+- Icon colors come from the theme, not from the SVG files: `icons::hue` names a theme color for each kind of icon.
+- A window started for the tray has never been on screen. GPUI places it when it is first activated, so the app waits for that before it shows the window.
+- A kit input hands on its `Search` (Ctrl+F) and its `Escape` when it has no use for them, and the note's view has no `Escape` action at all, so it arrives as a plain key press. `main.rs` handles all three paths.
+- `main.rs` imports `gpui_kit::*`, so a name clash is easy to cause.
 
 ## See also
 

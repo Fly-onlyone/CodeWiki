@@ -16,7 +16,7 @@ A lazy view of what git knows about the repository, used when a sync decides abo
 
 ## How it works
 
-Each answer sits in a `OnceCell`, filled by a function of the `git` module on the first call. `new` is cheap and builds nothing. `knew` says a commit once held a path, as a file or, from a folder set built from the history, as a folder. `has_at_head` says the commit at HEAD still has the path, so the deletion is not committed. `holds` says git can bring a note back as it is now: the note file must be in the recoverable set, and so must its picture, if it has one. `of_generated`, `of_adopted` and `cited` in [[Gone Module]] use these answers.
+Each answer sits in a `OnceCell`, filled by a function of the `git` module on the first call. `new` is cheap and builds nothing. `knew` says a commit once held a path, as a file or, from a folder set built from the history, as a folder. `nearest_held_folder` finds, for a path git never held, the nearest parent folder that a commit once held; `cited` in [[Gone Module]] then checks that this folder is gone from disk and from HEAD before it judges the path. `has_at_head` says the commit at HEAD still has the path, so the deletion is not committed. `holds` says git can bring a note back as it is now: the note file must be in the recoverable set, and so must its picture, if it has one. `of_generated`, `of_adopted` and `cited` in [[Gone Module]] use these answers.
 
 ## Items
 
@@ -27,6 +27,8 @@ Members:
 - `pub(crate) fn new(root: &'a Path) -> Self` — internal method, returns `Self`; called by `generate_with`, `retire`.
 - `pub(crate) fn root(&self) -> &Path` — the repository folder this view is of.
 - `pub(crate) fn knew(&self, path: &str) -> bool` — true when a commit once held `path`, as a file or as a folder.
+- `fn folders(&self) -> &HashSet<String>` — every folder a commit once held.
+- `pub(crate) fn nearest_held_folder(&self, path: &str) -> Option<String>` — the nearest folder above `path` that a commit once held, for a path git never held itself.
 - `pub(crate) fn has_at_head(&self, path: &str) -> bool` — true when the commit at `HEAD` still has `path`, as a file or as a folder: its deletion is not committed.
 - `pub(crate) fn recoverable(&self) -> &HashSet<String>` — see `git::recoverable`.
 - `pub(crate) fn changed(&self) -> Option<&HashSet<String>>` — see `git::changed`.
@@ -39,6 +41,7 @@ Members:
 
 - [[Git Module]] — uses `at_head`, `changed`, `history_paths`, `moves`
 - [[cw-illustrate]] — uses `file_for`
+- [[Gone Module]] — uses `nearest_folder`
 - [[NoteEntry]] — uses `NoteEntry`
 
 ## Used by

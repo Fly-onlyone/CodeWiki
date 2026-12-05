@@ -20,7 +20,7 @@ Imported by 3 source files. Main users:
 
 ## Configuration
 
-- `crates/cw-core/Cargo.toml`, `crates/cw-update/Cargo.toml` — declare the dependency: version `0.11.1`, locked `0.11.1`
+- `crates/cw-core/Cargo.toml`, `crates/cw-update/Cargo.toml` — declare the dependency: version `0.11.1`, locked `0.11.3`
 
 ## Wire-up
 

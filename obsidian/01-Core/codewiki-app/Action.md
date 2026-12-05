@@ -21,7 +21,7 @@ This split keeps pages free of window code. A page says "open this note" or "tur
 The variants fall into a few groups.
 
 - Navigation: `Note`, `Symbol` and `File` open a note, a symbol page or a source file page. `Settings` opens the settings at a [[Category]], or at the first one. `OpenRepo`, `OpenReview` and `OpenFolder` move between repositories.
-- Switches and choices of the app: `Motion`, `Zoom`, `Theme`, `Autostart`, `AutoUpdate`, `AutoExplain`, `AutoExplainCount`, `OpenLast`, `Backdrop`, `TabsOn`, `NotesInNewTab`, `ErrorReports` and `LogLevel`. The `bool` variants carry the new state the click asks for, not a toggle. `AutoExplainCount` carries a [[Count]]: how many waiting notes a session explains by itself.
+- Switches and choices of the app: `Motion`, `Zoom`, `Theme`, `Autostart`, `AutoUpdate`, `AutoExplain`, `AutoExplainCount`, `OpenLast`, `RememberFolders`, `Backdrop`, `TabsOn`, `NotesInNewTab`, `ErrorReports` and `LogLevel`. The `bool` variants carry the new state the click asks for, not a toggle. `AutoExplainCount` carries a [[Count]]: how many waiting notes a session explains by itself. `RememberFolders` keeps the sidebar's open folders for the next run, or stops doing so.
 - Agent folders: `KeepAgentsOut`, `LetAgentsIn`, `PickAgentsFolder`, `ResetAgentsList`.
 - Backend and secrets: `SetSetting`, `ReplaceSecret`, `KeepSecret`, `RemoveSecret` (each names a [[FieldId]]), `TestEmbedder`, `RefreshEmbedModels`, `ConnectRemote`, `UseLocalBackend`, `ForgetRemote`, `CancelEmbedJob`.
 - Housekeeping: `Reconnect`, `Sync`, `CheckUpdates`, `InstallUpdate`, `OpenLogs`, `OpenDataFolder`, `ForgetRepo`.

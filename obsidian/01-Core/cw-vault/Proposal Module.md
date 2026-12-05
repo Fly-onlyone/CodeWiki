@@ -20,22 +20,22 @@ Three kinds of proposal exist. A sync proposes when the code under a note change
 
 Each proposal lives in a `proposals` folder under the metadata folder, as files with one id: a `.json` record (the `Proposal` type), the proposed text as `.md`, a unified `.patch`, and for an agent with pictures an `.openui` file.
 
-`create` queues a sync's proposal. `create_agent` queues an agent's, named by a hash of the proposed text and pictures, so the same offer twice is one proposal. Both go through `create_as`, which first deletes an older pending proposal of the same note and the same kind, then writes the files. The record stores `base_hash`, the hash of the note as it was. Ids differ by kind: a sync's is the note slug plus a hash, an agent's has `agent` in the middle.
+`create` queues a sync's proposal. `create_agent` queues an agent's, named by a hash of the proposed text and pictures, so the same offer twice is one proposal. Both go through `create_as`, which first deletes an older pending proposal of the same note and the same kind, then writes the files. The record stores `base_hash`, the hash of the note as it was. A sync's id is the note slug plus a hash; an agent's has `agent` in the middle.
 
-`create_retire` takes a list of `Retired` notes and makes one proposal for all of them, with id `retire-` and a hash of their paths and base hashes. The same notes found again leave the proposal alone and return `None`. Different notes replace it. An empty list removes a pending retire proposal. `close_retire` records the decision; deleting the notes is the caller's work, since only the caller knows what git holds.
+`create_retire` takes `Retired` notes, sorted by path, and makes one proposal for all of them, with id `retire-` and a hash of their paths and base hashes. Its `.md` lists, per note, the gone paths git held (`cited`), the gone folders of paths git never held (`inferred`), and links that lead nowhere (`links`). The same notes found again return `None`. Different notes replace the proposal. An empty list removes a pending one. `close_retire` records the decision; deleting the notes is the caller's work, since only the caller knows what git holds.
 
-`approve` re-reads the note. If its hash is not `base_hash` any more, the proposal becomes `Superseded` and an error asks for a new proposal. Otherwise it writes the proposed text and marks the proposal `Approved`. `reject` marks it `Rejected`. `supersede` marks a pending proposal overtaken when what it says is no longer true.
+`approve` re-reads the note. If its hash is not `base_hash` any more, the proposal becomes `Superseded` and an error asks for a new one. Otherwise it writes the proposed text and marks the proposal `Approved`. `reject` marks it `Rejected`. `supersede` marks a pending proposal overtaken.
 
-`pending_ids` lists the ids of the pending proposals, reading only the id and status of each record, never a patch or a text. `pending_count` is its length. The backend status reports the ids, because a new proposal that replaces a pending one for the same note leaves the number unchanged.
+`pending_ids` lists pending ids, reading only the id and status of each record. `pending_count` is its length. The backend status reports the ids, because a replacement leaves the number unchanged.
 
 ## Items
 
 - `pub enum ProposalStatus` — public enum; used by `Head`, `Proposal`, `close_retire`.
 - `pub enum ProposalKind` — what made a proposal.
 - `pub struct Retired` — one note a retire proposal would delete.
+- `pub struct Inferred` — A path a note names that git never held, with the nearest folder above it that git held and that is gone now.
 - `pub struct Offer` — what an agent's proposal carries beside the note's text.
 - `pub struct Proposal` — public struct; used by `ProposalDetail`, `approve`, `approve_keeping`, `approve_proposal` and 15 more.
-- `pub const RETIRE_NOTE: &str` — the id every retire proposal's `note_id` holds: it stands for the vault.
 - `pub fn unified_diff(old: &str, new: &str, path: &str) -> String` — unified diff between two note texts, for display.
 - `create` — queue a sync's proposal. `current` is the note text on disk, empty for a new note. An earlier pending proposal of a sync for the same note is replaced; one of an agent stays.
 - `create_agent` — queue an agent's proposal: the note with the agent's sections woven in, and what comes with it. An earlier pending proposal of an agent for the same note is replaced; one of a sync stays, since it says something else: that the facts changed.
@@ -51,7 +51,7 @@ Each proposal lives in a `proposals` folder under the metadata folder, as files 
 - `pub fn supersede(vault: &Path, id: &str) -> Result<()>` — mark the pending proposal `id` as overtaken: what it would write is no longer true of the repository, so it can no longer be approved. A proposal that is not pending is left as it is.
 - `pub fn reject(vault: &Path, id: &str) -> Result<Proposal>` — reject a pending proposal. The caller records `input_hash` on the note entry so the same change is not proposed again.
 
-And 9 more items.
+And 10 more items.
 
 ## Depends on
 
@@ -63,10 +63,10 @@ And 9 more items.
 
 ## Used by
 
-- [[cw-wiki]] — from `a_fault_the_owner_wrote_is_not_held_against_the_agent`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`, `a_proposal_that_waits_for_a_note_of_something_gone_cannot_be_approved`, `an_explained_note_changed_by_hand_gets_a_proposal_with_the_explanation`
+- [[cw-wiki]] — from `a_fault_the_owner_wrote_is_not_held_against_the_agent`, `a_note_about_a_placeholder_in_a_folder_that_is_gone_waits_to_be_retired`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`, `a_note_whose_links_all_lead_nowhere_waits_to_be_retired`
 - [[Api Module]] — from `ProposalDetail`, `approve_proposal`, `get_proposal`, `list_proposals`
+- [[Gone Module]] — from `Cited`, `cited`, `keep_all`, `pending_retire`
 - [[Explanations Module]] — from `approve`, `approve_keeping`, `reject`, `submit`
-- [[Gone Module]] — from `keep_all`, `pending_retire`, `retire`
 - [[cw-server]] — from `repo_with_proposals`, `the_status_names_a_proposal_that_replaced_another`
 - [[codewiki]] — from `run`
 - [[Briefing Module]] — from `brief`

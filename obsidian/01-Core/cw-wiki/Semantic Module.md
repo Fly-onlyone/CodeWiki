@@ -52,7 +52,7 @@ And 6 more items.
 ## Depends on
 
 - [[Run]] — uses `finish`, `is_done`, `plan`, `progress`
-- [[cw-index]] — uses `document_opening`, `nearest`, `search`, `vector_kinds`
+- [[cw-index]] — uses `document_opening`, `nearest`, `vector_kinds`
 - [[Slot]] — uses `Slot`, `configure`, `new`
 - [[Index]] — uses `Index`, `meta`
 - [[Error Module]] — uses `Result`

@@ -4,7 +4,7 @@ tags: [moc, core, codewiki-app]
 
 # Core / codewiki-app — Map of Content
 
-> Notes for `codewiki-app`: 60 concepts.
+> Notes for `codewiki-app`: 62 concepts.
 
 ## Notes
 
@@ -26,6 +26,7 @@ tags: [moc, core, codewiki-app]
 - [[Doc View Module]] — draws a `Doc` with the `mui` components.
 - [[Editor Module]] — text logic for the note editor: wikilink completion and line endings.
 - [[FieldId]] — A setting the user types: each has one text input, which lives as long as the app does.
+- [[Find Module]] — finding text: where a query occurs in a string, ignoring case.
 - [[Fonts Module]] — fonts bundled in the binary.
 - [[Glass Module]] — glass: how see-through each surface is.
 - [[Glyph]] — an icon of the app: the path its SVG is served under.
@@ -53,12 +54,13 @@ tags: [moc, core, codewiki-app]
 - [[Settings Module]] — what the Settings page is made of, apart from how it is drawn: its categories, the fields a user types into, and the news shown beside one.
 - [[Settings Pages Module]] — the pages of the Settings: one for each `Category`, built from what the app knows and from what the backend says about its own settings (`GET /v1/settings`).
 - [[Settings View Module]] — the Settings page as the app's view draws and runs it.
+- [[Sidebar Tree Module]] — the sidebar's tree of notes: how the notes of a repository are grouped, and which of its folders are open.
 - [[Span]] — A stretch of text within a line.
 - [[Standard Module]] — standard levels for a theme the app did not ship.
 - [[Startup Module]] — which repository the app opens when it starts.
 - [[Status Module]] — what the app says about itself in the tray: what the backend is doing and whether an agent is using it.
 - [[Suggest Module]] — what the search field suggests while it is typed in: the hits of its text, looked up at each pause in typing, in a list under the field.
-- [[Suggestions]] — `Suggestions` struct defined in `codewiki_app::suggest` with 14 methods.
+- [[Suggestions]] — `Suggestions` struct defined in `codewiki_app::suggest` with 15 methods.
 - [[Supervisor]] — watches the backend and decides when, and how, to try it again.
 - [[Tab Ops Module]] — which tabs stay when some are closed: the logic of the tab menu, kept apart from the view so that it can be tested.
 - [[Tab Prefs Module]] — the two tab settings: whether the app has tabs at all, and whether a note the user opens goes to a tab of its own.
@@ -71,7 +73,7 @@ tags: [moc, core, codewiki-app]
 
 ## Folders
 
-- [[01-Core/codewiki-app/mui/_index|mui]] — 22 notes
+- [[01-Core/codewiki-app/mui/_index|mui]] — 23 notes
 
 ## See also
 

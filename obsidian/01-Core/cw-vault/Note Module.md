@@ -45,8 +45,8 @@ Understands the shape of a wiki note. It reads a note's text into parts: frontma
 - [[Explanation Module]] — from `extract`, `weave`
 - [[Lint Module]] — from `link_resolution_rate`, `lint`
 - [[Explanations Module]] — from `brief`, `submit`
+- [[Gone Module]] — from `after_removal`, `dangling`
 - [[Agentdocs Module]] — from `render`
-- [[Gone Module]] — from `after_removal`
 
 ## Gotchas
 

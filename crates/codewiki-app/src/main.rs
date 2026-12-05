@@ -267,11 +267,27 @@ struct Repo {
 /// the view itself; its slot is refreshed when the user leaves it.
 #[derive(Clone)]
 struct Tab {
+    /// What the tab bar knows the tab by while others close: the focus and
+    /// the hover stay on the tab, not on its place (`mui::tabs::Tab::key`).
+    key: u64,
     page: Page,
     history: Vec<Page>,
     /// The page is a note an approval wrote since the tab was left: load it
     /// again when the tab is shown, or an edit would save the old text.
     reload: bool,
+}
+
+impl Tab {
+    /// A tab on `page`, with no history and a key no other tab has.
+    fn new(page: Page) -> Self {
+        static NEXT_KEY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        Self {
+            key: NEXT_KEY.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            page,
+            history: Vec::new(),
+            reload: false,
+        }
+    }
 }
 
 /// Where a note that loads is shown.
@@ -835,11 +851,7 @@ impl AppView {
             kept: std::collections::HashMap::new(),
             page: Page::Message(String::new()),
             history: Vec::new(),
-            tabs: vec![Tab {
-                page: Page::Message(String::new()),
-                history: Vec::new(),
-                reload: false,
-            }],
+            tabs: vec![Tab::new(Page::Message(String::new()))],
             active_tab: 0,
             palette_open: false,
             palette_input,
@@ -1872,11 +1884,7 @@ impl AppView {
         self.notes_loaded = false;
         self.pending_proposals.clear();
         self.history.clear();
-        self.tabs = vec![Tab {
-            page: Page::Message(String::new()),
-            history: Vec::new(),
-            reload: false,
-        }];
+        self.tabs = vec![Tab::new(Page::Message(String::new()))];
         self.active_tab = 0;
         self.forget_waiting();
     }
@@ -3105,11 +3113,10 @@ impl AppView {
     }
 
     fn stash_tab(&mut self) {
-        self.tabs[self.active_tab] = Tab {
-            page: self.page.clone(),
-            history: std::mem::take(&mut self.history),
-            reload: false,
-        };
+        let tab = &mut self.tabs[self.active_tab];
+        tab.page = self.page.clone();
+        tab.history = std::mem::take(&mut self.history);
+        tab.reload = false;
     }
 
     /// Show the active tab's page. Returns whether its note must load again
@@ -3156,11 +3163,7 @@ impl AppView {
             return;
         }
         self.stash_tab();
-        self.tabs.push(Tab {
-            page,
-            history: Vec::new(),
-            reload: false,
-        });
+        self.tabs.push(Tab::new(page));
         self.active_tab = self.tabs.len() - 1;
         self.load_tab();
         cx.notify();
@@ -3216,11 +3219,7 @@ impl AppView {
             .collect();
         self.active_tab = outcome.active;
         if self.tabs.is_empty() {
-            self.tabs.push(Tab {
-                page: Page::Message(String::new()),
-                history: Vec::new(),
-                reload: false,
-            });
+            self.tabs.push(Tab::new(Page::Message(String::new())));
             self.active_tab = 0;
             self.load_tab();
             self.open_note(WIKI_MAP.into(), false, cx);
@@ -5154,17 +5153,22 @@ impl AppView {
             } else {
                 &self.tabs[index].page
             });
-            TabItem::new(title).when(closable, |tab| {
-                tab.suffix(
-                    IconButton::new(("close-tab", index), icons::CLOSE)
-                        .tooltip("Close tab (Ctrl+W)")
-                        .small()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.close_tabs(tab_ops::Close::One(index), cx);
-                        })),
-                )
-            })
+            TabItem::new(title)
+                .key(self.tabs[index].key)
+                .when(closable, |tab| {
+                    tab.suffix(
+                        // The row of tabs is one tab stop; Ctrl+W closes from
+                        // the keyboard.
+                        IconButton::new(("close-tab", index), icons::CLOSE)
+                            .tab_stop(false)
+                            .tooltip("Close tab (Ctrl+W)")
+                            .small()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.close_tabs(tab_ops::Close::One(index), cx);
+                            })),
+                    )
+                })
         });
         let tabs: Vec<TabItem> = tabs.collect();
         let (view, pressed) = (cx.entity().downgrade(), cx.entity().downgrade());

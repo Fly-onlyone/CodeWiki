@@ -547,6 +547,13 @@ pub enum Block {
         options: Vec<Choice>,
         locked: Option<String>,
         note: Option<Note>,
+        /// Typing on the closed control chooses, running the action of each
+        /// choice it finds, one per key (`mui::select::Select::typeahead`).
+        /// Only for a setting whose action takes effect at once, on this
+        /// machine, and does the same when run twice: one sent to the
+        /// backend answers later, in any order, and the control could end
+        /// on a choice the backend does not have.
+        typeahead: bool,
     },
     /// A setting that is typed. Its text is in the input the app keeps for
     /// `id`, not here.

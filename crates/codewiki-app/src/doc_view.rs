@@ -558,8 +558,17 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
             options,
             locked,
             note,
+            typeahead,
         } => {
-            let control = select_control(options, locked.is_some(), path, page, window, cx);
+            let control = select_control(
+                options,
+                locked.is_some(),
+                *typeahead,
+                path,
+                page,
+                window,
+                cx,
+            );
             setting_row(label, help, control, under(locked, note), cx)
         }
         Block::Field {
@@ -792,10 +801,12 @@ fn row(
         .into_any_element()
 }
 
-/// The closed control of a select. A click asks the owner for its list.
+/// The closed control of a select. A click asks the owner for its list;
+/// with `typeahead`, typing on it chooses (`Block::Select::typeahead`).
 fn select_control(
     options: &[Choice],
     disabled: bool,
+    typeahead: bool,
     path: &str,
     page: &Page,
     window: &mut Window,
@@ -838,25 +849,24 @@ fn select_control(
         .iter()
         .find(|option| option.selected)
         .and_then(|option| Some((option.icon?, choice_tint(option, cx))));
-    // Typing on the closed control chooses, as a click on a row of its list
-    // does.
-    let typeahead = {
-        let (on_action, choices) = (page.on_action.clone(), options.to_vec());
-        move |place: usize, window: &mut Window, cx: &mut App| {
-            if let Some(choice) = choices.get(place) {
-                on_action(&choice.action, window, cx);
-            }
-        }
-    };
     let select = Select::new(page.id(path), chosen)
         .open(open)
         .disabled(disabled)
         .when_some(icon, |select, (icon, tint)| select.icon(icon, tint))
-        .typeahead(
-            options.iter().map(|option| option.label.clone()),
-            options.iter().position(|option| option.selected),
-            typeahead,
-        )
+        // Typing on the closed control chooses, as a click on a row of its
+        // list does, where the block asks for it.
+        .when(typeahead, |select| {
+            let (on_action, choices) = (page.on_action.clone(), options.to_vec());
+            select.typeahead(
+                options.iter().map(|option| option.label.clone()),
+                options.iter().position(|option| option.selected),
+                move |place: usize, window: &mut Window, cx: &mut App| {
+                    if let Some(choice) = choices.get(place) {
+                        on_action(&choice.action, window, cx);
+                    }
+                },
+            )
+        })
         .on_click(request);
     anchor.track(select, |_, _| {}).w_full().into_any_element()
 }

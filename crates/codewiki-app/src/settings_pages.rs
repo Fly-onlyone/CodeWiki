@@ -173,6 +173,8 @@ fn appearance(model: &Model) -> Vec<Block> {
                         .collect(),
                     locked: None,
                     note: None,
+                    // A theme applies in this process, at once.
+                    typeahead: true,
                 },
                 Block::Text(vec![
                     text("Your own themes load from the "),
@@ -286,6 +288,8 @@ fn zoom_card(model: &Model) -> Block {
                     .collect(),
                 locked: None,
                 note: None,
+                // The zoom is set in this process, at once.
+                typeahead: true,
             },
             Block::Text(vec![
                 text("Ctrl+wheel, "),
@@ -459,6 +463,8 @@ fn select(
             .collect(),
         locked: lock(model, settings, entry),
         note: None,
+        // A choice is a request to the backend.
+        typeahead: false,
     }
 }
 
@@ -654,6 +660,8 @@ fn model_rows(model: &Model, settings: &Value) -> Vec<Block> {
                     .collect(),
                 locked: lock(model, settings, entry),
                 note: None,
+                // A choice is a request to the backend.
+                typeahead: false,
             });
             // A server may not serve a model it does not list. llama.cpp and
             // mistral.rs would embed with the one they hold, under the name
@@ -962,6 +970,8 @@ fn auto_explain_card(model: &Model) -> Block {
             options: count_choices(model.auto_explain_count),
             locked: None,
             note: None,
+            // A small file this process writes before the next key.
+            typeahead: true,
         });
     }
     card("Auto explaining", body)
@@ -1135,6 +1145,8 @@ fn diagnostics(model: &Model) -> Vec<Block> {
                         .log_level_locked
                         .then(|| "Set by CODEWIKI_LOG".to_string()),
                     note: None,
+                    // The level is set in this process, at once.
+                    typeahead: true,
                 },
                 Block::Setting {
                     label: "Logs folder".into(),
@@ -1361,6 +1373,54 @@ mod tests {
             assert_eq!(doc.title, category.label());
             assert!(!doc.blocks.is_empty(), "{category:?}");
         }
+    }
+
+    #[test]
+    fn typing_chooses_only_in_selects_whose_choice_stays_on_this_machine() {
+        let mut fixture = Fixture::new();
+        {
+            let settings = fixture.settings.as_mut().unwrap();
+            settings["embed"]["provider"]["value"] = json!("lmstudio");
+            settings["embed"]["model"]["value"] = json!("a");
+        }
+        fixture.embed_models = Some(json!({
+            "provider": "lmstudio", "reachable": true, "problem": null,
+            "models": [{ "id": "a", "embedding": true }, { "id": "b", "embedding": null }],
+        }));
+        let (mut typed, mut sent) = (Vec::new(), Vec::new());
+        for category in Category::ALL {
+            for block in fixture.page(category).flat() {
+                let Block::Select {
+                    label,
+                    options,
+                    typeahead,
+                    ..
+                } = block
+                else {
+                    continue;
+                };
+                // A choice sent to the backend answers later, in any order:
+                // one per typed key could leave the backend on another
+                // choice than the control shows.
+                let to_backend = options
+                    .iter()
+                    .any(|option| matches!(option.action, Action::SetSetting { .. }));
+                assert!(!(to_backend && *typeahead), "{label}");
+                if to_backend {
+                    sent.push(label.clone());
+                }
+                if *typeahead {
+                    typed.push(label.clone());
+                }
+            }
+        }
+        typed.sort();
+        assert_eq!(
+            typed,
+            ["App log level", "Notes per session", "Theme", "Zoom"]
+        );
+        assert!(sent.iter().any(|label| label == "Model"), "{sent:?}");
+        assert!(sent.len() >= 2, "{sent:?}");
     }
 
     #[test]

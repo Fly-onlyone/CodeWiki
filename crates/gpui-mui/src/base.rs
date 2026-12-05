@@ -137,6 +137,24 @@ impl Base {
         }
     }
 
+    /// The control's focus handle, for a parent that moves the focus among
+    /// several controls, as the arrow keys do in a row of tabs.
+    pub fn handle(&self, cx: &App) -> FocusHandle {
+        self.state.read(cx).focus.clone()
+    }
+
+    /// Whether Tab stops at the control. Every control does, until a parent
+    /// that moves the focus with the arrow keys leaves one stop for the
+    /// whole row (MUI's roving `tabIndex`, `utils/useRovingTabIndex.js`).
+    /// Call before [`attach`](Self::attach), which reads the handle.
+    pub fn set_tab_stop(&self, tab_stop: bool, cx: &mut App) {
+        self.state.update(cx, |touch, _| {
+            if touch.focus.tab_stop != tab_stop {
+                touch.focus = touch.focus.clone().tab_stop(tab_stop);
+            }
+        });
+    }
+
     /// Make `element` the control: pointer and keyboard handling, and the
     /// ripple drawn over its content. A disabled control gets none of it.
     pub fn attach(

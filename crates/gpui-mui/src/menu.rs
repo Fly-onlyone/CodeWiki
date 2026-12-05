@@ -13,6 +13,12 @@
 //! bound by the kit's root, which moves the focus on; the owner closes the
 //! menu when its handle loses the focus, as MUI closes a menu on Tab.
 //!
+//! Material UI 9.6.0 gives the rows a roving tab index
+//! (`MenuList/MenuList.js`, `utils/useRovingTabIndex.js`): one row is the tab
+//! stop and the arrow keys move DOM focus between rows. Here no row is
+//! focusable; the one handle is the tab stop and the highlight moves, so the
+//! same keys do the same, and there is nothing to rove.
+//!
 //! Three things MUI does are left out. Its `Grow` entrance scales the paper,
 //! which GPUI cannot do, so the menu fades and drops into place instead. Its
 //! subheaders stick to the top while their group scrolls; GPUI has no sticky

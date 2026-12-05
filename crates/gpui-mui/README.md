@@ -7,8 +7,8 @@ This is an **unofficial** port. It is not affiliated with, endorsed by or
 sponsored by Material UI (MUI) or Motion. Each component follows the anatomy,
 sizes and behaviour of its Material UI namesake, with the changes the
 TradingAgent theme makes to it; every number copied from upstream names its
-source file in a comment. It currently follows **Material UI 6.5.0** and
-**Motion 12.38.0**. `NOTICE` holds both projects' licenses.
+source file in a comment. It currently follows **Material UI 9.6.0** and
+**Motion 15.0.1**. `NOTICE` holds both projects' licenses.
 
 It was written for the CodeWiki desktop app and lives in its repository.
 
@@ -25,6 +25,37 @@ It was written for the CodeWiki desktop app and lives in its repository.
 
 GPUI cannot scale an element, blur what is behind one, clip to rounded
 corners or space letters apart; the module docs say how each is worked around.
+
+## Keys
+
+Following Material UI 9.6.0: in a row of tabs, one tab is the tab stop and the
+arrow keys, Home and End move the focus along it (`Tabs`); typing on a closed
+select chooses the next choice that begins with the letters typed (`Select`).
+The app's settings page gives its selects the second.
+
+## Not ported
+
+Things Material UI 9.6.0 and Motion 15.0.1 ship that this crate leaves out:
+
+- **The focus ring** (`theme.focusVisible`): off by default upstream. The
+  controls keep TradingAgent's ring (`base::focus_ring`).
+- **`colorSpace`**: off by default upstream; colors come from the gpui-kit
+  theme, not from a CSS color space.
+- **Density scaling**: off by default upstream; sizes are the ones MUI has
+  without it, scaled only by the host's zoom (`scale::set_scale`).
+- **The `reducedMotion` modes** (`theme.motion.reducedMotion`): a host has its
+  own setting, `motion_scale`, and GPUI's `reduce_motion`.
+- **Roving focus in `Menu` and `Select`'s list** (`MenuList`): MUI moves DOM
+  focus from row to row. A menu here keeps the focus on one handle and moves a
+  highlight, so it already is one tab stop, and the arrow keys, Home and End
+  already move through it.
+- **Typing a letter in a `Menu`** to jump to a row (`MenuList`'s text
+  navigation): not built, and unchanged from Material UI 6.
+- **Autocomplete's right-click and inline completion**: the crate has the list
+  only (`autocomplete::Listbox`); the field, and what a press on it does, are
+  the host's.
+- **Keys that open a closed `Select`**: Enter and Space open it, as they do any
+  control; ArrowUp and ArrowDown do not.
 
 ## Using it
 

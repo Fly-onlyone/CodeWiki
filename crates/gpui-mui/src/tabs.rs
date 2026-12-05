@@ -8,6 +8,13 @@
 //! itself slides (`Tabs/Tabs.js`). The selected tab is also tinted and
 //! semibold, and a tab under the pointer is tinted and its label brightens,
 //! at the strengths in `interaction`.
+//!
+//! One tab is a tab stop and the arrow keys move the focus along the row,
+//! as in Material UI 9.6.0 (`Tabs/Tabs.js`, `utils/useRovingTabIndex.js` in
+//! `@mui/utils`): Left and Right, Home and End, wrapping at the ends. Tab
+//! stops at the selected tab, or at the one the keys have moved to while the
+//! focus is in the row. Moving the focus does not select; Enter or Space
+//! does, as `selectionFollowsFocus` is off by default.
 
 use std::rc::Rc;
 
@@ -15,13 +22,14 @@ use gpui_kit::base::motion as kit;
 use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, Pixels, Point, RenderOnce, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div,
+    AnyElement, App, ClickEvent, ElementId, FocusHandle, FontWeight, InteractiveElement as _,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, RenderOnce,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 
 use super::base::{Base, Ink, OnClick, OnSecondary, focus_ring, secondary};
 use super::interaction::{self, pressed};
+use super::menu::{self, Key};
 use super::motion::{SNAPPY, scaled};
 use super::tokens::{curve, duration, easing};
 use crate::scale::px;
@@ -47,6 +55,33 @@ const LABEL_MAX: f32 = 180.0;
 pub fn bar(left: f32, width: f32) -> (f32, f32) {
     let bar = (width * BAR_SHARE).min(BAR_MAX);
     (left + (width - bar) / 2.0, bar)
+}
+
+/// The key that moves the focus along a row of tabs, from the name GPUI
+/// gives it. `Tabs.js`, horizontal: `ArrowLeft` and `ArrowRight`, `Home` and
+/// `End`.
+pub fn focus_key(name: &str) -> Option<Key> {
+    match name {
+        "left" => Some(Key::Up),
+        "right" => Some(Key::Down),
+        "home" => Some(Key::Home),
+        "end" => Some(Key::End),
+        _ => None,
+    }
+}
+
+/// The tab the focus moves to from `current` in a row of `count`.
+/// `useRovingTabIndex.js`: `wrap = true`, so it wraps at both ends.
+pub fn focus_target(current: usize, count: usize, key: Key) -> usize {
+    menu::step(current, count, key)
+}
+
+/// The tab Tab stops at: the one holding the focus, while the focus is in
+/// the row, and otherwise the selected one. `Tabs.js`: `activeItemId` is
+/// `undefined` while the focus is within the list, and the selected value
+/// when it is outside.
+pub fn tab_stop(selected: usize, focused: Option<usize>, count: usize) -> usize {
+    focused.unwrap_or(selected).min(count.saturating_sub(1))
 }
 
 /// What choosing the tab at an index does.
@@ -155,6 +190,42 @@ impl RenderOnce for Tabs {
             scroll.update(cx, |(_, shown), _| *shown = selected);
         }
 
+        // Tab stops at one tab: the one the keys are on, else the selected.
+        let bases: Vec<Base> = (0..count)
+            .map(|index| {
+                let id = ElementId::NamedInteger(self.id.clone(), index as u64);
+                Base::new(&id, false, window, cx)
+            })
+            .collect();
+        let handles: Vec<FocusHandle> = bases.iter().map(|base| base.handle(cx)).collect();
+        let focused = handles.iter().position(|handle| handle.is_focused(window));
+        let stop = tab_stop(self.selected, focused, count);
+        for (index, base) in bases.iter().enumerate() {
+            base.set_tab_stop(index == stop, cx);
+        }
+        let on_key = {
+            let handles = handles.clone();
+            let handle = handle.clone();
+            move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+                if event.keystroke.modifiers.modified() {
+                    return;
+                }
+                let Some(key) = focus_key(event.keystroke.key.as_str()) else {
+                    return;
+                };
+                // Only while the focus is on a tab, not on a button in one.
+                let Some(current) = handles.iter().position(|handle| handle.is_focused(window))
+                else {
+                    return;
+                };
+                let target = focus_target(current, handles.len(), key);
+                cx.stop_propagation();
+                handles[target].focus(window, cx);
+                // The tab the keys moved to comes into view.
+                handle.scroll_to_item(target);
+            }
+        };
+
         let mut row = h_flex()
             .relative()
             .w_full()
@@ -181,12 +252,12 @@ impl RenderOnce for Tabs {
                 }
             })
             .id(row_id.clone())
+            .on_key_down(on_key)
             .overflow_x_scroll()
             .track_scroll(&handle);
 
-        for (index, tab) in self.tabs.into_iter().enumerate() {
+        for ((index, tab), base) in self.tabs.into_iter().enumerate().zip(bases) {
             let id = ElementId::NamedInteger(self.id.clone(), index as u64);
-            let base = Base::new(&id, false, window, cx);
             let selected = index == self.selected;
             let policy =
                 kit::Transition::new(scaled(duration::SHORTEST)).ease(easing(curve::EASE_IN_OUT));
@@ -283,6 +354,33 @@ impl RenderOnce for Tabs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_arrow_keys_move_the_focus_and_wrap() {
+        let at = |current, name| focus_target(current, 3, focus_key(name).unwrap());
+        assert_eq!(at(0, "right"), 1);
+        assert_eq!(at(2, "right"), 0);
+        assert_eq!(at(0, "left"), 2);
+        assert_eq!(at(2, "left"), 1);
+        assert_eq!(at(1, "home"), 0);
+        assert_eq!(at(1, "end"), 2);
+    }
+
+    #[test]
+    fn other_keys_leave_the_focus_alone() {
+        for name in ["up", "down", "enter", "space", "a", "tab"] {
+            assert_eq!(focus_key(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn tab_stops_at_the_selected_tab_until_the_keys_are_in_the_row() {
+        assert_eq!(tab_stop(2, None, 4), 2);
+        assert_eq!(tab_stop(2, Some(0), 4), 0);
+        // A selection past the end, as when the last tab has just closed.
+        assert_eq!(tab_stop(9, None, 4), 3);
+        assert_eq!(tab_stop(0, None, 0), 0);
+    }
 
     #[test]
     fn the_bar_is_centred_under_its_tab() {

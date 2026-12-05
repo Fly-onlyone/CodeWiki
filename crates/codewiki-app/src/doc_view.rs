@@ -838,10 +838,25 @@ fn select_control(
         .iter()
         .find(|option| option.selected)
         .and_then(|option| Some((option.icon?, choice_tint(option, cx))));
+    // Typing on the closed control chooses, as a click on a row of its list
+    // does.
+    let typeahead = {
+        let (on_action, choices) = (page.on_action.clone(), options.to_vec());
+        move |place: usize, window: &mut Window, cx: &mut App| {
+            if let Some(choice) = choices.get(place) {
+                on_action(&choice.action, window, cx);
+            }
+        }
+    };
     let select = Select::new(page.id(path), chosen)
         .open(open)
         .disabled(disabled)
         .when_some(icon, |select, (icon, tint)| select.icon(icon, tint))
+        .typeahead(
+            options.iter().map(|option| option.label.clone()),
+            options.iter().position(|option| option.selected),
+            typeahead,
+        )
         .on_click(request);
     anchor.track(select, |_, _| {}).w_full().into_any_element()
 }

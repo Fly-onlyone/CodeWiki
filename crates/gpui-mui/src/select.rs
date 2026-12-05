@@ -12,14 +12,24 @@
 //!
 //! MUI turns the arrow upside down while the list is open. The kit's icon
 //! cannot be turned, so the arrow stays as it is.
+//!
+//! While the list is closed, typing chooses: the letters typed in quick
+//! succession pick the next choice that begins with them, as Material UI
+//! 9.6.0 does (`Select/SelectInput.js`, `Select/utils/closedTypeahead.js`).
+//! The owner gives the labels and what to do with the choice
+//! ([`Select::typeahead`]); [`Typeahead`] holds the logic apart from any
+//! window. The list itself is a [`Menu`], whose keys are in `menu`.
+
+use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use gpui_kit::base::motion as kit;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, Bounds, BoxShadow, ClickEvent, ElementId, FocusHandle, Hsla, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _, Window, div,
-    point,
+    IntoElement, KeyDownEvent, KeyboardButton, ParentElement as _, Pixels, RenderOnce,
+    SharedString, Styled as _, Window, div, point,
 };
 
 use super::base::{Base, Ink, OnClick, focus_ring};
@@ -76,6 +86,141 @@ pub fn menu(
     )
 }
 
+/// `SelectInput.js`, `TYPEAHEAD_RESET_MS`: a pause this long ends the word
+/// typed so far.
+const TYPEAHEAD_RESET: Duration = Duration::from_millis(750);
+
+/// What a key did on a closed select.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Typed {
+    /// Not a key for typeahead; the control handles it as usual.
+    Ignored,
+    /// Taken by typeahead, which chose nothing new.
+    Taken,
+    /// Taken by typeahead, which chose this choice (its place among all the
+    /// labels given).
+    Chose(usize),
+}
+
+/// The word typed on a closed select, and where its search began.
+/// `SelectInput.js`, `handleClosedTypeahead`.
+#[derive(Debug, Default)]
+pub struct Typeahead {
+    buffer: String,
+    /// Where the search starts after: the choice in effect when the word
+    /// began, or the one the last repeated letter matched. A place among the
+    /// choices that have a label.
+    previous: Option<usize>,
+    matched: Option<usize>,
+    last: Option<Instant>,
+}
+
+impl Typeahead {
+    fn expired(&self, now: Instant) -> bool {
+        self.last
+            .is_none_or(|last| now.saturating_duration_since(last) > TYPEAHEAD_RESET)
+    }
+
+    /// Forget the word.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Whether a word is being typed: a space then belongs to it, and does
+    /// not open the list.
+    pub fn active(&self, now: Instant) -> bool {
+        !self.buffer.is_empty() && !self.expired(now)
+    }
+
+    /// A key typed at `now`, as the text it makes (`key_char`), on a select
+    /// that offers `labels` and has `selected` in effect.
+    pub fn press(
+        &mut self,
+        typed: &str,
+        labels: &[SharedString],
+        selected: Option<usize>,
+        now: Instant,
+    ) -> Typed {
+        if self.expired(now) {
+            self.reset();
+        }
+        let mut chars = typed.chars();
+        let (Some(key), None) = (chars.next(), chars.next()) else {
+            return Typed::Ignored;
+        };
+        let space = key == ' ';
+        if space && self.buffer.is_empty() {
+            return Typed::Ignored;
+        }
+        // `getTypeaheadOptions`: a choice with no label is not searched.
+        let searchable: Vec<(usize, String)> = labels
+            .iter()
+            .enumerate()
+            .map(|(place, label)| (place, label.trim().to_lowercase()))
+            .filter(|(_, label)| !label.is_empty())
+            .collect();
+        if searchable.is_empty() {
+            if !space {
+                self.reset();
+            }
+            return Typed::Taken;
+        }
+        if self.buffer.is_empty() {
+            self.previous = selected
+                .and_then(|selected| searchable.iter().position(|(place, _)| *place == selected));
+        }
+        let key: String = key.to_lowercase().collect();
+        // `canCycleRepeatedCharacter`: the same letter again steps on to the
+        // next choice that begins with it, unless a label begins with it twice.
+        let doubled = searchable.iter().any(|(_, label)| {
+            let mut letters = label.chars();
+            letters
+                .next()
+                .zip(letters.next())
+                .is_some_and(|(first, second)| first == second && key.starts_with(first))
+        });
+        if self.buffer == key && !doubled {
+            self.buffer.clear();
+            self.previous = self.matched;
+        }
+        self.buffer.push_str(&key);
+        self.last = Some(now);
+        let start = self.previous.map_or(0, |previous| previous + 1);
+        // `getMatchingOptionIndex`: from `start`, wrapping round.
+        let found = (0..searchable.len())
+            .map(|offset| (start + offset) % searchable.len())
+            .find(|index| searchable[*index].1.starts_with(&self.buffer));
+        match found {
+            Some(index) => {
+                self.matched = Some(index);
+                let place = searchable[index].0;
+                if Some(place) == selected {
+                    Typed::Taken
+                } else {
+                    Typed::Chose(place)
+                }
+            }
+            None => {
+                if !space {
+                    self.reset();
+                }
+                Typed::Taken
+            }
+        }
+    }
+}
+
+/// What choosing a choice with a key does: it is given the choice's place.
+type OnChoose = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
+/// The labels a closed select searches while it is typed on, and what to do
+/// with the choice found.
+struct Search {
+    labels: Vec<SharedString>,
+    selected: Option<usize>,
+    on_choose: OnChoose,
+}
+
 /// A setting with a few named values, one of them in effect.
 #[derive(IntoElement)]
 pub struct Select {
@@ -85,6 +230,7 @@ pub struct Select {
     open: bool,
     disabled: bool,
     on_click: Option<OnClick>,
+    search: Option<Search>,
 }
 
 impl Select {
@@ -97,7 +243,26 @@ impl Select {
             open: false,
             disabled: false,
             on_click: None,
+            search: None,
         }
+    }
+
+    /// Let typing choose while the list is closed. `labels` are the labels
+    /// of all the choices, in the order of the list, and `selected` the place
+    /// of the one in effect; `on_choose` is called with the place of the one
+    /// typing found.
+    pub fn typeahead(
+        mut self,
+        labels: impl IntoIterator<Item = impl Into<SharedString>>,
+        selected: Option<usize>,
+        on_choose: impl Fn(usize, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.search = Some(Search {
+            labels: labels.into_iter().map(Into::into).collect(),
+            selected,
+            on_choose: Rc::new(on_choose),
+        });
+        self
     }
 
     /// The icon of the choice in effect, before its label, as its row in
@@ -124,7 +289,7 @@ impl Select {
         mut self,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_click = Some(std::rc::Rc::new(on_click));
+        self.on_click = Some(Rc::new(on_click));
         self
     }
 }
@@ -132,6 +297,9 @@ impl Select {
 impl RenderOnce for Select {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = Base::new(&self.id, self.disabled, window, cx);
+        let typed = window.use_keyed_state((self.id.clone(), "typeahead"), cx, |_, _| {
+            Typeahead::default()
+        });
         let theme = cx.theme();
         let dark = theme.is_dark();
         let states = tokens::states(dark);
@@ -235,7 +403,48 @@ impl RenderOnce for Select {
             centered: false,
             color: foreground.opacity(0.0),
         };
-        base.attach(element, ink, self.disabled, self.on_click, cx)
+        // Opening the list ends a word, and a space typed inside one does not
+        // open it (`SelectInput.js`: a space with a word under way is a letter).
+        let on_click = self.on_click.map(|on_click| {
+            let typed = typed.clone();
+            Rc::new(
+                move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
+                    let space = matches!(
+                        event,
+                        ClickEvent::Keyboard(key) if key.button == KeyboardButton::Space
+                    );
+                    if space && typed.read(cx).active(Instant::now()) {
+                        return;
+                    }
+                    typed.update(cx, |typed, _| typed.reset());
+                    on_click(event, window, cx);
+                },
+            ) as OnClick
+        });
+        let element = base.attach(element, ink, self.disabled, on_click, cx);
+        match self.search.filter(|_| !self.disabled && !self.open) {
+            Some(search) => element.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let modifiers = event.keystroke.modifiers;
+                if modifiers.control || modifiers.alt || modifiers.platform {
+                    return;
+                }
+                let Some(text) = event.keystroke.key_char.as_deref() else {
+                    return;
+                };
+                let outcome = typed.update(cx, |typed, _| {
+                    typed.press(text, &search.labels, search.selected, Instant::now())
+                });
+                match outcome {
+                    Typed::Ignored => {}
+                    Typed::Taken => cx.stop_propagation(),
+                    Typed::Chose(place) => {
+                        cx.stop_propagation();
+                        (search.on_choose)(place, window, cx);
+                    }
+                }
+            }),
+            None => element,
+        }
     }
 }
 
@@ -249,6 +458,149 @@ mod tests {
         assert_eq!(menu_width(420.5), 420.5);
         // A control squeezed by a narrow window still opens a readable list.
         assert_eq!(menu_width(90.0), MENU_MIN_WIDTH);
+    }
+
+    fn labels(names: &[&str]) -> Vec<SharedString> {
+        names
+            .iter()
+            .map(|name| SharedString::from(name.to_string()))
+            .collect()
+    }
+
+    /// Types `text` one key at a time, 100 ms apart, from `start`, and gives
+    /// what each key did. The choice made is in effect for the next key, as
+    /// the owner would have it.
+    fn type_in(
+        typeahead: &mut Typeahead,
+        text: &str,
+        labels: &[SharedString],
+        mut selected: Option<usize>,
+        start: Instant,
+    ) -> Vec<Typed> {
+        text.chars()
+            .enumerate()
+            .map(|(step, key)| {
+                let at = start + Duration::from_millis(100 * step as u64);
+                let typed = typeahead.press(&key.to_string(), labels, selected, at);
+                if let Typed::Chose(place) = typed {
+                    selected = Some(place);
+                }
+                typed
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_letter_chooses_the_next_label_that_begins_with_it() {
+        let labels = labels(&["Apple", "Banana", "Blueberry", "Cherry"]);
+        let mut typeahead = Typeahead::default();
+        let now = Instant::now();
+        assert_eq!(
+            type_in(&mut typeahead, "c", &labels, Some(0), now),
+            [Typed::Chose(3)]
+        );
+    }
+
+    #[test]
+    fn letters_typed_together_narrow_the_search() {
+        let labels = labels(&["Apple", "Banana", "Blueberry", "Cherry"]);
+        let mut typeahead = Typeahead::default();
+        // "b" finds Banana, "l" then wants "bl": Blueberry.
+        assert_eq!(
+            type_in(&mut typeahead, "bl", &labels, Some(0), Instant::now()),
+            [Typed::Chose(1), Typed::Chose(2)]
+        );
+    }
+
+    #[test]
+    fn the_same_letter_again_steps_to_the_next_label() {
+        let labels = labels(&["Apple", "Banana", "Blueberry", "Cherry"]);
+        let mut typeahead = Typeahead::default();
+        let now = Instant::now();
+        assert_eq!(
+            type_in(&mut typeahead, "b", &labels, Some(0), now),
+            [Typed::Chose(1)]
+        );
+        // The owner now has Banana in effect; "b" again goes on to Blueberry.
+        assert_eq!(
+            typeahead.press("b", &labels, Some(1), now + Duration::from_millis(100)),
+            Typed::Chose(2)
+        );
+        // And once more round the list, back to Banana.
+        assert_eq!(
+            typeahead.press("b", &labels, Some(2), now + Duration::from_millis(200)),
+            Typed::Chose(1)
+        );
+    }
+
+    #[test]
+    fn a_label_that_begins_with_a_letter_twice_is_typed_not_cycled() {
+        let labels = labels(&["Aardvark", "Bee", "Zoo"]);
+        let mut typeahead = Typeahead::default();
+        // "a", "a": the second is part of "aa", which Aardvark matches, so
+        // nothing changes from it.
+        let typed = type_in(&mut typeahead, "aa", &labels, Some(1), Instant::now());
+        assert_eq!(typed, [Typed::Chose(0), Typed::Taken]);
+    }
+
+    #[test]
+    fn a_pause_starts_a_new_word() {
+        let labels = labels(&["Apple", "Banana", "Blueberry", "Cherry"]);
+        let mut typeahead = Typeahead::default();
+        let now = Instant::now();
+        assert_eq!(typeahead.press("b", &labels, Some(0), now), Typed::Chose(1));
+        assert!(typeahead.active(now + Duration::from_millis(700)));
+        assert!(!typeahead.active(now + Duration::from_millis(800)));
+        // After the pause "l" is a word of its own, which nothing begins with.
+        assert_eq!(
+            typeahead.press("l", &labels, Some(1), now + Duration::from_millis(800)),
+            Typed::Taken
+        );
+        assert!(!typeahead.active(now + Duration::from_millis(900)));
+    }
+
+    #[test]
+    fn a_space_belongs_to_a_word_under_way_and_opens_the_list_otherwise() {
+        let labels = labels(&["Light", "Dark", "Dark blue"]);
+        let mut typeahead = Typeahead::default();
+        let now = Instant::now();
+        assert_eq!(typeahead.press(" ", &labels, Some(0), now), Typed::Ignored);
+        let typed = type_in(&mut typeahead, "dark ", &labels, Some(0), now);
+        assert_eq!(typed[3], Typed::Taken);
+        // "dark " matches only "Dark blue".
+        assert_eq!(typed[4], Typed::Chose(2));
+    }
+
+    #[test]
+    fn the_choice_in_effect_is_not_chosen_again() {
+        let labels = labels(&["Apple", "Banana"]);
+        let mut typeahead = Typeahead::default();
+        assert_eq!(
+            typeahead.press("b", &labels, Some(1), Instant::now()),
+            Typed::Taken
+        );
+    }
+
+    #[test]
+    fn a_key_that_is_not_one_letter_is_not_for_typeahead() {
+        let labels = labels(&["Apple"]);
+        let mut typeahead = Typeahead::default();
+        for text in ["", "ab", "enter"] {
+            assert_eq!(
+                typeahead.press(text, &labels, None, Instant::now()),
+                Typed::Ignored,
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_select_with_no_labels_takes_the_key_and_chooses_nothing() {
+        let mut typeahead = Typeahead::default();
+        assert_eq!(
+            typeahead.press("a", &[], None, Instant::now()),
+            Typed::Taken
+        );
     }
 
     #[test]

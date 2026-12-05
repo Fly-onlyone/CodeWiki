@@ -44,6 +44,7 @@ mod settings;
 mod settings_layout;
 mod settings_pages;
 mod settings_view;
+mod sidebar_tree;
 mod standard;
 mod startup;
 mod status;
@@ -57,7 +58,6 @@ mod update;
 mod win32;
 mod zoom;
 
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use cw_client::{Backend, encode};
@@ -499,6 +499,11 @@ struct AppView {
     /// A note to show in the sidebar: its folder opens and the list scrolls
     /// to its row.
     reveal: Option<Reveal>,
+    /// Which of the open repository's folders the sidebar shows open.
+    folders: sidebar_tree::Tree,
+    /// The note whose folder was last opened because it was shown: a note
+    /// shown again (a reload, a tab) does not open a folder closed since.
+    folders_revealed: Option<String>,
     /// Set while the current note is open in the editor.
     editing: Option<Editing>,
     /// The text view of the note on show; `None` on other pages.
@@ -804,6 +809,8 @@ impl AppView {
             context_menu_focus,
             sidebar_scroll: ScrollHandle::new(),
             reveal: None,
+            folders: sidebar_tree::Tree::default(),
+            folders_revealed: None,
             editing: None,
             reader: None,
             outline_jump: None,
@@ -2251,6 +2258,9 @@ impl AppView {
         self.notes.clear();
         self.notes_loaded = false;
         self.pending_proposals.clear();
+        // Each repository has folders of its own.
+        self.folders = sidebar_tree::Tree::default();
+        self.folders_revealed = None;
         self.history.clear();
         if from_home && matches!(landing, Landing::WikiMap | Landing::Review) {
             // Back leads to Home, where the repository was picked.
@@ -2734,6 +2744,13 @@ impl AppView {
         self.home_suggestions.clear();
         // The menu hangs from the toolbar of the page that was left.
         self.recent_menu_open = false;
+        // A note that is shown has its folder open in the sidebar.
+        if let Page::Note { path, .. } = &self.page
+            && self.folders_revealed.as_ref() != Some(path)
+        {
+            self.folders_revealed = Some(path.clone());
+            self.folders.reveal(path);
+        }
         self.prepare_page();
     }
 
@@ -3609,6 +3626,7 @@ impl AppView {
         if !self.sidebar_open {
             self.toggle_pane(Pane::Sidebar, cx);
         }
+        self.folders.reveal(&path);
         self.reveal = Some(Reveal {
             path,
             row: list::Placed::default(),
@@ -4138,106 +4156,102 @@ impl AppView {
         cx.open_with_system(&dir);
     }
 
+    /// Open the sidebar's folder `id` when it is closed, close it when it is
+    /// open.
+    fn toggle_folder(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.folders.toggle(id);
+        cx.notify();
+    }
+
     fn sidebar(&self, cx: &mut Context<Self>) -> Div {
         let current = match &self.page {
             Page::Note { path, .. } => path.as_str(),
             _ => "",
         };
-        // Group notes by zone, then by folder below the zone.
-        let mut zones: BTreeMap<String, BTreeMap<String, Vec<&NoteInfo>>> = BTreeMap::new();
-        for note in &self.notes {
-            let mut parts = note.path.splitn(2, '/');
-            let (zone, rest) = match (parts.next(), parts.next()) {
-                (Some(zone), Some(rest)) => (zone.to_string(), rest),
-                _ => (String::new(), note.path.as_str()),
-            };
-            let folder = rest
-                .rsplit_once('/')
-                .map(|(f, _)| f)
-                .unwrap_or("")
-                .to_string();
-            zones
-                .entry(zone)
-                .or_default()
-                .entry(folder)
-                .or_default()
-                .push(note);
-        }
+        let notes: Vec<sidebar_tree::Note> = self
+            .notes
+            .iter()
+            .map(|note| sidebar_tree::Note {
+                path: &note.path,
+                title: &note.title,
+                label: match note.title.as_str() {
+                    "_index" => "Overview".to_string(),
+                    WIKI_MAP => "Wiki map".to_string(),
+                    title => title.to_string(),
+                },
+            })
+            .collect();
         // The row whose menu is open is marked while it is.
         let menu_on = match self.context_menu.as_ref().map(|menu| &menu.target) {
             Some(MenuTarget::Note(path)) => path.as_str(),
             _ => "",
         };
         let reveal = self.reveal.as_ref();
-        let item = |note: &NoteInfo, level: usize, cx: &mut Context<Self>| {
-            let path = note.path.clone();
+        let item = |note: &sidebar_tree::Note, level: usize, cx: &mut Context<Self>| {
+            let path = note.path.to_string();
             let pressed = path.clone();
             let view = cx.entity().downgrade();
             let placed = reveal
                 .filter(|reveal| reveal.path == note.path)
                 .map(|reveal| reveal.row.clone());
-            let label = match note.title.as_str() {
-                "_index" => "Overview".to_string(),
-                WIKI_MAP => "Wiki map".to_string(),
-                title => title.to_string(),
-            };
-            let icon = match note.title.as_str() {
+            let icon = match note.title {
                 "_index" => icons::OVERVIEW,
                 WIKI_MAP => icons::MAP,
                 _ => icons::NOTE,
             };
-            ListItemButton::new(SharedString::from(format!("note:{}", note.path)), label)
-                .icon(icon)
-                .tint(icons::tint(icon, cx))
-                .level(level)
-                .selected(note.path == current)
-                .highlighted(!menu_on.is_empty() && note.path == menu_on)
-                .placed(placed)
-                // Ctrl+click opens the note in a tab of its own.
-                .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                    this.open_note_for_user(path.clone(), event.modifiers().control, cx)
-                }))
-                .on_secondary(move |button, at, window, cx| {
-                    _ = view.update(cx, |this, cx| {
-                        this.note_secondary(pressed.clone(), button, at, window, cx)
-                    });
-                })
+            ListItemButton::new(
+                SharedString::from(format!("note:{}", note.path)),
+                note.label.clone(),
+            )
+            .icon(icon)
+            .tint(icons::tint(icon, cx))
+            .level(level)
+            .selected(note.path == current)
+            .highlighted(!menu_on.is_empty() && note.path == menu_on)
+            .placed(placed)
+            // Ctrl+click opens the note in a tab of its own.
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                this.open_note_for_user(path.clone(), event.modifiers().control, cx)
+            }))
+            .on_secondary(move |button, at, window, cx| {
+                _ = view.update(cx, |this, cx| {
+                    this.note_secondary(pressed.clone(), button, at, window, cx)
+                });
+            })
         };
 
         let mut list = v_flex().pb_2();
-        for (zone, folders) in &zones {
-            let label = if zone.is_empty() {
+        for zone in sidebar_tree::layout(&notes) {
+            let label = if zone.name.is_empty() {
                 "Vault".to_string()
             } else {
-                zone_label(zone)
+                zone_label(zone.name)
             };
             list = list.child(list::subheader(label, cx));
-            for (folder, notes) in folders {
-                let mut notes = notes.clone();
-                // Map notes first, then the rest by title.
-                notes.sort_by_key(|n| (!n.title.starts_with('_'), n.title.to_lowercase()));
-                if folder.is_empty() {
-                    for note in notes {
+            for folder in zone.folders {
+                let Some(id) = folder.id else {
+                    for note in folder.notes {
                         list = list.child(item(note, 0, cx));
                     }
-                } else {
-                    let open = notes.iter().any(|n| n.path == current);
-                    let revealed =
-                        reveal.is_some_and(|reveal| notes.iter().any(|n| n.path == reveal.path));
-                    let rows: Vec<ListItemButton> = notes.iter().map(|n| item(n, 1, cx)).collect();
-                    list = list.child(
-                        ListFolder::new(
-                            format!("folder:{zone}/{folder}"),
-                            folder.clone(),
-                            icons::FOLDER,
-                            icons::EXPAND,
-                        )
-                        .tint(icons::tint(icons::FOLDER, cx))
-                        .open_at_first(open)
-                        .reveal(revealed)
-                        .rows(rows),
-                    );
-                }
+                    continue;
+                };
+                let rows: Vec<ListItemButton> =
+                    folder.notes.iter().map(|n| item(n, 1, cx)).collect();
+                let open = self.folders.is_open(&id);
+                list = list.child(
+                    ListFolder::new(
+                        format!("folder:{id}"),
+                        folder.name.to_string(),
+                        icons::FOLDER,
+                        icons::EXPAND,
+                    )
+                    .tint(icons::tint(icons::FOLDER, cx))
+                    .open(open)
+                    .on_toggle(
+                        cx.listener(move |this, _: &ClickEvent, _, cx| this.toggle_folder(&id, cx)),
+                    )
+                    .rows(rows),
+                );
             }
         }
 

@@ -439,6 +439,10 @@ impl RenderOnce for ListItemButton {
 }
 
 /// A row that opens and closes the rows under it.
+///
+/// Whether it is open is the caller's: it says so with [`ListFolder::open`]
+/// in every frame, and a press on the header asks it to change through
+/// [`ListFolder::on_toggle`]. The folder only animates between the two.
 #[derive(IntoElement)]
 pub struct ListFolder {
     id: SharedString,
@@ -446,8 +450,8 @@ pub struct ListFolder {
     icon: Glyph,
     tint: Option<Hsla>,
     arrow: Glyph,
-    open_at_first: bool,
-    reveal: bool,
+    open: bool,
+    on_toggle: Option<OnClick>,
     rows: Vec<ListItemButton>,
 }
 
@@ -465,8 +469,8 @@ impl ListFolder {
             icon,
             tint: None,
             arrow,
-            open_at_first: false,
-            reveal: false,
+            open: false,
+            on_toggle: None,
             rows: Vec::new(),
         }
     }
@@ -477,17 +481,20 @@ impl ListFolder {
         self
     }
 
-    /// Whether the folder is open when it first appears. After that it is
-    /// as the user left it.
-    pub fn open_at_first(mut self, open: bool) -> Self {
-        self.open_at_first = open;
+    /// Whether the folder is open in this frame. A change slides its rows in
+    /// or out.
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = open;
         self
     }
 
-    /// Open the folder now, however the user left it: one of its rows is
-    /// to be shown.
-    pub fn reveal(mut self, reveal: bool) -> Self {
-        self.reveal = reveal;
+    /// What a press on the folder's header does: open or close it. Without
+    /// one, the header shows the folder as it is and a press changes nothing.
+    pub fn on_toggle(
+        mut self,
+        on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_toggle = Some(std::rc::Rc::new(on_toggle));
         self
     }
 
@@ -500,12 +507,7 @@ impl ListFolder {
 impl RenderOnce for ListFolder {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let id = ElementId::Name(self.id.clone());
-        let open_at_first = self.open_at_first;
-        let state = window.use_keyed_state(id.clone(), cx, |_, _| open_at_first);
-        if self.reveal && !*state.read(cx) {
-            state.update(cx, |open, _| *open = true);
-        }
-        let open = *state.read(cx);
+        let open = self.open;
         let muted = cx.theme().muted_foreground;
 
         // MUI's `Collapse` and the half turn of its `ExpandMore` arrow.
@@ -514,8 +516,7 @@ impl RenderOnce for ListFolder {
         let target = if open { 1.0 } else { 0.0 };
         let shown = kit::transition((id.clone(), "shown"), target, policy, window, cx);
 
-        let toggle = state.clone();
-        let header = ListItemButton::new(
+        let mut header = ListItemButton::new(
             ElementId::NamedChild(id.clone().into(), "row".into()),
             self.label,
         )
@@ -526,13 +527,8 @@ impl RenderOnce for ListFolder {
                 .with_size(px(ICON))
                 .text_color(muted)
                 .rotate(radians(std::f32::consts::PI * shown)),
-        )
-        .on_click(move |_, _, cx| {
-            toggle.update(cx, |open, cx| {
-                *open = !*open;
-                cx.notify();
-            });
-        });
+        );
+        header.on_click = self.on_toggle;
 
         v_flex()
             .child(header)

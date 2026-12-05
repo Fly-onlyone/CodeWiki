@@ -50,8 +50,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::autocomplete",
-    "path": "01-Core/codewiki-app/mui/Autocomplete Module.md",
+    "id": "mod:gpui_mui::autocomplete",
+    "path": "01-Core/gpui-mui/Autocomplete Module.md",
     "kind": "concept"
   },
   {
@@ -75,8 +75,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::base",
-    "path": "01-Core/codewiki-app/mui/Base Module.md",
+    "id": "mod:gpui_mui::base",
+    "path": "01-Core/gpui-mui/Base Module.md",
     "kind": "concept"
   },
   {
@@ -105,13 +105,23 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::button",
-    "path": "01-Core/codewiki-app/mui/Button Module.md",
+    "id": "type:gpui_mui::button::Button",
+    "path": "01-Core/gpui-mui/Button.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:gpui_mui::button",
+    "path": "01-Core/gpui-mui/Button Module.md",
     "kind": "concept"
   },
   {
     "id": "mod:cw_parse::c",
     "path": "01-Core/cw-parse/C Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki_app::graph::Camera",
+    "path": "01-Core/codewiki-app/Camera.md",
     "kind": "concept"
   },
   {
@@ -130,8 +140,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::checkbox",
-    "path": "01-Core/codewiki-app/mui/Checkbox Module.md",
+    "id": "mod:gpui_mui::checkbox",
+    "path": "01-Core/gpui-mui/Checkbox Module.md",
     "kind": "concept"
   },
   {
@@ -220,8 +230,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::contrast",
-    "path": "01-Core/codewiki-app/Contrast Module.md",
+    "id": "mod:gpui_mui::contrast",
+    "path": "01-Core/gpui-mui/Contrast Module.md",
     "kind": "concept"
   },
   {
@@ -260,8 +270,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::tokens::curve",
-    "path": "01-Core/codewiki-app/mui/tokens/Curve Module.md",
+    "id": "mod:gpui_mui::tokens::curve",
+    "path": "01-Core/gpui-mui/tokens/Curve Module.md",
     "kind": "concept"
   },
   {
@@ -375,8 +385,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::tokens::duration",
-    "path": "01-Core/codewiki-app/mui/tokens/Duration Module.md",
+    "id": "mod:gpui_mui::tokens::duration",
+    "path": "01-Core/gpui-mui/tokens/Duration Module.md",
     "kind": "concept"
   },
   {
@@ -392,6 +402,16 @@
   {
     "id": "type:cw_embed::Embedder",
     "path": "01-Core/cw-embed/Embedder.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:gpui_mui::motion::Enter",
+    "path": "01-Core/gpui-mui/Enter.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:gpui_mui::motion::EnterExt",
+    "path": "01-Core/gpui-mui/EnterExt.md",
     "kind": "concept"
   },
   {
@@ -425,8 +445,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::feedback",
-    "path": "01-Core/codewiki-app/mui/Feedback Module.md",
+    "id": "mod:gpui_mui::feedback",
+    "path": "01-Core/gpui-mui/Feedback Module.md",
     "kind": "concept"
   },
   {
@@ -475,8 +495,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::icons::Glyph",
-    "path": "01-Core/codewiki-app/Glyph.md",
+    "id": "type:gpui_mui::icons::Glyph",
+    "path": "01-Core/gpui-mui/Glyph.md",
     "kind": "concept"
   },
   {
@@ -502,6 +522,11 @@
   {
     "id": "mod:cw_wiki::gone",
     "path": "01-Core/cw-wiki/Gone Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "crate:gpui_mui",
+    "path": "01-Core/gpui-mui/gpui-mui.md",
     "kind": "concept"
   },
   {
@@ -555,8 +580,28 @@
     "kind": "concept"
   },
   {
+    "id": "type:gpui_mui::host::Host",
+    "path": "01-Core/gpui-mui/Host.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:gpui_mui::host",
+    "path": "01-Core/gpui-mui/Host Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:gpui_mui::button::IconButton",
+    "path": "01-Core/gpui-mui/IconButton.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::icons",
     "path": "01-Core/codewiki-app/Icons Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:gpui_mui::icons",
+    "path": "01-Core/gpui-mui/Icons Module (gpui-mui).md",
     "kind": "concept"
   },
   {
@@ -605,8 +650,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::interaction",
-    "path": "01-Core/codewiki-app/mui/Interaction Module.md",
+    "id": "mod:gpui_mui::interaction",
+    "path": "01-Core/gpui-mui/Interaction Module.md",
     "kind": "concept"
   },
   {
@@ -700,8 +745,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::list",
-    "path": "01-Core/codewiki-app/mui/List Module.md",
+    "id": "mod:gpui_mui::list",
+    "path": "01-Core/gpui-mui/List Module.md",
     "kind": "concept"
   },
   {
@@ -710,8 +755,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::mui::list::ListItemButton",
-    "path": "01-Core/codewiki-app/mui/ListItemButton.md",
+    "id": "type:gpui_mui::list::ListItemButton",
+    "path": "01-Core/gpui-mui/ListItemButton.md",
     "kind": "concept"
   },
   {
@@ -760,8 +805,18 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::menu",
-    "path": "01-Core/codewiki-app/mui/Menu Module.md",
+    "id": "type:gpui_mui::menu::Menu",
+    "path": "01-Core/gpui-mui/Menu.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:gpui_mui::menu",
+    "path": "01-Core/gpui-mui/Menu Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:gpui_mui::menu::MenuItem",
+    "path": "01-Core/gpui-mui/MenuItem.md",
     "kind": "concept"
   },
   {
@@ -780,13 +835,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::motion",
-    "path": "01-Core/codewiki-app/mui/Motion Module (mui).md",
+    "id": "mod:gpui_mui::motion",
+    "path": "01-Core/gpui-mui/Motion Module (mui).md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::motion_scale",
-    "path": "01-Core/codewiki-app/mui/Motion Scale Module.md",
+    "id": "mod:gpui_mui::motion_scale",
+    "path": "01-Core/gpui-mui/Motion Scale Module.md",
     "kind": "concept"
   },
   {
@@ -1050,8 +1105,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::ripple",
-    "path": "01-Core/codewiki-app/mui/Ripple Module.md",
+    "id": "mod:gpui_mui::ripple",
+    "path": "01-Core/gpui-mui/Ripple Module.md",
     "kind": "concept"
   },
   {
@@ -1072,6 +1127,11 @@
   {
     "id": "mod:cw_wiki::rustscan",
     "path": "01-Core/cw-wiki/Rustscan Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:gpui_mui::scale",
+    "path": "01-Core/gpui-mui/Scale Module.md",
     "kind": "concept"
   },
   {
@@ -1120,8 +1180,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::select",
-    "path": "01-Core/codewiki-app/mui/Select Module.md",
+    "id": "mod:gpui_mui::select",
+    "path": "01-Core/gpui-mui/Select Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki_app::review::Selection",
+    "path": "01-Core/codewiki-app/Selection.md",
     "kind": "concept"
   },
   {
@@ -1220,8 +1285,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::snackbar",
-    "path": "01-Core/codewiki-app/mui/Snackbar Module.md",
+    "id": "mod:gpui_mui::snackbar",
+    "path": "01-Core/gpui-mui/Snackbar Module.md",
     "kind": "concept"
   },
   {
@@ -1235,8 +1300,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::mui::motion::Spring",
-    "path": "01-Core/codewiki-app/mui/Spring.md",
+    "id": "type:gpui_mui::motion::Spring",
+    "path": "01-Core/gpui-mui/Spring.md",
     "kind": "concept"
   },
   {
@@ -1280,8 +1345,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::surfaces",
-    "path": "01-Core/codewiki-app/mui/Surfaces Module.md",
+    "id": "mod:gpui_mui::surfaces",
+    "path": "01-Core/gpui-mui/Surfaces Module.md",
     "kind": "concept"
   },
   {
@@ -1290,8 +1355,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::switch",
-    "path": "01-Core/codewiki-app/mui/Switch Module.md",
+    "id": "mod:gpui_mui::switch",
+    "path": "01-Core/gpui-mui/Switch Module.md",
     "kind": "concept"
   },
   {
@@ -1315,8 +1380,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::tabs",
-    "path": "01-Core/codewiki-app/mui/Tabs Module.md",
+    "id": "mod:gpui_mui::tabs",
+    "path": "01-Core/gpui-mui/Tabs Module.md",
     "kind": "concept"
   },
   {
@@ -1340,8 +1405,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::text_field",
-    "path": "01-Core/codewiki-app/mui/Text Field Module.md",
+    "id": "mod:gpui_mui::text_field",
+    "path": "01-Core/gpui-mui/Text Field Module.md",
     "kind": "concept"
   },
   {
@@ -1350,18 +1415,23 @@
     "kind": "concept"
   },
   {
+    "id": "type:codewiki_app::toasts::Toasts",
+    "path": "01-Core/codewiki-app/Toasts.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::toasts",
     "path": "01-Core/codewiki-app/Toasts Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui::tokens",
-    "path": "01-Core/codewiki-app/mui/Tokens Module.md",
+    "id": "mod:gpui_mui::tokens",
+    "path": "01-Core/gpui-mui/Tokens Module.md",
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::mui::feedback::Tone",
-    "path": "01-Core/codewiki-app/mui/Tone.md",
+    "id": "type:gpui_mui::feedback::Tone",
+    "path": "01-Core/gpui-mui/Tone.md",
     "kind": "concept"
   },
   {
@@ -1425,6 +1495,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:gpui_mui::ripple::Wave",
+    "path": "01-Core/gpui-mui/Wave.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::win32",
     "path": "01-Core/codewiki-app/Win32 Module.md",
     "kind": "concept"
@@ -1477,16 +1552,6 @@
   {
     "id": "index:01-Core/codewiki-app",
     "path": "01-Core/codewiki-app/_index.md",
-    "kind": "index"
-  },
-  {
-    "id": "index:01-Core/codewiki-app/mui",
-    "path": "01-Core/codewiki-app/mui/_index.md",
-    "kind": "index"
-  },
-  {
-    "id": "index:01-Core/codewiki-app/mui/tokens",
-    "path": "01-Core/codewiki-app/mui/tokens/_index.md",
     "kind": "index"
   },
   {
@@ -1597,6 +1662,16 @@
   {
     "id": "index:01-Core/cw-wiki/testmap",
     "path": "01-Core/cw-wiki/testmap/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/gpui-mui",
+    "path": "01-Core/gpui-mui/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/gpui-mui/tokens",
+    "path": "01-Core/gpui-mui/tokens/_index.md",
     "kind": "index"
   },
   {

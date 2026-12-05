@@ -44,10 +44,10 @@ Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link colo
 ## Depends on
 
 - [[Glass Module]] — uses `tint`, `tinted_border`
+- [[Icons Module]] — uses `Hue`, `color`
 - [[Interaction Module]] — uses `current`, `lift`
-- [[Icons Module]] — uses `Hue`
 - [[Themes Module]] — uses `brand`
-- [[Zoom Module]] — uses `px`
+- [[Scale Module]] — uses `px`
 
 ## Used by
 

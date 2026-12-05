@@ -55,14 +55,14 @@ And 32 more items.
 
 ## Depends on
 
-- [[Motion Module (mui)]] — uses `EnterExt`, `GENTLE`, `PAGE`, `STAGGER_CAP`
 - [[Doc Module]] — uses `Cell`, `Choice`, `Row`, `SecretState`
 - [[Feedback Module]] — uses `alert`, `alert_action`, `chip`, `linear_progress`
 - [[Surfaces Module]] — uses `CARD_PADDING`, `card`, `card_content`, `card_piece`
 - [[Settings Layout Module]] — uses `CONTROL_WIDTH`, `LABEL_WIDTH`, `ROW_GAP`, `ROW_SPACING`
-- [[Button Module]] — uses `contained`, `new`, `toggled`
+- [[Icons Module]] — uses `LOGO`, `color`, `tint`
+- [[Reading Module]] — uses `WIDE_MEASURE`, `gutter`, `link_hover`
+- [[Motion Module (mui)]] — uses `GENTLE`, `STAGGER_CAP`, `count_up`
 - [[Switch Module]] — uses `INSET`, `new`, `on_change`
-- [[Text Field Module]] — uses `HEIGHT`, `helper`, `new`
 
 ## Used by
 

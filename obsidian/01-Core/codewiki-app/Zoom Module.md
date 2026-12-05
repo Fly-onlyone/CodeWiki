@@ -12,7 +12,7 @@ Zoom makes the whole app larger or smaller, as a browser zooms a page. Ctrl+whee
 
 GPUI cannot change a window's scale: the display decides it. What GPUI offers is the rem, the size its `text_sm`, `p_2` and the like are measured in, which gpui-kit's root sets from the theme's font size on every frame. Most of the app is measured in pixels, though. So zoom works in two places:
 
-- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number is then in design units too, so measuring and drawing agree at every level.
+- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number is then in design units too, so measuring and drawing agree at every level. The factor and `px` itself live in the [[gpui-mui]] crate (its `scale` module), so the crate's controls zoom with the app's own sizes. This module re-exports them and sets the factor.
 - The theme. `sync_theme` scales its font sizes and radii, which moves the rem and with it every gpui-kit control.
 
 The title bar stays as it is, as a browser's does: it is built at 100% (`unscaled`) and laid out in the unzoomed rem (`FixedRem`).
@@ -25,7 +25,7 @@ The level chip in the title bar stays visible for a hold time that is stretched 
 
 ## How it works
 
-The zoom factor lives in a thread-local, set by `set_factor`. `px(n)` multiplies a design size by it. `init` reads the saved level through [[Prefs Module]], falling back to `DEFAULT`; `parse` accepts only values listed in `LEVELS`.
+The zoom factor lives in a thread-local inside `gpui_mui::scale`, set by `set_factor`, which calls `set_scale`. `px(n)` multiplies a design size by it. `init` reads the saved level through [[Prefs Module]], falling back to `DEFAULT`; `parse` accepts only values listed in `LEVELS`.
 
 `set` snaps the level to `LEVELS`, stores it as a global, updates the factor, calls `sync_theme`, saves it, starts the title bar chip, and calls `refresh_windows` so cached views redraw. `step_by` and `reset` go through `set`. `step` finds the neighbour level; a value between levels moves to the nearer one in the direction asked, and the ends hold.
 
@@ -39,9 +39,9 @@ Theme: `Sizes` holds the font, mono font and two radii. `rebased` keeps a base a
 
 - `pub const LEVELS: [u16; 11]` — the levels, in percent: Chrome's zoom levels from 50% to 200%.
 - `pub const DEFAULT: u16` — the level the app starts at until the user picks another.
-- `pub fn factor() -> f32` — the zoom as a factor, 1 at 100%.
-- `pub fn px(n: f32) -> Pixels` — `n` design units in GPUI's pixels, at the current zoom.
 - `pub fn unscaled<R>(build: impl FnOnce() -> R) -> R` — run `build` at 100%: what it measures with `px` is not zoomed. The zoom comes back afterwards, even if `build` panics.
+- `pub fn at_factor<R>(factor: f32, build: impl FnOnce() -> R) -> R` — run `build` as if the zoom were `factor`, for a test of what must not change with it.
+- `pub fn parse(text: &str) -> Option<u16>` — the level stored under `text`, if it is one.
 - `pub fn label(percent: u16) -> String` — how a level reads: `125%`.
 - `pub fn step(percent: u16, steps: i32) -> u16` — the level `steps` steps from `percent`, up for a positive count. A value between two levels counts as already part of the way to the next one, so its first step lands on that one. The ends hold.
 - `pub fn notches(delta: ScrollDelta, lines_per_notch: u32) -> f32` — how many wheel notches `delta` is, up for positive. Windows reports a notch as `lines_per_notch` lines (the "lines to scroll" of its mouse settings).
@@ -58,28 +58,25 @@ Theme: `Sizes` holds the font, mono font and two radii. `rebased` keeps a base a
 - `pub fn base_rem(cx: &App) -> Pixels` — the rem at 100%: the theme's font size before zoom.
 - `pub struct FixedRem` — lays out and draws `child` with the rem at `rem`, whatever the window's is. GPUI resolves rems while it lays out and draws, not when an element is built, so a size in rems follows the rem in effect at that time.
 
-And 13 more items.
+And 11 more items.
 
 ## Depends on
 
 - [[Prefs Module]] — uses `read`, `write`
+- [[Scale Module]] — uses `factor`, `set_scale`
 - [[Motion Scale Module]] — uses `scaled`
 
 ## Used by
 
-- [[codewiki-app]] — from `body`, `context_menu_view`, `details`, `diagram_viewer_view`
-- [[Doc View Module]] — from `caption`, `choices_row`, `code_block`, `column`
-- [[Feedback Module]] — from `alert_action`, `alert_titled`, `chip`, `dots`
-- [[List Module]] — from `bar_glow`, `icon_glow`, `render`, `subheader`
-- [[Surfaces Module]] — from `card_content`, `card_shadow`, `divider`, `text`
+- [[codewiki-app]] — from `drop`, `main`, `new`, `render`
 - [[Backdrop Module]] — from `Shell`, `new`, `render`
-- [[Glass Module]] — from `hairline`, `reading_surface`
-- [[Illustration Module]] — from `flow`, `step`
+- [[Settings Pages Module]] — from `zoom_card`
+- [[Themes Module]] — from `apply`
 
 ## Gotchas
 
 - The factor is thread-local: only the main thread draws, and each test sees 1.0 on its own thread.
-- Use this module's `px`, not GPUI's, for app sizes. GPUI's `px` is allowed only here (`clippy::disallowed_methods` is lifted for this file).
+- Use this module's `px` (the crate's), not GPUI's, for app sizes. GPUI's `px` is allowed only here and in the crate's `scale` module (`clippy::disallowed_methods` is lifted for those files).
 - Call `init` after `themes::init`, so the theme is still at 100% when taken as the base. After applying a theme, call `rebase_theme`.
 - `sync_theme` must run per frame: gpui-kit can write the theme file's sizes back after zoom scaled them.
 - `unscaled` restores the factor even when the builder panics (a drop guard does it).

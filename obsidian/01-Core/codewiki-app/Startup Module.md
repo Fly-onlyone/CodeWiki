@@ -58,7 +58,7 @@ The command line is `codewiki-app [--tray] [<folder> [<view>]]`. Flags may stand
 
 - [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
 - [[Prefs Module]] — uses `read`, `write`
-- [[Review Module]] — uses `retain`
+- [[Selection]] — uses `retain`
 
 ## Used by
 

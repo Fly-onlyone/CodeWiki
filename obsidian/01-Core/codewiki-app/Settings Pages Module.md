@@ -51,7 +51,7 @@ And 20 more items.
 
 ## Depends on
 
-- [[Doc Module]] — uses `Choice`, `chip`, `code`, `new`
+- [[Doc Module]] — uses `Choice`, `chip`, `code`, `disabled`
 - [[Zoom Module]] — uses `DEFAULT`, `LEVELS`, `label`
 - [[Update Module]] — uses `State`, `describe`
 - [[Auto Explain Module]] — uses `DEFAULT`, `PRESETS`

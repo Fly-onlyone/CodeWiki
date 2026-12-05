@@ -58,15 +58,16 @@ And 3 more items.
 - [[Settings Module]] — uses `Note`
 - [[Action]] — uses `Action`
 - [[Span]] — uses `Span`
-- [[Glyph]] — uses `Glyph`
 - [[Tone]] — uses `Tone`
+- [[Glyph]] — uses `Glyph`
 
 ## Used by
 
 - [[Live Module]] — from `file_page`, `file_row`, `hit_target`, `home_page`
 - [[Settings Pages Module]] — from `agents_card`, `appearance`, `backend`, `count_choices`
-- [[Doc View Module]] — from `SelectRequest`, `choice_tint`, `choices_row`, `draw_cell`
+- [[Doc View Module]] — from `SelectRequest`, `choice_tint`, `choices_row`, `draw`
 - [[Pages Module]] — from `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
+- [[codewiki-app]] — from `details`, `find_bar`, `palette_view`, `review_actions`
 - [[Doc]] — from `tables`, `text`, `words`
 - [[Settings View Module]] — from `OpenMenu`, `lists_themes`
 - [[Block]] — from `Block`

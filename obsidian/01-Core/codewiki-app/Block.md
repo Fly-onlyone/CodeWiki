@@ -35,8 +35,8 @@ Declared as `pub enum Block`.
 - [[Doc Module]] — uses `Choice`, `Line`, `Press`, `Row`
 - [[Settings Module]] — uses `Note`
 - [[Action]] — uses `Action`
-- [[Tone]] — uses `Tone`
 - [[FieldId]] — uses `FieldId`
+- [[Tone]] — uses `Tone`
 
 ## Used by
 

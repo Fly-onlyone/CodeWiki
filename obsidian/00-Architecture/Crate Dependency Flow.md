@@ -4,7 +4,7 @@ tags: [architecture, flow]
 
 # Crate Dependency Flow
 
-> How the 17 workspace crates depend on each other, from entry points down to shared foundations.
+> How the 18 workspace crates depend on each other, from entry points down to shared foundations.
 
 ## Source
 
@@ -24,6 +24,7 @@ tags: [architecture, flow]
 - `crates/cw-update/Cargo.toml` — declares dependencies
 - `crates/cw-vault/Cargo.toml` — declares dependencies
 - `crates/cw-wiki/Cargo.toml` — declares dependencies
+- `crates/gpui-mui/Cargo.toml` — declares dependencies
 - `crates/openui-lang/Cargo.toml` — declares dependencies
 
 ## How it works
@@ -46,7 +47,8 @@ flowchart LR
     n13[cw-update]
     n14[cw-vault]
     n15[cw-wiki]
-    n16[openui-lang]
+    n16[gpui-mui]
+    n17[openui-lang]
     n0 --> n3
     n0 --> n4
     n0 --> n7
@@ -54,6 +56,7 @@ flowchart LR
     n0 --> n12
     n0 --> n13
     n0 --> n16
+    n0 --> n17
     n1 --> n3
     n1 --> n4
     n1 --> n12
@@ -66,7 +69,7 @@ flowchart LR
     n3 --> n4
     n5 --> n4
     n6 --> n4
-    n7 --> n16
+    n7 --> n17
     n8 --> n4
     n8 --> n10
     n10 --> n4
@@ -94,13 +97,15 @@ The top layer holds the programs. [[codewiki]] is the command line and the backe
 
 The middle layer holds the engine. [[cw-server]] is the HTTP API of the backend. [[cw-wiki]] is the generation pipeline. It uses [[cw-parse]] to read source, [[cw-index]] to keep the SQLite index, [[cw-vault]] for the note files, [[cw-graph]] for graphs, [[cw-embed]] for semantic search and [[cw-illustrate]] for note pictures.
 
-The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and errors. Twelve crates use it. [[cw-mermaid]], [[cw-update]] and [[openui-lang]] have no workspace dependencies. [[cw-mermaid]] wraps the outside crate merman (0.11) with default features off.
+The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and errors. Twelve crates use it. [[cw-mermaid]], [[cw-update]] and [[openui-lang]] have no workspace dependencies.
+
+[[gpui-mui]] is the app's Material UI port: controls, motion springs, icons and the zoom scale. It has its own version (0.1.0) and depends on no workspace crate, only on `gpui-kit` from outside, any 0.9.x. The app pins `gpui-kit` exactly and re-exports the port as `crate::mui`. The app's glass, brand colors, name and logo reach the crate at run time through a `Host` value, so the arrow points one way only.
 
 The app and the MCP bridge do not link the engine. Both reach the backend through [[cw-client]], which finds it, starts it if needed and makes the HTTP calls. [[cw-telemetry]] gives the programs and the server opt-in error reports. The app also uses [[cw-update]] for self-update, [[cw-mermaid]] for diagrams and [[openui-lang]] for model-written UI, which [[cw-illustrate]] uses too.
 
-The app has Windows-only outside dependencies: the tray icon, the registry value that starts the app with Windows, raw Win32 calls kept in one file, `raw-window-handle` to name the system window behind a GPUI one, and the `windows` crate for toast notifications from a thread of its own.
+The app has Windows-only outside dependencies: the tray icon, the autostart registry value, raw Win32 calls kept in one file, and the `windows` crate for toast notifications.
 
-Some dependencies carry a version (now 0.8.1, the workspace version) next to their path: cw-client, cw-server, cw-embed, cw-illustrate, cw-mermaid and openui-lang, in the manifests that need them. The same crate can be versioned in one manifest and path-only in another. The diagram leaves out dev-dependencies, such as cw-illustrate in the tests of codewiki and cw-wiki.
+Some dependencies carry a version next to their path: the workspace version (0.8.1) for most, 0.1.0 for gpui-mui. The diagram leaves out dev-dependencies.
 
 ## Depends on
 
@@ -120,6 +125,7 @@ Some dependencies carry a version (now 0.8.1, the workspace version) next to the
 - [[cw-update]] — used by 1 workspace crates
 - [[cw-vault]] — used by 3 workspace crates
 - [[cw-wiki]] — used by 2 workspace crates
+- [[gpui-mui]] — used by 1 workspace crates
 - [[openui-lang]] — used by 2 workspace crates
 
 ## Gotchas
@@ -127,7 +133,8 @@ Some dependencies carry a version (now 0.8.1, the workspace version) next to the
 - Keep the arrows pointing down. The app must not depend on the engine crates. It goes through [[cw-client]] over HTTP. The app takes [[cw-core]] only for paths and log files.
 - [[cw-core]] is the base of most crates. A change to it rebuilds nearly the whole workspace.
 - [[openui-lang]] has no dependencies on purpose, and [[cw-illustrate]] builds on it. Do not add a UI dependency to it.
-- A dependency with both a path and a version must keep the version equal to the workspace version (0.8.1 now). Raise the workspace version and every such entry together, or a publish build fails to resolve.
+- [[gpui-mui]] must stay free of workspace crates and of app code. Anything app-specific goes in through the `Host`, so the crate can be published on its own.
+- A dependency with both a path and a version must keep that version equal to the target crate's own version: 0.8.1 for most, 0.1.0 for gpui-mui. Raise them together, or a publish build fails to resolve.
 - [[cw-mermaid]] turns merman's default features off on purpose: they pull in the EPL-2.0 ELK layout. A PNG render needs the `system-fonts` feature, or every raster render fails.
 - The app's `windows`, `windows-sys` and `windows-registry` crates are already in the tree through GPUI. Keep their versions and features in line with GPUI, or the build pulls in a second copy.
 

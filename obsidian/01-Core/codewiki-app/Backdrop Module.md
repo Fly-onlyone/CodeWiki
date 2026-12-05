@@ -71,9 +71,9 @@ And 28 more items.
 - [[Doc View Module]] — uses `DocPage`, `PageSlot`, `bounds`, `notify_after_draw`
 - [[Glass Module]] — uses `BACKDROP_STRENGTH`, `sky_behind_chrome`
 - [[Prefs Module]] — uses `read`, `write`
-- [[Contrast Module]] — uses `parse_hex`
 - [[Themes Module]] — uses `of`
 - [[Win32 Module]] — uses `wheel_scroll_lines`
+- [[Contrast Module]] — uses `parse_hex`
 
 ## Used by
 

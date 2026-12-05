@@ -40,19 +40,19 @@ A Windows notification goes through `Toasts::offer`. A notice with `throttle` se
 - `pub fn place(unasked: bool, on_screen: bool, in_front: bool) -> Place` — where a notice goes. `on_screen` says that the window is neither hidden in the tray nor minimized, `in_front` that it is the window the user works in, and `unasked` that the notice is news that comes by itself (`Notice::throttle`: new proposals), not the result of what the user just did in the window. A window on screen may lie behind an editor or a terminal, where a toast is gone after a few seconds and nobody saw it. News that comes unasked then goes to Windows as well. Everything else keeps to the window while it is on screen: it answers something the user did there.
 - `pub struct Toast` — A notice on screen. `seq` tells it apart from an earlier one with the same key.
 - `pub enum Offer` — what becomes of a notice offered to Windows (`Toasts::offer`).
-- `pub struct Toasts` — the toasts on screen, the ones that are leaving, and the notices sent to Windows.
+- [[Toasts]] — the toasts on screen, the ones that are leaving, and the notices sent to Windows.
 - `pub fn system(notice: &Notice) -> SystemNotification` — the notice as a Windows notification.
 
 ## Depends on
 
-- [[Review Module]] — uses `retain`
 - [[Action]] — uses `Action`
-- [[Glyph]] — uses `Glyph`
 - [[Tone]] — uses `Tone`
+- [[Glyph]] — uses `Glyph`
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `after_hide`, `dismiss_toast`, `handle_event`
+- [[Toasts]] — from `Toasts`, `leave`, `leaving`, `live`
+- [[codewiki-app]] — from `after_hide`, `notify_user`, `probe_embed_models`, `send_own_notification`
 - [[Notifier Module]] — from `of`, `show`, `toast_xml`
 - [[Review Module]] — from `decided_notices`, `rise_notice`
 

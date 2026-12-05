@@ -44,9 +44,9 @@ Declared as `pub enum Action`.
 - [[Doc View Module]] — from `LinkedLine`, `OnAction`, `choices_row`, `line`
 - [[Doc Module]] — from `Aside`, `Choice`, `Press`, `Row`
 - [[codewiki-app]] — from `run_action`, `run_action_with`, `run_settings_action`
-- [[Toasts Module]] — from `Notice`, `route`
 - [[Doc]] — from `actions`, `of_line`
 - [[Live Module]] — from `HitTarget`
+- [[Toasts Module]] — from `Notice`
 - [[Block]] — from `Block`
 - [[Span]] — from `Span`
 

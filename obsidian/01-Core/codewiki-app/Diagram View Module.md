@@ -48,7 +48,7 @@ After a zoom the app can draw the diagram again at `SHARP_SCALE` pixels per unit
 
 ## Depends on
 
-- [[Graph Module (codewiki-app)]] — uses `Camera`, `to_screen`, `to_world`
+- [[Camera]] — uses `Camera`, `to_screen`, `to_world`
 
 ## Used by
 

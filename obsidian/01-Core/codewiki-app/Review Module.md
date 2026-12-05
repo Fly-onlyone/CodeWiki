@@ -57,19 +57,17 @@ And 11 more items.
 
 ## Depends on
 
+- [[Selection]] — uses `Selection`, `in_order`, `retain`
 - [[cw-client]] — uses `DecideResult`
-- [[Checkbox Module]] — uses `Check`
 - [[Status Module]] — uses `rises`
 - [[Toasts Module]] — uses `Notice`
 
 ## Used by
 
 - [[codewiki-app]] — from `AppView`, `click_review_row`, `decide_review`, `forget_written_notes`
-- [[Toasts Module]] — from `offer`, `push`, `sent`
+- [[Selection]] — from `click`, `retain`
 - [[Instance Module]] — from `listen`
-- [[Base Module]] — from `new`
 - [[Notifier Module]] — from `start`
-- [[Startup Module]] — from `touched`
 
 ## Gotchas
 

@@ -53,7 +53,7 @@ Members:
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `choose_recent`, `choose_suggestion`, `filter_highlight`
+- [[codewiki-app]] — from `AppView`, `choose_recent`, `choose_suggestion`, `context_menu_view`
 
 ## Gotchas
 

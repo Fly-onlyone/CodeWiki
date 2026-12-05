@@ -6,11 +6,11 @@ tags: [moc, home]
 
 A graph-linked tour of the codebase. **Start with the architecture flows**, then drill into crates, modules and patterns.
 
-> **CodeWiki** is a Rust codebase of 17 crates and 414 source files. 22 source files in PowerShell and Batch are mapped at file level: CodeWiki has no parser for them yet. This vault maps its architecture, modules and conventions.
+> **CodeWiki** is a Rust codebase of 18 crates and 422 source files. 22 source files in PowerShell and Batch are mapped at file level: CodeWiki has no parser for them yet. This vault maps its architecture, modules and conventions.
 
 ## 🧭 Start here — Architecture flows
 
-- [[Crate Dependency Flow]] — how the 17 workspace crates depend on each other, from entry points down to shared foundations.
+- [[Crate Dependency Flow]] — how the 18 workspace crates depend on each other, from entry points down to shared foundations.
 - [[codewiki Startup Flow]] — call sequence from the `main` entry point of `codewiki` across 8 parts of the codebase.
 - [[codewiki-app Startup Flow]] — call sequence from the `main` entry point of `codewiki-app` across 13 parts of the codebase.
 - [[codewiki-mcp Startup Flow]] — call sequence from the `main` entry point of `codewiki-mcp` across 4 parts of the codebase.
@@ -35,6 +35,7 @@ A graph-linked tour of the codebase. **Start with the architecture flows**, then
 - [[01-Core/cw-update/_index|cw-update/]] — Self-update of an installed CodeWiki: release check, download, verification and file swap.
 - [[01-Core/cw-vault/_index|cw-vault/]] — Obsidian vault model for CodeWiki: notes, manifest, name registry, linter, lifecycle and proposals.
 - [[01-Core/cw-wiki/_index|cw-wiki/]] — concept selection and wiki generation pipeline for CodeWiki.
+- [[01-Core/gpui-mui/_index|gpui-mui/]] — unofficial port of Material UI components and Motion springs to GPUI.
 - [[01-Core/openui-lang/_index|openui-lang/]] — parser and static evaluator for OpenUI Lang.
 - [[01-Core/codewiki-files/_index|CodeWiki/]] — PowerShell and Batch source of the repository with 22 source files, mapped at file level.
 

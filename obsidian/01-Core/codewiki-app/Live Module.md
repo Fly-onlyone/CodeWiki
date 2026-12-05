@@ -64,8 +64,8 @@ And 22 more items.
 - [[Agents Off Module]] — uses `blocking`, `covering`, `normalize`
 - [[Find Module]] — uses `word_start`
 - [[Action]] — uses `Action`
-- [[Glyph]] — uses `Glyph`
 - [[Count]] — uses `Count`
+- [[Glyph]] — uses `Glyph`
 
 ## Used by
 

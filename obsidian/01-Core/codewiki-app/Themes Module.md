@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-This module owns the color themes: it loads the bundled ones, loads the user's own, applies the chosen one, and remembers the choice. Twelve themes are bundled. GitHub (Dark Dimmed and Light), Everforest (Dark and Light), Solarized (Dark and Light) and Ayu (Mirage and Light) come dark and light. Dracula, Nord, Gruvbox Dark and Rosé Pine are dark only. Each was written from the palette its author publishes, with bundled fonts and a tighter radius, and every file names the palette author. Dark themes sit at a soft slate level, not near black. No two bundled themes of one mode share a main color, so each has a look of its own. User themes dropped in the `themes` folder of the app's data folder load too, and [[Standard Module]] redraws them on the reference families' levels. The module also defines `Brand`, the primary, secondary and tertiary colors that the rest of the UI asks for.
+This module owns the color themes: it loads the bundled ones, loads the user's own, applies the chosen one, and remembers the choice. Twelve themes are bundled. GitHub (Dark Dimmed and Light), Everforest (Dark and Light), Solarized (Dark and Light) and Ayu (Mirage and Light) come dark and light. Dracula, Nord, Gruvbox Dark and Rosé Pine are dark only. Each was written from the palette its author publishes, with bundled fonts and a tighter radius, and every file names the palette author. Dark themes sit at a soft slate level, not near black. No two bundled themes of one mode share a main color, so each has a look of its own. User themes dropped in the `themes` folder of the app's data folder load too, and [[Standard Module]] redraws them on the reference families' levels. The module also defines `Brand`, the primary, secondary and tertiary colors that the rest of the UI asks for, and lends them to the [[gpui-mui]] controls.
 
 ## Source
 
@@ -16,13 +16,15 @@ This module owns the color themes: it loads the bundled ones, loads the user's o
 
 ## How it works
 
-`init` runs at start. It first captures a `Baseline` of fonts, radius and shadow before any theme is applied. Then it loads the bundled JSON files and every JSON file in the user folder into the kit's registry; a broken file is skipped with a message. It builds the `Catalog` of themes on offer (the kit's two own themes are hidden), sorted dark first, then light, with bundled themes before the user's own. Each entry carries four swatches for the menu, taken from the standardized theme. Finally `resolve` picks the theme from the saved setting and `apply` applies it.
+`init` runs at start. It first captures a `Baseline` of fonts, radius and shadow before any theme is applied. Then it loads the bundled JSON files and every JSON file in the user folder into the kit's registry; a broken file is skipped with a message. It builds the `Catalog` of themes on offer, sorted dark first, then light, with bundled themes before the user's own. Finally `resolve` picks the theme from the saved setting and `apply` applies it.
 
-`resolve` uses the saved name if the theme is still on offer. With no saved name it gives `DEFAULT_THEME`, which is GitHub Dark Dimmed. A saved name that is gone, such as an old CodeWiki Ember, falls back to the default of its mode: `DEFAULT_LIGHT_THEME` (GitHub Light) when the name ends in " Light", else `DEFAULT_THEME`. The setting is then rewritten.
+`resolve` uses the saved name if the theme is still on offer. With no saved name it gives `DEFAULT_THEME`, which is GitHub Dark Dimmed. A saved name that is gone falls back to the default of its mode: `DEFAULT_LIGHT_THEME` (GitHub Light) when the name ends in " Light", else `DEFAULT_THEME`. The setting is then rewritten.
 
-`apply` standardizes the config, restores the baseline, applies the config, tells the [[Win32 Module]] whether the theme is dark (`prefer_menu_mode`, so the tray icon's menu matches), and rebases zoom so sizes are those at 100% before scaling. `select` applies by name and saves the choice through [[Prefs Module]].
+`apply` standardizes the config, restores the baseline, applies the config, tells the [[Win32 Module]] whether the theme is dark (`prefer_menu_mode`), and rebases zoom so sizes are those at 100% before scaling. `select` applies by name and saves the choice through [[Prefs Module]].
 
 `Brand::of` maps primary to the theme's primary, secondary to its link color, and tertiary to its sidebar primary. The kit draws nothing in the third, so the app uses it for what should stand apart.
+
+`lend` is called from `main` before the host is registered. It sets the `secondary` and `tertiary` functions of a `gpui_mui::Host` to read `Brand::of`, so the crate's controls (a list's subheader, the bar on a selected row) wear the theme's brand colors.
 
 `glyph_tint` lightens or darkens a theme's menu icon, in its own hue, until it has 3:1 contrast on the popover surface.
 
@@ -39,9 +41,9 @@ This module owns the color themes: it loads the bundled ones, loads the user's o
   - `tertiary` marks what stands apart from both: the bar of the selected row, kind labels, quotes, table heads and second-level headings.
   A theme file carries them in keys the kit already reads: `primary.background`, `link` and `sidebar.primary.background`. The kit draws nothing of its own in the third.
 - `pub fn brand(cx: &App) -> Brand` — the brand colors of the active theme.
+- `pub fn lend(host: &mut gpui_mui::Host)` — lend the `mui` controls the brand: their secondary and tertiary accents are the theme's.
 - `const ICON_CONTRAST: f32` — an icon needs WCAG's 3:1 for graphics against what it is drawn on.
 - `struct Catalog` — the themes on offer, built once at start.
-- `fn user_theme_dir() -> Option<std::path::PathBuf>` — private function, returns `Option<std::path::PathBuf>`; called by `init`.
 - `struct Baseline` — fonts, radius and shadow as they were before any theme was applied. A theme file sets these only when it names them, and the values then stay for every later theme. Without a reset, a theme that names none of them would inherit the fonts and radius of whichever theme was active before. Captured before `zoom` starts, so the sizes are those at 100%.
 - `pub fn init(cx: &mut App)` — load bundled and user themes, then apply the saved or default theme.
 - `fn catalog(loaded: impl Iterator<Item = Entry>) -> Vec<Entry>` — the themes on offer, in menu order: the dark ones, then the light ones. In each mode the bundled themes come first, in `BUNDLED_NAMES` order, then the user's own by name.
@@ -53,17 +55,17 @@ This module owns the color themes: it loads the bundled ones, loads the user's o
 - `pub fn entries(cx: &App) -> &[Entry]` — the themes the user can choose, in menu order.
 - `pub fn select(name: &str, cx: &mut App) -> bool` — apply a theme by name and remember the choice. Returns false when no theme has that name.
 
-And 1 more private item with no comment.
+And 2 more private items with no comment.
 
 ## Depends on
 
 - [[Prefs Module]] — uses `dir`, `read`, `write`
 - [[Bundled Themes Module]] — uses `BUNDLED`, `BUNDLED_NAMES`
-- [[Contrast Module]] — uses `Rgb`, `parse_hex`
 - [[Standard Module]] — uses `readable_on`, `standardize`
+- [[Contrast Module]] — uses `Rgb`, `parse_hex`
 - [[Win32 Module]] — uses `prefer_menu_mode`
 - [[Zoom Module]] — uses `rebase_theme`
-- [[Glyph]] — uses `path`
+- [[Host]] — uses `Host`
 
 ## Used by
 
@@ -71,8 +73,6 @@ And 1 more private item with no comment.
 - [[Backdrop Module]] — from `shapes`, `sky`
 - [[Reading Module]] — from `frame`, `style`
 - [[Doc View Module]] — from `choice_tint`
-- [[List Module]] — from `subheader`
-- [[ListItemButton]] — from `render`
 
 ## Gotchas
 
@@ -80,9 +80,10 @@ And 1 more private item with no comment.
 - The baseline must be captured before zoom starts, or it would hold scaled sizes.
 - A saved theme that no longer exists falls back to the default of its mode, judged only by whether its name ends with Light, and the setting is rewritten.
 - Names matter: the bundled list decides which themes skip standardizing. A user theme with the same name as a bundled one is treated as bundled.
-- A test requires the main colors of two bundled themes of one mode to sit at least `MAIN_APART` (20 degrees of hue) apart. The nearest pair now is Ayu Mirage's orange and Gruvbox's yellow, 23 degrees. A new theme, or a changed main color, can break this. Rosé Pine's main color is rose and its link lavender because Dracula's main color is purple too.
+- `lend` only fills the `Host` it is given. Forget to call it in `main` and the controls still draw, with the kit's plain colors, so nothing fails loudly.
+- A test requires the main colors of two bundled themes of one mode to sit at least `MAIN_APART` (20 degrees of hue) apart. The nearest pair now is Ayu Mirage's orange and Gruvbox's yellow, 23 degrees. A new theme, or a changed main color, can break this.
 - Another test requires each of the four reference families to be one dark theme and one light theme named "<family> Light", and the two defaults to be bundled names.
-- The bundled theme files and their menu order are not in this module. They are in [[Bundled Themes Module]], which both this module and [[Standard Module]] read. Add a theme there, not here.
+- The bundled theme files and their menu order are in [[Bundled Themes Module]], which both this module and [[Standard Module]] read. Add a theme there, not here.
 - Theme files are embedded in the program at build time; editing them needs a rebuild.
 
 ## See also

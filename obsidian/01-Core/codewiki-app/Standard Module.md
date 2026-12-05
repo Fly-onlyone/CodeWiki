@@ -14,7 +14,7 @@ A bundled theme was written for this app and is drawn as its file has it. Any ot
 
 A bundled theme has three brand hues: primary, secondary and tertiary. A foreign theme seldom names more than one, so the other two are found among the colors it does name, or set beside the primary hue on the color wheel.
 
-The levels are read from the reference theme files themselves (`REFERENCE` in [[Bundled Themes Module]]), and the bundled names come from the list there. Both live there, apart from this module and [[Themes Module]], so that neither has to depend on the other. Text colors are then nudged until they keep the contrast that [[Glass Module]] and the theme tests ask of the bundled themes.
+The levels are read from the reference theme files themselves (`REFERENCE` in [[Bundled Themes Module]]), and the bundled names come from the list there, apart from this module and [[Themes Module]], so that neither has to depend on the other. Text colors are then nudged until they keep the contrast that [[Glass Module]] and the theme tests ask of the bundled themes. The contrast math (`crate::contrast`) is the [[gpui-mui]] crate's; the pane floor `PANE_FLOOR` is the app's own, in `glass.rs`.
 
 ## Source
 
@@ -22,13 +22,13 @@ The levels are read from the reference theme files themselves (`REFERENCE` in [[
 
 ## How it works
 
-At first use the module builds a `Reference` with `Reference::from_json` from the four reference files. For each color key and each mode (light, dark), it averages the OKLCH lightness, chroma, hue and alpha over every theme of that mode in those files. OKLCH is a color space where lightness is even to the eye, so levels can be compared fairly. Hues are averaged as angles, weighted by chroma. The `Reference` also keeps the set of bundled names from `BUNDLED_NAMES`.
+At first use the module builds a `Reference` with `Reference::from_json` from the four reference files. For each color key and each mode (light, dark), it averages the OKLCH lightness, chroma, hue and alpha over every theme of that mode. OKLCH is a color space where lightness is even to the eye, so levels can be compared fairly. Hues are averaged as angles, weighted by chroma.
 
 `standardize` then handles one theme. A bundled name, or a theme whose colors cannot be parsed, comes back unchanged. For any other theme, `standard_colors` goes through the table of 59 color keys. Each key has a role. Neutrals (surfaces, borders, plain text) take the theme's primary hue. Primary, secondary and tertiary keys take those brand hues. Own keys (status, palette) keep their own hue. On-fill keys are white or the page background, whichever has more contrast on the fill.
 
 `brand_hues` finds the three hues. The primary is the first chromatic color among primary background, link, ring and info. The secondary is the link when it sits far enough from the primary, else a spare palette hue near 40 degrees away, else that aim itself. The tertiary is the theme's own sidebar primary if far enough, else the best spare hue, else the farthest of four fixed aims.
 
-`nudge_texts` then moves text and icon lightness step by step (0.005) away from the page until the contrast holds on every surface it is drawn on: AA for text, 3:1 for icons. `readable_on` does the same for one color, and the theme glyph tint uses it too. Link hover, link active and tab text copy their leader's final color. Finally `editor_colors` sets the editor part of the highlight section from the new colors.
+`nudge_texts` then moves text and icon lightness step by step (0.005) away from the page until the contrast holds on every surface it is drawn on: AA for text, 3:1 for icons. The surfaces are checked at the glass floors (`PANE_FLOOR` and the chrome floor from `glass`). `readable_on` does the same for one color. Link hover, link active and tab text copy their leader's final color. Finally `editor_colors` sets the editor part of the highlight section.
 
 ## Items
 
@@ -57,8 +57,8 @@ And 15 more items.
 
 ## Depends on
 
-- [[Contrast Module]] — uses `AA`, `BLACK`, `PANE_FLOOR`, `Rgb`
-- [[Glass Module]] — uses `CHROME_MATCHED_FLOOR`, `CHROME_TINT`, `PANE_TINT`, `matched_backdrop`
+- [[Contrast Module]] — uses `AA`, `BLACK`, `Rgb`, `WHITE`
+- [[Glass Module]] — uses `CHROME_MATCHED_FLOOR`, `CHROME_TINT`, `PANE_FLOOR`, `PANE_TINT`
 - [[Bundled Themes Module]] — uses `BUNDLED_NAMES`, `REFERENCE`
 
 ## Used by
@@ -72,6 +72,7 @@ And 15 more items.
 - Colors are rounded to 8 bits inside `from_oklch`, so contrast is checked on exactly the color that is written out.
 - Neutrals are held to 0.8 of the sRGB edge, accents and status colors to 0.95, so no channel is pinned on a surface.
 - The levels are the mean of the four reference files (GitHub, Everforest, Solarized, Ayu). Changing one of them changes how every user theme is redrawn. Dracula, Nord, Gruvbox and Rose Pine are dark only and are not part of the mean.
+- Lowering `PANE_FLOOR` in `glass.rs` changes the nudge here too: a lower floor asks more of every user theme's text.
 - A test redraws every theme through `standardize` and checks the bundled rules still hold once standardized.
 - The OKLab matrices are Bjorn Ottosson's. Do not retune them by eye.
 

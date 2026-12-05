@@ -28,7 +28,7 @@ Then the draw step chooses what to draw. `visible_nodes` keeps nodes inside the 
 
 - `pub struct GraphNode` — public struct; used by `GraphData`, `GraphData::from_json`, `GraphData::new`, `GraphData::stress`.
 - `pub struct GraphData` — public struct; used by `AppView`, `Camera::fit`, `density_cells`, `label_candidates` and 3 more.
-- `pub struct Camera` — maps world coordinates to the view. `(cx, cy)` is the world point shown at the centre of the view.
+- [[Camera]] — maps world coordinates to the view.
 - `pub const MIN_ZOOM: f32` — public constant; used by `Camera::fit`, `Camera::zoom_at`.
 - `pub const MAX_ZOOM: f32` — public constant; used by `Camera::fit`, `Camera::zoom_at`.
 - `pub fn radius(rank: f32, max_rank: f32, zoom: f32) -> f32` — drawn radius of a node: more depended-upon nodes are larger, and nodes grow a little when zoomed in.
@@ -42,10 +42,14 @@ Then the draw step chooses what to draw. `visible_nodes` keeps nodes inside the 
 - `pub fn density_cells(data: &GraphData, camera: &Camera, width: f32, height: f32) -> Vec<Cell>` — bin the nodes in view into square screen cells. Each cell takes the cluster of its highest-ranked node, so important symbols keep their color.
 - `label_candidates` — indexes of the highest-ranked visible nodes, for labels.
 
+## Depends on
+
+- [[Camera]] — uses `Camera`, `to_screen`
+
 ## Used by
 
-- [[Diagram View Module]] — from `actual`, `clamp`, `fit`, `frame`
-- [[codewiki-app]] — from `AppView`, `DiagramViewer`, `diagram_viewer_view`, `graph_view`
+- [[codewiki-app]] — from `AppView`, `graph_view`, `open_graph`
+- [[Camera]] — from `fit`, `zoom_at`
 
 ## Gotchas
 

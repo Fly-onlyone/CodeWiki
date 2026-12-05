@@ -43,7 +43,7 @@ And 2 more private items with no comment.
 - [[Surfaces Module]] — uses `card`, `text`
 - [[Node]] — uses `Node`, `as_list`
 - [[Feedback Module]] — uses `alert_titled`
-- [[Zoom Module]] — uses `px`
+- [[Scale Module]] — uses `px`
 - [[Tone]] — uses `Tone`
 
 ## Used by

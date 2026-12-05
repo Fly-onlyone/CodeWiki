@@ -4,7 +4,7 @@ tags: [moc, core, codewiki-app]
 
 # Core / codewiki-app — Map of Content
 
-> Notes for `codewiki-app`: 62 concepts.
+> Notes for `codewiki-app`: 63 concepts.
 
 ## Notes
 
@@ -14,11 +14,11 @@ tags: [moc, core, codewiki-app]
 - [[Block]] — A part of a page.
 - [[Build Module]] — embeds the app's icon in the Windows program.
 - [[Bundled Themes Module]] — the themes that ship with the app: their files and the order the theme menu lists them in.
+- [[Camera]] — maps world coordinates to the view.
 - [[Category]] — A group of settings, with a page of its own.
 - [[codewiki-app]] — CodeWiki desktop app for Windows.
 - [[Connection Module]] — when the app tries to reach its backend again, and how.
 - [[Constellation Module]] — the constellation behind the glass: a made-up graph of notes and the links between them, which the backdrop (`backdrop.rs`) draws over its soft color.
-- [[Contrast Module]] — WCAG contrast arithmetic for translucent surfaces.
 - [[Diagram View Module]] — where an enlarged diagram sits in the diagram viewer.
 - [[Diagrams Module]] — drawn Mermaid diagrams, kept so that a note opens without waiting.
 - [[Doc]] — A generated page.
@@ -29,7 +29,6 @@ tags: [moc, core, codewiki-app]
 - [[Find Module]] — finding text: where a query occurs in a string, ignoring case.
 - [[Fonts Module]] — fonts bundled in the binary.
 - [[Glass Module]] — glass: how see-through each surface is.
-- [[Glyph]] — an icon of the app: the path its SVG is served under.
 - [[Graph Module (codewiki-app)]] — geometry of the dependency graph view.
 - [[Icons Module]] — icons, and the asset source that serves them.
 - [[Identity Module]] — the name and the icon Windows shows above the app's notifications.
@@ -39,7 +38,7 @@ tags: [moc, core, codewiki-app]
 - [[Markdown Module]] — text preparation for the note viewer.
 - [[Motion Module]] — motion: whether things move at all.
 - [[MotionPref]] — what the user asked for.
-- [[Mui Module]] — components drawn to Material UI's measurements.
+- [[Mui Module]] — the controls, drawn to Material UI's measurements: the `gpui-mui` crate, under the name the app has always used for them.
 - [[Notifier Module]] — Windows notifications the app sends itself, from a thread of its own.
 - [[Outline Module]] — the outline in the details pane: the `##` headings of the note as its body draws them, which of their sections is being read, and the glide of the body to a heading the user clicks.
 - [[Pages Module]] — the report pages: decisions, dead code, health, drift and the rest.
@@ -50,6 +49,7 @@ tags: [moc, core, codewiki-app]
 - [[Ready Module]] — the lines the app writes to its log when a page has been drawn with its data.
 - [[Review Module]] — the review queue as the app keeps it: the pending proposals, which of them are selected, which opens after a decision, and what the user is told.
 - [[Review View Module]] — the review page as the app's view draws and runs it.
+- [[Selection]] — which proposals of the queue are selected, by id.
 - [[Settings Layout Module]] — the measures of the Settings page that are a matter of taste.
 - [[Settings Module]] — what the Settings page is made of, apart from how it is drawn: its categories, the fields a user types into, and the news shown beside one.
 - [[Settings Pages Module]] — the pages of the Settings: one for each `Category`, built from what the app knows and from what the backend says about its own settings (`GET /v1/settings`).
@@ -65,15 +65,12 @@ tags: [moc, core, codewiki-app]
 - [[Tab Ops Module]] — which tabs stay when some are closed: the logic of the tab menu, kept apart from the view so that it can be tested.
 - [[Tab Prefs Module]] — the two tab settings: whether the app has tabs at all, and whether a note the user opens goes to a tab of its own.
 - [[Themes Module]] — bundled color themes and theme switching.
+- [[Toasts]] — the toasts on screen, the ones that are leaving, and the notices sent to Windows.
 - [[Toasts Module]] — short messages for the user: what to show and where it goes.
 - [[Tray Module]] — the app's icon in the notification area, with its tooltip and its menu.
 - [[Update Module]] — updating the app: when to look for a new release, and what the settings page says about it.
 - [[Win32 Module]] — the Win32 calls GPUI has no way to make.
 - [[Zoom Module]] — zoom: the whole app larger or smaller, as a browser zooms a page.
-
-## Folders
-
-- [[01-Core/codewiki-app/mui/_index|mui]] — 23 notes
 
 ## See also
 

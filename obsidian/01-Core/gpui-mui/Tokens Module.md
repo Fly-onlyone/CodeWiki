@@ -10,7 +10,7 @@ tags: [core, gpui-mui, module]
 
 The one place for the fixed design numbers behind the controls of the `gpui-mui` crate: transition times, easing curves, state opacities, shadows, text styles and the spacing step. Components read these constants instead of writing raw numbers, so every control animates and tints the same way.
 
-Each value is copied from Material UI (MUI) 6.5 or from the TradingAgent theme that restyles it, and a comment names the source file. Where the two differ, the TradingAgent value is used. Sizes are in design units at MUI's 16 px root; the crate's `px` turns them into screen pixels at the host's zoom.
+Each value is copied from Material UI (MUI) 9.6.0 or from the TradingAgent theme that restyles it, and a comment names the source file. Where the two differ, the TradingAgent value is used. Sizes are in design units at MUI's 16 px root; the crate's `px` turns them into screen pixels at the host's zoom.
 
 ## Source
 

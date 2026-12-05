@@ -36,10 +36,10 @@ Members:
 - [[Icons Module]] — from `for_command`, `for_theme`, `hue`, `tint`
 - [[Autocomplete Module]] — from `Choice`, `new`
 - [[List Module]] — from `ListFolder`, `new`
-- [[Select Module]] — from `Select`, `icon`
 - [[Text Field Module]] — from `TextField`, `icon`
 - [[Button]] — from `Button`, `icon`
 - [[IconButton]] — from `IconButton`, `new`
+- [[ListItemButton]] — from `ListItemButton`, `icon`
 
 ## Gotchas
 

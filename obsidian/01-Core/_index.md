@@ -25,7 +25,7 @@ tags: [moc, core]
 - [[01-Core/cw-update/_index|cw-update]] — 8 notes
 - [[01-Core/cw-vault/_index|cw-vault]] — 15 notes
 - [[01-Core/cw-wiki/_index|cw-wiki]] — 50 notes
-- [[01-Core/gpui-mui/_index|gpui-mui]] — 37 notes
+- [[01-Core/gpui-mui/_index|gpui-mui]] — 38 notes
 - [[01-Core/openui-lang/_index|openui-lang]] — 7 notes
 
 ## See also

@@ -71,6 +71,7 @@ And 20 more items.
 - Start with Windows is locked for a copy not installed, since a build run from `target` would leave Windows a program the next build replaces.
 - "Open notes in a new tab" shows as off and locked while tabs are off, whatever its saved value is.
 - A notes-per-session count in the file that is not one of the presets is still offered, placed by size, so the select never loses the current value.
+- Typeahead (typing on a closed select chooses) is set only for Theme, Zoom, App log level and Notes per session, whose actions take effect at once in this process. A select whose choice goes to the backend keeps it off, because the backend answers later and in any order. A test enforces this.
 - The kept-folder list never checks whether a folder exists while drawing, because a folder on an offline share can answer slowly. The check happens when the list is read.
 - Secrets are never shown again once saved; only a hint is.
 

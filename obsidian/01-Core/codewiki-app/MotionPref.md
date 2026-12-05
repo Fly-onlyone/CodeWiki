@@ -35,6 +35,7 @@ Members:
 - [[Motion Module]] — from `State`, `current`, `init`, `set`
 - [[Palette Module]] — from `Command`, `actions`
 - [[Settings Pages Module]] — from `Model`, `appearance`
+- [[codewiki-app]] — from `tab_bar`
 - [[Action]] — from `Action`
 
 ## Gotchas

@@ -52,7 +52,7 @@ And 4 more private items with no comment.
 
 - [[codewiki-app]] — from `find_bar`, `palette_view`, `sidebar`, `toolbar`
 - [[Doc View Module]] — from `choices_row`, `draw`, `row`, `secret_control`
-- [[Select Module]] — from `render`
+- [[Select]] — from `render`
 
 ## Gotchas
 

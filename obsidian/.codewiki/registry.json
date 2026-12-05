@@ -1180,6 +1180,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:gpui_mui::select::Select",
+    "path": "01-Core/gpui-mui/Select.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:gpui_mui::select",
     "path": "01-Core/gpui-mui/Select Module.md",
     "kind": "concept"

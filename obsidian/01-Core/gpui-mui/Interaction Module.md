@@ -55,8 +55,8 @@ On a dark theme the tone of a match is 0.30 and its strength 0.30. The current m
 - [[Reading Module]] — from `link_hover`
 - [[Base Module]] — from `attach`
 - [[Checkbox Module]] — from `of`
-- [[Select Module]] — from `render`
 - [[Switch Module]] — from `render`
+- [[Tabs Module]] — from `render`
 
 ## Gotchas
 

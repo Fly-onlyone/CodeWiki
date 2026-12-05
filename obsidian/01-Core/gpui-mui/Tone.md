@@ -8,7 +8,7 @@ tags: [core, gpui-mui]
 
 ## What it does
 
-`Tone` is the one word the app uses for what kind of news a piece of UI carries: neutral, tertiary, success, info, warning or error. It is MUI's `severity` for an alert and the `color` of a chip. Alerts, chips, toasts, text field helper lines, document cells and illustrations all take a `Tone` and so share the same colors. It is defined in the `gpui-mui` crate.
+`Tone` is the one word the app uses for what kind of news a piece of UI carries: neutral, tertiary, success, info, warning or error. It is MUI's `severity` for an alert and the `color` of a chip (Material UI 9.6.0). Alerts, chips, toasts, text field helper lines, document cells and illustrations all take a `Tone` and so share the same colors. It is defined in the `gpui-mui` crate, in `crates/gpui-mui/src/feedback.rs`, which also draws the chip. The chip's label has MUI's line height of 1.5 (`CHIP_LINE`).
 
 ## Source
 

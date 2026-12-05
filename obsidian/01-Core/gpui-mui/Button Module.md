@@ -68,6 +68,7 @@ And 2 more private items with no comment.
 
 - `glow` is given spring values that may overshoot. It clamps blur and alpha at zero, so a bounce never gives a negative shadow.
 - The tooltip of an `IconButton` hangs on its own layer named after its text. GPUI keeps a waiting tooltip with its element, so a toggle whose text changes on press would show the old text. A new text makes a new layer.
+- `IconButton::tab_stop(false)` takes a button out of the Tab order, for a button inside a control that is one tab stop already, such as a tab's close button. The pointer still presses it. Keyboard users need another way to do the same thing; the app gives Ctrl+W for closing a tab.
 - A tinted `IconButton` uses the tint for icon, hover fill and ripple. A disabled one stays neutral.
 - Disabled buttons show no hover, lift or glow.
 - Outlined buttons take the 2 px border out of their padding, so all kinds are the same height.

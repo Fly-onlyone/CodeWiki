@@ -8,9 +8,11 @@ tags: [core, gpui-mui, module]
 
 ## What it does
 
-`Menu` is a short list of choices that opens beside the control that asked for it, such as the theme menu, a select's list or a right-click menu. Anatomy and behaviour are MUI's. The surface is a `Paper` at elevation 8 that hangs under its anchor and stays inside the window. A click outside it with any mouse button, or Escape, closes it. The arrow keys, Home and End move a highlight that wraps at the ends, and Enter or Space choose the highlighted row.
+`Menu` is a short list of choices that opens beside the control that asked for it, such as the theme menu, a select's list or a right-click menu. Anatomy and behaviour are MUI's (Material UI 9.6.0). The surface is a `Paper` at elevation 8 that hangs under its anchor and stays inside the window. A click outside it with any mouse button, or Escape, closes it. The arrow keys, Home and End move a highlight that wraps at the ends, and Enter or Space choose the highlighted row.
 
 The owner keeps the state: whether the menu is open, which row is highlighted, and the focus handle the menu takes its keys through. Tab is bound by the kit's root, which moves the focus on; the owner closes the menu when its handle loses the focus, as MUI closes a menu on Tab.
+
+MUI gives the rows a roving tab index: one row is the tab stop and the arrows move focus between rows. Here no row is focusable. The one handle is the tab stop and the highlight moves, so the same keys do the same thing.
 
 Three things MUI does are left out. Its `Grow` entrance scales the paper, which GPUI cannot do, so the menu fades and drops into place instead. Its subheaders stick to the top while their group scrolls; GPUI has no sticky position. And typing a letter does not jump to a row. The code is in the `gpui-mui` crate.
 
@@ -60,6 +62,7 @@ And 1 more private item with no comment.
 - [[codewiki-app]] — from `AppView`, `body`, `context_menu_view`, `recent_menu_view`
 - [[Menu]] — from `Menu`, `align`, `new`, `render`
 - [[Doc View Module]] — from `SearchSlot`, `draw`, `select_control`
+- [[Tabs Module]] — from `focus_key`, `focus_target`
 - [[Select Module]] — from `menu`
 - [[Suggestions]] — from `Suggestions`
 
@@ -71,7 +74,8 @@ And 1 more private item with no comment.
 - Highlight indexes count rows through all sections, not within one. Headings do not count.
 - `highlighted` is clamped to the last row, so a stale index is safe. An empty menu always gives 0.
 - The width is a fixed 300 unless set, since rows truncate rather than size the menu.
-- Typing a letter does not jump to a row, and subheadings do not stick.
+- Rows are not focusable. Only the menu's one handle takes focus; the highlight is drawn, not focused.
+- Typing a letter does not jump to a row, and subheadings do not stick. A select has its own typeahead for the closed state; see [[Select Module]].
 
 ## See also
 

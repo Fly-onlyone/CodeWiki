@@ -57,6 +57,7 @@ Members:
 - The owner must give the focus handle the focus when the menu opens, and close the menu when the handle loses focus; the kit's root binds Tab, which moves the focus on.
 - To fade a menu out, keep drawing it with `open` false and a falling `shown`; it then takes no input.
 - The highlight index counts rows through every section, headings excluded.
+- Rows are not focusable, unlike MUI's roving tab index: the one handle is the tab stop and the highlight moves.
 - Left out compared with MUI: the scale entrance, sticky subheaders, and jumping to a row by typing a letter.
 - A key press with a modifier is ignored.
 

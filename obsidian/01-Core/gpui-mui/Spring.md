@@ -8,7 +8,7 @@ tags: [core, gpui-mui]
 
 ## What it does
 
-A spring described the way Framer Motion does it: stiffness, damping and mass. The presets `SNAPPY`, `BOUNCY`, `GENTLE` and `PAGE` in [[Motion Module (mui)]] are values of this type. It turns that description into what GPUI and gpui-kit need, either a fixed animation or a spring that follows a moving target. It lives in the `gpui-mui` crate.
+A spring described the way Framer Motion does it (Motion 15.0.1 in this crate): stiffness, damping and mass. The presets `SNAPPY`, `BOUNCY`, `GENTLE` and `PAGE` in [[Motion Module (mui)]] are values of this type. It turns that description into what GPUI and gpui-kit need, either a fixed animation or a spring that follows a moving target. It lives in the `gpui-mui` crate.
 
 ## Source
 

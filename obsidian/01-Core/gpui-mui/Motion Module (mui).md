@@ -8,7 +8,7 @@ tags: [core, gpui-mui, module]
 
 ## What it does
 
-Holds how things move in the `gpui-mui` crate: the spring presets, entrances, stagger delays, the press timings, and how long a few short messages stay on screen. The springs are TradingAgent's Framer Motion presets. Framer and GPUI both describe a spring by stiffness, damping and mass, so the numbers carry over unchanged.
+Holds how things move in the `gpui-mui` crate: the spring presets, entrances, stagger delays, the press timings, and how long a few short messages stay on screen. The springs are TradingAgent's Framer Motion presets. Framer and GPUI both describe a spring by stiffness, damping and mass, so the numbers carry over unchanged. The module follows Motion 15.0.1, which still takes stiffness, damping and mass as physics. All four springs here are underdamped, which Motion's rewritten overdamped path does not touch.
 
 GPUI cannot scale an element, so entrances keep Framer's fade and travel and drop its scale.
 

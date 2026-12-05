@@ -22,7 +22,7 @@ The sizes copy Material UI (MUI). The colors and corners follow the TradingAgent
 
 `alert_titled` builds a row: a 22 px icon in the tone color, then a column with an optional medium-weight title and the message. The box is the tone at 15% opacity with the theme's corner. `alert` is the same without a title. `alert_action` is a slot at the end of the row for one small button.
 
-`chip` is 24 px high. Outlined chips use the tone at 70% for the border; a neutral one uses the foreground at 23%. A filled chip uses the tone at 15% instead of a border. The corner is the theme radius minus 2, at least 4.
+`chip` is 24 px high. Its label has MUI's line height of 1.5 (`CHIP_LINE`, from Material UI 9.6.0; 6.5.0 set none, so the label took the page's line height). Outlined chips use the tone at 70% for the border; a neutral one uses the foreground at 23%. A filled chip uses the tone at 15% instead of a border. The corner is the theme radius minus 2, at least 4.
 
 `progress` draws a determinate bar filled to a share between 0 and 1. `linear_progress` is the indeterminate one: `indeterminate` gives the left and right edge of two bars for a point in a 2.1 s pass, using MUI's two keyframe curves, and the second bar starts 1.15 s later. An animation repeats it.
 
@@ -38,7 +38,7 @@ The sizes copy Material UI (MUI). The colors and corners follow the TradingAgent
 - `alert_titled` — an `alert` with MUI's `AlertTitle` above the message: the title in medium weight, at the size of body text.
 - `const ALERT_ACTION_PADDING: (f32, f32)` — `Alert.js`, `AlertAction`: `padding: '4px 0 0 16px'`, `marginRight: -8`.
 - `pub fn alert_action(action: impl IntoElement) -> Div` — the slot at the end of an `alert` that holds its one action, such as a small text button.
-- `const CHIP_SMALL: (f32, f32)` — `Chip.js`, `size: 'small'`: 24 px high, with 8 px beside a 13 px label.
+- `const CHIP_LINE: f32` — `Chip/Chip.js` (9.6.0), `ChipRoot`: `lineHeight: 1.5`. 6.5.0 set none, so the label took the line height of the page.
 - `const CHIP_RADIUS_INSET: f32` — `MuiChip`: `borderRadius: max(br - 2, 4)`.
 - `const CHIP_FILL: f32` — `MuiChip`, `filled`: the color at 15% behind the label.
 - `pub fn chip(label: impl Into<SharedString>, tone: Tone, filled: bool, cx: &App) -> Div` — A small label in a rounded box, at MUI's small size. Outlined, as most of TradingAgent's are, unless `filled`.
@@ -51,7 +51,7 @@ The sizes copy Material UI (MUI). The colors and corners follow the TradingAgent
 - `pub fn tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView` — builds the tooltip a control shows: pass to GPUI's `.tooltip(…)`.
 - `pub fn progress(share: f32, color: Hsla, cx: &App) -> Div` — A thin bar filled to `share` (0 to 1) in `color`: MUI's determinate `LinearProgress`.
 
-And 7 more items.
+And 8 more items.
 
 ## Depends on
 

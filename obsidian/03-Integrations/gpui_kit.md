@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-`gpui_kit` is the user interface toolkit of the desktop app. One dependency brings GPUI (the GPU-drawn UI framework with windows, elements, styling and animation), base helpers such as markdown and motion, ready components (inputs, scroll areas, a title bar, a theme), and default assets. The UI source files of `codewiki-app` import from it. The app also uses the `gpui-mui` crate, its Material UI port, which depends only on `gpui_kit`; the app re-exports that crate as `crate::mui`. Buttons, checkboxes and autocomplete sit in `gpui-mui` on top of the kit.
+`gpui_kit` is the user interface toolkit of the desktop app. One dependency brings GPUI (the GPU-drawn UI framework with windows, elements, styling and animation), base helpers such as markdown and motion, ready components (inputs, scroll areas, a title bar, a theme), and default assets. The UI source files of `codewiki-app` import from it. The app also uses the `gpui-mui` crate, its port of Material UI 9.6.0 and Motion 15.0.1, which depends only on `gpui_kit`; the app re-exports that crate as `crate::mui`. Buttons, checkboxes, tabs, selects and autocomplete sit in `gpui-mui` on top of the kit.
 
 ## Used for
 
@@ -57,6 +57,7 @@ No sign-in. It is a local library with no network access.
 - A window started for the tray has never been on screen, so the app waits for its first activation before it shows it.
 - A kit input hands on its `Search` (Ctrl+F) and `Escape` when it has no use for them; `main.rs` handles all three paths.
 - `main.rs` imports `gpui_kit::*`, so a name clash is easy to cause.
+- The tab bar is one tab stop. Each app tab gets a key, and its close button is out of the Tab order (`IconButton::tab_stop(false)`), so Tab does not stop at every close button.
 
 ## See also
 

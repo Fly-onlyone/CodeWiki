@@ -8,7 +8,7 @@ tags: [core, gpui-mui, module]
 
 ## What it does
 
-These are MUI's seven standard transition times, copied from its transitions file. Components of the `gpui-mui` crate use a name such as `SHORTEST` instead of a raw number, so all controls animate at the same pace and the app matches MUI's feel.
+These are MUI's seven standard transition times (Material UI 9.6.0; no number changed from earlier versions), copied from its transitions file. Components of the `gpui-mui` crate use a name such as `SHORTEST` instead of a raw number, so all controls animate at the same pace and the app matches MUI's feel.
 
 ## Source
 
@@ -36,10 +36,10 @@ Small state changes use the short ones: checkbox, switch, icon buttons and list 
 - [[Doc View Module]] — from `table_row`
 - [[Checkbox Module]] — from `render`
 - [[List Module]] — from `render`
-- [[Select Module]] — from `render`
 - [[Switch Module]] — from `render`
 - [[Tabs Module]] — from `render`
 - [[Text Field Module]] — from `render`
+- [[IconButton]] — from `render`
 
 ## Gotchas
 

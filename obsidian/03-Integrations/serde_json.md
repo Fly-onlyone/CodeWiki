@@ -56,6 +56,7 @@ No sign-in. The token in the instance message is a random 128-bit value that pro
 - A change to the embedder section is detected by reading the settings body (`changes_the_embedder`), so a new field in that section needs the check kept in step.
 - The embedding job is a loose `Value` (`job_in`, `job_ended`). A `null` or missing `job` means no job; the end of a job is found by comparing the phase before and after.
 - `decode` returns `None` for any bad line, so a wrong or old message is ignored without a log entry.
+- A setting sent to the backend as JSON gets its answer later and in any order, so its select must not use typing to choose. `settings_pages.rs` sets `typeahead` only for Theme, Zoom, App log level and Notes per session, which apply in this process, and a test fails if a backend-bound setting asks for it.
 
 ## See also
 

@@ -8,7 +8,7 @@ tags: [core, gpui-mui, module]
 
 ## What it does
 
-These are the four easing curves of Material UI, copied from its transitions file. An easing curve says how fast an animation moves at each moment: slow start, slow end, or both. Each curve is four numbers, the control points of a cubic Bezier. Components of the `gpui-mui` crate pick one by name so that every control moves in the same way.
+These are the four easing curves of Material UI (9.6.0; no number changed from earlier versions), copied from its transitions file. An easing curve says how fast an animation moves at each moment: slow start, slow end, or both. Each curve is four numbers, the control points of a cubic Bezier. Components of the `gpui-mui` crate pick one by name so that every control moves in the same way.
 
 ## Source
 
@@ -39,7 +39,7 @@ Pass a curve to `tokens::easing`. It returns a function that maps the share of t
 - [[Checkbox Module]] — from `render`
 - [[List Module]] — from `render`
 - [[Ripple Module]] — from `frame`
-- [[Select Module]] — from `render`
+- [[Switch Module]] — from `render`
 
 ## Gotchas
 

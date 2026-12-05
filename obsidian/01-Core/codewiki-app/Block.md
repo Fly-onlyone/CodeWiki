@@ -22,6 +22,8 @@ A page function builds a `Doc` and calls `push` for each block. A `Card` holds a
 
 Setting blocks carry no value of their own in two cases. A `Field` has an id, a [[FieldId]], and its text lives in the input the app keeps for that id. A `Secret` has an id and a `SecretState`, and never holds the secret. A setting can say why it cannot be changed, in `locked`. A `Select`, `Field` or `Secret` may also carry a settings `Note`.
 
+A `Select` also has a `typeahead` flag. When it is set, typing on the closed control chooses a choice and runs its action, once per key. The view passes the flag to the select control in the [[gpui-mui]] crate. Settings pages turn it on only for settings that take effect at once on this machine (Theme, Zoom, App log level, Notes per session).
+
 `Search` has the same shape: it holds nothing. The app owns the input and the list of suggestions under it, and the view draws them in the place the block marks.
 
 In tests, `Doc::flat` opens cards out into one list of blocks. `words` and `actions` use it to read a page's text and its actions. `words` writes nothing for `Logo` and `Search`.
@@ -50,6 +52,7 @@ Declared as `pub enum Block`.
 - Adding a variant breaks every `match` on `Block`: the draw code in the view and the test helpers `words` and `actions`. Update them together.
 - Cards nest. Code that walks a page must go into `Card` bodies, as `flat` does.
 - A `Field` or `Secret` block does not hold its text. Read it from the input kept for its id.
+- `Select::typeahead` must stay false for a setting that is sent to the backend. The backend answers later and in any order, so the control could end on a choice the backend does not have. A page test checks this.
 - `Progress` without a `share` only says that work goes on. A bar that is not `moving` stands still, for work that waits.
 - `Search` shows nothing when a page is drawn without the app's input, for instance in a test.
 

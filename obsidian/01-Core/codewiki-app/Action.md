@@ -56,6 +56,7 @@ Declared as `pub enum Action`.
 - A new variant needs handling where the app runs actions, in `run_action` or `run_settings_action`. Check both.
 - `SetSetting` with no value means "put the setting back to its default", not "set it to empty".
 - The `bool` variants carry the state the click asks for, so a switch row builds the opposite of what it shows.
+- A select with typeahead runs the action of each choice it finds, one per key. Actions chosen that way must act at once and be safe to run twice; `SetSetting` goes to the backend and is not.
 - `ForgetRepo` takes a repository off the list only. Its folder and wiki stay.
 - `KeepAgentsOut` covers the folder and everything below it.
 - `Doc::actions` leaves out the action of a locked switch or select, and of a disabled button, since they offer nothing to do.

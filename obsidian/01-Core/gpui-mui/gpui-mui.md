@@ -8,7 +8,7 @@ tags: [core, gpui-mui]
 
 ## What it does
 
-`gpui-mui` is a library crate that draws Material UI components in GPUI, the native UI toolkit used by the desktop app. Each component follows the sizes, anatomy and behaviour of its MUI 6 namesake, with the changes of the TradingAgent theme. Colors come from the active gpui-kit theme. It was moved out of the app into its own crate (version 0.1.0) and depends only on `gpui-kit`. The app re-exports it as `crate::mui` and `crate::contrast`, so app code did not change. It is an unofficial port, not affiliated with Material UI or Motion.
+`gpui-mui` is a library crate that draws Material UI components in GPUI, the native UI toolkit used by the desktop app. Each component follows the sizes, anatomy and behaviour of its Material UI 9.6.0 namesake, with the changes of the TradingAgent theme, and its springs are Motion 15.0.1's kind. Colors come from the active gpui-kit theme. It was moved out of the app into its own crate (version 0.1.0) and depends only on `gpui-kit`. The app re-exports it as `crate::mui` and `crate::contrast`, so app code did not change. It is an unofficial port, not affiliated with Material UI or Motion. Its README lists what is not ported, such as the focus ring theme option, density scaling, right-to-left layouts and typing a letter in a menu.
 
 ## Source
 
@@ -59,6 +59,7 @@ Modules:
 - The `tokens` module is a table copied whole from MUI, so some entries have no user; dead-code warnings are allowed there.
 - The crate forbids `unsafe` code.
 - GPUI cannot scale an element, blur what is behind it, or space letters apart; components work around this, so they look close to MUI but not identical.
+- Keys follow MUI 9.6.0: a row of tabs is one tab stop, and typing on a closed select chooses only when the host asks (`Select::typeahead`). A button inside a tab needs `IconButton::tab_stop(false)`, and tabs that can close or move need `Tab::key`.
 
 ## See also
 

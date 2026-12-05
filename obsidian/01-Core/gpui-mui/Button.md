@@ -60,6 +60,7 @@ Members:
 - A disabled button takes no click and ignores hover looks.
 - Transition times pass through the motion scale, so a host that slows motion slows buttons too.
 - `Button::new` starts with no label and no handler; a button without `on_click` still shows hover and ripple.
+- `Button` is always a tab stop. Only `IconButton` has `tab_stop(false)`.
 
 ## See also
 

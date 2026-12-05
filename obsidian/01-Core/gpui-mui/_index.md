@@ -4,7 +4,7 @@ tags: [moc, core, gpui-mui]
 
 # Core / gpui-mui — Map of Content
 
-> Notes for `gpui-mui`: 35 concepts.
+> Notes for `gpui-mui`: 36 concepts.
 
 ## Notes
 
@@ -33,6 +33,7 @@ tags: [moc, core, gpui-mui]
 - [[Motion Scale Module]] — the factor every motion is stretched by.
 - [[Ripple Module]] — the ripple a control answers a press with.
 - [[Scale Module]] — the size factor every component is drawn at: the host's zoom.
+- [[Select]] — A setting with a few named values, one of them in effect.
 - [[Select Module]] — `Select`, in MUI's outlined variant and small size.
 - [[Snackbar Module]] — `Snackbar`: a short message in the window's corner.
 - [[Spring]] — A spring as Framer Motion describes one.

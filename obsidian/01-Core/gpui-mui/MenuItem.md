@@ -45,6 +45,7 @@ Members:
 - A `MenuItem` has no click handler. The whole menu has one `on_select` that gets the row's index, counted through all sections.
 - `selected` only marks the row; the owner decides what the choice means.
 - `trailing` takes any element, but it is turned into a type-erased one, so it cannot be changed after it is set.
+- A row is not a focus stop of its own; the menu's one handle takes the keys.
 
 ## See also
 

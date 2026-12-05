@@ -18,15 +18,15 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 
 `generate_with` does these steps in order.
 
-- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags and their sources from the paths in their Source section.
+- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags.
 - Ask the plan module which notes should exist. Files covered by adopted notes get no new notes.
-- Follow subjects. `carry_moves` gives a note whose type, module or pattern moved to the new planned note, when git saw the move or one old and one new note share kind and name. The note takes the new planned file name only if no other note in the vault has that name (compared without case), since links resolve by name. Otherwise it keeps its own file name, placed in the new folder. `follow_units` moves notes into the folder of a renamed unit.
-- Freeze names. Existing notes keep their paths. New notes get a free name from the registry.
-- Judge hand-written notes with `gone::cited` and `gone::dangling`. Notes that are gone are queued in one retire proposal. A run deletes none.
+- Follow subjects. `carry_moves` gives a note whose type, module or pattern moved to the new planned note, when git saw the move or one old and one new note share kind and name. The note takes the new file name only if no other note in the vault has that name (compared without case), since links resolve by name. Otherwise it keeps its own file name, in the new folder. `follow_units` moves notes into the folder of a renamed unit.
+- Freeze names: existing notes keep their paths, new notes get a free name from the registry.
+- Judge hand-written notes with `gone::cited` and `gone::dangling`. Gone notes are queued in one retire proposal. A run deletes none.
 - Render every draft and lint it in strict mode. Any lint error aborts the run.
-- For each planned note, hash the draft with the template version. A new note is written. A known note goes through `lifecycle::state` and `lifecycle::action`: keep, merge, propose or regenerate. A merge (`weave_kept`) keeps the agent's sections and pictures.
-- Then the behind check. Each file an explanation was written from is hashed again. A changed or missing file puts a line in `NoteEntry::behind`.
-- Sort the behind notes with `explanations::waits`. A waiting note goes to `Report::behind`; an explained note its owner edited goes to `Report::behind_edited`.
+- For each planned note, hash the draft with the template version. A new note is written. A known note goes through `lifecycle::state` and `lifecycle::action`: keep, merge, propose or regenerate. A merge keeps the agent's sections and pictures. A propose builds its text the same way; if that equals the note as it stands, no proposal is queued, and the new input hash is recorded.
+- Then the behind check: each file an explanation was written from is hashed again, and a changed or missing one puts a line in `NoteEntry::behind`.
+- `explanations::waits` sorts the behind notes: a waiting note goes to `Report::behind`; an explained note its owner edited goes to `Report::behind_edited`.
 - Notes CodeWiki wrote whose subject is gone are removed, or kept and marked `gone`.
 
 ## Items
@@ -79,6 +79,7 @@ And 9 more items.
 - Raise `TEMPLATE_VERSION` when rendering changes and every note must refresh. It is part of every input hash.
 - First contact with an adopted note only records its input hash and keeps it. Only later source changes raise a proposal.
 - A run never deletes a hand-written note. It proposes, and a person decides.
+- A change in the input that the note does not show (a list cut off at "And N more", a fact this kind does not print) queues no empty proposal. The input hash is recorded so the next run does not come back to it, and the owner's file and body hash stay.
 - A moved note keeps its old file name when the new one is taken. Two notes of one name would break link resolution, so `carry_moves` checks every note's name, not only the ones in the same folder.
 - The sync report and the agents' queue count by one rule, `explanations::waits`. A behind note edited by hand is in `behind_edited`, not in `behind`.
 - When the target of a moved subject is not clear, the note is listed in `possible_moves` and nothing is carried over.

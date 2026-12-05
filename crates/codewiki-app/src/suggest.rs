@@ -94,6 +94,11 @@ impl Suggestions {
         self.highlighted
     }
 
+    /// Highlight the row `row`, or none; a row past the last is none.
+    pub fn set_highlighted(&mut self, row: Option<usize>) {
+        self.highlighted = row.filter(|row| *row < self.count());
+    }
+
     fn count(&self) -> usize {
         self.groups.iter().map(|(_, targets)| targets.len()).sum()
     }

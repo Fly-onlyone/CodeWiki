@@ -509,9 +509,14 @@ struct AppView {
     reveal: Option<Reveal>,
     /// Which of the open repository's folders the sidebar shows open.
     folders: sidebar_tree::Tree,
-    /// The note whose folder was last opened because it was shown: a note
-    /// shown again (a reload, a tab) does not open a folder closed since.
-    folders_revealed: Option<String>,
+    /// The note last shown. When the note on show changes (a note opened,
+    /// Back or Forward, another tab) its folder opens; the same note shown
+    /// again (a reload, a sync) does not reopen a folder closed since
+    /// (`sidebar_tree::opens_folder`).
+    shown_note: Option<String>,
+    /// A repository was opened: the sidebar's filter is emptied in the next
+    /// frame, which has the window that takes.
+    filter_reset: bool,
     /// The sidebar's filter of the notes, by name and folder.
     sidebar_filter: Entity<InputState>,
     /// The notes the filter leaves, in the order they are drawn, which Up,
@@ -750,7 +755,7 @@ impl AppView {
             |this, input, event: &InputEvent, _, cx| match event {
                 InputEvent::Change => {
                     let text = input.read(cx).value().to_string();
-                    this.filter_notes(&text, cx);
+                    this.filter_notes(&text, None, cx);
                 }
                 InputEvent::PressEnter { .. } => this.open_filtered(cx),
                 _ => {}
@@ -858,7 +863,8 @@ impl AppView {
             sidebar_scroll: ScrollHandle::new(),
             reveal: None,
             folders: sidebar_tree::Tree::default(),
-            folders_revealed: None,
+            shown_note: None,
+            filter_reset: false,
             sidebar_filter,
             sidebar_matches: suggest::Suggestions::default(),
             find_open: false,
@@ -2311,7 +2317,11 @@ impl AppView {
         // Each repository has folders of its own, as they were left when
         // the setting keeps them.
         self.folders = sidebar_tree::load(&repo.id);
-        self.folders_revealed = None;
+        self.shown_note = None;
+        // The filter's text and the rows it left are the other
+        // repository's: Enter would open one of its notes here.
+        self.sidebar_matches.clear();
+        self.filter_reset = true;
         self.repo = Some(repo);
         // Nothing of the repository left behind may show, on Home least of
         // all, while the new one loads.
@@ -2367,6 +2377,15 @@ impl AppView {
     fn take_notes(&mut self, notes: &Value, proposals: &Value, cx: &mut Context<Self>) {
         self.notes = parse_notes(notes);
         self.notes_loaded = true;
+        // The rows the filter leaves are those of the notes as they are
+        // now, which a sync may have added to or taken from.
+        let filter = if self.filter_reset {
+            String::new()
+        } else {
+            self.sidebar_filter.read(cx).value().to_string()
+        };
+        let keyed = self.filter_highlight().map(str::to_string);
+        self.filter_notes(&filter, keyed.as_deref(), cx);
         self.pending_proposals = review::pending(proposals);
         // What was decided, here or elsewhere, is no longer selected.
         let pending = self.review_order();
@@ -3013,11 +3032,12 @@ impl AppView {
         self.home_suggestions.clear();
         // The menu hangs from the toolbar of the page that was left.
         self.recent_menu_open = false;
-        // A note that is shown has its folder open in the sidebar.
+        // The note on show, when it changed, has its folder open in the
+        // sidebar.
         if let Page::Note { path, .. } = &self.page
-            && self.folders_revealed.as_ref() != Some(path)
+            && sidebar_tree::opens_folder(self.shown_note.as_deref(), path)
         {
-            self.folders_revealed = Some(path.clone());
+            self.shown_note = Some(path.clone());
             if self.folders.reveal(path) {
                 self.save_folders();
             }
@@ -3850,7 +3870,7 @@ impl AppView {
         match command {
             ContextCommand::Close(close) => self.close_tabs(close, cx),
             ContextCommand::OpenInNewTab(path) => self.open_note_for_user(path, true, cx),
-            ContextCommand::Reveal(path) => self.reveal_note(path, cx),
+            ContextCommand::Reveal(path) => self.reveal_note(path, window, cx),
             ContextCommand::CopyPath(path) => {
                 if let Some(file) = self.note_file(&path) {
                     let file = file.to_string_lossy();
@@ -3896,10 +3916,14 @@ impl AppView {
     }
 
     /// Show the note at `path` in the sidebar: open the sidebar and the
-    /// note's folder, and scroll the list to it.
-    fn reveal_note(&mut self, path: String, cx: &mut Context<Self>) {
+    /// note's folder, and scroll the list to it. A filter that holds text
+    /// is emptied first, since it may hide the note.
+    fn reveal_note(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         if !self.sidebar_open {
             self.toggle_pane(Pane::Sidebar, cx);
+        }
+        if !self.sidebar_filter.read(cx).value().is_empty() {
+            self.clear_filter(window, cx);
         }
         if self.folders.reveal(&path) {
             self.save_folders();
@@ -4462,28 +4486,39 @@ impl AppView {
     }
 
     /// The sidebar's filter now holds `text`: list the notes it leaves for
-    /// the keys, none highlighted.
-    fn filter_notes(&mut self, text: &str, cx: &mut Context<Self>) {
+    /// the keys, with the note at `keyed` highlighted when it is still
+    /// left, else none.
+    fn filter_notes(&mut self, text: &str, keyed: Option<&str>, cx: &mut Context<Self>) {
         if text.trim().is_empty() {
             self.sidebar_matches.clear();
         } else {
-            let targets: Vec<live::HitTarget> = {
+            let (targets, at): (Vec<live::HitTarget>, _) = {
                 let notes = self.sidebar_notes();
-                let zones = sidebar_tree::layout(&notes, text);
-                sidebar_tree::drawn(&zones)
-                    .map(|row| live::HitTarget {
+                let (rows, at) = sidebar_tree::rows_left(&notes, text, keyed);
+                let targets = rows
+                    .into_iter()
+                    .map(|note| live::HitTarget {
                         icon: icons::NOTE,
-                        label: row.note.label.clone(),
+                        label: note.label.clone(),
                         detail: String::new(),
                         code: false,
-                        action: Action::Note(row.note.path.to_string()),
+                        action: Action::Note(note.path.to_string()),
                     })
-                    .collect()
+                    .collect();
+                (targets, at)
             };
             self.sidebar_matches
                 .show_targets(text, vec![("Notes", targets)]);
+            self.sidebar_matches.set_highlighted(at);
         }
         cx.notify();
+    }
+
+    /// Empty the sidebar's filter, which gives the tree back as it was.
+    fn clear_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sidebar_filter
+            .update(cx, |input, cx| input.set_value("", window, cx));
+        self.filter_notes("", None, cx);
     }
 
     /// Enter in the sidebar's filter: the note the keys highlight, or the
@@ -4528,9 +4563,7 @@ impl AppView {
         if text.is_empty() {
             window.focus(&self.focus, cx);
         } else {
-            self.sidebar_filter
-                .update(cx, |input, cx| input.set_value("", window, cx));
-            self.filter_notes("", cx);
+            self.clear_filter(window, cx);
         }
         cx.notify();
     }
@@ -4632,12 +4665,10 @@ impl AppView {
         let zones = sidebar_tree::layout(&notes, &filter);
         if filtering && zones.is_empty() {
             list = list.child(
-                div()
+                surfaces::text(Variant::Body2, "No notes match")
                     .px_4()
                     .py_3()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child("No notes match"),
+                    .text_color(cx.theme().muted_foreground),
             );
         }
         for zone in zones {
@@ -4666,10 +4697,12 @@ impl AppView {
                 .rows(rows);
                 // While the filter holds text, every folder it leaves is
                 // shown open, and the remembered set is left as it is.
+                let folder_row =
+                    folder_row.open(sidebar_tree::drawn_open(&self.folders, &id, filtering));
                 list = list.child(if filtering {
-                    folder_row.open(true).found(folder.matched)
+                    folder_row.found(folder.matched)
                 } else {
-                    folder_row.open(self.folders.is_open(&id)).on_toggle(
+                    folder_row.on_toggle(
                         cx.listener(move |this, _: &ClickEvent, _, cx| this.toggle_folder(&id, cx)),
                     )
                 });
@@ -6596,6 +6629,10 @@ impl Render for AppView {
             if focus && !shown {
                 window.focus(&self.focus, cx);
             }
+        }
+        // Another repository was opened: its sidebar starts unfiltered.
+        if std::mem::take(&mut self.filter_reset) {
+            self.clear_filter(window, cx);
         }
         self.draw_queued_diagrams(cx);
         // A start argument carried out in the last frame has been drawn now.

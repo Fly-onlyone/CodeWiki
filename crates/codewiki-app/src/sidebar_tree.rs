@@ -165,6 +165,35 @@ pub fn first_match<'a>(zones: &[Zone<'a>]) -> Option<&'a str> {
         .map(|row| row.note.path)
 }
 
+/// The notes `filter` leaves, in the order the keys move through them, and
+/// the place among them of the note at `keyed`, which the keys had
+/// highlighted: `None` when it is no longer left. The notes change under a
+/// filter when a sync adds or removes some.
+pub fn rows_left<'a>(
+    notes: &'a [Note<'a>],
+    filter: &str,
+    keyed: Option<&str>,
+) -> (Vec<&'a Note<'a>>, Option<usize>) {
+    let rows: Vec<&Note> = drawn(&layout(notes, filter)).map(|row| row.note).collect();
+    let at = keyed.and_then(|path| rows.iter().position(|note| note.path == path));
+    (rows, at)
+}
+
+/// Whether the sidebar draws the folder `id` open: every folder while the
+/// filter holds text, else those `tree` holds. It only reads the tree, so
+/// clearing the filter gives the folders back as they were.
+pub fn drawn_open(tree: &Tree, id: &str, filtering: bool) -> bool {
+    filtering || tree.is_open(id)
+}
+
+/// Whether showing the note at `shown` opens its folder, when `last` was the
+/// note shown before: only when the note on show changes (a note opened,
+/// Back or Forward, another tab). The same note shown again (a reload, a
+/// sync) does not reopen a folder the user closed since.
+pub fn opens_folder(last: Option<&str>, shown: &str) -> bool {
+    last != Some(shown)
+}
+
 /// Which folders of one repository's sidebar are open.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Tree {
@@ -252,11 +281,15 @@ pub fn set_remember(on: bool) {
 
 /// The name of the setting that holds the set of the repository `repo_id`.
 /// The backend's ids are safe in a file name already; one from elsewhere
-/// is made so, a character at a time.
+/// is made so, a character at a time. An id too long keeps its end: the
+/// backend's ids end in a hash of the checkout's path
+/// (`{folder name}-{8 hex}`), so two checkouts whose folder names start
+/// alike still save apart.
 fn saved_name(repo_id: &str) -> String {
+    let long = repo_id.chars().count().saturating_sub(ID_CAP);
     let safe: String = repo_id
         .chars()
-        .take(ID_CAP)
+        .skip(long)
         .map(|c| {
             if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
                 c
@@ -431,16 +464,72 @@ mod tests {
         let mut tree = Tree::default();
         tree.toggle("01-Core/crates/cw-core");
         let before = tree.clone();
-        // Drawing a filtered sidebar reads the tree and writes nothing to
-        // it: the folders it shows open are open only while it filters.
+        // While the filter holds text every folder left is drawn open, the
+        // closed one too, and the tree is not written to.
         let zones = layout(&notes, "graph");
-        assert!(drawn(&zones).count() > 0);
+        let ids: Vec<String> = zones
+            .iter()
+            .flat_map(|zone| &zone.folders)
+            .filter_map(|folder| folder.id.clone())
+            .collect();
+        assert!(ids.contains(&"01-Core/crates/cw-graph".to_string()));
+        assert!(ids.iter().all(|id| drawn_open(&tree, id, true)));
         assert_eq!(tree, before);
-        assert!(!tree.is_open("01-Core/crates/cw-graph"));
-        // Clearing the filter gives the whole tree back as it was.
-        let all = layout(&notes, "");
-        assert_eq!(drawn(&all).count(), notes.len());
+        // Clearing the filter gives the folders back as they were.
+        assert!(!drawn_open(&tree, "01-Core/crates/cw-graph", false));
+        assert!(drawn_open(&tree, "01-Core/crates/cw-core", false));
         assert_eq!(tree.to_text(), "01-Core/crates/cw-core");
+    }
+
+    #[test]
+    fn the_filtered_rows_follow_the_notes_and_keep_the_highlighted_one() {
+        let notes = corpus();
+        fn paths<'a>(rows: &[&Note<'a>]) -> Vec<&'a str> {
+            rows.iter().map(|note| note.path).collect()
+        }
+        let layout_md = "01-Core/crates/cw-graph/Layout.md";
+        let (rows, at) = rows_left(&notes, "graph", Some(layout_md));
+        assert_eq!(rows.len(), 3);
+        assert_eq!(at, Some(2));
+        // A sync removed "Paragraph": the rows are those left now, and the
+        // highlighted note keeps the highlight where it has moved to.
+        let synced: Vec<Note> = corpus()
+            .into_iter()
+            .filter(|note| note.title != "Paragraph")
+            .collect();
+        let (rows, at) = rows_left(&synced, "graph", Some(layout_md));
+        assert_eq!(
+            paths(&rows),
+            [
+                "01-Core/crates/cw-graph/Graph Module.md",
+                "01-Core/crates/cw-graph/Layout.md"
+            ]
+        );
+        assert_eq!(at, Some(1));
+        // A highlighted note that is gone leaves no highlight.
+        let synced: Vec<Note> = corpus()
+            .into_iter()
+            .filter(|note| note.title != "Layout")
+            .collect();
+        assert_eq!(rows_left(&synced, "graph", Some(layout_md)).1, None);
+        // Nothing highlighted stays so; a note of another repository is not
+        // found among these.
+        assert_eq!(rows_left(&notes, "graph", None).1, None);
+        assert_eq!(rows_left(&notes, "graph", Some("Other/x/Graph.md")).1, None);
+    }
+
+    #[test]
+    fn a_folder_opens_when_the_note_on_show_changes() {
+        // The first note shown, and each other note after it, open theirs.
+        assert!(opens_folder(None, "01-Core/b/Zeta.md"));
+        assert!(opens_folder(Some("01-Core/b/Zeta.md"), "01-Core/a/One.md"));
+        // Back to a note shown before another one opens it again.
+        assert!(opens_folder(Some("01-Core/a/One.md"), "01-Core/b/Zeta.md"));
+        // The same note shown again (a reload, a sync) does not.
+        assert!(!opens_folder(
+            Some("01-Core/b/Zeta.md"),
+            "01-Core/b/Zeta.md"
+        ));
     }
 
     #[test]
@@ -520,6 +609,13 @@ mod tests {
         assert_ne!(saved_name("a-1"), saved_name("b-1"));
         assert_eq!(saved_name(r"C:\x/y:z*?"), "sidebar_folders-C__x_y_z__");
         assert!(saved_name(&"x".repeat(500)).len() <= SAVED.len() + ID_CAP);
+        // Two checkouts whose long folder names start alike differ in the
+        // hash at the end of their ids, which the name keeps.
+        let folder = "x".repeat(150);
+        let (one, two) = (format!("{folder}-1a2b3c4d"), format!("{folder}-9f8e7d6c"));
+        assert_ne!(saved_name(&one), saved_name(&two));
+        assert!(saved_name(&one).ends_with("-1a2b3c4d"));
+        assert_eq!(saved_name(&one).len(), SAVED.len() + ID_CAP);
     }
 
     #[test]

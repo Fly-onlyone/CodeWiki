@@ -114,6 +114,24 @@ fn a_link_by_folder_path_opens_its_note() {
 }
 
 #[test]
+fn a_listed_note_whose_file_is_gone_is_not_found() {
+    let dir = fixture();
+    run(dir.path());
+    let file = dir.path().join("obsidian/01-Core/engine/OrderBook.md");
+    std::fs::remove_file(&file).unwrap();
+    // The entry stays until the next sync, and the list still shows it.
+    let listed = cw_wiki::query::list_notes(dir.path()).unwrap();
+    assert!(
+        listed
+            .iter()
+            .any(|n| n.path == "01-Core/engine/OrderBook.md")
+    );
+    let error = cw_wiki::query::read_note(dir.path(), "OrderBook").unwrap_err();
+    assert!(matches!(error, cw_core::Error::NotFound(_)), "{error}");
+    assert!(error.to_string().contains("OrderBook.md"), "{error}");
+}
+
+#[test]
 fn second_run_changes_nothing() {
     let dir = fixture();
     let first = run(dir.path());

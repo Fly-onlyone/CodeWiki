@@ -272,7 +272,18 @@ pub fn read_note_as(root: &Path, path_or_name: &str, view: View) -> Result<NoteC
     let meta = VaultMeta::load(&vault)?;
     let entry = find_entry(&meta, path_or_name)?;
     let full = vault.join(&entry.path);
-    let text = std::fs::read_to_string(&full).map_err(|e| Error::io(full, e))?;
+    // A file deleted or renamed outside the app leaves its entry until the
+    // next sync: that is a missing note, not a failure of the backend.
+    let text = match std::fs::read_to_string(&full) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(Error::not_found(format!(
+                "note '{}': its file is gone from the vault. A sync will update the wiki",
+                entry.path
+            )));
+        }
+        Err(e) => return Err(Error::io(full, e)),
+    };
     if view == View::Agent {
         let by_agent: &[String] = entry
             .explained

@@ -981,6 +981,27 @@ async fn full_repository_flow() {
 }
 
 #[tokio::test]
+async fn a_note_whose_file_is_gone_is_not_found_not_a_failure() {
+    let h = Harness::new();
+    let (id, _) = h.register(h.repo.path()).await;
+    h.post(&format!("/v1/repos/{id}/update"), None).await;
+    // The file goes while its entry stays, until the next sync.
+    fs::remove_file(h.repo.path().join("obsidian/01-Core/demo/Math Module.md")).unwrap();
+    let (status, body) = h
+        .call(
+            "GET",
+            &format!("/v1/repos/{id}/note?path=01-Core/demo/Math%20Module.md"),
+            Some(TOKEN),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+    let error = body["error"].as_str().unwrap();
+    assert!(error.contains("Math Module.md"), "{error}");
+    assert!(error.contains("gone"), "{error}");
+}
+
+#[tokio::test]
 async fn analysis_routes() {
     let h = Harness::new();
     let root = h.repo.path();

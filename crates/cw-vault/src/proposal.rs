@@ -49,8 +49,25 @@ pub struct Retired {
     /// Body hash of the note as the proposal saw it. A note that changed
     /// since is not deleted.
     pub base_hash: String,
-    /// The repository paths the note names, none of which exists.
+    /// The repository paths the note names that a commit once held and
+    /// that are gone.
     pub cited: Vec<String>,
+    /// Paths the note names that git never held, under a folder git held
+    /// and that is gone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inferred: Vec<Inferred>,
+    /// For a note that names no path: the notes it links to, none of which
+    /// exists.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<String>,
+}
+
+/// A path a note names that git never held, with the nearest folder above
+/// it that git held and that is gone now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Inferred {
+    pub path: String,
+    pub folder: String,
 }
 
 /// What an agent's proposal carries beside the note's text.
@@ -267,7 +284,7 @@ pub fn create_retire(vault: &Path, mut notes: Vec<Retired>) -> Result<Option<Pro
     std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
     let count = notes.len();
     let mut text = format!(
-        "# Notes about code that is gone\n\n> {count} {} only files that no longer exist in the repository.\n\nApproving deletes them from the wiki. Git keeps every one of them as it is now. Leave out the notes you want to keep: a note left out, or all of them when you reject, stays as history and is not proposed again.\n",
+        "# Notes about code that is gone\n\n> {count} {} only files, folders or notes that no longer exist.\n\nApproving deletes them from the wiki. Git keeps every one of them as it is now. Leave out the notes you want to keep: a note left out, or all of them when you reject, stays as history and is not proposed again.\n",
         if count == 1 {
             "note names"
         } else {
@@ -279,6 +296,19 @@ pub fn create_retire(vault: &Path, mut notes: Vec<Retired>) -> Result<Option<Pro
         text.push_str(&format!("\n## {}\n\n", note.path));
         for path in &note.cited {
             text.push_str(&format!("- `{path}` is gone\n"));
+        }
+        for found in &note.inferred {
+            text.push_str(&format!(
+                "- `{}` was never in git, but its folder `{}/` is gone\n",
+                found.path, found.folder
+            ));
+        }
+        if !note.links.is_empty() {
+            let links: Vec<String> = note.links.iter().map(|l| format!("[[{l}]]")).collect();
+            text.push_str(&format!(
+                "- every link leads to a note that does not exist: {}\n",
+                links.join(", ")
+            ));
         }
         patch.push_str(&format!("- {}\n", note.path));
     }
@@ -569,6 +599,8 @@ mod tests {
             path: path.into(),
             base_hash: body_hash(OLD),
             cited: vec!["legacy/service.py".into()],
+            inferred: Vec::new(),
+            links: Vec::new(),
         }
     }
 

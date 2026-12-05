@@ -12,7 +12,7 @@ use std::path::Path;
 
 use cw_core::{Error, Result, VAULT_DIR};
 use cw_vault::proposal::{self, Proposal, ProposalStatus};
-use cw_vault::{Gone, NoteEntry, VaultMeta, body_hash};
+use cw_vault::{Gone, NoteEntry, NoteKind, Registry, VaultMeta, body_hash};
 
 use crate::git;
 
@@ -48,23 +48,30 @@ impl<'a> Git<'a> {
 
     /// True when a commit once held `path`, as a file or as a folder.
     pub(crate) fn knew(&self, path: &str) -> bool {
-        self.history().contains(path)
-            || self
-                .history_folders
-                .get_or_init(|| {
-                    let mut folders = HashSet::new();
-                    for file in self.history() {
-                        let mut rest = file.as_str();
-                        while let Some((folder, _)) = rest.rsplit_once('/') {
-                            if !folders.insert(folder.to_string()) {
-                                break;
-                            }
-                            rest = folder;
-                        }
+        self.history().contains(path) || self.folders().contains(path)
+    }
+
+    /// Every folder a commit once held.
+    fn folders(&self) -> &HashSet<String> {
+        self.history_folders.get_or_init(|| {
+            let mut folders = HashSet::new();
+            for file in self.history() {
+                let mut rest = file.as_str();
+                while let Some((folder, _)) = rest.rsplit_once('/') {
+                    if !folders.insert(folder.to_string()) {
+                        break;
                     }
-                    folders
-                })
-                .contains(path)
+                    rest = folder;
+                }
+            }
+            folders
+        })
+    }
+
+    /// The nearest folder above `path` that a commit once held, for a path
+    /// git never held itself.
+    pub(crate) fn nearest_held_folder(&self, path: &str) -> Option<String> {
+        nearest_folder(self.folders(), path)
     }
 
     /// True when the commit at `HEAD` still has `path`, as a file or as a
@@ -110,6 +117,18 @@ impl<'a> Git<'a> {
             && (entry.illustration.is_none()
                 || safe.contains(cw_illustrate::file_for(&entry.path).as_str()))
     }
+}
+
+/// The nearest parent of `path` that is in `folders`.
+fn nearest_folder(folders: &HashSet<String>, path: &str) -> Option<String> {
+    let mut rest = path;
+    while let Some((folder, _)) = rest.rsplit_once('/') {
+        if folders.contains(folder) {
+            return Some(folder.to_string());
+        }
+        rest = folder;
+    }
+    None
 }
 
 /// What a sync does with a note whose subject is gone.
@@ -189,6 +208,9 @@ pub(crate) struct Cited {
     pub moved: Vec<(String, String)>,
     /// Paths a commit once held and that are gone.
     pub dead: Vec<String>,
+    /// Paths git never held, under a folder git held that is gone now:
+    /// placeholders and misspellings, judged by their folder.
+    pub inferred: Vec<proposal::Inferred>,
 }
 
 impl Cited {
@@ -226,11 +248,17 @@ pub(crate) fn cited(text: &str, git: &Git) -> Cited {
             found.moved.push((path, end.clone()));
         } else if git.knew(&path) {
             found.dead.push(path);
+        } else if let Some(folder) = git.nearest_held_folder(&path)
+            && !git.root().join(&folder).exists()
+            && !git.has_at_head(&folder)
+        {
+            found.inferred.push(proposal::Inferred { path, folder });
         }
     }
     found.alive.sort();
     found.moved.sort();
     found.dead.sort();
+    found.inferred.sort_by(|a, b| a.path.cmp(&b.path));
     found
 }
 
@@ -271,17 +299,23 @@ pub(crate) enum Hand {
     PartlyGone,
     /// None of the paths it names exists.
     Gone(Gone),
+    /// It names no path that exists, and every note it links to is missing.
+    Dangling(Gone),
 }
 
 /// The verdict for a note its owner wrote, from the paths it names.
-pub(crate) fn of_adopted(entry: &NoteEntry, cited: &Cited, git: &Git) -> Hand {
+///
+/// `links` are the notes it links to when it names no path at all and none
+/// of them exists ([`dangling`]); they are looked at only then.
+pub(crate) fn of_adopted(entry: &NoteEntry, cited: &Cited, links: &[String], git: &Git) -> Hand {
     let lives = !cited.alive.is_empty() || !cited.moved.is_empty();
-    match (lives, cited.dead.is_empty()) {
-        (false, true) => Hand::Unjudged,
-        (true, true) => Hand::Alive,
-        (true, false) => Hand::PartlyGone,
-        (false, false) => Hand::Gone(if entry.gone == Some(Gone::History) {
-            // Its owner decided to keep it; that stands.
+    let lost = !cited.dead.is_empty() || !cited.inferred.is_empty();
+    // Its owner decided to keep it; that stands.
+    let decided = entry.gone == Some(Gone::History);
+    match (lives, lost) {
+        (true, false) => Hand::Alive,
+        (true, true) => Hand::PartlyGone,
+        (false, true) => Hand::Gone(if decided {
             Gone::History
         } else if cited.dead.iter().any(|path| git.has_at_head(path)) {
             Gone::Uncommitted
@@ -290,7 +324,66 @@ pub(crate) fn of_adopted(entry: &NoteEntry, cited: &Cited, git: &Git) -> Hand {
         } else {
             Gone::Unsaved
         }),
+        (false, false) if links.is_empty() => Hand::Unjudged,
+        (false, false) => Hand::Dangling(if decided {
+            Gone::History
+        } else if git.holds(entry) {
+            Gone::Pending
+        } else {
+            Gone::Unsaved
+        }),
     }
+}
+
+/// Link targets that are no note, with a link to a file in the vault.
+const FILE_EXTENSIONS: [&str; 12] = [
+    "png", "jpg", "jpeg", "gif", "svg", "webp", "pdf", "mp4", "mp3", "wav", "csv", "zip",
+];
+
+/// The notes the text at vault path `from` links to when none of them
+/// exists, in order and each once; empty when there is no link to judge or
+/// at least one leads somewhere.
+///
+/// Left out: embeds, links to files and attachments, to the home note, to
+/// a map (`_index`) and to the note itself. `registry` is the vault as it
+/// is before this sync's removals, and `planned` holds the lowercase names
+/// of the notes this sync is about to write.
+pub(crate) fn dangling(
+    text: &str,
+    from: &str,
+    vault: &Path,
+    registry: &Registry,
+    planned: &HashSet<String>,
+) -> Vec<String> {
+    let mut missing: Vec<String> = Vec::new();
+    for link in cw_vault::Note::parse(text).links {
+        let target = link.target.trim().trim_end_matches(".md");
+        let name = target.rsplit('/').next().unwrap_or(target);
+        let extension = name.rsplit_once('.').map(|(_, extension)| extension);
+        let skipped = link.embed
+            || target.is_empty()
+            || target == "_HOME"
+            || name == "_index"
+            || target.starts_with(&format!("{ATTACHMENTS}/"))
+            || extension.is_some_and(|e| FILE_EXTENSIONS.contains(&e.to_lowercase().as_str()))
+            || vault.join(ATTACHMENTS).join(target).is_file();
+        if skipped {
+            continue;
+        }
+        match registry.resolve(target, from) {
+            Some(found) if found.path == from => continue,
+            Some(found) if matches!(found.kind, NoteKind::Home | NoteKind::Index) => continue,
+            Some(_) => return Vec::new(),
+            None => {}
+        }
+        if planned.contains(&cw_vault::sanitize_name(name).to_lowercase()) {
+            return Vec::new();
+        }
+        if !missing.iter().any(|seen| seen == target) {
+            missing.push(target.to_string());
+        }
+    }
+    missing
 }
 
 /// How a line of [`NoteEntry::behind`] starts that says a link of the
@@ -541,6 +634,24 @@ pub(crate) fn keep_all(root: &Path, id: &str) -> Result<Proposal> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_nearest_folder_git_held_is_the_first_parent_in_the_set() {
+        let folders: HashSet<String> = ["frontend", "frontend/src/store", "docs"]
+            .iter()
+            .map(|f| f.to_string())
+            .collect();
+        let near = |path: &str| nearest_folder(&folders, path);
+        assert_eq!(
+            near("frontend/src/store/xxxStore.ts").as_deref(),
+            Some("frontend/src/store")
+        );
+        // The folder in between was never held: the next one up is.
+        assert_eq!(near("frontend/src/other/a.ts").as_deref(), Some("frontend"));
+        // A path in the root has no parent folder, and an unknown one none.
+        assert_eq!(near("xxx.ts"), None);
+        assert_eq!(near("backend/a/b.rs"), None);
+    }
 
     #[test]
     fn a_code_span_names_a_path_only_when_it_has_the_shape_of_one() {

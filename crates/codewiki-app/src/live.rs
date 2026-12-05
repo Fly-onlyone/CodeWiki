@@ -459,15 +459,25 @@ pub fn proposal_page(detail: &Value) -> Doc {
 /// Paths of a retired note's that the page names before it counts the rest.
 const RETIRE_PATHS_SHOWN: usize = 3;
 
+/// The first few of `names` as code, each between `before` and `after`.
+fn push_some(line: &mut Line, names: &[&str], before: &str, after: &str) {
+    for (index, name) in names.iter().take(RETIRE_PATHS_SHOWN).enumerate() {
+        if index > 0 {
+            line.push(text(", "));
+        }
+        line.push(code(format!("{before}{name}{after}")));
+    }
+}
+
 /// A retire proposal: the notes their owner wrote that name only files that
-/// are gone, each with those files. The check boxes that leave a note out
+/// are gone, or link only to notes that do not exist, each with the proof. The check boxes that leave a note out
 /// stand above this page (`review_view.rs`).
 fn retire_page(proposal: &Value) -> Doc {
     let mut doc = Doc::new("Notes about code that is gone");
     doc.push(Block::Text(vec![text(string(proposal, "reason"))]));
     doc.push(Block::Alert {
         tone: Tone::Warning,
-        text: "Each of these notes names only files that are no longer in the repository. Approving deletes the ticked notes from the wiki. Git keeps every one of them as it is now. A note you keep stays as history and is not proposed again.".into(),
+        text: "Each of these notes is about something that is no longer there: files or folders it names, or notes it links to that do not exist. Approving deletes the ticked notes from the wiki. Git keeps every one of them as it is now. A note you keep stays as history and is not proposed again.".into(),
         button: None,
     });
     let items: Vec<Line> = proposal["retire"]
@@ -481,18 +491,63 @@ fn retire_page(proposal: &Value) -> Doc {
                 .flatten()
                 .filter_map(Value::as_str)
                 .collect();
+            // Folders that are gone, for paths git never held.
+            let mut folders: Vec<&str> = note["inferred"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|found| found["folder"].as_str())
+                .collect();
+            folders.dedup();
+            let links: Vec<&str> = note["links"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
             let mut line = vec![strong(string(note, "path")), text(" — ")];
-            for (index, path) in gone.iter().take(RETIRE_PATHS_SHOWN).enumerate() {
-                if index > 0 {
-                    line.push(text(", "));
-                }
-                line.push(code(*path));
+            let mut first = true;
+            if !gone.is_empty() {
+                first = false;
+                push_some(&mut line, &gone, "", "");
+                line.push(text(match gone.len().saturating_sub(RETIRE_PATHS_SHOWN) {
+                    0 if gone.len() == 1 => " is gone".to_string(),
+                    0 => " are gone".to_string(),
+                    more => format!(" and {more} more are gone"),
+                }));
             }
-            line.push(text(match gone.len().saturating_sub(RETIRE_PATHS_SHOWN) {
-                0 if gone.len() == 1 => " is gone".to_string(),
-                0 => " are gone".to_string(),
-                more => format!(" and {more} more are gone"),
-            }));
+            if !folders.is_empty() {
+                if !first {
+                    line.push(text("; "));
+                }
+                first = false;
+                line.push(text(if folders.len() == 1 {
+                    "the folder "
+                } else {
+                    "the folders "
+                }));
+                push_some(&mut line, &folders, "", "/");
+                line.push(text(
+                    match folders.len().saturating_sub(RETIRE_PATHS_SHOWN) {
+                        0 if folders.len() == 1 => " is gone".to_string(),
+                        0 => " are gone".to_string(),
+                        more => format!(" and {more} more are gone"),
+                    },
+                ));
+            }
+            if !links.is_empty() {
+                if !first {
+                    line.push(text("; "));
+                }
+                line.push(text("every link leads to a note that does not exist: "));
+                push_some(&mut line, &links, "[[", "]]");
+                if links.len() > RETIRE_PATHS_SHOWN {
+                    line.push(text(format!(
+                        " and {} more",
+                        links.len() - RETIRE_PATHS_SHOWN
+                    )));
+                }
+            }
             line
         })
         .collect();
@@ -1903,6 +1958,35 @@ mod tests {
         ));
         // It is no change to a note that someone edited.
         assert!(!words.contains("edited by hand"), "{words}");
+    }
+
+    #[test]
+    fn a_retire_proposal_says_why_a_note_with_no_known_path_is_listed() {
+        let page = proposal_page(&json!({
+            "proposal": {
+                "id": "retire-2", "kind": "retire", "note_path": "",
+                "reason": "2 notes describe code that is gone",
+                "retire": [
+                    {"path": "06-Notes/Store.md", "cited": [],
+                     "inferred": [{"path": "frontend/src/store/xxxStore.ts",
+                                   "folder": "frontend/src/store"}]},
+                    {"path": "06-Notes/Links.md", "cited": [],
+                     "links": ["Sidecar Binary", "Tauri v2"]},
+                ]
+            },
+            "patch": ""
+        }));
+        let words = page.words();
+        assert!(
+            words.contains("06-Notes/Store.md — the folder frontend/src/store/ is gone"),
+            "{words}"
+        );
+        assert!(
+            words.contains(
+                "06-Notes/Links.md — every link leads to a note that does not exist: [[Sidecar Binary]], [[Tauri v2]]"
+            ),
+            "{words}"
+        );
     }
 
     #[test]

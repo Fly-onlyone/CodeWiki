@@ -668,6 +668,181 @@ fn hand_written_notes_about_deleted_code_wait_in_one_retire_proposal() {
     assert_eq!(retire_proposals(&vault), pending);
 }
 
+const PLACEHOLDER: &str = "06-Notes/Placeholder.md";
+const LIVE_PLACEHOLDER: &str = "06-Notes/Live Placeholder.md";
+const ONLY_LINKS: &str = "06-Notes/Only Links.md";
+const MIXED_LINKS: &str = "06-Notes/Mixed Links.md";
+const MAP_LINKS: &str = "06-Notes/Map Links.md";
+const PLAIN: &str = "06-Notes/Plain.md";
+
+/// Notes written by hand that name no path git ever held, or no path at
+/// all, in a repository with a folder `frontend/` that git holds, a first
+/// run done and everything committed.
+fn hand_written_without_known_paths() -> tempfile::TempDir {
+    let dir = fixture();
+    let r = dir.path();
+    write(
+        r,
+        "frontend/src/store/real.ts",
+        "export const real = 1;
+",
+    );
+    write(
+        r,
+        "frontend/main.ts",
+        "import './src/store/real';
+",
+    );
+    let vault = r.join("obsidian");
+    write(
+        &vault,
+        PLACEHOLDER,
+        &hand_note(
+            "Placeholder",
+            "The state lives in `frontend/src/store/xxxStore.ts`.",
+        ),
+    );
+    write(
+        &vault,
+        LIVE_PLACEHOLDER,
+        &hand_note(
+            "Live Placeholder",
+            "A new file goes into `crates/engine/src/xxx.rs`.",
+        ),
+    );
+    write(
+        &vault,
+        ONLY_LINKS,
+        &hand_note(
+            "Only Links",
+            "See [[Sidecar Binary]], [[Tauri v2]] and [[Backend Port 7000 vs 7001]].",
+        ),
+    );
+    write(
+        &vault,
+        MIXED_LINKS,
+        &hand_note("Mixed Links", "See [[Sidecar Binary]] and [[Plain]]."),
+    );
+    write(
+        &vault,
+        MAP_LINKS,
+        &hand_note("Map Links", "Back to [[_HOME]] and [[_index]]."),
+    );
+    write(
+        &vault,
+        PLAIN,
+        &hand_note("Plain", "Words, and no file named."),
+    );
+    run(r);
+    git(r, &["init", "-q", "-b", "main"]);
+    commit_all(r, "code and wiki");
+    dir
+}
+
+#[test]
+fn a_note_about_a_placeholder_in_a_folder_that_is_gone_waits_to_be_retired() {
+    let dir = hand_written_without_known_paths();
+    let r = dir.path();
+    let vault = r.join("obsidian");
+    fs::remove_dir_all(r.join("frontend")).unwrap();
+    commit_all(r, "drop the frontend");
+    let report = run(r);
+    assert!(report.retire.iter().any(|p| p == PLACEHOLDER), "{report:?}");
+    assert!(!report.retire.iter().any(|p| p == LIVE_PLACEHOLDER));
+    assert_eq!(entry_of(r, PLACEHOLDER).gone, Some(cw_vault::Gone::Pending));
+    // Nothing is deleted.
+    assert!(vault.join(PLACEHOLDER).exists());
+    let pending = retire_proposals(&vault);
+    let note = pending[0]
+        .retire
+        .iter()
+        .find(|n| n.path == PLACEHOLDER)
+        .expect("the note is in the proposal");
+    assert!(note.cited.is_empty(), "git never held the file");
+    assert_eq!(
+        note.inferred,
+        [cw_vault::Inferred {
+            path: "frontend/src/store/xxxStore.ts".into(),
+            folder: "frontend/src/store".into()
+        }]
+    );
+    let text = proposal::proposed_text(&vault, &pending[0].id).unwrap();
+    assert!(
+        text.contains("its folder `frontend/src/store/` is gone"),
+        "{text}"
+    );
+    // A placeholder under a folder that is still there is not judged.
+    assert_eq!(entry_of(r, LIVE_PLACEHOLDER).gone, None);
+    assert!(report.unjudged.iter().any(|p| p == LIVE_PLACEHOLDER));
+}
+
+#[test]
+fn a_placeholder_whose_folder_deletion_is_not_committed_waits() {
+    let dir = hand_written_without_known_paths();
+    let r = dir.path();
+    fs::remove_dir_all(r.join("frontend")).unwrap();
+    let report = run(r);
+    assert!(
+        !report.retire.iter().any(|p| p == PLACEHOLDER),
+        "{report:?}"
+    );
+    assert_eq!(entry_of(r, PLACEHOLDER).gone, None);
+}
+
+#[test]
+fn a_note_whose_links_all_lead_nowhere_waits_to_be_retired() {
+    let dir = hand_written_without_known_paths();
+    let r = dir.path();
+    let vault = r.join("obsidian");
+    let report = run(r);
+    assert_eq!(report.retire, [ONLY_LINKS], "{report:?}");
+    assert_eq!(entry_of(r, ONLY_LINKS).gone, Some(cw_vault::Gone::Pending));
+    assert!(vault.join(ONLY_LINKS).exists(), "nothing is deleted");
+    let pending = retire_proposals(&vault);
+    let note = &pending[0].retire[0];
+    assert_eq!(note.path, ONLY_LINKS);
+    assert!(note.cited.is_empty() && note.inferred.is_empty());
+    assert_eq!(
+        note.links,
+        ["Sidecar Binary", "Tauri v2", "Backend Port 7000 vs 7001"]
+    );
+    let text = proposal::proposed_text(&vault, &pending[0].id).unwrap();
+    assert!(text.contains("[[Sidecar Binary]], [[Tauri v2]]"), "{text}");
+    // Approving deletes it, as for any note of the proposal.
+    cw_wiki::explanations::approve(r, &pending[0].id).unwrap();
+    assert!(!vault.join(ONLY_LINKS).exists());
+    // The note that linked to a missing note and to a live one stays.
+    assert!(vault.join(MIXED_LINKS).exists());
+}
+
+#[test]
+fn notes_with_a_live_link_or_no_judgeable_link_stay_unjudged() {
+    let dir = hand_written_without_known_paths();
+    let r = dir.path();
+    let report = run(r);
+    for note in [MIXED_LINKS, MAP_LINKS, PLAIN] {
+        assert_eq!(entry_of(r, note).gone, None, "{note}");
+        assert!(!report.retire.iter().any(|p| p == note), "{note}");
+    }
+    // A note that links to a map, and a note with no link, are not judged;
+    // a note with one live link is judged by nothing either, and the run
+    // says which notes it could not judge.
+    for note in [MAP_LINKS, PLAIN, MIXED_LINKS, LIVE_PLACEHOLDER] {
+        assert!(report.unjudged.iter().any(|p| p == note), "{note}");
+    }
+    let mut sorted = report.unjudged.clone();
+    sorted.sort();
+    assert_eq!(report.unjudged, sorted);
+    assert!(
+        report.summary.iter().any(|line| line
+            .contains("written by hand name no file CodeWiki can check:")
+            && line.contains("`06-Notes/Plain.md`")
+            && line.ends_with("They stay as they are.")),
+        "{:?}",
+        report.summary
+    );
+}
+
 #[test]
 fn a_hand_written_note_follows_a_file_that_moved() {
     let dir = hand_written();

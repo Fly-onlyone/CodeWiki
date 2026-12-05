@@ -64,6 +64,11 @@ pub struct Report {
     /// that exist. They stay as they are.
     #[serde(default)]
     pub partly_gone: Vec<String>,
+    /// Notes their owner wrote that name no file CodeWiki can check and
+    /// link to no missing note: nothing says whether they are still true.
+    /// They stay as they are.
+    #[serde(default)]
+    pub unjudged: Vec<String>,
     /// Notes their owner wrote in which the path of a moved file was
     /// replaced by where the file is now.
     #[serde(default)]
@@ -181,6 +186,13 @@ impl Report {
                 "{} written by hand name files that are gone beside files that exist, and stay as they are: {}.",
                 notes(self.partly_gone.len()),
                 some_of(&self.partly_gone)
+            ));
+        }
+        if !self.unjudged.is_empty() {
+            lines.push(format!(
+                "{} written by hand name no file CodeWiki can check: {}. They stay as they are.",
+                notes(self.unjudged.len()),
+                some_of(&self.unjudged)
             ));
         }
         if !self.repathed.is_empty() {
@@ -731,6 +743,13 @@ pub fn generate_with(
         .map(|e| e.id.clone())
         .collect();
     let mut retire: Vec<proposal::Retired> = Vec::new();
+    // The vault as it is before this sync's retirements: a link to a note
+    // that is retired in this run still leads somewhere.
+    let known = meta.registry().ok();
+    let planned: HashSet<String> = notes
+        .iter()
+        .map(|n| cw_vault::sanitize_name(&n.title).to_lowercase())
+        .collect();
     for id in by_hand {
         let Some(entry) = meta.notes.get_mut(&id) else {
             continue;
@@ -750,13 +769,29 @@ pub fn generate_with(
             cited = gone::cited(&text, &git);
         }
         entry.cited = cited.all();
-        entry.gone = match gone::of_adopted(entry, &cited, &git) {
+        // A note that names no path is judged by the notes it links to.
+        let links = match &known {
+            Some(registry)
+                if cited.alive.is_empty()
+                    && cited.moved.is_empty()
+                    && cited.dead.is_empty()
+                    && cited.inferred.is_empty() =>
+            {
+                gone::dangling(&text, &entry.path, &vault, registry, &planned)
+            }
+            _ => Vec::new(),
+        };
+        let hand = gone::of_adopted(entry, &cited, &links, &git);
+        if hand == gone::Hand::Unjudged && !matches!(entry.kind, NoteKind::Home | NoteKind::Index) {
+            report.unjudged.push(entry.path.clone());
+        }
+        entry.gone = match hand {
             gone::Hand::Unjudged | gone::Hand::Alive => None,
             gone::Hand::PartlyGone => {
                 report.partly_gone.push(entry.path.clone());
                 None
             }
-            gone::Hand::Gone(why) => {
+            gone::Hand::Gone(why) | gone::Hand::Dangling(why) => {
                 match why {
                     Gone::Pending => {
                         retire.push(proposal::Retired {
@@ -764,6 +799,8 @@ pub fn generate_with(
                             path: entry.path.clone(),
                             base_hash: body_hash(&text),
                             cited: cited.dead.clone(),
+                            inferred: cited.inferred.clone(),
+                            links: links.clone(),
                         });
                         report.retire.push(entry.path.clone());
                     }
@@ -780,6 +817,7 @@ pub fn generate_with(
     }
     report.retire.sort();
     report.partly_gone.sort();
+    report.unjudged.sort();
     report.repathed.sort();
     proposal::create_retire(&vault, retire)?;
 

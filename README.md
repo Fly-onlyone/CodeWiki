@@ -27,6 +27,7 @@ The wiki is an Obsidian vault of Markdown notes at `<repo>/obsidian/`. It lives 
   - [Keep coding agents out of a folder](#keep-coding-agents-out-of-a-folder)
   - [Docker](#docker)
   - [GitHub Action](#github-action)
+- [The gpui-mui crate](#the-gpui-mui-crate)
 - [Develop](#develop)
   - [Test a package in a clean Windows](#test-a-package-in-a-clean-windows)
 - [License](#license)
@@ -63,6 +64,7 @@ CodeWiki calls no language model, and writing the wiki needs no API key. It writ
 | `codewiki` | Command line tool and backend server (HTTP API, no web pages) |
 | `codewiki-app` | Desktop app for Windows 11, native Rust on GPUI |
 | `codewiki-mcp` | Small stdio program that connects coding agents to the backend |
+| `gpui-mui` | The app's controls as a library other GPUI programs can use: [The gpui-mui crate](#the-gpui-mui-crate) |
 
 The app and the MCP program start a local backend when none is running, or connect to one in Docker or on another machine.
 
@@ -411,6 +413,17 @@ For `wiki: check`:
 - Commit `obsidian/` after every change to code: the check fails when the two disagree. A bot that cannot run the sync, such as Dependabot, needs to be left out with an `if:`.
 - CodeWiki counts every file in the checkout. A step that writes a file into it before the action makes the wiki look out of date; write such files elsewhere, or name them in `.codewikiignore`.
 - Up to 0.6.0 a source file is recorded by a hash of its bytes, line endings included. A wiki synced on a machine whose files have other line endings than the runner's checkout fails the check until it is synced once with 0.6.1 or newer, which reads CRLF as LF. Notes a coding agent explained with 0.6.1 or older keep such a hash of the files they were written from: sync once with 0.7.0 or newer on the machine where they were explained, and commit, before the runner checks them.
+
+## The gpui-mui crate
+
+The desktop app's controls are a crate of their own, `crates/gpui-mui`: an unofficial port of Material UI's components and Motion's springs to [GPUI](https://www.gpui.rs/), drawn through [gpui-kit](https://crates.io/crates/gpui-kit). It follows Material UI 9.6.0 and Motion 15.0.1, depends on gpui-kit alone, and is not affiliated with either project. Another GPUI program can use it as a git dependency:
+
+```toml
+[dependencies]
+gpui-mui = { git = "https://github.com/Fly-onlyone/CodeWiki", tag = "gpui-mui-0.1.0" }
+```
+
+It is not on crates.io yet. Its version and its tags (`gpui-mui-<version>`) are its own, apart from CodeWiki's releases. [`crates/gpui-mui/README.md`](crates/gpui-mui/README.md) says what is in it, what is not ported, and how a program sets it up.
 
 ## Develop
 

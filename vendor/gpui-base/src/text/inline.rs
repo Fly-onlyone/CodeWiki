@@ -886,13 +886,19 @@ impl Inline {
                 bounds.top() + line_height * (row + 1) as f32,
             ),
         );
-        window.request_autoscroll(line);
+        // Modified for CodeWiki: the line is kept `inset` below the top of
+        // the view, which the app draws something over.
+        let inset = reveal.inset();
+        window.request_autoscroll(Bounds::from_corners(
+            point(line.left(), line.top() - inset),
+            line.bottom_right(),
+        ));
         // A list scrolls the line to its edge, which layout may miss by a
         // fraction of a pixel.
         let visible = window.content_mask().bounds.dilate(px(0.5));
         reveal.report(
             line,
-            line.top() >= visible.top() && line.bottom() <= visible.bottom(),
+            line.top() >= visible.top() + inset && line.bottom() <= visible.bottom(),
         );
     }
 

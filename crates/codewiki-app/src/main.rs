@@ -2739,6 +2739,8 @@ impl AppView {
             .collect();
         let shown = self.finder.current().filter(|_| reveal);
         body.update(cx, |state, cx| {
+            // The find card is drawn over the top of the note.
+            state.set_reveal_inset(px(FIND_REVEAL_INSET));
             if marks.is_empty() {
                 state.clear_range_highlights(cx);
             } else if let Err(e) = state.set_range_highlights(marks, cx) {
@@ -7018,6 +7020,10 @@ const FIND_CARD_TOP: f32 = 8.0;
 /// How far it is from the right edge: the page's scrollbar is 16 wide, and
 /// the card keeps 8 clear of it.
 const FIND_CARD_RIGHT: f32 = 24.0;
+/// How far below the top of the note a revealed match is kept: clear of the
+/// find card, which is its top gap, the field (the tallest part), its
+/// vertical padding and border, and 8 of air.
+const FIND_REVEAL_INSET: f32 = FIND_CARD_TOP + mui::text_field::HEIGHT + 8.0 + 2.0 + 8.0;
 
 /// The placeholder for a search field `width` design units wide (icon and
 /// padding included): the whole hint, a short one, or none, where the

@@ -1,3 +1,7 @@
+// Modified for CodeWiki: a reveal keeps its line below an inset the app sets
+// (TextViewState::set_reveal_inset; see NOTICE at the root of the CodeWiki
+// repository).
+
 //! Application-supplied highlights over the text a [`TextViewState`] renders,
 //! and scrolling one of its ranges into view.
 //!
@@ -1613,7 +1617,7 @@ impl PendingReveal {
 
     /// Starts a frame: forgets the previous report and hands the line to
     /// rendering. A block has no line.
-    pub(super) fn request(&self) -> Option<RevealRequest> {
+    pub(super) fn request(&self, inset: Pixels) -> Option<RevealRequest> {
         if let Ok(mut report) = self.report.lock() {
             *report = None;
         }
@@ -1623,6 +1627,7 @@ impl PendingReveal {
         Some(RevealRequest {
             key,
             offset,
+            inset,
             report: self.report.clone(),
         })
     }
@@ -1660,6 +1665,8 @@ impl PendingReveal {
 pub(crate) struct RevealRequest {
     key: TextLeafKey,
     offset: usize,
+    /// How far below the top of the view the line is kept.
+    inset: Pixels,
     report: Arc<Mutex<Option<RevealReport>>>,
 }
 
@@ -1677,6 +1684,7 @@ impl RevealRequest {
         }
         RevealAt {
             offset: self.offset,
+            inset: self.inset,
             report: self.report.clone(),
         }
         .rebase(start, end)
@@ -1687,6 +1695,7 @@ impl RevealRequest {
 #[derive(Clone, Debug)]
 pub(crate) struct RevealAt {
     offset: usize,
+    inset: Pixels,
     report: Arc<Mutex<Option<RevealReport>>>,
 }
 
@@ -1695,11 +1704,17 @@ impl RevealAt {
         self.offset
     }
 
+    /// How far below the top of the view the line is kept.
+    pub(crate) fn inset(&self) -> Pixels {
+        self.inset
+    }
+
     /// The reveal in the text between `start` and `end`, rebased to `start`,
     /// or `None` when it starts outside it.
     pub(crate) fn rebase(&self, start: usize, end: usize) -> Option<Self> {
         (start..end).contains(&self.offset).then(|| Self {
             offset: self.offset - start,
+            inset: self.inset,
             report: self.report.clone(),
         })
     }
@@ -1710,6 +1725,7 @@ impl RevealAt {
     pub(crate) fn clamp(&self, start: usize, end: usize) -> Self {
         Self {
             offset: self.offset.clamp(start, end) - start,
+            inset: self.inset,
             report: self.report.clone(),
         }
     }

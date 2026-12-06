@@ -1,6 +1,8 @@
 // Modified for CodeWiki: `TextViewState` reports its headings and where a
 // block starts (`DocumentHeading`, `headings`, `block_top`,
-// `markdown_headings`; see NOTICE at the root of the CodeWiki repository).
+// `markdown_headings`), and a reveal keeps its line below an inset the app
+// sets (`set_reveal_inset`); see NOTICE at the root of the CodeWiki
+// repository.
 
 use futures::Stream as _;
 #[cfg(not(target_family = "wasm"))]
@@ -208,6 +210,8 @@ pub struct TextViewState {
     rendered_index: Arc<OnceLock<RenderedIndex>>,
     range_highlights: Option<Arc<RangeHighlightFrame>>,
     pub(super) pending_reveal: Option<PendingReveal>,
+    // Modified for CodeWiki: see `set_reveal_inset`.
+    reveal_inset: Pixels,
     pub(super) selection_revision: usize,
     compatible_layout_update: bool,
     layout_text_style: Option<(gpui::TextStyle, Pixels)>,
@@ -305,6 +309,7 @@ impl TextViewState {
             rendered_index: Arc::default(),
             range_highlights: None,
             pending_reveal: None,
+            reveal_inset: px(0.),
             selection_revision: 0,
             compatible_layout_update: false,
             layout_text_style: None,
@@ -734,6 +739,12 @@ impl TextViewState {
         self.range_highlights = RangeHighlightFrame::new(&text, highlights)?.map(Arc::new);
         cx.notify();
         Ok(())
+    }
+
+    /// Modified for CodeWiki: how much of the top of the view something is
+    /// drawn over, which a reveal keeps its line below. Zero by default.
+    pub fn set_reveal_inset(&mut self, inset: Pixels) {
+        self.reveal_inset = inset;
     }
 
     /// Scroll the line `range` starts on into view, `range` indexing the
@@ -1171,7 +1182,7 @@ impl TextViewState {
                 && (pending.is_block() || !pending.was_laid_out())
                 && block_off_screen(*ix)
         });
-        let request = pending.request();
+        let request = pending.request(self.reveal_inset);
         if pending.is_block() {
             // A block has no line to wait for.
             self.pending_reveal = None;

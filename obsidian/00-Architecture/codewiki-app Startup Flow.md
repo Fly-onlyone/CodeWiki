@@ -77,11 +77,11 @@ Inside the run loop, `gpui_kit::init` comes first. Then the app builds a `mui::H
 - Fonts register before the themes, which name the font families. The Zoom Module comes after the themes, because it takes the theme's sizes as its 100% sizes.
 - Closing the window only hides it when a tray icon exists. Without one, close ends the app, unless unsaved edits keep the window open.
 - Hide and show are never done inside the close hook. GPUI is in the middle of a message there, so the hook sends `Event::Hide` and the view's task hides the window later.
-- The shortcuts sit on the generated page too. A focused button or input there is not under the root, and its shortcuts would stay dead until a click elsewhere.
-- Ctrl+F does nothing on a page that is no note, or under the palette, the diagram viewer or a menu. In the note's editor it opens the editor's own search.
-- Escape closes the find bar wherever the focus is, once nothing took it first.
+- The shortcuts sit on the generated page too. A focused button or input there is not under the root, and its shortcuts would stay dead until a click elsewhere. Home's search field is such an input.
+- Ctrl+F does nothing on a page that is no note, or under the palette, the diagram viewer or a menu. In the note's editor it opens the editor's own search. Otherwise it opens the find card in the page's top right corner.
+- Escape closes the find card wherever the focus is, once nothing took it first.
 - GPUI paints the theme background over the whole window and would hide the backdrop. `main` clears it after the window opens.
-- On quit the app does not wait for the backend. GPUI waits only 200 ms for the quit hook, so asking a dead backend must fail fast. A backend named by `CODEWIKI_URL`, or one an update has stopped, is not asked.
+- On quit the app does not wait for the backend: GPUI waits only 200 ms for the quit hook. A backend named by `CODEWIKI_URL`, or one an update has stopped, is not asked.
 - GPUI may end the process before `main` drops the telemetry guard, so the quit hook flushes the reports itself.
 
 ## See also

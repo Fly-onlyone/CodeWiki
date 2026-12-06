@@ -30,13 +30,13 @@ Imported by 31 source files. Main users:
 
 ## Wire-up
 
-The app asks the backend over HTTP and gets a `Value`. A page function then reads fields by name, for example `value["nodes"].as_array()`. The functions in `live.rs`, `pages.rs`, `review.rs` and `settings_pages.rs` all take a `&Value` and return a page or a list of rows. The graph module builds `GraphData` this way in `from_json`.
+The app asks the backend over HTTP and gets a `Value`. A page function then reads fields by name, for example `value["nodes"].as_array()`. The functions in `live.rs`, `pages.rs`, `review.rs` and `settings_pages.rs` take a `&Value` and return a page or a list of rows. Home is the exception: `home_page` takes a typed `HomeInput` of projects the app already knows, and its search (`home_matches`) works on that typed data, not on JSON. The graph module builds `GraphData` from JSON in `from_json`.
 
 The crate root keeps several answers as loose `Value`s. `parse_repos` splits the repository list into present and missing folders. `take_status` parses the status poll with `status::parse`. The queue of waiting notes is stored as a `Value` in `AppView::waiting`; `None` means it has not been read yet.
 
 Writing goes the other way with `json!`. The review view sends `{"keep": ...}` when a proposal is approved and an empty object otherwise. The settings view sends a change as `{section: {field: value}}`, where the value is `{"set": ...}` or `{"remove": true}`.
 
-The theme files are JSON too. The `bundled_themes` module holds eight files that give the twelve bundled themes. Four of them (GitHub, Everforest, Solarized, Ayu) are the reference families (`REFERENCE`). `Reference::from_json` in `standard.rs` parses those four and averages the levels of each mode. A user's theme is then redrawn on those levels through `Map<String, Value>`. A bundled theme is returned unchanged. The contrast test in `mui.rs` also reads these files as `Value`s; it stays in the app because the themes are the app's, not the `gpui-mui` crate's.
+The theme files are JSON too. The `bundled_themes` module holds eight files that give the twelve bundled themes. Four of them (GitHub, Everforest, Solarized, Ayu) are the reference families (`REFERENCE`). `Reference::from_json` in `standard.rs` parses those four and averages the levels of each mode. A user's theme is then redrawn on those levels through `Map<String, Value>`. The contrast test in `mui.rs` also reads these files; it stays in the app because the themes are the app's.
 
 The [[Instance Module]] uses `json!` to write one line of JSON per launch request. `encode` adds a protocol number, a token, the repo, the view and a tray flag. `decode` accepts a line only when the number and the token match.
 

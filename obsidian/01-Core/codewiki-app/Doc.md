@@ -67,6 +67,7 @@ Members:
 - A locked switch, select or secret offers no action in `actions`, because nothing can be done there. A disabled button is skipped too. A locked field is still listed in `fields`, since its input shows the value.
 - A secret lists an input in `fields` only while empty or being replaced. A saved one lists replace and remove actions instead.
 - `Doc` is `Default`, with an empty title, so a blank page is easy to create by accident.
+- Home's `Doc` is built again on every frame, and again when its search text changes. Keep a page function cheap and free of state: the filter text and the highlight come in as arguments, not from an earlier `Doc`.
 
 ## See also
 

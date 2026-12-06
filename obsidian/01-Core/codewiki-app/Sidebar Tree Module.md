@@ -12,6 +12,8 @@ This module decides what the sidebar's note list looks like. It groups the notes
 
 A zone is drawn as a heading, notes directly in it as rows, and each deeper folder as one folder that opens and closes. A folder is known by the id `<zone>/<folder>`. The set of open folders can be remembered between runs, one file per repository, if the setting "Remember which folders are collapsed" is on (it is on unless turned off).
 
+The filter's text field is hidden behind a search icon in the sidebar header. The module only needs the text; the app decides when the field shows.
+
 ## Source
 
 - `crates/codewiki-app/src/sidebar_tree.rs` — module `codewiki_app::sidebar_tree`
@@ -20,15 +22,15 @@ A zone is drawn as a heading, notes directly in it as rows, and each deeper fold
 
 `place` splits a vault path into zone and folder. `layout` walks all notes, drops those the filter does not match, and builds zones, then folders, then rows in sorted order: by name, with map notes (titles starting with `_`) first in a folder. With a filter, a note stays if its label contains the text (`find::first`) or if a word of its folder starts with it (`find::word_start`). Rows matched by name come before rows brought in by their folder.
 
-`drawn` lists rows in draw order, which is the order the keyboard moves in. `first_match` is the note Enter opens. `rows_left` gives the notes a filter leaves and the place of the note the keys had highlighted, so a sync that adds or removes notes under a filter does not leave Enter on a stale row.
+`drawn` lists rows in draw order, which is the order the keyboard moves in. `first_match` is the note Enter opens. `rows_left` gives the notes a filter leaves and the place of the note the keys had highlighted, so a sync under a filter does not leave Enter on a stale row.
 
 `Tree` holds the set of open folders. Closed is the default. `toggle`, `collapse_all`, `expand_all` and `reveal` change it. `drawn_open` only reads it: with filter text every folder is drawn open, so clearing the filter gives back the set as it was.
 
-`opens_folder` decides when the note on show opens its folder: only when the note changes (opened, Back or Forward, another tab). The app keeps the last shown path in `shown_note`; a reload or sync of the same note does not reopen a folder the user closed.
+`opens_folder` decides when the note on show opens its folder: only when the note changes. The app keeps the last shown path in `shown_note`.
 
-When a repository is switched, the app calls `load` for the new repository, clears `shown_note` and empties the sidebar filter in the next frame.
+In the app, `toggle_filter` shows the field and puts the focus in it, or calls `clear_filter`, which empties the text, hides the field and gives the focus back. `filter_notes` runs `rows_left` and lists the notes in the sidebar's suggestion list for the keys. On a repository switch the app calls `load`, clears `shown_note` and empties the filter.
 
-`to_text` and `from_text` turn the set into one folder id per line and back. `load` and `store` use the prefs module under `sidebar_folders-` plus a name from `saved_name`. Both do nothing when `remember` says off.
+`to_text` and `from_text` turn the set into one folder id per line and back. `load` and `store` use the prefs module under `sidebar_folders-` plus `saved_name`. Both do nothing when `remember` says off.
 
 ## Items
 
@@ -67,13 +69,15 @@ And 4 more items.
 ## Gotchas
 
 - Filtering only changes what is drawn. It never changes the `Tree`, so the folders a filter shows open are not remembered.
-- `saved_name` keeps only the last 100 characters of a long repository id, because the backend's ids end in a hash of the checkout's path. Two checkouts whose folder names start alike still save apart. Cutting the start instead would make them share a file.
+- `saved_name` keeps only the last 100 characters of a long repository id, because the backend's ids end in a hash of the checkout's path. Cutting the start instead would make two similar checkouts share a file.
 - With the setting off, nothing is read or written, but files already saved stay on disk.
 - `from_text` keeps ids of folders that no longer exist. They are harmless, since nothing draws them.
 - `collapse_all` also closes the folder of the note on show. It opens again only when the note on show changes.
 - A reload or sync of the same note does not reopen its folder; only `opens_folder` returning true does.
 - Notes at the vault root have the empty zone name and no folder, so they cannot be collapsed.
-- A folder matches a filter only where a word of it starts; text inside a word does not match, though a note's own name may match inside a word.
+- A folder matches a filter only where a word of it starts; a note's own name may match inside a word.
+- Hiding the filter field also clears it. If the focus was in the field, `clear_filter` moves it to the app first, or the keys would go to a field that is not drawn.
+- The keys move through the notes the filter leaves in the sidebar's `Suggestions` list, which `filter_notes` refills as the text or the notes change.
 
 ## See also
 

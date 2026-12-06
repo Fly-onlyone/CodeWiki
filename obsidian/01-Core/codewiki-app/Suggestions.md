@@ -8,7 +8,7 @@ tags: [core, codewiki-app]
 
 ## What it does
 
-`Suggestions` is the state of one suggestion list under a search field: the hits in groups, whether the list is open, and which row the arrow keys point at. The app keeps two, one for the toolbar's search and one for Home's search of the projects opened before. It holds no drawing code and does no lookup itself. The app fills it with `show` (backend hits) or `show_targets` (hits the app found in its own memory), and the [[Suggest Module]] explains the flow around it.
+`Suggestions` is the state of one suggestion list: the hits in groups, whether the list is open, and which row the arrow keys point at. The app keeps two: one for the toolbar's search, and one for the list of notes that the sidebar's filter leaves. Home's search no longer uses it: Home filters its own Recent projects list in place. It holds no drawing code and does no lookup itself. The app fills it with `show` (backend hits) or `show_targets` (hits the app found in its own memory, as the sidebar filter does), and the [[Suggest Module]] explains the flow around it.
 
 ## Source
 
@@ -31,7 +31,7 @@ Declared as `pub struct Suggestions`.
 Members:
 
 - `pub fn show(&mut self, query: &str, hits: &Value)` — show the hits of `query`, with no row highlighted.
-- `pub fn show_targets(&mut self, query: &str, groups: Vec<(&'static str, Vec<HitTarget>)>)` — show `groups`, found for `query` in the app itself, with no row highlighted: Home's search of the projects opened before.
+- `pub fn show_targets(&mut self, query: &str, groups: Vec<(&'static str, Vec<HitTarget>)>)` — show `groups`, found for `query` in the app itself, with no row highlighted: the sidebar's filter of the notes.
 - `pub fn close(&mut self)` — hide the list, keeping its hits for when the field has the focus again, and drop a lookup that has not answered.
 - `pub fn clear(&mut self)` — forget the hits: the field is empty.
 - `pub fn typed(&mut self)` — the text changed: the keys act on the field again until new hits come. The old ones stay in view meanwhile.
@@ -58,8 +58,10 @@ Members:
 
 - `task` is public: dropping a lookup cancels it, so a new lookup must replace the old one rather than sit beside it.
 - `reopen` compares the trimmed text. After `clear` the query is empty, so it never reopens.
-- An empty result list is still open. `down` then does nothing, so Enter falls back to the field's own action. `is_open` is also true then, so the list still takes Escape before the find bar does.
+- An empty result list is still open. `down` then does nothing, so Enter falls back to the field's own action. `is_open` is also true then, so the list still takes Escape before the find card does.
 - `anchor` is where the field was drawn last frame. The list hangs under it, so it is wrong for one frame after a move.
+- The sidebar filter sets the highlight itself with `set_highlighted`, so a sync that changes the notes keeps the keys on the same note. A row past the last gives none.
+- Only the toolbar search and the sidebar's filter use this type. Home's search does not: it filters its own list.
 
 ## See also
 

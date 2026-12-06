@@ -8,7 +8,9 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-The search box in the app's toolbar shows a list of hits under itself while you type, so you see results without pressing Enter. Home has a second search box that does the same for the projects opened before. This module keeps the state of those lists: the hits it shows, whether it is open, which row the arrow keys point at, and the lookup that waits for you to stop typing. The app's main view in [[codewiki-app]] owns two [[Suggestions]] values, one for each box, and changes them from the boxes' events. The autocomplete control of the published `gpui-mui` crate (reached as `crate::mui`) draws the list.
+The search box in the app's toolbar shows a list of hits under itself while you type, so you see results without pressing Enter. The sidebar's filter of the notes shows a list too, of the notes it leaves. This module keeps the state of those lists: the hits it shows, whether it is open, which row the arrow keys point at, and the lookup that waits for you to stop typing. The app's main view in [[codewiki-app]] owns two [[Suggestions]] values, one for each box, and changes them from the boxes' events. The autocomplete control of the published `gpui-mui` crate (reached as `crate::mui`) draws the list.
+
+Home's search is not one of them: it filters the Recent projects list of its own page in place.
 
 The box keeps the keyboard the whole time. Down moves from the box into the list and on down it; Up moves back up and, from the first row, back to the box. Enter opens the highlighted hit. With no row highlighted, Enter in the toolbar box opens the full Search page.
 
@@ -42,8 +44,8 @@ The root view catches Up, Down and Escape while the list is open, before the sea
 - After the text changes, the old hits stay in view until new ones come (`typed`), but no row is highlighted. Enter in that moment runs the full search of the new text.
 - The lookup does not go through `AppView::run`. It shows no busy line and no error banner: a failed lookup only closes the list.
 - A backend older than this module does not know `mode=text` and ignores it. It answers with the full search, which asks the embedder each time.
-- Home's list is filled by `show_targets` from the projects in memory, so it has no pause and no lookup. Its Enter opens the first match when none is highlighted.
-- An open list keeps its own Escape. While `is_open` is true, Escape closes the list and the find bar stays open; a second Escape then reaches the find bar.
+- The sidebar filter's list is filled by `show_targets` from the notes in memory, so it has no pause and no lookup.
+- An open list keeps its own Escape. While `is_open` is true, Escape closes the list and the find card stays open; a second Escape then reaches the find card.
 
 ## See also
 

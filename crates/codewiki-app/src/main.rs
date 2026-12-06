@@ -569,6 +569,9 @@ struct AppView {
     /// What find in note last searched: a new parse, another view, another
     /// note or another query searches again.
     find_seen: Option<FindSeen>,
+    /// The text view given room above its start for the find bar, so that
+    /// its first lines can scroll out from under the bar.
+    find_spaced: Option<WeakEntity<TextViewState>>,
     /// Set while the current note is open in the editor.
     editing: Option<Editing>,
     /// The text view of the note on show; `None` on other pages.
@@ -882,6 +885,7 @@ impl AppView {
             find_input,
             finder: find::Finder::default(),
             find_seen: None,
+            find_spaced: None,
             editing: None,
             reader: None,
             outline_jump: None,
@@ -2632,6 +2636,7 @@ impl AppView {
             input.focus(window, cx);
         });
         self.find_seen = None;
+        self.space_for_find(cx);
         self.refresh_find(cx);
         cx.notify();
     }
@@ -2649,6 +2654,7 @@ impl AppView {
         for view in views.into_iter().flatten() {
             view.update(cx, |state, cx| state.clear_range_highlights(cx));
         }
+        self.space_for_find(cx);
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -2767,13 +2773,11 @@ impl AppView {
         self.find_open && self.find_input.read(cx).focus_handle(cx).is_focused(window)
     }
 
-    /// Before a frame: the find bar closes on a page that is no note, and
-    /// searches again when the note's view or its text changed.
+    /// Before a frame: the find bar closes on a page that is no note, the
+    /// view it searches has room above its start, and it searches again
+    /// when the note's view or its text changed.
     fn sync_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.find_open {
-            return;
-        }
-        if self.body_state().is_none() {
+        if self.find_open && self.body_state().is_none() {
             let had_focus = self.find_focused(window, cx);
             self.find_open = false;
             self.finder.clear();
@@ -2781,6 +2785,10 @@ impl AppView {
             if had_focus {
                 window.focus(&self.focus, cx);
             }
+        }
+        // Before the search, so that a reveal scrolls in the spaced view.
+        self.space_for_find(cx);
+        if !self.find_open {
             return;
         }
         let before = self
@@ -2796,6 +2804,28 @@ impl AppView {
             // Marked while the frame is built: make sure one follows.
             doc_view::notify_after_draw(cx.entity_id(), cx);
         }
+    }
+
+    /// Give the view find searches room above its start as tall as the find
+    /// bar, as VS Code does: at the very top of a note its title would stay
+    /// under the bar, since a view cannot scroll above its start. The view
+    /// that had the room, when find closes or the body is another view (a
+    /// new note, Edit mode entered or left), gives it back. Nothing on
+    /// screen moves when it changes hands.
+    fn space_for_find(&mut self, cx: &mut Context<Self>) {
+        let wanted = self.body_state().filter(|_| self.find_open).cloned();
+        let had = self.find_spaced.as_ref().and_then(WeakEntity::upgrade);
+        if had.as_ref().map(Entity::entity_id) == wanted.as_ref().map(Entity::entity_id) {
+            return;
+        }
+        for (view, space) in [(had, 0.0), (wanted.clone(), FIND_REVEAL_INSET)] {
+            if let Some(view) = view {
+                view.update(cx, |state, cx| state.set_top_space(px(space), cx));
+                // Changed while the frame is built: make sure one follows.
+                doc_view::notify_after_draw(view.entity_id(), cx);
+            }
+        }
+        self.find_spaced = wanted.map(|view| view.downgrade());
     }
 
     /// The find bar: a small card in the top right corner of the page that
@@ -7039,7 +7069,8 @@ const FIND_CARD_TOP: f32 = 8.0;
 const FIND_CARD_RIGHT: f32 = 24.0;
 /// How far below the top of the note a revealed match is kept: clear of the
 /// find card, which is its top gap, the field (the tallest part), its
-/// vertical padding and border, and 8 of air.
+/// vertical padding and border, and 8 of air. The room above the note's
+/// start while find is open is as tall.
 const FIND_REVEAL_INSET: f32 = FIND_CARD_TOP + mui::text_field::HEIGHT + 8.0 + 2.0 + 8.0;
 
 /// The placeholder for a search field `width` design units wide (icon and

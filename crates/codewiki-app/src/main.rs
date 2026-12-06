@@ -2802,7 +2802,8 @@ impl AppView {
     /// floats over the note, so that it never moves the text. It holds the
     /// field, the counter, the previous and next match, and close. Put it in
     /// a `relative` box that is the page: it keeps clear of the page's
-    /// scrollbar, and in a narrow pane its field shrinks, not the buttons.
+    /// scrollbar, and in a narrow pane its field shrinks, not the buttons,
+    /// down to `FIND_FIELD_MIN_WIDTH`.
     fn find_bar(&self, cx: &mut Context<Self>) -> Div {
         let query = self.find_input.read(cx).value().to_string();
         let none = self.finder.matches().is_empty();
@@ -2812,13 +2813,17 @@ impl AppView {
             .py_1()
             .gap_1()
             .items_center()
-            .min_w_0()
+            // Its field's width would be the least it shrinks to, so it is
+            // told its least: the field's, with the rest at its own size.
+            .min_w(px(FIND_CARD_MIN_WIDTH))
             // The card takes its mouse events: they do not reach the note.
             .occlude()
             .child(
                 div()
                     .w(px(FIND_FIELD_WIDTH))
-                    .min_w_0()
+                    // Narrower than this the text cannot be read; the card
+                    // then reaches left, past the pane's edge, instead.
+                    .min_w(px(FIND_FIELD_MIN_WIDTH))
                     .flex_shrink(1.)
                     .child(TextField::new("find-in-note", &self.find_input).icon(icons::SEARCH)),
             )
@@ -2850,7 +2855,8 @@ impl AppView {
                     .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
             );
         // The strip the card sits in spans the page between its margins and
-        // has no events of its own, so only the card is in the way.
+        // has no events of its own, so only the card is in the way. Ends at
+        // its right, a card wider than the strip reaches past its left.
         h_flex()
             .absolute()
             .top(px(FIND_CARD_TOP))
@@ -7013,6 +7019,16 @@ const FIND_PREFILL: usize = 200;
 /// The find bar's field, and the room its counter keeps, in design units.
 const FIND_FIELD_WIDTH: f32 = 280.0;
 const FIND_COUNTER_WIDTH: f32 = 72.0;
+/// How far the find field shrinks in a narrow pane: its icon and a word of
+/// seven letters still fit (at 120 the seventh was cut).
+const FIND_FIELD_MIN_WIDTH: f32 = 150.0;
+/// A small icon button of gpui-mui: its padding on both sides of the icon.
+const FIND_ICON_BUTTON: f32 = 28.0;
+/// The least the find card shrinks to: the field at its least, the card's
+/// border, padding and four gaps, the counter and the three buttons. In a
+/// pane narrower than that the card reaches left, past the pane's edge.
+const FIND_CARD_MIN_WIDTH: f32 =
+    FIND_FIELD_MIN_WIDTH + 2.0 + 16.0 + 16.0 + FIND_COUNTER_WIDTH + 3.0 * FIND_ICON_BUTTON;
 /// The shadow of the find card, as the menus' (gpui-mui `surfaces::paper`).
 const FIND_ELEVATION: usize = 8;
 /// How far the find card is from the top of the page, and from its left
@@ -7466,6 +7482,13 @@ mod tests {
                 assert_eq!(first_bounds(small).size, size(px(960.), px(600.)));
             });
         }
+    }
+
+    #[test]
+    fn the_find_card_counts_its_icon_buttons_at_their_size() {
+        let (padding, icon) =
+            crate::mui::button::icon_button_metrics(crate::mui::button::Scale::Small);
+        assert_eq!(super::FIND_ICON_BUTTON, 2.0 * padding + icon);
     }
 
     #[test]

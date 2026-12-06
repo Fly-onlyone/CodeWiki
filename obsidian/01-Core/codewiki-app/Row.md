@@ -28,6 +28,7 @@ Members:
 - `pub fn code(mut self) -> Self` — public method, returns `Self`.
 - `pub fn detail(mut self, detail: impl Into<String>) -> Self` — public method, returns `Self`.
 - `pub fn selected(mut self, selected: bool) -> Self` — public method, returns `Self`.
+- `pub fn highlighted(mut self, highlighted: bool) -> Self` — public method, returns `Self`.
 - `pub fn aside(mut self, aside: Aside) -> Self` — A button at the row's end, after the ones added before.
 
 ## Depends on

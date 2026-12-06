@@ -37,7 +37,7 @@ The page is its own view, `DocPage`, drawn cached, so a ripple or hover in the w
 - `pub type OnSelect = Rc<dyn Fn(SelectRequest, &mut Window, &mut App)>` — what a click on a select does: its owner opens the list.
 - `pub(crate) const TILE_MIN: f32` — the narrowest a stat tile or a theme card gets before the row wraps.
 - `pub struct Controls` — what the blocks that hold live controls need from the view that owns them: the text inputs, and the list of a select. Only a page drawn with `column` has these. The page view, `DocPage`, is drawn by the shell from its cache, which suits a report that is read; a text input and a menu belong to the view that handles their events.
-- `pub struct SearchSlot` — the input of a page's `Block::Search`, as Home's. The app owns it and handles its events, and draws the list of what it finds under the field. The cached page can hold a text input because the input is a view of its own: what is typed redraws it and the views around it.
+- `pub struct SearchSlot` — the input of a page's `Block::Search`, as Home's. The app owns it and handles its events, and filters the page's list as the text changes. The cached page can hold a text input because the input is a view of its own: what is typed redraws it and the views around it.
 - `pub enum SearchKey` — A key typed in a page's search field that acts on its list.
 - `pub type OnSearchKey = Rc<dyn Fn(SearchKey, &mut Window, &mut App) -> bool>` — what a key of a page's search field does; see `SearchSlot::on_key`.
 - `pub struct SelectRequest` — A select that was clicked: where it is, and what it offers.

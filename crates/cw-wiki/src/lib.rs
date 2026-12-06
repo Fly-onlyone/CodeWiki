@@ -4,6 +4,7 @@ pub mod agentdocs;
 pub mod analyze;
 pub mod briefing;
 pub mod ci;
+mod commands;
 pub mod contracts;
 pub mod coverage;
 pub mod decisions;

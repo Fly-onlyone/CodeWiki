@@ -4167,3 +4167,160 @@ fn notes_follow_their_unit_when_the_unit_changes_its_folder() {
     assert!(again.written.is_empty(), "{again:?}");
     assert_eq!(again.link_rate, 1.0);
 }
+
+/// A repository with a build file of every kind the operations note reads:
+/// a Cargo workspace with a license policy, a Python project, a package.json
+/// with scripts, a Go module, a .NET solution, CMake with tests, Maven and
+/// Gradle.
+fn every_build_file() -> (tempfile::TempDir, std::path::PathBuf) {
+    named_repo(
+        "polyglot",
+        &[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n"),
+            ("deny.toml", "[advisories]\n"),
+            (
+                ".github/workflows/ci.yml",
+                "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test\n",
+            ),
+            (
+                "crates/core/Cargo.toml",
+                "[package]\nname = \"core\"\ndescription = \"Shared types\"\n",
+            ),
+            (
+                "crates/core/src/lib.rs",
+                "//! Shared types.\n\n/// Add two numbers.\npub fn add(a: u8, b: u8) -> u8 { a + b }\n",
+            ),
+            (
+                "crates/app/Cargo.toml",
+                "[package]\nname = \"app\"\n[dependencies]\ncore = { path = \"../core\" }\n",
+            ),
+            (
+                "crates/app/src/main.rs",
+                "//! The command line.\n\nfn main() {\n    println!(\"{}\", core::add(1, 2));\n}\n",
+            ),
+            ("py/requirements.txt", "requests>=2\n"),
+            (
+                "py/pyproject.toml",
+                "[project]\nname = \"shop\"\ndependencies = [\"requests\"]\n",
+            ),
+            ("py/shop/__init__.py", "\"\"\"The shop.\"\"\"\n"),
+            (
+                "py/shop/__main__.py",
+                "\"\"\"Runs the shop.\"\"\"\n\n\ndef main():\n    return 1\n\n\nif __name__ == \"__main__\":\n    main()\n",
+            ),
+            (
+                "py/tests/test_shop.py",
+                "from shop.__main__ import main\n\n\ndef test_main():\n    assert main()\n",
+            ),
+            (
+                "web/package.json",
+                "{ \"name\": \"web\", \"scripts\": { \"build\": \"tsc\", \"test\": \"jest\", \"lint\": \"eslint .\", \"start\": \"node dist\" } }\n",
+            ),
+            ("web/package-lock.json", "{ \"lockfileVersion\": 3 }\n"),
+            (
+                "web/src/index.ts",
+                "/** Start the server. */\nexport function serve(): number {\n  return 1;\n}\n",
+            ),
+            ("svc/go.mod", "module example.com/svc\n\ngo 1.22\n"),
+            (
+                "svc/main.go",
+                "package main\n\nimport \"example.com/svc/store\"\n\nfunc main() {\n\tstore.Open()\n}\n",
+            ),
+            (
+                "svc/store/store.go",
+                "// Package store keeps rows.\npackage store\n\n// Open opens the store.\nfunc Open() int { return 1 }\n",
+            ),
+            (
+                "svc/store/store_test.go",
+                "package store\n\nimport \"testing\"\n\nfunc TestOpen(t *testing.T) {\n\tif Open() != 1 {\n\t\tt.Fail()\n\t}\n}\n",
+            ),
+            (
+                "dotnet/Shop.sln",
+                "Microsoft Visual Studio Solution File, Format Version 12.00\n",
+            ),
+            (
+                "dotnet/App/App.csproj",
+                "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n",
+            ),
+            (
+                "dotnet/App/Program.cs",
+                "namespace App;\n\n/// <summary>The entry point.</summary>\npublic static class Program\n{\n    public static void Main() { }\n}\n",
+            ),
+            (
+                "dotnet/App.Tests/App.Tests.csproj",
+                "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n    <PackageReference Include=\"xunit\" Version=\"2.9.0\" />\n  </ItemGroup>\n</Project>\n",
+            ),
+            (
+                "dotnet/App.Tests/ProgramTests.cs",
+                "using Xunit;\n\nnamespace App.Tests;\n\npublic class ProgramTests\n{\n    [Fact]\n    public void Runs() { App.Program.Main(); }\n}\n",
+            ),
+            (
+                "CMakeLists.txt",
+                "cmake_minimum_required(VERSION 3.20)\nproject(tool C)\nadd_executable(tool native/main.c)\nenable_testing()\nadd_executable(tool_test native/tests/tool_test.c)\nadd_test(NAME tool_test COMMAND tool_test)\n",
+            ),
+            (
+                "native/main.c",
+                "/* The tool. */\nint main(void) { return 0; }\n",
+            ),
+            ("native/tests/tool_test.c", "int main(void) { return 0; }\n"),
+            (
+                "java/pom.xml",
+                "<project><groupId>com.acme</groupId><artifactId>billing</artifactId><version>1</version></project>\n",
+            ),
+            (
+                "java/src/main/java/com/acme/Billing.java",
+                "package com.acme;\n\n/** Bills customers. */\npublic class Billing {\n    public static void main(String[] args) { }\n}\n",
+            ),
+            (
+                "kt/build.gradle.kts",
+                "plugins { kotlin(\"jvm\") version \"2.0.0\" }\n",
+            ),
+            (
+                "kt/src/main/kotlin/com/acme/report/Report.kt",
+                "package com.acme.report\n\n/** Prints a report. */\nfun main() {\n    println(\"report\")\n}\n",
+            ),
+        ],
+    )
+}
+
+/// The operations note prints the commands of every build file, in an order
+/// and a wording other tools read: this pins its whole text.
+#[test]
+fn the_build_and_test_note_keeps_its_text() {
+    let (_dir, root) = every_build_file();
+    run(&root);
+    let ops = read(&root.join("obsidian"), "05-Operations/Build and Test.md");
+    assert_eq!(
+        ops,
+        "---\ntags: [operations]\n---\n\n# Build and Test\n\n> Commands and automation that build, check and test the repository.\n\n## Source\n\n- `.github/workflows/ci.yml` — CI workflow\n- `CMakeLists.txt` — CMake build\n- `Cargo.toml` — workspace manifest\n- `deny.toml` — license and advisory policy\n- `dotnet/App.Tests/App.Tests.csproj` — C# project\n- `dotnet/App/App.csproj` — C# project\n- `dotnet/Shop.sln` — solution\n- `java/pom.xml` — Maven build\n- `kt/build.gradle.kts` — Gradle build\n- `py/pyproject.toml` — Python project manifest\n- `py/requirements.txt` — Python dependencies\n- `svc/go.mod` — Go module\n- `web/package.json` — package manifest\n\n## How it works\n\nThe repository holds 1 Go module, 1 Python package, 2 crates, 1 C project, 2 C# projects, 1 Java module, 1 Kotlin module, and 1 TypeScript package. Run every command from the repository root.\n\n```sh\ncargo build --workspace\ncargo test --workspace\ncargo fmt --all\ncargo clippy --workspace --all-targets -- -D warnings\ncargo deny check\npython -m pip install -r py/requirements.txt\npython -m pip install -e py\npython -m shop\npython -m pytest\nnpm --prefix web ci\nnpm --prefix web run build\nnpm --prefix web run test\nnpm --prefix web run lint\nnpm --prefix web run start\nmvn -f java/pom.xml package\ngradle -p kt build\ndotnet build dotnet/Shop.sln\ndotnet test dotnet/Shop.sln\ndotnet run --project dotnet/App/App.csproj\ngo build -C svc ./...\ngo test -C svc ./...\ngo run -C svc .\ncmake -S . -B build\ncmake --build build\nctest --test-dir build\n```\n\nContinuous integration runs the same checks from `.github/workflows/ci.yml`.\n\n## Depends on\n\n- [[app]] — builds a binary\n- [[shop]] — runs from `__main__.py`\n- [[java]] — runs from `Billing.main`\n- [[kt]] — runs from `Report.kt`\n- [[App (app-csharp)]] — runs from `Program.Main`\n- [[svc]] — runs from `main.go`\n- [[tool]] — runs from `main.c`\n\n## See also\n\n- [[_index]]\n- [[Package Dependency Flow]]\n",
+        "{ops}"
+    );
+
+    let (_dir, root) = named_repo(
+        "workspace",
+        &[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n"),
+            ("deny.toml", "[advisories]\n"),
+            ("crates/core/Cargo.toml", "[package]\nname = \"core\"\n"),
+            (
+                "crates/core/src/lib.rs",
+                "//! Shared types.\n\n/// Add two numbers.\npub fn add(a: u8, b: u8) -> u8 { a + b }\n",
+            ),
+            (
+                "crates/app/Cargo.toml",
+                "[package]\nname = \"app\"\n[dependencies]\ncore = { path = \"../core\" }\n",
+            ),
+            (
+                "crates/app/src/main.rs",
+                "//! The command line.\n\nfn main() {\n    println!(\"{}\", core::add(1, 2));\n}\n",
+            ),
+        ],
+    );
+    run(&root);
+    let ops = read(&root.join("obsidian"), "05-Operations/Build and Test.md");
+    assert_eq!(
+        ops,
+        "---\ntags: [operations]\n---\n\n# Build and Test\n\n> Commands and automation that build, check and test the repository.\n\n## Source\n\n- `Cargo.toml` — workspace manifest\n- `deny.toml` — license and advisory policy\n\n## How it works\n\nThe repository is a Cargo workspace of 2 packages. Run every command from the repository root.\n\n```sh\ncargo build --workspace\ncargo test --workspace\ncargo fmt --all\ncargo clippy --workspace --all-targets -- -D warnings\ncargo deny check\n```\n\n## Depends on\n\n- [[app]] — builds a binary\n\n## See also\n\n- [[_index]]\n- [[Crate Dependency Flow]]\n",
+        "{ops}"
+    );
+}

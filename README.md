@@ -64,7 +64,7 @@ CodeWiki calls no language model, and writing the wiki needs no API key. It writ
 | `codewiki` | Command line tool and backend server (HTTP API, no web pages) |
 | `codewiki-app` | Desktop app for Windows 11, native Rust on GPUI |
 | `codewiki-mcp` | Small stdio program that connects coding agents to the backend |
-| `gpui-mui` | The app's controls as a library other GPUI programs can use: [The gpui-mui crate](#the-gpui-mui-crate) |
+| `gpui-mui` | The app's controls, a crate with its own repository, released on crates.io: [The gpui-mui crate](#the-gpui-mui-crate) |
 
 The app and the MCP program start a local backend when none is running, or connect to one in Docker or on another machine.
 
@@ -416,14 +416,14 @@ For `wiki: check`:
 
 ## The gpui-mui crate
 
-The desktop app's controls are a crate of their own, `crates/gpui-mui`: an unofficial port of Material UI's components and Motion's springs to [GPUI](https://www.gpui.rs/), drawn through [gpui-kit](https://crates.io/crates/gpui-kit). It follows Material UI 9.6.0 and Motion 15.0.1, depends on gpui-kit alone, and is not affiliated with either project. Another GPUI program can use it as a git dependency:
+The desktop app's controls are the `gpui-mui` crate: an unofficial port of Material UI's components and Motion's springs to [GPUI](https://www.gpui.rs/), drawn through [gpui-kit](https://crates.io/crates/gpui-kit). It follows Material UI 9.6.0 and Motion 15.0.1, depends on gpui-kit alone, and is not affiliated with either project. It has its own repository, [Fly-onlyone/gpui-mui](https://github.com/Fly-onlyone/gpui-mui), and is on [crates.io](https://crates.io/crates/gpui-mui). Another GPUI program can depend on it:
 
 ```toml
 [dependencies]
-gpui-mui = { git = "https://github.com/Fly-onlyone/CodeWiki", tag = "gpui-mui-0.1.0" }
+gpui-mui = "0.1"
 ```
 
-It is not on crates.io yet. Its version and its tags (`gpui-mui-<version>`) are its own, apart from CodeWiki's releases. [`crates/gpui-mui/README.md`](crates/gpui-mui/README.md) says what is in it, what is not ported, and how a program sets it up.
+The repository's README says what is in it, what is not ported, and how a program sets it up. CodeWiki depends on a released version.
 
 ## Develop
 

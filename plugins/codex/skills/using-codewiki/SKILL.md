@@ -7,7 +7,7 @@ description: Use when working in a repository that has a CodeWiki wiki (an `obsi
 
 CodeWiki keeps a wiki of the repository in `obsidian/` and a structural index of the code. The `codewiki` MCP tools answer from both. They are faster and more complete than reading files one by one, so call them before you explore by hand.
 
-Every tool except `list_repos` and `get_workspace` takes an optional `repo` path. It defaults to the folder Codex runs in.
+Every tool except `list_repos`, `get_workspace` and `close_project` takes an optional `repo` path. It defaults to the folder Codex runs in. `close_project` needs a `repo`.
 
 ## When to call which tool
 
@@ -20,7 +20,7 @@ Every tool except `list_repos` and `get_workspace` takes an optional `repo` path
 | Before you change a file others depend on | `get_risk` for one file, `get_blast_radius` for what a change in behaviour reaches, `get_dependency_path` for how two symbols connect. |
 | After a change, before you finish | `get_change_risk` on the uncommitted changes, then `get_impacted_tests` for the tests to run. |
 | Code health questions | `get_hotspots`, `get_health`, `get_dead_code`, `get_coverage`, `get_security_findings`, `get_refactoring_plan`, `get_contracts`. |
-| Several repositories | `list_repos`, `get_workspace`. |
+| Several repositories | `list_repos`, `get_workspace`. `open_project` adds a folder to CodeWiki's project list, `close_project` removes one; neither touches the folder. |
 
 ## Writing and refreshing the wiki
 

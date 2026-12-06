@@ -4045,7 +4045,7 @@ Test-Case "TR6" "The tray icon comes back when Explorer restarts" "Explorer is e
         -Observed "tray icons named CodeWiki before Explorer was ended: $before; after it started again: $($after.Count), tooltip '$(($after | Select-Object -First 1).Name)'"
 }
 
-Test-Case "D3" "MCP bridge over stdio" "initialize and tools/list answer; 27 tools" {
+Test-Case "D3" "MCP bridge over stdio" "initialize and tools/list answer; 29 tools" {
     $run = Invoke-GuestScript -TimeoutSec 120 -Script @"
 Set-Location '$guestRepo'
 `$requests = @(
@@ -4063,8 +4063,8 @@ foreach (`$line in `$answers) {
 `$global:LASTEXITCODE = 0
 "@
     $tools = if ($run.Output -match "tools: (\d+)") { [int]$Matches[1] } else { 0 }
-    Add-Result -Id "D3" -Title "MCP bridge over stdio" -Expect "initialize and tools/list answer; 27 tools" `
-        -Status $(if ($tools -eq 27) { "pass" } elseif ($tools -gt 0) { "note" } else { "fail" }) -Output $run.Output -Observed "tools listed: $tools"
+    Add-Result -Id "D3" -Title "MCP bridge over stdio" -Expect "initialize and tools/list answer; 29 tools" `
+        -Status $(if ($tools -eq 29) { "pass" } elseif ($tools -gt 0) { "note" } else { "fail" }) -Output $run.Output -Observed "tools listed: $tools"
 }
 
 # D2 wrote the wiki and D3 showed that the bridge answers. The three tools that
@@ -4485,7 +4485,7 @@ $global:LASTEXITCODE = 0
     # events say which servers connected, which tools were offered, what was
     # called, and what the session-start hook added.
     $session = ""
-    Test-Case "CC5" "Claude calls a CodeWiki tool" "the 27 tools are offered, get_overview is called without a permission prompt and answers from the wiki" {
+    Test-Case "CC5" "Claude calls a CodeWiki tool" "the 29 tools are offered, get_overview is called without a permission prompt and answers from the wiki" {
         if (-not $signedIn) { throw "Claude Code is not signed in (CC2)" }
         $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
 Set-Location '{{REPO}}'
@@ -4525,9 +4525,9 @@ $global:LASTEXITCODE = 0
         $script:session = $run.Output
         $tools = if ($run.Output -match "codewiki tools offered: (\d+)") { [int]$Matches[1] } else { 0 }
         $answer = if ($run.Output -match "(?m)^answer: (.+)$") { $Matches[1].Trim() } else { "" }
-        $ok = $run.Output -match "codewiki server: plugin:codewiki:codewiki=connected" -and $tools -eq 27 -and
+        $ok = $run.Output -match "codewiki server: plugin:codewiki:codewiki=connected" -and $tools -eq 29 -and
             $run.Output -match "tool call: mcp__plugin_codewiki_codewiki__get_overview" -and $run.Output -match "result: error False, turns \d+, denials 0"
-        Add-Result -Id "CC5" -Title "Claude calls a CodeWiki tool" -Expect "27 tools offered; get_overview called and answered" `
+        Add-Result -Id "CC5" -Title "Claude calls a CodeWiki tool" -Expect "29 tools offered; get_overview called and answered" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
             -Observed "tools offered: $tools; get_overview called: $($run.Output -match 'tool call: mcp__plugin_codewiki_codewiki__get_overview'); Claude's answer: '$answer' (the home note's title is expected)"
     }

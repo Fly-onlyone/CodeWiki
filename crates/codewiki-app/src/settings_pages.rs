@@ -108,6 +108,10 @@ pub struct Model<'a> {
     pub auto_explain: bool,
     /// How many notes they explain in a session.
     pub auto_explain_count: Count,
+    /// Whether coding agents may add projects to the list.
+    pub agents_open: bool,
+    /// Whether coding agents may remove projects from the list.
+    pub agents_close: bool,
     /// The level of the app's log, by its name, and whether `CODEWIKI_LOG`
     /// fixes it.
     pub log_level: &'a str,
@@ -949,6 +953,7 @@ fn repositories(model: &Model) -> Vec<Block> {
         blocks.push(Block::Table(table));
     }
     blocks.push(auto_explain_card(model));
+    blocks.push(agent_projects_card(model));
     blocks.push(agents_card(model));
     blocks
 }
@@ -975,6 +980,29 @@ fn auto_explain_card(model: &Model) -> Block {
         });
     }
     card("Auto explaining", body)
+}
+
+/// The two switches for what coding agents may do with the project list.
+fn agent_projects_card(model: &Model) -> Block {
+    card(
+        "Agents and the project list",
+        vec![
+            Block::Switch {
+                label: "Agents may open new projects".into(),
+                help: Some("When off, the CodeWiki tools answer only in projects that are in your list. A folder that is not in it is not added until you open it from Home.".into()),
+                on: model.agents_open,
+                action: Action::AgentsOpen(!model.agents_open),
+                locked: None,
+            },
+            Block::Switch {
+                label: "Agents may close projects".into(),
+                help: Some("Closing removes a project from the list. Nothing on disk is deleted: the folder, its wiki and the index stay.".into()),
+                on: model.agents_close,
+                action: Action::AgentsClose(!model.agents_close),
+                locked: None,
+            },
+        ],
+    )
 }
 
 /// The counts to choose from, with `current` selected. A count the file holds
@@ -1272,6 +1300,8 @@ mod tests {
         new_tab: bool,
         auto_explain: bool,
         auto_explain_count: Count,
+        agents_open: bool,
+        agents_close: bool,
         log_level_locked: bool,
         error_reports: Reporting,
         error_reports_on: bool,
@@ -1306,6 +1336,8 @@ mod tests {
                 new_tab: false,
                 auto_explain: true,
                 auto_explain_count: auto_explain::DEFAULT,
+                agents_open: cw_core::agent_projects::OPEN_DEFAULT,
+                agents_close: cw_core::agent_projects::CLOSE_DEFAULT,
                 log_level_locked: false,
                 error_reports: Reporting::Switch,
                 error_reports_on: false,
@@ -1346,6 +1378,8 @@ mod tests {
                     new_tab: self.new_tab,
                     auto_explain: self.auto_explain,
                     auto_explain_count: self.auto_explain_count,
+                    agents_open: self.agents_open,
+                    agents_close: self.agents_close,
                     log_level: "info",
                     log_level_locked: self.log_level_locked,
                     logs_dir: "C:/data/logs",
@@ -1582,6 +1616,44 @@ mod tests {
                 .contains("Explain waiting notes at the start of a session: off")
         );
         assert!(off.actions().contains(&Action::AutoExplain(true)));
+    }
+
+    #[test]
+    fn repositories_offers_the_two_switches_for_the_project_list() {
+        let mut fixture = Fixture::new();
+        // What nobody chose: agents open projects, and do not close them.
+        let doc = fixture.page(Category::Repositories);
+        let words = doc.words();
+        assert!(words.contains("Agents and the project list"), "{words}");
+        assert!(
+            words.contains("Agents may open new projects: on"),
+            "{words}"
+        );
+        assert!(words.contains("Agents may close projects: off"), "{words}");
+        assert!(
+            words.contains("answer only in projects that are in your list"),
+            "{words}"
+        );
+        assert!(
+            words.contains("Nothing on disk is deleted: the folder, its wiki and the index stay."),
+            "{words}"
+        );
+        let actions = doc.actions();
+        assert!(actions.contains(&Action::AgentsOpen(false)));
+        assert!(actions.contains(&Action::AgentsClose(true)));
+
+        fixture.agents_open = false;
+        fixture.agents_close = true;
+        let doc = fixture.page(Category::Repositories);
+        let words = doc.words();
+        assert!(
+            words.contains("Agents may open new projects: off"),
+            "{words}"
+        );
+        assert!(words.contains("Agents may close projects: on"), "{words}");
+        let actions = doc.actions();
+        assert!(actions.contains(&Action::AgentsOpen(true)));
+        assert!(actions.contains(&Action::AgentsClose(false)));
     }
 
     #[test]
@@ -2302,7 +2374,12 @@ mod tests {
         assert!(words.contains("Add folder…"), "{words}");
         assert_eq!(
             doc.actions(),
-            [Action::AutoExplain(true), Action::PickAgentsFolder]
+            [
+                Action::AutoExplain(true),
+                Action::AgentsOpen(false),
+                Action::AgentsClose(true),
+                Action::PickAgentsFolder
+            ]
         );
     }
 

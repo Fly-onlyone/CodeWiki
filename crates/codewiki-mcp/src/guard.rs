@@ -64,15 +64,116 @@ pub fn lookup_name(arg: &RepoArg, exists: impl Fn(&Path) -> bool) -> Option<Stri
     }
 }
 
+/// Every `/v1/repos` entry that `name` names case-insensitively, when it is
+/// no id: one entry may be the project meant, more are ambiguous.
+pub fn named<'a>(listing: &'a Value, name: &str) -> Vec<&'a Value> {
+    listing
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| {
+            r["name"]
+                .as_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case(name))
+        })
+        .collect()
+}
+
 /// The `/v1/repos` entry whose id equals `id_or_name` or whose name equals it
 /// case-insensitively (the rule of `cw-client`'s `repo_id`).
-fn find_repo<'a>(listing: &'a Value, id_or_name: &str) -> Option<&'a Value> {
+pub fn find_repo<'a>(listing: &'a Value, id_or_name: &str) -> Option<&'a Value> {
     listing.as_array()?.iter().find(|r| {
         r["id"] == id_or_name
             || r["name"]
                 .as_str()
                 .is_some_and(|n| n.eq_ignore_ascii_case(id_or_name))
     })
+}
+
+/// The `/v1/repos` entry whose folder is `path`. Folders are compared as
+/// they are on disk when they exist, and Windows ignores case, as the list of
+/// kept folders does; `path` must be absolute. Nothing is registered.
+pub fn find_by_path<'a>(listing: &'a Value, path: &Path) -> Option<&'a Value> {
+    listing.as_array()?.iter().find(|r| {
+        r["path"].as_str().is_some_and(|listed| {
+            let listed = [PathBuf::from(listed)];
+            agents_off::covering(&listed, path).is_some()
+                && agents_off::covering(&[path.to_path_buf()], &listed[0]).is_some()
+        })
+    })
+}
+
+/// One line of what `git` prints for `args` in `dir`, or `None` when git fails
+/// (not a repository, or not installed).
+fn git_line(dir: &Path, args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    let line = text.lines().find(|line| !line.starts_with("--"))?.trim();
+    (output.status.success() && !line.is_empty()).then(|| line.to_string())
+}
+
+/// The nearest folder at or above `path` that exists.
+fn existing(path: &Path) -> Option<&Path> {
+    path.ancestors().find(|dir| dir.is_dir())
+}
+
+/// The root of the git checkout `path` is in; `None` outside a repository.
+fn toplevel(path: &Path) -> Option<PathBuf> {
+    git_line(existing(path)?, &["rev-parse", "--show-toplevel"]).map(PathBuf::from)
+}
+
+fn same_folder(a: &Path, b: &Path) -> bool {
+    let key = |p: &Path| {
+        cw_core::hook_briefed::folder_key(&p.canonicalize().unwrap_or_else(|_| p.to_path_buf()))
+    };
+    key(a) == key(b)
+}
+
+/// The listed project a call for `path` reaches while agents may not add
+/// projects, in this order: the entry whose folder `path` is; for a folder
+/// that is not on this machine (a remote backend's), the entry of that name,
+/// as the registering call falls back to; the nearest listed folder above
+/// `path` when `path` is in the same checkout (the same git top level, or
+/// neither is a git repository). Nothing is registered and nothing is
+/// written.
+pub fn listed_project<'a>(listing: &'a Value, path: &Path) -> Option<&'a Value> {
+    if let Some(entry) = find_by_path(listing, path) {
+        return Some(entry);
+    }
+    if !path.is_dir() {
+        let name = lookup_name(&RepoArg::Path(path.to_path_buf()), |p| p.is_dir())?;
+        return find_repo(listing, &name);
+    }
+    let above = path
+        .ancestors()
+        .skip(1)
+        .find_map(|dir| find_by_path(listing, dir))?;
+    let listed = Path::new(above["path"].as_str()?);
+    let same = match (toplevel(path), toplevel(listed)) {
+        (Some(here), Some(there)) => same_folder(&here, &there),
+        (None, None) => true,
+        _ => false,
+    };
+    same.then_some(above)
+}
+
+/// The listed project that the linked git worktree at `path` belongs to.
+pub fn worktree_parent<'a>(listing: &'a Value, path: &Path) -> Option<&'a Value> {
+    let dir = existing(path)?;
+    let git_dir = git_line(dir, &["rev-parse", "--path-format=absolute", "--git-dir"])?;
+    let common = git_line(
+        dir,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    )?;
+    if same_folder(Path::new(&git_dir), Path::new(&common)) {
+        return None;
+    }
+    find_by_path(listing, Path::new(&common).parent()?)
 }
 
 /// The `path` of the entry `id_or_name` names.

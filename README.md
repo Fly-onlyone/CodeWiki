@@ -213,6 +213,8 @@ The backend keeps them in `settings.json` in its data folder, so the command lin
 
 Earlier versions could call a language model themselves, through `CODEWIKI_LLM`, `CODEWIKI_MODEL`, `ANTHROPIC_API_KEY` or CLIProxyAPI. Those settings have no effect any more. The backend removes them from `settings.json` when it starts, the saved keys with them, and its log names a variable that is still set.
 
+Two more switches are files in the data folder, not settings of the backend: Settings → Repositories → "Agents and the project list". "Agents may open new projects" (`agents-open.txt`, on by default) lets an agent's tool call add a folder to the project list, which its first call in a folder does, and lets `open_project` do it on purpose. Off, the CodeWiki tools answer only in projects that are in your list, whether the agent names them by path, id or name; for any other folder, the agent folder included, they say that the folder is not a project and that you can open it in the app or turn the switch on. "Agents may close projects" (`agents-close.txt`, off by default) lets `close_project` remove a project from the list; nothing on disk is deleted either way. A missing file means the default; a file that is there but cannot be read, or says something else than `on` or `off`, counts as off for both. The bridge reads both files at every call, so a change takes effect without restarting the agent. With opening off, a `repo` that names a folder inside a listed project (the same git checkout, or neither a repository) is answered for that project, and a path that does not exist here is matched by name, as a remote backend's projects are; a linked git worktree of a listed project is a project of its own in the list, so it is refused until you open it, and the refusal says so. `close_project` refuses a name that two projects share and lists their ids and paths; the app keeps showing a project removed this way until it reloads its list.
+
 Settings → Backend saves the address and token of a backend in Docker or on another machine, in place of `CODEWIKI_URL` and `CODEWIKI_TOKEN`. "Connect" checks that it answers and takes the token before anything is saved. The app and the MCP bridge on this machine then both use it. If it stops answering, the app says so and offers "Use local backend"; it never goes back to a local backend by itself.
 
 ### Error reports
@@ -225,7 +227,7 @@ A developer can point a build at their own Sentry project with `SENTRY_DSN`; the
 
 The plugin in `plugins/claude-code/` connects Claude Code to the wiki and the index, so that Claude reads what CodeWiki knows about the code before it explores the code by hand, and writes the explanations of the notes. It adds three things.
 
-**An MCP server.** The plugin runs `codewiki-mcp`, which starts a local backend on first use, or uses the one at `CODEWIKI_URL`. It gives Claude 27 tools:
+**An MCP server.** The plugin runs `codewiki-mcp`, which starts a local backend on first use, or uses the one at `CODEWIKI_URL`. It gives Claude 29 tools:
 
 | Purpose | Tools |
 |---|---|
@@ -234,6 +236,7 @@ The plugin in `plugins/claude-code/` connects Claude Code to the wiki and the in
 | Before and after a change | `get_risk`, `get_change_risk`, `get_blast_radius`, `get_impacted_tests` |
 | Code health | `get_hotspots`, `get_dead_code`, `get_health`, `get_coverage`, `get_security_findings`, `get_refactoring_plan`, `get_contracts` |
 | Upkeep | `sync_wiki` |
+| Project list | `open_project`, `close_project` |
 | Writing notes | `list_waiting_notes`, `get_note_brief`, `submit_note` |
 
 `sync_wiki` follows the same rule as `codewiki update`: a note a person edited is never overwritten, and the change waits in the review queue.
@@ -263,6 +266,8 @@ In a repository with no wiki yet, the briefing is two lines: there is no wiki, a
 The hook reads the wiki's manifest and proposals, and asks git for `HEAD`. It does not start the backend, does not update the wiki and writes nothing in the repository. It looks in the project folder and the folders above it, so a session started in a subfolder still finds the wiki. On any error it prints nothing and exits with status 0, so it cannot fail a session.
 
 **A check at the end of each turn.** A second hook runs `codewiki hook stop` when Claude finishes a turn. With auto explaining on, it looks whether a commit made since left the wiki behind the code. If so, it holds Claude to one more step: call `sync_wiki` once, and start note-writers only if the sync says that notes wait. The sync is what finds the notes behind the code and removes the notes of code that is gone. One commit is asked for once, whatever comes of it; the commit is kept in the data folder (`hook-head`), never in the repository. Nothing is asked for changes that are not committed, for a commit of the wiki alone or of files CodeWiki never reads, in plan mode, in a linked git worktree, or in a folder kept from coding agents. In every such case, and on any error, the hook prints nothing.
+
+**A note when the work moves to another project.** A third hook runs `codewiki hook tool-use` before each call of a file tool (Read, Edit, Write, NotebookEdit), a search tool (Grep, Glob) or a shell (Bash, PowerShell). When the call works in another project that has a wiki than the one the session started in, Claude is told so once: which project it is, the facts of its briefing (how many notes, whether the wiki is current) and that the CodeWiki tools answer for it when called with `repo` set to its folder. The text is facts, never an order, because that project is not the session's. The place is the file the call names, or the folder it runs in for a shell command (commands are not read). Once means once for each agent of the session: a subagent is told on its own, since it has a context of its own. It prints nothing for a place in the session's own project, in the main checkout of the linked worktree the session works in, on another machine (a `\\host\share` path), in a vault that holds no notes yet, a folder without a wiki, a folder kept from coding agents, a linked git worktree, a project it already told about, or on any error; it reads no index and starts no backend, and only the last two checks call git. The state is `hook-briefed\<session id>.json` in the data folder (the 50 newest sessions). Claude Code only.
 
 To see what Claude sees, run `codewiki hook session-start` in the repository. The [user guide](https://fly-3.gitbook.io/codewiki/agents/claude-code-plugin#the-session-start-briefing) explains each line.
 
@@ -356,6 +361,8 @@ The app and the command line still work in a kept folder: the list keeps agents 
 A list that cannot be read keeps every agent out, until you fix or delete the file; Settings offers to start a new list.
 
 With a backend on another machine (see [Docker](#docker)), the bridge reads that backend's repository paths as paths on this machine. A repository whose path names a kept folder here, or holds one, is refused and hidden; on Windows a Linux path such as `/srv/code/app` reads as `\srv\code\app` on the current drive. Other repositories of that backend are not hidden: the list cannot name the other machine's folders. The folders the agent works in, and a `repo` given as a path, are checked as they are with a local backend. A `repo` given as a path is always read as a path on this machine, so an agent cannot register a new repository of a remote backend by its path there; a repository already registered is still reached by its id or name.
+
+What an agent may do with the project list is a separate matter from the folders kept from it: the two switches under Settings → Repositories → "Agents and the project list" (see [Saved settings](#saved-settings)) decide whether the tools may add a folder to the list or remove one. They never let an agent into a kept folder.
 
 Another way, without CodeWiki's list, is Claude Code's own per-project switch: set `"enabledPlugins": {"codewiki@codewiki": false}` in `.claude/settings.local.json` of the project (key and file from Claude Code's [settings reference](https://code.claude.com/docs/en/settings-reference)). Claude Code then does not load the plugin there at all. It covers Claude Code only. The list covers every agent that calls CodeWiki through the MCP bridge; its silent briefing needs an agent host that runs the plugin's session-start hook.
 

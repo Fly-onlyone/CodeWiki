@@ -2,8 +2,9 @@
 
 Gives Codex the repository's wiki and structural index. The plugin adds:
 
-- **The `codewiki` MCP server.** It runs `codewiki-mcp`, the same bridge Claude Code uses, and gives Codex the 27 tools listed in `plugins/claude-code/README.md`.
+- **The `codewiki` MCP server.** It runs `codewiki-mcp`, the same bridge Claude Code uses, and gives Codex the 29 tools listed in `plugins/claude-code/README.md`.
 - **A session-start briefing.** On `startup`, `resume`, `clear` and `compact`, a hook runs `codewiki hook session-start --agent codex`. Codex adds what it prints to the session as developer context: whether the repository has a wiki, whether the wiki is stale against `HEAD`, how many proposals wait for review, and which tools to call first.
+- **No hook before tool calls.** The Claude Code plugin has a `PreToolUse` hook (`codewiki hook tool-use`) that tells Claude when its work moves into another project that has a wiki. Codex has none: its hook input is not verified here. The two switches "Agents may open new projects" and "Agents may close projects" (Settings → Repositories in the app) decide, for Codex too, whether the `open_project` and `close_project` tools may change CodeWiki's project list, and whether any tool may add a folder to it.
 - **Three skills.** `write-notes` writes the explanations of waiting notes through the MCP tools, as the Claude Code skill does; with auto explaining on, the briefing tells Codex to use it after the user's first request, for as many notes as "Notes per session" in the app says (20 by default, or Unlimited), listing 20 at a time. When the wiki is behind `HEAD` and no note waits yet, the briefing tells Codex to call `sync_wiki` after the user's first request and to explain what waits after it: only a sync finds the notes behind the code and removes the notes of code that is gone. Codex has no hook at the end of a turn, so a commit made in a session is picked up by the next session. `using-codewiki` says which tool to call at each step of a change, and when to write or refresh the wiki with `sync_wiki`. `wiki-note-style` holds the house style of CodeWiki's notes, for when Codex edits a note in `obsidian/` by hand.
 
 ## Requirements
@@ -56,7 +57,7 @@ codex plugin marketplace remove codewiki
 
 ## How it finds the repository
 
-- The MCP server has no `cwd` in `.mcp.json`, so Codex starts it in the folder the session runs in. Every tool except `list_repos` and `get_workspace` uses that folder unless it is given a `repo` path.
+- The MCP server has no `cwd` in `.mcp.json`, so Codex starts it in the folder the session runs in. Every tool except `list_repos`, `get_workspace` and `close_project` uses that folder unless it is given a `repo` path; `close_project` needs one.
 - The hook looks for the wiki in the same folder and in the folders above it, so a session started in a subfolder still gets the briefing. It reads the vault's manifest and asks git for `HEAD`. It does not start the backend. On any error it prints nothing and exits with status 0, so it cannot fail a session.
 
 The bridge starts a local backend on first use. To use a backend in Docker or on another machine, set `CODEWIKI_URL` and `CODEWIKI_TOKEN` in the environment Codex runs in.

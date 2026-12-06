@@ -93,10 +93,38 @@ fn both_plugins_start_the_same_server_and_hook() {
         } else {
             assert!(stops.is_empty(), "{plugin}: {stops:?}");
         }
+        // Before a tool call only Claude Code asks, for the same reason: the
+        // input and the answer are the ones its hooks reference describes.
+        // The matcher is a list of exact tool names: the file tools, the
+        // search tools and the two shells.
+        let uses = hooks["hooks"]["PreToolUse"].as_array();
+        if plugin == CLAUDE {
+            let uses = uses.expect(plugin);
+            assert_eq!(uses.len(), 1, "{plugin}");
+            assert_eq!(
+                uses[0]["matcher"],
+                "Read|Edit|Write|NotebookEdit|Grep|Glob|Bash|PowerShell"
+            );
+            let commands: Vec<&str> = uses[0]["hooks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|hook| hook["command"].as_str())
+                .collect();
+            assert_eq!(commands, ["codewiki hook tool-use"]);
+        } else {
+            assert!(uses.is_none(), "{plugin}");
+        }
         // No other event has a hook; one added here needs a test of its own.
-        let events: Vec<&String> = hooks["hooks"].as_object().expect(plugin).keys().collect();
+        let mut events: Vec<&str> = hooks["hooks"]
+            .as_object()
+            .expect(plugin)
+            .keys()
+            .map(String::as_str)
+            .collect();
+        events.sort_unstable();
         let expected: &[&str] = if plugin == CLAUDE {
-            &["SessionStart", "Stop"]
+            &["PreToolUse", "SessionStart", "Stop"]
         } else {
             &["SessionStart"]
         };
@@ -118,11 +146,13 @@ fn every_hook_of_the_claude_plugin_has_a_short_timeout() {
         {
             assert_eq!(hook["type"], "command", "{event}");
             let timeout = hook["timeout"].as_u64().expect(event);
-            assert!((1..=10).contains(&timeout), "{event}: {timeout} s");
+            // The hook before a tool call runs at every file and shell call.
+            let longest = if event == "PreToolUse" { 5 } else { 10 };
+            assert!((1..=longest).contains(&timeout), "{event}: {timeout} s");
             seen += 1;
         }
     }
-    assert_eq!(seen, 2);
+    assert_eq!(seen, 3);
 }
 
 /// The order at the end of a turn tells the agent to launch note-writers

@@ -23,6 +23,10 @@ pub fn vault_root(start: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
+/// The last line of a briefing: which tools read the wiki. It is about the
+/// session's own project, so the briefing for another project leaves it out.
+const TOOLS_LINE: &str = "The CodeWiki MCP tools `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol) answer from this wiki. Call them before exploring the code by hand.\n";
+
 fn short(commit: &str) -> &str {
     commit.get(..10).unwrap_or(commit)
 }
@@ -182,6 +186,14 @@ pub fn session_start(root: &Path, explain: Explain) -> Result<String> {
 /// a wiki that is behind the code becomes an order in the same cases, when no
 /// note waits yet ([`sync_sentence`]).
 pub fn brief(root: &Path, explain: Explain) -> Result<Briefing> {
+    brief_for(root, explain, false)
+}
+
+/// [`brief`]. With `other` the lines are facts about the project at `root`
+/// for an agent that works in another one (`other_project_briefing`): none
+/// names a tool without `repo` or tells the agent to write notes, since
+/// nothing of it is the session's to do.
+fn brief_for(root: &Path, explain: Explain, other: bool) -> Result<Briefing> {
     let vault = root.join(VAULT_DIR);
     let meta = VaultMeta::load(&vault)?;
     let home = vault.join(HOME_NOTE);
@@ -210,9 +222,14 @@ pub fn brief(root: &Path, explain: Explain) -> Result<Briefing> {
         }
         (at, Some(head)) => {
             out.push_str(&format!(
-                "The wiki is stale: it was generated at commit {}, and HEAD is {}. The MCP tool `sync_wiki` brings it up to date.",
+                "The wiki is stale: it was generated at commit {}, and HEAD is {}.{}",
                 at.map_or("unknown", short),
-                short(&head)
+                short(&head),
+                if other {
+                    " A sync of that project brings it up to date."
+                } else {
+                    " The MCP tool `sync_wiki` brings it up to date."
+                }
             ));
             // With notes waiting, the batch ordered below syncs first.
             if waiting.total() == 0
@@ -239,7 +256,15 @@ pub fn brief(root: &Path, explain: Explain) -> Result<Briefing> {
             " (changes to human-edited notes that wait for review; those notes may lag behind the code)"
         }
     ));
-    if waiting.total() > 0 {
+    if waiting.total() > 0 && other {
+        out.push_str(&format!(
+            "Notes waiting for an explanation: {} ({} whose explanation may be behind the code, {} never explained).
+",
+            waiting.total(),
+            waiting.behind,
+            waiting.unexplained
+        ));
+    } else if waiting.total() > 0 {
         out.push_str(&format!(
             "Notes waiting for an explanation: {} ({} whose explanation may be behind the code, {} never explained). CodeWiki writes each note's facts from the code; what the thing is for and how it works is written by a coding agent, with the MCP tools `list_waiting_notes`, `get_note_brief` and `submit_note`. {}\n",
             waiting.total(),
@@ -248,13 +273,111 @@ pub fn brief(root: &Path, explain: Explain) -> Result<Briefing> {
             explain_sentence(explain, waiting.total())
         ));
     }
-    out.push_str(
-        "The CodeWiki MCP tools `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol) answer from this wiki. Call them before exploring the code by hand.\n",
-    );
+    if !other {
+        out.push_str(TOOLS_LINE);
+    }
     Ok(Briefing {
         text: out,
         ordered_head,
     })
+}
+
+/// The folder a tool call of an agent works in, from the JSON the host pipes
+/// to a `PreToolUse` hook: the file the call names (`tool_input.file_path`,
+/// `notebook_path`, `path`), else the folder the call runs in (`cwd`), which is
+/// all a shell command gives (commands are not parsed). A relative path is
+/// read against `cwd`. The folder is the nearest one that exists, canonical;
+/// `None` when the input names nothing usable.
+pub fn tool_place(input: &serde_json::Value) -> Option<PathBuf> {
+    fn text(value: &serde_json::Value) -> Option<&str> {
+        value.as_str().filter(|s| !s.trim().is_empty())
+    }
+    let cwd = text(&input["cwd"]);
+    let tool = &input["tool_input"];
+    let named = ["file_path", "notebook_path", "path"]
+        .iter()
+        .find_map(|key| text(&tool[key]));
+    // Before any call to the file system: a path on another machine may take
+    // seconds to answer, or never, and the hook has a few seconds.
+    if cwd.into_iter().chain(named).any(is_remote) {
+        return None;
+    }
+    let path = match named {
+        Some(named) if Path::new(named).is_absolute() => PathBuf::from(named),
+        Some(named) => PathBuf::from(cwd?).join(named),
+        None => PathBuf::from(cwd?),
+    };
+    path.ancestors()
+        .find(|dir| dir.is_dir())?
+        .canonicalize()
+        .ok()
+}
+
+/// Whether `path` names another machine: it starts with two separators
+/// (`\\host\share`, `//host/share`, `\\?\UNC\host\share`, `\\.\device`), unless
+/// it is a drive in the long form (`\\?\D:\...`).
+fn is_remote(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    let separator = |at: usize| matches!(bytes.get(at), Some(b'\\' | b'/'));
+    if !(separator(0) && separator(1)) {
+        return false;
+    }
+    let long_drive = bytes.get(2) == Some(&b'?')
+        && separator(3)
+        && bytes.get(4).is_some_and(u8::is_ascii_alphabetic)
+        && bytes.get(5) == Some(&b':');
+    !long_drive
+}
+
+/// The root of another project that has a wiki, when `place` lies in one:
+/// the vault root of `place`, unless `place` is in the session's own project
+/// (`own_root`, which has a wiki or not) or that root is the session's own.
+/// Both paths are canonical.
+pub fn other_project(place: &Path, own_root: &Path) -> Option<PathBuf> {
+    use cw_core::hook_briefed::{folder_key, within};
+    if within(place, own_root) {
+        return None;
+    }
+    let root = vault_root(place)?;
+    (folder_key(&root) != folder_key(own_root)).then_some(root)
+}
+
+/// A path as people read it: no `\\?\` prefix.
+fn shown(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
+}
+
+/// Most characters of context a `PreToolUse` hook may add (the host cuts at
+/// 10,000); the text stays well under it.
+const TOOL_USE_LIMIT: usize = 9_000;
+
+/// What an agent is told when a tool call works in `root`, another project
+/// than the session's (`session`): facts only, no order. `facts` is the
+/// briefing of `root` without its closing line about tools, which is about
+/// the session's own project.
+pub fn other_project_text(session: &Path, root: &Path, facts: &str) -> String {
+    let (session, root) = (shown(session), shown(root));
+    let mut text = format!(
+        "CodeWiki: this call works in `{root}`, which is another project than this session's (`{session}`). The lines below describe `{root}`, not the session's project.\n{facts}The CodeWiki MCP tools answer for it when called with `repo` set to `{root}`, for example `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol); without `repo` they answer for the session's project.\n"
+    );
+    if let Some((end, _)) = text.char_indices().nth(TOOL_USE_LIMIT) {
+        text.truncate(end);
+    }
+    text
+}
+
+/// [`other_project_text`] for the project at `root`, read from its vault.
+/// `None` when the vault holds no wiki yet (no notes, or no home note): a
+/// folder that only has the manifest folder is no project to tell about.
+pub fn other_project_briefing(session: &Path, root: &Path) -> Result<Option<String>> {
+    let vault = root.join(VAULT_DIR);
+    let meta = VaultMeta::load(&vault)?;
+    if meta.notes.is_empty() || !vault.join(HOME_NOTE).is_file() {
+        return Ok(None);
+    }
+    let briefing = brief_for(root, Explain::Facts, true)?;
+    Ok(Some(other_project_text(session, root, &briefing.text)))
 }
 
 /// What the hook at the end of an agent's turn does ([`stop`]).
@@ -516,5 +639,148 @@ mod tests {
         let text = explain_sentence(Explain::Codex(Count::All), 218);
         assert!(text.contains("explain every waiting note"), "{text}");
         assert!(!text.contains("note-writer"), "{text}");
+    }
+
+    /// A folder that holds a vault, as `vault_root` knows it.
+    fn project(root: &Path) {
+        std::fs::create_dir_all(root.join(VAULT_DIR).join(MANIFEST_DIR)).unwrap();
+    }
+
+    #[test]
+    fn a_tool_call_works_where_the_file_it_names_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let (src, other) = (dir.path().join("src"), dir.path().join("other"));
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(src.join("lib.rs"), "").unwrap();
+        let (src, other) = (src.canonicalize().unwrap(), other.canonicalize().unwrap());
+        let cwd = other.to_string_lossy().into_owned();
+        let at = |tool: serde_json::Value| {
+            tool_place(&serde_json::json!({ "cwd": cwd, "tool_input": tool }))
+        };
+        let file = src.join("lib.rs").to_string_lossy().into_owned();
+        // A file, its folder, or a file not made yet: the folder it is in.
+        assert_eq!(
+            at(serde_json::json!({ "file_path": file })),
+            Some(src.clone())
+        );
+        assert_eq!(
+            at(serde_json::json!({ "notebook_path": src.join("n.ipynb") })),
+            Some(src.clone())
+        );
+        assert_eq!(
+            at(serde_json::json!({ "path": src.join("a").join("b.rs") })),
+            Some(src.clone())
+        );
+        assert_eq!(at(serde_json::json!({ "path": &src })), Some(src.clone()));
+        // The file wins over the path, a relative one is read against `cwd`.
+        assert_eq!(
+            at(serde_json::json!({ "file_path": file, "path": &other })),
+            Some(src.clone())
+        );
+        let up = serde_json::json!({ "cwd": &src, "tool_input": { "file_path": "../other/x.rs" } });
+        assert_eq!(tool_place(&up), Some(other.clone()));
+        // A shell tool, or a search without a path, works where it runs.
+        assert_eq!(
+            at(serde_json::json!({ "command": "ls ../src" })),
+            Some(other.clone())
+        );
+        assert_eq!(at(serde_json::json!({ "path": "" })), Some(other.clone()));
+    }
+
+    #[test]
+    fn an_input_without_a_place_gives_none() {
+        for input in [
+            serde_json::json!({}),
+            serde_json::json!("text"),
+            serde_json::json!({ "tool_input": { "command": "ls" } }),
+            // A relative path with no `cwd` to read it against.
+            serde_json::json!({ "tool_input": { "file_path": "a.rs" } }),
+            serde_json::json!({ "cwd": "", "tool_input": {} }),
+        ] {
+            assert_eq!(tool_place(&input), None, "{input}");
+        }
+    }
+
+    #[test]
+    fn only_a_place_in_another_project_with_a_wiki_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        let (own, other, bare) = (base.join("own"), base.join("other"), base.join("bare"));
+        for folder in [&own, &other, &bare, &other.join("deep"), &own.join("sub")] {
+            std::fs::create_dir_all(folder).unwrap();
+        }
+        project(&own);
+        project(&other);
+        // Another project, from any folder in it.
+        assert_eq!(
+            other_project(&other.join("deep"), &own),
+            Some(other.clone())
+        );
+        assert_eq!(other_project(&other, &own), Some(other.clone()));
+        // Its own project, and a folder in it, never.
+        assert_eq!(other_project(&own, &own), None);
+        assert_eq!(other_project(&own.join("sub"), &own), None);
+        // A project with a wiki of its own inside the session's project is
+        // part of it.
+        project(&own.join("sub"));
+        assert_eq!(other_project(&own.join("sub"), &own), None);
+        // No wiki, no briefing.
+        assert_eq!(other_project(&bare, &own), None);
+        // The session may be in a project with no wiki.
+        assert_eq!(other_project(&other, &bare), Some(other.clone()));
+    }
+
+    #[test]
+    fn the_text_for_another_project_states_facts_and_names_the_repo() {
+        let facts = "CodeWiki: this repository has a maintained wiki of 12 notes in `obsidian/`. Its home note is `obsidian/_HOME.md`.\nThe wiki is up to date with the code at HEAD.\n";
+        let text = other_project_text(
+            Path::new(r"\\?\D:\work\session"),
+            Path::new(r"\\?\D:\work\other"),
+            facts,
+        );
+        let mut lines = text.lines();
+        assert_eq!(
+            lines.next().unwrap(),
+            r"CodeWiki: this call works in `D:\work\other`, which is another project than this session's (`D:\work\session`). The lines below describe `D:\work\other`, not the session's project."
+        );
+        assert!(text.contains(facts), "{text}");
+        let last = text.lines().last().unwrap();
+        assert!(
+            last.starts_with(r"The CodeWiki MCP tools answer for it when called with `repo` set to `D:\work\other`")
+                && last.contains("`get_overview`")
+                && last.contains("`get_context`"),
+            "{last}"
+        );
+        // Nothing orders: this project is not the session's.
+        for order in [
+            "note-writer",
+            "launch",
+            "auto explaining",
+            "Call them",
+            "You must",
+        ] {
+            assert!(!text.contains(order), "{order}: {text}");
+        }
+        // The host cuts at 10,000 characters.
+        let long = other_project_text(Path::new("a"), Path::new("b"), &"x".repeat(20_000));
+        assert!(long.chars().count() <= TOOL_USE_LIMIT);
+    }
+
+    #[test]
+    fn a_path_on_another_machine_is_no_place() {
+        for path in [
+            r"\\host\share\a.rs",
+            "//host/share/a.rs",
+            r"\\?\UNC\host\share",
+            r"\\.\pipe\x",
+        ] {
+            assert!(is_remote(path), "{path}");
+            let input = serde_json::json!({ "cwd": path, "tool_input": {} });
+            assert_eq!(tool_place(&input), None, "{path}");
+        }
+        for path in [r"\\?\D:\work", r"D:\work", "/tmp/x", "a/b", r"\x"] {
+            assert!(!is_remote(path), "{path}");
+        }
     }
 }

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::process::Command;
 
-use cw_core::{EdgeKind, Result};
+use cw_core::{Edge, EdgeKind, Result, Symbol};
 use cw_index::Index;
 use serde::{Deserialize, Serialize};
 
@@ -299,33 +299,42 @@ pub fn hotspots(index: &Index, intel: &GitIntel, limit: usize) -> Result<Vec<Hot
     Ok(rows)
 }
 
-/// File-level reverse dependencies: file -> files that depend on it.
-pub(crate) fn dependents_by_file(index: &Index) -> Result<HashMap<String, BTreeSet<String>>> {
-    let file_of: HashMap<String, String> = index
-        .symbols()?
-        .into_iter()
-        .map(|s| (s.qualified, s.file))
-        .collect();
+/// File-level reverse dependencies: file -> files that depend on it, from
+/// the symbols and edges of a scan or of the index. A qualified name is one
+/// symbol; where two share it, the first stands, as the index keeps it.
+pub(crate) fn dependents_by_file(
+    symbols: &[Symbol],
+    edges: &[Edge],
+) -> HashMap<String, BTreeSet<String>> {
+    let mut file_of: HashMap<&str, &str> = HashMap::new();
+    for symbol in symbols {
+        file_of
+            .entry(symbol.qualified.as_str())
+            .or_insert(symbol.file.as_str());
+    }
     let mut reverse: HashMap<String, BTreeSet<String>> = HashMap::new();
-    for edge in index.edges()? {
+    for edge in edges {
         let (src, dst) = match edge.kind {
             EdgeKind::Imports => (
-                edge.src.strip_prefix("file:").map(str::to_string),
-                edge.dst.strip_prefix("file:").map(str::to_string),
+                edge.src.strip_prefix("file:"),
+                edge.dst.strip_prefix("file:"),
             ),
             EdgeKind::Calls | EdgeKind::References | EdgeKind::Implements => (
-                file_of.get(&edge.src).cloned(),
-                file_of.get(&edge.dst).cloned(),
+                file_of.get(edge.src.as_str()).copied(),
+                file_of.get(edge.dst.as_str()).copied(),
             ),
             EdgeKind::Declares => (None, None),
         };
         if let (Some(src), Some(dst)) = (src, dst)
             && src != dst
         {
-            reverse.entry(dst).or_default().insert(src);
+            reverse
+                .entry(dst.to_string())
+                .or_default()
+                .insert(src.to_string());
         }
     }
-    Ok(reverse)
+    reverse
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -339,7 +348,7 @@ pub struct BlastRadius {
 
 /// Files affected if `path` changes its behavior.
 pub fn blast_radius(index: &Index, path: &str) -> Result<BlastRadius> {
-    let reverse = dependents_by_file(index)?;
+    let reverse = dependents_by_file(&index.symbols()?, &index.edges()?);
     let direct: Vec<String> = reverse
         .get(path)
         .map(|s| s.iter().cloned().collect())

@@ -1507,3 +1507,187 @@ fn many_js_test_files_run_whole() {
         ["npx vitest run"]
     );
 }
+
+#[test]
+fn the_map_from_the_scan_is_the_map_from_the_index() {
+    for (dir, index) in [
+        fixture(),
+        csharp_fixture(),
+        go_fixture(),
+        jvm_fixture(),
+        cpp_fixture(),
+        pytest_fixture(),
+        near_fixture(),
+    ] {
+        let facts = cw_parse::scan_repo(dir.path()).unwrap();
+        let from_index = testmap::test_map(dir.path(), &index).unwrap();
+        assert!(!from_index.test_files.is_empty());
+        assert_eq!(testmap::test_map_of(dir.path(), &facts), from_index);
+    }
+}
+
+#[test]
+fn a_test_file_carries_no_suite_note_in_its_json() {
+    let (dir, index) = fixture();
+    let map = testmap::test_map(dir.path(), &index).unwrap();
+    assert!(map.test_files.iter().all(|t| t.note.is_none()));
+    let json = serde_json::to_value(&map.test_files[0]).unwrap();
+    assert!(json.get("note").is_none(), "{json}");
+    let impact = impact_of(&dir, &index, &["crates/lib/src/util.rs"]);
+    let json = serde_json::to_value(&impact.test_files[0]).unwrap();
+    assert!(json.get("note").is_none(), "{json}");
+}
+
+/// One package `demo` whose files sit at known steps from its test files:
+/// `own.rs` holds tests of its own; `base.rs` <- `tests/near.rs`, and
+/// <- `mid.rs` <- `tests/far.rs`, and <- `user.rs`, whose unit tests are no
+/// test file; `deep.rs` <- `l1.rs` <- `l2.rs` <- `l3.rs` <- `tests/top.rs`;
+/// `hub.rs` <- ten test files; `lonely.rs` is reached by nothing.
+fn near_fixture() -> (tempfile::TempDir, Index) {
+    let mut files: Vec<(String, String)> = vec![
+        ("Cargo.toml".into(), "[package]\nname = \"demo\"\n".into()),
+        (
+            "src/lib.rs".into(),
+            "pub mod base;\npub mod deep;\npub mod hub;\npub mod l1;\npub mod l2;\npub mod l3;\npub mod lonely;\npub mod mid;\npub mod own;\npub mod user;\n".into(),
+        ),
+        (
+            "src/own.rs".into(),
+            "pub fn own() -> u8 { 1 }\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn one() {}\n\n    #[test]\n    fn two() {}\n}\n".into(),
+        ),
+        ("src/base.rs".into(), "pub fn base() -> u8 { 1 }\n".into()),
+        (
+            "src/mid.rs".into(),
+            "use crate::base::base;\n\npub fn mid() -> u8 { base() }\n".into(),
+        ),
+        (
+            "src/user.rs".into(),
+            "use crate::base::base;\n\npub fn user() -> u8 { base() }\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn uses() {\n        assert_eq!(user(), 1);\n    }\n}\n".into(),
+        ),
+        (
+            "tests/near.rs".into(),
+            "use demo::base::base;\n\n#[test]\nfn near() {\n    assert_eq!(base(), 1);\n}\n".into(),
+        ),
+        (
+            "tests/far.rs".into(),
+            "use demo::mid::mid;\n\n#[test]\nfn far() {\n    assert_eq!(mid(), 1);\n}\n".into(),
+        ),
+        ("src/deep.rs".into(), "pub fn deep() -> u8 { 1 }\n".into()),
+        (
+            "src/l1.rs".into(),
+            "use crate::deep::deep;\n\npub fn l1() -> u8 { deep() }\n".into(),
+        ),
+        (
+            "src/l2.rs".into(),
+            "use crate::l1::l1;\n\npub fn l2() -> u8 { l1() }\n".into(),
+        ),
+        (
+            "src/l3.rs".into(),
+            "use crate::l2::l2;\n\npub fn l3() -> u8 { l2() }\n".into(),
+        ),
+        (
+            "tests/top.rs".into(),
+            "use demo::l3::l3;\n\n#[test]\nfn top() {\n    assert_eq!(l3(), 1);\n}\n".into(),
+        ),
+        ("src/hub.rs".into(), "pub fn hub() -> u8 { 1 }\n".into()),
+        ("src/lonely.rs".into(), "pub fn lonely() {}\n".into()),
+    ];
+    for n in 1..=10 {
+        files.push((
+            format!("tests/h{n:02}.rs"),
+            format!(
+                "use demo::hub::hub;\n\n#[test]\nfn h{n:02}() {{\n    assert_eq!(hub(), 1);\n}}\n"
+            ),
+        ));
+    }
+    let borrowed: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    repo(&borrowed)
+}
+
+fn nearest(map: &testmap::TestMap, files: &[&str]) -> testmap::NearTests {
+    let files: Vec<String> = files.iter().map(|f| f.to_string()).collect();
+    map.nearest(&files)
+}
+
+#[test]
+fn the_nearest_test_files_are_the_ones_fewest_steps_away() {
+    let (dir, index) = near_fixture();
+    let map = testmap::test_map(dir.path(), &index).unwrap();
+
+    // Tests of its own, and no test file.
+    let own = nearest(&map, &["src/own.rs"]);
+    assert_eq!(own.inline_tests, 2);
+    assert!(own.files.is_empty() && own.hops.is_none() && own.reached);
+    assert_eq!(own.commands, ["cargo test -p demo --lib own::"]);
+
+    // A test file one step away and one two steps away: only the first
+    // tier. The unit tests of `user.rs`, one step away, are no test file.
+    let base = nearest(&map, &["src/base.rs"]);
+    assert_eq!(base.inline_tests, 0);
+    assert_eq!(base.files, ["tests/near.rs"]);
+    assert_eq!((base.hops, base.more, base.reached), (Some(1), 0, true));
+    assert_eq!(base.commands, ["cargo test -p demo --test near"]);
+
+    // Three steps is near enough; four is not, though a test reaches it.
+    let l1 = nearest(&map, &["src/l1.rs"]);
+    assert_eq!(
+        (l1.files.as_slice(), l1.hops),
+        (&["tests/top.rs".to_string()][..], Some(3))
+    );
+    let deep = nearest(&map, &["src/deep.rs"]);
+    assert!(deep.files.is_empty() && deep.hops.is_none() && deep.commands.is_empty());
+    assert!(
+        deep.reached,
+        "a test reaches it, only farther than three steps"
+    );
+
+    // Nothing reaches it at all.
+    let lonely = nearest(&map, &["src/lonely.rs"]);
+    assert_eq!(lonely, testmap::NearTests::default());
+    assert!(!lonely.reached);
+
+    // Ten test files at one step: eight listed, two counted.
+    let hub = nearest(&map, &["src/hub.rs"]);
+    let listed: Vec<String> = (1..=8).map(|n| format!("tests/h{n:02}.rs")).collect();
+    assert_eq!(hub.files, listed);
+    assert_eq!((hub.more, hub.hops), (2, Some(1)));
+    assert_eq!(hub.commands.len(), 8);
+    assert_eq!(hub.commands[0], "cargo test -p demo --test h01");
+
+    // Several files: the smallest step count over all of them, and the
+    // inline tests of the files themselves first among the commands.
+    let both = nearest(&map, &["src/deep.rs", "src/l3.rs"]);
+    assert_eq!(
+        (both.files.as_slice(), both.hops),
+        (&["tests/top.rs".to_string()][..], Some(1))
+    );
+    let both = nearest(&map, &["src/own.rs", "src/base.rs"]);
+    assert_eq!(both.inline_tests, 2);
+    assert_eq!(both.files, ["tests/near.rs"]);
+    assert_eq!(
+        both.commands,
+        [
+            "cargo test -p demo --lib own::",
+            "cargo test -p demo --test near"
+        ]
+    );
+}
+
+#[test]
+fn check_notes_each_file_no_test_reaches() {
+    let (dir, index) = fixture();
+    let findings = cw_wiki::ci::check(dir.path(), &index).unwrap();
+    let unreached: Vec<&cw_wiki::ci::CheckFinding> = findings
+        .iter()
+        .filter(|f| f.rule == "tests/unreached")
+        .collect();
+    assert_eq!(unreached.len(), 1, "{findings:?}");
+    assert_eq!(unreached[0].file, "crates/lib/src/lonely.rs");
+    assert_eq!(unreached[0].level, cw_wiki::ci::Level::Note);
+    assert_eq!(unreached[0].line, 0);
+    assert_eq!(unreached[0].message, "No test reaches this file.");
+    // A note never fails the default gate.
+    assert!(!cw_wiki::ci::fails(&findings, cw_wiki::ci::Level::Error));
+}

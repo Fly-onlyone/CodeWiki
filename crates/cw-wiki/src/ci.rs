@@ -1,8 +1,9 @@
 //! Findings for continuous integration, as text, SARIF or JUnit.
 //!
 //! `check` gathers what the other analyses report (dead code, file health,
-//! documentation drift, stale decisions, security patterns) into one list a
-//! CI system can gate on or annotate a pull request with.
+//! documentation drift, stale decisions, security patterns, code no test
+//! reaches) into one list a CI system can gate on or annotate a pull request
+//! with.
 
 use std::path::Path;
 
@@ -15,6 +16,7 @@ use crate::decisions;
 use crate::health::{self, Certainty, DriftKind};
 pub use crate::level::Level;
 use crate::security;
+use crate::testmap;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckFinding {
@@ -29,7 +31,7 @@ pub struct CheckFinding {
 }
 
 /// What each rule means, shown by tools that list rules.
-pub(crate) const RULES: [(&str, &str); 23] = [
+pub(crate) const RULES: [(&str, &str); 24] = [
     (
         "dead-code",
         "A private symbol that nothing in the repository refers to.",
@@ -113,7 +115,11 @@ pub(crate) const RULES: [(&str, &str); 23] = [
         security::INSECURE_HTTP,
         "A plain HTTP URL to a host that is not local.",
     ),
+    (UNREACHED, "A source file with code that no test reaches."),
 ];
+
+/// The rule of a source file that no test reaches.
+const UNREACHED: &str = "tests/unreached";
 
 /// Run every analysis and return findings sorted by file, line and rule.
 pub fn check(root: &Path, index: &Index) -> Result<Vec<CheckFinding>> {
@@ -182,6 +188,15 @@ pub fn check(root: &Path, index: &Index) -> Result<Vec<CheckFinding>> {
             message: finding.message,
             file: finding.file,
             line: finding.line,
+        });
+    }
+    for file in testmap::test_map(root, index)?.untested {
+        out.push(CheckFinding {
+            rule: UNREACHED.into(),
+            level: Level::Note,
+            message: "No test reaches this file.".into(),
+            file,
+            line: 0,
         });
     }
     out.sort_by(|a, b| {
@@ -394,7 +409,7 @@ mod tests {
     #[test]
     fn junit_fails_only_rules_at_the_threshold_and_escapes_text() {
         let xml = to_junit(&findings(), Level::Warning);
-        assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"codewiki check\" tests=\"23\" failures=\"2\">"));
+        assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"codewiki check\" tests=\"24\" failures=\"2\">"));
         assert!(xml.contains(
             "<testcase classname=\"codewiki\" name=\"security/tls-verification-disabled\">\n    <failure message=\"1 findings: TLS certificate or hostname verification is turned off.\">src/net.rs:40:"
         ));

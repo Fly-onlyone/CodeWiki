@@ -152,8 +152,8 @@ impl Facts {
             .enumerate()
             .map(|(i, s)| (s.qualified.as_str(), i))
             .collect();
-        let mut links: Vec<(usize, usize)> = index
-            .edges()?
+        let edges = index.edges()?;
+        let mut links: Vec<(usize, usize)> = edges
             .iter()
             .filter(|e| DEPENDENCY_KINDS.contains(&e.kind))
             .filter_map(|e| {
@@ -177,10 +177,10 @@ impl Facts {
             .map(|c| (c.dir, c.package))
             .collect();
         Ok(Self {
+            dependents: gitintel::dependents_by_file(&symbols, &edges),
             symbols,
             links,
             hot,
-            dependents: gitintel::dependents_by_file(index)?,
             crates,
         })
     }

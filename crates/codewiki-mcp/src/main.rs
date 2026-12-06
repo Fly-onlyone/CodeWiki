@@ -322,12 +322,23 @@ impl Bridge {
                 guard::Target::Id(id) => id,
                 // A folder that is not a project yet stays one nobody asked
                 // for: nothing is added to the list for it.
-                guard::Target::Path(path) if !may_open => listing
-                    .as_ref()
-                    .and_then(|l| guard::find_by_path(l, &path))
-                    .and_then(|entry| entry["id"].as_str())
-                    .map(str::to_string)
-                    .ok_or_else(|| refused(OPEN_OFF))?,
+                guard::Target::Path(path) if !may_open => {
+                    let listing = listing.as_ref();
+                    match listing
+                        .and_then(|l| guard::listed_project(l, &path))
+                        .and_then(|entry| entry["id"].as_str())
+                    {
+                        Some(id) => id.to_string(),
+                        None => {
+                            // A linked worktree is a project of its own in the
+                            // list, which says why it is still refused.
+                            let parent = listing
+                                .and_then(|l| guard::worktree_parent(l, &path))
+                                .map(|entry| field(entry, "name").to_string());
+                            return Err(refused(open_off(parent.as_deref())));
+                        }
+                    }
+                }
                 guard::Target::Path(path) => {
                     backend.repo_id(&path.to_string_lossy()).map_err(failed)?
                 }
@@ -380,6 +391,17 @@ const OPEN_OFF: &str = "CodeWiki did not use this folder: it is not in CodeWiki'
 /// The answer to `close_project` while the owner has not let agents remove
 /// projects.
 const CLOSE_OFF: &str = "CodeWiki did not remove the project: the setting \"Agents may close projects\" is off. The user can remove a project in the CodeWiki app, or turn that setting on (Settings, Repositories).";
+
+/// [`OPEN_OFF`], with one more clause when the folder is a linked git worktree
+/// of the listed project `parent`: a worktree is a project of its own.
+fn open_off(parent: Option<&str>) -> String {
+    match parent {
+        Some(name) => format!(
+            "{OPEN_OFF} This folder is a linked git worktree of the listed project `{name}`, and a worktree is a project of its own in the list."
+        ),
+        None => OPEN_OFF.to_string(),
+    }
+}
 
 /// Why a call that must check the repository it reaches cannot go ahead.
 fn unchecked(error: &str) -> String {
@@ -513,7 +535,7 @@ fn close_text(closed: &Value) -> String {
     }
     let entry = &closed["removed"];
     format!(
-        "Removed `{}` (id {}) from CodeWiki's project list. Nothing on disk was deleted: the folder `{}`, its wiki in `{VAULT_DIR}/` and the index stay. `open_project` brings the project back.\n",
+        "Removed `{}` (id {}) from CodeWiki's project list. Nothing on disk was deleted: the folder `{}`, its wiki in `{VAULT_DIR}/` and the index stay. `open_project` brings the project back. A project open in the CodeWiki app stays on its screen until the app reloads its list.\n",
         field(entry, "name"),
         field(entry, "id"),
         field(entry, "path")
@@ -538,6 +560,27 @@ fn close_listed(
         return Ok(refusal());
     }
     let listing = backend.get("/v1/repos")?;
+    // A name that more than one project has is not enough to remove one.
+    if let guard::RepoArg::IdOrName(word) = &arg {
+        let by_id = listing
+            .as_array()
+            .is_some_and(|all| all.iter().any(|r| r["id"] == word.as_str()));
+        let same = guard::named(&listing, word);
+        if !by_id && same.len() > 1 {
+            let mut text = format!(
+                "Nothing was removed: {} projects are called `{word}`. Pass the id or the folder path of the one to remove:\n",
+                same.len()
+            );
+            for entry in same {
+                text.push_str(&format!(
+                    "- id {}: {}\n",
+                    field(entry, "id"),
+                    field(entry, "path")
+                ));
+            }
+            return Ok(json!({ "refused": text }));
+        }
+    }
     let found = match &arg {
         guard::RepoArg::IdOrName(word) => guard::find_repo(&listing, word),
         guard::RepoArg::Path(path) => guard::find_by_path(&listing, path),
@@ -717,6 +760,19 @@ impl Bridge {
         &self,
         Parameters(p): Parameters<RepoParam>,
     ) -> Result<CallToolResult, McpError> {
+        // A path that is no folder cannot be added, and the backend's fallback
+        // by name would answer with another listed project of that name.
+        if let Some(repo) = p.repo.as_deref().filter(|r| !r.trim().is_empty())
+            && cw_core::agent_projects::open_allowed(&cw_core::paths::data_dir())
+            && let Ok(cwd) = std::env::current_dir()
+            && let guard::RepoArg::Path(path) = guard::repo_arg(repo, &cwd)
+            && !path.is_dir()
+        {
+            return text(format!(
+                "Not added: `{}` is not an existing folder, so there is nothing to add to CodeWiki's project list.",
+                path.display()
+            ));
+        }
         let opened = self
             .call(p.repo, |b, id| {
                 let entry = b.get(&format!("/v1/repos/{id}"))?;
@@ -3202,8 +3258,8 @@ mod tests {
     #[test]
     fn with_opening_off_no_tool_adds_a_folder_to_the_list() {
         let (root, data, closed, open) = scene("open-off");
-        let other = root.join("other");
-        std::fs::create_dir_all(&other).unwrap();
+        // Outside the scene's root, which is itself on the list.
+        let other = outside("open-off");
         cw_core::agent_projects::save_open(&data, false).unwrap();
         let backend = project_backend(&root, &closed, &open, 3);
         let session = Session::start_with(&other, &data, None, Some(&backend.url));
@@ -3222,6 +3278,7 @@ mod tests {
         assert!(seen.iter().all(|r| !r.contains("overview")), "{seen:?}");
         drop(session);
         let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(other);
     }
 
     #[test]
@@ -3269,6 +3326,174 @@ mod tests {
                 .seen()
                 .contains(&"DELETE /v1/repos/open-1".to_string())
         );
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// A fresh folder in no scene, so that no listed folder holds it.
+    fn outside(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("cw-mcp-outside-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn git(dir: &Path, args: &[&str]) {
+        let output = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=Ann", "-c", "user.email=dev@example.com"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .expect("git is installed");
+        assert!(output.status.success(), "git {args:?}");
+    }
+
+    fn overview_says(bridge: &Bridge, repo: &Path) -> String {
+        said(run(
+            bridge.get_overview(overview_of(&repo.to_string_lossy()))
+        ))
+    }
+
+    #[test]
+    fn with_opening_off_a_remote_backends_project_is_found_by_name() {
+        let (root, data, closed, open) = scene("open-off-remote");
+        cw_core::agent_projects::save_open(&data, false).unwrap();
+        let listing = json!([{ "id": "remote-1", "name": "proj", "path": "/srv/proj" }]);
+        let backend = StandIn::start(move |request, _| match request {
+            "GET /v1/repos" => (200, listing.clone()),
+            "GET /v1/repos/remote-1/overview" => (200, json!({ "home": "# Remote", "status": {} })),
+            _ => (404, json!({ "error": "not here" })),
+        });
+        let _ = &closed;
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        // A folder of this machine's drive that is not there, with the name.
+        let answer = overview_says(&bridge, &root.join("gone").join("proj"));
+        assert!(answer.starts_with("# Remote"), "{answer}");
+        // Another name is not listed.
+        let answer = overview_says(&bridge, &root.join("gone").join("other"));
+        assert_eq!(answer, OPEN_OFF);
+        assert!(backend.seen().iter().all(|r| !r.starts_with("POST")));
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn with_opening_off_a_folder_of_a_listed_project_answers_for_it() {
+        let (root, data, closed, open) = scene("open-off-sub");
+        cw_core::agent_projects::save_open(&data, false).unwrap();
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let sub = open.join("crates").join("x");
+        std::fs::create_dir_all(&sub).unwrap();
+        // Neither is a git repository.
+        assert!(overview_says(&bridge, &sub).starts_with("# Home"));
+        // Both are the same checkout.
+        git(&open, &["init", "-q"]);
+        assert!(overview_says(&bridge, &sub).starts_with("# Home"));
+        // A repository inside it is another checkout, not listed.
+        git(&sub, &["init", "-q"]);
+        assert_eq!(overview_says(&bridge, &sub), OPEN_OFF);
+        // A folder outside every listed one is no part of any.
+        let beside = outside("open-off-sub");
+        assert_eq!(overview_says(&bridge, &beside), OPEN_OFF);
+        assert!(backend.seen().iter().all(|r| !r.starts_with("POST")));
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(beside);
+    }
+
+    #[test]
+    fn with_opening_off_a_linked_worktree_of_a_listed_project_says_what_it_is() {
+        let (root, data, closed, open) = scene("open-off-worktree");
+        cw_core::agent_projects::save_open(&data, false).unwrap();
+        git(&open, &["init", "-q", "-b", "main"]);
+        git(&open, &["commit", "-q", "--allow-empty", "-m", "first"]);
+        let linked = outside("open-off-worktree").join("linked");
+        git(
+            &open,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                linked.to_str().unwrap(),
+                "-b",
+                "side",
+            ],
+        );
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let answer = overview_says(&bridge, &linked);
+        assert!(answer.starts_with(OPEN_OFF), "{answer}");
+        assert!(
+            answer.contains("linked git worktree of the listed project `open`"),
+            "{answer}"
+        );
+        // An ordinary unlisted folder gets no such clause.
+        let beside = outside("open-off-plain");
+        assert_eq!(overview_says(&bridge, &beside), OPEN_OFF);
+        assert!(backend.seen().iter().all(|r| !r.starts_with("POST")));
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(beside);
+        let _ = std::fs::remove_dir_all(linked.parent().unwrap());
+    }
+
+    #[test]
+    fn closing_by_a_name_that_two_projects_have_removes_nothing() {
+        let (root, data, _closed, open) = scene("close-twins");
+        cw_core::agent_projects::save_close(&data, true).unwrap();
+        let listing = json!([
+            { "id": "app-1", "name": "App", "path": root.join("a").join("App") },
+            { "id": "app-2", "name": "app", "path": root.join("b").join("app") },
+        ]);
+        let backend = StandIn::start(move |request, _| match request {
+            "GET /v1/repos" => (200, listing.clone()),
+            "DELETE /v1/repos/app-2" => (200, json!({ "removed": "app-2" })),
+            _ => (404, json!({ "error": "not here" })),
+        });
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let answer = close_it(&bridge, Some("app"));
+        assert!(
+            answer.starts_with("Nothing was removed: 2 projects are called `app`"),
+            "{answer}"
+        );
+        assert!(
+            answer.contains("id app-1") && answer.contains("id app-2"),
+            "{answer}"
+        );
+        assert!(
+            answer.contains(&*root.join("b").join("app").to_string_lossy()),
+            "{answer}"
+        );
+        assert!(backend.seen().iter().all(|r| !r.starts_with("DELETE")));
+        // An id is not ambiguous.
+        let answer = close_it(&bridge, Some("app-2"));
+        assert!(answer.contains("Removed `app` (id app-2)"), "{answer}");
+        assert!(
+            answer.contains("stays on its screen until the app reloads its list"),
+            "{answer}"
+        );
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn open_project_does_not_answer_for_a_path_that_is_no_folder() {
+        let (root, data, closed, open) = scene("open-gone");
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let gone = root.join("nope").join("open");
+        let answer = open_it(&bridge, Some(&gone.to_string_lossy()));
+        assert!(answer.contains("is not an existing folder"), "{answer}");
+        assert!(backend.seen().is_empty(), "{:?}", backend.seen());
         drop(session);
         let _ = std::fs::remove_dir_all(root);
     }

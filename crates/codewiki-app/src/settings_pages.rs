@@ -989,7 +989,7 @@ fn agent_projects_card(model: &Model) -> Block {
         vec![
             Block::Switch {
                 label: "Agents may open new projects".into(),
-                help: Some("When off, the CodeWiki tools answer only in projects that are in your list. A folder that is not in it is not added until you open it here.".into()),
+                help: Some("When off, the CodeWiki tools answer only in projects that are in your list. A folder that is not in it is not added until you open it from Home.".into()),
                 on: model.agents_open,
                 action: Action::AgentsOpen(!model.agents_open),
                 locked: None,

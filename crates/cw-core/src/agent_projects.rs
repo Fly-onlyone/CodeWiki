@@ -2,9 +2,10 @@
 //!
 //! Two switches, each one small text file in the data directory, hold it. The
 //! desktop app changes them, and the MCP bridge reads them at every call, so
-//! a change takes effect without restarting an agent. A missing file, one that
-//! cannot be read and one that says anything but `on` or `off` mean the
-//! default of that switch.
+//! a change takes effect without restarting an agent. A missing file means the
+//! default of that switch. A file that is there but cannot be read, or says
+//! anything but `on` or `off`, is damaged, and means off for both: an agent
+//! is never given more than the owner chose because a file went wrong.
 //!
 //! - **Open** (`agents-open.txt`, on by default): an agent's tool call may add
 //!   a folder to the list, which the first call in a folder does, and
@@ -39,12 +40,13 @@ pub fn close_file(data_dir: &Path) -> PathBuf {
     data_dir.join(CLOSE_FILE)
 }
 
-/// The switch in `file`: `on` or `off`, or `default` for anything else.
+/// The switch in `file`: `default` when there is no file, `on` or `off` as
+/// the file says, and off when it is there and cannot be read or understood.
 fn read(file: &Path, default: bool) -> bool {
     match std::fs::read_to_string(file) {
-        Ok(text) if text.trim().eq_ignore_ascii_case("on") => true,
-        Ok(text) if text.trim().eq_ignore_ascii_case("off") => false,
-        _ => default,
+        Ok(text) => text.trim().eq_ignore_ascii_case("on"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => default,
+        Err(_) => false,
     }
 }
 
@@ -108,19 +110,22 @@ mod tests {
     }
 
     #[test]
-    fn anything_else_or_a_file_that_cannot_be_read_is_the_default() {
+    fn a_damaged_file_means_off_for_both_switches() {
         let dir = tempfile::tempdir().unwrap();
         for text in ["", "yes", "1", "\u{0}"] {
             std::fs::write(open_file(dir.path()), text).unwrap();
             std::fs::write(close_file(dir.path()), text).unwrap();
-            assert!(open_allowed(dir.path()), "{text:?}");
+            assert!(!open_allowed(dir.path()), "{text:?}");
             assert!(!close_allowed(dir.path()), "{text:?}");
         }
-        // A folder where the file should be cannot be read.
+        // Bytes that are no text cannot be read as text.
+        std::fs::write(open_file(dir.path()), [0xff, 0xfe, 0xfd]).unwrap();
+        assert!(!open_allowed(dir.path()));
+        // A folder where the file should be cannot be read either.
         let blocked = tempfile::tempdir().unwrap();
         std::fs::create_dir(open_file(blocked.path())).unwrap();
         std::fs::create_dir(close_file(blocked.path())).unwrap();
-        assert!(open_allowed(blocked.path()));
+        assert!(!open_allowed(blocked.path()));
         assert!(!close_allowed(blocked.path()));
     }
 

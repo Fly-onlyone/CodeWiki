@@ -851,12 +851,12 @@ pub struct Project<'a> {
     pub worktree_of: Option<&'a str>,
 }
 
-/// Whether Home shows its search field. The search finds the projects opened
-/// before, so it needs one: a folder of `paths`, the projects Home lists,
-/// that is in `recent`. The app asks too, before it gives the field the
-/// focus: a field that is not drawn would take the keys from everything.
-pub fn home_has_search<'a>(mut paths: impl Iterator<Item = &'a str>, recent: &[String]) -> bool {
-    paths.any(|path| recent.iter().any(|opened| opened == path))
+/// Whether Home shows its search field: when it lists any project, which
+/// the field filters. `listed` is how many it lists. The app asks too,
+/// before it gives the field the focus: a field that is not drawn would take
+/// the keys from everything.
+pub fn home_has_search(listed: usize) -> bool {
+    listed > 0
 }
 
 /// What Home is made from.
@@ -874,6 +874,12 @@ pub struct HomeInput<'a> {
     /// The newer version that waits to be installed. Home has no toolbar,
     /// where the offer otherwise is.
     pub update: Option<&'a str>,
+    /// What is typed in the search field. While it is not blank, the list
+    /// holds only the projects it matches ([`home_matches`]).
+    pub query: &'a str,
+    /// The row of that filtered list a key would open. Past the last row, it
+    /// is the last.
+    pub highlight: usize,
 }
 
 /// The page the app starts on: a way to open a folder, and every registered
@@ -897,12 +903,10 @@ pub fn home_page(home: &HomeInput) -> Doc {
             button: Some(("Sync".into(), Action::Sync)),
         });
     }
-    if home_has_search(
-        home.projects.iter().map(|project| project.path),
-        home.recent,
-    ) {
+    if home_has_search(home.projects.len()) {
         doc.push(Block::Search);
     }
+    let filtering = !home.query.trim().is_empty();
     doc.push(Block::Rows(vec![
         Row::new(icons::FOLDER, "Open folder…", Action::OpenFolder).detail(
             "Choose a project. Sync then indexes its code and writes the wiki into an \
@@ -917,94 +921,108 @@ pub fn home_page(home: &HomeInput) -> Doc {
     }
     if !home.projects.is_empty() {
         doc.heading("Recent projects");
-        doc.push(Block::Rows(
+        let shown = if filtering {
+            home_matches(home.projects, home.recent, home.query)
+        } else {
             by_recency(home.projects, home.recent)
-                .into_iter()
-                .map(|project| {
-                    let open = home.current == Some(project.id);
-                    // The marks go first: a long path is cut short at its end.
-                    let mut detail = String::new();
-                    if open {
-                        detail.push_str("Open now · ");
-                    }
-                    if let Some(main) = project.worktree_of {
-                        detail.push_str(&format!("Worktree of {main} · "));
-                    }
-                    match project.worktrees {
-                        0 => {}
-                        1 => detail.push_str("1 worktree · "),
-                        n => detail.push_str(&format!("{n} worktrees · ")),
-                    }
-                    // Short, so that the project's own path stays readable;
-                    // Settings lists the entry in full.
-                    let name = |entry: &PathBuf| {
-                        entry.file_name().map_or_else(
-                            || entry.display().to_string(),
-                            |n| n.to_string_lossy().into_owned(),
-                        )
-                    };
-                    match project.kept {
-                        Kept::Open => {}
-                        Kept::Own => detail.push_str("Kept from agents · "),
-                        Kept::Under(entry) => {
-                            detail.push_str(&format!("Kept from agents by {} · ", name(entry)));
+        };
+        // The highlight only shows while the list is filtered.
+        let highlighted = filtering.then(|| home.highlight.min(shown.len().saturating_sub(1)));
+        if shown.is_empty() {
+            doc.push(Block::Empty("No recent project matches".into()));
+        } else {
+            doc.push(Block::Rows(
+                shown
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, project)| {
+                        let open = home.current == Some(project.id);
+                        // The marks go first: a long path is cut short at its end.
+                        let mut detail = String::new();
+                        if open {
+                            detail.push_str("Open now · ");
                         }
-                        Kept::Contains(entry) => {
-                            detail.push_str(&format!(
-                                "Kept from agents (contains {}) · ",
-                                name(entry)
-                            ));
+                        if let Some(main) = project.worktree_of {
+                            detail.push_str(&format!("Worktree of {main} · "));
                         }
-                    }
-                    detail.push_str(project.path);
-                    let row = Row::new(
-                        icons::REPOSITORY,
-                        project.name,
-                        Action::OpenRepo(project.id.to_string()),
-                    )
-                    .detail(detail)
-                    .selected(open);
-                    // A parent entry is changed in Settings: removing it
-                    // would let agents into other projects too. So is an
-                    // entry inside the project, which is not the project's.
-                    // The shield is filled while the project itself is kept.
-                    let settings = Action::Settings(Some(Category::Repositories));
-                    let agents = match project.kept {
-                        Kept::Open => Aside::new(
-                            icons::KEEP_OUT,
-                            "Keep agents out",
-                            Action::KeepAgentsOut(project.path.to_string()),
-                        ),
-                        Kept::Own => Aside::new(
-                            icons::KEPT,
-                            "Let agents in",
-                            Action::LetAgentsIn(project.path.to_string()),
+                        match project.worktrees {
+                            0 => {}
+                            1 => detail.push_str("1 worktree · "),
+                            n => detail.push_str(&format!("{n} worktrees · ")),
+                        }
+                        // Short, so that the project's own path stays readable;
+                        // Settings lists the entry in full.
+                        let name = |entry: &PathBuf| {
+                            entry.file_name().map_or_else(
+                                || entry.display().to_string(),
+                                |n| n.to_string_lossy().into_owned(),
+                            )
+                        };
+                        match project.kept {
+                            Kept::Open => {}
+                            Kept::Own => detail.push_str("Kept from agents · "),
+                            Kept::Under(entry) => {
+                                detail.push_str(&format!("Kept from agents by {} · ", name(entry)));
+                            }
+                            Kept::Contains(entry) => {
+                                detail.push_str(&format!(
+                                    "Kept from agents (contains {}) · ",
+                                    name(entry)
+                                ));
+                            }
+                        }
+                        detail.push_str(project.path);
+                        let row = Row::new(
+                            icons::REPOSITORY,
+                            project.name,
+                            Action::OpenRepo(project.id.to_string()),
                         )
-                        .on(true),
-                        Kept::Under(_) => Aside::new(
-                            icons::KEPT,
-                            "Kept by a folder above. Change it in Settings",
-                            settings,
-                        )
-                        .on(true),
-                        Kept::Contains(_) => Aside::new(
-                            icons::KEEP_OUT,
-                            "A folder inside is kept. Change it in Settings",
-                            settings,
-                        ),
-                    };
-                    // Takes the project off the list, the open one too, which
-                    // then closes. Nothing on disk is deleted.
-                    row.aside(agents).aside(Aside::new(
-                        icons::CLOSE,
-                        "Remove from list",
-                        Action::ForgetRepo(project.id.to_string()),
-                    ))
-                })
-                .collect(),
-        ));
+                        .detail(detail)
+                        .selected(open)
+                        .highlighted(highlighted == Some(index));
+                        // A parent entry is changed in Settings: removing it
+                        // would let agents into other projects too. So is an
+                        // entry inside the project, which is not the project's.
+                        // The shield is filled while the project itself is kept.
+                        let settings = Action::Settings(Some(Category::Repositories));
+                        let agents = match project.kept {
+                            Kept::Open => Aside::new(
+                                icons::KEEP_OUT,
+                                "Keep agents out",
+                                Action::KeepAgentsOut(project.path.to_string()),
+                            ),
+                            Kept::Own => Aside::new(
+                                icons::KEPT,
+                                "Let agents in",
+                                Action::LetAgentsIn(project.path.to_string()),
+                            )
+                            .on(true),
+                            Kept::Under(_) => Aside::new(
+                                icons::KEPT,
+                                "Kept by a folder above. Change it in Settings",
+                                settings,
+                            )
+                            .on(true),
+                            Kept::Contains(_) => Aside::new(
+                                icons::KEEP_OUT,
+                                "A folder inside is kept. Change it in Settings",
+                                settings,
+                            ),
+                        };
+                        // Takes the project off the list, the open one too, which
+                        // then closes. Nothing on disk is deleted.
+                        row.aside(agents).aside(Aside::new(
+                            icons::CLOSE,
+                            "Remove from list",
+                            Action::ForgetRepo(project.id.to_string()),
+                        ))
+                    })
+                    .collect(),
+            ));
+        }
     }
-    if !home.missing.is_empty() {
+    // While the list is filtered it is the only thing on the page.
+    if !home.missing.is_empty() && !filtering {
         // A folder can be away for a while: a drive that is not plugged in,
         // a share that is offline. So the project stays until the user
         // removes it.
@@ -1044,42 +1062,28 @@ fn by_recency<'a>(projects: &[Project<'a>], recent: &[String]) -> Vec<Project<'a
     ordered
 }
 
-/// How many projects Home's search suggests.
-pub const RECENT_MATCHES: usize = 8;
-
-/// What Home's search suggests for `query`, ignoring case: the projects of
-/// `recent` whose name holds it, then those whose folder matches it
-/// ([`path_matches`]), each newest first. A folder that is not among
-/// `projects`, the registered ones that are there, is left out, and so is
-/// every project never opened in the app.
-pub fn recent_matches(projects: &[Project], recent: &[String], query: &str) -> Vec<HitTarget> {
+/// The projects Home lists that `query` matches, ignoring case: those whose
+/// name holds it, then those whose folder matches it ([`path_matches`]),
+/// each in the order of the list ([`by_recency`]). None for a blank query.
+pub fn home_matches<'a>(
+    projects: &[Project<'a>],
+    recent: &[String],
+    query: &str,
+) -> Vec<Project<'a>> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
         return Vec::new();
     }
     let (mut by_name, mut by_path) = (Vec::new(), Vec::new());
-    for project in recent
-        .iter()
-        .filter_map(|path| projects.iter().find(|project| project.path == path))
-    {
+    for project in by_recency(projects, recent) {
         if project.name.to_lowercase().contains(&query) {
             by_name.push(project);
         } else if path_matches(project.path, &query) {
             by_path.push(project);
         }
     }
+    by_name.extend(by_path);
     by_name
-        .into_iter()
-        .chain(by_path)
-        .take(RECENT_MATCHES)
-        .map(|project| HitTarget {
-            icon: icons::REPOSITORY,
-            label: project.name.to_string(),
-            detail: project.path.to_string(),
-            code: false,
-            action: Action::OpenRepo(project.id.to_string()),
-        })
-        .collect()
 }
 
 /// Whether the folder `path` matches `query`, ignoring case: only where a
@@ -1177,6 +1181,8 @@ mod tests {
             no_wiki: None,
             missing: &[],
             update: None,
+            query: "",
+            highlight: 0,
         }
     }
 
@@ -1301,65 +1307,49 @@ mod tests {
     }
 
     #[test]
-    fn home_search_sits_above_open_folder_once_a_project_was_opened() {
-        let recent = [BETA.path.to_string()];
-        let page = home_page(&home(&[ALPHA, BETA], &recent));
+    fn home_search_sits_above_open_folder_whenever_a_project_is_listed() {
+        let page = home_page(&home(&[ALPHA, BETA], &[]));
         let search = page.blocks.iter().position(|b| *b == Block::Search);
         let folder = page.blocks.iter().position(|b| matches!(b, Block::Rows(_)));
         assert_eq!(search, Some(1), "under the logo: {page:?}");
         assert_eq!(folder, Some(2));
-        // Never opened, or opened but no longer registered: nothing to find.
-        for recent in [vec![], vec![r"C:\gone".to_string()]] {
-            let page = home_page(&home(&[ALPHA, BETA], &recent));
-            assert!(!page.blocks.contains(&Block::Search), "{page:?}");
-        }
         assert!(!home_page(&home(&[], &[])).blocks.contains(&Block::Search));
     }
 
     #[test]
-    fn home_has_its_search_only_with_a_listed_project_that_was_opened() {
-        let recent = [BETA.path.to_string(), r"C:\gone".to_string()];
-        assert!(home_has_search(
-            [ALPHA.path, BETA.path].into_iter(),
-            &recent
-        ));
-        // Opened before, but not among the projects Home lists.
-        assert!(!home_has_search([ALPHA.path].into_iter(), &recent));
-        assert!(!home_has_search([ALPHA.path, BETA.path].into_iter(), &[]));
-        assert!(!home_has_search(std::iter::empty(), &recent));
+    fn home_has_its_search_only_with_a_listed_project() {
+        assert!(home_has_search(1));
+        assert!(!home_has_search(0));
     }
 
-    fn labels(hits: &[HitTarget]) -> Vec<&str> {
-        hits.iter().map(|hit| hit.label.as_str()).collect()
+    fn names<'a>(projects: &[Project<'a>]) -> Vec<&'a str> {
+        projects.iter().map(|project| project.name).collect()
     }
 
     #[test]
-    fn recent_matches_finds_name_or_folder_ignoring_case_newest_first() {
+    fn home_matches_finds_name_or_folder_ignoring_case_newest_first() {
         let recent = [
             GAMMA.path.to_string(),
             BETA.path.to_string(),
             ALPHA.path.to_string(),
         ];
         let projects = [ALPHA, BETA, GAMMA];
-        assert_eq!(labels(&recent_matches(&projects, &recent, "BET")), ["Beta"]);
+        assert_eq!(names(&home_matches(&projects, &recent, "BET")), ["Beta"]);
         // `code` is in the folders of alpha and Beta only.
         assert_eq!(
-            labels(&recent_matches(&projects, &recent, " code ")),
+            names(&home_matches(&projects, &recent, " code ")),
             ["Beta", "alpha"]
         );
         assert_eq!(
-            labels(&recent_matches(&projects, &recent, "a")),
+            names(&home_matches(&projects, &recent, "a")),
             ["gamma", "Beta", "alpha"]
         );
-        let hit = &recent_matches(&projects, &recent, "gam")[0];
-        assert_eq!(hit.detail, r"D:\gamma");
-        assert_eq!(hit.action, Action::OpenRepo("g3".into()));
-        assert!(recent_matches(&projects, &recent, "zzz").is_empty());
-        assert!(recent_matches(&projects, &recent, "  ").is_empty());
+        assert!(home_matches(&projects, &recent, "zzz").is_empty());
+        assert!(home_matches(&projects, &recent, "  ").is_empty());
     }
 
     #[test]
-    fn recent_matches_finds_a_folder_only_where_a_word_starts() {
+    fn home_matches_finds_a_folder_only_where_a_word_starts() {
         const BASE: &str = r"C:\Users\PC\AppData\Local\Temp\work";
         let paths =
             ["alpha-tools", "beta-service", "wiki-demo"].map(|name| format!(r"{BASE}\{name}"));
@@ -1375,7 +1365,7 @@ mod tests {
                 worktree_of: None,
             })
             .collect();
-        let find = |query: &str| labels(&recent_matches(&projects, &paths, query)).join(",");
+        let find = |query: &str| names(&home_matches(&projects, &paths, query)).join(",");
         // "Local" holds "al" mid-word; only the name alpha-tools starts it.
         assert_eq!(find("al"), "alpha-tools");
         assert_eq!(find("ppdata"), "", "not where a folder name starts");
@@ -1391,7 +1381,7 @@ mod tests {
     }
 
     #[test]
-    fn recent_matches_puts_name_hits_before_folder_hits() {
+    fn home_matches_puts_name_hits_before_folder_hits() {
         let recent = [ALPHA.path.to_string(), BETA.path.to_string()];
         let renamed = Project {
             name: "code-review",
@@ -1399,19 +1389,27 @@ mod tests {
         };
         // alpha is newer, but only its folder holds "code"; the name of the
         // other project does.
-        let hits = recent_matches(&[ALPHA, renamed], &recent, "code");
-        assert_eq!(labels(&hits), ["code-review", "alpha"]);
+        let hits = home_matches(&[ALPHA, renamed], &recent, "code");
+        assert_eq!(names(&hits), ["code-review", "alpha"]);
     }
 
     #[test]
-    fn recent_matches_leaves_out_projects_never_opened_or_gone() {
-        let recent = [BETA.path.to_string(), r"C:\code\gone".to_string()];
-        let hits = recent_matches(&[ALPHA, BETA, GAMMA], &recent, "code");
-        assert_eq!(labels(&hits), ["Beta"]);
+    fn home_matches_covers_projects_never_opened_and_worktrees() {
+        let side = Project {
+            id: "w7",
+            name: "code-side",
+            path: r"C:\code\alpha\.claude\worktrees\side",
+            worktree_of: Some("alpha"),
+            ..ALPHA
+        };
+        let recent = [BETA.path.to_string()];
+        // Beta was opened; alpha and the worktree never, and come by name.
+        let hits = home_matches(&[ALPHA, BETA, GAMMA, side], &recent, "code");
+        assert_eq!(names(&hits), ["code-side", "Beta", "alpha"]);
     }
 
     #[test]
-    fn recent_matches_shows_at_most_eight() {
+    fn home_matches_has_no_cap() {
         let paths: Vec<String> = (0..12).map(|n| format!(r"C:\p\project{n}")).collect();
         let ids: Vec<String> = (0..12).map(|n| format!("id{n}")).collect();
         let projects: Vec<Project> = paths
@@ -1426,9 +1424,90 @@ mod tests {
                 worktree_of: None,
             })
             .collect();
-        let hits = recent_matches(&projects, &paths, "project");
-        assert_eq!(hits.len(), RECENT_MATCHES);
-        assert_eq!(hits[0].detail, r"C:\p\project0");
+        let hits = home_matches(&projects, &paths, "project");
+        assert_eq!(hits.len(), 12);
+        assert_eq!(hits[0].path, r"C:\p\project0");
+    }
+
+    /// The project rows on Home, with the highlight flags, in order.
+    fn listed(page: &Doc) -> Vec<(&str, bool)> {
+        let Some(Block::Rows(rows)) = page.blocks.last() else {
+            panic!("the projects are not the last block: {page:?}");
+        };
+        rows.iter()
+            .map(|row| (row.label.as_str(), row.highlighted))
+            .collect()
+    }
+
+    #[test]
+    fn home_filters_its_list_in_place_and_highlights_a_row() {
+        let recent = [ALPHA.path.to_string(), BETA.path.to_string()];
+        let renamed = Project {
+            name: "code-review",
+            ..BETA
+        };
+        let page = home_page(&HomeInput {
+            query: "code",
+            highlight: 1,
+            ..home(&[ALPHA, renamed, GAMMA], &recent)
+        });
+        assert_eq!(listed(&page), [("code-review", false), ("alpha", true)]);
+        assert!(page.blocks.contains(&Block::Search));
+        // Without a query every project shows and none is highlighted.
+        let page = home_page(&HomeInput {
+            highlight: 1,
+            ..home(&[ALPHA, renamed, GAMMA], &recent)
+        });
+        assert_eq!(
+            listed(&page),
+            [("alpha", false), ("code-review", false), ("gamma", false)]
+        );
+        // A highlight past the end is the last row.
+        let page = home_page(&HomeInput {
+            query: "code",
+            highlight: 9,
+            ..home(&[ALPHA, renamed, GAMMA], &recent)
+        });
+        assert_eq!(listed(&page), [("code-review", false), ("alpha", true)]);
+    }
+
+    #[test]
+    fn home_says_when_no_project_matches() {
+        let page = home_page(&HomeInput {
+            query: "zzz",
+            ..home(&[ALPHA, BETA], &[])
+        });
+        assert_eq!(
+            page.blocks.last(),
+            Some(&Block::Empty("No recent project matches".into())),
+            "{page:?}"
+        );
+        assert_eq!(page.headings(), ["Recent projects"]);
+    }
+
+    #[test]
+    fn home_hides_the_missing_folders_while_filtering() {
+        let gone = Project {
+            id: "x9",
+            name: "ghost",
+            path: r"Z:\ghost",
+            ..ALPHA
+        };
+        let missing = [gone];
+        let input = HomeInput {
+            missing: &missing,
+            ..home(&[ALPHA, BETA], &[])
+        };
+        assert_eq!(
+            home_page(&input).headings(),
+            ["Recent projects", "Folder not found"]
+        );
+        let page = home_page(&HomeInput {
+            query: "alpha",
+            ..input
+        });
+        assert_eq!(page.headings(), ["Recent projects"]);
+        assert!(!page.words().contains("ghost"), "{}", page.words());
     }
 
     fn asides_of<'a>(page: &'a Doc, label: &str) -> Option<&'a [Aside]> {

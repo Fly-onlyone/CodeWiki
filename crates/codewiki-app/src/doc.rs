@@ -358,6 +358,8 @@ pub struct Row {
     pub detail: Option<String>,
     /// Drawn as the current item of the list.
     pub selected: bool,
+    /// Drawn as the row a key would open, apart from `selected`.
+    pub highlighted: bool,
     pub action: Action,
     /// Small icon buttons at the row's end, in order. A click on one runs
     /// its own action, not the row's.
@@ -399,6 +401,7 @@ impl Row {
             code: false,
             detail: None,
             selected: false,
+            highlighted: false,
             action,
             asides: Vec::new(),
         }
@@ -416,6 +419,11 @@ impl Row {
 
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
+        self
+    }
+
+    pub fn highlighted(mut self, highlighted: bool) -> Self {
+        self.highlighted = highlighted;
         self
     }
 

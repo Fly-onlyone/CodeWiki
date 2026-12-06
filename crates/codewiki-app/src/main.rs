@@ -587,8 +587,9 @@ struct AppView {
     /// Home's search of the projects opened before. The toolbar is hidden
     /// on Home, so it and the toolbar's field never show together.
     home_search: Entity<InputState>,
-    /// What Home's search suggests; its anchor is the slot's.
-    home_suggestions: suggest::Suggestions,
+    /// The row of Home's filtered list that Enter opens, counted from the
+    /// first match.
+    home_highlight: usize,
     /// What Home's page draws its search field with.
     home_search_slot: Rc<doc_view::SearchSlot>,
     /// Home was just opened: on the next frame, which has the window, its
@@ -735,44 +736,19 @@ impl AppView {
         let home_subscription = cx.subscribe_in(
             &home_search,
             window,
-            |this, input, event: &InputEvent, _, cx| {
-                let text = input.read(cx).value().to_string();
-                match event {
-                    InputEvent::Change => this.suggest_recent(&text, cx),
-                    // The highlighted project, or the first one found.
-                    InputEvent::PressEnter { .. } => {
-                        let chosen = this
-                            .home_suggestions
-                            .chosen()
-                            .or_else(|| this.home_suggestions.target(0))
-                            .filter(|_| this.home_suggestions.is_open())
-                            .map(|hit| hit.action.clone());
-                        this.home_suggestions.close();
-                        if let Some(action) = chosen {
-                            this.run_action(&action, cx);
-                        }
-                        cx.notify();
-                    }
-                    InputEvent::Focus => {
-                        if this.home_suggestions.reopen(&text) {
-                            cx.notify();
-                        }
-                    }
-                    InputEvent::Blur => {
-                        if this.home_suggestions.is_open() {
-                            this.home_suggestions.close();
-                            cx.notify();
-                        }
-                    }
+            |this, input, event: &InputEvent, _, cx| match event {
+                InputEvent::Change => this.filter_recent(cx),
+                // The highlighted project, or the first one found.
+                InputEvent::PressEnter { .. } => {
+                    let text = input.read(cx).value().to_string();
+                    this.open_highlighted_recent(&text, cx);
                 }
+                InputEvent::Focus | InputEvent::Blur => {}
             },
         );
-        let home_suggestions = suggest::Suggestions::default();
         let keys = cx.entity().downgrade();
         let home_search_slot = Rc::new(doc_view::SearchSlot {
             input: home_search.clone(),
-            anchor: home_suggestions.anchor.clone(),
-            owner: cx.entity_id(),
             on_key: Rc::new(move |key, window, cx| {
                 keys.update(cx, |this, cx| this.home_search_key(key, window, cx))
                     .unwrap_or(false)
@@ -910,7 +886,7 @@ impl AppView {
             search_hint: SEARCH_HINT,
             suggestions: suggest::Suggestions::default(),
             home_search,
-            home_suggestions,
+            home_highlight: 0,
             home_search_slot,
             home_search_pending: false,
             recent_menu_open: false,
@@ -2279,8 +2255,7 @@ impl AppView {
             self.repos
                 .iter()
                 .filter(|repo| repo.worktree_of.is_none() || current == Some(repo.id.as_str()))
-                .map(|repo| repo.path.as_str()),
-            &self.recent,
+                .count(),
         )
     }
 
@@ -3096,7 +3071,7 @@ impl AppView {
         }
         // Home opens ready to type in its search, with nothing in it.
         self.home_search_pending = matches!(self.page, Page::Home);
-        self.home_suggestions.clear();
+        self.home_highlight = 0;
         // The menu hangs from the toolbar of the page that was left.
         self.recent_menu_open = false;
         // The note on show, when it changed, has its folder open in the
@@ -4168,37 +4143,40 @@ impl AppView {
         cx.notify();
     }
 
-    /// Show what Home's search finds for `text` among the projects opened
-    /// before, or no list while the field is empty.
-    fn suggest_recent(&mut self, text: &str, cx: &mut Context<Self>) {
-        if text.trim().is_empty() {
-            self.home_suggestions.clear();
-        } else {
-            // A linked worktree is no project: Home gives it no row, and its
-            // search finds none.
-            let projects: Vec<live::Project> = self
-                .repos
-                .iter()
-                .filter(|repo| repo.worktree_of.is_none())
-                .map(|repo| live::Project {
-                    id: &repo.id,
-                    name: &repo.name,
-                    path: &repo.path,
-                    kept: &live::OPEN,
-                    worktrees: 0,
-                    worktree_of: None,
-                })
-                .collect();
-            let found = live::recent_matches(&projects, &self.recent, text);
-            self.home_suggestions
-                .show_targets(text, vec![("Recent projects", found)]);
-        }
+    /// The ids of the projects Home's list holds for `text`, among those it
+    /// lists (`listed` in `home_doc`), in the order it shows them.
+    fn home_matches(&self, text: &str) -> Vec<String> {
+        let current = self.repo.as_ref().map(|repo| repo.id.as_str());
+        let projects: Vec<live::Project> = self
+            .repos
+            .iter()
+            .filter(|repo| repo.worktree_of.is_none() || current == Some(repo.id.as_str()))
+            .map(|repo| live::Project {
+                id: &repo.id,
+                name: &repo.name,
+                path: &repo.path,
+                kept: &live::OPEN,
+                worktrees: 0,
+                worktree_of: None,
+            })
+            .collect();
+        live::home_matches(&projects, &self.recent, text)
+            .into_iter()
+            .map(|project| project.id.to_string())
+            .collect()
+    }
+
+    /// The text of Home's search changed: the list shows what it matches,
+    /// with the first match highlighted. The page is drawn again, from the
+    /// field's text, by the notify.
+    fn filter_recent(&mut self, cx: &mut Context<Self>) {
+        self.home_highlight = 0;
         cx.notify();
     }
 
-    /// A key typed in Home's search: Up and Down move through its list, and
-    /// Escape empties the field and closes the list in one press. Whether
-    /// the key was used.
+    /// A key typed in Home's search: Up and Down move the highlight through
+    /// the filtered list, and Escape empties the field. Whether the key was
+    /// used.
     fn home_search_key(
         &mut self,
         key: doc_view::SearchKey,
@@ -4206,21 +4184,20 @@ impl AppView {
         cx: &mut Context<Self>,
     ) -> bool {
         use doc_view::SearchKey;
+        let text = self.home_search.read(cx).value().to_string();
         match key {
-            SearchKey::Down | SearchKey::Up if self.home_suggestions.is_open() => {
-                if key == SearchKey::Down {
-                    self.home_suggestions.down();
+            SearchKey::Down | SearchKey::Up if !text.trim().is_empty() => {
+                let last = self.home_matches(&text).len().saturating_sub(1);
+                self.home_highlight = if key == SearchKey::Down {
+                    (self.home_highlight + 1).min(last)
                 } else {
-                    self.home_suggestions.up();
-                }
+                    self.home_highlight.saturating_sub(1)
+                };
             }
-            SearchKey::Escape
-                if self.home_suggestions.is_open()
-                    || !self.home_search.read(cx).value().is_empty() =>
-            {
+            SearchKey::Escape if !text.is_empty() => {
                 self.home_search
                     .update(cx, |input, cx| input.set_value("", window, cx));
-                self.home_suggestions.clear();
+                self.home_highlight = 0;
             }
             _ => return false,
         }
@@ -4228,17 +4205,13 @@ impl AppView {
         true
     }
 
-    /// Open the project at row `index` of Home's search list.
-    fn choose_recent(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(action) = self
-            .home_suggestions
-            .target(index)
-            .map(|hit| hit.action.clone())
-        else {
+    /// Open the project Home's list highlights for `text`, if it holds any.
+    fn open_highlighted_recent(&mut self, text: &str, cx: &mut Context<Self>) {
+        let ids = self.home_matches(text);
+        let Some(id) = ids.get(self.home_highlight.min(ids.len().saturating_sub(1))) else {
             return;
         };
-        self.home_suggestions.close();
-        self.run_action(&action, cx);
+        self.run_action(&Action::OpenRepo(id.clone()), cx);
         cx.notify();
     }
 
@@ -5298,29 +5271,6 @@ impl AppView {
         }))
     }
 
-    /// What Home's search finds, under its field, while the list is open on
-    /// Home and the palette is not.
-    fn home_suggestions_view(&self, cx: &mut Context<Self>) -> Option<Listbox> {
-        if !self.home_suggestions.is_open() || self.palette_open || !matches!(self.page, Page::Home)
-        {
-            return None;
-        }
-        let mut listbox = Listbox::new("home-suggestions", self.home_suggestions.anchor.get()?)
-            .highlighted(self.home_suggestions.highlighted())
-            .empty("No recent project matches");
-        for (heading, hits) in self.home_suggestions.groups() {
-            let choices = hits
-                .iter()
-                .map(|hit| Choice::new(hit.icon, hit.label.clone()).secondary(hit.detail.clone()))
-                .collect();
-            listbox = listbox.group(Group::new(*heading, choices));
-        }
-        let view = cx.entity().downgrade();
-        Some(listbox.on_select(move |index, _, cx| {
-            _ = view.update(cx, |this, cx| this.choose_recent(index, cx));
-        }))
-    }
-
     /// The diagram viewer, drawn over everything else: a diagram of the note
     /// at a size it can be read at. The wheel zooms about the pointer and a
     /// drag moves the diagram. `shown` runs from 0 to 1 as for the palette.
@@ -5973,7 +5923,7 @@ impl AppView {
                 Page::Message(message) => {
                     return self.doc_element(&Rc::new(live::message_page(message)), cx);
                 }
-                Page::Home => return self.doc_element(&Rc::new(self.home_doc()), cx),
+                Page::Home => return self.doc_element(&Rc::new(self.home_doc(cx)), cx),
                 Page::Waiting => {
                     let doc = live::waiting_page(self.waiting.as_ref(), self.auto_explain);
                     return self.doc_element(&Rc::new(doc), cx);
@@ -5993,7 +5943,7 @@ impl AppView {
     }
 
     /// Home, from the registered repositories and the open one.
-    fn home_doc(&self) -> Doc {
+    fn home_doc(&self, cx: &App) -> Doc {
         // A worktree is no project. The one that is open is still shown,
         // so that Home says where the app is.
         // Its repository's row says how many worktrees it has.
@@ -6034,7 +5984,10 @@ impl AppView {
             .as_ref()
             .filter(|_| self.notes_loaded && self.notes.is_empty())
             .map(|repo| repo.name.as_str());
+        let query = self.home_search.read(cx).value().to_string();
         live::home_page(&live::HomeInput {
+            query: &query,
+            highlight: self.home_highlight,
             projects: &projects,
             recent: &self.recent,
             current: self.repo.as_ref().map(|repo| repo.id.as_str()),
@@ -6872,7 +6825,6 @@ impl Render for AppView {
             .children(self.settings_menu_view(cx))
             .children(self.context_menu_view(cx))
             .children(self.suggestions_view(cx))
-            .children(self.home_suggestions_view(cx))
             .children(diagram_viewer)
             .children(toasts)
             // The place of the title bar, which the shell draws.

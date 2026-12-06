@@ -97,16 +97,12 @@ pub struct Controls {
 }
 
 /// The input of a page's [`Block::Search`], as Home's. The app owns it and
-/// handles its events, and draws the list of what it finds under the field.
+/// handles its events, and filters the page's list as the text changes.
 ///
 /// The cached page can hold a text input because the input is a view of
 /// its own: what is typed redraws it and the views around it.
 pub struct SearchSlot {
     pub input: Entity<InputState>,
-    /// Where the field is drawn, for the list to hang under.
-    pub anchor: AnchorBounds,
-    /// The view that draws the list, told when the field moves.
-    pub owner: EntityId,
     /// Called with the keys that act on the list. The shell draws the page
     /// beside the app, so the app's own key handlers never see a key typed
     /// in this field. True when the key was used, which keeps it from the
@@ -643,7 +639,6 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
             .into_any_element(),
         Block::Search => match &page.search {
             Some(search) => {
-                let owner = search.owner;
                 let key = |key: SearchKey| {
                     let on_key = search.on_key.clone();
                     move |window: &mut Window, cx: &mut App| {
@@ -657,15 +652,9 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
                     key(SearchKey::Up),
                     key(SearchKey::Down),
                 );
-                search
-                    .anchor
-                    .track(
-                        TextField::new(page.id(path), &search.input).icon(icons::SEARCH),
-                        // The open list follows the field as the page
-                        // scrolls or the window is resized.
-                        move |_, cx| notify_after_draw(owner, cx),
-                    )
+                div()
                     .w_full()
+                    .child(TextField::new(page.id(path), &search.input).icon(icons::SEARCH))
                     // Before the input, which would use them itself.
                     .capture_action(move |_: &Escape, window, cx| escape(window, cx))
                     .capture_action(move |_: &MoveUp, window, cx| up(window, cx))
@@ -1320,6 +1309,7 @@ fn draw_row(row: &Row, id: ElementId, page: &Page) -> ListItemButton {
         .icon(row.icon)
         .code(row.code)
         .selected(row.selected)
+        .highlighted(row.highlighted)
         .when_some(row.detail.clone(), |item, detail| item.secondary(detail))
         .when(!asides.is_empty(), |item| {
             item.trailing(h_flex().items_center().children(asides))

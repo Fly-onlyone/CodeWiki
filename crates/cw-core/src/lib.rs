@@ -1,5 +1,6 @@
 //! Shared identifiers, hashing, configuration and error types for CodeWiki.
 
+pub mod agent_projects;
 pub mod agents_off;
 pub mod auto_explain;
 pub mod error;

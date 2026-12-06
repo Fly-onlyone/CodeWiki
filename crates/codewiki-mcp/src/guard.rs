@@ -66,12 +66,25 @@ pub fn lookup_name(arg: &RepoArg, exists: impl Fn(&Path) -> bool) -> Option<Stri
 
 /// The `/v1/repos` entry whose id equals `id_or_name` or whose name equals it
 /// case-insensitively (the rule of `cw-client`'s `repo_id`).
-fn find_repo<'a>(listing: &'a Value, id_or_name: &str) -> Option<&'a Value> {
+pub fn find_repo<'a>(listing: &'a Value, id_or_name: &str) -> Option<&'a Value> {
     listing.as_array()?.iter().find(|r| {
         r["id"] == id_or_name
             || r["name"]
                 .as_str()
                 .is_some_and(|n| n.eq_ignore_ascii_case(id_or_name))
+    })
+}
+
+/// The `/v1/repos` entry whose folder is `path`. Folders are compared as
+/// they are on disk when they exist, and Windows ignores case, as the list of
+/// kept folders does; `path` must be absolute. Nothing is registered.
+pub fn find_by_path<'a>(listing: &'a Value, path: &Path) -> Option<&'a Value> {
+    listing.as_array()?.iter().find(|r| {
+        r["path"].as_str().is_some_and(|listed| {
+            let listed = [PathBuf::from(listed)];
+            agents_off::covering(&listed, path).is_some()
+                && agents_off::covering(&[path.to_path_buf()], &listed[0]).is_some()
+        })
     })
 }
 

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use cw_client::{Backend, encode};
+use cw_core::VAULT_DIR;
 use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{
@@ -60,6 +61,13 @@ fn connected(slot: &Mutex<Option<Backend>>) -> Result<Backend, String> {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct RepoParam {
     /// Repository root path. Defaults to the directory the agent runs in.
+    #[serde(default)]
+    repo: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct CloseParam {
+    /// The project to remove from CodeWiki's list: its id, its name or its folder path. Required: without it the tool refuses, because the folder the agent runs in would be added again by the agent's next call.
     #[serde(default)]
     repo: Option<String>,
 }
@@ -288,12 +296,19 @@ impl Bridge {
             // id, or an absolute path against this session's folder, never a
             // word or relative path it would read against its own folder.
             let arg = repo.map(|r| guard::repo_arg(&r, &cwd));
+            // The owner's switch is read at every call, so a change in the
+            // app reaches a bridge that keeps running.
+            let may_open = cw_core::agent_projects::open_allowed(&cw_core::paths::data_dir());
             let listing = if !entries.is_empty() {
                 Some(
                     backend
                         .get("/v1/repos")
                         .map_err(|e| failed(unchecked(&e)))?,
                 )
+            } else if !may_open {
+                Some(backend.get("/v1/repos").map_err(|e| {
+                    failed(format!("CodeWiki cannot read its list of projects: {e}"))
+                })?)
             } else if matches!(arg, Some(guard::RepoArg::IdOrName(_))) {
                 backend.get("/v1/repos").ok()
             } else {
@@ -305,6 +320,14 @@ impl Bridge {
             };
             let id = match target {
                 guard::Target::Id(id) => id,
+                // A folder that is not a project yet stays one nobody asked
+                // for: nothing is added to the list for it.
+                guard::Target::Path(path) if !may_open => listing
+                    .as_ref()
+                    .and_then(|l| guard::find_by_path(l, &path))
+                    .and_then(|entry| entry["id"].as_str())
+                    .map(str::to_string)
+                    .ok_or_else(|| refused(OPEN_OFF))?,
                 guard::Target::Path(path) => {
                     backend.repo_id(&path.to_string_lossy()).map_err(failed)?
                 }
@@ -349,6 +372,14 @@ impl Bridge {
         .map_err(|e| McpError::internal_error(format!("tool task failed: {e}"), None))?
     }
 }
+
+/// The answer to a call that would add a project to CodeWiki's list while the
+/// owner has not let agents do that.
+const OPEN_OFF: &str = "CodeWiki did not use this folder: it is not in CodeWiki's project list, and the setting \"Agents may open new projects\" is off, so no tool adds it. The user can open the folder in the CodeWiki app, or turn that setting on (Settings, Repositories).";
+
+/// The answer to `close_project` while the owner has not let agents remove
+/// projects.
+const CLOSE_OFF: &str = "CodeWiki did not remove the project: the setting \"Agents may close projects\" is off. The user can remove a project in the CodeWiki app, or turn that setting on (Settings, Repositories).";
 
 /// Why a call that must check the repository it reaches cannot go ahead.
 fn unchecked(error: &str) -> String {
@@ -449,6 +480,81 @@ fn visible_repos(
     let mut listing = backend.get("/v1/repos")?;
     let hidden = guard::hide_repos(&mut listing, entries);
     Ok((listing, hidden))
+}
+
+/// What `open_project` tells the agent about a project in the list.
+fn open_text(entry: &Value, notes: Option<u64>) -> String {
+    let (name, id) = (field(entry, "name"), field(entry, "id"));
+    let wiki = match notes {
+        Some(0) => "no wiki yet".to_string(),
+        Some(n) => format!("wiki: {n} notes in `{VAULT_DIR}/`"),
+        None => String::new(),
+    };
+    let mut body = format!(
+        "`{name}` is in CodeWiki's project list.\nid: {id}\npath: {}\n",
+        field(entry, "path")
+    );
+    if !wiki.is_empty() {
+        body.push_str(&format!("{wiki}\n"));
+    }
+    body.push_str(&format!(
+        "Only CodeWiki's own project list was written; nothing in the folder changed.\nNext: `get_overview` with `repo` set to `{id}` answers about the architecture, and `sync_wiki` with `repo` set to `{id}` writes or refreshes the wiki in `{VAULT_DIR}/`.\n"
+    ));
+    body
+}
+
+/// What `close_project` tells the agent when it removed, or found nothing to
+/// remove.
+fn close_text(closed: &Value) -> String {
+    if let Some(path) = closed["not_listed"].as_str() {
+        return format!(
+            "`{path}` is not in CodeWiki's project list, so nothing was removed and nothing was added."
+        );
+    }
+    let entry = &closed["removed"];
+    format!(
+        "Removed `{}` (id {}) from CodeWiki's project list. Nothing on disk was deleted: the folder `{}`, its wiki in `{VAULT_DIR}/` and the index stay. `open_project` brings the project back.\n",
+        field(entry, "name"),
+        field(entry, "id"),
+        field(entry, "path")
+    )
+}
+
+/// Remove the project `repo` names from the list, or find that it is not
+/// there. A path is looked up in the list and never registered, which is what
+/// every other tool does with one. Folders `entries` keep from coding agents
+/// are refused, by the folder written and by the one the list holds.
+fn close_listed(
+    backend: &Backend,
+    entries: &[PathBuf],
+    repo: &str,
+    cwd: &Path,
+) -> Result<Value, String> {
+    let refusal = || json!({ "refused": cw_core::agents_off::repo_refusal() });
+    let arg = guard::repo_arg(repo, cwd);
+    if let guard::RepoArg::Path(path) = &arg
+        && cw_core::agents_off::blocking(entries, path).is_some()
+    {
+        return Ok(refusal());
+    }
+    let listing = backend.get("/v1/repos")?;
+    let found = match &arg {
+        guard::RepoArg::IdOrName(word) => guard::find_repo(&listing, word),
+        guard::RepoArg::Path(path) => guard::find_by_path(&listing, path),
+    };
+    let Some(entry) = found else {
+        let shown = match &arg {
+            guard::RepoArg::Path(path) => path.display().to_string(),
+            guard::RepoArg::IdOrName(word) => word.clone(),
+        };
+        return Ok(json!({ "not_listed": shown }));
+    };
+    if cw_core::agents_off::blocking(entries, Path::new(field(entry, "path"))).is_some() {
+        return Ok(refusal());
+    }
+    let id = field(entry, "id");
+    backend.delete(&format!("/v1/repos/{id}"))?;
+    Ok(json!({ "removed": entry }))
 }
 
 /// Fetch `uri` and drop the repositories `entries` keep from it with `hide`.
@@ -602,6 +708,56 @@ impl Bridge {
                 .call_global(|b, entries| visible_repos(b, entries).map(|(listing, _)| listing))
                 .await?,
         )
+    }
+
+    #[tool(
+        description = "Add a folder to CodeWiki's project list, or find it there, and say what CodeWiki knows of it: name, id, path and whether it has a wiki. Only CodeWiki's own list is written, nothing in the folder. `repo` is a folder path, or the id or name of a listed project; it defaults to the directory the agent runs in. Then call `get_overview`, or `sync_wiki` to write or refresh the wiki. The user can switch it off in CodeWiki's settings (\"Agents may open new projects\"): then no tool adds a folder, and this one answers only for projects already in the list."
+    )]
+    async fn open_project(
+        &self,
+        Parameters(p): Parameters<RepoParam>,
+    ) -> Result<CallToolResult, McpError> {
+        let opened = self
+            .call(p.repo, |b, id| {
+                let entry = b.get(&format!("/v1/repos/{id}"))?;
+                // The notes the vault lists, read from its manifest alone; a
+                // backend that cannot say leaves the line out.
+                let notes = b
+                    .get(&format!("/v1/repos/{id}/notes"))
+                    .ok()
+                    .and_then(|notes| notes.as_array().map(Vec::len));
+                Ok(json!({ "entry": entry, "notes": notes }))
+            })
+            .await?;
+        text(open_text(&opened["entry"], opened["notes"].as_u64()))
+    }
+
+    #[tool(
+        description = "Remove a project from CodeWiki's project list. Nothing on disk is deleted: the folder, its wiki in `obsidian/` and the index stay, and `open_project` brings the project back. `repo` is required: the project's id, name or folder path. A path that is not in the list is reported, not added. Off unless the user turned on \"Agents may close projects\" in CodeWiki's settings."
+    )]
+    async fn close_project(
+        &self,
+        Parameters(p): Parameters<CloseParam>,
+    ) -> Result<CallToolResult, McpError> {
+        if !cw_core::agent_projects::close_allowed(&cw_core::paths::data_dir()) {
+            return text(CLOSE_OFF);
+        }
+        let Some(repo) = p.repo.filter(|r| !r.trim().is_empty()) else {
+            return text(
+                "Not removed: name the project in `repo` (its id, name or folder path). Without it the tool would not know which project to remove, and the folder you work in would be added again by your next CodeWiki call.",
+            );
+        };
+        let closed = self
+            .call_global(move |b, entries| {
+                let cwd = std::env::current_dir()
+                    .map_err(|e| format!("cannot read the working directory: {e}"))?;
+                close_listed(b, entries, &repo, &cwd)
+            })
+            .await?;
+        if let Some(refusal) = closed["refused"].as_str() {
+            return text(refusal);
+        }
+        text(close_text(&closed))
     }
 
     #[tool(
@@ -1935,7 +2091,7 @@ fn note_text(content: &Value) -> String {
 
 #[tool_handler(
     name = "codewiki",
-    instructions = "CodeWiki serves a maintained wiki and a structural index of the repository. Call get_overview first in an unfamiliar codebase. Before editing a file or symbol, call get_context on it. Use search_codebase to locate things and read_note for a note; read_note leaves out the walk-through of calls unless you pass full: true. After editing, call get_impacted_tests to learn which tests to run. Call sync_wiki after substantial code changes. CodeWiki writes each note's facts and you write its explanation: list_waiting_notes shows the notes that wait, get_note_brief gives one note with the sections that are yours, submit_note sends what you wrote."
+    instructions = "CodeWiki serves a maintained wiki and a structural index of the repository. Call get_overview first in an unfamiliar codebase. Before editing a file or symbol, call get_context on it. Use search_codebase to locate things and read_note for a note; read_note leaves out the walk-through of calls unless you pass full: true. After editing, call get_impacted_tests to learn which tests to run. Call sync_wiki after substantial code changes. open_project adds a folder to CodeWiki's project list and close_project removes one, which deletes nothing on disk; the user's settings can switch either off. CodeWiki writes each note's facts and you write its explanation: list_waiting_notes shows the notes that wait, get_note_brief gives one note with the sections that are yours, submit_note sends what you wrote."
 )]
 impl ServerHandler for Bridge {
     /// Refuse before the router sees the call, so a closed folder starts no
@@ -2861,5 +3017,259 @@ mod tests {
             body.ends_with("Provided, consumed by nothing (0):\n"),
             "{body}"
         );
+    }
+
+    /// A stand-in backend with the scene's listing that registers `open`,
+    /// holds `notes` notes for it and accepts a removal.
+    fn project_backend(root: &Path, closed: &Path, open: &Path, notes: usize) -> StandIn {
+        let listing = repos(root, closed, open);
+        let entry = json!({ "id": "open-1", "name": "open", "path": open });
+        StandIn::start(move |request, _| match request {
+            "GET /v1/repos" => (200, listing.clone()),
+            "POST /v1/repos" | "GET /v1/repos/open-1" => (200, entry.clone()),
+            "GET /v1/repos/open-1/overview" => (200, json!({ "home": "# Home", "status": {} })),
+            "GET /v1/repos/open-1/notes" => (200, json!(vec![json!({ "path": "a.md" }); notes])),
+            "DELETE /v1/repos/open-1" => (200, json!({ "removed": "open-1" })),
+            _ => (404, json!({ "error": "not here" })),
+        })
+    }
+
+    fn open_it(bridge: &Bridge, repo: Option<&str>) -> String {
+        said(run(bridge.open_project(Parameters(RepoParam {
+            repo: repo.map(str::to_string),
+        }))))
+    }
+
+    fn close_it(bridge: &Bridge, repo: Option<&str>) -> String {
+        said(run(bridge.close_project(Parameters(CloseParam {
+            repo: repo.map(str::to_string),
+        }))))
+    }
+
+    #[test]
+    fn open_project_adds_the_folder_and_says_what_it_found() {
+        let (root, data, closed, open) = scene("open");
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let path = open.to_string_lossy().into_owned();
+        let answer = open_it(&bridge, Some(&path));
+        assert!(
+            answer.contains("`open` is in CodeWiki's project list"),
+            "{answer}"
+        );
+        assert!(
+            answer.contains("id: open-1") && answer.contains("path: "),
+            "{answer}"
+        );
+        assert!(answer.contains("wiki: 3 notes in `obsidian/`"), "{answer}");
+        assert!(answer.contains("nothing in the folder changed"), "{answer}");
+        assert!(answer.contains("`get_overview`") && answer.contains("`sync_wiki`"));
+        assert!(backend.seen().contains(&"POST /v1/repos".to_string()));
+        // Without an argument it is the folder the agent runs in.
+        assert!(open_it(&bridge, None).contains("id: open-1"));
+        drop(session);
+
+        let backend = project_backend(&root, &closed, &open, 0);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let answer = open_it(&Bridge::default(), Some(&path));
+        assert!(answer.contains("no wiki yet"), "{answer}");
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn open_project_refuses_a_kept_folder() {
+        let (root, data, closed, open) = scene("open-kept");
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        // The path is refused before the call, as for every tool.
+        let args = json!({ "repo": closed.to_string_lossy() });
+        assert_eq!(bridge.screen(args.as_object()), Some(repo_refusal()));
+        // A kept project named by id is refused by the call itself, and its
+        // wiki is not read.
+        assert_eq!(open_it(&bridge, Some("closed-1")), repo_refusal());
+        assert!(
+            backend.seen().iter().all(|r| !r.contains("notes")),
+            "{:?}",
+            backend.seen()
+        );
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn close_project_removes_a_listed_project_by_id_name_or_path() {
+        let (root, data, closed, open) = scene("close");
+        cw_core::agent_projects::save_close(&data, true).unwrap();
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let path = open.to_string_lossy().into_owned();
+        for repo in ["open-1", "OPEN", path.as_str()] {
+            let before = backend.seen().len();
+            let answer = close_it(&bridge, Some(repo));
+            assert!(
+                answer.contains("Removed `open` (id open-1)"),
+                "{repo}: {answer}"
+            );
+            assert!(answer.contains("Nothing on disk was deleted"), "{answer}");
+            assert!(
+                answer.contains("`open_project` brings the project back"),
+                "{answer}"
+            );
+            let seen = backend.seen();
+            assert!(
+                seen[before..].contains(&"DELETE /v1/repos/open-1".to_string()),
+                "{repo}: {seen:?}"
+            );
+            assert!(
+                !seen[before..].contains(&"POST /v1/repos".to_string()),
+                "{seen:?}"
+            );
+        }
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn close_project_does_not_register_a_path_to_remove_it() {
+        let (root, data, closed, open) = scene("close-unlisted");
+        let other = root.join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        cw_core::agent_projects::save_close(&data, true).unwrap();
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let path = other.to_string_lossy().into_owned();
+        let answer = close_it(&Bridge::default(), Some(&path));
+        assert!(
+            answer.contains("is not in CodeWiki's project list"),
+            "{answer}"
+        );
+        let seen = backend.seen();
+        assert!(
+            seen.iter()
+                .all(|r| !r.starts_with("POST") && !r.starts_with("DELETE")),
+            "{seen:?}"
+        );
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn close_project_needs_a_repo() {
+        let (root, data, closed, open) = scene("close-bare");
+        cw_core::agent_projects::save_close(&data, true).unwrap();
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        for repo in [None, Some(""), Some("  ")] {
+            let answer = close_it(&bridge, repo);
+            assert!(
+                answer.starts_with("Not removed: name the project in `repo`"),
+                "{answer}"
+            );
+            assert!(answer.contains("added again"), "{answer}");
+        }
+        assert!(backend.seen().is_empty(), "{:?}", backend.seen());
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn close_project_refuses_a_kept_folder() {
+        let (root, data, closed, open) = scene("close-kept");
+        cw_core::agent_projects::save_close(&data, true).unwrap();
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let path = closed.to_string_lossy().into_owned();
+        let args = json!({ "repo": path });
+        assert_eq!(bridge.screen(args.as_object()), Some(repo_refusal()));
+        for repo in ["closed-1", "closed", path.as_str()] {
+            assert_eq!(close_it(&bridge, Some(repo)), repo_refusal(), "{repo}");
+        }
+        assert!(
+            backend.seen().iter().all(|r| !r.starts_with("DELETE")),
+            "{:?}",
+            backend.seen()
+        );
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn with_opening_off_no_tool_adds_a_folder_to_the_list() {
+        let (root, data, closed, open) = scene("open-off");
+        let other = root.join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        cw_core::agent_projects::save_open(&data, false).unwrap();
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&other, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let path = other.to_string_lossy().into_owned();
+        // `open_project` and an ordinary tool, by path; and with no argument
+        // the folder the agent runs in is such a folder too.
+        assert_eq!(open_it(&bridge, Some(&path)), OPEN_OFF);
+        assert_eq!(open_it(&bridge, None), OPEN_OFF);
+        assert_eq!(said(run(bridge.get_overview(overview_of(&path)))), OPEN_OFF);
+        let own = Parameters(RepoParam { repo: None });
+        assert_eq!(said(run(bridge.get_overview(own))), OPEN_OFF);
+        assert!(OPEN_OFF.contains("\"Agents may open new projects\""));
+        let seen = backend.seen();
+        assert!(seen.iter().all(|r| !r.starts_with("POST")), "{seen:?}");
+        assert!(seen.iter().all(|r| !r.contains("overview")), "{seen:?}");
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn with_opening_off_a_listed_project_works_by_path_id_and_name() {
+        let (root, data, closed, open) = scene("open-off-listed");
+        cw_core::agent_projects::save_open(&data, false).unwrap();
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let path = open.to_string_lossy().into_owned();
+        for repo in [path.as_str(), "open-1", "OPEN"] {
+            let answer = open_it(&bridge, Some(repo));
+            assert!(answer.contains("id: open-1"), "{repo}: {answer}");
+            let answer = said(run(bridge.get_overview(overview_of(repo))));
+            assert!(answer.starts_with("# Home"), "{repo}: {answer}");
+        }
+        // The folder the agent runs in is listed.
+        assert!(open_it(&bridge, None).contains("id: open-1"));
+        let seen = backend.seen();
+        assert!(seen.iter().all(|r| !r.starts_with("POST")), "{seen:?}");
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn closing_is_off_until_the_user_turns_it_on() {
+        let (root, data, closed, open) = scene("close-off");
+        let backend = project_backend(&root, &closed, &open, 3);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        // No settings file: opening works, closing is refused.
+        assert!(open_it(&bridge, Some("open-1")).contains("id: open-1"));
+        for repo in [Some("open-1"), None] {
+            assert_eq!(close_it(&bridge, repo), CLOSE_OFF);
+        }
+        assert!(CLOSE_OFF.contains("\"Agents may close projects\""));
+        cw_core::agent_projects::save_close(&data, false).unwrap();
+        assert_eq!(close_it(&bridge, Some("open-1")), CLOSE_OFF);
+        assert!(backend.seen().iter().all(|r| !r.starts_with("DELETE")));
+        // Turned on, with the bridge still running, it works.
+        cw_core::agent_projects::save_close(&data, true).unwrap();
+        assert!(close_it(&bridge, Some("open-1")).contains("Removed `open`"));
+        assert!(
+            backend
+                .seen()
+                .contains(&"DELETE /v1/repos/open-1".to_string())
+        );
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
     }
 }

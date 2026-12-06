@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-The search box in the app's toolbar shows a list of hits under itself while you type, so you see results without pressing Enter. Home has a second search box that does the same for the projects opened before. This module keeps the state of those lists: the hits it shows, whether it is open, which row the arrow keys point at, and the lookup that waits for you to stop typing. The app's main view in [[codewiki-app]] owns two [[Suggestions]] values, one for each box, and changes them from the boxes' events. [[Autocomplete Module]] draws the list.
+The search box in the app's toolbar shows a list of hits under itself while you type, so you see results without pressing Enter. Home has a second search box that does the same for the projects opened before. This module keeps the state of those lists: the hits it shows, whether it is open, which row the arrow keys point at, and the lookup that waits for you to stop typing. The app's main view in [[codewiki-app]] owns two [[Suggestions]] values, one for each box, and changes them from the boxes' events. The autocomplete control of the published `gpui-mui` crate (reached as `crate::mui`) draws the list.
 
 The box keeps the keyboard the whole time. Down moves from the box into the list and on down it; Up moves back up and, from the first row, back to the box. Enter opens the highlighted hit. With no row highlighted, Enter in the toolbar box opens the full Search page.
 

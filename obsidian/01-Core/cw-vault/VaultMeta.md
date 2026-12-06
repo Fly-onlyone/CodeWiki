@@ -48,8 +48,8 @@ Members:
 - [[Explanations Module]] — from `all_waiting`, `approve_keeping`, `brief`, `fits_all`
 - [[Query Module]] — from `find_entry`, `list_notes`, `notes_citing`, `read_note_as`
 - [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate_with`
+- [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`
 - [[Gone Module]] — from `after_removal`, `keep_all`, `retire`
-- [[Briefing Module]] — from `brief`, `stop`
 - [[Decisions Module]] — from `list`, `why`
 - [[Service Module]] — from `index_notes`, `is_stale`
 

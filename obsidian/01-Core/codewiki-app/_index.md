@@ -4,7 +4,7 @@ tags: [moc, core, codewiki-app]
 
 # Core / codewiki-app — Map of Content
 
-> Notes for `codewiki-app`: 63 concepts.
+> Notes for `codewiki-app`: 64 concepts.
 
 ## Notes
 
@@ -49,6 +49,7 @@ tags: [moc, core, codewiki-app]
 - [[Ready Module]] — the lines the app writes to its log when a page has been drawn with its data.
 - [[Review Module]] — the review queue as the app keeps it: the pending proposals, which of them are selected, which opens after a decision, and what the user is told.
 - [[Review View Module]] — the review page as the app's view draws and runs it.
+- [[Row]] — A row that can be pressed.
 - [[Selection]] — which proposals of the queue are selected, by id.
 - [[Settings Layout Module]] — the measures of the Settings page that are a matter of taste.
 - [[Settings Module]] — what the Settings page is made of, apart from how it is drawn: its categories, the fields a user types into, and the news shown beside one.

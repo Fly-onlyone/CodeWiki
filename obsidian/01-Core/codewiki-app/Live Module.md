@@ -59,13 +59,13 @@ And 22 more items.
 
 ## Depends on
 
-- [[Doc Module]] — uses `Line`, `Row`, `aside`, `code`
+- [[Doc Module]] — uses `Line`, `code`, `file`, `hint`
+- [[Row]] — uses `Row`, `aside`, `code`, `detail`
 - [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
 - [[Agents Off Module]] — uses `blocking`, `covering`, `normalize`
 - [[Find Module]] — uses `word_start`
 - [[Action]] — uses `Action`
 - [[Count]] — uses `Count`
-- [[Glyph]] — uses `Glyph`
 
 ## Used by
 

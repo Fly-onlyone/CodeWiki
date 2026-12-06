@@ -43,10 +43,10 @@ Backs the settings routes. It describes the settings in effect, changes the save
 - [[cw-embed]] — uses `PROVIDERS`, `from_settings`, `list_models_in`
 - [[Resolved]] — uses `Resolved`, `from_parts`, `secret_state`
 - [[Error]] — uses `Error`, `invalid`
+- [[Key]] — uses `Key`, `path`
 - [[Error Module]] — uses `Result`
 - [[Secret Module]] — uses `available`
 - [[Embed Job Module]] — uses `resume`
-- [[Semantic Module]] — uses `configure`
 
 ## Used by
 

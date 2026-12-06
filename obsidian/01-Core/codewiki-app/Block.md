@@ -22,7 +22,7 @@ A page function builds a `Doc` and calls `push` for each block. A `Card` holds a
 
 Setting blocks carry no value of their own in two cases. A `Field` has an id, a [[FieldId]], and its text lives in the input the app keeps for that id. A `Secret` has an id and a `SecretState`, and never holds the secret. A setting can say why it cannot be changed, in `locked`. A `Select`, `Field` or `Secret` may also carry a settings `Note`.
 
-A `Select` also has a `typeahead` flag. When it is set, typing on the closed control chooses a choice and runs its action, once per key. The view passes the flag to the select control in the [[gpui-mui]] crate. Settings pages turn it on only for settings that take effect at once on this machine (Theme, Zoom, App log level, Notes per session).
+A `Select` also has a `typeahead` flag. When it is set, typing on the closed control chooses a choice and runs its action, once per key. The view passes the flag to the select control of the published `gpui-mui` crate, which the app reaches as `crate::mui`. Settings pages turn it on only for settings that take effect at once on this machine (Theme, Zoom, App log level, Notes per session).
 
 `Search` has the same shape: it holds nothing. The app owns the input and the list of suggestions under it, and the view draws them in the place the block marks.
 
@@ -34,15 +34,15 @@ Declared as `pub enum Block`.
 
 ## Depends on
 
-- [[Doc Module]] — uses `Choice`, `Line`, `Press`, `Row`
+- [[Doc Module]] — uses `Choice`, `Line`, `Press`, `SecretState`
 - [[Settings Module]] — uses `Note`
 - [[Action]] — uses `Action`
+- [[Row]] — uses `Row`
 - [[FieldId]] — uses `FieldId`
-- [[Tone]] — uses `Tone`
 
 ## Used by
 
-- [[Settings Pages Module]] — from `agents_card`, `appearance`, `auto_explain_card`, `backend`
+- [[Settings Pages Module]] — from `agent_projects_card`, `agents_card`, `appearance`, `auto_explain_card`
 - [[Doc]] — from `Doc`, `flat`, `push`, `walk`
 - [[Doc View Module]] — from `draw`
 - [[Pages Module]] — from `file_list`
@@ -52,6 +52,7 @@ Declared as `pub enum Block`.
 - Adding a variant breaks every `match` on `Block`: the draw code in the view and the test helpers `words` and `actions`. Update them together.
 - Cards nest. Code that walks a page must go into `Card` bodies, as `flat` does.
 - A `Field` or `Secret` block does not hold its text. Read it from the input kept for its id.
+- A `Switch` carries the state its click asks for in its action, so the page builds the opposite of `on`. The two switches under Settings, Repositories ("Agents may open new projects", "Agents may close projects") are plain `Switch` blocks in one card.
 - `Select::typeahead` must stay false for a setting that is sent to the backend. The backend answers later and in any order, so the control could end on a choice the backend does not have. A page test checks this.
 - `Progress` without a `share` only says that work goes on. A bar that is not `moving` stands still, for work that waits.
 - `Search` shows nothing when a page is drawn without the app's input, for instance in a test.

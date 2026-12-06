@@ -45,7 +45,7 @@ Test-only helpers on `Doc` read a page back: `flat`, `tables`, `headings`, `word
 - `pub struct Column` — A column of a table.
 - `pub enum Cell` — what a table cell holds.
 - `pub struct Table` — A table: columns, and rows of one cell for each.
-- `pub struct Row` — A row that can be pressed.
+- [[Row]] — A row that can be pressed.
 - `pub struct Choice` — one choice among a few, shown as a group of toggle buttons.
 - `pub struct Press` — one thing to press in a row of buttons.
 - [[Block]] — A part of a page.
@@ -58,19 +58,17 @@ And 3 more items.
 - [[Settings Module]] — uses `Note`
 - [[Action]] — uses `Action`
 - [[Span]] — uses `Span`
-- [[Tone]] — uses `Tone`
-- [[Glyph]] — uses `Glyph`
 
 ## Used by
 
-- [[Live Module]] — from `file_page`, `file_row`, `hit_target`, `home_page`
 - [[Settings Pages Module]] — from `agents_card`, `appearance`, `backend`, `count_choices`
+- [[Live Module]] — from `file_page`, `hit_target`, `home_page`, `hotspots_page`
 - [[Doc View Module]] — from `SelectRequest`, `choice_tint`, `choices_row`, `draw`
 - [[Pages Module]] — from `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
-- [[codewiki-app]] — from `details`, `find_bar`, `palette_view`, `review_actions`
+- [[codewiki-app]] — from `find_bar`, `review_actions`, `toolbar`
 - [[Doc]] — from `tables`, `text`, `words`
 - [[Settings View Module]] — from `OpenMenu`, `lists_themes`
-- [[Block]] — from `Block`
+- [[Row]] — from `Row`, `aside`
 
 ## Gotchas
 
@@ -80,6 +78,7 @@ And 3 more items.
 - `Block::Search` holds no input. A page drawn without the app's input leaves the place empty, so a test cannot see the field.
 - `plain`, `Cell::plain` and the `Doc` read-back helpers exist only in tests.
 - `Doc::actions` skips locked switches, selects and secrets, and disabled buttons. A row's aside actions come right after the row's own. `Doc::fields` still lists a locked field.
+- A page that adds a switch needs a matching `Action` variant that carries the state the click asks for, as `AgentsOpen` and `AgentsClose` do for the two switches that govern what coding agents may do with the project list.
 
 ## See also
 

@@ -1,0 +1,69 @@
+---
+tags: [core, cw-core, module]
+---
+
+# Hook Briefed Module
+
+> The projects an agent hook has already judged for a session.
+
+## What it does
+
+The `PreToolUse` hook, `codewiki hook tool-use`, runs before every file and shell call of an agent. When a call works in another project that has a wiki, the hook tells the agent about that project once. This module is the hook's memory. Without it the hook would repeat the same message at every call.
+
+Each session has one small JSON file in the `hook-briefed` folder of the data directory. It lists, for the main agent and for each subagent, the project roots already judged. A subagent has its own context, so it is briefed on its own.
+
+## Source
+
+- `crates/cw-core/src/hook_briefed.rs` — module `cw_core::hook_briefed`
+
+## How it works
+
+The hook finds the agent's key with `agent_key`: its `agent_id`, or `main` when it has none. It turns the project root into a stable text with `folder_key`, so two spellings of one folder match: slashes, no `\\?\` prefix, no trailing slash, lower case on Windows. Then `seen` asks whether this agent of this session was judged for that root. If it was, the hook stays silent.
+
+If not, the hook judges the root, speaks or not, and calls `mark`. `mark` adds the root to the agent's list and writes the file through a draft that it renames, so a reader never sees half a file. When the session file is new, `prune` deletes drafts older than a day and the oldest session files beyond `MAX_SESSIONS` (50), never the current one.
+
+`within` tells whether a path is a folder or lies below it, by whole names, so `app2` is not inside `app`. `file` names the session file. A session id that is not a plain name (letters, digits, `-`, `_`, up to 80 characters) is hashed, so it cannot name another folder.
+
+## Items
+
+- `pub const DIR: &str` — name of the folder inside the data directory.
+- `pub const MAX_SESSIONS: usize` — how many sessions are kept; older files are deleted when a new one starts.
+- `pub const MAIN: &str` — the key of the main agent, which has no `agent_id`.
+- `pub fn agent_key(agent_id: Option<&str>) -> &str` — the agent name to keep roots under: its `agent_id`, or `MAIN`.
+- `pub fn folder_key(path: &Path) -> String` — A folder as text that two spellings of one folder share: separators as `/`, no `\\?\` prefix, no trailing separator, and lower case on Windows, where case does not tell two folders apart. The path should be canonical.
+- `pub fn within(path: &Path, folder: &Path) -> bool` — whether `path` is `folder` or lies below it, by whole names.
+- `pub fn file(data_dir: &Path, session: &str) -> PathBuf` — path of the file for `session`. A session id that is not a plain name is hashed, so it can never name another folder.
+- `type Roots = BTreeMap<String, Vec<String>>` — what a session's file holds: the roots judged, for each agent.
+- `fn read(data_dir: &Path, session: &str) -> Roots` — private function, returns `Roots`; called by `mark`, `seen`.
+- `pub fn seen(data_dir: &Path, session: &str, agent: &str, root: &Path) -> bool` — whether `agent` of `session` was judged for `root` before. A missing or unreadable file says no.
+- `pub fn mark(data_dir: &Path, session: &str, agent: &str, root: &Path) -> Result<()>` — keep `root` as judged for `agent` of `session`. Creates the folder when it is missing, writes through a draft so a reader never sees half a file, and deletes the oldest sessions when a new one takes the number past `MAX_SESSIONS`.
+- `const DRAFT_AGE: std::time::Duration` — how old a draft must be before it is taken for left over: a hook killed between its write and its rename leaves one, and no one reads it.
+- `fn prune(dir: &Path, keep: &Path)` — delete the drafts left over for a day, then the oldest session files beyond `MAX_SESSIONS`, never `keep`.
+- `fn prune_drafts(dir: &Path, age: std::time::Duration)` — delete the `*.tmp` drafts in `dir` that are older than `age`.
+
+## Depends on
+
+- [[Error]] — uses `external`, `io`
+- [[Error Module]] — uses `Result`
+- [[Hash Module]] — uses `sha256_hex`
+- [[Key]] — uses `path`
+
+## Used by
+
+- [[codewiki]] — from `stop_hook`, `tool_use_hook`
+- [[Guard Module]] — from `same_folder`
+- [[Briefing Module]] — from `other_project`
+
+## Gotchas
+
+- A root is marked even when the hook said nothing, for example for a linked worktree. Judging it again would cost a git call at every tool call.
+- There is no lock. Two parallel hooks can both brief the same root, or the later write can lose the earlier root so that project is briefed twice. The damage is one repeated message.
+- A missing, unreadable or broken file reads as nothing judged, so the agent may be briefed again. It is never an error.
+- `mark` fails when the folder cannot be made, but `seen` just says no.
+- A hook killed between write and rename leaves a `*.tmp` draft. It is deleted after a day, and only when a new session starts.
+- The `folder_key` path should already be canonical. Case folding happens on Windows only.
+
+## See also
+
+- [[_index]]
+- [[cw-core]]

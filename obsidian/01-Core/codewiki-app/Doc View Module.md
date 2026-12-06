@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-Draws a generated page (a `Doc`: title, lead and blocks such as text, tables, cards, stats, settings rows and buttons) with the `mui` components. It does not decide what a link, row or button does. Each one reports an `Action` to the caller.
+Draws a generated page (a `Doc`: title, lead and blocks such as text, tables, cards, stats, settings rows and buttons) with the `mui` components. `mui` is the app's name for the published `gpui-mui` crate, which `crates/codewiki-app/src/mui.rs` re-exports. The module does not decide what a link, row or button does. Each one reports an `Action` to the caller.
 
 The page is its own view, `DocPage`, drawn cached, so a ripple or hover in the window's chrome does not rebuild a long table on every frame (that once cost 40% of a processor core). GPUI reuses a cached view only while no cached view around it is redrawn. The app is itself cached inside the backdrop's shell, so the shell draws the page beside the app, and the app tells it where through a `PageSlot`.
 
@@ -41,7 +41,6 @@ The page is its own view, `DocPage`, drawn cached, so a ripple or hover in the w
 - `pub enum SearchKey` — A key typed in a page's search field that acts on its list.
 - `pub type OnSearchKey = Rc<dyn Fn(SearchKey, &mut Window, &mut App) -> bool>` — what a key of a page's search field does; see `SearchSlot::on_key`.
 - `pub struct SelectRequest` — A select that was clicked: where it is, and what it offers.
-- `struct Page` — what every block needs to draw itself.
 - `pub struct PageSlot` — where in the window the page goes. The app, which lays the window out, writes it; the shell, which draws the page, reads it.
 - `pub fn notify_after_draw(view: EntityId, cx: &mut App)` — ask for `view` to be drawn again, from a place that runs while a frame is being drawn. GPUI wakes the window only for a notify made outside drawing. One made during a frame marks the view and asks for no frame, so the change waited for whatever asked next: the backdrop's drift, or any input. Under reduced motion nothing drifts, and a new page stayed blank until the pointer moved. Deferred, the notify runs once the frame is done, and wakes the window.
 - `fn strips(doc: &Doc) -> Vec<Strip>` — the strips of a page, top to bottom.
@@ -50,21 +49,22 @@ The page is its own view, `DocPage`, drawn cached, so a ripple or hover in the w
 - `column` — A short page drawn whole, with live controls: a category of the settings. The caller scrolls it.
 - `pub fn choice_tint(choice: &Choice, cx: &App) -> Option<Hsla>` — the color of a choice's icon. A theme's icon is in a color of that theme, as in the theme menu; any other takes the hue its kind has everywhere.
 - `fn line(spans: &[Span], path: &str, page: &Page, cx: &App) -> AnyElement` — A line of spans as one run of text that wraps, with its links live.
-- `pub fn stat_tile(stat: &Stat, id: ElementId, cx: &App) -> Div` — TradingAgent's metric tile: a label, a large figure that counts up when the tile appears, and a note under it. `id` names the tile.
-- `draw_table` — A whole table in one card: for a short table, or one inside a card.
+- `pub fn stat_tile(stat: &Stat, id: ElementId, cx: &App) -> Div` — A metric tile: a label, a large figure that counts up when the tile appears, and a note under it. `id` names the tile.
+- `fn draw_row(row: &Row, id: ElementId, page: &Page) -> ListItemButton` — private function, returns `ListItemButton`; called by `draw`.
+- `fn code_block(language: &str, text: &str, cx: &App) -> AnyElement` — text in the code font, line for line. A diff gets its added and removed lines colored.
 
 And 32 more items.
 
 ## Depends on
 
-- [[Doc Module]] — uses `Cell`, `Choice`, `Row`, `SecretState`
-- [[Feedback Module]] — uses `alert`, `alert_action`, `chip`, `linear_progress`
-- [[Surfaces Module]] — uses `CARD_PADDING`, `card`, `card_content`, `card_piece`
+- [[Doc Module]] — uses `Cell`, `Choice`, `SecretState`, `Stat`
 - [[Settings Layout Module]] — uses `CONTROL_WIDTH`, `LABEL_WIDTH`, `ROW_GAP`, `ROW_SPACING`
 - [[Icons Module]] — uses `LOGO`, `color`, `tint`
 - [[Reading Module]] — uses `WIDE_MEASURE`, `gutter`, `link_hover`
-- [[Motion Module (mui)]] — uses `GENTLE`, `STAGGER_CAP`, `count_up`
-- [[Switch Module]] — uses `INSET`, `new`, `on_change`
+- [[Row]] — uses `Row`, `code`, `selected`
+- [[Themes Module]] — uses `entries`, `glyph_tint`
+- [[Connection Module]] — uses `reset`
+- [[Settings Module]] — uses `Note`
 
 ## Used by
 

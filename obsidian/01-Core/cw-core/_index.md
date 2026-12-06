@@ -4,10 +4,11 @@ tags: [moc, core, cw-core]
 
 # Core / cw-core — Map of Content
 
-> Notes for `cw-core`: 21 concepts.
+> Notes for `cw-core`: 23 concepts.
 
 ## Notes
 
+- [[Agent Projects Module]] — what coding agents may do with CodeWiki's project list.
 - [[Agents Off Module]] — the list of folders closed to coding agents.
 - [[Auto Explain Module]] — the switch for auto explaining.
 - [[Confidence]] — how sure the resolver is that an edge is real.
@@ -16,6 +17,7 @@ tags: [moc, core, cw-core]
 - [[Error]] — the error every engine crate returns.
 - [[Error Module]] — one error type shared by the engine crates.
 - [[Hash Module]] — content hashing used for change detection.
+- [[Hook Briefed Module]] — the projects an agent hook has already judged for a session.
 - [[Hook Head Module]] — the commit an agent hook last judged, for each repository.
 - [[Key]] — one setting: the environment variable that names it everywhere, and where it sits in the file.
 - [[Language]] — source language of a file.

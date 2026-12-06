@@ -12,7 +12,7 @@ The app window sits on the Windows Mica backdrop (the blurred wallpaper), and ev
 
 There are three kinds of surface. The pane carries the page text and must stay readable. The chrome is the frame around it: title bar, sidebar, toolbar, tabs and details. The margin is the empty side of a page beside its reading column. It holds no text, so it can be the clearest.
 
-The levels are not fixed. Each surface is made as clear as it can be while its text keeps the contrast that [[Contrast Module]] asks for, so a theme with weak text gets denser glass. Surfaces and borders are tinted a little toward the theme's primary color, to give every theme a mood. The [[Backdrop Module]] draws a drifting sky of theme colors under the window; this module also says how strongly that sky may show behind the chrome.
+The levels are not fixed. Each surface is made as clear as it can be while its text keeps the contrast that Contrast Module asks for, so a theme with weak text gets denser glass. Surfaces and borders are tinted a little toward the theme's primary color, to give every theme a mood. The [[Backdrop Module]] draws a drifting sky of theme colors under the window; this module also says how strongly that sky may show behind the chrome.
 
 ## Source
 
@@ -52,12 +52,6 @@ The chrome's opacity is fitted to the drifting shapes at `BACKDROP_STRENGTH`, so
 - `pub fn hairline(cx: &App) -> Div` — A one-pixel strip across the top of a surface that starts in the primary color and fades out to the right. One pixel of the screen at every zoom, as a border is.
 
 And 12 more items.
-
-## Depends on
-
-- [[Contrast Module]] — uses `BLACK`, `Rgb`, `WHITE`, `fit_alpha`
-- [[Scale Module]] — uses `px`
-- [[Host]] — uses `Host`
 
 ## Used by
 

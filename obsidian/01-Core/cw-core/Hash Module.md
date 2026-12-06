@@ -42,9 +42,9 @@ Small hashing helpers. CodeWiki hashes file and note content to tell whether any
 - [[Api Module]] — from `require_token`, `webhook_signed`
 - [[Proposal Module]] — from `create_agent`, `create_retire`
 - [[cw-server]] — from `signature`
+- [[Hook Briefed Module]] — from `file`
 - [[Paths Module]] — from `repo_id`
 - [[Scan Module]] — from `scan_repo`
-- [[Manifest Module]] — from `body_hash`
 
 ## Gotchas
 

@@ -33,6 +33,7 @@ Declared as `pub enum RepoArg`.
 - A bare word that no repository answers to is still a folder, under the working directory. It is never passed on as a word.
 - A value with a drive but no root, such as `D:secret`, is a `Path`. This stops it passing as a name and slipping past the closed folder list.
 - A path is stored already absolute, so compare it with the closed list as it is.
+- With "Agents may open new projects" off, a `Path` that is not a listed project is refused instead of registered; an `IdOrName` is only looked up.
 
 ## See also
 

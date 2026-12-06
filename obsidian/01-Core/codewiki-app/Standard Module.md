@@ -14,7 +14,7 @@ A bundled theme was written for this app and is drawn as its file has it. Any ot
 
 A bundled theme has three brand hues: primary, secondary and tertiary. A foreign theme seldom names more than one, so the other two are found among the colors it does name, or set beside the primary hue on the color wheel.
 
-The levels are read from the reference theme files themselves (`REFERENCE` in [[Bundled Themes Module]]), and the bundled names come from the list there, apart from this module and [[Themes Module]], so that neither has to depend on the other. Text colors are then nudged until they keep the contrast that [[Glass Module]] and the theme tests ask of the bundled themes. The contrast math (`crate::contrast`) is the [[gpui-mui]] crate's; the pane floor `PANE_FLOOR` is the app's own, in `glass.rs`.
+The levels are read from the reference theme files themselves (`REFERENCE` in [[Bundled Themes Module]]), and the bundled names come from the list there, apart from this module and [[Themes Module]], so that neither has to depend on the other. Text colors are then nudged until they keep the contrast that [[Glass Module]] and the theme tests ask of the bundled themes. The contrast math (`gpui_mui::contrast`, imported in `main`) comes from the published `gpui-mui` crate, which has its own repository; the pane floor `PANE_FLOOR` is the app's own, in `glass.rs`.
 
 ## Source
 
@@ -57,7 +57,6 @@ And 15 more items.
 
 ## Depends on
 
-- [[Contrast Module]] — uses `AA`, `BLACK`, `Rgb`, `WHITE`
 - [[Glass Module]] — uses `CHROME_MATCHED_FLOOR`, `CHROME_TINT`, `PANE_FLOOR`, `PANE_TINT`
 - [[Bundled Themes Module]] — uses `BUNDLED_NAMES`, `REFERENCE`
 

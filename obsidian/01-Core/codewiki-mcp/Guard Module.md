@@ -8,7 +8,7 @@ tags: [core, codewiki-mcp, module]
 
 ## What it does
 
-The user can close folders to coding agents in CodeWiki's settings. This module is the rule set that makes the MCP bridge obey. It decides whether a tool call may run, works out which repository a `repo` argument means, and removes closed repositories from lists that show many projects.
+The user can close folders to coding agents in CodeWiki's settings, and can stop agents from adding new projects. This module is the rule set that makes the MCP bridge obey. It decides whether a tool call may run, works out which repository a `repo` argument means, finds the listed project a folder belongs to, and removes closed repositories from lists that show many projects.
 
 The functions are plain: they take paths and JSON values and return answers. They need no backend, so tests run without one.
 
@@ -22,6 +22,8 @@ Session check: `session_folders` lists the folders the agent works in, which are
 
 Argument check: `repo_arg` sorts a `repo` argument into a path or an id-or-name. `lookup_name` gives the name to look up in the repository list. `target` returns the repository id when a registered repository answers, and otherwise an absolute folder path. `direct_path` and `path_of` turn it into a folder so it can be tested against the closed list.
 
+Listed projects: when the owner switched off "Agents may open new projects", the bridge may not register a folder. `listed_project` then finds the project a call reaches without writing anything: the entry whose folder is the path, an entry of the same name for a folder of a remote backend, or the nearest listed folder above when both lie in the same git checkout. `worktree_parent` names the listed project a linked git worktree belongs to, so the refusal can say why a worktree is still refused. `find_repo`, `named` and `find_by_path` are the lookups beneath them.
+
 List filtering: `hide_repos` removes closed entries from the repository list and returns their names. `hide_in_workspace` and `hide_in_contracts` remove those names from the cross-project views. A shared dependency left with fewer than two repositories is dropped. A matched call left with no visible provider moves to `unprovided`.
 
 ## Items
@@ -31,7 +33,12 @@ List filtering: `hide_repos` removes closed entries from the repository list and
 - [[RepoArg]] — A tool's `repo` argument: a folder path or a repository id or name.
 - `pub fn repo_arg(value: &str, cwd: &Path) -> RepoArg` — A path when it is absolute, starts with a drive (`D:secret`, which Windows reads against that drive's current folder), starts with `.`, or contains a separator; otherwise an id or name. A path is made absolute against `cwd`, so a value with a drive is never taken for an id or name.
 - `pub fn lookup_name(arg: &RepoArg, exists: impl Fn(&Path) -> bool) -> Option<String>` — the id or name to look up in `/v1/repos` for a `repo` argument, if any: an id or name as given, or the last component of a path that is not an existing folder. The backend falls back to that name when it cannot add the path (`cw-client`'s `repo_id`), so a missing path can still reach a listed repository. An existing folder needs no lookup.
-- `fn find_repo<'a>(listing: &'a Value, id_or_name: &str) -> Option<&'a Value>` — the `/v1/repos` entry whose id equals `id_or_name` or whose name equals it case-insensitively (the rule of `cw-client`'s `repo_id`).
+- `pub fn named<'a>(listing: &'a Value, name: &str) -> Vec<&'a Value>` — every `/v1/repos` entry that `name` names case-insensitively, when it is no id: one entry may be the project meant, more are ambiguous.
+- `pub fn find_repo<'a>(listing: &'a Value, id_or_name: &str) -> Option<&'a Value>` — the `/v1/repos` entry whose id equals `id_or_name` or whose name equals it case-insensitively (the rule of `cw-client`'s `repo_id`).
+- `pub fn find_by_path<'a>(listing: &'a Value, path: &Path) -> Option<&'a Value>` — the `/v1/repos` entry whose folder is `path`. Folders are compared as they are on disk when they exist, and Windows ignores case, as the list of kept folders does; `path` must be absolute. Nothing is registered.
+- `fn existing(path: &Path) -> Option<&Path>` — the nearest folder at or above `path` that exists.
+- `pub fn listed_project<'a>(listing: &'a Value, path: &Path) -> Option<&'a Value>` — the listed project a call for `path` reaches while agents may not add projects, in this order: the entry whose folder `path` is; for a folder that is not on this machine (a remote backend's), the entry of that name, as the registering call falls back to; the nearest listed folder above `path` when `path` is in the same checkout (the same git top level, or neither is a git repository). Nothing is registered and nothing is written.
+- `pub fn worktree_parent<'a>(listing: &'a Value, path: &Path) -> Option<&'a Value>` — the listed project that the linked git worktree at `path` belongs to.
 - `pub fn resolve_id(listing: &Value, id_or_name: &str) -> Option<PathBuf>` — the `path` of the entry `id_or_name` names.
 - `pub fn path_of(listing: &Value, id: &str) -> Option<PathBuf>` — the `path` of the entry whose id is `id`; a name does not count.
 - `pub fn direct_path(arg: &RepoArg, cwd: &Path) -> PathBuf` — the folder a `repo` argument means when no registered repository answers to it: a path as it is, a bare word as a path under `cwd`. The backend would read a bare word against its own folder, so it is never sent one.
@@ -42,17 +49,18 @@ List filtering: `hide_repos` removes closed entries from the repository list and
 - `pub fn hide_in_workspace(workspace: &mut Value, hidden: &HashSet<String>)` — drop hidden repositories from a `/v1/workspace` view and from its shared dependencies (a dependency left with fewer than two repositories goes).
 - `pub fn hide_in_contracts(contracts: &mut Value, hidden: &HashSet<String>)` — drop hidden repositories from a `/v1/workspace/contracts` view: rows of every list keyed by a hidden `repo`, and hidden providers of a matched call. A visible call left with no visible provider moves to `unprovided`, so the lists keep adding up to each repository's counts. Known limitation: a visible route called only by a hidden repository leaves `matched` and does not appear in `unconsumed`, because a provider reference has no file or line to rebuild the row from. Fixing it needs the server to compute over visible repositories only.
 
-And 2 more private items with no comment.
+And 5 more items.
 
 ## Depends on
 
-- [[Agents Off Module]] — uses `blocking`, `normalize`, `refusal`, `unreadable`
+- [[Agents Off Module]] — uses `blocking`, `covering`, `normalize`, `refusal`
 - [[Error Module]] — uses `Result`
+- [[Hook Briefed Module]] — uses `folder_key`
 - [[RepoArg]] — uses `RepoArg`
 
 ## Used by
 
-- [[codewiki-mcp]] — from `call`, `get_contracts`, `get_workspace`, `screen`
+- [[codewiki-mcp]] — from `call`, `close_listed`, `get_contracts`, `get_workspace`
 
 ## Gotchas
 
@@ -60,6 +68,7 @@ And 2 more private items with no comment.
 - The backend never gets a bare word. A word that no repository answers to becomes a folder under the working directory, because the backend would read it against its own folder.
 - A missing path is looked up by its last component. This matches the backend's own fallback, so the check and the backend agree on the repository.
 - A list that cannot be read closes everything. This is on purpose: it fails safe.
+- `listed_project` registers nothing and writes nothing. A folder in the same checkout as a listed project counts as that project; a folder in another checkout does not.
 - Known limit in `hide_in_contracts`: a visible route called only by a hidden repository leaves `matched` and does not show in `unconsumed`. A true fix needs the server to compute over visible repositories only.
 - Names match without case, ids exactly. `path_of` accepts ids only.
 

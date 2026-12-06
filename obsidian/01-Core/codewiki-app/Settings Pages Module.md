@@ -16,11 +16,11 @@ This module builds the content of each Settings page as a [[Doc]]: Appearance, S
 
 ## How it works
 
-`page` picks a builder for the category. The caller fills a `Model`, a bundle of everything the pages read: the theme list, backend settings once they arrive, news beside each field, the embedding job, the kept-folder list and more. Each builder returns blocks: cards, switches, selects, text fields and secret fields.
+`page` picks a builder for the category. The caller fills a `Model`, a bundle of everything the pages read: the theme list, backend settings once they arrive, news beside each field, the embedding job, the kept-folder list, the two agent switches and more. Each builder returns blocks: cards, switches, selects, text fields and secret fields.
 
-The Appearance page holds the cards Theme, Motion, Zoom, Tabs, Sidebar and Startup. The Tabs card has a switch for tabs, and a second switch, "Open notes in a new tab", that is locked until tabs are on. The Sidebar card has one switch, "Remember which folders are collapsed", which sends `Action::RememberFolders`. The Repositories page lists the registered folders, then the Auto explaining card (a switch, and while it is on a select for how many notes a session explains), then the folders kept from coding agents. The Keyboard page is a fixed list of shortcuts, Ctrl+F among them.
+The Appearance page holds the cards Theme, Motion, Zoom, Tabs, Sidebar and Startup. The Tabs card has a switch for tabs, and a second switch, "Open notes in a new tab", that is locked until tabs are on. The Repositories page lists the registered folders, then three cards. Auto explaining has a switch, and while it is on a select for how many notes a session explains. "Agents and the project list" (`agent_projects_card`) has two switches, "Agents may open new projects" and "Agents may close projects", which send `Action::AgentsOpen` and `Action::AgentsClose`. The last card lists the folders kept from coding agents. The Keyboard page is a fixed list of shortcuts.
 
-Fields that belong to the backend go through `field` or `secret`. Both call `lock`, which says why a setting cannot be changed here. There are three reasons: the backend is on another machine; the backend takes its settings from its environment only; or an environment variable sets that value. A locked control shows the reason. `secret` adds a fourth: a backend that cannot save keys safely says to set the variable instead. A secret shows as typing, saved with a hint, unreadable, or empty.
+Fields that belong to the backend go through `field` or `secret`. Both call `lock`, which says why a setting cannot be changed here. There are three reasons: the backend is on another machine; the backend takes its settings from its environment only; or an environment variable sets that value. A locked control shows the reason. `secret` adds a fourth: a backend that cannot save keys safely says to set the variable instead.
 
 The search page picks a provider, then `server_rows` shows its address, key, model and how to start the server. `job` reports the running or last embedding job. While settings are not yet read, `without_settings` shows a loading line or the read error.
 
@@ -30,7 +30,7 @@ The search page picks a provider, then `server_rows` shows its address, key, mod
 - `pub struct KeptFolder` — A folder on the list of those kept from coding agents. Whether it still exists is looked up when the list is read, never while a page is drawn: a folder on a share that is offline can take long to answer.
 - `pub struct Model<'a>` — everything the pages read.
 - `pub fn page(category: Category, model: &Model) -> Doc` — the page of `category`.
-- `fn card(title: &str, body: Vec<Block>) -> Block` — private function, returns `Block`; called by `agents_card`, `appearance`, `auto_explain_card`, `backend` and 8 more.
+- `fn card(title: &str, body: Vec<Block>) -> Block` — private function, returns `Block`; called by `agent_projects_card`, `agents_card`, `appearance`, `auto_explain_card` and 9 more.
 - `fn appearance(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
 - `fn tabs_card(model: &Model) -> Block` — whether the app has tabs, and where a note the user opens goes.
 - `fn zoom_card(model: &Model) -> Block` — how large the whole app is drawn.
@@ -47,7 +47,7 @@ The search page picks a provider, then `server_rows` shows its address, key, mod
 - `fn repositories(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
 - `fn updates(model: &Model) -> Vec<Block>` — the version, what the last check found, and whether the app checks by itself.
 
-And 20 more items.
+And 21 more items.
 
 ## Depends on
 
@@ -70,9 +70,10 @@ And 20 more items.
 - A page that needs backend settings shows only a loading line or an error until they arrive.
 - Start with Windows is locked for a copy not installed, since a build run from `target` would leave Windows a program the next build replaces.
 - "Open notes in a new tab" shows as off and locked while tabs are off, whatever its saved value is.
+- The two agent switches are not backend settings. The app reads and writes them as small files in the data folder, and the MCP bridge reads them at every call. Opening is on by default, closing is off. With opening off, agents' tools answer only in projects already in the list.
 - A notes-per-session count in the file that is not one of the presets is still offered, placed by size, so the select never loses the current value.
-- Typeahead (typing on a closed select chooses) is set only for Theme, Zoom, App log level and Notes per session, whose actions take effect at once in this process. A select whose choice goes to the backend keeps it off, because the backend answers later and in any order. A test enforces this.
-- The kept-folder list never checks whether a folder exists while drawing, because a folder on an offline share can answer slowly. The check happens when the list is read.
+- Typeahead (typing on a closed select chooses) is set only for Theme, Zoom, App log level and Notes per session, whose actions take effect at once in this process. A select whose choice goes to the backend keeps it off. A test enforces this.
+- The kept-folder list never checks whether a folder exists while drawing, because a folder on an offline share can answer slowly.
 - Secrets are never shown again once saved; only a hint is.
 
 ## See also

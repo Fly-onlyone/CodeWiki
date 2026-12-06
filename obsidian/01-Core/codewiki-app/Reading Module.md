@@ -22,7 +22,7 @@ Notes are drawn by gpui-kit's base `TextView`, whose style can color a heading. 
 
 `style` builds a `TextViewStyle`: heading sizes from `heading_scale`, colors for levels 1 to 3 from `heading_hue`, tinted code blocks and table heads, cyan inline code, and sideways scrolling for wide tables.
 
-Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link color lifted by the link knob from [[Interaction Module]] (lighter, or darker in a light theme) with a solid underline of the knob's thickness. `sync_link_hover` wraps it in `LinkHoverStyle` and stores it as a global for gpui-base's text view; the app calls it each render, and it sets the global only when the value changed. [[Doc View Module]] calls `link_hover` directly for its own linked lines.
+Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link color lifted by the link knob from Interaction Module (lighter, or darker in a light theme) with a solid underline of the knob's thickness. `sync_link_hover` wraps it in `LinkHoverStyle` and stores it as a global for gpui-base's text view; the app calls it each render, and it sets the global only when the value changed. [[Doc View Module]] calls `link_hover` directly for its own linked lines.
 
 ## Items
 
@@ -45,9 +45,7 @@ Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link colo
 
 - [[Glass Module]] — uses `tint`, `tinted_border`
 - [[Icons Module]] — uses `Hue`, `color`
-- [[Interaction Module]] — uses `current`, `lift`
 - [[Themes Module]] — uses `brand`
-- [[Scale Module]] — uses `px`
 
 ## Used by
 

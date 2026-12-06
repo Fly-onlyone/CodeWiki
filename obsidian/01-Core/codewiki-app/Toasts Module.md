@@ -46,8 +46,6 @@ A Windows notification goes through `Toasts::offer`. A notice with `throttle` se
 ## Depends on
 
 - [[Action]] — uses `Action`
-- [[Tone]] — uses `Tone`
-- [[Glyph]] — uses `Glyph`
 
 ## Used by
 

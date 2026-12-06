@@ -50,13 +50,14 @@ No sign-in. The token in the instance message is a random 128-bit value that pro
 
 - Indexing a `Value` never panics. A missing field gives `Null`, and `as_str` on `Null` gives `None`. Code must pick a default on purpose. A renamed server field then shows as empty text, not as an error. The sync page relies on this: an older backend sends no `behind_edited`, so its count is 0 and the stat is left out.
 - `as_u64` returns `None` for a negative or fractional number, and `as_f64` accepts integers too.
-- A page function given the wrong shape, such as a string where a list is expected, yields an empty page. The review queue's `pending` has a test for this.
+- A page function given the wrong shape, such as a string where a list is expected, yields an empty page.
 - A search hit of a kind the app does not open gives `None` from `hit_target` in `live.rs` and is skipped.
 - `graph.rs` drops edges whose index is out of range or that point at themselves, so a bad answer cannot crash drawing.
 - A change to the embedder section is detected by reading the settings body (`changes_the_embedder`), so a new field in that section needs the check kept in step.
 - The embedding job is a loose `Value` (`job_in`, `job_ended`). A `null` or missing `job` means no job; the end of a job is found by comparing the phase before and after.
 - `decode` returns `None` for any bad line, so a wrong or old message is ignored without a log entry.
-- A setting sent to the backend as JSON gets its answer later and in any order, so its select must not use typing to choose. `settings_pages.rs` sets `typeahead` only for Theme, Zoom, App log level and Notes per session, which apply in this process, and a test fails if a backend-bound setting asks for it.
+- A setting sent to the backend as JSON gets its answer later and in any order, so its select must not use typing to choose. `settings_pages.rs` sets `typeahead` only for Theme, Zoom, App log level and Notes per session, and a test checks this.
+- The two switches for what agents may do with the project list are not part of the `PUT /v1/settings` body. The settings view saves them through `cw_core::agent_projects`.
 
 ## See also
 

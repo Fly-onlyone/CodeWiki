@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-When a coding agent starts a session in a repository, this module builds the short plain-text briefing it is given. The briefing says whether a wiki exists, whether it is stale, how many proposals and unexplained notes wait, and which CodeWiki tools to call first. It reads only the vault manifest and one git call, never the index, so a session start never waits on a scan or a backend.
+When a coding agent starts a session in a repository, this module builds the short plain-text briefing it is given. The briefing says whether a wiki exists, whether it is stale, how many proposals and unexplained notes wait, and which CodeWiki tools to call first. It also builds the text of the `PreToolUse` hook: when a tool call works in another project that has a wiki, the agent is told, with facts only, what CodeWiki knows of that project. It reads only the vault manifest and one git call, never the index, so a hook never waits on a scan or a backend.
 
 ## Source
 
@@ -18,52 +18,54 @@ When a coding agent starts a session in a repository, this module builds the sho
 
 `vault_root` walks up from the start folder to find the nearest folder that holds a vault, so a session opened in a subfolder still finds the wiki.
 
-`brief` builds the session-start text (`session_start` returns it alone):
+`brief` builds the session-start text. With no notes or no home note it says no wiki exists and points to `sync_wiki`. Otherwise it states the note count and the home note, compares the manifest's last indexed commit with git HEAD (up to date, or stale with both short ids), counts pending proposals, adds a line about waiting notes (`waiting_counts`), and ends with a pointer to `get_overview` and `get_context`.
 
-- If the vault has no notes or no home note, it says no wiki exists and points to the `sync_wiki` tool.
-- Otherwise it states the note count (`live_notes`, so notes kept after their code is gone are not counted) and the home note.
-- It compares the manifest's last indexed commit with git HEAD (`head_commit`, `vault_is_behind`): no HEAD, up to date, or stale with both short commit ids.
-- It counts pending proposals and adds a line about waiting notes (`waiting_counts`).
-- It ends with a pointer to `get_overview` and `get_context`.
+`explain_for` returns an order (`ClaudeCode` or `Codex`, each with a [[Count]]) only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. Otherwise it returns `Facts`. For Claude Code the order tells the agent to launch the `codewiki:note-writer` agent. `launch_order` caps one agent at `MAX_LIMIT` (20) notes, so a larger count launches several agents. When the wiki is behind but no note waits, `sync_sentence` orders a sync.
 
-The waiting-notes line ends with a sentence from `explain_sentence`. `explain_for` returns an order (`ClaudeCode` or `Codex`, each with a [[Count]]) only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. Otherwise it returns `Facts`. For Claude Code the order tells the agent to launch the `codewiki:note-writer` agent in the background. `launch_order` caps one agent at `MAX_LIMIT` (20) notes, so a larger count launches several agents. For Codex the order names the `write-notes` skill. When the wiki is behind but no note waits, `sync_sentence` orders a sync.
+`stop` serves the hook at the end of a turn. It answers `Stop::Silent` when there is no commit, the commit was judged before, or the vault has no wiki. It answers `Stop::Judged` when the wiki is not behind, and `Stop::Order` when it is.
 
-`stop` serves the hook at the end of an agent's turn. It reads HEAD with one git call. It answers `Stop::Silent` when there is no commit, the commit was judged before (`seen`), or the vault has no notes or home note. It answers `Stop::Judged` when the wiki is not behind, and `Stop::Order` with a reason from `stop_reason` when it is: call `sync_wiki` once, then launch the note-writer agents.
+For the tool-use hook, `tool_place` reads the hook's JSON and returns the folder the call works in: the file it names, else the folder it runs in (shell commands are not parsed). `other_project` returns that folder's vault root unless it is the session's own project. `other_project_briefing` reads that vault and builds facts that never ask for notes to be written. `other_project_text` wraps them, cut at 10,000 characters, the host's limit. It gives `None` when the folder has no wiki.
 
 ## Items
 
-- `const HOME_NOTE: &str` — name of the vault's home note.
 - `pub fn vault_root(start: &Path) -> Option<PathBuf>` — the nearest folder at or above `start` that holds a vault, so a session started in a subfolder still finds the repository's wiki.
-- `fn short(commit: &str) -> &str` — private function, returns `&str`; called by `brief`, `stop_reason`.
+- `fn short(commit: &str) -> &str` — private function, returns `&str`; called by `brief_for`, `stop_reason`.
 - `pub enum Host` — the agent host a briefing is for.
 - `pub enum Explain` — what the line about waiting notes asks of the agent.
 - `explain_for` — whether the waiting-notes line orders a batch: only when auto explaining is on, the session starts fresh (`startup`, `resume`, `clear`), it is not in plan mode and not in a linked worktree. `count` is how many notes the user chose (`cw_core::auto_explain::load_count`).
 - `fn launch_order(notes: usize) -> String` — how many plugin agents explain `notes` notes, and what each is told: an agent is lent at most one queue's worth, `MAX_LIMIT` notes, so a larger count takes several agents, all launched at once. `MAX_LIMIT`: crate::explanations::MAX_LIMIT.
-- `fn explain_sentence(explain: Explain, waiting: usize) -> String` — the order or the fact that ends the line about the `waiting` notes.
 - `fn sync_sentence(explain: Explain) -> Option<String>` — the order that ends the line about a wiki that is behind the code, when no note waits yet: sync it, and explain what waits then. `None` when the line stays a fact. Which notes are behind the code, and which describe code that is gone, is only found by a sync. A session that starts after code changed, with every note explained at the last sync, has no waiting note to order a batch for, and without this order nothing would ever start that sync.
 - `pub struct Briefing` — A briefing, and what it ordered.
 - `pub fn session_start(root: &Path, explain: Explain) -> Result<String>` — `brief`, its text alone.
 - `pub fn brief(root: &Path, explain: Explain) -> Result<Briefing>` — Plain-text briefing for an agent starting work in the repository at `root`: whether a wiki exists, where its home note is, whether it is behind `HEAD`, how many proposals wait for review, how many notes wait for an explanation, and which tools read it. The lines state facts; an agent host adds them to the session as context. The line about waiting notes is a fact too, and says so: an agent that took it as an order would spend its user's allowance on notes at the start of every session. It becomes an order for the batch the user chose only when the user turned auto explaining on (`cw_core::auto_explain`), the session starts fresh (startup, resume, clear), is not in plan mode and is not in a linked worktree; `explain` says which, see `explain_for`. The line about a wiki that is behind the code becomes an order in the same cases, when no note waits yet (`sync_sentence`).
+- `fn brief_for(root: &Path, explain: Explain, other: bool) -> Result<Briefing>` — `brief`. With `other` the lines are facts about the project at `root` for an agent that works in another one (`other_project_briefing`): none names a tool without `repo` or tells the agent to write notes, since nothing of it is the session's to do.
+- `pub fn tool_place(input: &serde_json::Value) -> Option<PathBuf>` — the folder a tool call of an agent works in, from the JSON the host pipes to a `PreToolUse` hook: the file the call names (`tool_input.file_path`, `notebook_path`, `path`), else the folder the call runs in (`cwd`), which is all a shell command gives (commands are not parsed). A relative path is read against `cwd`. The folder is the nearest one that exists, canonical; `None` when the input names nothing usable.
+- `fn is_remote(path: &str) -> bool` — whether `path` names another machine: it starts with two separators (`\\host\share`, `//host/share`, `\\?\UNC\host\share`, `\\.\device`), unless it is a drive in the long form (`\\?\D:\...`).
+- `pub fn other_project(place: &Path, own_root: &Path) -> Option<PathBuf>` — the root of another project that has a wiki, when `place` lies in one: the vault root of `place`, unless `place` is in the session's own project (`own_root`, which has a wiki or not) or that root is the session's own. Both paths are canonical.
+- `fn shown(path: &Path) -> String` — A path as people read it: no `\\?\` prefix.
+- `const TOOL_USE_LIMIT: usize` — most characters of context a `PreToolUse` hook may add (the host cuts at 10,000); the text stays well under it.
+- `pub fn other_project_text(session: &Path, root: &Path, facts: &str) -> String` — what an agent is told when a tool call works in `root`, another project than the session's (`session`): facts only, no order. `facts` is the briefing of `root` without its closing line about tools, which is about the session's own project.
+- `pub fn other_project_briefing(session: &Path, root: &Path) -> Result<Option<String>>` — `other_project_text` for the project at `root`, read from its vault. `None` when the vault holds no wiki yet (no notes, or no home note): a folder that only has the manifest folder is no project to tell about.
 - `pub enum Stop` — what the hook at the end of an agent's turn does (`stop`).
-- `fn stop_launch(count: Count) -> String` — how the order of `stop` tells the agent to launch the plugin agents for the notes a sync left waiting. Their number is known only from the sync's answer, so unlike `launch_order` this gives the rule, not the shares.
-- `fn stop_reason(at: Option<&str>, head: &str, count: Count) -> String` — what Claude Code's agent is held to at the end of a turn, when the wiki generated at commit `at` is behind `head`.
 - `pub fn stop(root: &Path, count: Count, seen: Option<&str>) -> Result<Stop>` — what the hook at the end of an agent's turn does in the repository at `root`: order a sync when the wiki is behind `HEAD`, once for each commit. `seen` is the commit a hook judged last (`cw_core::hook_head`), and `count` how many notes the user lets a session explain. A commit made in the session is the moment the wiki falls behind, and nothing else would start the sync that finds the notes behind the code and removes those of code that is gone: the session-start briefing is over by then. Changes that are not committed order nothing, or every turn of an edit would end in a sync. The caller decides whether an order may be given at all (auto explaining, plan mode, a linked worktree, a folder kept from agents); this only reads the vault's manifest and asks git. Its usual answer, `Stop::Silent` for a commit seen before, costs one `git` call.
+
+And 5 more items.
 
 ## Depends on
 
 - [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
+- [[Hook Briefed Module]] — uses `folder_key`, `within`
 - [[Explanations Module]] — uses `MAX_LIMIT`, `waiting_counts`
 - [[Git Module]] — uses `head_commit`, `vault_is_behind`
 - [[VaultMeta]] — uses `live_notes`, `load`
 - [[Error Module]] — uses `Result`
 - [[Proposal Module]] — uses `list`
 - [[Count]] — uses `Count`
-- [[Counts]] — uses `total`
 
 ## Used by
 
 - [[cw-wiki]] — from `a_folder_without_git_is_not_called_stale`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`, `a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order`
-- [[codewiki]] — from `of`, `session_start_hook`, `stop_hook`
+- [[codewiki]] — from `of`, `session_start_hook`, `stop_hook`, `tool_use_hook`
 
 ## Gotchas
 
@@ -72,8 +74,9 @@ The waiting-notes line ends with a sentence from `explain_sentence`. `explain_fo
 - Linked worktrees never get the order, so parallel sessions do not all write notes at once.
 - `stop` judges each commit once. The caller must keep the commit that `Judged` and `Order` carry, or every turn ends in the same order. Uncommitted edits order nothing.
 - `stop` does not check auto explaining, plan mode, worktrees or closed folders. The caller must do that first.
+- The other-project text is facts only, never an order, because nothing of that project is the session's to do. A folder holding only the manifest folder is no wiki, and gets no text.
+- A path on another machine (`\\host\share`) is not a place for `other_project`.
 - A count above 20 launches several agents in one message.
-- The commit is shortened to 10 characters, and a missing manifest commit shows as unknown.
 - `HOME_NOTE` is fixed as `_HOME.md`; a vault without that file counts as having no wiki.
 
 ## See also

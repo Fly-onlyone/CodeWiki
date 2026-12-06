@@ -30,7 +30,7 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 `test-release.ps1` dot-sources `Vm.ps1`, restores a checkpoint, starts the guest, copies in the zip and setup program, and runs the cases in order. Each case waits on conditions (`Wait-Until` and its kin), not fixed sleeps; a deliberate pause uses `Hold-For` with a reason. It writes screenshots, `results.json`, a timing log and a recording into one report folder.
 
-Switches shape the run: `-Only` and `-Skip` choose cases (ids, `-Skip` takes wildcards); `-Gpu` uses the graphics checkpoint; `-NoGpuSubset` runs the list of cases that suit a guest without a card; `-Hardened` runs everything under Windows' strictest protection; `-OldZip` tests self-update; `-Plugin` tests the Claude Code plugin; `-GuideShots` also takes the user guide's pictures; `-Previous` compares timing with an earlier run.
+Switches shape the run: `-Only` and `-Skip` choose cases (ids, `-Skip` takes wildcards); `-Gpu` uses the graphics checkpoint; `-NoGpuSubset` runs the list of cases that suit a guest without a card; `-Hardened` runs everything under Windows' strictest protection; `-OldZip` tests self-update; `-Plugin` tests the Claude Code plugin and its hooks; `-GuideShots` also takes the user guide's pictures; `-Previous` compares timing with an earlier run.
 
 ### Recording
 

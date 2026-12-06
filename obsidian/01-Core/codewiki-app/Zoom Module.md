@@ -12,12 +12,12 @@ Zoom makes the whole app larger or smaller, as a browser zooms a page. Ctrl+whee
 
 GPUI cannot change a window's scale: the display decides it. What GPUI offers is the rem, the size its `text_sm`, `p_2` and the like are measured in, which gpui-kit's root sets from the theme's font size on every frame. Most of the app is measured in pixels, though. So zoom works in two places:
 
-- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number is then in design units too, so measuring and drawing agree at every level. The factor and `px` itself live in the [[gpui-mui]] crate (its `scale` module), so the crate's controls zoom with the app's own sizes. This module re-exports them and sets the factor.
+- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number is then in design units too, so measuring and drawing agree at every level. The factor and `px` come from the `scale` module of the `gpui-mui` crate. That crate now lives in its own repository and is published on crates.io (version 0.1.0); the app depends on the published version. This module re-exports `factor` and `px` and sets the factor, so the crate's controls zoom together with the app's own sizes.
 - The theme. `sync_theme` scales its font sizes and radii, which moves the rem and with it every gpui-kit control.
 
 The title bar stays as it is, as a browser's does: it is built at 100% (`unscaled`) and laid out in the unzoomed rem (`FixedRem`).
 
-The level chip in the title bar stays visible for a hold time that is stretched by the motion scale from [[Motion Scale Module]], so a capture run with `CODEWIKI_MOTION_SCALE` can catch it.
+The level chip in the title bar stays visible for a hold time that the crate's motion scale stretches (`scaled`), so a capture run with `CODEWIKI_MOTION_SCALE` can catch it.
 
 ## Source
 
@@ -25,7 +25,7 @@ The level chip in the title bar stays visible for a hold time that is stretched 
 
 ## How it works
 
-The zoom factor lives in a thread-local inside `gpui_mui::scale`, set by `set_factor`, which calls `set_scale`. `px(n)` multiplies a design size by it. `init` reads the saved level through [[Prefs Module]], falling back to `DEFAULT`; `parse` accepts only values listed in `LEVELS`.
+The zoom factor lives in a thread-local inside the `gpui-mui` crate. `set_factor` writes it with the crate's `set_scale`, and `px(n)` multiplies a design size by it. `init` reads the saved level through [[Prefs Module]], falling back to `DEFAULT`; `parse` accepts only values listed in `LEVELS`.
 
 `set` snaps the level to `LEVELS`, stores it as a global, updates the factor, calls `sync_theme`, saves it, starts the title bar chip, and calls `refresh_windows` so cached views redraw. `step_by` and `reset` go through `set`. `step` finds the neighbour level; a value between levels moves to the nearer one in the direction asked, and the ends hold.
 
@@ -33,7 +33,7 @@ Wheel input: `notches` converts a scroll delta into notches, using the Windows l
 
 Theme: `Sizes` holds the font, mono font and two radii. `rebased` keeps a base at 100%. If the theme still holds what zoom last wrote, the base stays. If something else changed the theme, its sizes become the new base. `sync_theme` runs every frame and writes only when needed.
 
-`show_indicator` sets a sequence number, and a timer of `LEVEL_HOLD` (1.5 s, times the motion scale) hides the chip only if no later change came.
+`show_indicator` sets a sequence number, and a timer of `LEVEL_HOLD` (1.5 s, stretched by the motion scale) hides the chip only if no later change came.
 
 ## Items
 
@@ -63,8 +63,6 @@ And 11 more items.
 ## Depends on
 
 - [[Prefs Module]] — uses `read`, `write`
-- [[Scale Module]] — uses `factor`, `set_scale`
-- [[Motion Scale Module]] — uses `scaled`
 
 ## Used by
 
@@ -76,7 +74,8 @@ And 11 more items.
 ## Gotchas
 
 - The factor is thread-local: only the main thread draws, and each test sees 1.0 on its own thread.
-- Use this module's `px` (the crate's), not GPUI's, for app sizes. GPUI's `px` is allowed only here and in the crate's `scale` module (`clippy::disallowed_methods` is lifted for those files).
+- Use this module's `px` (the crate's), not GPUI's, for app sizes. GPUI's `px` is allowed only in this file (`clippy::disallowed_methods` is lifted here); inside the published crate the same rule is the crate's own business.
+- The factor is kept by the `gpui-mui` crate. Two copies of that crate in one build would each hold their own factor and zoom would split, so keep one version.
 - Call `init` after `themes::init`, so the theme is still at 100% when taken as the base. After applying a theme, call `rebase_theme`.
 - `sync_theme` must run per frame: gpui-kit can write the theme file's sizes back after zoom scaled them.
 - `unscaled` restores the factor even when the builder panics (a drop guard does it).

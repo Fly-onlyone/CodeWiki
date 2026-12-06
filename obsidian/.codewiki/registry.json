@@ -15,6 +15,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_core::agent_projects",
+    "path": "01-Core/cw-core/Agent Projects Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_wiki::agentdocs",
     "path": "01-Core/cw-wiki/Agentdocs Module.md",
     "kind": "concept"
@@ -50,11 +55,6 @@
     "kind": "concept"
   },
   {
-    "id": "mod:gpui_mui::autocomplete",
-    "path": "01-Core/gpui-mui/Autocomplete Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:codewiki_app::autostart",
     "path": "01-Core/codewiki-app/Autostart Module.md",
     "kind": "concept"
@@ -72,11 +72,6 @@
   {
     "id": "type:cw_client::Backend",
     "path": "01-Core/cw-client/Backend.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::base",
-    "path": "01-Core/gpui-mui/Base Module.md",
     "kind": "concept"
   },
   {
@@ -105,16 +100,6 @@
     "kind": "concept"
   },
   {
-    "id": "type:gpui_mui::button::Button",
-    "path": "01-Core/gpui-mui/Button.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::button",
-    "path": "01-Core/gpui-mui/Button Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:cw_parse::c",
     "path": "01-Core/cw-parse/C Module.md",
     "kind": "concept"
@@ -137,11 +122,6 @@
   {
     "id": "mod:cw_parse::cfamily",
     "path": "01-Core/cw-parse/Cfamily Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::checkbox",
-    "path": "01-Core/gpui-mui/Checkbox Module.md",
     "kind": "concept"
   },
   {
@@ -230,11 +210,6 @@
     "kind": "concept"
   },
   {
-    "id": "mod:gpui_mui::contrast",
-    "path": "01-Core/gpui-mui/Contrast Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "type:cw_core::auto_explain::Count",
     "path": "01-Core/cw-core/Count.md",
     "kind": "concept"
@@ -267,11 +242,6 @@
   {
     "id": "mod:cw_parse::csharp",
     "path": "01-Core/cw-parse/Csharp Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::tokens::curve",
-    "path": "01-Core/gpui-mui/tokens/Curve Module.md",
     "kind": "concept"
   },
   {
@@ -385,11 +355,6 @@
     "kind": "concept"
   },
   {
-    "id": "mod:gpui_mui::tokens::duration",
-    "path": "01-Core/gpui-mui/tokens/Duration Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:codewiki_app::editor",
     "path": "01-Core/codewiki-app/Editor Module.md",
     "kind": "concept"
@@ -402,16 +367,6 @@
   {
     "id": "type:cw_embed::Embedder",
     "path": "01-Core/cw-embed/Embedder.md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:gpui_mui::motion::Enter",
-    "path": "01-Core/gpui-mui/Enter.md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:gpui_mui::motion::EnterExt",
-    "path": "01-Core/gpui-mui/EnterExt.md",
     "kind": "concept"
   },
   {
@@ -442,11 +397,6 @@
   {
     "id": "mod:cw_wiki::explanations",
     "path": "01-Core/cw-wiki/Explanations Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::feedback",
-    "path": "01-Core/gpui-mui/Feedback Module.md",
     "kind": "concept"
   },
   {
@@ -495,11 +445,6 @@
     "kind": "concept"
   },
   {
-    "id": "type:gpui_mui::icons::Glyph",
-    "path": "01-Core/gpui-mui/Glyph.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:cw_parse::go",
     "path": "01-Core/cw-parse/Go Module.md",
     "kind": "concept"
@@ -525,13 +470,13 @@
     "kind": "concept"
   },
   {
-    "id": "crate:gpui_mui",
-    "path": "01-Core/gpui-mui/gpui-mui.md",
-    "kind": "concept"
-  },
-  {
     "id": "integration:gpui_kit",
     "path": "03-Integrations/gpui_kit.md",
+    "kind": "integration"
+  },
+  {
+    "id": "integration:gpui_mui",
+    "path": "03-Integrations/gpui_mui.md",
     "kind": "integration"
   },
   {
@@ -575,33 +520,18 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_core::hook_briefed",
+    "path": "01-Core/cw-core/Hook Briefed Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_core::hook_head",
     "path": "01-Core/cw-core/Hook Head Module.md",
     "kind": "concept"
   },
   {
-    "id": "type:gpui_mui::host::Host",
-    "path": "01-Core/gpui-mui/Host.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::host",
-    "path": "01-Core/gpui-mui/Host Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:gpui_mui::button::IconButton",
-    "path": "01-Core/gpui-mui/IconButton.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:codewiki_app::icons",
     "path": "01-Core/codewiki-app/Icons Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::icons",
-    "path": "01-Core/gpui-mui/Icons Module (gpui-mui).md",
     "kind": "concept"
   },
   {
@@ -647,11 +577,6 @@
   {
     "id": "mod:codewiki_app::instance",
     "path": "01-Core/codewiki-app/Instance Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::interaction",
-    "path": "01-Core/gpui-mui/Interaction Module.md",
     "kind": "concept"
   },
   {
@@ -745,18 +670,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:gpui_mui::list",
-    "path": "01-Core/gpui-mui/List Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:cw_embed::list",
     "path": "01-Core/cw-embed/List Module (cw-embed).md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:gpui_mui::list::ListItemButton",
-    "path": "01-Core/gpui-mui/ListItemButton.md",
     "kind": "concept"
   },
   {
@@ -805,21 +720,6 @@
     "kind": "concept"
   },
   {
-    "id": "type:gpui_mui::menu::Menu",
-    "path": "01-Core/gpui-mui/Menu.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::menu",
-    "path": "01-Core/gpui-mui/Menu Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:gpui_mui::menu::MenuItem",
-    "path": "01-Core/gpui-mui/MenuItem.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:cw_graph::metrics",
     "path": "01-Core/cw-graph/Metrics Module.md",
     "kind": "concept"
@@ -832,16 +732,6 @@
   {
     "id": "mod:codewiki_app::motion",
     "path": "01-Core/codewiki-app/Motion Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::motion",
-    "path": "01-Core/gpui-mui/Motion Module (mui).md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::motion_scale",
-    "path": "01-Core/gpui-mui/Motion Scale Module.md",
     "kind": "concept"
   },
   {
@@ -1105,8 +995,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:gpui_mui::ripple",
-    "path": "01-Core/gpui-mui/Ripple Module.md",
+    "id": "type:codewiki_app::doc::Row",
+    "path": "01-Core/codewiki-app/Row.md",
     "kind": "concept"
   },
   {
@@ -1127,11 +1017,6 @@
   {
     "id": "mod:cw_wiki::rustscan",
     "path": "01-Core/cw-wiki/Rustscan Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::scale",
-    "path": "01-Core/gpui-mui/Scale Module.md",
     "kind": "concept"
   },
   {
@@ -1177,16 +1062,6 @@
   {
     "id": "mod:cw_wiki::security",
     "path": "01-Core/cw-wiki/Security Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:gpui_mui::select::Select",
-    "path": "01-Core/gpui-mui/Select.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::select",
-    "path": "01-Core/gpui-mui/Select Module.md",
     "kind": "concept"
   },
   {
@@ -1290,11 +1165,6 @@
     "kind": "concept"
   },
   {
-    "id": "mod:gpui_mui::snackbar",
-    "path": "01-Core/gpui-mui/Snackbar Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "type:cw_vault::manifest::SourceRef",
     "path": "01-Core/cw-vault/SourceRef.md",
     "kind": "concept"
@@ -1302,11 +1172,6 @@
   {
     "id": "type:codewiki_app::doc::Span",
     "path": "01-Core/codewiki-app/Span.md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:gpui_mui::motion::Spring",
-    "path": "01-Core/gpui-mui/Spring.md",
     "kind": "concept"
   },
   {
@@ -1350,18 +1215,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:gpui_mui::surfaces",
-    "path": "01-Core/gpui-mui/Surfaces Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:cw_update::swap",
     "path": "01-Core/cw-update/Swap Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::switch",
-    "path": "01-Core/gpui-mui/Switch Module.md",
     "kind": "concept"
   },
   {
@@ -1385,11 +1240,6 @@
     "kind": "concept"
   },
   {
-    "id": "mod:gpui_mui::tabs",
-    "path": "01-Core/gpui-mui/Tabs Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "type:cw_wiki::filemap::Tally",
     "path": "01-Core/cw-wiki/Tally.md",
     "kind": "concept"
@@ -1410,11 +1260,6 @@
     "kind": "concept"
   },
   {
-    "id": "mod:gpui_mui::text_field",
-    "path": "01-Core/gpui-mui/Text Field Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:codewiki_app::themes",
     "path": "01-Core/codewiki-app/Themes Module.md",
     "kind": "concept"
@@ -1427,16 +1272,6 @@
   {
     "id": "mod:codewiki_app::toasts",
     "path": "01-Core/codewiki-app/Toasts Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "mod:gpui_mui::tokens",
-    "path": "01-Core/gpui-mui/Tokens Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:gpui_mui::feedback::Tone",
-    "path": "01-Core/gpui-mui/Tone.md",
     "kind": "concept"
   },
   {
@@ -1497,11 +1332,6 @@
   {
     "id": "dir:scripts/vm",
     "path": "01-Core/codewiki-files/scripts/vm/Vm Folder.md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:gpui_mui::ripple::Wave",
-    "path": "01-Core/gpui-mui/Wave.md",
     "kind": "concept"
   },
   {
@@ -1667,16 +1497,6 @@
   {
     "id": "index:01-Core/cw-wiki/testmap",
     "path": "01-Core/cw-wiki/testmap/_index.md",
-    "kind": "index"
-  },
-  {
-    "id": "index:01-Core/gpui-mui",
-    "path": "01-Core/gpui-mui/_index.md",
-    "kind": "index"
-  },
-  {
-    "id": "index:01-Core/gpui-mui/tokens",
-    "path": "01-Core/gpui-mui/tokens/_index.md",
     "kind": "index"
   },
   {

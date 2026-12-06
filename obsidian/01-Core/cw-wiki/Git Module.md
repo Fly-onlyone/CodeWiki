@@ -56,8 +56,8 @@ The rest serves notes whose subject is gone or moved:
 - [[cw-wiki]] — from `a_deletion_that_is_not_committed_is_still_at_head`, `a_linked_worktree_is_told_from_the_main_checkout`, `a_repository_inside_a_bigger_checkout_reads_its_own_paths`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`
 - [[Git]] — from `changed`, `head`, `history`, `moves`
 - [[Service Module]] — from `is_stale`, `reindex`, `run_update`
-- [[Briefing Module]] — from `brief`, `stop`
-- [[codewiki]] — from `in_worktree`
+- [[codewiki]] — from `in_worktree`, `tool_use_hook`
+- [[Briefing Module]] — from `brief_for`, `stop`
 - [[Repos Module]] — from `main_of`
 - [[Explanations Module]] — from `submit`
 - [[Generate Module]] — from `generate_with`

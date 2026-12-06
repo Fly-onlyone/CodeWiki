@@ -8,7 +8,7 @@ tags: [core, cw-core]
 
 ## What it does
 
-`cw-core` is the base crate of CodeWiki. It holds what every other crate needs and nothing that depends on them: the data model (files, symbols, edges), content hashing, one error type, per-user paths, logs, the settings file with its secrets, the switch for auto explaining and the list of folders closed to coding agents. The parser, index, graph, backend, app and MCP bridge all depend on it, so it must stay small and free of heavy dependencies.
+`cw-core` is the base crate of CodeWiki. It holds what every other crate needs and nothing that depends on them: the data model (files, symbols, edges), content hashing, one error type, per-user paths, logs, the settings file with its secrets, and the small files that say what coding agents may do. Those are the switch for auto explaining, the list of folders closed to agents, the two switches for opening and closing projects (`agent_projects`), and the memory of the hooks (`hook_head`, `hook_briefed`). The parser, index, graph, backend, app and MCP bridge all depend on it, so it must stay small and free of heavy dependencies.
 
 ## Source
 
@@ -27,10 +27,12 @@ It also defines shared constants. `VAULT_DIR` (`obsidian`) and `MANIFEST_DIR` (`
 
 Modules:
 
+- [[Agent Projects Module]] — what coding agents may do with CodeWiki's project list.
 - [[Agents Off Module]] — the list of folders closed to coding agents.
 - [[Auto Explain Module]] — the switch for auto explaining.
 - [[Error Module]] — one error type shared by the engine crates.
 - [[Hash Module]] — content hashing used for change detection.
+- [[Hook Briefed Module]] — the projects an agent hook has already judged for a session.
 - [[Hook Head Module]] — the commit an agent hook last judged, for each repository.
 - [[Logs Module]] — log files of the programs, under `<data dir>/logs`.
 - [[Model Module]] — data model shared between the parser, index, graph and API layers.
@@ -54,17 +56,18 @@ Defined at the crate root:
 - [[codewiki-app]] — from `APP_IDENTITY`, `after_hide`, `main`, `note_file`
 - [[Query Module]] — from `answer`, `list_notes`, `notes_citing`, `overview`
 - [[Explanations Module]] — from `approve_keeping`, `brief`, `fits_all`, `reject`
+- [[codewiki-mcp]] — from `close_text`, `connected`, `open_text`, `waiting_text`
 - [[Api Module]] — from `health`, `pending_proposals`, `require_token`, `vault`
-- [[Briefing Module]] — from `brief`, `stop`, `vault_root`
+- [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`, `vault_root`
 - [[Decisions Module]] — from `create`, `list`, `why`
 - [[Service Module]] — from `built`, `index_notes`, `is_stale`
-- [[codewiki]] — from `batch_and_claim_texts_follow_the_backend`, `run`
 
 ## Gotchas
 
 - `DEV_BUILD` is set at compile time by debug assertions. A debug build uses its own folders and name, so it never shares a backend, index or settings with an installed CodeWiki. A release build run from the sources does share them.
 - `MANIFEST_DIR` is inside the vault but is never rendered as notes; do not put readable content there.
 - Changing `CLAIM_MINUTES` changes how long other agents wait for a claimed note.
+- The switches in `agent_projects` and the other agent files are plain files in the data folder, read by other programs (the MCP bridge, the hooks) at each use. Opening is on by default, closing is off.
 - The shared logger keeps every record at Info and above, but below that only records from CodeWiki's own crates and GPUI. Debug and Trace lines of other crates, such as the HTTP client, are never written, because they hold request addresses with their query, bytes sent and the backend token. Raising the log level does not bring them back.
 - The crate must stay light: a heavy dependency added here is paid for by every other crate.
 

@@ -32,10 +32,14 @@ Members:
 
 ## Used by
 
+- [[cw-wiki]] — from `a_brief_says_which_sections_are_the_agents`, `a_change_the_rules_do_not_show_still_marks_the_explanation_behind`, `a_code_change_refreshes_the_facts_and_keeps_the_explanation`, `a_cycle_is_two_sibling_files_not_a_module_and_its_parent`
+- [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `a_broken_list_silences_the_hook`, `a_failed_write_says_what_failed`, `a_file_in_another_project_with_a_wiki_briefs_once`
+- [[cw-server]] — from `a_backend_that_starts_behind_tries_once`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_listed_note_is_lent_to_one_agent`, `a_note_whose_file_is_gone_is_not_found_not_a_failure`
 - [[Settings Module (cw-core)]] — from `ALL`, `EMBED_MODEL`, `EMBED_PROVIDER`, `LEMONADE_KEY`
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
-- [[Settings Module (cw-server)]] — from `ADDRESS_KEYS`, `EMBEDDER_KEYS`, `apply`, `checked`
+- [[Settings Module (cw-server)]] — from `ADDRESS_KEYS`, `EMBEDDER_KEYS`, `apply`, `change`
 - [[Resolved]] — from `saved_secret`, `secret_state`, `source`
+- [[Machine]] — from `crate_manifest`, `nuget_description`, `with_cargo_home`
 
 ## Gotchas
 

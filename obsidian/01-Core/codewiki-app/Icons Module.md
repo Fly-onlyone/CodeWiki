@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-This module holds the app's own icons, and serves them to GPUI. The icons are Material Icons: SVG files built from the path data of `@mui/icons-material`, compiled into the program. Each one is a named constant of type [[Glyph]]. The `Glyph` type itself, the few icons the controls draw (such as `CLOSE` and `INFO`) and the base asset source now live in the `gpui-mui` crate; this module re-exports them. The module also holds the app logo, maps themes and palette commands to icons, and decides which icons are drawn in a theme color.
+This module holds the app's own icons, and serves them to GPUI. The icons are Material Icons: SVG files built from the path data of `@mui/icons-material`, compiled into the program. Each one is a named constant of type `Glyph`. The `Glyph` type itself, the few icons the controls draw (such as `CLOSE` and `INFO`) and the base asset source live in the published `gpui-mui` crate, which has its own repository; this module re-exports them. The module also holds the app logo, maps themes and palette commands to icons, and decides which icons are drawn in a theme color.
 
 ## Source
 
@@ -38,8 +38,6 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon. I
 ## Depends on
 
 - [[Palette Module]] — uses `Command`
-- [[Icons Module (gpui-mui)]] — uses `Assets`
-- [[Glyph]] — uses `Glyph`
 
 ## Used by
 
@@ -57,7 +55,7 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon. I
 - A family with a dark and a light theme needs its dark name and its bare family name in `for_theme`. The light name reaches the match with " Light" stripped, so it only works if the bare name is listed.
 - An icon missing from `hue` has no color. Add an arm if a new icon should follow the theme.
 - `LOGO_BYTES` is also what the Windows notification header shows. [[Identity Module]] writes it to disk, so a change to the logo file changes both.
-- `Glyph`, `CLOSE` and `INFO` are not defined here any more. Edit them in `crates/gpui-mui/src/icons.rs`.
+- `Glyph`, `CLOSE` and `INFO` are not defined here. They come from the `gpui-mui` crate, which lives in its own repository. A change to them is made and released there, then taken by raising the crate's version in `crates/codewiki-app/Cargo.toml`.
 - Tests require each SVG to start with `<svg`, use a 24 unit view box and have a path. A file from another icon set may fail them.
 - `list` must not return a path twice. A test checks it.
 

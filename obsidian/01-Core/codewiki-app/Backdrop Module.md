@@ -73,7 +73,6 @@ And 28 more items.
 - [[Prefs Module]] — uses `read`, `write`
 - [[Themes Module]] — uses `of`
 - [[Win32 Module]] — uses `wheel_scroll_lines`
-- [[Contrast Module]] — uses `parse_hex`
 
 ## Used by
 

@@ -16,15 +16,15 @@ This is the live Settings page: categories on the left, the chosen category's pa
 
 ## How it works
 
-`State` holds what the page remembers between frames: one text input per `FieldId`, what the backend last said each field holds, news beside each field, the open select menu, the embedding job and models, the kept-folders list, and the auto explain switch with its count.
+`State` holds what the page remembers between frames: one text input per `FieldId`, what the backend last said each field holds, news beside each field, the open select menu, the embedding job and models, the kept-folders list, the auto explain switch with its count, and the two agent switches (`agents_open`, `agents_close`).
 
-`open_settings` shows the page, resets connect news, re-reads the kept-folder list and the auto explain files (another program may change them), fills the remote address field, and loads the backend settings. On the Search category it also loads the embedding job and models. Moving between categories does not add history, so Back leaves Settings in one step.
+`open_settings` shows the page, resets connect news, re-reads the kept-folder list, the auto explain files and the two agent switches (another program may change them), fills the remote address field, and loads the backend settings. On the Search category it also loads the embedding job and models. Moving between categories does not add history, so Back leaves Settings in one step.
 
-`settings_frame` builds the page model each frame. Themes come from `themes::entries`, dark ones first, as in the toolbar menu. The model also carries zoom, motion, backdrop, tab switches, whether the sidebar remembers its open folders (`sidebar_tree::remember`), the log level and its folders, and the state of error reports. `run_settings_action` runs the controls. `Action::LogLevel` saves the level in the app's preferences and applies it at once. The auto explain switch and count are saved to files in the data folder, not through the backend.
+`settings_frame` builds the page model each frame. Themes come from `themes::entries`, dark ones first. The model also carries zoom, motion, backdrop, tab switches, the sidebar memory, the log level and the state of error reports. `run_settings_action` runs the controls. `Action::LogLevel` saves the level in the app's preferences and applies it at once. The auto explain switch and count, and `Action::AgentsOpen` and `Action::AgentsClose`, are saved to files in the data folder (`agent_projects::save_open` and `save_close`), not through the backend. A failed save logs a warning and shows an error line.
 
-A saved backend change is a `PUT /v1/settings` with a small body from `change`, sent by `put_settings`. `changes_the_embedder` tells whether the embedder is touched, so the old job reading may be stale. While an embedding job runs, the app asks again every second, and `job_ended` notices when it stops. The list of embedding models is probed with a retry that backs off. A backend on another machine is not asked for the job or models. Its address and token are checked together by `connect_remote` before `switch_backend` uses them.
+A saved backend change is a `PUT /v1/settings` with a small body from `change`, sent by `put_settings`. `changes_the_embedder` tells whether the embedder is touched. While an embedding job runs, the app asks again every second, and `job_ended` notices when it stops. The list of embedding models is probed with a retry that backs off. A backend on another machine is not asked for the job or models. Its address and token are checked together by `connect_remote` before `switch_backend` uses them.
 
-The list of folders kept from coding agents is read by the app from the data folder (`read_agents_off`). `keep_agents_out` and `let_agents_in` change it.
+The app reads the list of folders kept from coding agents itself (`read_agents_off`).
 
 ## Items
 
@@ -48,9 +48,9 @@ The list of folders kept from coding agents is read by the app from the data fol
 - [[Settings Pages Module]] — uses `KeptFolder`, `Tested`, `job_runs`
 - [[Agents Off Module]] — uses `file`, `load`, `unreadable`
 - [[codewiki-app]] — uses `AppView`, `settings_field_event`
+- [[Agent Projects Module]] — uses `close_allowed`, `open_allowed`
 - [[Auto Explain Module]] — uses `load`, `load_count`
 - [[Doc Module]] — uses `Choice`
-- [[Prefs Module]] — uses `remove`
 
 ## Used by
 

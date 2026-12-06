@@ -16,37 +16,37 @@ tags: [architecture, flow]
 sequenceDiagram
     autonumber
     participant p0 as codewiki-app
-    participant p1 as Motion Scale Module
-    participant p2 as Prefs Module
-    participant p3 as Logs Module
-    participant p4 as cw-telemetry
-    participant p5 as Instance Module
-    participant p6 as Startup Module
-    participant p7 as Win32 Module
-    participant p8 as Glass Module
-    participant p9 as Themes Module
-    participant p10 as Motion Module
-    participant p11 as Backdrop Module
-    participant p12 as Tab Prefs Module
-    p0->>p1: set()
-    p0->>p1: parse_scale()
-    p0->>p2: read()
-    p0->>p3: level_named()
-    p0->>p4: init()
-    p0->>p5: acquire()
-    p0->>p6: launch()
-    p0->>p5: hold()
-    p0->>p7: on_console_stop()
+    participant p1 as Prefs Module
+    participant p2 as Logs Module
+    participant p3 as cw-telemetry
+    participant p4 as Instance Module
+    participant p5 as Startup Module
+    participant p6 as Win32 Module
+    participant p7 as Glass Module
+    participant p8 as Themes Module
+    participant p9 as Motion Module
+    participant p10 as Backdrop Module
+    participant p11 as Tab Prefs Module
+    participant p12 as Fonts Module
+    p0->>p1: read()
+    p0->>p2: level_named()
+    p0->>p3: init()
+    p0->>p4: acquire()
+    p0->>p5: launch()
+    p0->>p4: hold()
+    p0->>p6: on_console_stop()
+    p0->>p7: lend()
     p0->>p8: lend()
-    p0->>p9: lend()
+    p0->>p9: init()
     p0->>p10: init()
     p0->>p11: init()
-    p0->>p12: init()
+    p0->>p12: register()
+    p0->>p8: init()
 ```
 
 `main` runs in two parts: setup before GPUI, then setup inside the GPUI run loop.
 
-The first line reads `CODEWIKI_MOTION_SCALE` and passes it to `motion_scale::set`. The motion code lives in the [[gpui-mui]] crate, which does not read the environment, so the app reads it once and hands it over.
+The first line reads `CODEWIKI_MOTION_SCALE` and passes it to `motion_scale::set`. The motion code lives in the published `gpui-mui` crate (its own repository, version 0.1.0 on crates.io, re-exported by the app as `crate::mui`). That crate does not read the environment, so the app reads it once and hands it over.
 
 Then it reads the log level from the settings through the [[Prefs Module]] and turns the name into a level with the logs code of [[cw-core]]. Next it starts [[cw-telemetry]], which sends error reports only if the user turned them on.
 
@@ -57,7 +57,6 @@ Inside the run loop, `gpui_kit::init` comes first. Then the app builds a `mui::H
 ## Depends on
 
 - [[codewiki-app]]
-- [[Motion Scale Module]]
 - [[Prefs Module]]
 - [[Logs Module]]
 - [[cw-telemetry]]
@@ -69,6 +68,7 @@ Inside the run loop, `gpui_kit::init` comes first. Then the app builds a `mui::H
 - [[Motion Module]]
 - [[Backdrop Module]]
 - [[Tab Prefs Module]]
+- [[Fonts Module]]
 
 ## Gotchas
 

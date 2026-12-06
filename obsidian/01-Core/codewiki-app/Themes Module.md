@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-This module owns the color themes: it loads the bundled ones, loads the user's own, applies the chosen one, and remembers the choice. Twelve themes are bundled. GitHub (Dark Dimmed and Light), Everforest (Dark and Light), Solarized (Dark and Light) and Ayu (Mirage and Light) come dark and light. Dracula, Nord, Gruvbox Dark and Rosé Pine are dark only. Each was written from the palette its author publishes, with bundled fonts and a tighter radius, and every file names the palette author. Dark themes sit at a soft slate level, not near black. No two bundled themes of one mode share a main color, so each has a look of its own. User themes dropped in the `themes` folder of the app's data folder load too, and [[Standard Module]] redraws them on the reference families' levels. The module also defines `Brand`, the primary, secondary and tertiary colors that the rest of the UI asks for, and lends them to the [[gpui-mui]] controls.
+This module owns the color themes: it loads the bundled ones, loads the user's own, applies the chosen one, and remembers the choice. Twelve themes are bundled. GitHub (Dark Dimmed and Light), Everforest (Dark and Light), Solarized (Dark and Light) and Ayu (Mirage and Light) come dark and light. Dracula, Nord, Gruvbox Dark and Rosé Pine are dark only. Each was written from the palette its author publishes, with bundled fonts and a tighter radius, and every file names the palette author. Dark themes sit at a soft slate level, not near black. No two bundled themes of one mode share a main color, so each has a look of its own. User themes dropped in the `themes` folder of the app's data folder load too, and [[Standard Module]] redraws them on the reference families' levels. The module also defines `Brand`, the primary, secondary and tertiary colors that the rest of the UI asks for, and lends them to the controls of the published `gpui-mui` crate.
 
 ## Source
 
@@ -62,10 +62,9 @@ And 2 more private items with no comment.
 - [[Prefs Module]] — uses `dir`, `read`, `write`
 - [[Bundled Themes Module]] — uses `BUNDLED`, `BUNDLED_NAMES`
 - [[Standard Module]] — uses `readable_on`, `standardize`
-- [[Contrast Module]] — uses `Rgb`, `parse_hex`
 - [[Win32 Module]] — uses `prefer_menu_mode`
 - [[Zoom Module]] — uses `rebase_theme`
-- [[Host]] — uses `Host`
+- [[Key]] — uses `path`
 
 ## Used by
 

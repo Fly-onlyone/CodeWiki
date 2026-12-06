@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-This file holds the sizes of the Settings page that are chosen by eye. Sizes copied from Material UI or TradingAgent live in the `mui` folder beside their component, with their source noted. The numbers here have no source: the width of the category list, how a setting's row is split, the room around the entry button. Keeping them in one place means they can be tuned together.
+This file holds the sizes of the Settings page that are chosen by eye. Sizes copied from Material UI belong to the `gpui-mui` crate, beside their component. That crate now has its own repository and is published on crates.io. The numbers here have no source to copy: the width of the category list, how a setting's row is split, the room around the entry button. Keeping them in one place means they can be tuned together.
 
 ## Source
 
@@ -39,7 +39,7 @@ The file is only constants, all in logical pixels. The page frame (`AppView::set
 ## Gotchas
 
 - Label width, row gap and control width add up to 624, which fits in the 760 measure with room for the page padding. Change one and check the others.
-- A value that has a source in MUI belongs in `mui`, not here.
+- A value that has a source in Material UI belongs in the `gpui-mui` crate, not here.
 
 ## See also
 

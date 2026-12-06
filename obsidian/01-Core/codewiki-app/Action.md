@@ -21,7 +21,7 @@ This split keeps pages free of window code. A page says "open this note" or "tur
 The variants fall into a few groups.
 
 - Navigation: `Note`, `Symbol` and `File` open a note, a symbol page or a source file page. `Settings` opens the settings at a [[Category]], or at the first one. `OpenRepo`, `OpenReview` and `OpenFolder` move between repositories.
-- Switches and choices of the app: `Motion`, `Zoom`, `Theme`, `Autostart`, `AutoUpdate`, `AutoExplain`, `AutoExplainCount`, `OpenLast`, `RememberFolders`, `Backdrop`, `TabsOn`, `NotesInNewTab`, `ErrorReports` and `LogLevel`. The `bool` variants carry the new state the click asks for, not a toggle. `AutoExplainCount` carries a [[Count]]: how many waiting notes a session explains by itself. `RememberFolders` keeps the sidebar's open folders for the next run, or stops doing so.
+- Switches and choices of the app: `Motion`, `Zoom`, `Theme`, `Autostart`, `AutoUpdate`, `AutoExplain`, `AutoExplainCount`, `AgentsOpen`, `AgentsClose`, `OpenLast`, `RememberFolders`, `Backdrop`, `TabsOn`, `NotesInNewTab`, `ErrorReports` and `LogLevel`. The `bool` variants carry the new state the click asks for, not a toggle. `AutoExplainCount` carries a [[Count]]: how many waiting notes a session explains by itself. `AgentsOpen` and `AgentsClose` are the two switches for what coding agents may do with the project list: add projects, remove projects. `RememberFolders` keeps the sidebar's open folders for the next run, or stops doing so.
 - Agent folders: `KeepAgentsOut`, `LetAgentsIn`, `PickAgentsFolder`, `ResetAgentsList`.
 - Backend and secrets: `SetSetting`, `ReplaceSecret`, `KeepSecret`, `RemoveSecret` (each names a [[FieldId]]), `TestEmbedder`, `RefreshEmbedModels`, `ConnectRemote`, `UseLocalBackend`, `ForgetRemote`, `CancelEmbedJob`.
 - Housekeeping: `Reconnect`, `Sync`, `CheckUpdates`, `InstallUpdate`, `OpenLogs`, `OpenDataFolder`, `ForgetRepo`.
@@ -42,13 +42,13 @@ Declared as `pub enum Action`.
 ## Used by
 
 - [[Doc View Module]] — from `LinkedLine`, `OnAction`, `choices_row`, `line`
-- [[Doc Module]] — from `Aside`, `Choice`, `Press`, `Row`
+- [[Doc Module]] — from `Aside`, `Choice`, `Press`, `new`
 - [[codewiki-app]] — from `run_action`, `run_action_with`, `run_settings_action`
 - [[Doc]] — from `actions`, `of_line`
+- [[Row]] — from `Row`, `new`
 - [[Live Module]] — from `HitTarget`
 - [[Toasts Module]] — from `Notice`
 - [[Block]] — from `Block`
-- [[Span]] — from `Span`
 
 ## Gotchas
 
@@ -56,6 +56,7 @@ Declared as `pub enum Action`.
 - A new variant needs handling where the app runs actions, in `run_action` or `run_settings_action`. Check both.
 - `SetSetting` with no value means "put the setting back to its default", not "set it to empty".
 - The `bool` variants carry the state the click asks for, so a switch row builds the opposite of what it shows.
+- `AgentsOpen` and `AgentsClose` write small files in the data folder. The MCP bridge reads them at each call, so a change reaches running agents without a restart.
 - A select with typeahead runs the action of each choice it finds, one per key. Actions chosen that way must act at once and be safe to run twice; `SetSetting` goes to the backend and is not.
 - `ForgetRepo` takes a repository off the list only. Its folder and wiki stay.
 - `KeepAgentsOut` covers the folder and everything below it.

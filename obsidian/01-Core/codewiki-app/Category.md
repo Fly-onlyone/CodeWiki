@@ -30,10 +30,6 @@ Members:
 - `pub fn slug(self) -> &'static str` — the category's name in a startup argument: `settings:<slug>`.
 - `pub fn from_slug(slug: &str) -> Self` — the category a slug names. An empty or unknown one is the first.
 
-## Depends on
-
-- [[Glyph]] — uses `Glyph`
-
 ## Used by
 
 - [[codewiki-app]] — from `Page`, `open_settings`, `open_startup_view`, `settings_frame`

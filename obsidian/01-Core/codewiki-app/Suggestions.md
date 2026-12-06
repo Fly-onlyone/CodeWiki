@@ -49,7 +49,6 @@ Members:
 ## Depends on
 
 - [[Live Module]] — uses `HitTarget`, `hit_groups`
-- [[Menu Module]] — uses `AnchorBounds`
 
 ## Used by
 

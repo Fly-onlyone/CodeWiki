@@ -8,7 +8,7 @@ tags: [core, codewiki-mcp]
 
 ## What it does
 
-`codewiki-mcp` is the program a coding agent starts to use CodeWiki. It speaks the Model Context Protocol (MCP) over standard input and output, with the `rmcp` library. It holds no data of its own. Each tool the agent calls, such as `get_context`, `search_codebase` or `submit_note`, becomes an HTTP call to the CodeWiki backend through [[cw-client]]. The answer is turned into text an agent reads easily.
+`codewiki-mcp` is the program a coding agent starts to use CodeWiki. It speaks the Model Context Protocol (MCP) over standard input and output, with the `rmcp` library. It holds no data of its own. Each of its 29 tools, such as `get_context`, `search_codebase` or `submit_note`, becomes an HTTP call to the CodeWiki backend through [[cw-client]]. The answer is turned into text an agent reads easily. Two tools manage the project list itself: `open_project` and `close_project`.
 
 Standard output carries the protocol, so nothing else may be printed there. Logs go to the log file and to standard error.
 
@@ -19,17 +19,15 @@ Standard output carries the protocol, so nothing else may be printed there. Logs
 
 ## How it works
 
-`main` starts [[cw-telemetry]], builds one `Bridge` and serves it on stdio until the agent closes the connection. If the host closes the pipe before its first message, `main` logs a warning and exits with failure; any other start error is logged as an error.
+`main` starts [[cw-telemetry]], builds one `Bridge` and serves it on stdio until the agent closes the connection. If the host closes the pipe before its first message, `main` logs a warning and exits with failure.
 
 The bridge connects to the backend on the first tool call, through `connected`. It keeps only a success, so a failed start is tried again on the next call. A backend that stops answering, for example because the app stopped it to install an update, is dropped and found again.
 
 Before any tool runs, `call_tool` runs `screen` on a blocking task. `screen` reads the list of folders the user kept from coding agents, in the [[Agents Off Module]]. With an empty list the call passes. Otherwise it checks the session folders, then a `repo` given as a path, with no backend. Only a `repo` given as an id or name connects. A refused call gets a refusal text as a normal result.
 
-Each tool is a method on `Bridge`. It runs on a blocking task through `call`, which reads the list again, finds the repository (by id, name or path, defaulting to the agent's working folder), checks that its folder is not kept, calls the backend, and returns JSON. Tools that span repositories use `call_global` and hide the listed projects through the [[Guard Module]]. The tool then formats the JSON, for example `waiting_text`.
+Each tool is a method on `Bridge`. It runs on a blocking task through `call`, which reads the list again, finds the repository (by id, name or path, defaulting to the agent's working folder), checks that its folder is not kept, calls the backend, and returns JSON. Tools that span repositories use `call_global` and hide the listed projects through the [[Guard Module]].
 
-`sync_text` words the answer of `sync_wiki`. The waiting count holds only the notes the agents' queue lists. Behind notes edited by hand are said apart, as their owner's to update.
-
-A listing that claims notes gets its own agent id from `ClaimIds`. A submission sends the id its note was listed under.
+Two owner switches, read at every call, govern the project list. With "Agents may open new projects" off, `call` registers nothing: a folder not in the list is refused. `open_project` adds a folder or finds it. `close_project` removes an entry from the list only, and answers with a fixed text unless "Agents may close projects" is on.
 
 ## Items
 
@@ -40,7 +38,7 @@ Modules:
 Defined at the crate root:
 
 - `fn connected(slot: &Mutex<Option<Backend>>) -> Result<Backend, String>` — the backend in `slot`, connecting on first use. Only a success is kept: after a failed start the next tool call tries again, where a kept error disabled the bridge until the agent restarted it. A kept backend that no longer answers is dropped and a new one found: the app stops the backend when it installs an update, and the bridge outlives that. The lock is held while connecting, so two calls at once never start two backends.
-- `fn unchecked(error: &str) -> String` — why a call that must check the repository it reaches cannot go ahead.
+- `const OPEN_OFF: &str` — the answer to a call that would add a project to CodeWiki's list while the owner has not let agents do that.
 - `const REFUSED: &str` — marks an error that is a refusal, found once the backend has answered: `answered` gives the agent its text as a normal result.
 - `fn refused(text: impl Into<String>) -> McpError` — A refusal that a tool's work returns as an error, to stop it there.
 - `fn answered(response: Result<CallToolResponse, McpError>) -> Result<CallToolResponse, McpError>` — A tool call's response, with a refusal made the text an agent reads, as the refusals of `screen` are.
@@ -60,14 +58,15 @@ Defined at the crate root:
 - `fn note_text(content: &Value) -> String` — the text of a note as the backend answered, with a last line that names what was left out and how to get it.
 - `async fn main() -> std::process::ExitCode` — private function, returns `std::process::ExitCode`.
 
-And 26 more items.
+And 33 more items.
 
 ## Depends on
 
-- [[Guard Module]] — uses `direct_path`, `hide_in_contracts`, `hide_in_workspace`, `hide_repos`
+- [[Guard Module]] — uses `direct_path`, `find_by_path`, `find_repo`, `hide_in_contracts`
+- [[Backend]] — uses `Backend`, `answers`, `connect`, `delete`
 - [[Agents Off Module]] — uses `blocking`, `file`, `load`, `repo_refusal`
-- [[Backend]] — uses `Backend`, `answers`, `connect`, `repo_id`
-- [[cw-core]] — uses `CLAIM_MINUTES`, `MCP_CLIENT`
+- [[cw-core]] — uses `CLAIM_MINUTES`, `MCP_CLIENT`, `VAULT_DIR`
+- [[Agent Projects Module]] — uses `close_allowed`, `open_allowed`
 - [[cw-client]] — uses `encode`
 - [[cw-telemetry]] — uses `init`
 - [[Paths Module]] — uses `data_dir`

@@ -59,6 +59,7 @@ And 10 more items.
 - [[Manifest Module]] — uses `Explained`, `body_hash`
 - [[Error Module]] — uses `Result`
 - [[Hash Module]] — uses `sha256_hex`
+- [[Key]] — uses `path`
 - [[VaultMeta]] — uses `dir`
 
 ## Used by
@@ -69,7 +70,7 @@ And 10 more items.
 - [[Explanations Module]] — from `approve`, `approve_keeping`, `reject`, `submit`
 - [[cw-server]] — from `repo_with_proposals`, `the_status_names_a_proposal_that_replaced_another`
 - [[codewiki]] — from `run`
-- [[Briefing Module]] — from `brief`
+- [[Briefing Module]] — from `brief_for`
 - [[Generate Module]] — from `generate_with`
 
 ## Gotchas

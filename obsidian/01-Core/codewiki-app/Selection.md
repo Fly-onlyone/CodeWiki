@@ -42,7 +42,6 @@ Members:
 ## Depends on
 
 - [[Review Module]] — uses `Click`, `pending`
-- [[Checkbox Module]] — uses `Check`
 
 ## Used by
 

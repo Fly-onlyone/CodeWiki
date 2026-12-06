@@ -768,3 +768,303 @@ fn an_order_at_the_start_of_a_session_is_not_repeated_at_the_end_of_a_turn() {
     );
     assert_eq!(changed(root), "");
 }
+
+/// Run `codewiki hook tool-use` as Claude Code does for a session that started
+/// in `project`, with `input` on stdin; the answer is what it printed.
+fn tool_use(project: &Path, data: &Path, input: &serde_json::Value) -> String {
+    tool_use_as(project, data, &input.to_string(), &["hook", "tool-use"])
+}
+
+fn tool_use_as(project: &Path, data: &Path, stdin: &str, args: &[&str]) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_codewiki"))
+        .current_dir(project)
+        .args(args)
+        .env("CODEWIKI_DATA_DIR", data)
+        .env("CLAUDE_PROJECT_DIR", project)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the codewiki binary runs");
+    let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{args:?}");
+    assert!(output.stderr.is_empty(), "{}", stderr(&output));
+    stdout(&output)
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The input of a tool call made in `cwd` on `tool_input`.
+fn call(session: &str, cwd: &Path, tool: &str, tool_input: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "session_id": session,
+        "cwd": cwd,
+        "permission_mode": "default",
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool,
+        "tool_input": tool_input,
+    })
+}
+
+/// A read of `file` in a session that works in `cwd`.
+fn read_of(session: &str, cwd: &Path, file: &Path) -> serde_json::Value {
+    call(
+        session,
+        cwd,
+        "Read",
+        serde_json::json!({ "file_path": file }),
+    )
+}
+
+/// The text a hook before a tool call adds to the agent's context.
+fn context(answer: &str) -> String {
+    let value: serde_json::Value = serde_json::from_str(answer).expect(answer);
+    assert_eq!(value["hookSpecificOutput"]["hookEventName"], "PreToolUse");
+    assert_eq!(value.as_object().unwrap().len(), 1, "no decision: {answer}");
+    value["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .expect(answer)
+        .to_string()
+}
+
+#[test]
+fn a_file_in_another_project_with_a_wiki_briefs_once() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let other = project_with_wiki(data.path());
+    let file = other.path().join("src/lib.rs");
+    let input = read_of("s1", session.path(), &file);
+    let first = context(&tool_use(session.path(), data.path(), &input));
+    println!("{first}");
+    let root = other.path().canonicalize().unwrap();
+    let root = root.to_string_lossy();
+    let root = root.trim_start_matches(r"\\?\");
+    assert!(
+        first.contains("another project than this session's"),
+        "{first}"
+    );
+    assert!(first.contains(&format!("`{root}`")), "{first}");
+    assert!(
+        first.contains("maintained wiki of") && first.contains("Pending proposals: 0."),
+        "{first}"
+    );
+    assert!(
+        first.contains(&format!("`repo` set to `{root}`"))
+            && first.contains("`get_overview`")
+            && first.contains("`get_context`"),
+        "{first}"
+    );
+    // Facts, never an order: this project is not the session's.
+    for order in ["note-writer", "auto explaining", "Call them before"] {
+        assert!(!first.contains(order), "{order}: {first}");
+    }
+    assert!(first.chars().count() < 10_000);
+    // The same call, another file of that project, and a search in it: silent.
+    assert_eq!(tool_use(session.path(), data.path(), &input), "");
+    let search = call(
+        "s1",
+        session.path(),
+        "Grep",
+        serde_json::json!({ "pattern": "run", "path": other.path() }),
+    );
+    assert_eq!(tool_use(session.path(), data.path(), &search), "");
+    // Another session of the same agent is briefed again.
+    let again = read_of("s2", session.path(), &file);
+    assert!(tool_use(session.path(), data.path(), &again).contains("PreToolUse"));
+    assert!(
+        !other
+            .path()
+            .join("obsidian/.codewiki/hook-briefed")
+            .exists(),
+        "a hook writes nothing in a repository"
+    );
+}
+
+#[test]
+fn a_session_with_no_wiki_of_its_own_is_told_too() {
+    let data = tempfile::tempdir().unwrap();
+    let session = tempfile::tempdir().unwrap();
+    let other = project_with_wiki(data.path());
+    let input = read_of("s1", session.path(), &other.path().join("Cargo.toml"));
+    let answer = tool_use(session.path(), data.path(), &input);
+    assert!(
+        context(&answer).contains("another project than this session's"),
+        "{answer}"
+    );
+}
+
+#[test]
+fn a_file_in_the_sessions_own_project_is_silent() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    for file in ["src/lib.rs", "Cargo.toml", "src/not-made-yet/new.rs"] {
+        let input = read_of("s1", session.path(), &session.path().join(file));
+        assert_eq!(tool_use(session.path(), data.path(), &input), "", "{file}");
+    }
+    // From a subfolder, with a relative path.
+    let input = call(
+        "s1",
+        &session.path().join("src"),
+        "Edit",
+        serde_json::json!({ "file_path": "lib.rs" }),
+    );
+    assert_eq!(tool_use(session.path(), data.path(), &input), "");
+    // Nothing was judged, so nothing was kept.
+    assert!(!data.path().join("hook-briefed").exists());
+}
+
+#[test]
+fn a_folder_without_a_wiki_is_silent() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let bare = tempfile::tempdir().unwrap();
+    std::fs::write(bare.path().join("a.txt"), "x").unwrap();
+    let input = read_of("s1", session.path(), &bare.path().join("a.txt"));
+    assert_eq!(tool_use(session.path(), data.path(), &input), "");
+}
+
+#[test]
+fn a_kept_folder_is_silent() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let other = project_with_wiki(data.path());
+    close_folders(data.path(), &[other.path()]);
+    let input = read_of("s1", session.path(), &other.path().join("src/lib.rs"));
+    assert_eq!(tool_use(session.path(), data.path(), &input), "");
+    // A session in a kept folder is told nothing either.
+    let free = project_with_wiki(data.path());
+    close_folders(data.path(), &[session.path()]);
+    let input = read_of("s1", session.path(), &free.path().join("src/lib.rs"));
+    assert_eq!(tool_use(session.path(), data.path(), &input), "");
+    // And a list that cannot be read.
+    std::fs::write(data.path().join("agents-off.json"), "{ nope").unwrap();
+    assert_eq!(tool_use(free.path(), data.path(), &input), "");
+}
+
+#[test]
+fn a_subagent_is_briefed_apart_from_the_main_agent() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let other = project_with_wiki(data.path());
+    let file = other.path().join("src/lib.rs");
+    let main = read_of("s1", session.path(), &file);
+    let mut sub = main.clone();
+    sub["agent_id"] = "agent-1".into();
+    sub["agent_type"] = "Explore".into();
+    let mut sub2 = sub.clone();
+    sub2["agent_id"] = "agent-2".into();
+    let run = |input: &serde_json::Value| tool_use(session.path(), data.path(), input);
+    assert!(run(&main).contains("PreToolUse"));
+    // The main agent was briefed; its subagent has a context of its own.
+    assert!(run(&sub).contains("PreToolUse"));
+    assert!(run(&sub2).contains("PreToolUse"));
+    for input in [&main, &sub, &sub2] {
+        assert_eq!(run(input), "");
+    }
+}
+
+#[test]
+fn a_shell_tool_with_no_path_works_where_it_runs() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let other = project_with_wiki(data.path());
+    // The command is not read: only the folder it runs in.
+    let into_session = call(
+        "s1",
+        other.path(),
+        "Bash",
+        serde_json::json!({ "command": format!("cat {}/Cargo.toml", session.path().display()) }),
+    );
+    let answer = tool_use(session.path(), data.path(), &into_session);
+    assert!(
+        context(&answer).contains("another project than this session's"),
+        "{answer}"
+    );
+    // A search with no path, in a subfolder of the session's project.
+    let own = call(
+        "s2",
+        &session.path().join("src"),
+        "Glob",
+        serde_json::json!({ "pattern": "*.rs" }),
+    );
+    assert_eq!(tool_use(session.path(), data.path(), &own), "");
+    let shell = call(
+        "s2",
+        &other.path().join("src"),
+        "PowerShell",
+        serde_json::json!({ "command": "Get-ChildItem" }),
+    );
+    assert!(tool_use(session.path(), data.path(), &shell).contains("PreToolUse"));
+}
+
+#[test]
+fn input_that_is_no_tool_call_is_silent() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    for stdin in [
+        "",
+        "not json",
+        "{ \"session_id\": ",
+        "[]",
+        "\"text\"",
+        "{}",
+        // No session to remember a briefing for.
+        r#"{"cwd":"C:\\","tool_input":{}}"#,
+    ] {
+        let answer = tool_use_as(session.path(), data.path(), stdin, &["hook", "tool-use"]);
+        assert_eq!(answer, "", "{stdin}");
+    }
+    // The other host is not asked, and a wrong flag still exits quietly.
+    let other = project_with_wiki(data.path());
+    let input = read_of("s1", session.path(), &other.path().join("src/lib.rs")).to_string();
+    for args in [
+        &["hook", "tool-use", "--agent", "codex"][..],
+        &["hook", "tool-use", "--agent", "bogus"],
+        &["hook", "tool-use", "--unknown-flag"],
+    ] {
+        assert_eq!(
+            tool_use_as(session.path(), data.path(), &input, args),
+            "",
+            "{args:?}"
+        );
+    }
+    // A state that cannot be kept says nothing, or every call would repeat it.
+    std::fs::write(data.path().join("hook-briefed"), "a file, not a folder").unwrap();
+    assert_eq!(
+        tool_use_as(session.path(), data.path(), &input, &["hook", "tool-use"]),
+        ""
+    );
+}
+
+#[test]
+fn a_linked_worktree_of_another_project_is_silent() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let other = project_with_wiki(data.path());
+    git(other.path(), &["init", "-q", "-b", "main"]);
+    git(other.path(), &["add", "-A", "-f"]);
+    git(other.path(), &["commit", "-q", "-m", "first"]);
+    let holder = tempfile::tempdir().unwrap();
+    let linked = holder.path().join("linked");
+    git(
+        other.path(),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            linked.to_str().unwrap(),
+            "-b",
+            "side",
+        ],
+    );
+    let input = read_of("s1", session.path(), &linked.join("src/lib.rs"));
+    assert_eq!(tool_use(session.path(), data.path(), &input), "");
+    // The checkout it was made from is a project.
+    let input = read_of("s1", session.path(), &other.path().join("src/lib.rs"));
+    assert!(tool_use(session.path(), data.path(), &input).contains("PreToolUse"));
+}

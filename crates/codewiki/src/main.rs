@@ -297,6 +297,14 @@ enum HookEvent {
         #[arg(long, value_enum, default_value = "claude-code")]
         agent: HookAgent,
     },
+    /// Before a file or shell tool call of an agent: when the call works in
+    /// another project that has a wiki, say so once for each agent of the
+    /// session. Says nothing in every other case.
+    ToolUse {
+        /// The agent host that runs the hook.
+        #[arg(long, value_enum, default_value = "claude-code")]
+        agent: HookAgent,
+    },
 }
 
 /// The agent host that runs a hook.
@@ -311,6 +319,13 @@ enum HookAgent {
 /// The read runs on a helper thread so a host that keeps stdin open cannot
 /// hold the session start.
 fn hook_input() -> Option<serde_json::Value> {
+    hook_input_up_to(64 * 1024)
+}
+
+/// [`hook_input`] with room for `limit` bytes. A hook before a tool call
+/// receives the whole call, a file's new text included, and text cut short is
+/// no JSON.
+fn hook_input_up_to(limit: u64) -> Option<serde_json::Value> {
     use std::io::{IsTerminal, Read};
     if std::io::stdin().is_terminal() {
         return None;
@@ -318,7 +333,7 @@ fn hook_input() -> Option<serde_json::Value> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut buf = Vec::new();
-        let _ = std::io::stdin().take(64 * 1024).read_to_end(&mut buf);
+        let _ = std::io::stdin().take(limit).read_to_end(&mut buf);
         let _ = tx.send(buf);
     });
     let buf = rx.recv_timeout(std::time::Duration::from_secs(1)).ok()?;
@@ -333,6 +348,8 @@ struct HookPlace {
     root: PathBuf,
     /// The data folder, with the user's switches.
     data: PathBuf,
+    /// The folders kept from coding agents.
+    entries: Vec<PathBuf>,
 }
 
 impl HookPlace {
@@ -359,7 +376,12 @@ impl HookPlace {
         {
             return None;
         }
-        Some(Self { start, root, data })
+        Some(Self {
+            start,
+            root,
+            data,
+            entries,
+        })
     }
 
     /// Whether the session works in a linked git worktree. The session's
@@ -422,6 +444,71 @@ fn stop_hook(repo: &std::path::Path, agent: HookAgent) {
             }
         }
     }
+}
+
+/// Before a tool call of an agent in the session that started in `repo`: when
+/// the call works in another project that has a wiki, tell the agent what
+/// CodeWiki knows of it, once for each agent of the session
+/// (`cw_core::hook_briefed`). Everything that is not a plain yes is silence:
+/// another host, input that is no JSON object, a call with no place, a place
+/// in the session's own project or in a folder with no wiki, a folder kept
+/// from coding agents (the session's or the other one), a project that was
+/// judged before, a state that cannot be kept (or every call would say it
+/// again), a linked worktree, and any error. The checks run cheapest first;
+/// nothing opens the index, and no git call is made before the last two.
+fn tool_use_hook(repo: &std::path::Path, agent: HookAgent) {
+    // Only Claude Code has this hook: the input is the one its reference
+    // describes, and what another host would make of the answer is not known.
+    if !matches!(agent, HookAgent::ClaudeCode) {
+        return;
+    }
+    // Without the host's project folder there is no telling another project
+    // from the session's own.
+    if repo == std::path::Path::new(".")
+        && std::env::var_os("CLAUDE_PROJECT_DIR").is_none_or(|dir| dir.is_empty())
+    {
+        return;
+    }
+    let Some(input) = hook_input_up_to(8 * 1024 * 1024).filter(serde_json::Value::is_object) else {
+        return;
+    };
+    let Some(session) = input["session_id"].as_str().filter(|id| !id.is_empty()) else {
+        return;
+    };
+    let Some(place) = cw_wiki::briefing::tool_place(&input) else {
+        return;
+    };
+    // This also says nothing when the session's own folder is kept.
+    let Some(own) = HookPlace::of(repo) else {
+        return;
+    };
+    let Some(root) = cw_wiki::briefing::other_project(&place, &own.root) else {
+        return;
+    };
+    if cw_core::agents_off::blocking(&own.entries, &root).is_some() {
+        return;
+    }
+    use cw_core::hook_briefed::{agent_key, mark, seen};
+    let agent = agent_key(input["agent_id"].as_str());
+    if seen(&own.data, session, agent, &root) {
+        return;
+    }
+    // Kept before the git call, so that a worktree is judged once as well.
+    if mark(&own.data, session, agent, &root).is_err() || cw_wiki::git::is_linked_worktree(&root) {
+        return;
+    }
+    let Ok(text) = cw_wiki::briefing::other_project_briefing(&own.root, &root) else {
+        return;
+    };
+    println!(
+        "{}",
+        serde_json::json!({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "additionalContext": text,
+            }
+        })
+    );
 }
 
 /// Print the session-start briefing for the repository at `repo`. Every
@@ -1110,6 +1197,7 @@ fn main() -> ExitCode {
         let _ = std::panic::catch_unwind(|| match event {
             HookEvent::SessionStart { agent } => session_start_hook(&cli.repo, agent),
             HookEvent::Stop { agent } => stop_hook(&cli.repo, agent),
+            HookEvent::ToolUse { agent } => tool_use_hook(&cli.repo, agent),
         });
         return ExitCode::SUCCESS;
     }

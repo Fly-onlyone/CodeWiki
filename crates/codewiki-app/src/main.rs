@@ -548,6 +548,12 @@ struct AppView {
     /// A repository was opened: the sidebar's filter is emptied in the next
     /// frame, which has the window that takes.
     filter_reset: bool,
+    /// Whether the sidebar's filter field is drawn. The search icon shows
+    /// it; emptying the filter hides it.
+    filter_shown: bool,
+    /// The field was just shown: on the next frame, which draws it, its
+    /// input takes the focus.
+    filter_focus_pending: bool,
     /// The sidebar's filter of the notes, by name and folder.
     sidebar_filter: Entity<InputState>,
     /// The notes the filter leaves, in the order they are drawn, which Up,
@@ -868,6 +874,8 @@ impl AppView {
             folders: sidebar_tree::Tree::default(),
             shown_note: None,
             filter_reset: false,
+            filter_shown: false,
+            filter_focus_pending: false,
             sidebar_filter,
             sidebar_matches: suggest::Suggestions::default(),
             find_open: false,
@@ -2247,16 +2255,10 @@ impl AppView {
     }
 
     /// Whether Home shows its search field now: `live::home_has_search`
-    /// over the projects Home lists, which leave out every linked worktree
-    /// but the open one (`listed` in `home_doc`).
+    /// over the projects Home lists ([`listed`]).
     fn home_shows_search(&self) -> bool {
         let current = self.repo.as_ref().map(|repo| repo.id.as_str());
-        live::home_has_search(
-            self.repos
-                .iter()
-                .filter(|repo| repo.worktree_of.is_none() || current == Some(repo.id.as_str()))
-                .count(),
-        )
+        live::home_has_search(listed(&self.repos, &self.repos, &self.kept, current).len())
     }
 
     /// Show Home, unless it is on screen already.
@@ -3389,7 +3391,7 @@ impl AppView {
             Command::CloseTab => self.close_tabs(tab_ops::Close::One(self.active_tab), cx),
             Command::ToggleSidebar => self.toggle_pane(Pane::Sidebar, cx),
             Command::ToggleDetails => self.toggle_pane(Pane::Details, cx),
-            Command::FilterNotes => self.focus_filter(window, cx),
+            Command::FilterNotes => self.focus_filter(cx),
             Command::FindInNote => self.open_find(window, cx),
             Command::CollapseFolders => self.collapse_folders(cx),
             Command::ExpandFolders => self.expand_folders(cx),
@@ -4144,22 +4146,10 @@ impl AppView {
     }
 
     /// The ids of the projects Home's list holds for `text`, among those it
-    /// lists (`listed` in `home_doc`), in the order it shows them.
+    /// lists ([`listed`]), in the order it shows them.
     fn home_matches(&self, text: &str) -> Vec<String> {
         let current = self.repo.as_ref().map(|repo| repo.id.as_str());
-        let projects: Vec<live::Project> = self
-            .repos
-            .iter()
-            .filter(|repo| repo.worktree_of.is_none() || current == Some(repo.id.as_str()))
-            .map(|repo| live::Project {
-                id: &repo.id,
-                name: &repo.name,
-                path: &repo.path,
-                kept: &live::OPEN,
-                worktrees: 0,
-                worktree_of: None,
-            })
-            .collect();
+        let projects = listed(&self.repos, &self.repos, &self.kept, current);
         live::home_matches(&projects, &self.recent, text)
             .into_iter()
             .map(|project| project.id.to_string())
@@ -4545,11 +4535,36 @@ impl AppView {
         cx.notify();
     }
 
-    /// Empty the sidebar's filter, which gives the tree back as it was.
+    /// Empty the sidebar's filter, which gives the tree back as it was, and
+    /// hide its field. The focus goes to the app when the field had it, or
+    /// it would be on a field that is not drawn.
     fn clear_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.filter_focused(window, cx) {
+            window.focus(&self.focus, cx);
+        }
+        self.filter_shown = false;
+        self.filter_focus_pending = false;
         self.sidebar_filter
             .update(cx, |input, cx| input.set_value("", window, cx));
         self.filter_notes("", None, cx);
+    }
+
+    /// The search icon of the sidebar: show the filter and put the focus in
+    /// it, or empty and hide it.
+    fn toggle_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.filter_shown {
+            self.clear_filter(window, cx);
+        } else {
+            self.show_filter();
+        }
+        cx.notify();
+    }
+
+    /// Show the sidebar's filter. The field is not drawn yet, so its input
+    /// takes the focus in the next frame.
+    fn show_filter(&mut self) {
+        self.filter_shown = true;
+        self.filter_focus_pending = true;
     }
 
     /// Enter in the sidebar's filter: the note the keys highlight, or the
@@ -4587,25 +4602,21 @@ impl AppView {
             .is_focused(window)
     }
 
-    /// Escape in the sidebar's filter: the first empties it, which gives the
-    /// tree back as it was; the next leaves it.
+    /// Escape in the sidebar's filter: one press empties it, which gives the
+    /// tree back as it was, hides the field and leaves it.
     fn filter_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = self.sidebar_filter.read(cx).value().to_string();
-        if text.is_empty() {
-            window.focus(&self.focus, cx);
-        } else {
-            self.clear_filter(window, cx);
-        }
+        window.focus(&self.focus, cx);
+        self.clear_filter(window, cx);
         cx.notify();
     }
 
-    /// Show the sidebar, if it is hidden, and put the focus in its filter.
-    fn focus_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Show the sidebar, if it is hidden, and its filter, and put the focus
+    /// in the filter.
+    fn focus_filter(&mut self, cx: &mut Context<Self>) {
         if !self.sidebar_open {
             self.toggle_pane(Pane::Sidebar, cx);
         }
-        self.sidebar_filter
-            .update(cx, |input, cx| input.focus(window, cx));
+        self.show_filter();
         cx.notify();
     }
 
@@ -4775,6 +4786,15 @@ impl AppView {
                             ),
                     )
                     .child(
+                        IconButton::new("filter-notes", icons::SEARCH)
+                            .toggled(self.filter_shown)
+                            .tooltip("Filter notes")
+                            .small()
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.toggle_filter(window, cx)),
+                            ),
+                    )
+                    .child(
                         IconButton::new("collapse-folders", icons::COLLAPSE_ALL)
                             .tooltip("Collapse all folders")
                             .small()
@@ -4787,11 +4807,11 @@ impl AppView {
                             .on_click(cx.listener(|this, _, _, cx| this.expand_folders(cx))),
                     ),
             )
-            .child(
-                div().px_3().pb_2().child(
+            .when(self.filter_shown, |sidebar| {
+                sidebar.child(div().px_3().pb_2().child(
                     TextField::new("sidebar-filter", &self.sidebar_filter).icon(icons::SEARCH),
-                ),
-            )
+                ))
+            })
             // Scrolled through a handle of the view's own, so that a note can
             // be revealed in it (`reveal_note`).
             .child(
@@ -5944,37 +5964,6 @@ impl AppView {
 
     /// Home, from the registered repositories and the open one.
     fn home_doc(&self, cx: &App) -> Doc {
-        // A worktree is no project. The one that is open is still shown,
-        // so that Home says where the app is.
-        // Its repository's row says how many worktrees it has.
-        fn listed<'a>(
-            repos: &'a [Repo],
-            all: &'a [Repo],
-            kept: &'a std::collections::HashMap<String, live::Kept>,
-            current: Option<&str>,
-        ) -> Vec<live::Project<'a>> {
-            repos
-                .iter()
-                .filter(|repo| repo.worktree_of.is_none() || current == Some(repo.id.as_str()))
-                .map(|repo| live::Project {
-                    id: &repo.id,
-                    name: &repo.name,
-                    path: &repo.path,
-                    kept: kept.get(&repo.id).unwrap_or(&live::OPEN),
-                    worktrees: all
-                        .iter()
-                        .filter(|other| other.worktree_of.as_deref() == Some(repo.id.as_str()))
-                        .count(),
-                    // By name when the repository is registered, else by
-                    // the id the backend gave.
-                    worktree_of: repo.worktree_of.as_deref().map(|main| {
-                        all.iter()
-                            .find(|other| other.id == main)
-                            .map_or(main, |other| other.name.as_str())
-                    }),
-                })
-                .collect()
-        }
         let current = self.repo.as_ref().map(|repo| repo.id.as_str());
         let projects = listed(&self.repos, &self.repos, &self.kept, current);
         let missing = listed(&self.missing, &self.repos, &self.kept, current);
@@ -6646,9 +6635,15 @@ impl Render for AppView {
                 window.focus(&self.focus, cx);
             }
         }
-        // Another repository was opened: its sidebar starts unfiltered.
+        // Another repository was opened: its sidebar starts unfiltered, and
+        // without the field.
         if std::mem::take(&mut self.filter_reset) {
             self.clear_filter(window, cx);
+        }
+        // The filter was just shown, so its field is drawn now.
+        if std::mem::take(&mut self.filter_focus_pending) {
+            self.sidebar_filter
+                .update(cx, |input, cx| input.focus(window, cx));
         }
         self.draw_queued_diagrams(cx);
         // A start argument carried out in the last frame has been drawn now.
@@ -6935,6 +6930,39 @@ fn toolbar_fit(width: f32, update: bool) -> ToolbarFit {
     } else {
         ToolbarFit::Tight
     }
+}
+
+/// The projects Home lists from `repos`. A worktree is no project; the one
+/// that is open (`current`) is still shown, so that Home says where the app
+/// is. A project's row says how many worktrees it has, counted in `all`.
+/// Home's list, its search and the keys of the search all go by this.
+fn listed<'a>(
+    repos: &'a [Repo],
+    all: &'a [Repo],
+    kept: &'a std::collections::HashMap<String, live::Kept>,
+    current: Option<&str>,
+) -> Vec<live::Project<'a>> {
+    repos
+        .iter()
+        .filter(|repo| repo.worktree_of.is_none() || current == Some(repo.id.as_str()))
+        .map(|repo| live::Project {
+            id: &repo.id,
+            name: &repo.name,
+            path: &repo.path,
+            kept: kept.get(&repo.id).unwrap_or(&live::OPEN),
+            worktrees: all
+                .iter()
+                .filter(|other| other.worktree_of.as_deref() == Some(repo.id.as_str()))
+                .count(),
+            // By name when the repository is registered, else by the id the
+            // backend gave.
+            worktree_of: repo.worktree_of.as_deref().map(|main| {
+                all.iter()
+                    .find(|other| other.id == main)
+                    .map_or(main, |other| other.name.as_str())
+            }),
+        })
+        .collect()
 }
 
 /// The search field's placeholder, whole and short.

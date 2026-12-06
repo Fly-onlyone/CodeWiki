@@ -1068,3 +1068,133 @@ fn a_linked_worktree_of_another_project_is_silent() {
     let input = read_of("s1", session.path(), &other.path().join("src/lib.rs"));
     assert!(tool_use(session.path(), data.path(), &input).contains("PreToolUse"));
 }
+
+#[test]
+fn a_session_in_a_linked_worktree_is_not_told_about_its_main_checkout() {
+    let data = tempfile::tempdir().unwrap();
+    let main = project_with_wiki(data.path());
+    git(main.path(), &["init", "-q", "-b", "main"]);
+    git(main.path(), &["add", "-A", "-f"]);
+    git(main.path(), &["commit", "-q", "-m", "first"]);
+    let holder = tempfile::tempdir().unwrap();
+    let linked = holder.path().join("linked");
+    git(
+        main.path(),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            linked.to_str().unwrap(),
+            "-b",
+            "side",
+        ],
+    );
+    // The session works in the worktree and reads a file of the checkout it
+    // was made from: the same repository.
+    let input = read_of("s1", &linked, &main.path().join("src/lib.rs"));
+    assert_eq!(tool_use(&linked, data.path(), &input), "");
+    // Another repository is still another project.
+    let other = project_with_wiki(data.path());
+    let input = read_of("s1", &linked, &other.path().join("src/lib.rs"));
+    assert!(tool_use(&linked, data.path(), &input).contains("PreToolUse"));
+}
+
+#[test]
+fn a_vault_with_no_notes_is_no_wiki() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let empty = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(empty.path().join("obsidian/.codewiki")).unwrap();
+    std::fs::write(empty.path().join("a.txt"), "x").unwrap();
+    let input = read_of("s1", session.path(), &empty.path().join("a.txt"));
+    assert_eq!(tool_use(session.path(), data.path(), &input), "");
+}
+
+#[test]
+fn the_text_for_another_project_holds_no_order_to_sync_or_write() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let other = project_with_wiki(data.path());
+    let input = read_of("s1", session.path(), &other.path().join("src/lib.rs"));
+    let text = context(&tool_use(session.path(), data.path(), &input));
+    for phrase in [
+        "for files you changed",
+        "write notes",
+        "`sync_wiki`",
+        "`list_waiting_notes`",
+        "`get_note_brief`",
+        "`submit_note`",
+        "Call them",
+    ] {
+        assert!(!text.contains(phrase), "{phrase}: {text}");
+    }
+}
+
+/// Run the hook with `stdin` and say whether all of it was taken.
+fn tool_use_writing(project: &Path, data: &Path, stdin: Vec<u8>) -> (String, bool) {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_codewiki"))
+        .current_dir(project)
+        .args(["hook", "tool-use"])
+        .env("CODEWIKI_DATA_DIR", data)
+        .env("CLAUDE_PROJECT_DIR", project)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the codewiki binary runs");
+    let mut pipe = child.stdin.take().unwrap();
+    // A writer of its own, as a host has: the hook may answer before the end.
+    let writer = std::thread::spawn(move || pipe.write_all(&stdin).is_ok());
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    (stdout(&output), writer.join().unwrap())
+}
+
+#[test]
+fn a_write_with_a_long_text_is_briefed_and_one_beyond_the_cap_is_silent() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let other = project_with_wiki(data.path());
+    let file = other.path().join("src/new.rs");
+    let write = |len: usize, id: &str| {
+        let input = call(
+            id,
+            session.path(),
+            "Write",
+            serde_json::json!({ "file_path": file, "content": "x".repeat(len) }),
+        );
+        input.to_string().into_bytes()
+    };
+    // Over the 64 KiB the other hooks read.
+    let (answer, taken) = tool_use_writing(session.path(), data.path(), write(100 * 1024, "s1"));
+    assert!(taken && answer.contains("PreToolUse"), "{answer}");
+    // Over the cap: nothing said, and the host could still write all of it.
+    let (answer, taken) =
+        tool_use_writing(session.path(), data.path(), write(9 * 1024 * 1024, "s2"));
+    assert_eq!(answer, "");
+    assert!(taken, "the hook reads the input to its end");
+}
+
+#[test]
+fn a_path_on_another_machine_is_never_looked_up() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let started = std::time::Instant::now();
+    for tool_input in [
+        serde_json::json!({ "file_path": r"\\unreachable-host\share\a.rs" }),
+        serde_json::json!({ "path": "//unreachable-host/share" }),
+        serde_json::json!({ "file_path": r"\\?\UNC\unreachable-host\share\a.rs" }),
+        serde_json::json!({ "command": "dir" }),
+    ] {
+        let cwd = if tool_input.get("command").is_some() {
+            std::path::PathBuf::from(r"\\unreachable-host\share")
+        } else {
+            session.path().to_path_buf()
+        };
+        let input = call("s1", &cwd, "Read", tool_input);
+        assert_eq!(tool_use(session.path(), data.path(), &input), "");
+    }
+    assert!(started.elapsed() < std::time::Duration::from_secs(4));
+}

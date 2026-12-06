@@ -186,6 +186,14 @@ pub fn session_start(root: &Path, explain: Explain) -> Result<String> {
 /// a wiki that is behind the code becomes an order in the same cases, when no
 /// note waits yet ([`sync_sentence`]).
 pub fn brief(root: &Path, explain: Explain) -> Result<Briefing> {
+    brief_for(root, explain, false)
+}
+
+/// [`brief`]. With `other` the lines are facts about the project at `root`
+/// for an agent that works in another one (`other_project_briefing`): none
+/// names a tool without `repo` or tells the agent to write notes, since
+/// nothing of it is the session's to do.
+fn brief_for(root: &Path, explain: Explain, other: bool) -> Result<Briefing> {
     let vault = root.join(VAULT_DIR);
     let meta = VaultMeta::load(&vault)?;
     let home = vault.join(HOME_NOTE);
@@ -214,9 +222,14 @@ pub fn brief(root: &Path, explain: Explain) -> Result<Briefing> {
         }
         (at, Some(head)) => {
             out.push_str(&format!(
-                "The wiki is stale: it was generated at commit {}, and HEAD is {}. The MCP tool `sync_wiki` brings it up to date.",
+                "The wiki is stale: it was generated at commit {}, and HEAD is {}.{}",
                 at.map_or("unknown", short),
-                short(&head)
+                short(&head),
+                if other {
+                    " A sync of that project brings it up to date."
+                } else {
+                    " The MCP tool `sync_wiki` brings it up to date."
+                }
             ));
             // With notes waiting, the batch ordered below syncs first.
             if waiting.total() == 0
@@ -243,7 +256,15 @@ pub fn brief(root: &Path, explain: Explain) -> Result<Briefing> {
             " (changes to human-edited notes that wait for review; those notes may lag behind the code)"
         }
     ));
-    if waiting.total() > 0 {
+    if waiting.total() > 0 && other {
+        out.push_str(&format!(
+            "Notes waiting for an explanation: {} ({} whose explanation may be behind the code, {} never explained).
+",
+            waiting.total(),
+            waiting.behind,
+            waiting.unexplained
+        ));
+    } else if waiting.total() > 0 {
         out.push_str(&format!(
             "Notes waiting for an explanation: {} ({} whose explanation may be behind the code, {} never explained). CodeWiki writes each note's facts from the code; what the thing is for and how it works is written by a coding agent, with the MCP tools `list_waiting_notes`, `get_note_brief` and `submit_note`. {}\n",
             waiting.total(),
@@ -252,7 +273,9 @@ pub fn brief(root: &Path, explain: Explain) -> Result<Briefing> {
             explain_sentence(explain, waiting.total())
         ));
     }
-    out.push_str(TOOLS_LINE);
+    if !other {
+        out.push_str(TOOLS_LINE);
+    }
     Ok(Briefing {
         text: out,
         ordered_head,
@@ -269,20 +292,41 @@ pub fn tool_place(input: &serde_json::Value) -> Option<PathBuf> {
     fn text(value: &serde_json::Value) -> Option<&str> {
         value.as_str().filter(|s| !s.trim().is_empty())
     }
-    let cwd = text(&input["cwd"]).map(PathBuf::from);
+    let cwd = text(&input["cwd"]);
     let tool = &input["tool_input"];
     let named = ["file_path", "notebook_path", "path"]
         .iter()
         .find_map(|key| text(&tool[key]));
+    // Before any call to the file system: a path on another machine may take
+    // seconds to answer, or never, and the hook has a few seconds.
+    if cwd.into_iter().chain(named).any(is_remote) {
+        return None;
+    }
     let path = match named {
         Some(named) if Path::new(named).is_absolute() => PathBuf::from(named),
-        Some(named) => cwd?.join(named),
-        None => cwd?,
+        Some(named) => PathBuf::from(cwd?).join(named),
+        None => PathBuf::from(cwd?),
     };
     path.ancestors()
         .find(|dir| dir.is_dir())?
         .canonicalize()
         .ok()
+}
+
+/// Whether `path` names another machine: it starts with two separators
+/// (`\\host\share`, `//host/share`, `\\?\UNC\host\share`, `\\.\device`), unless
+/// it is a drive in the long form (`\\?\D:\...`).
+fn is_remote(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    let separator = |at: usize| matches!(bytes.get(at), Some(b'\\' | b'/'));
+    if !(separator(0) && separator(1)) {
+        return false;
+    }
+    let long_drive = bytes.get(2) == Some(&b'?')
+        && separator(3)
+        && bytes.get(4).is_some_and(u8::is_ascii_alphabetic)
+        && bytes.get(5) == Some(&b':');
+    !long_drive
 }
 
 /// The root of another project that has a wiki, when `place` lies in one:
@@ -324,13 +368,16 @@ pub fn other_project_text(session: &Path, root: &Path, facts: &str) -> String {
 }
 
 /// [`other_project_text`] for the project at `root`, read from its vault.
-pub fn other_project_briefing(session: &Path, root: &Path) -> Result<String> {
-    let briefing = brief(root, Explain::Facts)?;
-    let facts = briefing
-        .text
-        .strip_suffix(TOOLS_LINE)
-        .unwrap_or(&briefing.text);
-    Ok(other_project_text(session, root, facts))
+/// `None` when the vault holds no wiki yet (no notes, or no home note): a
+/// folder that only has the manifest folder is no project to tell about.
+pub fn other_project_briefing(session: &Path, root: &Path) -> Result<Option<String>> {
+    let vault = root.join(VAULT_DIR);
+    let meta = VaultMeta::load(&vault)?;
+    if meta.notes.is_empty() || !vault.join(HOME_NOTE).is_file() {
+        return Ok(None);
+    }
+    let briefing = brief_for(root, Explain::Facts, true)?;
+    Ok(Some(other_project_text(session, root, &briefing.text)))
 }
 
 /// What the hook at the end of an agent's turn does ([`stop`]).
@@ -718,5 +765,22 @@ mod tests {
         // The host cuts at 10,000 characters.
         let long = other_project_text(Path::new("a"), Path::new("b"), &"x".repeat(20_000));
         assert!(long.chars().count() <= TOOL_USE_LIMIT);
+    }
+
+    #[test]
+    fn a_path_on_another_machine_is_no_place() {
+        for path in [
+            r"\\host\share\a.rs",
+            "//host/share/a.rs",
+            r"\\?\UNC\host\share",
+            r"\\.\pipe\x",
+        ] {
+            assert!(is_remote(path), "{path}");
+            let input = serde_json::json!({ "cwd": path, "tool_input": {} });
+            assert_eq!(tool_place(&input), None, "{path}");
+        }
+        for path in [r"\\?\D:\work", r"D:\work", "/tmp/x", "a/b", r"\x"] {
+            assert!(!is_remote(path), "{path}");
+        }
     }
 }

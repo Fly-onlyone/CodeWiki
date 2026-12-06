@@ -12,9 +12,11 @@
 //! Only the newest [`MAX_SESSIONS`] sessions are kept. It is never in the
 //! repository.
 //!
-//! Two hooks that run at the same moment (parallel tool calls) may both read
-//! the file before either writes it, and so both brief once. That repeats one
-//! message and breaks nothing, so there is no lock.
+//! There is no lock. Two hooks that run at the same moment (parallel tool
+//! calls) may both read the file before either writes it. If they judge the
+//! same root, both brief once, which repeats one message. If they judge
+//! different roots, the later write can lose the earlier root, so that
+//! project may be briefed a second time. Neither breaks anything.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -126,8 +128,14 @@ pub fn mark(data_dir: &Path, session: &str, agent: &str, root: &Path) -> Result<
     Ok(())
 }
 
-/// Delete the oldest session files beyond [`MAX_SESSIONS`], never `keep`.
+/// How old a draft must be before it is taken for left over: a hook killed
+/// between its write and its rename leaves one, and no one reads it.
+const DRAFT_AGE: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// Delete the drafts left over for a day, then the oldest session files
+/// beyond [`MAX_SESSIONS`], never `keep`.
 fn prune(dir: &Path, keep: &Path) {
+    prune_drafts(dir, DRAFT_AGE);
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
@@ -143,6 +151,25 @@ fn prune(dir: &Path, keep: &Path) {
     let surplus = files.len() - MAX_SESSIONS;
     for (_, path) in files.into_iter().filter(|(_, p)| p != keep).take(surplus) {
         let _ = std::fs::remove_file(path);
+    }
+}
+
+/// Delete the `*.tmp` drafts in `dir` that are older than `age`.
+fn prune_drafts(dir: &Path, age: std::time::Duration) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.filter_map(|entry| entry.ok()) {
+        let path = entry.path();
+        let old = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .ok()
+            .and_then(|time| time.elapsed().ok())
+            .is_some_and(|elapsed| elapsed >= age);
+        if path.extension().is_some_and(|ext| ext == "tmp") && old {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 
@@ -223,6 +250,27 @@ mod tests {
         assert_eq!(kept, MAX_SESSIONS);
         assert!(!seen(data, "s0", MAIN, root), "the oldest went first");
         assert!(seen(data, "s54", MAIN, root), "the newest stays");
+    }
+
+    #[test]
+    fn a_draft_left_over_for_a_day_is_deleted() {
+        let data = tempfile::tempdir().unwrap();
+        let dir = data.path().join(DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (old, young) = (dir.join("a.1.tmp"), dir.join("b.2.tmp"));
+        std::fs::write(&old, "x").unwrap();
+        std::fs::write(&young, "x").unwrap();
+        let day_ago = std::time::SystemTime::now() - DRAFT_AGE - std::time::Duration::from_secs(60);
+        std::fs::File::options()
+            .write(true)
+            .open(&old)
+            .unwrap()
+            .set_modified(day_ago)
+            .unwrap();
+        // The pass that a new session's file starts.
+        mark(data.path(), "s1", MAIN, Path::new("D:/x")).unwrap();
+        assert!(!old.exists(), "the old draft goes");
+        assert!(young.exists(), "a draft that may be in use stays");
     }
 
     #[test]

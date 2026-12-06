@@ -331,12 +331,28 @@ fn hook_input_up_to(limit: u64) -> Option<serde_json::Value> {
         return None;
     }
     let (tx, rx) = std::sync::mpsc::channel();
+    let (drained_tx, drained_rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
+        let mut stdin = std::io::stdin();
         let mut buf = Vec::new();
-        let _ = std::io::stdin().take(limit).read_to_end(&mut buf);
+        let _ = Read::by_ref(&mut stdin).take(limit).read_to_end(&mut buf);
+        let over = buf.len() as u64 >= limit;
         let _ = tx.send(buf);
+        if over {
+            // Read on, and throw it away: the host writes the whole input,
+            // and how it takes a pipe that closed under its write is not
+            // known here.
+            let _ = std::io::copy(&mut stdin, &mut std::io::sink());
+            let _ = drained_tx.send(());
+        }
     });
     let buf = rx.recv_timeout(std::time::Duration::from_secs(1)).ok()?;
+    if buf.len() as u64 >= limit {
+        // Too long to be read as it is; wait for the rest to be taken, as
+        // long as the hook's time allows.
+        let _ = drained_rx.recv_timeout(std::time::Duration::from_secs(3));
+        return None;
+    }
     serde_json::from_slice(&buf).ok()
 }
 
@@ -493,11 +509,22 @@ fn tool_use_hook(repo: &std::path::Path, agent: HookAgent) {
     if seen(&own.data, session, agent, &root) {
         return;
     }
-    // Kept before the git call, so that a worktree is judged once as well.
+    // Kept before the git calls and before the briefing, which may be slow:
+    // a call that is judged silent, or a briefing that takes long, must not be
+    // paid for again at every tool call.
     if mark(&own.data, session, agent, &root).is_err() || cw_wiki::git::is_linked_worktree(&root) {
         return;
     }
-    let Ok(text) = cw_wiki::briefing::other_project_briefing(&own.root, &root) else {
+    // A session in a linked worktree that touches the main checkout it was
+    // made from works in the same repository.
+    let key = cw_core::hook_briefed::folder_key;
+    let of_this_repository = [&own.start, &own.root].into_iter().any(|folder| {
+        cw_wiki::git::main_checkout(folder).is_some_and(|main| key(&main) == key(&root))
+    });
+    if of_this_repository {
+        return;
+    }
+    let Ok(Some(text)) = cw_wiki::briefing::other_project_briefing(&own.root, &root) else {
         return;
     };
     println!(

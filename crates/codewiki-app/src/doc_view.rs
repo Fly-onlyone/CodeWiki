@@ -72,9 +72,9 @@ const SHARE_GAP: f32 = 8.0;
 const SHARE_LABEL: f32 = 24.0;
 /// The narrowest a stat tile or a theme card gets before the row wraps.
 pub(crate) const TILE_MIN: f32 = 180.0;
-/// TradingAgent, `MuiTableRow`: the primary color at 5% under the pointer.
+/// `MuiTableRow`: the primary color at 5% under the pointer.
 const ROW_HOVER: f32 = 0.05;
-/// TradingAgent, `MuiTableCell`: the muted color at 30% between rows, and
+/// `MuiTableCell`: the muted color at 30% between rows, and
 /// the sidebar color at 40% behind the head.
 const ROW_LINE: f32 = 0.3;
 const HEAD_FILL: f32 = 0.4;
@@ -352,7 +352,7 @@ impl Render for DocPage {
             .relative()
             .child(items)
             .child(Scrollbar::vertical(&self.list))
-            // TradingAgent's `pageEntrance`: the page rises into place.
+            // The page rises into place.
             .enter(entrance, Enter::PAGE)
     }
 }
@@ -414,7 +414,7 @@ fn draw_strip(
         },
     };
     let frame = frame.when(last, |frame| frame.pb(px(48.)));
-    // TradingAgent's `staggerCascade`: the first strips of a page arrive one
+    // The first strips of a page arrive one
     // after another. Table rows make their own, quicker entrance.
     match strip {
         Strip::Title | Strip::Block(_) | Strip::TableHead(_) if index < STAGGER_CAP => frame
@@ -1112,7 +1112,7 @@ impl RenderOnce for LinkedLine {
     }
 }
 
-/// TradingAgent's metric tile: a label, a large figure that counts up when
+/// A metric tile: a label, a large figure that counts up when
 /// the tile appears, and a note under it. `id` names the tile.
 pub fn stat_tile(stat: &Stat, id: ElementId, cx: &App) -> Div {
     let theme = cx.theme();
@@ -1233,7 +1233,7 @@ fn table_row(
         .items_center()
         .bg(primary.opacity(ROW_HOVER * lit))
         .when(!last, |row| row.border_b_1().border_color(rule))
-        // TradingAgent's bar down the left edge of the row under the
+        // A bar down the left edge of the row under the
         // pointer. It scales in there; here it fades in.
         .child(
             div()
@@ -1246,7 +1246,7 @@ fn table_row(
         )
         .children(cells);
     let element = hover.attach(element);
-    // TradingAgent's `listStagger`, for the rows a reader sees first.
+    // The rows a reader sees first.
     if row_index < STAGGER_CAP {
         element
             .enter(

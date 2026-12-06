@@ -17,7 +17,7 @@ Question: does `gpui-kit =0.9.1` build and run on this machine, and can it rende
 Question: can a Rust renderer draw the Mermaid found in real vaults?
 
 - Renderer: `merman` 0.9.3 with `default-features = false` and features `svg`, `png`, `diagram-flowchart`, `diagram-sequence`, `diagram-state`.
-- Corpus: every Mermaid block in five vaults (this repository, TradingAgent, ZZZ bot, Image Sorter, MusicMod).
+- Corpus: every Mermaid block in five vaults (this repository and four others, among them ZZZ bot, Image Sorter and MusicMod).
 - Result: 62 of 65 blocks render (95.4%), mean 1.1 ms, slowest 3.2 ms.
 - The 3 failures are flowchart labels written as `[/ws/agent]`. `[/` opens a parallelogram in Mermaid, so the source itself is invalid; the notes need `["/ws/agent"]`.
 - `sequenceDiagram` with `autonumber` renders with visible numbers.

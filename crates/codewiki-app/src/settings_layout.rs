@@ -1,6 +1,6 @@
 //! The measures of the Settings page that are a matter of taste.
 //!
-//! Numbers copied from Material UI or TradingAgent stay in `mui/`, beside
+//! Numbers copied from Material UI stay in `mui/`, beside
 //! the component they belong to, with their source. What is here has no
 //! source to copy: how wide the category list is, how a row of a setting is
 //! divided, how much room the entry button takes. They are in one place so

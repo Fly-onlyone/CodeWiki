@@ -53,7 +53,7 @@ const SETTING: &str = "zoom";
 const WHEEL_IDLE: Duration = Duration::from_millis(400);
 
 /// How long the zoom level stays in the title bar after a change. Not a
-/// motion of MUI or of TradingAgent: long enough to read the figure while the
+/// motion of MUI: long enough to read the figure while the
 /// wheel turns, and gone soon after it stops.
 const LEVEL_HOLD: Duration = Duration::from_millis(1500);
 

@@ -40,6 +40,10 @@ pub enum Action {
     AutoExplain(bool),
     /// Choose how many waiting notes a session explains by itself.
     AutoExplainCount(cw_core::auto_explain::Count),
+    /// Let coding agents add projects to the list, or stop them.
+    AgentsOpen(bool),
+    /// Let coding agents remove projects from the list, or stop them.
+    AgentsClose(bool),
     /// Start the app on the wiki map of the repository it opens, or on Home.
     OpenLast(bool),
     /// Keep which folders of the sidebar are open for the next run, or stop.

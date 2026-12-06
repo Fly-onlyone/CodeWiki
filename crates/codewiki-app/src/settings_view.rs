@@ -18,6 +18,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use cw_client::{Backend, Origin};
+use cw_core::agent_projects;
 use cw_core::agents_off::{self, Added, Removed};
 use cw_core::auto_explain::{self, Count};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -106,6 +107,10 @@ pub struct State {
     auto_explain: bool,
     /// How many notes they explain, kept while the switch is off.
     auto_explain_count: Count,
+    /// Whether coding agents may add projects to the list.
+    agents_open: bool,
+    /// Whether coding agents may remove projects from the list.
+    agents_close: bool,
     menu: Option<OpenMenu>,
     /// Holds the focus while the list of a select is open.
     menu_focus: FocusHandle,
@@ -165,6 +170,8 @@ impl State {
             agents_note: None,
             auto_explain: auto_explain::load(&cw_core::paths::data_dir()),
             auto_explain_count: auto_explain::load_count(&cw_core::paths::data_dir()),
+            agents_open: agent_projects::open_allowed(&cw_core::paths::data_dir()),
+            agents_close: agent_projects::close_allowed(&cw_core::paths::data_dir()),
             menu: None,
             menu_focus,
         };
@@ -298,6 +305,7 @@ impl AppView {
         self.reload_agents_off();
         // The switch and the count are files another program may change.
         self.reload_auto_explain();
+        self.reload_agent_projects();
         // The address of the saved backend, to see and to change.
         let saved = cw_client::saved_remote().map(|remote| remote.url);
         self.settings
@@ -327,6 +335,7 @@ impl AppView {
         if category == Category::Repositories {
             self.reload_agents_off();
             self.reload_auto_explain();
+            self.reload_agent_projects();
         }
         self.settings.last = category;
         self.page = Page::Settings(category);
@@ -976,6 +985,40 @@ impl AppView {
                 }
                 cx.notify();
             }
+            Action::AgentsOpen(on) => {
+                match agent_projects::save_open(&cw_core::paths::data_dir(), *on) {
+                    Ok(()) => {
+                        log::info!(
+                            "agents may {} open new projects",
+                            if *on { "now" } else { "no longer" }
+                        );
+                        self.settings.agents_open = *on;
+                    }
+                    Err(error) => {
+                        log::warn!("the switch for opening projects could not be saved: {error}");
+                        self.settings.error =
+                            Some("Could not save the switch for opening projects.".into());
+                    }
+                }
+                cx.notify();
+            }
+            Action::AgentsClose(on) => {
+                match agent_projects::save_close(&cw_core::paths::data_dir(), *on) {
+                    Ok(()) => {
+                        log::info!(
+                            "agents may {} close projects",
+                            if *on { "now" } else { "no longer" }
+                        );
+                        self.settings.agents_close = *on;
+                    }
+                    Err(error) => {
+                        log::warn!("the switch for closing projects could not be saved: {error}");
+                        self.settings.error =
+                            Some("Could not save the switch for closing projects.".into());
+                    }
+                }
+                cx.notify();
+            }
             Action::KeepAgentsOut(folder) => self.keep_agents_out(folder, cx),
             Action::LetAgentsIn(folder) => self.let_agents_in(folder, cx),
             Action::PickAgentsFolder => self.pick_agents_folder(cx),
@@ -1000,6 +1043,14 @@ impl AppView {
         let data = cw_core::paths::data_dir();
         self.settings.auto_explain = auto_explain::load(&data);
         self.settings.auto_explain_count = auto_explain::load_count(&data);
+    }
+
+    /// Read the two switches for the project list again: files another
+    /// program may change.
+    fn reload_agent_projects(&mut self) {
+        let data = cw_core::paths::data_dir();
+        self.settings.agents_open = agent_projects::open_allowed(&data);
+        self.settings.agents_close = agent_projects::close_allowed(&data);
     }
 
     /// Read the list of folders kept from coding agents again.
@@ -1293,6 +1344,8 @@ impl AppView {
                     new_tab: crate::tab_prefs::new_tab_switch(cx),
                     auto_explain: self.settings.auto_explain,
                     auto_explain_count: self.settings.auto_explain_count,
+                    agents_open: self.settings.agents_open,
+                    agents_close: self.settings.agents_close,
                     log_level: level,
                     log_level_locked: cw_core::logs::level_in_env().is_some(),
                     logs_dir: &logs_dir,

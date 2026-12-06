@@ -107,6 +107,7 @@ mod tests {
             behind: Vec::new(),
             cited: Vec::new(),
             gone: None,
+            tested: false,
         }
     }
 

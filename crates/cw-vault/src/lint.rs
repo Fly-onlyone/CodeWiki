@@ -45,7 +45,7 @@ pub const INTEGRATION_MAX_WORDS: usize = 400;
 /// The most words a note of `kind` should hold. More is a warning.
 pub fn max_words(kind: NoteKind) -> usize {
     match kind {
-        NoteKind::Concept => CONCEPT_MAX_WORDS,
+        NoteKind::Concept | NoteKind::Suite => CONCEPT_MAX_WORDS,
         NoteKind::Integration => INTEGRATION_MAX_WORDS,
         _ => MAX_WORDS,
     }
@@ -490,6 +490,7 @@ mod tests {
         assert_eq!(lengths(NoteKind::Concept), 0);
         assert_eq!(lengths(NoteKind::Flow), 1);
         assert_eq!(max_words(NoteKind::Concept), CONCEPT_MAX_WORDS);
+        assert_eq!(max_words(NoteKind::Suite), CONCEPT_MAX_WORDS);
         assert_eq!(max_words(NoteKind::Integration), INTEGRATION_MAX_WORDS);
         assert_eq!(max_words(NoteKind::Pattern), MAX_WORDS);
     }
@@ -503,6 +504,41 @@ mod tests {
         assert!(!is_line_ref("fn read(key: &str) -> Option<String>"));
         assert!(!is_line_ref("std::fs::read"));
         assert!(!is_line_ref("src/lib.rs"));
+    }
+
+    #[test]
+    fn the_test_sections_of_a_concept_come_after_used_by() {
+        let filler = "Windows runs what the values under the key say, so the value is the whole setting \
+                      and nothing beside it can disagree. Only an installed copy offers the switch, \
+                      because a build from the sources would leave a value that names a program the \
+                      next build replaces.";
+        let plain = format!(
+            "---\ntags: [core]\n---\n\n# Widget\n\n> Starts the app at sign-in.\n\n## What it does\n\n{filler}\n\n## Used by\n\n- [[Gadget]] — from `run`\n\n## Gotchas\n\nThe value is quoted.\n\n## See also\n\n- [[_index]]\n"
+        );
+        let check = |text: &str| {
+            lint(
+                text,
+                "01-Core/Widget.md",
+                NoteKind::Concept,
+                &registry(),
+                Mode::Strict,
+            )
+        };
+        assert!(check(&plain).is_empty(), "{:?}", check(&plain));
+        let tested = plain.replace(
+            "## Gotchas",
+            "## Tested by\n\n- [[Gadget]] — a test\n\n## What the tests protect\n\nThe quoting.\n\n## Gotchas",
+        );
+        assert!(check(&tested).is_empty(), "{:?}", check(&tested));
+        let early = tested
+            .replace("## Used by", "## Later")
+            .replace("## What the tests protect", "## Used by")
+            .replace("## Later", "## What the tests protect");
+        let early = rules(&check(&early));
+        assert!(
+            !early.is_empty() && early.iter().all(|r| *r == "section-order"),
+            "{early:?}"
+        );
     }
 
     #[test]

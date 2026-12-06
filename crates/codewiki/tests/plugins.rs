@@ -360,7 +360,7 @@ fn has_template(kind: NoteKind) -> bool {
     use NoteKind::*;
     match kind {
         Home | Index => false,
-        Flow | Concept | Pattern | Integration | Operations | Glossary | Decision => true,
+        Flow | Concept | Pattern | Integration | Operations | Glossary | Decision | Suite => true,
     }
 }
 

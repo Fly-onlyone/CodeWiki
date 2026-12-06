@@ -233,21 +233,36 @@ fn a_brief_says_which_sections_are_the_agents() {
     assert_eq!(brief.text, read(root, &format!("obsidian/{PRICE}")));
     assert_eq!(brief.base, cw_vault::body_hash(&brief.text));
     let yours: Vec<&str> = brief.yours.iter().map(|y| y.heading.as_str()).collect();
-    assert_eq!(yours, ["What it does", "How it works", "Gotchas"]);
+    assert_eq!(
+        yours,
+        [
+            "What it does",
+            "How it works",
+            "What the tests protect",
+            "Gotchas"
+        ]
+    );
     assert!(
         brief
             .yours
             .iter()
             .all(|y| y.written_by != "agent" && !y.prose_only)
     );
-    let gotchas = &brief.yours[2];
+    let gotchas = &brief.yours[3];
     assert_eq!(
         (gotchas.written_by.as_str(), gotchas.text.as_str()),
         ("nobody", "")
     );
     assert_eq!(
         brief.rules,
-        ["Source", "Items", "Depends on", "Used by", "See also"]
+        [
+            "Source",
+            "Items",
+            "Depends on",
+            "Used by",
+            "Tested by",
+            "See also"
+        ]
     );
     assert_eq!(brief.sources.len(), 1);
     assert_eq!(brief.sources[0].path, "crates/engine/src/pricing.rs");
@@ -348,7 +363,7 @@ fn a_submission_is_woven_into_the_note_and_recorded() {
     // The brief shows the agent its own text.
     let brief = explanations::brief(root, PRICE).unwrap();
     let by: Vec<&str> = brief.yours.iter().map(|y| y.written_by.as_str()).collect();
-    assert_eq!(&by[1..], ["agent", "agent"]);
+    assert_eq!(&by[1..], ["agent", "nobody", "agent"]);
     assert_eq!(brief.yours[1].text, WORKS);
     assert_eq!(brief.explained_by.as_deref(), Some("test-agent"));
     assert_eq!(brief.pictures.len(), 2);
@@ -535,7 +550,7 @@ fn a_submission_with_faults_writes_nothing_and_names_each() {
     ];
     let found = issues(submit(root, PRICE, &sent));
     for expected in [
-        "`Items` is not a section an agent writes in this kind of note; yours are: What it does, How it works, Gotchas",
+        "`Items` is not a section an agent writes in this kind of note; yours are: What it does, How it works, What the tests protect, Gotchas",
         "`Gotchas` was sent twice",
         "`How it works`: a section's text holds no `#` or `##` heading",
         "`What it does`: 301 words; at most 300",

@@ -392,6 +392,7 @@ fn adopt_existing(
             behind: Vec::new(),
             cited: Vec::new(),
             gone: None,
+            tested: false,
         };
         report.adopted.push(path);
         meta.notes.insert(entry.id.clone(), entry);
@@ -1050,6 +1051,7 @@ pub fn generate_with(
             behind: Vec::new(),
             cited: Vec::new(),
             gone: None,
+            tested: false,
         };
 
         let Some(entry) = meta.notes.get_mut(&note.id) else {

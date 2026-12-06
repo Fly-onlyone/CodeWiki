@@ -30,7 +30,7 @@ Every heading is optional, but the order is fixed. Recognise a note's kind by th
 
 | Kind of note | Sections, in order |
 |---|---|
-| Module, crate or type | What it does, Source, How it works, Items, Depends on, Used by, Gotchas, See also |
+| Module, crate or type | What it does, Source, How it works, Items, Depends on, Used by, Tested by, What the tests protect, Gotchas, See also |
 | Architecture flow, operations | Source, How it works, Depends on, Used by, Gotchas, See also |
 | Pattern | When to apply, The pattern, Why, Don't, See also |
 | Integration | What it does, Used for, Configuration, Wire-up, Auth mode, Gotchas, See also |

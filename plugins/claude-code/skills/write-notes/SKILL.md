@@ -62,6 +62,7 @@ Write only the sections the brief lists as yours. The brief also lists the secti
 |---|---|
 | What it does | What the thing is for, in two to five sentences a developer new to the code can follow. The problem it solves and who uses it. No list of its functions: `Items` has that. |
 | How it works | The path from a cause to its result: what starts it, what happens in which order, under which condition, and what happens on an error. Name the functions in backticks. In a flow or operations note the diagram or the commands stand above this text already; say what they do not show. |
+| What the tests protect | What a failing test would tell you was broken: the behaviour the tests hold in place, in plain words. Only in a note whose code has tests. |
 | Gotchas | What surprises: an order that matters, a limit, a value that must not change, a platform difference, a failure that is silent. One bullet for each. |
 | Wire-up | For an integration: where the package is set up, and how a call reaches it. |
 | Auth mode | For an integration: how it signs in, and where the secret comes from. Never a secret's value. |

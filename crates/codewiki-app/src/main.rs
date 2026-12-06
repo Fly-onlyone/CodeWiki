@@ -551,6 +551,9 @@ struct AppView {
     /// Whether the sidebar's filter field is drawn. The search icon shows
     /// it; emptying the filter hides it.
     filter_shown: bool,
+    /// How far the filter field's row is open, from 0 to 1, as it grows in
+    /// and back (`mui::motion::drawer`, set in each frame).
+    filter_reveal: f32,
     /// The field was just shown: on the next frame, which draws it, its
     /// input takes the focus.
     filter_focus_pending: bool,
@@ -768,12 +771,16 @@ impl AppView {
         let filter_subscription = cx.subscribe_in(
             &sidebar_filter,
             window,
-            |this, input, event: &InputEvent, _, cx| match event {
+            |this, input, event: &InputEvent, window, cx| match event {
                 InputEvent::Change => {
                     let text = input.read(cx).value().to_string();
                     this.filter_notes(&text, None, cx);
                 }
                 InputEvent::PressEnter { .. } => this.open_filtered(cx),
+                // The focus went elsewhere, by a key or a view that takes it.
+                // A switch to another window is no leaving: the field still
+                // has the focus when the window comes back.
+                InputEvent::Blur if window.is_window_active() => this.fold_filter(window, cx),
                 _ => {}
             },
         );
@@ -878,6 +885,7 @@ impl AppView {
             shown_note: None,
             filter_reset: false,
             filter_shown: false,
+            filter_reveal: 0.0,
             filter_focus_pending: false,
             sidebar_filter,
             sidebar_matches: suggest::Suggestions::default(),
@@ -4602,6 +4610,23 @@ impl AppView {
         self.filter_notes("", None, cx);
     }
 
+    /// The sidebar's filter was left: a press outside the sidebar's header
+    /// and the field, or the focus gone elsewhere. The field hides and the
+    /// filter stays, which the search icon shows; the icon brings the field
+    /// back with its text. The keys go back to the app, or they would reach
+    /// a field that is not drawn: a control's press never moves the focus.
+    fn fold_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.filter_shown {
+            return;
+        }
+        if self.filter_focused(window, cx) {
+            window.focus(&self.focus, cx);
+        }
+        self.filter_shown = false;
+        self.filter_focus_pending = false;
+        cx.notify();
+    }
+
     /// The search icon of the sidebar: show the filter and put the focus in
     /// it, or empty and hide it.
     fn toggle_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -4804,6 +4829,16 @@ impl AppView {
             }
         }
 
+        // A filter the hidden field still holds keeps the icon switched on,
+        // and its tooltip says what the tree is filtered by.
+        let filter_text = self.sidebar_filter.read(cx).value().to_string();
+        let filter_tip = if !self.filter_shown && !filter_text.is_empty() {
+            format!("Filter notes: {filter_text}")
+        } else {
+            "Filter notes".to_string()
+        };
+        let filter_on = self.filter_shown || !filter_text.is_empty();
+        let reveal = self.filter_reveal;
         let theme = cx.theme();
         v_flex()
             .w(px(SIDEBAR_WIDTH))
@@ -4814,57 +4849,83 @@ impl AppView {
             .bg(self.glass.chrome(glass::tinted(theme.sidebar, cx)))
             .text_color(theme.sidebar_foreground)
             .child(
-                h_flex()
-                    .pl_4()
-                    .pr_2()
-                    .py_3()
-                    .gap_1()
-                    .items_center()
+                // The header and the filter field: a press anywhere else
+                // leaves the field. The icon is inside, so it still toggles.
+                v_flex()
+                    .when(self.filter_shown, |head| {
+                        head.on_mouse_down_out(cx.listener(
+                            |this, _: &MouseDownEvent, window, cx| this.fold_filter(window, cx),
+                        ))
+                    })
                     .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().font_bold().child(cw_core::APP_NAME))
+                        h_flex()
+                            .pl_4()
+                            .pr_2()
+                            .py_3()
+                            .gap_1()
+                            .items_center()
                             .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.muted_foreground)
-                                    .truncate()
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(div().font_bold().child(cw_core::APP_NAME))
                                     .child(
-                                        self.repo
-                                            .as_ref()
-                                            .map(|r| r.name.clone())
-                                            .unwrap_or_default(),
+                                        div()
+                                            .text_xs()
+                                            .text_color(theme.muted_foreground)
+                                            .truncate()
+                                            .child(
+                                                self.repo
+                                                    .as_ref()
+                                                    .map(|r| r.name.clone())
+                                                    .unwrap_or_default(),
+                                            ),
+                                    ),
+                            )
+                            .child(
+                                IconButton::new("filter-notes", icons::SEARCH)
+                                    .toggled(filter_on)
+                                    .tooltip(filter_tip)
+                                    .small()
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.toggle_filter(window, cx)
+                                    })),
+                            )
+                            .child(
+                                IconButton::new("collapse-folders", icons::COLLAPSE_ALL)
+                                    .tooltip("Collapse all folders")
+                                    .small()
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.collapse_folders(cx)),
+                                    ),
+                            )
+                            .child(
+                                IconButton::new("expand-folders", icons::EXPAND_ALL)
+                                    .tooltip("Expand all folders")
+                                    .small()
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.expand_folders(cx)),
                                     ),
                             ),
                     )
-                    .child(
-                        IconButton::new("filter-notes", icons::SEARCH)
-                            .toggled(self.filter_shown)
-                            .tooltip("Filter notes")
-                            .small()
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.toggle_filter(window, cx)),
-                            ),
-                    )
-                    .child(
-                        IconButton::new("collapse-folders", icons::COLLAPSE_ALL)
-                            .tooltip("Collapse all folders")
-                            .small()
-                            .on_click(cx.listener(|this, _, _, cx| this.collapse_folders(cx))),
-                    )
-                    .child(
-                        IconButton::new("expand-folders", icons::EXPAND_ALL)
-                            .tooltip("Expand all folders")
-                            .small()
-                            .on_click(cx.listener(|this, _, _, cx| this.expand_folders(cx))),
-                    ),
+                    // The field's row grows and fades in as it opens, and back
+                    // as it hides, so the tree under it slides.
+                    .when(reveal > 0.0, |head| {
+                        head.child(
+                            div()
+                                .h(px(FILTER_ROW_HEIGHT * reveal))
+                                .flex_shrink_0()
+                                .overflow_hidden()
+                                .opacity(reveal)
+                                .child(
+                                    div().px_3().pb(px(FILTER_ROW_GAP)).child(
+                                        TextField::new("sidebar-filter", &self.sidebar_filter)
+                                            .icon(icons::SEARCH),
+                                    ),
+                                ),
+                        )
+                    }),
             )
-            .when(self.filter_shown, |sidebar| {
-                sidebar.child(div().px_3().pb_2().child(
-                    TextField::new("sidebar-filter", &self.sidebar_filter).icon(icons::SEARCH),
-                ))
-            })
             // Scrolled through a handle of the view's own, so that a note can
             // be revealed in it (`reveal_note`).
             .child(
@@ -6775,6 +6836,7 @@ impl Render for AppView {
         // A pane the user hides or shows slides out or in; the page takes
         // the width that is left, frame by frame.
         self.sidebar_shown = mui::motion::drawer("sidebar-shown", self.sidebar_open, window, cx);
+        self.filter_reveal = mui::motion::drawer("filter-shown", self.filter_shown, window, cx);
         self.details_shown = mui::motion::drawer("details-shown", self.details_open, window, cx);
         let chrome = if self.fills_window() {
             0.0
@@ -7049,6 +7111,11 @@ const FIND_PREFILL: usize = 200;
 /// The find bar's field, and the room its counter keeps, in design units.
 const FIND_FIELD_WIDTH: f32 = 280.0;
 const FIND_COUNTER_WIDTH: f32 = 72.0;
+/// The room under the sidebar's filter field, and the height of its row:
+/// the field and that room.
+const FILTER_ROW_GAP: f32 = 8.0;
+const FILTER_ROW_HEIGHT: f32 = mui::text_field::HEIGHT + FILTER_ROW_GAP;
+
 /// How far the find field shrinks in a narrow pane: its icon and a word of
 /// seven letters still fit (at 120 the seventh was cut).
 const FIND_FIELD_MIN_WIDTH: f32 = 150.0;

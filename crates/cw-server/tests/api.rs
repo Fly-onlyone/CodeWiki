@@ -1435,7 +1435,15 @@ async fn an_agent_explains_a_note_through_the_routes() {
         .iter()
         .map(|y| y["heading"].as_str().unwrap())
         .collect();
-    assert_eq!(yours, ["What it does", "How it works", "Gotchas"]);
+    assert_eq!(
+        yours,
+        [
+            "What it does",
+            "How it works",
+            "What the tests protect",
+            "Gotchas"
+        ]
+    );
     assert_eq!(brief["sources"], json!([{ "path": "src/math.rs" }]));
     assert_eq!(brief["limits"]["section_words"], 300);
     let base = brief["base"].as_str().unwrap().to_string();

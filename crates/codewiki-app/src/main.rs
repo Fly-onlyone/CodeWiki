@@ -5761,14 +5761,25 @@ impl AppView {
                     )
                     .child(strip),
             )
-            .child(div().w_1_2().h_full().py_4().child(reading::frame(
-                // A state of its own keeps the preview's scroll position while
-                // typing, and lets the outline scroll it.
-                TextView::new(&editing.preview).scrollable(true),
-                self.pane_width / 2.0,
-                reading::NOTE_MEASURE,
-                cx,
-            )))
+            .child(
+                div()
+                    .w_1_2()
+                    .h_full()
+                    .py_4()
+                    .relative()
+                    .child(reading::frame(
+                        // A state of its own keeps the preview's scroll
+                        // position while typing, and lets the outline scroll
+                        // it.
+                        TextView::new(&editing.preview).scrollable(true),
+                        self.pane_width / 2.0,
+                        reading::NOTE_MEASURE,
+                        cx,
+                    ))
+                    // The find card searches the preview, so it floats over
+                    // the preview's corner and leaves the source uncovered.
+                    .when(self.find_open, |this| this.child(self.find_bar(cx))),
+            )
     }
 
     /// The centre pane for every page except the graph.
@@ -5781,17 +5792,7 @@ impl AppView {
                 .when_some(self.error.clone(), |this, error| {
                     this.child(div().p_2().child(feedback::alert(Tone::Error, error, cx)))
                 })
-                // The find card floats over the edit area's top right.
-                .child(
-                    div()
-                        .flex_1()
-                        .min_h_0()
-                        .relative()
-                        .flex()
-                        .flex_col()
-                        .child(self.edit_view(editing, cx))
-                        .when(self.find_open, |this| this.child(self.find_bar(cx))),
-                )
+                .child(self.edit_view(editing, cx))
                 .into_any_element(),
             None => self.viewer(cx).into_any_element(),
         }

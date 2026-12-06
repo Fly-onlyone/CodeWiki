@@ -2758,10 +2758,10 @@ fn lines_of(n: usize) -> String {
 /// A Swift repository with an AXAML front, laid out like a .NET solution.
 fn swift_axaml_repo() -> (tempfile::TempDir, std::path::PathBuf) {
     named_repo(
-        "tradingagent",
+        "sampleapp",
         &[
-            ("TradingAgent.slnx", "<Solution />\n"),
-            ("README.md", "# Trading agent\n"),
+            ("SampleApp.slnx", "<Solution />\n"),
+            ("README.md", "# Sample app\n"),
             ("src/App/Program.swift", &lines_of(12)),
             ("src/App/ViewModels/MainVm.swift", &lines_of(7)),
             ("src/App/Views/Main.axaml", &lines_of(30)),
@@ -2812,7 +2812,7 @@ fn a_swift_axaml_repository_is_mapped_at_file_level() {
     let home = read(&vault, "_HOME.md");
     assert!(
         home.contains(
-            "**tradingagent** is a Swift and AXAML codebase of 6 folders and 12 source files, mapped at file level: CodeWiki has no parser for Swift and AXAML yet."
+            "**sampleapp** is a Swift and AXAML codebase of 6 folders and 12 source files, mapped at file level: CodeWiki has no parser for Swift and AXAML yet."
         ),
         "{home}"
     );

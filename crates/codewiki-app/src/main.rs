@@ -2796,28 +2796,34 @@ impl AppView {
         }
     }
 
-    /// The find bar over the note: the field, the counter, the previous and
-    /// next match, and close.
+    /// The find bar: a small card in the top right corner of the page that
+    /// floats over the note, so that it never moves the text. It holds the
+    /// field, the counter, the previous and next match, and close. Put it in
+    /// a `relative` box that is the page: it keeps clear of the page's
+    /// scrollbar, and in a narrow pane its field shrinks, not the buttons.
     fn find_bar(&self, cx: &mut Context<Self>) -> Div {
         let query = self.find_input.read(cx).value().to_string();
         let none = self.finder.matches().is_empty();
-        h_flex()
-            .w_full()
+        let card = surfaces::paper(FIND_ELEVATION, cx)
+            .flex_row()
             .px_2()
             .py_1()
             .gap_1()
             .items_center()
-            .justify_end()
-            .border_b_1()
-            .border_color(glass::tinted_border(cx))
+            .min_w_0()
+            // The card takes its mouse events: they do not reach the note.
+            .occlude()
             .child(
                 div()
                     .w(px(FIND_FIELD_WIDTH))
+                    .min_w_0()
+                    .flex_shrink(1.)
                     .child(TextField::new("find-in-note", &self.find_input).icon(icons::SEARCH)),
             )
             .child(
                 surfaces::text(Variant::Body2, self.finder.label(&query))
                     .min_w(px(FIND_COUNTER_WIDTH))
+                    .flex_none()
                     .px_1()
                     .text_color(cx.theme().muted_foreground),
             )
@@ -2840,7 +2846,16 @@ impl AppView {
                     .tooltip("Close (Escape)")
                     .small()
                     .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
-            )
+            );
+        // The strip the card sits in spans the page between its margins and
+        // has no events of its own, so only the card is in the way.
+        h_flex()
+            .absolute()
+            .top(px(FIND_CARD_TOP))
+            .left(px(FIND_CARD_TOP))
+            .right(px(FIND_CARD_RIGHT))
+            .justify_end()
+            .child(card)
     }
 
     /// Start the glide of the body to the heading in block `block_ix`. It
@@ -5764,8 +5779,17 @@ impl AppView {
                 .when_some(self.error.clone(), |this, error| {
                     this.child(div().p_2().child(feedback::alert(Tone::Error, error, cx)))
                 })
-                .when(self.find_open, |this| this.child(self.find_bar(cx)))
-                .child(self.edit_view(editing, cx))
+                // The find card floats over the edit area's top right.
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .relative()
+                        .flex()
+                        .flex_col()
+                        .child(self.edit_view(editing, cx))
+                        .when(self.find_open, |this| this.child(self.find_bar(cx))),
+                )
                 .into_any_element(),
             None => self.viewer(cx).into_any_element(),
         }
@@ -5795,11 +5819,18 @@ impl AppView {
             .when_some(self.agent_view_notice(cx), |this, notice| {
                 this.child(bar(notice))
             })
-            .when(
-                self.find_open && matches!(self.page, Page::Note { .. }),
-                |this| this.child(bar(self.find_bar(cx))),
+            // The find card floats over the page's top right, below the bars.
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .child(self.on_reading_glass(page, side, cx))
+                    .when(
+                        self.find_open && matches!(self.page, Page::Note { .. }),
+                        |this| this.child(self.find_bar(cx)),
+                    ),
             )
-            .child(self.on_reading_glass(page, side, cx))
     }
 
     /// The clear side at each edge of the page, beside its reading column:
@@ -6979,6 +7010,14 @@ const FIND_PREFILL: usize = 200;
 /// The find bar's field, and the room its counter keeps, in design units.
 const FIND_FIELD_WIDTH: f32 = 280.0;
 const FIND_COUNTER_WIDTH: f32 = 72.0;
+/// The shadow of the find card, as the menus' (gpui-mui `surfaces::paper`).
+const FIND_ELEVATION: usize = 8;
+/// How far the find card is from the top of the page, and from its left
+/// edge when the pane is narrow.
+const FIND_CARD_TOP: f32 = 8.0;
+/// How far it is from the right edge: the page's scrollbar is 16 wide, and
+/// the card keeps 8 clear of it.
+const FIND_CARD_RIGHT: f32 = 24.0;
 
 /// The placeholder for a search field `width` design units wide (icon and
 /// padding included): the whole hint, a short one, or none, where the

@@ -1,6 +1,6 @@
 # CodeWiki plugin for Claude Code
 
-Registers the `codewiki` MCP server so Claude Code can read the repository's wiki and structural index, a `SessionStart` hook that tells Claude the wiki is there, a `Stop` hook that has Claude sync the wiki after a commit when auto explaining is on, the skill `write-notes`, with which Claude writes the explanations of the notes, and the agent `note-writer`, which writes them in the background when auto explaining is on.
+Registers the `codewiki` MCP server so Claude Code can read the repository's wiki and structural index, a `SessionStart` hook that tells Claude the wiki is there, a `Stop` hook that has Claude sync the wiki after a commit when auto explaining is on, a `PreToolUse` hook that tells Claude about another project's wiki when its work moves there, the skill `write-notes`, with which Claude writes the explanations of the notes, and the agent `note-writer`, which writes them in the background when auto explaining is on.
 
 ## Requirements
 
@@ -72,9 +72,13 @@ claude plugin marketplace remove codewiki
 | `get_note_brief` | What an agent needs to explain one note: the note, which sections are the agent's, the source files to read, and the limits of text and pictures. |
 | `submit_note` | Send the sections an agent wrote for a note, with pictures. CodeWiki checks them and puts them into the note; it answers `saved` or the faults to fix. A note a person edited is not written: the text waits as a proposal. |
 | `list_repos` | Repositories the backend manages. |
+| `open_project` | Add a folder to CodeWiki's project list, or find it there, and say whether it has a wiki. Writes only CodeWiki's own list, nothing in the folder. Refuses a folder that is not in the list while "Agents may open new projects" is off in the app. |
+| `close_project` | Remove a project from the list. `repo` (id, name or path) is required. Deletes nothing on disk: the folder, its wiki and the index stay, and `open_project` brings the project back. Refuses while "Agents may close projects" is off, which it is until the user turns it on. |
 | `get_workspace` | Every registered repository at a glance, and the external packages two or more of them use. |
 
-Every tool except `list_repos` and `get_workspace` takes an optional `repo` path and defaults to the directory Claude Code runs in.
+Every tool except `list_repos`, `get_workspace` and `close_project` takes an optional `repo` path and defaults to the directory Claude Code runs in. `close_project` needs a `repo`: without one it would not know which project to remove.
+
+Two switches in the app (Settings → Repositories → "Agents and the project list") decide what the tools may do with the list. "Agents may open new projects" (the file `agents-open.txt` in the data directory, on by default): while it is off, no tool adds a folder, so every tool, `open_project` and the default folder included, answers only in projects already in the list, by path, id or name, and says that the user can open the folder in the app or turn the switch on. "Agents may close projects" (`agents-close.txt`, off by default): `close_project` refuses until it is on. A missing or unreadable file means the default. The bridge reads both at every call; the tools stay in the list either way.
 
 ## Writing notes
 
@@ -137,6 +141,24 @@ The user turned on auto explaining: when the user sends their first message, unl
 The hook reads the data directory's `auto-explain.txt` and `auto-explain-count.txt` and the hook's input (`source`, `permission_mode`). In the app, "To explain (N)" in the toolbar shows the notes that wait and opens the Waiting notes page.
 
 To try it outside Claude Code, run `codewiki hook session-start` in a repository.
+
+## Tool-use hook
+
+`hooks/hooks.json` also runs `codewiki hook tool-use` on the `PreToolUse` event, before each call of `Read`, `Edit`, `Write`, `NotebookEdit`, `Grep`, `Glob`, `Bash` and `PowerShell` (the matcher is that exact list), with a 5 second timeout. A session works in the folder it started in, and the other hooks look only there. When Claude moves into another repository, this hook says so, once, if that project has a wiki. It adds context and decides nothing: it prints `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": "…"}}`.
+
+The place a call works in is `tool_input.file_path`, else `notebook_path`, else `path`, else the `cwd` of the input (a shell command or a search without a path; the command is not read). A relative path is read against `cwd`. The text is facts, not an order, and begins with the project root and the session's:
+
+```
+CodeWiki: this call works in `D:\work\other`, which is another project than this session's (`D:\work\session`). The lines below describe `D:\work\other`, not the session's project.
+CodeWiki: this repository has a maintained wiki of 6 notes in `obsidian/`. Its home note is `obsidian/_HOME.md`.
+The wiki is up to date with the code at HEAD.
+Pending proposals: 0.
+The CodeWiki MCP tools answer for it when called with `repo` set to `D:\work\other`, for example `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol); without `repo` they answer for the session's project.
+```
+
+It says each project once for each agent of the session: a subagent (`agent_id` in the input) is told on its own, since it has a context of its own. `hook-briefed\<session id>.json` in the data directory keeps which projects were judged; only the 50 newest sessions are kept, and nothing is written in the repository. A state that cannot be saved silences the hook, or every call would say it again.
+
+It prints nothing, and exits 0, when the input is no JSON object, for any other host, for a place in the session's own project, in a folder without a wiki, in a folder kept from coding agents (or when the session's folder is kept, or the list cannot be read), for a project it already judged for that agent, for a linked git worktree, and on any error. The checks run cheapest first: no git call before the last two, and no index or backend at all. It is not switched by "Agents may open new projects": it only prints facts.
 
 ## Stop hook
 

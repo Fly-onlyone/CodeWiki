@@ -1,5 +1,0 @@
-# The components' sizes go through `scale::px`, which applies the host's
-# zoom. GPUI's own `px` is used in `scale.rs` alone.
-disallowed-methods = [
-    { path = "gpui::px", reason = "sizes go through gpui_mui::scale::px, which applies the zoom" },
-]

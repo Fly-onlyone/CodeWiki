@@ -2727,6 +2727,8 @@ dependencies = [
 [[package]]
 name = "gpui-mui"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "19e9641a9503ea1e061e30d8c4a4af15be44db7f8a68f0425499e08b8a11cbe3"
 dependencies = [
  "gpui-kit",
 ]

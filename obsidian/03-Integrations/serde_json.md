@@ -25,8 +25,8 @@ Imported by 31 source files. Main users:
 
 ## Configuration
 
-- `crates/codewiki-app/Cargo.toml`, `crates/codewiki-mcp/Cargo.toml`, `crates/codewiki/Cargo.toml`, and 8 more — declare the dependency: version `1`, locked `1.0.154`
-- `crates/cw-core/Cargo.toml` — declares the dependency: version `1.0.154`, locked `1.0.154`
+- `crates/codewiki-app/Cargo.toml`, `crates/codewiki-mcp/Cargo.toml`, `crates/codewiki/Cargo.toml`, and 8 more — declare the dependency: version `1`, locked `1.0.157`
+- `crates/cw-core/Cargo.toml` — declares the dependency: version `1.0.154`, locked `1.0.157`
 
 ## Wire-up
 

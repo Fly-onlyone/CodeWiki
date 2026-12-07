@@ -31,8 +31,8 @@ use cw_parse::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::MAX_LISTED;
 use crate::gitintel::dependents_by_file;
-use crate::render::MAX_LISTED;
 use crate::rustscan::{Scanned, is_test_path};
 mod js;
 mod python;
@@ -86,7 +86,8 @@ pub struct FileTests {
     /// The test files kept apart from the code (of kind
     /// [`TestKind::Integration`]) that reach this file in the fewest steps,
     /// by path, with that step count; `None` when none reaches it. Left out
-    /// of the JSON: [`TestMap::nearest`] reads it.
+    /// of the JSON: [`TestMap::nearest`] reads it. A map read back from JSON
+    /// has `None` here for every file, so it has no nearest test files.
     #[serde(skip)]
     pub(crate) nearest: Option<(u32, Vec<String>)>,
 }
@@ -1395,7 +1396,7 @@ fn add_go_package_dependents(files: &[String], dependents: &mut HashMap<String, 
 
 /// What the map reads of a repository: the facts of its scan, borrowed from
 /// the scan itself or from the index, which holds the same facts.
-struct Repo<'a> {
+struct RepoView<'a> {
     files: &'a [FileRecord],
     /// One symbol to a qualified name, as the scan keeps them.
     symbols: &'a [Symbol],
@@ -1403,7 +1404,7 @@ struct Repo<'a> {
     crates: &'a [CrateInfo],
 }
 
-impl<'a> Repo<'a> {
+impl<'a> RepoView<'a> {
     fn of(facts: &'a RepoFacts) -> Self {
         Self {
             files: &facts.files,
@@ -1432,8 +1433,8 @@ impl Indexed {
         })
     }
 
-    fn repo(&self) -> Repo<'_> {
-        Repo {
+    fn repo(&self) -> RepoView<'_> {
+        RepoView {
             files: &self.files,
             symbols: &self.symbols,
             edges: &self.edges,
@@ -1451,7 +1452,7 @@ struct Facts {
     dependents: HashMap<String, BTreeSet<String>>,
 }
 
-fn gather(root: &Path, repo: &Repo) -> Facts {
+fn gather(root: &Path, repo: &RepoView) -> Facts {
     // In path order, whichever of the two holds them.
     let mut records: Vec<&FileRecord> = repo.files.iter().collect();
     records.sort_by(|a, b| a.path.cmp(&b.path));
@@ -1583,10 +1584,10 @@ pub fn test_map(root: &Path, index: &Index) -> Result<TestMap> {
 /// [`test_map`] from the facts of a scan, for a caller that has no index:
 /// the same map for the same repository.
 pub fn test_map_of(root: &Path, facts: &RepoFacts) -> TestMap {
-    map_of(root, &Repo::of(facts))
+    map_of(root, &RepoView::of(facts))
 }
 
-fn map_of(root: &Path, repo: &Repo) -> TestMap {
+fn map_of(root: &Path, repo: &RepoView) -> TestMap {
     let facts = gather(root, repo);
     let own: HashMap<&str, &TestFile> = facts
         .test_files
@@ -1676,13 +1677,17 @@ pub struct NearTests {
     /// other file at any distance.
     pub reached: bool,
     /// The commands that run the inline tests and the listed test files,
-    /// folded as each language folds them, nearest first.
+    /// grouped by language in the order of the map's languages (Rust first).
+    /// Each language folds its own from the inline tests, then the listed
+    /// files, as it folds the commands of impacted tests.
     pub commands: Vec<String>,
 }
 
 impl TestMap {
     /// The tests nearest to `files`, repository-relative paths. A path that
-    /// is no source file of the map adds nothing.
+    /// is no source file of the map adds nothing. A map read back from JSON
+    /// has no nearest data (see [`FileTests`]), so it lists no test file and
+    /// gives `hops` `None`.
     pub fn nearest(&self, files: &[String]) -> NearTests {
         let wanted: BTreeSet<&str> = files.iter().map(String::as_str).collect();
         let of: Vec<&FileTests> = wanted

@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use cw_core::{Language, Symbol, SymbolKind, Visibility};
 use cw_vault::{NoteKind, Registry};
 
+use crate::MAX_LISTED;
 use crate::analyze::DEPENDENCY_KINDS;
 use crate::commands;
 use crate::doctext::{clean_inline, doc_body, ensure_period, first_sentence};
@@ -24,8 +25,6 @@ use crate::zones::{
 // The walk-through of a note's calls, which only rendering uses.
 mod explain;
 
-/// Items a list of a note names before it counts the rest.
-pub(crate) const MAX_LISTED: usize = 8;
 const MAX_NAMES: usize = 4;
 /// Build files named on one line of an integration note.
 const MAX_MANIFESTS: usize = 3;

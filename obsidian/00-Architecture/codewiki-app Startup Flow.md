@@ -78,11 +78,11 @@ Inside the run loop, `gpui_kit::init` comes first. Then the app builds a `mui::H
 - Closing the window only hides it when a tray icon exists. Without one, close ends the app, unless unsaved edits keep the window open.
 - Hide and show are never done inside the close hook, since GPUI is in the middle of a message there. The hook sends `Event::Hide`.
 - A focused input on the generated page, such as Home's search, is not under the root, so its shortcuts stay dead until a click elsewhere.
-- Ctrl+F does nothing on a page that is no note, or under the palette, the diagram viewer or a menu. In the note's editor it opens the editor's own search. Otherwise it opens the find card.
-- The sidebar's filter field folds (`fold_filter`) when the left button is released outside the sidebar's header and the field, or when the field loses focus. The press only notes itself (`filter_pressed_out`); `filter_released_out` folds, because folding at the press moved the tree and the row under the pointer was never clicked. A press that began in the field and was dragged out leaves it shown. Another button folds at once.
+- Ctrl+F does nothing on a page that is no note, or under the palette, the diagram viewer or a menu. In the note's editor it opens the editor's own search; otherwise the find card.
+- The find card never leaves the box it floats in. `find_bar` is told that box's width (the pane, or half of it beside the editor's source). With less room the card drops the counter, then the step buttons (Enter and Shift+Enter still step), then narrows its field.
+- The sidebar's filter folds (`fold_filter`) when the left button is released outside its header and field, or when the field loses focus. Folding at the press moved the tree, so the clicked row was never hit.
 - GPUI paints the theme background over the whole window and would hide the backdrop. `main` clears it after the window opens.
-- On quit the app does not wait for the backend: GPUI waits only 200 ms for the quit hook.
-- GPUI may end the process before `main` drops the telemetry guard, so the quit hook flushes it.
+- On quit the app does not wait for the backend: GPUI waits only 200 ms for the quit hook and may end the process early, so the hook flushes telemetry.
 
 ## See also
 

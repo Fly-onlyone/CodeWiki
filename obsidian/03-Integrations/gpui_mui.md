@@ -42,7 +42,7 @@ No sign-in. It is a local library with no network access.
 - The crate is a separate repository now. A change to a control is made there, published, and then the version in the app's manifest is raised; editing this workspace does not change it.
 - Without a registered `Host` the controls draw plain opaque surfaces and a nameless toast header, with no error.
 - The crate keeps the zoom factor and the motion scale. Two versions of it in one build would each hold their own copy, so zoom or motion speed would split.
-- The find card's reveal inset and the room above the note's start are computed from `mui::text_field::HEIGHT`, and a test ties `FIND_ICON_BUTTON` to the small icon button's padding. A new crate version that changes these sizes breaks the card's layout until the constants follow.
+- The find card's reveal inset and the room above the note's start are computed from `mui::text_field::HEIGHT`, and a test ties `FIND_ICON_BUTTON` to the small icon button's padding. `find_card` uses that size to decide which parts fit the card's box (counter, step buttons, field down to `FIND_FIELD_LEAST`). A new crate version that changes these sizes breaks the card's layout until the constants follow.
 - `mui::motion::drawer` is driven by the call itself: the app must call it in each frame for each drawer, or the value stops moving. The sidebar filter's fold (`fold_filter`) only flips the wanted state, and it runs when the left button is released outside the header and field, not at the press; the slide is the crate's.
 - Tests that need the app's bundled themes stay in `crates/codewiki-app/src/mui.rs`, since the published crate has no access to them.
 - The crate depends on `gpui_kit`; keep both on versions that fit each other.

@@ -55,7 +55,8 @@ No sign-in. It is a local library with no network access.
 - Without a registered `Host`, the `gpui-mui` controls draw plain opaque surfaces with no error.
 - A window started for the tray has never been on screen, so the app waits for its first activation before it shows it.
 - A kit input hands on its `Search` (Ctrl+F) and `Escape` when it has no use for them; `main.rs` handles all three paths.
-- `main.rs` imports `gpui_kit::*`, so a name clash is easy to cause.
+- The find card's field is a kit input. The card never leaves its box: when the box is narrow, `find_card` drops the counter and step buttons.
+- `main.rs` imports `gpui_kit::*`, so a name clash is easy.
 
 ## See also
 

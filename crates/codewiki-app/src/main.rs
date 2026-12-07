@@ -557,6 +557,9 @@ struct AppView {
     /// The field was just shown: on the next frame, which draws it, its
     /// input takes the focus.
     filter_focus_pending: bool,
+    /// The left button went down outside the sidebar's header and the filter
+    /// field while the field was shown: its release folds the field.
+    filter_press_out: bool,
     /// The sidebar's filter of the notes, by name and folder.
     sidebar_filter: Entity<InputState>,
     /// The notes the filter leaves, in the order they are drawn, which Up,
@@ -887,6 +890,7 @@ impl AppView {
             filter_shown: false,
             filter_reveal: 0.0,
             filter_focus_pending: false,
+            filter_press_out: false,
             sidebar_filter,
             sidebar_matches: suggest::Suggestions::default(),
             find_open: false,
@@ -4610,12 +4614,40 @@ impl AppView {
         self.filter_notes("", None, cx);
     }
 
-    /// The sidebar's filter was left: a press outside the sidebar's header
+    /// A mouse button went down outside the sidebar's header and the filter
+    /// field while the field is shown. The left button folds the field when
+    /// it is released, not now: folding moves the tree up, and a row that
+    /// moved from under the pointer before the release would not be clicked.
+    /// Another button folds it at once.
+    fn filter_pressed_out(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.button == MouseButton::Left {
+            self.filter_press_out = true;
+        } else {
+            self.fold_filter(window, cx);
+        }
+    }
+
+    /// The left button was released outside the sidebar's header and the
+    /// filter field: fold the field if the press began outside them too. A
+    /// drag out of the field, which selects its text, leaves it shown.
+    fn filter_released_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.filter_press_out) {
+            self.fold_filter(window, cx);
+        }
+    }
+
+    /// The sidebar's filter was left: a click outside the sidebar's header
     /// and the field, or the focus gone elsewhere. The field hides and the
     /// filter stays, which the search icon shows; the icon brings the field
     /// back with its text. The keys go back to the app, or they would reach
     /// a field that is not drawn: a control's press never moves the focus.
     fn fold_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.filter_press_out = false;
         if !self.filter_shown {
             return;
         }
@@ -4641,6 +4673,7 @@ impl AppView {
     /// Show the sidebar's filter. The field is not drawn yet, so its input
     /// takes the focus in the next frame.
     fn show_filter(&mut self) {
+        self.filter_press_out = false;
         self.filter_shown = true;
         self.filter_focus_pending = true;
     }
@@ -4849,13 +4882,24 @@ impl AppView {
             .bg(self.glass.chrome(glass::tinted(theme.sidebar, cx)))
             .text_color(theme.sidebar_foreground)
             .child(
-                // The header and the filter field: a press anywhere else
+                // The header and the filter field: a click anywhere else
                 // leaves the field. The icon is inside, so it still toggles.
                 v_flex()
                     .when(self.filter_shown, |head| {
-                        head.on_mouse_down_out(cx.listener(
-                            |this, _: &MouseDownEvent, window, cx| this.fold_filter(window, cx),
+                        head.capture_any_mouse_down(cx.listener(
+                            |this, _: &MouseDownEvent, _, _| this.filter_press_out = false,
                         ))
+                        .on_mouse_down_out(cx.listener(
+                            |this, event: &MouseDownEvent, window, cx| {
+                                this.filter_pressed_out(event, window, cx)
+                            },
+                        ))
+                        .on_mouse_up_out(
+                            MouseButton::Left,
+                            cx.listener(|this, _: &MouseUpEvent, window, cx| {
+                                this.filter_released_out(window, cx)
+                            }),
+                        )
                     })
                     .child(
                         h_flex()

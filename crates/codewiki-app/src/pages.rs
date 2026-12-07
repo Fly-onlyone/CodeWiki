@@ -253,8 +253,14 @@ pub fn tests_page(map: &Value) -> Doc {
             Column::new("Run with").weight(1.6),
         ]);
         for file_row in files {
+            let path = string(file_row, "path");
+            // A suite note covers the file: the link goes to the note.
+            let path_link = match file_row["note"].as_str() {
+                Some(suite) => note(path, suite),
+                None => file(path),
+            };
             table.row([
-                file(string(file_row, "path")).into(),
+                path_link.into(),
                 Cell::chip(string(file_row, "kind"), Tone::Neutral),
                 Cell::text(list(file_row, "tests").len()),
                 code(string(file_row, "command")).into(),
@@ -835,6 +841,29 @@ mod tests {
             [["tests/api.rs", "integration", "1", "cargo test --test api"]]
         );
         assert_eq!(tests.headings(), ["Files no test reaches"]);
+
+        // A test file with a suite note links to the note, one without to
+        // the file.
+        let suites = tests_page(&json!({
+            "tests_total": 2,
+            "test_files": [
+                {"path": "tests/api.rs", "kind": "integration",
+                 "tests": [{"name": "a", "line": 1}], "command": "cargo test --test api",
+                 "note": "01-Core/demo/Tests of demo.md"},
+                {"path": "src/x.rs", "kind": "unit",
+                 "tests": [{"name": "b", "line": 3}], "command": "cargo test"},
+            ],
+            "untested": ["src/y.rs"]
+        }));
+        assert_eq!(
+            suites.actions(),
+            [
+                Action::Note("01-Core/demo/Tests of demo.md".into()),
+                Action::File("src/x.rs".into()),
+                Action::File("src/y.rs".into()),
+            ]
+        );
+        assert_eq!(suites.tables()[0].plain()[0][0], "tests/api.rs");
 
         let coverage = coverage_page(&json!({
             "percent": 62.5, "lines_hit": 5, "lines_found": 8, "source": "lcov.info",

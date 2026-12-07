@@ -91,7 +91,6 @@ Modules:
 Defined at the crate root:
 
 - `fn shortcuts<E: InteractiveElement>(el: E, view: WeakEntity<AppView>) -> E` — gives `el` the handlers of the app's shortcuts, which run on the app's view. The app's own root has them, and so does the generated page, which the shell draws beside the app: an input or a button focused there is not under the root, and without them every shortcut stayed dead until a click elsewhere moved the focus.
-- `const SYNCING: &str` — the busy line while this app syncs a wiki.
 - `const MIN_WINDOW: (f32, f32)` — the smallest window: the sidebar, the details pane, and a reading pane about as wide as the two together.
 - `const WIKI_MAP: &str` — the vault's map note, which the app calls "Wiki map".
 - `enum Landing` — where the app goes once a repository's notes have loaded.
@@ -107,11 +106,12 @@ Defined at the crate root:
 - `enum ToolbarFit` — how much of the toolbar shows. Its buttons with labels need more room than a window about 1000 px wide leaves it, or one at 125% zoom: they ran past its right edge, and Sync, Review and To explain could not be reached.
 - `listed` — the projects Home lists from `repos`. A worktree is no project; the one that is open (`current`) is still shown, so that Home says where the app is. A project's row says how many worktrees it has, counted in `all`. Home's list, its search and the keys of the search all go by this.
 - `const SEARCH_HINT: &str` — the search field's placeholder, whole and short.
+- `const FILTER_ROW_GAP: f32` — the room under the sidebar's filter field, and the height of its row: the field and that room.
 - `const FIND_CARD_TOP: f32` — how far the find card is from the top of the page, and from its left edge when the pane is narrow.
 - `fn search_hint(width: f32) -> &'static str` — the placeholder for a search field `width` design units wide (icon and padding included): the whole hint, a short one, or none, where the magnifier says it alone. Never a hint cut in the middle.
 - `fn main()` — private function; called by `listed`.
 
-And 57 more items.
+And 59 more items.
 
 ## Depends on
 

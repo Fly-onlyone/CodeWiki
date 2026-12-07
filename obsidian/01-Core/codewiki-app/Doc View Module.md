@@ -73,7 +73,7 @@ And 32 more items.
 
 ## Gotchas
 
-- `notify_after_draw` defers the notify. A notify made during a frame marks the view but asks for no frame, so with reduced motion a new page stayed blank until the pointer moved. `PageSlot::set` and `DocPage::set_search` use it.
+- `notify_after_draw` defers the notify. A notify made during a frame marks the view but asks for no frame, so with reduced motion a new page stayed blank until the pointer moved. `PageSlot::set` and `DocPage::set_search` use it, and so does the app when it changes a note view's top room for the find card (`space_for_find`) or when the find results change.
 - `PageSlot::set` is cheap each frame. It tells the reader only when the place changed. `DocPage::show` and `set_search` are cheap each frame too.
 - The page ids include a serial, so state kept for one page does not leak into the next.
 - `LinkedLine` is used only when a line has a link. Its highlight index points into the highlight list, so keep link and highlight pushes in step.

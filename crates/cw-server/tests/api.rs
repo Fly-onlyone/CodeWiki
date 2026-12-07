@@ -1008,13 +1008,7 @@ async fn test_routes_name_the_suite_note() {
     write(
         root,
         "tests/math.rs",
-        "use demo::math::double;
-
-#[test]
-fn doubles() {
-    assert_eq!(double(2), 4);
-}
-",
+        "use demo::math::double;\n\n#[test]\nfn doubles() {\n    assert_eq!(double(2), 4);\n}\n",
     );
     let (id, _) = h.register(root).await;
     h.post(&format!("/v1/repos/{id}/update"), None).await;
@@ -1049,13 +1043,7 @@ async fn test_routes_without_a_suite_note_have_no_note_key() {
     write(
         root,
         "tests/math.rs",
-        "use demo::math::double;
-
-#[test]
-fn doubles() {
-    assert_eq!(double(2), 4);
-}
-",
+        "use demo::math::double;\n\n#[test]\nfn doubles() {\n    assert_eq!(double(2), 4);\n}\n",
     );
     // Never synced: the repository has no vault.
     let (id, _) = h.register(root).await;

@@ -1309,23 +1309,13 @@ mod tests {
             ..Default::default()
         };
         let text = report_text(&report);
-        assert!(
-            text.contains(
-                "not explained yet: 2
-"
-            ),
-            "{text}"
-        );
+        assert!(text.contains("not explained yet: 2\n"), "{text}");
         assert!(!text.contains("their tests"), "{text}");
 
         report.incomplete = 3;
         let text = report_text(&report);
         assert!(
-            text.contains(
-                "not explained yet: 2
-without the section about their tests: 3
-"
-            ),
+            text.contains("not explained yet: 2\nwithout the section about their tests: 3\n"),
             "{text}"
         );
         assert!(text.contains("/codewiki:write-notes"), "{text}");

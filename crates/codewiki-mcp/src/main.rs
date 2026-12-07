@@ -1857,9 +1857,7 @@ fn impacted_file_text(file: &Value) -> String {
         .map(|note| format!(" (suite note: {note})"))
         .unwrap_or_default();
     format!(
-        "
-{} ({}, {} hops): {}{more}{note}
-",
+        "\n{} ({}, {} hops): {}{more}{note}\n",
         file["path"].as_str().unwrap_or(""),
         file["kind"].as_str().unwrap_or(""),
         file["distance"],
@@ -2960,8 +2958,7 @@ mod tests {
         }));
         assert!(
             saved.ends_with(
-                "Pictures: 0. 3 notes wait for an explanation: 0 behind the code, 0 never explained, 3 without the section about their tests.
-"
+                "Pictures: 0. 3 notes wait for an explanation: 0 behind the code, 0 never explained, 3 without the section about their tests.\n"
             ),
             "{saved}"
         );
@@ -2978,9 +2975,7 @@ mod tests {
         );
         assert!(
             queue.contains(
-                "1. 01-Core/app/Tray Module.md  (lacks the section `What the tests protect`; send that section alone)
-   about: src/tray.rs
-"
+                "1. 01-Core/app/Tray Module.md  (lacks the section `What the tests protect`; send that section alone)\n   about: src/tray.rs\n"
             ),
             "{queue}"
         );
@@ -2994,9 +2989,7 @@ mod tests {
         });
         assert_eq!(
             impacted_file_text(&plain),
-            "
-tests/math.rs (integration, 1 hops): doubles
-"
+            "\ntests/math.rs (integration, 1 hops): doubles\n"
         );
         let noted = json!({
             "path": "tests/math.rs", "kind": "integration", "distance": 1,
@@ -3004,9 +2997,7 @@ tests/math.rs (integration, 1 hops): doubles
         });
         assert_eq!(
             impacted_file_text(&noted),
-            "
-tests/math.rs (integration, 1 hops): doubles (suite note: 01-Core/demo/Tests of demo.md)
-"
+            "\ntests/math.rs (integration, 1 hops): doubles (suite note: 01-Core/demo/Tests of demo.md)\n"
         );
     }
 

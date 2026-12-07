@@ -23,6 +23,7 @@ use crate::gone::{self, Verdict};
 use crate::manifests::{self, NoPackageInfo, PackageInfo};
 use crate::plan::{Plan, Planned, Repo, Subject, plan};
 use crate::render::{HandZone, RenderCtx};
+use crate::units;
 
 /// Bump when rendering changes in a way that should refresh every note.
 pub const TEMPLATE_VERSION: u32 = 3;
@@ -1023,6 +1024,12 @@ pub fn generate_with(
 
     // Which notes name a test is set anew by every sync; a note that is not
     // planned names none.
+    let tested_before: HashSet<String> = meta
+        .notes
+        .values()
+        .filter(|entry| entry.tested)
+        .map(|entry| entry.id.clone())
+        .collect();
     for entry in meta.notes.values_mut() {
         entry.tested = false;
     }
@@ -1080,14 +1087,25 @@ pub fn generate_with(
         };
         // It has a place in the plan, so what it describes exists.
         entry.gone = None;
+        let was_tested = tested_before.contains(&note.id);
         entry.tested = tested;
-        // The test files the note listed at the last sync.
-        let listed_tests: Vec<String> = entry
-            .sources
-            .iter()
-            .map(|s| s.path.clone())
-            .filter(|p| !note.sources.contains(p))
-            .collect();
+        // The test files the note listed at the last sync, and no longer
+        // lists: only a note that named tests lists any, and only a test
+        // file counts, so a source that is gone or changed stays a reason.
+        let dropped_tests: Vec<String> = if was_tested {
+            entry
+                .sources
+                .iter()
+                .map(|s| s.path.clone())
+                .filter(|p| {
+                    !note.sources.contains(p)
+                        && units::is_test_file(p)
+                        && !sources.iter().any(|s| &s.path == p)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         // First contact with an adopted note: record what a regeneration
         // would say now, so only later source changes raise a proposal.
         if entry.origin == Origin::Adopted && entry.input_hash.is_empty() {
@@ -1210,13 +1228,14 @@ pub fn generate_with(
             report.unexplained += usize::from(explanations::waits(&vault, entry).is_some());
             continue;
         };
-        // A note no test reaches any more lost what the agent wrote of its
-        // tests (`weave_kept`), and with it the test files it was written
-        // from: they no longer make the explanation behind.
-        if !entry.tested && entry.origin == Origin::Generated {
+        // A test file the note no longer lists, because no test reaches the
+        // note any more (`weave_kept` dropped what the agent wrote of its
+        // tests) or because the file is gone or reaches something else, is
+        // no longer something the explanation is written from.
+        if entry.origin == Origin::Generated {
             explained
                 .sources
-                .retain(|source| !listed_tests.contains(&source.path));
+                .retain(|source| !dropped_tests.contains(&source.path));
         }
         // The explanation was written from files. One that reads otherwise
         // now may have made it wrong; only an agent can tell.

@@ -33,7 +33,8 @@ pub(super) enum Tested {
         inline_files: Vec<String>,
         near: NearTests,
     },
-    /// A crate note: the tests of its unit.
+    /// A crate note of a unit that has tests of its own. A unit without any
+    /// reads like a module note: [`Tested::Code`] over its files.
     Unit {
         /// Ids of the unit's suites.
         suites: Vec<String>,
@@ -41,8 +42,6 @@ pub(super) enum Tested {
         inline: usize,
         /// The commands that run the unit's tests.
         commands: Vec<String>,
-        /// Whether any test reaches a file of the unit.
-        reached: bool,
     },
 }
 
@@ -82,24 +81,41 @@ pub(super) fn tested(repo: &Repo, plan: &Plan) -> HashMap<String, Tested> {
                     continue;
                 };
                 let mine = |path: &str| unit_of_file(&repo.units, path) == Some(index);
+                let suites: Vec<String> = plan
+                    .suites
+                    .iter()
+                    .filter(|s| s.unit == index)
+                    .map(|s| s.id.clone())
+                    .collect();
+                let inline: usize = map
+                    .test_files
+                    .iter()
+                    .filter(|t| t.kind == TestKind::Unit && mine(&t.path))
+                    .map(|t| t.tests.len())
+                    .sum();
+                if suites.is_empty() && inline == 0 {
+                    // No test of its own: it reads like a code note, with the
+                    // tests of other units that reach it, or the sentence
+                    // that none does.
+                    let files: Vec<String> = map
+                        .files
+                        .iter()
+                        .filter(|f| mine(&f.path))
+                        .map(|f| f.path.clone())
+                        .collect();
+                    out.insert(
+                        note.id.clone(),
+                        Tested::Code {
+                            inline_files: Vec::new(),
+                            near: map.nearest(&files),
+                        },
+                    );
+                    continue;
+                }
                 Tested::Unit {
-                    suites: plan
-                        .suites
-                        .iter()
-                        .filter(|s| s.unit == index)
-                        .map(|s| s.id.clone())
-                        .collect(),
-                    inline: map
-                        .test_files
-                        .iter()
-                        .filter(|t| t.kind == TestKind::Unit && mine(&t.path))
-                        .map(|t| t.tests.len())
-                        .sum(),
+                    suites,
+                    inline,
                     commands: commands::unit_tests(repo, &repo.units.list[index]),
-                    reached: map.files.iter().any(|f| {
-                        mine(&f.path)
-                            && (f.unit_tests > 0 || !f.direct.is_empty() || !f.indirect.is_empty())
-                    }),
                 }
             }
             _ => continue,
@@ -160,16 +176,7 @@ impl RenderCtx<'_> {
                 suites,
                 inline,
                 commands,
-                reached,
             } => {
-                if !tested.names_a_test() {
-                    // Tests of other units reach it: none is its own.
-                    return if *reached {
-                        String::new()
-                    } else {
-                        NO_TEST.to_string()
-                    };
-                }
                 if *inline > 0 {
                     let unit = self.unit_of_crate(id);
                     parts.push(format!(
@@ -367,28 +374,19 @@ impl RenderCtx<'_> {
                 .iter()
                 .map(|path| format!("- `{path}` — {}", role(path)))
                 .collect::<Vec<_>>()
-                .join(
-                    "
-",
-                ),
+                .join("\n"),
         );
         let map = &self.repo.tests;
         let mut fences: Vec<String> = Vec::new();
-        let commands: Vec<String> = commands::operations(self.repo, &note.sources)
+        // Only the test lines of the operations commands; no source of this
+        // note changes them.
+        let commands: Vec<String> = commands::operations(self.repo, &[])
             .into_iter()
             .filter(|c| c.label == Some(Label::Test))
             .map(|c| c.line)
             .collect();
         if !commands.is_empty() {
-            fences.push(format!(
-                "```sh
-{}
-```",
-                commands.join(
-                    "
-"
-                )
-            ));
+            fences.push(format!("```sh\n{}\n```", commands.join("\n")));
         }
         let mut counts = vec![
             format!("Files with tests: {}", map.test_files.len()),
@@ -399,23 +397,8 @@ impl RenderCtx<'_> {
         if map.untested.len() > MAX_UNREACHED {
             counts.push(format!("and {} more", map.untested.len() - MAX_UNREACHED));
         }
-        fences.push(format!(
-            "```text
-{}
-```",
-            counts.join(
-                "
-"
-            )
-        ));
-        doc.section(
-            "How it works",
-            fences.join(
-                "
-
-",
-            ),
-        );
+        fences.push(format!("```text\n{}\n```", counts.join("\n")));
+        doc.section("How it works", fences.join("\n\n"));
         let mut suites: Vec<(String, String)> = self
             .plan
             .suites
@@ -435,10 +418,7 @@ impl RenderCtx<'_> {
                 .into_iter()
                 .map(|(_, line)| line)
                 .collect::<Vec<_>>()
-                .join(
-                    "
-",
-                ),
+                .join("\n"),
         );
         doc.section("See also", self.see_also(&[self.link("ops:build")]));
     }

@@ -4590,6 +4590,329 @@ fn a_change_to_a_listed_test_file_puts_the_explanation_behind() {
     );
 }
 
+const BUILD_AND_TEST: &str = "05-Operations/Build and Test.md";
+const EXTRA: &str = "01-Core/extra/extra.md";
+
+#[test]
+fn a_source_gone_from_an_untested_note_still_puts_its_explanation_behind() {
+    // `deny.toml` is a source of the Build and Test note, which lists no test.
+    let dir = tested_fixture();
+    write(
+        dir.path(),
+        "deny.toml",
+        "[advisories]
+",
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), BUILD_AND_TEST);
+    assert!(!entry.tested);
+    assert!(entry.sources.iter().any(|s| s.path == "deny.toml"));
+    explain(
+        dir.path(),
+        BUILD_AND_TEST,
+        &[("How it works", "Run every command from the root.")],
+        "",
+    );
+    fs::remove_file(dir.path().join("deny.toml")).unwrap();
+
+    let report = run(dir.path());
+    let entry = entry_of(dir.path(), BUILD_AND_TEST);
+    assert_eq!(entry.behind, ["deny.toml is gone"], "{entry:?}");
+    assert!(
+        report.behind.iter().any(|p| p == BUILD_AND_TEST),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn a_source_file_gone_from_an_untested_crate_note_puts_its_explanation_behind() {
+    let dir = tested_fixture();
+    write(
+        dir.path(),
+        "crates/extra/Cargo.toml",
+        "[package]
+name = \"extra\"
+",
+    );
+    write(
+        dir.path(),
+        "crates/extra/src/lib.rs",
+        "pub fn helper() {}
+",
+    );
+    write(
+        dir.path(),
+        "crates/extra/src/main.rs",
+        "fn main() {}
+",
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), EXTRA);
+    assert!(!entry.tested);
+    assert!(
+        entry
+            .sources
+            .iter()
+            .any(|s| s.path == "crates/extra/src/lib.rs"),
+        "{:?}",
+        entry.sources
+    );
+    explain(
+        dir.path(),
+        EXTRA,
+        &[("How it works", "The binary calls nothing.")],
+        "",
+    );
+    fs::remove_file(dir.path().join("crates/extra/src/lib.rs")).unwrap();
+
+    run(dir.path());
+    let entry = entry_of(dir.path(), EXTRA);
+    assert_eq!(
+        entry.behind,
+        ["crates/extra/src/lib.rs is gone"],
+        "{entry:?}"
+    );
+}
+
+#[test]
+fn a_test_file_the_note_stops_listing_leaves_what_its_explanation_is_written_from() {
+    let dir = tested_fixture();
+    run(dir.path());
+    explain(
+        dir.path(),
+        PRICING_MODULE,
+        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        "",
+    );
+    let listed = |root: &Path| -> Vec<String> {
+        entry_of(root, PRICING_MODULE)
+            .explained
+            .unwrap()
+            .sources
+            .into_iter()
+            .map(|s| s.path)
+            .collect()
+    };
+    assert!(listed(dir.path()).contains(&"crates/engine/tests/big.rs".to_string()));
+
+    // The file is gone; the note stays tested through the other two.
+    fs::remove_file(dir.path().join("crates/engine/tests/big.rs")).unwrap();
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(entry.tested);
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert!(!listed(dir.path()).contains(&"crates/engine/tests/big.rs".to_string()));
+
+    // Its later edits are no reason either way: it is not listed again.
+    write(
+        dir.path(),
+        "crates/engine/tests/big.rs",
+        "fn unrelated() {}
+",
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+
+    // A test file that is listed and changes still puts it behind.
+    let test = read(dir.path(), "crates/engine/tests/pricing.rs");
+    write(
+        dir.path(),
+        "crates/engine/tests/pricing.rs",
+        &format!(
+            "{test}
+#[test]
+fn again() {{
+    let _ = Price::zero();
+}}
+"
+        ),
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert_eq!(entry.behind, ["crates/engine/tests/pricing.rs changed"]);
+}
+
+#[test]
+fn a_test_file_that_becomes_listed_is_not_a_reason_until_it_changes() {
+    let dir = tested_fixture();
+    run(dir.path());
+    explain(
+        dir.path(),
+        PRICING_MODULE,
+        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        "",
+    );
+    write(
+        dir.path(),
+        "crates/engine/tests/more.rs",
+        "use engine::pricing::Price;
+
+#[test]
+fn more() {
+    let _ = Price::zero();
+}
+",
+    );
+    run(dir.path());
+    let vault = dir.path().join("obsidian");
+    let note = read(&vault, PRICING_MODULE);
+    assert!(note.contains("crates/engine/tests/more.rs"), "{note}");
+    // The rules section lists it and the note is rewritten, but the
+    // explanation was not written from it: only an agent's next write
+    // records a file as a source of the explanation (`explained.sources`),
+    // so neither the listing nor a later edit of that file marks it behind.
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert!(entry.sources.iter().any(|s| s.path.ends_with("/more.rs")));
+    let explained: Vec<&str> = entry
+        .explained
+        .as_ref()
+        .unwrap()
+        .sources
+        .iter()
+        .map(|s| s.path.as_str())
+        .collect();
+    assert!(!explained.contains(&"crates/engine/tests/more.rs"));
+    write(
+        dir.path(),
+        "crates/engine/tests/more.rs",
+        "use engine::pricing::Price;
+
+#[test]
+fn other() {
+    let _ = Price::zero();
+}
+",
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+}
+
+/// The fixture with a chain of crates behind `engine`: `engine` uses
+/// `util1`, which uses `util2`, and so on to `util4`. Only `engine` has tests.
+fn chained_fixture() -> tempfile::TempDir {
+    let dir = tested_fixture();
+    let r = dir.path();
+    let book = read(r, "crates/engine/src/book.rs");
+    write(
+        r,
+        "crates/engine/src/book.rs",
+        &format!(
+            "use util1::step;
+{book}
+pub fn go() -> u64 {{ step() }}
+"
+        ),
+    );
+    write(
+        r,
+        "crates/engine/Cargo.toml",
+        "[package]
+name = \"engine\"
+description = \"Order matching engine\"
+[dependencies]
+util1 = { path = \"../util1\" }
+",
+    );
+    for n in 1..=4 {
+        write(
+            r,
+            &format!("crates/util{n}/Cargo.toml"),
+            &if n < 4 {
+                format!(
+                    "[package]
+name = \"util{n}\"
+[dependencies]
+util{} = {{ path = \"../util{}\" }}
+",
+                    n + 1,
+                    n + 1
+                )
+            } else {
+                format!(
+                    "[package]
+name = \"util{n}\"
+"
+                )
+            },
+        );
+        write(
+            r,
+            &format!("crates/util{n}/src/lib.rs"),
+            &if n < 4 {
+                format!(
+                    "use util{}::step as next;
+
+pub fn step() -> u64 {{ next() }}
+",
+                    n + 1
+                )
+            } else {
+                "pub fn step() -> u64 { 1 }
+"
+                .to_string()
+            },
+        );
+    }
+    let test = read(r, "crates/engine/tests/book.rs");
+    write(
+        r,
+        "crates/engine/tests/book.rs",
+        &format!(
+            "{test}
+#[test]
+fn goes() {{
+    let _ = engine::book::go();
+}}
+"
+        ),
+    );
+    dir
+}
+
+#[test]
+fn a_crate_with_no_tests_of_its_own_says_how_near_the_tests_of_others_are() {
+    let dir = chained_fixture();
+    run(dir.path());
+    let vault = dir.path().join("obsidian");
+    let tested_by = |name: &str| {
+        let note = read(&vault, &format!("01-Core/{name}/{name}.md"));
+        section(&note, cw_vault::TESTED_BY_SECTION).to_string()
+    };
+    let near = "- [[Tests of engine]] — `crates/engine/tests/book.rs`
+
+```sh
+cargo test -p engine --test book
+```";
+    // Within three steps: the tests are listed, and are sources of the note.
+    for name in ["util1", "util2"] {
+        assert_eq!(tested_by(name), near, "{name}");
+        let entry = entry_of(dir.path(), &format!("01-Core/{name}/{name}.md"));
+        assert!(entry.tested, "{name}");
+        assert!(
+            entry
+                .sources
+                .iter()
+                .any(|s| s.path == "crates/engine/tests/book.rs"),
+            "{name}: {:?}",
+            entry.sources
+        );
+    }
+    // Farther away the fixed sentence is the true one.
+    for name in ["util3", "util4"] {
+        assert_eq!(
+            tested_by(name),
+            "No test file reaches this code within three steps.",
+            "{name}"
+        );
+        assert!(!entry_of(dir.path(), &format!("01-Core/{name}/{name}.md")).tested);
+    }
+    // Reached by no test at all.
+    assert_eq!(tested_by("cli"), "No test reaches this code.");
+}
+
 const TESTING: &str = "05-Operations/Testing.md";
 
 #[test]

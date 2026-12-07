@@ -13,6 +13,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use cw_core::{MANIFEST_DIR, VAULT_DIR};
 use cw_vault::VaultMeta;
 
 use crate::testmap::{ImpactedTestFile, TestFile, TestKind, TestMap};
@@ -244,8 +245,9 @@ pub(crate) fn unit_of_file(units: &Units, path: &str) -> Option<usize> {
 
 /// The test folder of a test file: the outermost folder that holds it and
 /// is named for tests (JVM `src/test` among them) or is a C# test project.
-/// Only folders at or below the unit's folder `unit_dir` count when the
-/// file stands in it.
+/// When the file stands in the unit's folder `unit_dir`, only folders
+/// strictly below it count: the unit's own folder is never its test folder,
+/// whatever its name (`crates/testing`, a package folder `e2e`).
 fn test_folder(path: &str, unit_dir: &str) -> Option<String> {
     let inside = within(path, unit_dir);
     let (dir, _) = path.rsplit_once('/')?;
@@ -255,7 +257,7 @@ fn test_folder(path: &str, unit_dir: &str) -> Option<String> {
             folder.push('/');
         }
         folder.push_str(part);
-        if inside && !within(&folder, unit_dir) && folder != unit_dir {
+        if inside && !within(&folder, unit_dir) {
             continue;
         }
         let csharp = CSHARP_TEST_PROJECTS
@@ -290,7 +292,12 @@ fn relative<'a>(folder: &'a str, dir: &str) -> &'a str {
 /// The id among `ids` of the suite that covers the test file `path`: the
 /// suite of the file itself, else the deepest folder suite that holds it,
 /// else the deepest suite of tests beside the code whose unit holds it.
+///
+/// `path` is repository-relative; a path written with backslashes is read
+/// with forward slashes, as the ids and the scan write them.
 pub fn suite_for<'a>(path: &str, ids: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let path = path.replace('\\', "/");
+    let path = path.as_str();
     let mut folder: Option<(&str, usize)> = None;
     let mut loose: Option<(&str, usize)> = None;
     for id in ids {
@@ -346,15 +353,31 @@ const SCRIPTED_EXTENSIONS: [&str; 6] = ["ps1", "sh", "cmd", "bat", "md", "txt"];
 const TEST_WORDS: [&str; 5] = ["test", "tests", "e2e", "qa", "checklist"];
 
 /// Scripts and notes of tests that the test map does not list, among the
-/// repository's `paths`: a script or a note whose name, or the name of one
-/// of whose folders, holds a whole word of [`TEST_WORDS`]. The first
+/// repository's `paths` (repository-relative, with forward slashes, as the
+/// scan writes them): a script or a note whose name, or the name of one of
+/// whose folders, holds a whole word of [`TEST_WORDS`]. The first
 /// [`MAX_SCRIPTED`] by path.
+///
+/// The scan leaves out the repository's own vault. Notes of another vault
+/// inside the repository, such as a nested project's, are no tests either:
+/// a file in a folder named like a vault, or in a folder that holds a
+/// vault's manifest, is left out.
 pub(crate) fn scripted_tests<'a>(
     paths: impl IntoIterator<Item = &'a str>,
     map: &TestMap,
 ) -> Vec<String> {
+    let paths: Vec<&str> = paths.into_iter().collect();
+    let manifest = format!("/{MANIFEST_DIR}/manifest.json");
+    let vaults: Vec<&str> = paths
+        .iter()
+        .filter_map(|path| path.strip_suffix(manifest.as_str()))
+        .collect();
     let mut found: Vec<String> = paths
         .into_iter()
+        .filter(|path| {
+            !path.split('/').any(|part| part == VAULT_DIR)
+                && !vaults.iter().any(|vault| within(path, vault))
+        })
         .filter(|path| {
             let extension = path.rsplit_once('.').map_or("", |(_, e)| e);
             SCRIPTED_EXTENSIONS.contains(&extension.to_lowercase().as_str())
@@ -803,6 +826,108 @@ mod tests {
                 "web/jest.config.ts",
             ]
         );
+    }
+
+    #[test]
+    fn the_folder_of_a_unit_is_never_its_test_folder() {
+        // A crate whose folder is named for tests keeps its `tests` folder.
+        let testing = units(vec![unit("testing", "crates/testing", Language::Rust)]);
+        let tests = map(vec![file("crates/testing/tests/a.rs", 2)], &[]);
+        assert_eq!(
+            summary(&suites(&tests, &testing)),
+            [(
+                "suite:dir:crates/testing/tests",
+                "Tests of testing",
+                vec!["crates/testing/tests/a.rs"]
+            )]
+        );
+        // A package whose folder is `e2e` holds its tests beside its code.
+        let e2e = units(vec![unit("e2e", "e2e", Language::TypeScript)]);
+        let tests = map(
+            vec![
+                file("e2e/flow.spec.ts", 2),
+                file("e2e/src/login.test.ts", 1),
+            ],
+            &[],
+        );
+        assert_eq!(
+            summary(&suites(&tests, &e2e)),
+            [(
+                "suite:loose:e2e",
+                "Tests of e2e",
+                vec!["e2e/flow.spec.ts", "e2e/src/login.test.ts"]
+            )]
+        );
+    }
+
+    #[test]
+    fn units_whose_folders_share_a_prefix_keep_their_own_tests() {
+        let both = units(vec![
+            unit("eng", "crates/eng", Language::Rust),
+            unit("engine", "crates/engine", Language::Rust),
+        ]);
+        let map = map(
+            vec![
+                file("crates/eng/tests/a.rs", 1),
+                file("crates/engine/tests/b.rs", 2),
+            ],
+            &[],
+        );
+        let found = suites(&map, &both);
+        assert_eq!(
+            summary(&found),
+            [
+                (
+                    "suite:dir:crates/eng/tests",
+                    "Tests of eng",
+                    vec!["crates/eng/tests/a.rs"]
+                ),
+                (
+                    "suite:dir:crates/engine/tests",
+                    "Tests of engine",
+                    vec!["crates/engine/tests/b.rs"]
+                ),
+            ]
+        );
+        assert_eq!((found[0].unit, found[1].unit), (0, 1));
+        let ids = found.iter().map(|s| s.id.as_str());
+        assert_eq!(
+            suite_for("crates/engine/tests/b.rs", ids),
+            Some("suite:dir:crates/engine/tests")
+        );
+    }
+
+    #[test]
+    fn a_path_with_backslashes_finds_its_suite() {
+        let ids = ["suite:loose:crates/e", "suite:dir:crates/e/tests"];
+        assert_eq!(
+            suite_for("crates\\e\\tests\\a.rs", ids),
+            Some("suite:dir:crates/e/tests")
+        );
+    }
+
+    #[test]
+    fn a_test_file_beside_neither_tests_nor_its_unit_has_no_suite() {
+        // `test_app.py` at the root reaches the package `app`, but stands
+        // neither in a test folder nor in the package's folder.
+        let app = units(vec![unit("app", "app", Language::Python)]);
+        let map = map(
+            vec![file("test_app.py", 3)],
+            &[("app/core.py", &["test_app.py"])],
+        );
+        assert!(suites(&map, &app).is_empty());
+    }
+
+    #[test]
+    fn notes_of_a_nested_vault_are_no_scripted_tests() {
+        let none = map(Vec::new(), &[]);
+        let paths = [
+            "sub/obsidian/05-Operations/Test-Plan.md",
+            "sub/wiki/.codewiki/manifest.json",
+            "sub/wiki/qa/Checklist.md",
+            "qa/Checklist.md",
+        ];
+        assert_eq!(scripted_tests(paths, &none), ["qa/Checklist.md"]);
     }
 
     fn entry(id: &str, path: &str) -> NoteEntry {

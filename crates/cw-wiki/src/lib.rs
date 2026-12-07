@@ -27,6 +27,7 @@ mod rustscan;
 pub mod security;
 pub mod semantic;
 pub mod service;
+pub mod suites;
 pub mod testmap;
 pub mod units;
 mod words;

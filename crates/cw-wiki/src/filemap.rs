@@ -58,7 +58,7 @@ const MAX_SOURCES: usize = 10;
 /// Source files a unit that holds no file itself cites.
 const MAX_UNIT_SOURCES: usize = 5;
 /// Files named in a note's list; the rest are counted.
-const MAX_FILES_LISTED: usize = 40;
+pub(crate) const MAX_FILES_LISTED: usize = 40;
 /// Languages named in a sentence before "and N other languages".
 const MAX_LANGUAGES_NAMED: usize = 3;
 /// Languages named in the home note's sentence about parsers.

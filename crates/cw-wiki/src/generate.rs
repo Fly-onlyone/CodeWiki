@@ -25,7 +25,7 @@ use crate::plan::{Plan, Planned, Repo, Subject, plan};
 use crate::render::{HandZone, RenderCtx};
 
 /// Bump when rendering changes in a way that should refresh every note.
-pub const TEMPLATE_VERSION: u32 = 2;
+pub const TEMPLATE_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Report {

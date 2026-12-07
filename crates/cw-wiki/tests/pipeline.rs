@@ -4636,3 +4636,188 @@ fn the_testing_note_tells_how_to_run_the_tests_and_what_they_miss() {
     assert!(read(&vault, "05-Operations/_index.md").contains("[[Testing]]"));
     assert!(read(&vault, "_HOME.md").contains("Build and Test, Testing."));
 }
+
+/// The entry of the note with `id`.
+fn entry_by_id(root: &Path, id: &str) -> cw_vault::NoteEntry {
+    let meta = VaultMeta::load(&root.join("obsidian")).unwrap();
+    meta.notes
+        .get(id)
+        .unwrap_or_else(|| panic!("no note {id} in {:?}", meta.notes.keys()))
+        .clone()
+}
+
+#[test]
+fn a_python_package_with_a_tests_folder_has_one_suite() {
+    let (_dir, root) = named_repo(
+        "shop",
+        &[
+            ("pyproject.toml", "[project]\nname = \"shop\"\n"),
+            ("shop/__init__.py", ""),
+            (
+                "shop/cart.py",
+                "\"\"\"The shopping cart.\"\"\"\n\n\nclass Cart:\n    \"\"\"Items a customer picked.\"\"\"\n\n    def add(self, item):\n        pass\n\n\ndef total(cart):\n    return 0\n\n\ndef empty():\n    return Cart()\n",
+            ),
+            (
+                "tests/test_cart.py",
+                "from shop.cart import Cart, total\n\n\ndef test_total():\n    assert total(Cart()) == 0\n\n\ndef test_add():\n    Cart().add(1)\n",
+            ),
+        ],
+    );
+    run_settled(&root);
+    let vault = root.join("obsidian");
+    let meta = VaultMeta::load(&vault).unwrap();
+    let suites: Vec<&str> = meta
+        .notes
+        .values()
+        .filter(|e| e.kind == cw_vault::NoteKind::Suite)
+        .map(|e| e.path.as_str())
+        .collect();
+    assert_eq!(suites, ["01-Core/shop/Tests of shop.md"]);
+    assert_eq!(entry_by_id(&root, "suite:dir:tests").path, suites[0]);
+    let suite = read(&vault, suites[0]);
+    assert!(
+        suite.contains("- `tests/test_cart.py` — 2 tests: `test_total`, `test_add`."),
+        "{suite}"
+    );
+
+    let module = entry_by_id(&root, "mod:shop::cart");
+    let note = read(&vault, &module.path);
+    let tested = section(&note, cw_vault::TESTED_BY_SECTION);
+    assert!(
+        tested.starts_with("- [[Tests of shop]] — `tests/test_cart.py`\n\n```sh\n"),
+        "{note}"
+    );
+    assert!(module.tested);
+}
+
+fn go_service(extra: &[(&str, &str)]) -> (tempfile::TempDir, std::path::PathBuf) {
+    let mut files = vec![
+        ("go.mod", "module example.com/svc\n\ngo 1.22\n"),
+        (
+            "store.go",
+            "package svc\n\n// Store keeps values.\ntype Store struct{ values map[string]string }\n\n// Put keeps a value.\nfunc (s *Store) Put(k, v string) { s.values[k] = v }\n\n// Get reads a value.\nfunc (s *Store) Get(k string) string { return s.values[k] }\n\n// New makes a store.\nfunc New() *Store { return &Store{values: map[string]string{}} }\n",
+        ),
+        (
+            "store_test.go",
+            "package svc\n\nimport \"testing\"\n\nfunc TestPut(t *testing.T) {\n\tNew().Put(\"a\", \"b\")\n}\n\nfunc TestGet(t *testing.T) {\n\t_ = New().Get(\"a\")\n}\n",
+        ),
+    ];
+    files.extend_from_slice(extra);
+    named_repo("svc", &files)
+}
+
+/// The title of the note of the only unit of a repository.
+fn unit_title(root: &Path) -> String {
+    let meta = VaultMeta::load(&root.join("obsidian")).unwrap();
+    let unit = meta
+        .notes
+        .values()
+        .find(|e| e.id.starts_with("crate:"))
+        .unwrap();
+    let file = unit.path.rsplit('/').next().unwrap();
+    file.trim_end_matches(".md").to_string()
+}
+
+#[test]
+fn go_tests_beside_the_code_get_a_suite_note() {
+    let (_dir, root) = go_service(&[]);
+    run_settled(&root);
+    let unit = unit_title(&root);
+    let loose = entry_by_id(&root, "suite:loose:");
+    assert!(
+        loose.path.ends_with(&format!("/Tests of {unit}.md")),
+        "{}",
+        loose.path
+    );
+
+    // Beside a folder of tests, the tests beside the code say where they are.
+    let (_dir, root) = go_service(&[(
+        "e2e/flow_test.go",
+        "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/svc\"\n)\n\nfunc TestFlow(t *testing.T) {\n\tsvc.New().Put(\"a\", \"b\")\n}\n",
+    )]);
+    run_settled(&root);
+    let unit = unit_title(&root);
+    let loose = entry_by_id(&root, "suite:loose:");
+    assert!(
+        loose
+            .path
+            .ends_with(&format!("/Tests of {unit} (beside the code).md")),
+        "{}",
+        loose.path
+    );
+    let folder = entry_by_id(&root, "suite:dir:e2e");
+    assert!(
+        folder.path.ends_with(&format!("/Tests of {unit}.md")),
+        "{}",
+        folder.path
+    );
+}
+
+/// Every note of the vault at `root`, by path.
+fn notes_of(root: &Path) -> std::collections::BTreeMap<String, String> {
+    let vault = root.join("obsidian");
+    VaultMeta::load(&vault)
+        .unwrap()
+        .notes
+        .values()
+        .map(|e| (e.path.clone(), read(&vault, &e.path)))
+        .collect()
+}
+
+/// Copy the files of `from` into `to`, with every line end `ending`.
+fn copy_with_line_ends(from: &Path, to: &Path, ending: &str) {
+    for entry in fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let target = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            copy_with_line_ends(&path, &target, ending);
+        } else {
+            let text = fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+            fs::create_dir_all(to).unwrap();
+            fs::write(&target, text.replace('\n', ending)).unwrap();
+        }
+    }
+}
+
+#[test]
+fn line_ends_change_no_test_fact() {
+    let source = tested_fixture();
+    let notes: Vec<_> = ["\n", "\r\n"]
+        .iter()
+        .map(|ending| {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path().join("repo");
+            copy_with_line_ends(source.path(), &root, ending);
+            run(&root);
+            (dir, notes_of(&root))
+        })
+        .collect();
+    assert!(notes[0].1.contains_key(SUITE));
+    assert_eq!(notes[0].1, notes[1].1);
+}
+
+#[test]
+fn a_second_sync_of_a_tested_repository_writes_nothing() {
+    let dir = tested_fixture();
+    let first = run(dir.path());
+    let before = notes_of(dir.path());
+    let second = run(dir.path());
+    assert!(
+        second.written.is_empty()
+            && second.merged.is_empty()
+            && second.proposed.is_empty()
+            && second.behind.is_empty(),
+        "{second:?}"
+    );
+    assert_eq!(second.kept, first.written.len());
+    assert_eq!(notes_of(dir.path()), before);
+    assert!(
+        proposal::list(&dir.path().join("obsidian"))
+            .unwrap()
+            .is_empty()
+    );
+    // The rendering of test facts refreshed every note once.
+    assert_eq!(cw_wiki::TEMPLATE_VERSION, 3);
+    let meta = VaultMeta::load(&dir.path().join("obsidian")).unwrap();
+    assert_eq!(meta.manifest.template_version, 3);
+}

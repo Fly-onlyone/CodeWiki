@@ -140,6 +140,102 @@ fn reports_a_missing_wiki_then_its_state() {
     assert!(stale.contains("Pending proposals: 1 ("), "{stale}");
 }
 
+/// The line of `text` about waiting notes.
+fn waiting_line(text: &str) -> &str {
+    text.lines()
+        .find(|l| l.starts_with("Notes waiting for an explanation:"))
+        .unwrap_or_else(|| panic!("no waiting line in {text}"))
+}
+
+#[test]
+fn the_waiting_line_names_the_notes_that_lack_the_section_about_their_tests() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(
+        r,
+        "Cargo.toml",
+        "[package]\nname = \"demo\"\ndescription = \"Demo crate\"\n",
+    );
+    write(
+        r,
+        "src/lib.rs",
+        "//! Demo crate.\npub mod math;\n\n/// Entry point.\npub fn run() -> u64 { math::double(21) }\n",
+    );
+    write(
+        r,
+        "src/math.rs",
+        "//! Arithmetic helpers.\n\n/// Doubles a number.\npub fn double(x: u64) -> u64 { x * 2 }\n",
+    );
+    write(
+        r,
+        "tests/math.rs",
+        "use demo::math::double;\n\n#[test]\nfn doubles() {\n    assert_eq!(double(2), 4);\n}\n",
+    );
+    update(r);
+    let other = tempfile::tempdir().unwrap();
+
+    // None lacks it: the line is as it always was.
+    let waiting = cw_wiki::explanations::waiting_counts(r).unwrap();
+    assert_eq!((waiting.behind, waiting.incomplete), (0, 0), "{waiting:?}");
+    let n = waiting.unexplained;
+    let text = briefing::session_start(r, Explain::Facts).unwrap();
+    assert!(
+        waiting_line(&text).starts_with(&format!(
+            "Notes waiting for an explanation: {n} (0 whose explanation may be behind the code, {n} never explained). CodeWiki writes each note's facts"
+        )),
+        "{text}"
+    );
+    let text = briefing::other_project_briefing(other.path(), r)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        waiting_line(&text),
+        format!(
+            "Notes waiting for an explanation: {n} (0 whose explanation may be behind the code, {n} never explained)."
+        )
+    );
+
+    // An agent explains the tested module but says nothing of its tests.
+    let note = "01-Core/demo/Math Module.md";
+    let brief = cw_wiki::explanations::brief(r, note).unwrap();
+    assert!(
+        brief
+            .yours
+            .iter()
+            .any(|y| y.heading == cw_vault::TESTS_SECTION)
+    );
+    let sent = cw_wiki::explanations::Submission {
+        base: brief.base,
+        sections: vec![cw_wiki::explanations::Written {
+            heading: "How it works".into(),
+            text: "Each helper is one multiplication.".into(),
+        }],
+        ..Default::default()
+    };
+    assert!(matches!(
+        cw_wiki::explanations::submit(r, note, &sent).unwrap(),
+        cw_wiki::explanations::Outcome::Saved { .. }
+    ));
+    let u = n - 1;
+    let all = u + 1;
+    let text = briefing::session_start(r, Explain::Facts).unwrap();
+    assert!(
+        waiting_line(&text).starts_with(&format!(
+            "Notes waiting for an explanation: {all} (0 whose explanation may be behind the code, {u} never explained, 1 without the section about their tests). CodeWiki writes each note's facts"
+        )),
+        "{text}"
+    );
+    let text = briefing::other_project_briefing(other.path(), r)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        waiting_line(&text),
+        format!(
+            "Notes waiting for an explanation: {all} (0 whose explanation may be behind the code, {u} never explained, 1 without the section about their tests)."
+        )
+    );
+}
+
 #[test]
 fn the_line_about_waiting_notes_goes_when_none_waits() {
     let dir = tempfile::tempdir().unwrap();

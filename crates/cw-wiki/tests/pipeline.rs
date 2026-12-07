@@ -5199,6 +5199,52 @@ fn a_python_package_with_a_tests_folder_has_one_suite() {
     assert!(module.tested);
 }
 
+/// The `Tests` section of the only suite note of a Python package whose
+/// `tests/` folder holds `count` test files.
+fn tests_section_of_suite_with(count: usize) -> String {
+    let cart = "\"\"\"The shopping cart.\"\"\"\n\n\ndef total(cart):\n    return 0\n";
+    let owned: Vec<(String, String)> = (0..count)
+        .map(|i| {
+            (
+                format!("tests/test_cart_{i:03}.py"),
+                format!("from shop.cart import total\n\n\ndef test_total_{i}():\n    assert total(None) == 0\n"),
+            )
+        })
+        .collect();
+    let mut files: Vec<(&str, &str)> = vec![
+        ("pyproject.toml", "[project]\nname = \"shop\"\n"),
+        ("shop/__init__.py", ""),
+        ("shop/cart.py", cart),
+    ];
+    files.extend(owned.iter().map(|(p, t)| (p.as_str(), t.as_str())));
+    let (_dir, root) = named_repo("shop", &files);
+    run_settled(&root);
+    let vault = root.join("obsidian");
+    let suite = read(&vault, "01-Core/shop/Tests of shop.md");
+    assert!(
+        suite.contains(&format!(": {count} files, {count} tests.\n")),
+        "{suite}"
+    );
+    section(&suite, "Tests").to_string()
+}
+
+#[test]
+fn a_suite_note_lists_at_most_the_listed_file_cap_of_files() {
+    let cap = 40;
+    let tests = tests_section_of_suite_with(cap + 2);
+    let lines: Vec<&str> = tests.lines().collect();
+    assert_eq!(lines.len(), cap + 1, "{tests}");
+    assert!(lines[..cap].iter().all(|l| l.starts_with("- `tests/")));
+    assert_eq!(lines[cap], "- and 2 more");
+}
+
+#[test]
+fn a_suite_note_at_the_listed_file_cap_has_no_more_line() {
+    let tests = tests_section_of_suite_with(40);
+    assert_eq!(tests.lines().count(), 40, "{tests}");
+    assert!(!tests.contains("more"), "{tests}");
+}
+
 fn go_service(extra: &[(&str, &str)]) -> (tempfile::TempDir, std::path::PathBuf) {
     let mut files = vec![
         ("go.mod", "module example.com/svc\n\ngo 1.22\n"),

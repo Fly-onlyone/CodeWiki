@@ -7,6 +7,7 @@ use cw_vault::lint::is_line_ref;
 
 use super::{Doc, RenderCtx, unit_noun};
 use crate::commands::{self, Label};
+use crate::filemap::MAX_FILES_LISTED;
 use crate::plan::{Plan, Planned, Repo, Subject};
 use crate::suites::{Place, Suite, unit_of_file};
 use crate::testmap::{NearTests, TestFile, TestKind};
@@ -280,6 +281,8 @@ impl RenderCtx<'_> {
         }
     }
 
+    /// The `Tests` section lists the first [`MAX_FILES_LISTED`] files of the
+    /// suite and counts the rest; every file stays a source of the note.
     pub(super) fn render_suite(&self, doc: &mut Doc, note: &Planned, id: &str) {
         let Some(suite) = self.suite(id) else {
             return;
@@ -292,10 +295,14 @@ impl RenderCtx<'_> {
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
-        let entries: Vec<String> = suite
+        let held: Vec<&TestFile> = suite
             .files
             .iter()
             .filter_map(|path| self.test_file(path))
+            .collect();
+        let mut entries: Vec<String> = held
+            .iter()
+            .take(MAX_FILES_LISTED)
             .map(|file| {
                 let mut entry = format!("- `{}` — {}", file.path, count(file.tests.len(), "test"));
                 let names: Vec<String> = file
@@ -318,6 +325,9 @@ impl RenderCtx<'_> {
                 entry
             })
             .collect();
+        if held.len() > MAX_FILES_LISTED {
+            entries.push(format!("- and {} more", held.len() - MAX_FILES_LISTED));
+        }
         doc.section("Tests", entries.join("\n"));
         doc.section("Protects", self.protects(suite));
         let unit = &self.repo.units.list[suite.unit];

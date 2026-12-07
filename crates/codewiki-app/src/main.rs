@@ -2845,7 +2845,7 @@ impl AppView {
     /// field, the counter, the previous and next match, and close. Put it in
     /// a `relative` box that is the page, `host_width` wide: it keeps clear
     /// of the page's scrollbar and never leaves that box. In a narrow one
-    /// its field shrinks, then the counter goes, then the two step buttons
+    /// its field shrinks, then the two step buttons go, then the counter
     /// (`find_card`); Enter and Shift+Enter still step.
     fn find_bar(&self, host_width: f32, cx: &mut Context<Self>) -> Div {
         let query = self.find_input.read(cx).value().to_string();
@@ -7211,11 +7211,12 @@ impl FindCard {
 /// The find card for `room` design units between the margins of its page, so
 /// that it never reaches out of the page, over the pane beside it. With room
 /// to spare it holds every part and the field shrinks, down to
-/// `FIND_FIELD_MIN_WIDTH`. With less it gives up the counter, then the two
-/// step buttons, whose keys still work, as VS Code's find widget does; then
-/// the field shrinks further, down to `FIND_FIELD_LEAST`.
+/// `FIND_FIELD_MIN_WIDTH`. With less it gives up the two step buttons, whose
+/// keys still work, then the counter, which says where those keys are and
+/// when nothing is found, so it stays longer; then the field shrinks
+/// further, down to `FIND_FIELD_LEAST`.
 fn find_card(room: f32) -> FindCard {
-    for (counter, steps) in [(true, true), (false, true)] {
+    for (counter, steps) in [(true, true), (true, false)] {
         if room >= FindCard::rest(counter, steps) + FIND_FIELD_MIN_WIDTH {
             return FindCard {
                 counter,
@@ -7706,10 +7707,10 @@ mod tests {
         assert_eq!(FindCard::rest(true, true), 190.0);
         assert_eq!(find_card(900.0), card(true, true, FIND_FIELD_MIN_WIDTH));
         assert_eq!(find_card(340.0), card(true, true, FIND_FIELD_MIN_WIDTH));
-        // The counter goes first, then the two step buttons.
-        assert_eq!(find_card(339.0), card(false, true, FIND_FIELD_MIN_WIDTH));
-        assert_eq!(find_card(264.0), card(false, true, FIND_FIELD_MIN_WIDTH));
-        assert_eq!(find_card(263.0), card(false, false, FIND_FIELD_MIN_WIDTH));
+        // The two step buttons go first, then the counter.
+        assert_eq!(find_card(339.0), card(true, false, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(276.0), card(true, false, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(275.0), card(false, false, FIND_FIELD_MIN_WIDTH));
         assert_eq!(find_card(200.0), card(false, false, FIND_FIELD_MIN_WIDTH));
         // Then the field takes what is left, down to its least.
         assert_eq!(find_card(190.0), card(false, false, 140.0));

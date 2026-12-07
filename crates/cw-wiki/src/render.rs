@@ -24,9 +24,6 @@ use crate::zones::{
 
 // The walk-through of a note's calls, which only rendering uses.
 mod explain;
-// The notes of test suites and the tests of a note. The file is
-// `render/tests.rs`; the name `tests` is that of the unit tests below.
-#[path = "render/tests.rs"]
 mod test_notes;
 
 const MAX_NAMES: usize = 4;

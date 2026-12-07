@@ -572,7 +572,7 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
     }
     let generator = read("crates/cw-wiki/src/generate.rs");
     assert!(generator.contains("{test} now tests this code"));
-    let facts = read("crates/cw-wiki/src/render/tests.rs");
+    let facts = read("crates/cw-wiki/src/render/test_notes.rs");
     for sentence in [
         "No test reaches this code.",
         "No test file reaches this code within three steps.",

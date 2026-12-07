@@ -343,7 +343,8 @@ pub fn name_notes(
     }
 }
 
-/// Scripted or manual test files, and runner configurations, a note cites.
+/// Scripted or manual test files a note cites, and, counted apart, runner
+/// configuration files it cites: each kind is cut at this many.
 pub(crate) const MAX_SCRIPTED: usize = 10;
 
 /// Files that run tests or tell how to run them by hand.

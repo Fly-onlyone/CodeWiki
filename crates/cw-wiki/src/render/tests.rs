@@ -65,6 +65,19 @@ pub(super) fn tested(repo: &Repo, plan: &Plan) -> HashMap<String, Tested> {
             .binary_search_by(|f| f.path.as_str().cmp(path))
             .map_or(0, |at| map.files[at].unit_tests)
     };
+    // The files and the inline tests of each unit, found once for all notes.
+    let mut files_of: Vec<Vec<String>> = vec![Vec::new(); repo.units.list.len()];
+    for file in &map.files {
+        if let Some(unit) = unit_of_file(&repo.units, &file.path) {
+            files_of[unit].push(file.path.clone());
+        }
+    }
+    let mut inline_of: Vec<usize> = vec![0; repo.units.list.len()];
+    for test in map.test_files.iter().filter(|t| t.kind == TestKind::Unit) {
+        if let Some(unit) = unit_of_file(&repo.units, &test.path) {
+            inline_of[unit] += test.tests.len();
+        }
+    }
     let mut out = HashMap::new();
     for note in &plan.notes {
         let tested = match &note.subject {
@@ -81,34 +94,22 @@ pub(super) fn tested(repo: &Repo, plan: &Plan) -> HashMap<String, Tested> {
                 let Some(index) = repo.units.list.iter().position(|u| &u.name == name) else {
                     continue;
                 };
-                let mine = |path: &str| unit_of_file(&repo.units, path) == Some(index);
                 let suites: Vec<String> = plan
                     .suites
                     .iter()
                     .filter(|s| s.unit == index)
                     .map(|s| s.id.clone())
                     .collect();
-                let inline: usize = map
-                    .test_files
-                    .iter()
-                    .filter(|t| t.kind == TestKind::Unit && mine(&t.path))
-                    .map(|t| t.tests.len())
-                    .sum();
+                let inline = inline_of[index];
                 if suites.is_empty() && inline == 0 {
                     // No test of its own: it reads like a code note, with the
                     // tests of other units that reach it, or the sentence
                     // that none does.
-                    let files: Vec<String> = map
-                        .files
-                        .iter()
-                        .filter(|f| mine(&f.path))
-                        .map(|f| f.path.clone())
-                        .collect();
                     out.insert(
                         note.id.clone(),
                         Tested::Code {
                             inline_files: Vec::new(),
-                            near: map.nearest(&files),
+                            near: map.nearest(&files_of[index]),
                         },
                     );
                     continue;

@@ -190,6 +190,11 @@ impl Units {
         self.by_file.get(file).map(|i| &self.list[*i])
     }
 
+    /// Index in [`Units::list`] of the unit of a source file outside Rust.
+    pub fn index_of_file(&self, file: &str) -> Option<usize> {
+        self.by_file.get(file).copied()
+    }
+
     pub fn by_name(&self, name: &str) -> Option<&Unit> {
         self.list.iter().find(|u| u.name == name)
     }

@@ -231,8 +231,8 @@ fn unit_of_test(units: &Units, path: &str, reached: &[&str]) -> Option<usize> {
 /// Index of the unit that holds the file `path`: the unit it is a file of,
 /// else the unit whose folder is the deepest one that holds it.
 pub(crate) fn unit_of_file(units: &Units, path: &str) -> Option<usize> {
-    if let Some(unit) = units.of_file(path) {
-        return units.list.iter().position(|u| std::ptr::eq(u, unit));
+    if let Some(index) = units.index_of_file(path) {
+        return Some(index);
     }
     units
         .list

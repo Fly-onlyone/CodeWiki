@@ -722,7 +722,10 @@ pub fn waiting_page(queue: Option<&Value>, auto: Option<Count>) -> Doc {
     ];
     // The backend leaves `incomplete` out when no note lacks that section.
     if incomplete > 0 {
-        stats.push(Stat::new("Tests section to write", incomplete));
+        stats.push(Stat::new(
+            "Without the section about their tests",
+            incomplete,
+        ));
     }
     // The backend leaves `claimed` out when no agent holds a note.
     stats.push(Stat::new(
@@ -2253,7 +2256,10 @@ mod tests {
         });
         let page = waiting_page(Some(&queue), None);
         let words = page.words();
-        assert!(words.contains("Tests section to write: 1"), "{words}");
+        assert!(
+            words.contains("Without the section about their tests: 1"),
+            "{words}"
+        );
         let details: Vec<Option<&str>> = rows(&page).iter().map(|r| r.detail.as_deref()).collect();
         assert_eq!(
             details,
@@ -2265,7 +2271,11 @@ mod tests {
         assert_eq!(waiting_count(Some(&queue)), 2);
         // None incomplete: no such stat.
         let page = waiting_page(Some(&self::queue()), None);
-        assert!(!page.words().contains("Tests section to write"));
+        assert!(
+            !page
+                .words()
+                .contains("Without the section about their tests")
+        );
     }
 
     /// A queue as `GET /explanations?all=true` answers it: behind first, a

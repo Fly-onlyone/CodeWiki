@@ -316,7 +316,10 @@ impl RenderCtx<'_> {
         let unit = &self.repo.units.list[suite.unit];
         doc.section(
             "See also",
-            self.see_also(&[self.link(&format!("crate:{}", unit.name))]),
+            self.see_also(&[
+                self.link(&format!("crate:{}", unit.name)),
+                self.link("ops:testing"),
+            ]),
         );
     }
 

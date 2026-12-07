@@ -4405,7 +4405,7 @@ fn a_folder_of_tests_gets_a_suite_note_beside_its_unit() {
         "{suite}"
     );
     assert!(
-        suite.contains("## See also\n\n- [[_index]]\n- [[engine]]\n"),
+        suite.contains("## See also\n\n- [[_index]]\n- [[engine]]\n- [[Testing]]\n"),
         "{suite}"
     );
 

@@ -1323,6 +1323,20 @@ fn the_section_about_tests_is_refused_for_a_note_no_test_reaches() {
         ]
     );
     assert_eq!(entry(root, PRICE).explained, None);
+    // In a kind without that section, tests or none, the answer is the
+    // general one.
+    let found = issues(submit(
+        root,
+        FLOW,
+        &submission(root, FLOW, &[(TESTS, PROTECTS)]),
+    ));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with(
+            "`What the tests protect` is not a section an agent writes in this kind of note; yours are: "
+        ),
+        "{found:?}"
+    );
 
     // A note a test reaches has four.
     let dir = tested_repo();

@@ -648,8 +648,13 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     let mut agent: Vec<Section> = Vec::new();
     for written in &submission.sections {
         let heading = written.heading.trim();
-        // A section of the kind this note leaves out.
-        if kind.agent_sections().contains(&heading) && !owned.contains(&heading) {
+        // The section about tests, of a kind that has one, in a note no test
+        // reaches. Any other heading that is not the note's gets the general
+        // answer below.
+        if heading == TESTS_SECTION
+            && kind.agent_sections().contains(&TESTS_SECTION)
+            && !entry.tested
+        {
             issues.push(format!(
                 "`{heading}` is not a section of this note: no test reaches its code"
             ));

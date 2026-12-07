@@ -1258,7 +1258,7 @@ pub fn generate_with(
         {
             for test in listed {
                 if !explained.sources.iter().any(|s| s.path == *test) {
-                    behind.push(format!("`{test}` now tests this code"));
+                    behind.push(format!("{test} now tests this code"));
                 }
             }
         }

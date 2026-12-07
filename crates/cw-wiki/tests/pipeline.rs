@@ -4772,7 +4772,7 @@ fn a_test_file_that_becomes_listed_puts_a_written_tests_section_behind() {
     let entry = entry_of(root, PRICING_MODULE);
     assert_eq!(
         entry.behind,
-        ["`crates/engine/tests/more.rs` now tests this code"]
+        ["crates/engine/tests/more.rs now tests this code"]
     );
     assert!(
         report.behind.iter().any(|p| p == PRICING_MODULE),
@@ -4823,7 +4823,24 @@ fn a_test_file_that_becomes_listed_leaves_an_explanation_without_the_tests_secti
         !report.behind.iter().any(|p| p == PRICING_MODULE),
         "{report:?}"
     );
-    assert!(report.incomplete >= 1, "{report:?}");
+    // It is the only explained note.
+    assert_eq!(report.incomplete, 1, "{report:?}");
+    assert_eq!(
+        why_of(root, PRICING_MODULE),
+        Some(cw_wiki::explanations::Why::Incomplete)
+    );
+
+    // The explanation was never written from the new file, so a later edit
+    // of it is no reason either.
+    write(
+        root,
+        "crates/engine/tests/more.rs",
+        "use engine::pricing::Price;\n\n#[test]\nfn other() {\n    let _ = Price::zero();\n}\n",
+    );
+    let report = run(root);
+    let entry = entry_of(root, PRICING_MODULE);
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert_eq!(report.incomplete, 1, "{report:?}");
     assert_eq!(
         why_of(root, PRICING_MODULE),
         Some(cw_wiki::explanations::Why::Incomplete)

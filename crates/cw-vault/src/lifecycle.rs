@@ -108,6 +108,7 @@ mod tests {
             cited: Vec::new(),
             gone: None,
             tested: false,
+            test_sources: Vec::new(),
         }
     }
 

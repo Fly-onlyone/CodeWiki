@@ -23,7 +23,6 @@ use crate::gone::{self, Verdict};
 use crate::manifests::{self, NoPackageInfo, PackageInfo};
 use crate::plan::{Plan, Planned, Repo, Subject, plan};
 use crate::render::{HandZone, RenderCtx};
-use crate::units;
 
 /// Bump when rendering changes in a way that should refresh every note.
 pub const TEMPLATE_VERSION: u32 = 3;
@@ -396,6 +395,7 @@ fn adopt_existing(
             cited: Vec::new(),
             gone: None,
             tested: false,
+            test_sources: Vec::new(),
         };
         report.adopted.push(path);
         meta.notes.insert(entry.id.clone(), entry);
@@ -1024,12 +1024,6 @@ pub fn generate_with(
 
     // Which notes name a test is set anew by every sync; a note that is not
     // planned names none.
-    let tested_before: HashSet<String> = meta
-        .notes
-        .values()
-        .filter(|entry| entry.tested)
-        .map(|entry| entry.id.clone())
-        .collect();
     for entry in meta.notes.values_mut() {
         entry.tested = false;
     }
@@ -1076,6 +1070,7 @@ pub fn generate_with(
             cited: Vec::new(),
             gone: None,
             tested,
+            test_sources: ctx.test_sources(&note.id).to_vec(),
         };
 
         let Some(entry) = meta.notes.get_mut(&note.id) else {
@@ -1087,25 +1082,18 @@ pub fn generate_with(
         };
         // It has a place in the plan, so what it describes exists.
         entry.gone = None;
-        let was_tested = tested_before.contains(&note.id);
         entry.tested = tested;
-        // The test files the note listed at the last sync, and no longer
-        // lists: only a note that named tests lists any, and only a test
-        // file counts, so a source that is gone or changed stays a reason.
-        let dropped_tests: Vec<String> = if was_tested {
-            entry
-                .sources
-                .iter()
-                .map(|s| s.path.clone())
-                .filter(|p| {
-                    !note.sources.contains(p)
-                        && units::is_test_file(p)
-                        && !sources.iter().any(|s| &s.path == p)
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+        // The test files the note listed at the last sync and lists no more,
+        // and that are no source of the note itself: a source that is gone
+        // or changed stays a reason, whatever its path looks like.
+        let listed = ctx.test_sources(&note.id);
+        let dropped_tests: Vec<String> = entry
+            .test_sources
+            .iter()
+            .filter(|p| !listed.contains(p) && !note.sources.contains(p))
+            .cloned()
+            .collect();
+        entry.test_sources = listed.to_vec();
         // First contact with an adopted note: record what a regeneration
         // would say now, so only later source changes raise a proposal.
         if entry.origin == Origin::Adopted && entry.input_hash.is_empty() {

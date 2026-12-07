@@ -358,10 +358,11 @@ const TEST_WORDS: [&str; 5] = ["test", "tests", "e2e", "qa", "checklist"];
 /// whose folders, holds a whole word of [`TEST_WORDS`]. The first
 /// [`MAX_SCRIPTED`] by path.
 ///
-/// The scan leaves out the repository's own vault. Notes of another vault
-/// inside the repository, such as a nested project's, are no tests either:
-/// a file in a folder named like a vault, or in a folder that holds a
-/// vault's manifest, is left out.
+/// The scan leaves out the repository's own vault, the folder `obsidian` at
+/// the root. Notes of another vault inside the repository, such as a nested
+/// project's, are no tests either: a file in a folder that holds a vault's
+/// manifest is left out. A plain folder named `obsidian` elsewhere is
+/// ordinary content.
 pub(crate) fn scripted_tests<'a>(
     paths: impl IntoIterator<Item = &'a str>,
     map: &TestMap,
@@ -374,10 +375,7 @@ pub(crate) fn scripted_tests<'a>(
         .collect();
     let mut found: Vec<String> = paths
         .into_iter()
-        .filter(|path| {
-            !path.split('/').any(|part| part == VAULT_DIR)
-                && !vaults.iter().any(|vault| within(path, vault))
-        })
+        .filter(|path| !within(path, VAULT_DIR) && !vaults.iter().any(|vault| within(path, vault)))
         .filter(|path| {
             let extension = path.rsplit_once('.').map_or("", |(_, e)| e);
             SCRIPTED_EXTENSIONS.contains(&extension.to_lowercase().as_str())
@@ -922,12 +920,22 @@ mod tests {
     fn notes_of_a_nested_vault_are_no_scripted_tests() {
         let none = map(Vec::new(), &[]);
         let paths = [
-            "sub/obsidian/05-Operations/Test-Plan.md",
+            "obsidian/05-Operations/Test-Plan.md",
             "sub/wiki/.codewiki/manifest.json",
             "sub/wiki/qa/Checklist.md",
             "qa/Checklist.md",
         ];
         assert_eq!(scripted_tests(paths, &none), ["qa/Checklist.md"]);
+    }
+
+    #[test]
+    fn a_plain_folder_named_obsidian_is_ordinary_content() {
+        let none = map(Vec::new(), &[]);
+        let paths = ["sub/obsidian/qa/Checklist.md", "tools/obsidian/test.sh"];
+        assert_eq!(
+            scripted_tests(paths, &none),
+            ["sub/obsidian/qa/Checklist.md", "tools/obsidian/test.sh"]
+        );
     }
 
     fn entry(id: &str, path: &str) -> NoteEntry {
@@ -948,6 +956,7 @@ mod tests {
             cited: Vec::new(),
             gone: None,
             tested: false,
+            test_sources: Vec::new(),
         }
     }
 

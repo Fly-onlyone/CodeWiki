@@ -132,6 +132,11 @@ pub struct NoteEntry {
     /// whether the note has the section `What the tests protect`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tested: bool,
+    /// The test files the `Tested by` section of the note listed at the last
+    /// sync. They are among `sources`. A file that leaves this list no longer
+    /// makes the explanation behind.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub test_sources: Vec<String>,
 }
 
 /// Hash used to tell whether a note changed on disk.
@@ -280,6 +285,7 @@ mod tests {
             cited: Vec::new(),
             gone: None,
             tested: false,
+            test_sources: Vec::new(),
         }
     }
 

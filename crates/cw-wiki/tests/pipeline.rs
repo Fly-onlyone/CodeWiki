@@ -4913,6 +4913,117 @@ cargo test -p engine --test book
     assert_eq!(tested_by("cli"), "No test reaches this code.");
 }
 
+#[test]
+fn a_listed_file_of_examples_that_leaves_the_list_no_longer_makes_the_note_behind() {
+    // The path rule of `units::is_test_file` knows no `examples` folder, the
+    // test map does: only the recorded list tells what the note listed.
+    let dir = tested_fixture();
+    write(
+        dir.path(),
+        "crates/engine/examples/more.rs",
+        "use engine::pricing::Price;
+
+#[test]
+fn more() {
+    let _ = Price::zero();
+}
+",
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(
+        entry
+            .test_sources
+            .contains(&"crates/engine/examples/more.rs".to_string()),
+        "{:?}",
+        entry.test_sources
+    );
+    explain(
+        dir.path(),
+        PRICING_MODULE,
+        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        "",
+    );
+    // It stops reaching the module, and is then edited.
+    write(
+        dir.path(),
+        "crates/engine/examples/more.rs",
+        "fn main() {}
+",
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(!entry.test_sources.iter().any(|p| p.contains("examples")));
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    write(
+        dir.path(),
+        "crates/engine/examples/more.rs",
+        "fn main() { let _ = 1; }
+",
+    );
+    run(dir.path());
+    assert!(entry_of(dir.path(), PRICING_MODULE).behind.is_empty());
+    fs::remove_file(dir.path().join("crates/engine/examples/more.rs")).unwrap();
+    run(dir.path());
+    assert!(entry_of(dir.path(), PRICING_MODULE).behind.is_empty());
+}
+
+#[test]
+fn an_own_source_in_a_folder_named_testing_stays_a_reason_for_behind() {
+    // Its path looks like a test file's; the note never listed it as one.
+    let dir = tested_fixture();
+    let root = dir.path();
+    write(
+        root,
+        "crates/engine/src/testing/mod.rs",
+        "//! Helpers.
+
+pub fn helper() -> u64 { 1 }
+",
+    );
+    let lib = read(root, "crates/engine/src/lib.rs");
+    write(
+        root,
+        "crates/engine/src/lib.rs",
+        &format!(
+            "{lib}pub mod testing;
+"
+        ),
+    );
+    write(
+        root,
+        "crates/engine/tests/helpers.rs",
+        "#[test]
+fn helps() {
+    let _ = engine::testing::helper();
+}
+",
+    );
+    run(root);
+    let note = "01-Core/engine/Testing Module.md";
+    let entry = entry_of(root, note);
+    assert!(entry.tested, "{entry:?}");
+    assert!(
+        !entry
+            .test_sources
+            .contains(&"crates/engine/src/testing/mod.rs".to_string())
+    );
+    explain(root, note, &[("How it works", "Helpers for tests.")], "");
+    write(
+        root,
+        "crates/engine/src/testing/mod.rs",
+        "//! Helpers.
+
+pub fn helper() -> u64 { 2 }
+",
+    );
+    run(root);
+    assert_eq!(
+        entry_of(root, note).behind,
+        ["crates/engine/src/testing/mod.rs changed"]
+    );
+}
+
 const TESTING: &str = "05-Operations/Testing.md";
 
 #[test]

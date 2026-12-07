@@ -4438,3 +4438,154 @@ fn a_folder_of_tests_gets_a_suite_note_beside_its_unit() {
         "{map}"
     );
 }
+
+const BOOK_MODULE: &str = "01-Core/engine/Book Module.md";
+const LEDGER: &str = "01-Core/engine/Ledger Module.md";
+
+/// The body of the section `heading` of `note`.
+fn section<'a>(note: &'a str, heading: &str) -> &'a str {
+    let start = note
+        .find(&format!("\n## {heading}\n\n"))
+        .unwrap_or_else(|| panic!("no section {heading} in {note}"))
+        + heading.len()
+        + 6;
+    let rest = &note[start..];
+    rest[..rest.find("\n## ").unwrap_or(rest.len())].trim_end()
+}
+
+#[test]
+fn a_code_note_lists_the_tests_that_reach_it() {
+    let dir = tested_fixture();
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+
+    let book = read(&vault, BOOK_MODULE);
+    assert_eq!(
+        section(&book, cw_vault::TESTED_BY_SECTION),
+        "1 test inline in `crates/engine/src/book.rs`.\n\n- [[Tests of engine]] — `crates/engine/tests/book.rs`\n\n```sh\ncargo test -p engine --lib book::\ncargo test -p engine --test book\n```",
+        "{book}"
+    );
+    // After what the module is, before the links.
+    let at = |heading: &str| book.find(&format!("## {heading}\n")).unwrap();
+    assert!(at("Items") < at("Tested by") && at("Tested by") < at("See also"));
+    let ledger = read(&vault, LEDGER);
+    assert_eq!(
+        section(&ledger, cw_vault::TESTED_BY_SECTION),
+        "No test reaches this code."
+    );
+
+    // The note of a crate links its suites and runs them all.
+    let engine = read(&vault, "01-Core/engine/engine.md");
+    assert_eq!(
+        section(&engine, cw_vault::TESTED_BY_SECTION),
+        "1 test inline in the crate's source files.\n\n- [[Tests of engine]]\n- [[Tests of engine (big.rs)]]\n\n```sh\ncargo test -p engine\n```",
+        "{engine}"
+    );
+    let cli = read(&vault, "01-Core/cli/cli.md");
+    assert_eq!(
+        section(&cli, cw_vault::TESTED_BY_SECTION),
+        "No test reaches this code."
+    );
+
+    // The listed test file is a source of the note; the manifest says which
+    // notes name a test.
+    let entry = entry_of(dir.path(), BOOK_MODULE);
+    let sources: Vec<&str> = entry.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(
+        sources,
+        ["crates/engine/src/book.rs", "crates/engine/tests/book.rs"]
+    );
+    assert!(entry.tested);
+    assert!(!entry_of(dir.path(), LEDGER).tested);
+    assert!(entry_of(dir.path(), "01-Core/engine/engine.md").tested);
+    assert!(!entry_of(dir.path(), "01-Core/cli/cli.md").tested);
+    assert!(!entry_of(dir.path(), SUITE).tested);
+}
+
+const PROTECTS: &str = "The tests pin the zero price, which every empty book starts from.";
+
+#[test]
+fn what_the_tests_protect_goes_with_the_tests() {
+    let dir = tested_fixture();
+    run(dir.path());
+    assert!(entry_of(dir.path(), PRICING_MODULE).tested);
+    explain(
+        dir.path(),
+        PRICING_MODULE,
+        &[
+            ("How it works", PRICE_WORKS),
+            (cw_vault::TESTS_SECTION, PROTECTS),
+            ("Gotchas", PRICE_GOTCHA),
+        ],
+        "",
+    );
+    let vault = dir.path().join("obsidian");
+    assert!(read(&vault, PRICING_MODULE).contains(PROTECTS));
+    for test in ["book", "pricing", "big"] {
+        fs::remove_file(dir.path().join(format!("crates/engine/tests/{test}.rs"))).unwrap();
+    }
+
+    let report = run(dir.path());
+    let note = read(&vault, PRICING_MODULE);
+    assert!(!note.contains(PROTECTS), "{note}");
+    assert!(
+        !note.contains(&format!("## {}", cw_vault::TESTS_SECTION)),
+        "{note}"
+    );
+    assert!(
+        note.contains(PRICE_WORKS) && note.contains(PRICE_GOTCHA),
+        "{note}"
+    );
+    // Only the inline tests of `book.rs` still reach it, from a step away.
+    assert_eq!(
+        section(&note, cw_vault::TESTED_BY_SECTION),
+        "No test file reaches this code within three steps."
+    );
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(!entry.tested);
+    assert_eq!(
+        entry.explained.as_ref().unwrap().sections,
+        ["How it works", "Gotchas"]
+    );
+    // The tests it described are gone: nothing for an agent to look at.
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert!(
+        !report.behind.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+    assert!(
+        report.merged.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn a_change_to_a_listed_test_file_puts_the_explanation_behind() {
+    let dir = tested_fixture();
+    run(dir.path());
+    explain(
+        dir.path(),
+        BOOK_MODULE,
+        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        "",
+    );
+    let vault = dir.path().join("obsidian");
+    let before = read(&vault, BOOK_MODULE);
+    let test = read(dir.path(), "crates/engine/tests/book.rs");
+    write(
+        dir.path(),
+        "crates/engine/tests/book.rs",
+        &format!("{test}\n#[test]\nfn empty() {{\n    let _ = OrderBook::new();\n}}\n"),
+    );
+
+    let report = run(dir.path());
+    assert_eq!(report.behind, [BOOK_MODULE], "{report:?}");
+    let entry = entry_of(dir.path(), BOOK_MODULE);
+    assert_eq!(entry.behind, ["crates/engine/tests/book.rs changed"]);
+    // The note names no count of the file's tests: it is not rewritten.
+    assert_eq!(read(&vault, BOOK_MODULE), before);
+    assert!(
+        read(&vault, SUITE).contains("- `crates/engine/tests/book.rs` — 3 tests:"),
+        "the suite note lists the new test"
+    );
+}

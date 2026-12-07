@@ -1,15 +1,22 @@
-//! The test facts of the notes: the notes of test suites, and what tests
-//! reach the code of a module or type note.
+//! The test facts of the notes: the notes of test suites, and the
+//! `Tested by` section of a module, type or crate note.
 
 use std::collections::{HashMap, HashSet};
 
 use cw_vault::lint::is_line_ref;
 
 use super::{Doc, RenderCtx, unit_noun};
+use crate::commands;
 use crate::plan::{Plan, Planned, Repo, Subject};
-use crate::suites::{Place, Suite};
-use crate::testmap::{NearTests, TestFile};
-use crate::words::count;
+use crate::suites::{Place, Suite, unit_of_file};
+use crate::testmap::{NearTests, TestFile, TestKind};
+use crate::words::{count, join_and};
+
+/// What `Tested by` says of code no test reaches at all.
+const NO_TEST: &str = "No test reaches this code.";
+/// What `Tested by` says of code that tests reach only from farther away
+/// than [`crate::testmap::NEAR_HOPS`] steps.
+const NO_NEAR_TEST: &str = "No test file reaches this code within three steps.";
 
 /// Test names a suite note lists for one file before it counts the rest.
 const MAX_TEST_NAMES: usize = 40;
@@ -19,17 +26,83 @@ const MAX_PROTECTED: usize = 20;
 /// What tests reach the code of a note.
 pub(super) enum Tested {
     /// A module or type note: the tests nearest to its files.
-    Code { near: NearTests },
+    Code {
+        /// The note's files that hold tests of their own.
+        inline_files: Vec<String>,
+        near: NearTests,
+    },
+    /// A crate note: the tests of its unit.
+    Unit {
+        /// Ids of the unit's suites.
+        suites: Vec<String>,
+        /// Tests written inside the unit's source files.
+        inline: usize,
+        /// The commands that run the unit's tests.
+        commands: Vec<String>,
+        /// Whether any test reaches a file of the unit.
+        reached: bool,
+    },
 }
 
-/// The tests that reach each module and type note of `plan`, by note id.
+impl Tested {
+    /// Whether the section names a test: inline, a test file or a suite.
+    fn names_a_test(&self) -> bool {
+        match self {
+            Self::Code { near, .. } => near.inline_tests > 0 || !near.files.is_empty(),
+            Self::Unit { suites, inline, .. } => *inline > 0 || !suites.is_empty(),
+        }
+    }
+}
+
+/// The tests that reach each module, type and crate note of `plan`, by
+/// note id.
 pub(super) fn tested(repo: &Repo, plan: &Plan) -> HashMap<String, Tested> {
+    let map = &repo.tests;
+    let own_tests = |path: &str| {
+        map.files
+            .binary_search_by(|f| f.path.as_str().cmp(path))
+            .map_or(0, |at| map.files[at].unit_tests)
+    };
     let mut out = HashMap::new();
     for note in &plan.notes {
-        if let Subject::Module(_) | Subject::Type(_) = &note.subject {
-            let near = repo.tests.nearest(&note.sources);
-            out.insert(note.id.clone(), Tested::Code { near });
-        }
+        let tested = match &note.subject {
+            Subject::Module(_) | Subject::Type(_) => Tested::Code {
+                inline_files: note
+                    .sources
+                    .iter()
+                    .filter(|path| own_tests(path) > 0)
+                    .cloned()
+                    .collect(),
+                near: map.nearest(&note.sources),
+            },
+            Subject::Crate(name) => {
+                let Some(index) = repo.units.list.iter().position(|u| &u.name == name) else {
+                    continue;
+                };
+                let mine = |path: &str| unit_of_file(&repo.units, path) == Some(index);
+                Tested::Unit {
+                    suites: plan
+                        .suites
+                        .iter()
+                        .filter(|s| s.unit == index)
+                        .map(|s| s.id.clone())
+                        .collect(),
+                    inline: map
+                        .test_files
+                        .iter()
+                        .filter(|t| t.kind == TestKind::Unit && mine(&t.path))
+                        .map(|t| t.tests.len())
+                        .sum(),
+                    commands: commands::unit_tests(repo, &repo.units.list[index]),
+                    reached: map.files.iter().any(|f| {
+                        mine(&f.path)
+                            && (f.unit_tests > 0 || !f.direct.is_empty() || !f.indirect.is_empty())
+                    }),
+                }
+            }
+            _ => continue,
+        };
+        out.insert(note.id.clone(), tested);
     }
     out
 }
@@ -43,6 +116,126 @@ fn code(text: &str) -> Option<String> {
 }
 
 impl RenderCtx<'_> {
+    /// Whether the `Tested by` section of the note `id` names a test. False
+    /// for a note of any kind but module, type and crate.
+    pub(crate) fn tested(&self, id: &str) -> bool {
+        self.tested.get(id).is_some_and(Tested::names_a_test)
+    }
+
+    /// The test files the `Tested by` section of the note `id` lists, which
+    /// are sources of the note beside its own.
+    pub(crate) fn test_sources(&self, id: &str) -> &[String] {
+        match self.tested.get(id) {
+            Some(Tested::Code { near, .. }) => &near.files,
+            _ => &[],
+        }
+    }
+
+    /// The `Tested by` section of the note `id`: the tests that reach its
+    /// code and the commands that run them, or why there are none.
+    pub(super) fn tested_by(&self, id: &str) -> String {
+        let Some(tested) = self.tested.get(id) else {
+            return String::new();
+        };
+        let mut parts: Vec<String> = Vec::new();
+        let (lines, commands) = match tested {
+            Tested::Code { inline_files, near } => {
+                if !tested.names_a_test() {
+                    return if near.reached { NO_NEAR_TEST } else { NO_TEST }.to_string();
+                }
+                if near.inline_tests > 0 {
+                    let files: Vec<String> =
+                        inline_files.iter().map(|f| format!("`{f}`")).collect();
+                    parts.push(format!(
+                        "{} inline in {}.",
+                        count(near.inline_tests, "test"),
+                        join_and(&files)
+                    ));
+                }
+                (self.listed_files(&near.files, near.more), &near.commands)
+            }
+            Tested::Unit {
+                suites,
+                inline,
+                commands,
+                reached,
+            } => {
+                if !tested.names_a_test() {
+                    // Tests of other units reach it: none is its own.
+                    return if *reached {
+                        String::new()
+                    } else {
+                        NO_TEST.to_string()
+                    };
+                }
+                if *inline > 0 {
+                    let unit = self.unit_of_crate(id);
+                    parts.push(format!(
+                        "{} inline in the {}'s source files.",
+                        count(*inline, "test"),
+                        unit.map_or("crate", |u| unit_noun(u.language))
+                    ));
+                }
+                let mut links: Vec<(String, String)> = suites
+                    .iter()
+                    .filter_map(|s| Some((self.name(s), self.link(s)?)))
+                    .collect();
+                links.sort_by_key(|(name, _)| name.to_lowercase());
+                let lines = links
+                    .into_iter()
+                    .map(|(_, link)| format!("- {link}"))
+                    .collect();
+                (lines, commands)
+            }
+        };
+        if !lines.is_empty() {
+            parts.push(lines.join("\n"));
+        }
+        if !commands.is_empty() {
+            parts.push(format!("```sh\n{}\n```", commands.join("\n")));
+        }
+        parts.join("\n\n")
+    }
+
+    /// One line for each suite that holds some of the test files `files`,
+    /// with the files it holds, a line for each file of no suite, and the
+    /// count of the files left out.
+    fn listed_files(&self, files: &[String], more: usize) -> Vec<String> {
+        let mut by_suite: Vec<(Option<String>, Vec<String>)> = Vec::new();
+        for file in files {
+            let suite = self
+                .plan
+                .suites
+                .iter()
+                .find(|s| s.files.contains(file))
+                .and_then(|s| self.link(&s.id));
+            let name = format!("`{file}`");
+            match by_suite
+                .iter_mut()
+                .find(|(s, _)| suite.is_some() && *s == suite)
+            {
+                Some((_, names)) => names.push(name),
+                None => by_suite.push((suite, vec![name])),
+            }
+        }
+        let mut lines: Vec<String> = by_suite
+            .into_iter()
+            .map(|(suite, names)| match suite {
+                Some(link) => format!("- {link} — {}", names.join(", ")),
+                None => format!("- {}", names.join(", ")),
+            })
+            .collect();
+        if more > 0 {
+            lines.push(format!("- and {more} more"));
+        }
+        lines
+    }
+
+    fn unit_of_crate(&self, id: &str) -> Option<&crate::units::Unit> {
+        let name = id.strip_prefix("crate:")?;
+        self.repo.units.by_name(name)
+    }
+
     fn suite(&self, id: &str) -> Option<&Suite> {
         self.plan.suites.iter().find(|s| s.id == id)
     }
@@ -133,7 +326,8 @@ impl RenderCtx<'_> {
             .tested
             .iter()
             .filter(|(_, tested)| match tested {
-                Tested::Code { near } => near.files.iter().any(|f| files.contains(f.as_str())),
+                Tested::Code { near, .. } => near.files.iter().any(|f| files.contains(f.as_str())),
+                Tested::Unit { .. } => false,
             })
             .filter_map(|(id, _)| Some((self.name(id), self.link(id)?)))
             .collect();

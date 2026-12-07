@@ -1021,14 +1021,27 @@ pub fn generate_with(
         dead: Default::default(),
     };
 
+    // Which notes name a test is set anew by every sync; a note that is not
+    // planned names none.
+    for entry in meta.notes.values_mut() {
+        entry.tested = false;
+    }
     for note in &plan.notes {
         let path = &paths[&note.id];
         let draft = &drafts[&note.id];
         let full = vault.join(path);
         let disk = read_optional(&full)?;
-        let sources: Vec<SourceRef> = note
-            .sources
-            .iter()
+        let tested = ctx.tested(&note.id);
+        // The test files the note lists are what it is written from too:
+        // a change to one may make what an agent wrote of them wrong.
+        let mut cited: Vec<&String> = note.sources.iter().collect();
+        for test in ctx.test_sources(&note.id) {
+            if !cited.contains(&test) {
+                cited.push(test);
+            }
+        }
+        let sources: Vec<SourceRef> = cited
+            .into_iter()
             .filter_map(|p| {
                 Some(SourceRef {
                     path: p.clone(),
@@ -1055,7 +1068,7 @@ pub fn generate_with(
             behind: Vec::new(),
             cited: Vec::new(),
             gone: None,
-            tested: false,
+            tested,
         };
 
         let Some(entry) = meta.notes.get_mut(&note.id) else {
@@ -1067,6 +1080,14 @@ pub fn generate_with(
         };
         // It has a place in the plan, so what it describes exists.
         entry.gone = None;
+        entry.tested = tested;
+        // The test files the note listed at the last sync.
+        let listed_tests: Vec<String> = entry
+            .sources
+            .iter()
+            .map(|s| s.path.clone())
+            .filter(|p| !note.sources.contains(p))
+            .collect();
         // First contact with an adopted note: record what a regeneration
         // would say now, so only later source changes raise a proposal.
         if entry.origin == Origin::Adopted && entry.input_hash.is_empty() {
@@ -1189,6 +1210,14 @@ pub fn generate_with(
             report.unexplained += usize::from(explanations::waits(&vault, entry).is_some());
             continue;
         };
+        // A note no test reaches any more lost what the agent wrote of its
+        // tests (`weave_kept`), and with it the test files it was written
+        // from: they no longer make the explanation behind.
+        if !entry.tested && entry.origin == Origin::Generated {
+            explained
+                .sources
+                .retain(|source| !listed_tests.contains(&source.path));
+        }
         // The explanation was written from files. One that reads otherwise
         // now may have made it wrong; only an agent can tell.
         let mut behind: Vec<String> = Vec::new();
@@ -1394,6 +1423,9 @@ impl Links<'_> {
 /// With `owners_too`, for a note its owner edited: a section that rules do
 /// not write at all, such as `Gotchas`, is kept as well. It can only be the
 /// owner's, and the draft has nothing to put in its place.
+///
+/// A note no test reaches ([`NoteEntry::tested`] false) keeps no
+/// `What the tests protect`: the tests it described are gone.
 fn weave_kept(
     entry: &NoteEntry,
     current: &str,
@@ -1415,6 +1447,9 @@ fn weave_kept(
                 headings.push(heading.to_string());
             }
         }
+    }
+    if !entry.tested {
+        headings.retain(|h| h != cw_vault::TESTS_SECTION);
     }
     let mut agent = cw_vault::extract(current, kind, &headings);
     for section in &mut agent {

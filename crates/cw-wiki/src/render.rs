@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use cw_core::{Language, Symbol, SymbolKind, Visibility};
-use cw_vault::{NoteKind, Registry};
+use cw_vault::{NoteKind, Registry, TESTED_BY_SECTION};
 
 use crate::MAX_LISTED;
 use crate::analyze::DEPENDENCY_KINDS;
@@ -64,7 +64,7 @@ pub struct RenderCtx<'a> {
     planned: std::collections::HashSet<String>,
     depends_on: NoteDeps,
     used_by: NoteDeps,
-    /// What tests reach the code of each module and type note, by id.
+    /// What tests reach the code of each module, type and crate note, by id.
     tested: HashMap<String, test_notes::Tested>,
 }
 
@@ -710,6 +710,7 @@ impl<'a> RenderCtx<'a> {
             self.dep_bullets(&self.depends_on, &note.id, "uses"),
         );
         doc.section("Used by", self.dep_bullets(&self.used_by, &note.id, "from"));
+        doc.section(TESTED_BY_SECTION, self.tested_by(&note.id));
         doc.section("See also", self.see_also(&[self.link("flow:crates")]));
     }
 
@@ -746,6 +747,7 @@ impl<'a> RenderCtx<'a> {
             self.dep_bullets(&self.depends_on, &note.id, "uses"),
         );
         doc.section("Used by", self.dep_bullets(&self.used_by, &note.id, "from"));
+        doc.section(TESTED_BY_SECTION, self.tested_by(&note.id));
         let krate = self
             .repo
             .unit_of(q)
@@ -803,6 +805,7 @@ impl<'a> RenderCtx<'a> {
             self.dep_bullets(&self.depends_on, &note.id, "uses"),
         );
         doc.section("Used by", self.dep_bullets(&self.used_by, &note.id, "from"));
+        doc.section(TESTED_BY_SECTION, self.tested_by(&note.id));
         let unit = repo.unit_of(q);
         let module_note = symbol.parent.as_deref().map(|p| match unit {
             Some(u) if u.root.as_deref() == Some(p) => format!("crate:{}", u.name),

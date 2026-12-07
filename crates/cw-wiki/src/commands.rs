@@ -279,6 +279,19 @@ pub(crate) fn operations(repo: &Repo, sources: &[String]) -> Vec<Command> {
     commands
 }
 
+/// The commands that run the tests of one unit: `cargo test -p` for a
+/// crate, the test commands of [`unit_commands`] for any other unit.
+pub(crate) fn unit_tests(repo: &Repo, unit: &Unit) -> Vec<String> {
+    if unit.is_rust() {
+        return vec![format!("cargo test -p {}", unit.package)];
+    }
+    unit_commands(repo, unit)
+        .into_iter()
+        .filter(|c| c.label == Some(Label::Test))
+        .map(|c| c.line)
+        .collect()
+}
+
 /// Commands that install, run and test a unit written in another
 /// language than Rust, read off its build files and entry points.
 fn unit_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {

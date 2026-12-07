@@ -185,7 +185,8 @@ fn count(waiting: &[(Why, &NoteEntry)]) -> Counts {
     }
 }
 
-/// Every waiting note: those behind first, then by path.
+/// Every waiting note: those behind first, then those never explained, then
+/// the incomplete; each by path.
 fn all_waiting<'a>(vault: &Path, meta: &'a VaultMeta) -> Vec<(Why, &'a NoteEntry)> {
     let mut waiting: Vec<(Why, &NoteEntry)> = meta
         .notes
@@ -325,7 +326,8 @@ pub struct Brief {
     /// Names this version of the note. A submission sends it back, so that
     /// one written against an older version is not woven into a newer.
     pub base: String,
-    /// The sections an agent writes in a note of this kind, in their order.
+    /// The sections an agent writes in this note, in their order: those of
+    /// its kind, less the one about tests when no test reaches its code.
     pub yours: Vec<Yours>,
     /// The sections rules write. They are facts; a submission cannot
     /// change them.

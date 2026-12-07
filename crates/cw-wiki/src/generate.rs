@@ -94,6 +94,10 @@ pub struct Report {
     /// Notes rules wrote that no agent has explained yet.
     #[serde(default)]
     pub unexplained: usize,
+    /// Explained notes that are up to date but lack a section their agent
+    /// writes, which was added since: the one about their tests.
+    #[serde(default, skip_serializing_if = "explanations::is_zero")]
+    pub incomplete: usize,
     pub kept: usize,
     pub notes_total: usize,
     pub lint_warnings: usize,
@@ -1265,6 +1269,8 @@ pub fn generate_with(
                 Some(_) => report.behind.push(path.clone()),
                 None => report.behind_edited.push(path.clone()),
             }
+        } else if explanations::waits(&vault, entry) == Some(explanations::Why::Incomplete) {
+            report.incomplete += 1;
         }
     }
     // A picture explains what a note says, and rules cannot tell what a

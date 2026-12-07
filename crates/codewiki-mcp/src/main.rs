@@ -1400,7 +1400,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Tests to run after a change. With no `files`, uses the uncommitted changes in the working tree. Lists the test files that can reach the changed files through the dependency graph, nearest first, with the test names and the commands that run them (`cargo test` for Rust, `dotnet test` for C#, `go test` for Go, `gradle` or `mvn` for Java and Kotlin, `ctest` or the test executable for C and C++, `pytest` or `python -m unittest` for Python, the package's own runner through its package manager for TypeScript and JavaScript: `vitest`, `jest`, `mocha`, `playwright`, `ava`, `node --test` or `bun test`), plus changed files no test reaches. Every language CodeWiki maps is covered. Call after editing and before reporting work as done."
+        description = "Tests to run after a change. With no `files`, uses the uncommitted changes in the working tree. Lists the test files that can reach the changed files through the dependency graph, nearest first, with the test names and the commands that run them (`cargo test` for Rust, `dotnet test` for C#, `go test` for Go, `gradle` or `mvn` for Java and Kotlin, `ctest` or the test executable for C and C++, `pytest` or `python -m unittest` for Python, the package's own runner through its package manager for TypeScript and JavaScript: `vitest`, `jest`, `mocha`, `playwright`, `ava`, `node --test` or `bun test`), plus changed files no test reaches. Every language CodeWiki maps is covered. Each test file names the wiki note of its suite, when it has one. Call after editing and before reporting work as done."
     )]
     async fn get_impacted_tests(
         &self,
@@ -1436,25 +1436,7 @@ impl Bridge {
             body.push_str(&format!("\nRun:\n{}\n", commands.join("\n")));
         }
         for file in files.iter().take(40) {
-            let tests: Vec<&str> = file["tests"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .collect();
-            let shown: Vec<&str> = tests.iter().take(12).copied().collect();
-            body.push_str(&format!(
-                "\n{} ({}, {} hops): {}{}\n",
-                file["path"].as_str().unwrap_or(""),
-                file["kind"].as_str().unwrap_or(""),
-                file["distance"],
-                shown.join(", "),
-                if tests.len() > shown.len() {
-                    format!(" and {} more", tests.len() - shown.len())
-                } else {
-                    String::new()
-                }
-            ));
+            body.push_str(&impacted_file_text(file));
         }
         if files.len() > 40 {
             body.push_str(&format!("\n… and {} more test files\n", files.len() - 40));
@@ -1855,16 +1837,53 @@ fn agent_id() -> &'static str {
     })
 }
 
+/// One test file of `get_impacted_tests`: where it is, what it runs and, when
+/// a suite note covers it, that note.
+fn impacted_file_text(file: &Value) -> String {
+    let tests: Vec<&str> = file["tests"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let shown: Vec<&str> = tests.iter().take(12).copied().collect();
+    let more = if tests.len() > shown.len() {
+        format!(" and {} more", tests.len() - shown.len())
+    } else {
+        String::new()
+    };
+    let note = file["note"]
+        .as_str()
+        .map(|note| format!(" (suite note: {note})"))
+        .unwrap_or_default();
+    format!(
+        "
+{} ({}, {} hops): {}{more}{note}
+",
+        file["path"].as_str().unwrap_or(""),
+        file["kind"].as_str().unwrap_or(""),
+        file["distance"],
+        shown.join(", "),
+    )
+}
+
 /// How many notes wait for an agent, in words; empty when none does.
 fn waiting_line(waiting: &Value) -> String {
     let behind = waiting["behind"].as_u64().unwrap_or(0);
     let unexplained = waiting["unexplained"].as_u64().unwrap_or(0);
-    if behind + unexplained == 0 {
+    // An older backend counts none.
+    let incomplete = waiting["incomplete"].as_u64().unwrap_or(0);
+    if behind + unexplained + incomplete == 0 {
         return String::new();
     }
+    let lacking = if incomplete > 0 {
+        format!(", {incomplete} without the section about their tests")
+    } else {
+        String::new()
+    };
     format!(
-        "{} notes wait for an explanation: {behind} behind the code, {unexplained} never explained.",
-        behind + unexplained
+        "{} notes wait for an explanation: {behind} behind the code, {unexplained} never explained{lacking}.",
+        behind + unexplained + incomplete
     )
 }
 
@@ -1889,6 +1908,7 @@ fn sync_text(report: &Value) -> String {
     let waiting = waiting_line(&json!({
         "behind": count("behind"),
         "unexplained": report["unexplained"].as_u64().unwrap_or(0),
+        "incomplete": report["incomplete"].as_u64().unwrap_or(0),
     }));
     if !waiting.is_empty() {
         summary.push_str(&format!(" {waiting} Call list_waiting_notes to see them."));
@@ -1951,6 +1971,7 @@ fn waiting_text(queue: &Value, claimed: bool) -> String {
     for (index, note) in notes.iter().enumerate() {
         let why = match field(note, "why") {
             "behind" => "behind the code",
+            "incomplete" => "lacks the section `What the tests protect`; send that section alone",
             _ => "never explained",
         };
         body.push_str(&format!(
@@ -2900,6 +2921,93 @@ mod tests {
         );
         assert!(!busy.contains("None of them fits"), "{busy}");
         assert!(!busy.contains("kept for you"), "{busy}");
+    }
+
+    #[test]
+    fn incomplete_notes_are_counted_and_worded_apart() {
+        // No incomplete note: the text is what it was.
+        assert_eq!(
+            waiting_line(&json!({ "behind": 1, "unexplained": 2 })),
+            "3 notes wait for an explanation: 1 behind the code, 2 never explained."
+        );
+        assert_eq!(
+            waiting_line(&json!({ "behind": 1, "unexplained": 2, "incomplete": 0 })),
+            "3 notes wait for an explanation: 1 behind the code, 2 never explained."
+        );
+        assert_eq!(
+            waiting_line(&json!({ "behind": 1, "unexplained": 2, "incomplete": 4 })),
+            "7 notes wait for an explanation: 1 behind the code, 2 never explained, 4 without the section about their tests."
+        );
+        // A queue of incomplete notes alone is not empty.
+        assert_eq!(
+            waiting_line(&json!({ "behind": 0, "unexplained": 0, "incomplete": 1 })),
+            "1 notes wait for an explanation: 0 behind the code, 0 never explained, 1 without the section about their tests."
+        );
+        let sync = sync_text(&json!({
+            "written": [], "kept": 4, "proposed": [], "removed": [], "adopted": [],
+            "notes_total": 5, "merged": [], "behind": ["a.md"], "unexplained": 1,
+            "incomplete": 2,
+        }));
+        assert!(
+            sync.ends_with(
+                "4 notes wait for an explanation: 1 behind the code, 1 never explained, 2 without the section about their tests. Call list_waiting_notes to see them."
+            ),
+            "{sync}"
+        );
+        let saved = outcome_text(&json!({
+            "outcome": "saved", "path": "a.md", "sections": ["Gotchas"], "pictures": 0,
+            "waiting": { "behind": 0, "unexplained": 0, "incomplete": 3 },
+        }));
+        assert!(
+            saved.ends_with(
+                "Pictures: 0. 3 notes wait for an explanation: 0 behind the code, 0 never explained, 3 without the section about their tests.
+"
+            ),
+            "{saved}"
+        );
+        let queue = waiting_text(
+            &json!({
+                "waiting": { "behind": 0, "unexplained": 0, "incomplete": 1 },
+                "matching": 1,
+                "notes": [
+                    { "path": "01-Core/app/Tray Module.md", "why": "incomplete",
+                      "sources": ["src/tray.rs"] },
+                ],
+            }),
+            false,
+        );
+        assert!(
+            queue.contains(
+                "1. 01-Core/app/Tray Module.md  (lacks the section `What the tests protect`; send that section alone)
+   about: src/tray.rs
+"
+            ),
+            "{queue}"
+        );
+    }
+
+    #[test]
+    fn an_impacted_test_file_names_its_suite_note() {
+        let plain = json!({
+            "path": "tests/math.rs", "kind": "integration", "distance": 1,
+            "tests": ["doubles"],
+        });
+        assert_eq!(
+            impacted_file_text(&plain),
+            "
+tests/math.rs (integration, 1 hops): doubles
+"
+        );
+        let noted = json!({
+            "path": "tests/math.rs", "kind": "integration", "distance": 1,
+            "tests": ["doubles"], "note": "01-Core/demo/Tests of demo.md",
+        });
+        assert_eq!(
+            impacted_file_text(&noted),
+            "
+tests/math.rs (integration, 1 hops): doubles (suite note: 01-Core/demo/Tests of demo.md)
+"
+        );
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Database schema. Bump `SCHEMA_VERSION` on any change; an index with a
 //! different version is dropped and rebuilt rather than migrated.
 
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS meta (
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS symbols (
     signature  TEXT NOT NULL,
     doc        TEXT NOT NULL,
     parent     TEXT,
-    attrs      TEXT NOT NULL
+    attrs      TEXT NOT NULL  -- a JSON array of strings
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS symbols_file ON symbols(file);
 CREATE INDEX IF NOT EXISTS symbols_name ON symbols(name);

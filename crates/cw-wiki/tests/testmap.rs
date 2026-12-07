@@ -971,6 +971,12 @@ fn cpp_fixture() -> (tempfile::TempDir, Index) {
         "bare/list_test.c",
         "#include \"list.h\"\nTEST(List, Len) { list_len(); }\n",
     );
+    // A Catch2 title may hold a comma.
+    write(
+        r,
+        "bare/stack_test.cpp",
+        "#include <catch2/catch_test_macros.hpp>\n#include \"list.h\"\n\nTEST_CASE(\"push, then pop\") { list_len(); }\n",
+    );
     let mut index = Index::open_in_memory().unwrap();
     support::no_model_server();
     service::reindex(r, &mut index).unwrap();
@@ -990,6 +996,7 @@ fn maps_cpp_tests_and_the_command_that_runs_them() {
         rows,
         [
             ("bare/list_test.c", 1, TestKind::Integration),
+            ("bare/stack_test.cpp", 1, TestKind::Integration),
             ("tests/b_test.cpp", 1, TestKind::Integration),
             ("tests/check/smoke.cpp", 1, TestKind::Integration),
             ("tests/circle_test.cpp", 3, TestKind::Integration),
@@ -1012,6 +1019,8 @@ fn maps_cpp_tests_and_the_command_that_runs_them() {
     );
     assert_eq!(names("tests/map_test.cpp"), ["circle area", "unit circle"]);
     assert_eq!(names("tests/b_test.cpp"), ["squares"]);
+    // The whole title, comma and all, as the scan read it.
+    assert_eq!(names("bare/stack_test.cpp"), ["push, then pop"]);
 
     // Registered by name with CTest: a regex of the names. A parameterized
     // test is known by a longer name, so its regex is not anchored.

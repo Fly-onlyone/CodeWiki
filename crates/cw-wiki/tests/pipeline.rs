@@ -4733,61 +4733,119 @@ fn again() {{
     assert_eq!(entry.behind, ["crates/engine/tests/pricing.rs changed"]);
 }
 
+/// A test file of the engine that reaches `Price` directly.
+fn add_more_tests(root: &Path) {
+    write(
+        root,
+        "crates/engine/tests/more.rs",
+        "use engine::pricing::Price;\n\n#[test]\nfn more() {\n    let _ = Price::zero();\n}\n",
+    );
+}
+
+/// The waiting reason of `note` in the agents' queue, if it waits.
+fn why_of(root: &Path, note: &str) -> Option<cw_wiki::explanations::Why> {
+    cw_wiki::explanations::every(root, &[])
+        .unwrap()
+        .notes
+        .into_iter()
+        .find(|n| n.path == note)
+        .map(|n| n.why)
+}
+
 #[test]
-fn a_test_file_that_becomes_listed_is_not_a_reason_until_it_changes() {
+fn a_test_file_that_becomes_listed_puts_a_written_tests_section_behind() {
     let dir = tested_fixture();
-    run(dir.path());
+    let root = dir.path();
+    run(root);
     explain(
-        dir.path(),
+        root,
         PRICING_MODULE,
         &[(cw_vault::TESTS_SECTION, PROTECTS)],
         "",
     );
-    write(
-        dir.path(),
-        "crates/engine/tests/more.rs",
-        "use engine::pricing::Price;
-
-#[test]
-fn more() {
-    let _ = Price::zero();
-}
-",
-    );
-    run(dir.path());
-    let vault = dir.path().join("obsidian");
+    add_more_tests(root);
+    let report = run(root);
+    let vault = root.join("obsidian");
     let note = read(&vault, PRICING_MODULE);
     assert!(note.contains("crates/engine/tests/more.rs"), "{note}");
-    // The rules section lists it and the note is rewritten, but the
-    // explanation was not written from it: only an agent's next write
-    // records a file as a source of the explanation (`explained.sources`),
-    // so neither the listing nor a later edit of that file marks it behind.
-    let entry = entry_of(dir.path(), PRICING_MODULE);
-    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
-    assert!(entry.sources.iter().any(|s| s.path.ends_with("/more.rs")));
-    let explained: Vec<&str> = entry
-        .explained
-        .as_ref()
-        .unwrap()
-        .sources
-        .iter()
-        .map(|s| s.path.as_str())
-        .collect();
-    assert!(!explained.contains(&"crates/engine/tests/more.rs"));
-    write(
-        dir.path(),
-        "crates/engine/tests/more.rs",
-        "use engine::pricing::Price;
+    // What the agent wrote of the tests may miss what the new file covers.
+    let entry = entry_of(root, PRICING_MODULE);
+    assert_eq!(
+        entry.behind,
+        ["`crates/engine/tests/more.rs` now tests this code"]
+    );
+    assert!(
+        report.behind.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+    assert_eq!(
+        why_of(root, PRICING_MODULE),
+        Some(cw_wiki::explanations::Why::Behind)
+    );
+
+    // The agent writes the section again, from the files the note lists now.
+    let brief = cw_wiki::explanations::brief(root, PRICING_MODULE).unwrap();
+    let sent = cw_wiki::explanations::Submission {
+        base: brief.base,
+        sections: vec![cw_wiki::explanations::Written {
+            heading: cw_vault::TESTS_SECTION.into(),
+            text: PROTECTS.into(),
+        }],
+        ..Default::default()
+    };
+    let outcome = cw_wiki::explanations::submit(root, PRICING_MODULE, &sent).unwrap();
+    assert!(
+        matches!(outcome, cw_wiki::explanations::Outcome::Saved { .. }),
+        "{outcome:?}"
+    );
+    let report = run(root);
+    assert!(entry_of(root, PRICING_MODULE).behind.is_empty());
+    assert!(
+        !report.behind.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+}
 
 #[test]
-fn other() {
-    let _ = Price::zero();
-}
-",
-    );
-    run(dir.path());
-    let entry = entry_of(dir.path(), PRICING_MODULE);
+fn a_test_file_that_becomes_listed_leaves_an_explanation_without_the_tests_section_incomplete() {
+    let dir = tested_fixture();
+    let root = dir.path();
+    run(root);
+    explain(root, PRICING_MODULE, &[("How it works", PRICE_WORKS)], "");
+    add_more_tests(root);
+    let report = run(root);
+    assert!(read(&root.join("obsidian"), PRICING_MODULE).contains("crates/engine/tests/more.rs"));
+    // The explanation says nothing of the tests, so a new one is no reason
+    // for it to be behind: the note waits, last, for that section.
+    let entry = entry_of(root, PRICING_MODULE);
     assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert!(
+        !report.behind.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+    assert!(report.incomplete >= 1, "{report:?}");
+    assert_eq!(
+        why_of(root, PRICING_MODULE),
+        Some(cw_wiki::explanations::Why::Incomplete)
+    );
+}
+
+#[test]
+fn suite_notes_and_the_testing_note_wait_as_never_explained() {
+    let dir = tested_fixture();
+    let root = dir.path();
+    run(root);
+    for note in [SUITE, BIG_SUITE, TESTING] {
+        assert!(root.join("obsidian").join(note).is_file(), "{note}");
+        let entry = entry_of(root, note);
+        assert!(entry.kind.explainable(), "{note}");
+        assert_eq!(entry.explained, None, "{note}");
+        assert_eq!(
+            why_of(root, note),
+            Some(cw_wiki::explanations::Why::Unexplained),
+            "{note}"
+        );
+    }
 }
 
 /// The fixture with a chain of crates behind `engine`: `engine` uses

@@ -1248,6 +1248,20 @@ pub fn generate_with(
                 None => behind.push(format!("{} is gone", source.path)),
             }
         }
+        // What an agent wrote of the note's tests may miss what a test file
+        // listed since covers. An explanation that says nothing of its tests
+        // is not behind for one: the note waits for that section instead.
+        if explained
+            .sections
+            .iter()
+            .any(|h| h == cw_vault::TESTS_SECTION)
+        {
+            for test in listed {
+                if !explained.sources.iter().any(|s| s.path == *test) {
+                    behind.push(format!("`{test}` now tests this code"));
+                }
+            }
+        }
         // A section that moved, a subject that moved and a link that became
         // plain words stay a reason until an agent writes again.
         behind.extend(

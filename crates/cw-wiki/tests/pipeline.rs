@@ -4597,12 +4597,7 @@ const EXTRA: &str = "01-Core/extra/extra.md";
 fn a_source_gone_from_an_untested_note_still_puts_its_explanation_behind() {
     // `deny.toml` is a source of the Build and Test note, which lists no test.
     let dir = tested_fixture();
-    write(
-        dir.path(),
-        "deny.toml",
-        "[advisories]
-",
-    );
+    write(dir.path(), "deny.toml", "[advisories]\n");
     run(dir.path());
     let entry = entry_of(dir.path(), BUILD_AND_TEST);
     assert!(!entry.tested);
@@ -4630,22 +4625,14 @@ fn a_source_file_gone_from_an_untested_crate_note_puts_its_explanation_behind() 
     write(
         dir.path(),
         "crates/extra/Cargo.toml",
-        "[package]
-name = \"extra\"
-",
+        "[package]\nname = \"extra\"\n",
     );
     write(
         dir.path(),
         "crates/extra/src/lib.rs",
-        "pub fn helper() {}
-",
+        "pub fn helper() {}\n",
     );
-    write(
-        dir.path(),
-        "crates/extra/src/main.rs",
-        "fn main() {}
-",
-    );
+    write(dir.path(), "crates/extra/src/main.rs", "fn main() {}\n");
     run(dir.path());
     let entry = entry_of(dir.path(), EXTRA);
     assert!(!entry.tested);
@@ -4707,8 +4694,7 @@ fn a_test_file_the_note_stops_listing_leaves_what_its_explanation_is_written_fro
     write(
         dir.path(),
         "crates/engine/tests/big.rs",
-        "fn unrelated() {}
-",
+        "fn unrelated() {}\n",
     );
     run(dir.path());
     let entry = entry_of(dir.path(), PRICING_MODULE);
@@ -4719,14 +4705,7 @@ fn a_test_file_the_note_stops_listing_leaves_what_its_explanation_is_written_fro
     write(
         dir.path(),
         "crates/engine/tests/pricing.rs",
-        &format!(
-            "{test}
-#[test]
-fn again() {{
-    let _ = Price::zero();
-}}
-"
-        ),
+        &format!("{test}\n#[test]\nfn again() {{\n    let _ = Price::zero();\n}}\n"),
     );
     run(dir.path());
     let entry = entry_of(dir.path(), PRICING_MODULE);
@@ -4874,22 +4853,12 @@ fn chained_fixture() -> tempfile::TempDir {
     write(
         r,
         "crates/engine/src/book.rs",
-        &format!(
-            "use util1::step;
-{book}
-pub fn go() -> u64 {{ step() }}
-"
-        ),
+        &format!("use util1::step;\n{book}\npub fn go() -> u64 {{ step() }}\n"),
     );
     write(
         r,
         "crates/engine/Cargo.toml",
-        "[package]
-name = \"engine\"
-description = \"Order matching engine\"
-[dependencies]
-util1 = { path = \"../util1\" }
-",
+        "[package]\nname = \"engine\"\ndescription = \"Order matching engine\"\n[dependencies]\nutil1 = { path = \"../util1\" }\n",
     );
     for n in 1..=4 {
         write(
@@ -4897,20 +4866,12 @@ util1 = { path = \"../util1\" }
             &format!("crates/util{n}/Cargo.toml"),
             &if n < 4 {
                 format!(
-                    "[package]
-name = \"util{n}\"
-[dependencies]
-util{} = {{ path = \"../util{}\" }}
-",
+                    "[package]\nname = \"util{n}\"\n[dependencies]\nutil{} = {{ path = \"../util{}\" }}\n",
                     n + 1,
                     n + 1
                 )
             } else {
-                format!(
-                    "[package]
-name = \"util{n}\"
-"
-                )
+                format!("[package]\nname = \"util{n}\"\n")
             },
         );
         write(
@@ -4918,16 +4879,11 @@ name = \"util{n}\"
             &format!("crates/util{n}/src/lib.rs"),
             &if n < 4 {
                 format!(
-                    "use util{}::step as next;
-
-pub fn step() -> u64 {{ next() }}
-",
+                    "use util{}::step as next;\n\npub fn step() -> u64 {{ next() }}\n",
                     n + 1
                 )
             } else {
-                "pub fn step() -> u64 { 1 }
-"
-                .to_string()
+                "pub fn step() -> u64 { 1 }\n".to_string()
             },
         );
     }
@@ -4935,14 +4891,7 @@ pub fn step() -> u64 {{ next() }}
     write(
         r,
         "crates/engine/tests/book.rs",
-        &format!(
-            "{test}
-#[test]
-fn goes() {{
-    let _ = engine::book::go();
-}}
-"
-        ),
+        &format!("{test}\n#[test]\nfn goes() {{\n    let _ = engine::book::go();\n}}\n"),
     );
     dir
 }
@@ -4956,11 +4905,7 @@ fn a_crate_with_no_tests_of_its_own_says_how_near_the_tests_of_others_are() {
         let note = read(&vault, &format!("01-Core/{name}/{name}.md"));
         section(&note, cw_vault::TESTED_BY_SECTION).to_string()
     };
-    let near = "- [[Tests of engine]] — `crates/engine/tests/book.rs`
-
-```sh
-cargo test -p engine --test book
-```";
+    let near = "- [[Tests of engine]] — `crates/engine/tests/book.rs`\n\n```sh\ncargo test -p engine --test book\n```";
     // Within three steps: the tests are listed, and are sources of the note.
     for name in ["util1", "util2"] {
         assert_eq!(tested_by(name), near, "{name}");
@@ -4996,13 +4941,7 @@ fn a_listed_file_of_examples_that_leaves_the_list_no_longer_makes_the_note_behin
     write(
         dir.path(),
         "crates/engine/examples/more.rs",
-        "use engine::pricing::Price;
-
-#[test]
-fn more() {
-    let _ = Price::zero();
-}
-",
+        "use engine::pricing::Price;\n\n#[test]\nfn more() {\n    let _ = Price::zero();\n}\n",
     );
     run(dir.path());
     let entry = entry_of(dir.path(), PRICING_MODULE);
@@ -5023,8 +4962,7 @@ fn more() {
     write(
         dir.path(),
         "crates/engine/examples/more.rs",
-        "fn main() {}
-",
+        "fn main() {}\n",
     );
     run(dir.path());
     let entry = entry_of(dir.path(), PRICING_MODULE);
@@ -5033,8 +4971,7 @@ fn more() {
     write(
         dir.path(),
         "crates/engine/examples/more.rs",
-        "fn main() { let _ = 1; }
-",
+        "fn main() { let _ = 1; }\n",
     );
     run(dir.path());
     assert!(entry_of(dir.path(), PRICING_MODULE).behind.is_empty());
@@ -5051,28 +4988,18 @@ fn an_own_source_in_a_folder_named_testing_stays_a_reason_for_behind() {
     write(
         root,
         "crates/engine/src/testing/mod.rs",
-        "//! Helpers.
-
-pub fn helper() -> u64 { 1 }
-",
+        "//! Helpers.\n\npub fn helper() -> u64 { 1 }\n",
     );
     let lib = read(root, "crates/engine/src/lib.rs");
     write(
         root,
         "crates/engine/src/lib.rs",
-        &format!(
-            "{lib}pub mod testing;
-"
-        ),
+        &format!("{lib}pub mod testing;\n"),
     );
     write(
         root,
         "crates/engine/tests/helpers.rs",
-        "#[test]
-fn helps() {
-    let _ = engine::testing::helper();
-}
-",
+        "#[test]\nfn helps() {\n    let _ = engine::testing::helper();\n}\n",
     );
     run(root);
     let note = "01-Core/engine/Testing Module.md";
@@ -5087,10 +5014,7 @@ fn helps() {
     write(
         root,
         "crates/engine/src/testing/mod.rs",
-        "//! Helpers.
-
-pub fn helper() -> u64 { 2 }
-",
+        "//! Helpers.\n\npub fn helper() -> u64 { 2 }\n",
     );
     run(root);
     assert_eq!(

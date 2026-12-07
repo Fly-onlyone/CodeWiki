@@ -547,7 +547,20 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         "`Tests of <unit>`",
         // The operations note about the tests.
         "### Notes about tests",
-        "`Testing`",
+        "The `Testing` note** is an operations note",
+        // Written in the same submit as the other sections, never left out.
+        "write it in the same submit as the other sections",
+        "Never leave it out when the brief lists it",
+        // A note that waits as incomplete gets that section alone.
+        "send that section alone",
+        "Do not resend or rewrite the other sections",
+        // A crate's tests are found through its suite notes.
+        "read those notes with `read_note`",
+        // The three sections of a suite note.
+        "  - `What it protects`: the behaviour of the product",
+        "  - `How it works`: how a test in the suite is set up",
+        "  - `Gotchas`: what makes these tests fail for a reason other than a bug",
+        "the counts and the list of files no test reaches",
         "No test reaches this code.",
         "No test file reaches this code within three steps.",
         "not a measured coverage figure",
@@ -678,6 +691,7 @@ fn note_writer_agent_claims_and_names_its_model() {
     // A note that lacks only the section about its tests gets that alone.
     assert!(agent.contains("`why` is `incomplete`"));
     assert!(agent.contains("`What the tests protect` alone"));
+    assert!(agent.contains("now tests this code"));
     // The briefing names the agent as the plugin namespaces it.
     let briefing = read("crates/cw-wiki/src/briefing.rs");
     assert!(briefing.contains("`codewiki:note-writer`"));

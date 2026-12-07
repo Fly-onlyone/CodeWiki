@@ -4324,3 +4324,117 @@ fn the_build_and_test_note_keeps_its_text() {
         "{ops}"
     );
 }
+
+/// The fixture with tests: inline tests in `book.rs`, two test files in the
+/// engine's `tests/` folder and a file of 40 tests beside them, and a module
+/// `ledger` nothing tests.
+fn tested_fixture() -> tempfile::TempDir {
+    let dir = fixture();
+    let r = dir.path();
+    write(
+        r,
+        "crates/engine/src/lib.rs",
+        "//! Order matching engine.\npub mod book;\npub mod ledger;\npub mod pricing;\n",
+    );
+    write(
+        r,
+        "crates/engine/src/ledger.rs",
+        "//! The ledger of trades.\n\n/// Record a trade.\npub fn record(ticks: u64) -> u64 { ticks }\n",
+    );
+    let book = read(r, "crates/engine/src/book.rs");
+    write(
+        r,
+        "crates/engine/src/book.rs",
+        &format!(
+            "{book}\n#[cfg(test)]\nmod tests {{\n    #[test]\n    fn starts_empty() {{}}\n}}\n"
+        ),
+    );
+    write(
+        r,
+        "crates/engine/tests/book.rs",
+        "use engine::book::OrderBook;\n\n#[test]\nfn inserts() {\n    let mut book = OrderBook::new();\n    book.insert(engine::pricing::Price(1));\n}\n\n#[test]\nfn best() {\n    let _ = OrderBook::new().best();\n}\n",
+    );
+    write(
+        r,
+        "crates/engine/tests/pricing.rs",
+        "use engine::pricing::Price;\n\n#[test]\nfn zero() {\n    let _ = Price::zero();\n}\n",
+    );
+    let many: String = (0..40)
+        .map(|i| format!("#[test]\nfn zero_{i}() {{\n    let _ = Price::zero();\n}}\n\n"))
+        .collect();
+    write(
+        r,
+        "crates/engine/tests/big.rs",
+        &format!("use engine::pricing::Price;\n\n{many}"),
+    );
+    dir
+}
+
+const SUITE: &str = "01-Core/engine/Tests of engine.md";
+const BIG_SUITE: &str = "01-Core/engine/Tests of engine (big.rs).md";
+
+#[test]
+fn a_folder_of_tests_gets_a_suite_note_beside_its_unit() {
+    let dir = tested_fixture();
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+
+    let suite = read(&vault, SUITE);
+    assert!(
+        suite.starts_with(
+            "---\ntags: [core, engine, test-suite]\n---\n\n# Tests of engine\n\n> Tests of the `engine` crate in `crates/engine/tests`: 2 files, 3 tests.\n"
+        ),
+        "{suite}"
+    );
+    assert!(
+        suite.contains(
+            "## Source\n\n- `crates/engine/tests/book.rs` — test file\n- `crates/engine/tests/pricing.rs` — test file\n"
+        ),
+        "{suite}"
+    );
+    assert!(
+        suite.contains(
+            "## Tests\n\n- `crates/engine/tests/book.rs` — 2 tests: `inserts`, `best`. Run: `cargo test -p engine --test book`.\n- `crates/engine/tests/pricing.rs` — 1 test: `zero`. Run: `cargo test -p engine --test pricing`.\n"
+        ),
+        "{suite}"
+    );
+    assert!(
+        suite.contains(
+            "## Protects\n\n- [[Book Module]]\n- [[OrderBook]]\n- [[Price]]\n- [[Pricing Module]]\n"
+        ),
+        "{suite}"
+    );
+    assert!(
+        suite.contains("## See also\n\n- [[_index]]\n- [[engine]]\n"),
+        "{suite}"
+    );
+
+    // The file of 40 tests stands alone, with every name listed.
+    let big = read(&vault, BIG_SUITE);
+    assert!(
+        big.contains("> Tests of the `engine` crate in `crates/engine/tests/big.rs`: 40 tests.\n"),
+        "{big}"
+    );
+    assert!(
+        big.contains("- `crates/engine/tests/big.rs` — 40 tests: `zero_0`, `zero_1`,"),
+        "{big}"
+    );
+    assert!(big.contains("`zero_39`. Run:"), "{big}");
+    let entry = entry_of(dir.path(), SUITE);
+    assert_eq!(entry.kind, cw_vault::NoteKind::Suite);
+    assert_eq!(entry.id, "suite:dir:crates/engine/tests");
+    let sources: Vec<&str> = entry.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(
+        sources,
+        [
+            "crates/engine/tests/book.rs",
+            "crates/engine/tests/pricing.rs"
+        ]
+    );
+    // The map of the unit's folder lists them.
+    let map = read(&vault, "01-Core/engine/_index.md");
+    assert!(
+        map.contains("- [[Tests of engine]] — tests of the `engine` crate"),
+        "{map}"
+    );
+}

@@ -24,6 +24,10 @@ use crate::zones::{
 
 // The walk-through of a note's calls, which only rendering uses.
 mod explain;
+// The notes of test suites and the tests of a note. The file is
+// `render/tests.rs`; the name `tests` is that of the unit tests below.
+#[path = "render/tests.rs"]
+mod test_notes;
 
 const MAX_NAMES: usize = 4;
 /// Build files named on one line of an integration note.
@@ -60,6 +64,8 @@ pub struct RenderCtx<'a> {
     planned: std::collections::HashSet<String>,
     depends_on: NoteDeps,
     used_by: NoteDeps,
+    /// What tests reach the code of each module and type note, by id.
+    tested: HashMap<String, test_notes::Tested>,
 }
 
 impl<'a> RenderCtx<'a> {
@@ -114,6 +120,7 @@ impl<'a> RenderCtx<'a> {
             planned: plan.notes.iter().map(|n| n.id.clone()).collect(),
             depends_on,
             used_by,
+            tested: test_notes::tested(repo, plan),
         };
         ctx.summaries = plan
             .notes
@@ -304,6 +311,7 @@ impl<'a> RenderCtx<'a> {
                 .folder(dir)
                 .map(|f| filemap::folder_summary(&self.plan.files, f))
                 .unwrap_or_default(),
+            Subject::Suite(id) => self.suite_summary(id),
             Subject::Index(dir) => {
                 let count = self
                     .plan
@@ -563,6 +571,7 @@ impl<'a> RenderCtx<'a> {
                     }
                 }
             }
+            Subject::Suite(id) => self.render_suite(&mut doc, note, id),
             Subject::Index(dir) => return self.render_index(note, dir),
             Subject::Home => return self.render_home(note),
         }

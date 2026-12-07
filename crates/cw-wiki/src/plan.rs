@@ -14,6 +14,8 @@ use cw_vault::NoteKind;
 
 use crate::filemap::{self, FileMap};
 use crate::manifests::Packages;
+use crate::suites::{self, Suite};
+use crate::testmap::{TestMap, test_map_of};
 use crate::units::{self, Unit, Units, is_test_file};
 use crate::words::title_case;
 use crate::zones::{
@@ -26,6 +28,8 @@ const MAX_INTEGRATIONS: usize = 15;
 const MAX_PATTERNS: usize = 10;
 const MAX_FLOW_MESSAGES: usize = 14;
 const MAX_FLOW_DEPTH: usize = 4;
+/// Files a suite note cites, those with the most tests.
+const MAX_SUITE_SOURCES: usize = 10;
 /// Startup flows drawn for one unit with several entry points.
 const MAX_FLOWS_PER_UNIT: usize = 3;
 /// Outside Rust every file is a module, so only those that hold this many
@@ -63,6 +67,8 @@ pub enum Subject {
     FileUnit(String),
     /// A folder of such files, by its repo-relative path.
     Folder(String),
+    /// A group of test files, by the id of its suite.
+    Suite(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,6 +92,8 @@ pub struct Plan {
     pub owner: HashMap<String, String>,
     /// The units and folders of source no parser maps.
     pub files: FileMap,
+    /// The groups of test files that have a note, by id.
+    pub suites: Vec<Suite>,
 }
 
 /// Lookup tables over the scanned facts.
@@ -105,6 +113,9 @@ pub struct Repo<'a> {
     pub incoming: HashMap<&'a str, Vec<&'a Edge>>,
     /// What the repository's files say about packages from outside it.
     pub packages: Packages,
+    /// The tests of the repository and the code they reach; empty for a
+    /// repository read from facts alone ([`Repo::new`]).
+    pub tests: TestMap,
 }
 
 impl<'a> Repo<'a> {
@@ -117,6 +128,12 @@ impl<'a> Repo<'a> {
             "repository",
             units::discover(facts, "repository", &|_| None),
             Packages::default(),
+            TestMap {
+                tests_total: 0,
+                test_files: Vec::new(),
+                files: Vec::new(),
+                untested: Vec::new(),
+            },
         )
     }
 
@@ -130,6 +147,7 @@ impl<'a> Repo<'a> {
             &name,
             units::discover(facts, &name, &read),
             Packages::read(&read),
+            test_map_of(root, facts),
         )
     }
 
@@ -139,6 +157,7 @@ impl<'a> Repo<'a> {
         name: &str,
         units: Units,
         packages: Packages,
+        tests: TestMap,
     ) -> Self {
         let mut symbols = HashMap::new();
         let mut children: HashMap<&str, Vec<&Symbol>> = HashMap::new();
@@ -175,6 +194,7 @@ impl<'a> Repo<'a> {
             outgoing,
             incoming,
             packages,
+            tests,
         }
     }
 
@@ -813,6 +833,28 @@ pub fn plan(repo: &Repo, covered: &HashMap<String, String>, pinned: &HashSet<Str
         });
     }
 
+    // Test suites: a note for each group of test files, beside the notes of
+    // its unit. They come after the notes above, so that a repository with
+    // tests keeps every name it had before they got notes.
+    let suites = suites::suites(&repo.tests, &repo.units);
+    for suite in &suites {
+        let unit = &repo.units.list[suite.unit];
+        notes.push(Planned {
+            id: suite.id.clone(),
+            dir: format!("{ZONE_CORE}/{}", unit.slug),
+            title: suite.title.clone(),
+            kind: NoteKind::Suite,
+            tags: vec!["core".into(), unit.slug.clone(), "test-suite".into()],
+            subject: Subject::Suite(suite.id.clone()),
+            sources: suite
+                .files
+                .iter()
+                .take(MAX_SUITE_SOURCES)
+                .cloned()
+                .collect(),
+        });
+    }
+
     // Map notes: one per folder that holds notes, plus every ancestor folder.
     let mut dirs: BTreeSet<String> = BTreeSet::new();
     for n in &notes {
@@ -862,6 +904,7 @@ pub fn plan(repo: &Repo, covered: &HashMap<String, String>, pinned: &HashSet<Str
         notes,
         owner,
         files,
+        suites,
     }
 }
 

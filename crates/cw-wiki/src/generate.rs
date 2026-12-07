@@ -307,6 +307,8 @@ fn adopted_kind(path: &str, note: &Note) -> NoteKind {
         NoteKind::Decision
     } else if has("glossary") {
         NoteKind::Glossary
+    } else if has("test-suite") {
+        NoteKind::Suite
     } else if has("operations") {
         NoteKind::Operations
     } else if has("flow") {
@@ -706,6 +708,7 @@ pub fn generate_with(
         mut notes,
         owner,
         files,
+        suites,
     } = plan(&repo, &covered, &pinned);
     let git = gone::Git::new(root);
     let mut renames = carry_moves(&vault, &mut meta, &notes, &git, &mut report)?;
@@ -927,6 +930,7 @@ pub fn generate_with(
         notes,
         owner,
         files,
+        suites,
     };
     let mut ctx = RenderCtx::new(&repo, &plan, &registry, &repo_name);
     ctx.hand_zones = hand_zones;

@@ -53,9 +53,9 @@ No sign-in. It is a local library with no network access.
 - The toolkit cannot blur content. The glass look comes from the window backdrop plus partly transparent colors, so check text contrast against each theme. `BACKDROP_STRENGTH` is asserted at most 0.3 at compile time.
 - The kit's own components draw a few Lucide icons. They load only because the asset chain ends in the kit's assets. An unknown icon path is an error, not a blank.
 - Without a registered `Host`, the `gpui-mui` controls draw plain opaque surfaces with no error.
-- A window started for the tray has never been on screen, so the app waits for its first activation before it shows it.
-- A kit input hands on its `Search` (Ctrl+F) and `Escape` when it has no use for them; `main.rs` handles all three paths.
-- The find card's field is a kit input. The card never leaves its box: when the box is narrow, `find_card` drops the counter and step buttons.
+- A window started for the tray waits for its first activation before the app shows it.
+- A kit input hands on `Search` (Ctrl+F) and `Escape` when it has no use for them; `main.rs` handles all three paths.
+- The find card never leaves its box: when narrow, `find_card` gives up the step buttons first and the counter second. Enter and Shift+Enter still step. Then the field narrows down to `FIND_FIELD_LEAST`.
 - `main.rs` imports `gpui_kit::*`, so a name clash is easy.
 
 ## See also

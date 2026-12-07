@@ -2843,12 +2843,14 @@ impl AppView {
     /// The find bar: a small card in the top right corner of the page that
     /// floats over the note, so that it never moves the text. It holds the
     /// field, the counter, the previous and next match, and close. Put it in
-    /// a `relative` box that is the page: it keeps clear of the page's
-    /// scrollbar, and in a narrow pane its field shrinks, not the buttons,
-    /// down to `FIND_FIELD_MIN_WIDTH`.
-    fn find_bar(&self, cx: &mut Context<Self>) -> Div {
+    /// a `relative` box that is the page, `host_width` wide: it keeps clear
+    /// of the page's scrollbar and never leaves that box. In a narrow one
+    /// its field shrinks, then the counter goes, then the two step buttons
+    /// (`find_card`); Enter and Shift+Enter still step.
+    fn find_bar(&self, host_width: f32, cx: &mut Context<Self>) -> Div {
         let query = self.find_input.read(cx).value().to_string();
         let none = self.finder.matches().is_empty();
+        let parts = find_card(host_width - FIND_CARD_TOP - FIND_CARD_RIGHT);
         let card = surfaces::paper(FIND_ELEVATION, cx)
             .flex_row()
             .px_2()
@@ -2857,39 +2859,41 @@ impl AppView {
             .items_center()
             // Its field's width would be the least it shrinks to, so it is
             // told its least: the field's, with the rest at its own size.
-            .min_w(px(FIND_CARD_MIN_WIDTH))
+            .min_w(px(parts.min_width()))
             // The card takes its mouse events: they do not reach the note.
             .occlude()
             .child(
                 div()
                     .w(px(FIND_FIELD_WIDTH))
-                    // Narrower than this the text cannot be read; the card
-                    // then reaches left, past the pane's edge, instead.
-                    .min_w(px(FIND_FIELD_MIN_WIDTH))
+                    .min_w(px(parts.field_min))
                     .flex_shrink(1.)
                     .child(TextField::new("find-in-note", &self.find_input).icon(icons::SEARCH)),
             )
-            .child(
-                surfaces::text(Variant::Body2, self.finder.label(&query))
-                    .min_w(px(FIND_COUNTER_WIDTH))
-                    .flex_none()
-                    .px_1()
-                    .text_color(cx.theme().muted_foreground),
-            )
-            .child(
-                IconButton::new("find-previous", icons::FIND_PREVIOUS)
-                    .tooltip("Previous match (Shift+Enter)")
-                    .small()
-                    .disabled(none)
-                    .on_click(cx.listener(|this, _, _, cx| this.find_step(false, cx))),
-            )
-            .child(
-                IconButton::new("find-next", icons::FIND_NEXT)
-                    .tooltip("Next match (Enter)")
-                    .small()
-                    .disabled(none)
-                    .on_click(cx.listener(|this, _, _, cx| this.find_step(true, cx))),
-            )
+            .when(parts.counter, |card| {
+                card.child(
+                    surfaces::text(Variant::Body2, self.finder.label(&query))
+                        .min_w(px(FIND_COUNTER_WIDTH))
+                        .flex_none()
+                        .px_1()
+                        .text_color(cx.theme().muted_foreground),
+                )
+            })
+            .when(parts.steps, |card| {
+                card.child(
+                    IconButton::new("find-previous", icons::FIND_PREVIOUS)
+                        .tooltip("Previous match (Shift+Enter)")
+                        .small()
+                        .disabled(none)
+                        .on_click(cx.listener(|this, _, _, cx| this.find_step(false, cx))),
+                )
+                .child(
+                    IconButton::new("find-next", icons::FIND_NEXT)
+                        .tooltip("Next match (Enter)")
+                        .small()
+                        .disabled(none)
+                        .on_click(cx.listener(|this, _, _, cx| this.find_step(true, cx))),
+                )
+            })
             .child(
                 IconButton::new("find-close", icons::CLOSE)
                     .tooltip("Close (Escape)")
@@ -2897,8 +2901,8 @@ impl AppView {
                     .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
             );
         // The strip the card sits in spans the page between its margins and
-        // has no events of its own, so only the card is in the way. Ends at
-        // its right, a card wider than the strip reaches past its left.
+        // has no events of its own, so only the card is in the way. The card
+        // ends at its right and is told a least width that fits in it.
         h_flex()
             .absolute()
             .top(px(FIND_CARD_TOP))
@@ -5919,7 +5923,9 @@ impl AppView {
                     ))
                     // The find card searches the preview, so it floats over
                     // the preview's corner and leaves the source uncovered.
-                    .when(self.find_open, |this| this.child(self.find_bar(cx))),
+                    .when(self.find_open, |this| {
+                        this.child(self.find_bar(self.pane_width / 2.0, cx))
+                    }),
             )
     }
 
@@ -5972,7 +5978,7 @@ impl AppView {
                     .child(self.on_reading_glass(page, side, cx))
                     .when(
                         self.find_open && matches!(self.page, Page::Note { .. }),
-                        |this| this.child(self.find_bar(cx)),
+                        |this| this.child(self.find_bar(self.pane_width, cx)),
                     ),
             )
     }
@@ -7160,16 +7166,71 @@ const FIND_COUNTER_WIDTH: f32 = 72.0;
 const FILTER_ROW_GAP: f32 = 8.0;
 const FILTER_ROW_HEIGHT: f32 = mui::text_field::HEIGHT + FILTER_ROW_GAP;
 
-/// How far the find field shrinks in a narrow pane: its icon and a word of
-/// seven letters still fit (at 120 the seventh was cut).
+/// How far the find field shrinks before the card gives up a part: its
+/// icon and a word of seven letters still fit (at 120 the seventh was cut).
 const FIND_FIELD_MIN_WIDTH: f32 = 150.0;
+/// The least the find field shrinks to, with only close beside it: its icon
+/// and two or three letters.
+const FIND_FIELD_LEAST: f32 = 80.0;
 /// A small icon button of gpui-mui: its padding on both sides of the icon.
 const FIND_ICON_BUTTON: f32 = 28.0;
-/// The least the find card shrinks to: the field at its least, the card's
-/// border, padding and four gaps, the counter and the three buttons. In a
-/// pane narrower than that the card reaches left, past the pane's edge.
-const FIND_CARD_MIN_WIDTH: f32 =
-    FIND_FIELD_MIN_WIDTH + 2.0 + 16.0 + 16.0 + FIND_COUNTER_WIDTH + 3.0 * FIND_ICON_BUTTON;
+/// The find card's border and padding, left and right together.
+const FIND_CARD_FRAME: f32 = 2.0 + 16.0;
+/// The gap between two parts of the find card.
+const FIND_CARD_GAP: f32 = 4.0;
+
+/// What the find card holds beside its field and close, and how far its
+/// field shrinks, in the room it has.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct FindCard {
+    /// The counter, "3/12".
+    counter: bool,
+    /// The buttons for the previous and the next match.
+    steps: bool,
+    /// The least width of the field.
+    field_min: f32,
+}
+
+impl FindCard {
+    /// The width of everything but the field: the border and padding, close,
+    /// the parts held, and a gap before each.
+    fn rest(counter: bool, steps: bool) -> f32 {
+        let part = |held: bool, width: f32| if held { FIND_CARD_GAP + width } else { 0.0 };
+        FIND_CARD_FRAME
+            + part(counter, FIND_COUNTER_WIDTH)
+            + part(steps, 2.0 * FIND_ICON_BUTTON + FIND_CARD_GAP)
+            + part(true, FIND_ICON_BUTTON)
+    }
+
+    /// The least width of the card: its field at its least and the rest.
+    fn min_width(self) -> f32 {
+        self.field_min + Self::rest(self.counter, self.steps)
+    }
+}
+
+/// The find card for `room` design units between the margins of its page, so
+/// that it never reaches out of the page, over the pane beside it. With room
+/// to spare it holds every part and the field shrinks, down to
+/// `FIND_FIELD_MIN_WIDTH`. With less it gives up the counter, then the two
+/// step buttons, whose keys still work, as VS Code's find widget does; then
+/// the field shrinks further, down to `FIND_FIELD_LEAST`.
+fn find_card(room: f32) -> FindCard {
+    for (counter, steps) in [(true, true), (false, true)] {
+        if room >= FindCard::rest(counter, steps) + FIND_FIELD_MIN_WIDTH {
+            return FindCard {
+                counter,
+                steps,
+                field_min: FIND_FIELD_MIN_WIDTH,
+            };
+        }
+    }
+    FindCard {
+        counter: false,
+        steps: false,
+        field_min: (room - FindCard::rest(false, false))
+            .clamp(FIND_FIELD_LEAST, FIND_FIELD_MIN_WIDTH),
+    }
+}
 /// The shadow of the find card, as the menus' (gpui-mui `surfaces::paper`).
 const FIND_ELEVATION: usize = 8;
 /// How far the find card is from the top of the page, and from its left
@@ -7631,6 +7692,33 @@ mod tests {
         let (padding, icon) =
             crate::mui::button::icon_button_metrics(crate::mui::button::Scale::Small);
         assert_eq!(super::FIND_ICON_BUTTON, 2.0 * padding + icon);
+    }
+
+    #[test]
+    fn the_find_card_gives_up_parts_to_stay_in_its_page() {
+        use super::{FIND_FIELD_LEAST, FIND_FIELD_MIN_WIDTH, FindCard, find_card};
+        let card = |counter, steps, field_min| FindCard {
+            counter,
+            steps,
+            field_min,
+        };
+        // Every part: the field at its least, the counter and three buttons.
+        assert_eq!(FindCard::rest(true, true), 190.0);
+        assert_eq!(find_card(900.0), card(true, true, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(340.0), card(true, true, FIND_FIELD_MIN_WIDTH));
+        // The counter goes first, then the two step buttons.
+        assert_eq!(find_card(339.0), card(false, true, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(264.0), card(false, true, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(263.0), card(false, false, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(200.0), card(false, false, FIND_FIELD_MIN_WIDTH));
+        // Then the field takes what is left, down to its least.
+        assert_eq!(find_card(190.0), card(false, false, 140.0));
+        assert_eq!(find_card(60.0), card(false, false, FIND_FIELD_LEAST));
+        // Whatever it holds, the card fits in its room until the field is
+        // at its least.
+        for room in (130..=900).map(|room| room as f32) {
+            assert!(find_card(room).min_width() <= room, "room {room}");
+        }
     }
 
     #[test]

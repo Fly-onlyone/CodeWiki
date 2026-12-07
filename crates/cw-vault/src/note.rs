@@ -425,6 +425,7 @@ mod tests {
             NoteKind::Operations,
             NoteKind::Pattern,
             NoteKind::Integration,
+            NoteKind::Suite,
         ] {
             assert!(kind.explainable(), "{kind:?}");
             // Every one of them is a section of the kind, and rules keep

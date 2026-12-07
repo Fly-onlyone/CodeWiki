@@ -1,12 +1,12 @@
-//! The test facts of the notes: the notes of test suites, and the
-//! `Tested by` section of a module, type or crate note.
+//! The test facts of the notes: the notes of test suites, the `Tested by`
+//! section of a module, type or crate note, and the guide to the tests.
 
 use std::collections::{HashMap, HashSet};
 
 use cw_vault::lint::is_line_ref;
 
 use super::{Doc, RenderCtx, unit_noun};
-use crate::commands;
+use crate::commands::{self, Label};
 use crate::plan::{Plan, Planned, Repo, Subject};
 use crate::suites::{Place, Suite, unit_of_file};
 use crate::testmap::{NearTests, TestFile, TestKind};
@@ -22,6 +22,8 @@ const NO_NEAR_TEST: &str = "No test file reaches this code within three steps.";
 const MAX_TEST_NAMES: usize = 40;
 /// Code notes a suite note links before it counts the rest.
 const MAX_PROTECTED: usize = 20;
+/// Files no test reaches that the guide to the tests lists.
+const MAX_UNREACHED: usize = 20;
 
 /// What tests reach the code of a note.
 pub(super) enum Tested {
@@ -346,5 +348,95 @@ impl RenderCtx<'_> {
             lines.push(format!("- and {more} more"));
         }
         lines.join("\n")
+    }
+
+    /// The guide to the tests: the scripts and settings that run them, the
+    /// commands, the counts and the files no test reaches, and the suites.
+    pub(super) fn render_testing(&self, doc: &mut Doc, note: &Planned) {
+        let role = |path: &str| match path.rsplit_once('.').map_or("", |(_, e)| e) {
+            "ps1" | "sh" | "cmd" | "bat" => "test script",
+            "md" | "txt" => "test notes",
+            _ => "test runner configuration",
+        };
+        doc.section(
+            "Source",
+            note.sources
+                .iter()
+                .map(|path| format!("- `{path}` — {}", role(path)))
+                .collect::<Vec<_>>()
+                .join(
+                    "
+",
+                ),
+        );
+        let map = &self.repo.tests;
+        let mut fences: Vec<String> = Vec::new();
+        let commands: Vec<String> = commands::operations(self.repo, &note.sources)
+            .into_iter()
+            .filter(|c| c.label == Some(Label::Test))
+            .map(|c| c.line)
+            .collect();
+        if !commands.is_empty() {
+            fences.push(format!(
+                "```sh
+{}
+```",
+                commands.join(
+                    "
+"
+                )
+            ));
+        }
+        let mut counts = vec![
+            format!("Files with tests: {}", map.test_files.len()),
+            format!("Tests: {}", map.tests_total),
+            format!("Source files no test reaches: {}", map.untested.len()),
+        ];
+        counts.extend(map.untested.iter().take(MAX_UNREACHED).cloned());
+        if map.untested.len() > MAX_UNREACHED {
+            counts.push(format!("and {} more", map.untested.len() - MAX_UNREACHED));
+        }
+        fences.push(format!(
+            "```text
+{}
+```",
+            counts.join(
+                "
+"
+            )
+        ));
+        doc.section(
+            "How it works",
+            fences.join(
+                "
+
+",
+            ),
+        );
+        let mut suites: Vec<(String, String)> = self
+            .plan
+            .suites
+            .iter()
+            .filter_map(|s| {
+                let link = self.link(&s.id)?;
+                Some((
+                    self.name(&s.id),
+                    format!("- {link} — {}", count(s.tests, "test")),
+                ))
+            })
+            .collect();
+        suites.sort_by_key(|(name, _)| name.to_lowercase());
+        doc.section(
+            "Depends on",
+            suites
+                .into_iter()
+                .map(|(_, line)| line)
+                .collect::<Vec<_>>()
+                .join(
+                    "
+",
+                ),
+        );
+        doc.section("See also", self.see_also(&[self.link("ops:build")]));
     }
 }

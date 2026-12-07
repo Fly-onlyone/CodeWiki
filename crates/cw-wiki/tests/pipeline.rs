@@ -4589,3 +4589,50 @@ fn a_change_to_a_listed_test_file_puts_the_explanation_behind() {
         "the suite note lists the new test"
     );
 }
+
+const TESTING: &str = "05-Operations/Testing.md";
+
+#[test]
+fn the_testing_note_tells_how_to_run_the_tests_and_what_they_miss() {
+    // A repository without tests has no such note.
+    let plain = fixture();
+    run(plain.path());
+    assert!(!plain.path().join("obsidian").join(TESTING).exists());
+
+    let dir = tested_fixture();
+    write(
+        dir.path(),
+        "scripts/run-tests.ps1",
+        "cargo test --workspace\n",
+    );
+    write(dir.path(), "scripts/build.ps1", "cargo build\n");
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+    let note = read(&vault, TESTING);
+    assert!(
+        note.starts_with("---\ntags: [operations]\n---\n\n# Testing\n\n> "),
+        "{note}"
+    );
+    assert_eq!(
+        section(&note, "Source"),
+        "- `scripts/run-tests.ps1` — test script"
+    );
+    assert_eq!(
+        section(&note, "How it works"),
+        "```sh\ncargo test --workspace\n```\n\n```text\nFiles with tests: 4\nTests: 44\nSource files no test reaches: 2\ncrates/cli/src/main.rs\ncrates/engine/src/ledger.rs\n```"
+    );
+    assert_eq!(
+        section(&note, "Depends on"),
+        "- [[Tests of engine]] — 3 tests\n- [[Tests of engine (big.rs)]] — 40 tests"
+    );
+    assert!(
+        note.contains("## See also\n\n- [[_index]]\n- [[Build and Test]]\n"),
+        "{note}"
+    );
+    let entry = entry_of(dir.path(), TESTING);
+    assert_eq!(entry.id, "ops:testing");
+    assert_eq!(entry.kind, cw_vault::NoteKind::Operations);
+    // The operations map and the home note name it.
+    assert!(read(&vault, "05-Operations/_index.md").contains("[[Testing]]"));
+    assert!(read(&vault, "_HOME.md").contains("Build and Test, Testing."));
+}

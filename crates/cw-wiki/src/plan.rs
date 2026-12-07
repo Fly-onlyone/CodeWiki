@@ -69,6 +69,8 @@ pub enum Subject {
     Folder(String),
     /// A group of test files, by the id of its suite.
     Suite(String),
+    /// How the tests of the repository run, and what they leave out.
+    Testing,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -852,6 +854,24 @@ pub fn plan(repo: &Repo, covered: &HashMap<String, String>, pinned: &HashSet<Str
                 .take(MAX_SUITE_SOURCES)
                 .cloned()
                 .collect(),
+        });
+    }
+
+    // The guide to the tests, for a repository that has some: detected by
+    // the test map, or scripts and notes of tests beside them.
+    let paths = || facts.files.iter().map(|f| f.path.as_str());
+    let scripted = suites::scripted_tests(paths(), &repo.tests);
+    if repo.tests.tests_total > 0 || !scripted.is_empty() {
+        let mut sources = scripted;
+        sources.extend(suites::runner_configs(paths()));
+        notes.push(Planned {
+            id: "ops:testing".into(),
+            dir: ZONE_OPERATIONS.into(),
+            title: "Testing".into(),
+            kind: NoteKind::Operations,
+            tags: vec!["operations".into()],
+            subject: Subject::Testing,
+            sources,
         });
     }
 

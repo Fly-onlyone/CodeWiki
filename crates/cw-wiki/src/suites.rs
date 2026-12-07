@@ -336,6 +336,98 @@ pub fn name_notes(
     }
 }
 
+/// Scripted or manual test files, and runner configurations, a note cites.
+pub(crate) const MAX_SCRIPTED: usize = 10;
+
+/// Files that run tests or tell how to run them by hand.
+const SCRIPTED_EXTENSIONS: [&str; 6] = ["ps1", "sh", "cmd", "bat", "md", "txt"];
+
+/// Words of a path that make a script or a note one of tests.
+const TEST_WORDS: [&str; 5] = ["test", "tests", "e2e", "qa", "checklist"];
+
+/// Scripts and notes of tests that the test map does not list, among the
+/// repository's `paths`: a script or a note whose name, or the name of one
+/// of whose folders, holds a whole word of [`TEST_WORDS`]. The first
+/// [`MAX_SCRIPTED`] by path.
+pub(crate) fn scripted_tests<'a>(
+    paths: impl IntoIterator<Item = &'a str>,
+    map: &TestMap,
+) -> Vec<String> {
+    let mut found: Vec<String> = paths
+        .into_iter()
+        .filter(|path| {
+            let extension = path.rsplit_once('.').map_or("", |(_, e)| e);
+            SCRIPTED_EXTENSIONS.contains(&extension.to_lowercase().as_str())
+        })
+        .filter(|path| {
+            map.test_files
+                .binary_search_by(|t| t.path.as_str().cmp(path))
+                .is_err()
+        })
+        .filter(|path| {
+            path.split('/').any(|name| {
+                words(name)
+                    .iter()
+                    .any(|w| TEST_WORDS.contains(&w.to_lowercase().as_str()))
+            })
+        })
+        .map(str::to_string)
+        .collect();
+    found.sort();
+    found.truncate(MAX_SCRIPTED);
+    found
+}
+
+/// The words of a name: its parts between `-`, `_` and `.`, split again
+/// where the case changes (`ReleaseQA` is `Release` and `QA`, `E2ETests`
+/// is `E2E` and `Tests`).
+fn words(name: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    for part in name.split(['-', '_', '.']) {
+        let chars: Vec<(usize, char)> = part.char_indices().collect();
+        let mut start = 0;
+        for i in 1..chars.len() {
+            let (at, c) = chars[i];
+            let before = chars[i - 1].1;
+            let next_lower = chars.get(i + 1).is_some_and(|(_, n)| n.is_lowercase());
+            let boundary = c.is_uppercase()
+                && (before.is_lowercase()
+                    || before.is_ascii_digit() && next_lower
+                    || before.is_uppercase() && next_lower);
+            if boundary {
+                out.push(&part[start..at]);
+                start = at;
+            }
+        }
+        if start < part.len() {
+            out.push(&part[start..]);
+        }
+    }
+    out
+}
+
+/// The configuration files of test runners among the repository's `paths`:
+/// Jest, Vitest, Playwright and Cypress by name anywhere, `pytest.ini` and
+/// `tox.ini`, and at the root `conftest.py` and `.config/nextest.toml`. The
+/// first [`MAX_SCRIPTED`] by path.
+pub(crate) fn runner_configs<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut found: Vec<String> = paths
+        .into_iter()
+        .filter(|path| {
+            let name = path.rsplit('/').next().unwrap_or(path);
+            ["jest", "vitest", "playwright", "cypress"]
+                .iter()
+                .any(|runner| name.starts_with(&format!("{runner}.config.")))
+                || matches!(name, "pytest.ini" | "tox.ini")
+                || matches!(*path, "conftest.py" | ".config/nextest.toml")
+        })
+        .map(str::to_string)
+        .collect();
+    found.sort();
+    found.truncate(MAX_SCRIPTED);
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -642,6 +734,75 @@ mod tests {
         assert_eq!(suite_for("a.rs", ["suite:dir:tests"]), None);
         // Notes of other kinds are no suites.
         assert_eq!(suite_for("src/a.rs", ["mod:src", "crate:x"]), None);
+    }
+
+    #[test]
+    fn scripts_and_notes_of_tests_are_found_by_a_whole_word_of_their_path() {
+        let listed = map(vec![file("crates/engine/tests/book.rs", 1)], &[]);
+        let paths = [
+            "scripts/run-tests.ps1",
+            "scripts/vm/Test-Package.ps1",
+            "docs/qa_checklist.md",
+            "docs/ReleaseQA.txt",
+            "e2e/smoke.sh",
+            "tools/E2ETests.cmd",
+            "tests/fixtures/input.txt",
+            // No whole word, or not a script or a note.
+            "scripts/latest.ps1",
+            "docs/contest.md",
+            "docs/testing.md",
+            "scripts/build.bat",
+            "src/test_utils.py",
+            // Listed by the test map.
+            "crates/engine/tests/book.rs",
+        ];
+        assert_eq!(
+            scripted_tests(paths, &listed),
+            [
+                "docs/ReleaseQA.txt",
+                "docs/qa_checklist.md",
+                "e2e/smoke.sh",
+                "scripts/run-tests.ps1",
+                "scripts/vm/Test-Package.ps1",
+                "tests/fixtures/input.txt",
+                "tools/E2ETests.cmd",
+            ]
+        );
+        // At most ten, the first by path.
+        let many: Vec<String> = (0..12).map(|i| format!("qa/step{i:02}.md")).collect();
+        let found = scripted_tests(many.iter().map(String::as_str), &listed);
+        assert_eq!(found.len(), MAX_SCRIPTED);
+        assert_eq!(found[9], "qa/step09.md");
+    }
+
+    #[test]
+    fn the_configurations_of_test_runners_are_found_by_name() {
+        let paths = [
+            "web/jest.config.ts",
+            "vitest.config.mts",
+            "pytest.ini",
+            "py/tox.ini",
+            "conftest.py",
+            "py/tests/conftest.py",
+            "e2e/playwright.config.js",
+            "cypress.config.ts",
+            ".config/nextest.toml",
+            "crates/x/.config/nextest.toml",
+            "jest.setup.ts",
+        ];
+        assert_eq!(
+            runner_configs(paths),
+            [
+                ".config/nextest.toml",
+                "conftest.py",
+                "cypress.config.ts",
+                "e2e/playwright.config.js",
+                "py/tox.ini",
+                "pytest.ini",
+                "vitest.config.mts",
+                "web/jest.config.ts",
+            ]
+        );
     }
 
     fn entry(id: &str, path: &str) -> NoteEntry {

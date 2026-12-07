@@ -312,6 +312,9 @@ impl<'a> RenderCtx<'a> {
                 .map(|f| filemap::folder_summary(&self.plan.files, f))
                 .unwrap_or_default(),
             Subject::Suite(id) => self.suite_summary(id),
+            Subject::Testing => {
+                "How the tests of the repository run, and the code they leave out.".into()
+            }
             Subject::Index(dir) => {
                 let count = self
                     .plan
@@ -572,6 +575,7 @@ impl<'a> RenderCtx<'a> {
                 }
             }
             Subject::Suite(id) => self.render_suite(&mut doc, note, id),
+            Subject::Testing => self.render_testing(&mut doc, note),
             Subject::Index(dir) => return self.render_index(note, dir),
             Subject::Home => return self.render_home(note),
         }

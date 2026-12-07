@@ -1391,6 +1391,85 @@ fn the_section_about_tests_alone_completes_an_incomplete_note() {
     assert_eq!(report.incomplete, 0);
 }
 
+/// The files the explanation of `note` was written from.
+fn written_from(root: &Path, note: &str) -> Vec<String> {
+    entry(root, note)
+        .explained
+        .unwrap()
+        .sources
+        .into_iter()
+        .map(|s| s.path)
+        .collect()
+}
+
+/// Explain `Price` in every section but the one about its tests, having
+/// read [`NOTES`] beside its sources.
+fn explain_price_from_notes(root: &Path) {
+    let mut sent = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    sent.read = vec![NOTES.into()];
+    assert!(matches!(submit(root, PRICE, &sent), Outcome::Saved { .. }));
+    assert!(written_from(root, PRICE).contains(&NOTES.to_string()));
+}
+
+#[test]
+fn a_section_sent_alone_keeps_what_the_other_sections_were_written_from() {
+    let dir = tested_repo();
+    let root = dir.path();
+    explain_price_from_notes(root);
+    // The section about tests alone; the other three are kept, and so is
+    // what their writer read.
+    let alone = submission(root, PRICE, &[(TESTS, PROTECTS)]);
+    assert!(matches!(submit(root, PRICE, &alone), Outcome::Saved { .. }));
+    assert!(
+        written_from(root, PRICE).contains(&NOTES.to_string()),
+        "{:?}",
+        written_from(root, PRICE)
+    );
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+    assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
+
+    // Sent alone again, the kept sections still stand on the file as it was
+    // read: the note is behind until they are written again.
+    let alone = submission(root, PRICE, &[(TESTS, PROTECTS)]);
+    assert!(matches!(submit(root, PRICE, &alone), Outcome::Saved { .. }));
+    assert!(entry(root, PRICE).behind.is_empty());
+    sync(root);
+    assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
+}
+
+#[test]
+fn a_submission_that_writes_every_recorded_section_again_replaces_what_it_was_written_from() {
+    let dir = tested_repo();
+    let root = dir.path();
+    explain_price_from_notes(root);
+    let all = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            (TESTS, PROTECTS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    assert!(matches!(submit(root, PRICE, &all), Outcome::Saved { .. }));
+    assert!(!written_from(root, PRICE).contains(&NOTES.to_string()));
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+    assert!(entry(root, PRICE).behind.is_empty());
+}
+
 #[test]
 fn a_note_behind_the_code_that_lacks_the_section_about_tests_waits_as_behind() {
     let dir = tested_repo();

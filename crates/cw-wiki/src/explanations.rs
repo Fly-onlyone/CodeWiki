@@ -776,6 +776,19 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
         .as_ref()
         .map(|e| e.sections.as_slice())
         .unwrap_or(&[]);
+    // A section that is kept was written from what its writer read then.
+    // Those files stay in the record, as they read then: one that changed
+    // since leaves the note behind at the next sync.
+    let kept = before
+        .iter()
+        .any(|h| !agent.iter().any(|s| s.heading == *h));
+    if kept && let Some(earlier) = &entry.explained {
+        for source in &earlier.sources {
+            if !sources.iter().any(|s| s.path == source.path) {
+                sources.push(source.clone());
+            }
+        }
+    }
     let explained = Explained {
         sections: kind
             .agent_sections()

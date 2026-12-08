@@ -56,6 +56,37 @@ And 3 more private items with no comment.
 - [[Health Module]] — from `dead_code`
 - [[Repo]] — from `is_test`
 
+## Tested by
+
+16 tests inline in `crates/cw-parse/src/go.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib go::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests call `parse_go` on short Go sources and check the symbols and facts. They hold these promises:
+
+- Functions, types, constants and variables become symbols of the right kind, and a method belongs to its receiver's type.
+- Imports are read, and an import goes by the name its package declares, not the last path element, when the caller knows it.
+- Calls are told apart: a package call through an import, a call on the receiver, a call that knows where it stands, and names bound inside a function that are never read as package names. A value through an import is a path. A struct literal key is no value.
+- Embedding becomes inheritance.
+- A generated file is marked, an external `_test` package is a module of its own, and a file with no module gets its name from the `package` clause, which `package_name` reads without a parser.
+- A neighbour's documentation is not taken, and a syntax error is reported.
+
+The `cw-wiki` tests (briefing, explanations, health, pipeline and test map) scan small Go repositories with a `go.mod`, a `go.work` workspace and test files. They check the written notes: units, the entry point, dependency versions from `go.mod` and `go.sum`, and which Go tests cover which files. They show the parser works inside a scan.
+
+Left unprotected: the `var _ Iface = (*T)(nil)` idiom, an embedded interface in an interface, the builtin list, `is_exported` and the directive filter have no named test that I found. A change there would pass until a fixture happens to hold the construct.
+
 ## Gotchas
 
 - Export rule: a name starting with an upper-case letter is public. Any other is crate level, because it is visible to its package only. There is no private level.

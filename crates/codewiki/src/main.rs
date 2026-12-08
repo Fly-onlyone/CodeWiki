@@ -582,6 +582,59 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
     }
 }
 
+/// The lines `codewiki update` prints for a run.
+fn report_text(report: &cw_wiki::Report) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    let _ = writeln!(out, "notes: {} total", report.notes_total);
+    let _ = writeln!(out, "written: {}", report.written.len());
+    let _ = writeln!(out, "kept: {}", report.kept);
+    let _ = writeln!(out, "proposed: {}", report.proposed.len());
+    let _ = writeln!(out, "removed: {}", report.removed.len());
+    let _ = writeln!(out, "adopted: {}", report.adopted.len());
+    let _ = writeln!(out, "lint warnings: {}", report.lint_warnings);
+    let _ = writeln!(out, "links resolved: {:.1}%", report.link_rate * 100.0);
+    // CodeWiki writes a note's facts; a coding agent explains it.
+    let _ = writeln!(
+        out,
+        "facts refreshed, explanation kept: {}",
+        report.merged.len()
+    );
+    let _ = writeln!(out, "explanation may be behind: {}", report.behind.len());
+    let _ = writeln!(out, "not explained yet: {}", report.unexplained);
+    if report.incomplete > 0 {
+        let _ = writeln!(
+            out,
+            "without the section about their tests: {}",
+            report.incomplete
+        );
+    }
+    for path in &report.proposed {
+        let _ = writeln!(out, "  proposal queued for {path}");
+    }
+    for path in &report.behind {
+        let _ = writeln!(out, "  explanation may be behind in {path}");
+    }
+    // Not in the agents' queue: what an agent wrote would be a proposal.
+    for path in &report.behind_edited {
+        let _ = writeln!(
+            out,
+            "  explanation may be behind in {path}, a note edited by hand: yours to update"
+        );
+    }
+    // What became of notes whose subject is gone or moved.
+    for line in &report.summary {
+        let _ = writeln!(out, "{line}");
+    }
+    if !report.behind.is_empty() || report.unexplained > 0 || report.incomplete > 0 {
+        let _ = writeln!(
+            out,
+            "A coding agent writes the explanations: in Claude Code with the CodeWiki plugin, run /codewiki:write-notes."
+        );
+    }
+    out
+}
+
 fn print_report(report: &cw_wiki::Report, json: bool) -> Result<()> {
     if json {
         println!(
@@ -590,37 +643,7 @@ fn print_report(report: &cw_wiki::Report, json: bool) -> Result<()> {
         );
         return Ok(());
     }
-    println!("notes: {} total", report.notes_total);
-    println!("written: {}", report.written.len());
-    println!("kept: {}", report.kept);
-    println!("proposed: {}", report.proposed.len());
-    println!("removed: {}", report.removed.len());
-    println!("adopted: {}", report.adopted.len());
-    println!("lint warnings: {}", report.lint_warnings);
-    println!("links resolved: {:.1}%", report.link_rate * 100.0);
-    // CodeWiki writes a note's facts; a coding agent explains it.
-    println!("facts refreshed, explanation kept: {}", report.merged.len());
-    println!("explanation may be behind: {}", report.behind.len());
-    println!("not explained yet: {}", report.unexplained);
-    for path in &report.proposed {
-        println!("  proposal queued for {path}");
-    }
-    for path in &report.behind {
-        println!("  explanation may be behind in {path}");
-    }
-    // Not in the agents' queue: what an agent wrote would be a proposal.
-    for path in &report.behind_edited {
-        println!("  explanation may be behind in {path}, a note edited by hand: yours to update");
-    }
-    // What became of notes whose subject is gone or moved.
-    for line in &report.summary {
-        println!("{line}");
-    }
-    if !report.behind.is_empty() || report.unexplained > 0 {
-        println!(
-            "A coding agent writes the explanations: in Claude Code with the CodeWiki plugin, run /codewiki:write-notes."
-        );
-    }
+    print!("{}", report_text(report));
     Ok(())
 }
 
@@ -897,7 +920,10 @@ fn run(cli: Cli) -> Result<()> {
         }
         Command::Tests => {
             let index = service::open_index(&root)?;
-            let map = cw_wiki::testmap::test_map(&root, &index)?;
+            let mut map = cw_wiki::testmap::test_map(&root, &index)?;
+            if let Ok(meta) = VaultMeta::load(&vault) {
+                cw_wiki::suites::name_notes(&meta, &mut map.test_files, &mut []);
+            }
             if cli.json {
                 return print_json(serde_json::to_string_pretty(&map));
             }
@@ -921,6 +947,12 @@ fn run(cli: Cli) -> Result<()> {
             for path in &map.untested {
                 println!("untested  {path}");
             }
+            // The test files that a suite note covers.
+            for file in &map.test_files {
+                if let Some(note) = &file.note {
+                    println!("suite  {}  {note}", file.path);
+                }
+            }
             Ok(())
         }
         Command::ImpactedTests { files } => {
@@ -930,7 +962,10 @@ fn run(cli: Cli) -> Result<()> {
             } else {
                 files
             };
-            let impact = cw_wiki::testmap::impacted_tests(&root, &index, &changed)?;
+            let mut impact = cw_wiki::testmap::impacted_tests(&root, &index, &changed)?;
+            if let Ok(meta) = VaultMeta::load(&vault) {
+                cw_wiki::suites::name_notes(&meta, &mut [], &mut impact.test_files);
+            }
             if cli.json {
                 return print_json(serde_json::to_string_pretty(&impact));
             }
@@ -941,8 +976,13 @@ fn run(cli: Cli) -> Result<()> {
                 impact.test_files.len()
             );
             for file in &impact.test_files {
+                let note = file
+                    .note
+                    .as_ref()
+                    .map(|note| format!("  {note}"))
+                    .unwrap_or_default();
                 println!(
-                    "  {} hops  {} ({} tests)",
+                    "  {} hops  {} ({} tests){note}",
                     file.distance,
                     file.path,
                     file.tests.len()
@@ -1255,5 +1295,37 @@ fn main() -> ExitCode {
             eprintln!("error: {e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::report_text;
+
+    #[test]
+    fn report_names_incomplete_notes_only_when_there_are_some() {
+        let mut report = cw_wiki::Report {
+            unexplained: 2,
+            ..Default::default()
+        };
+        let text = report_text(&report);
+        assert!(text.contains("not explained yet: 2\n"), "{text}");
+        assert!(!text.contains("their tests"), "{text}");
+
+        report.incomplete = 3;
+        let text = report_text(&report);
+        assert!(
+            text.contains("not explained yet: 2\nwithout the section about their tests: 3\n"),
+            "{text}"
+        );
+        assert!(text.contains("/codewiki:write-notes"), "{text}");
+
+        // Only incomplete notes wait: the agent is still pointed at.
+        let only = cw_wiki::Report {
+            incomplete: 1,
+            ..Default::default()
+        };
+        assert!(report_text(&only).contains("/codewiki:write-notes"));
+        assert!(!report_text(&cw_wiki::Report::default()).contains("/codewiki:write-notes"));
     }
 }

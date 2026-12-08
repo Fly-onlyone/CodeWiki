@@ -53,6 +53,34 @@ Backs the settings routes. It describes the settings in effect, changes the save
 - [[Api Module]] — from `embed_models`, `read_settings`, `test_embedder`, `write_settings`
 - [[cw-server]] — from `serve`
 
+## Tested by
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The settings routes are tested through the in-process router, with a stand-in HTTP server for the embedder and a closed port for the "down" case.
+
+What the tests hold in place:
+
+- Settings need the token and start at the defaults.
+- A saved setting is reported and takes effect.
+- A saved key is never shown in a description.
+- A change that cannot be applied changes nothing, even if other fields in the same body were fine.
+- A setting given by the environment cannot be changed, and a built-in embedder named by the environment says it was removed.
+- A server that listens beyond this machine takes no changes.
+- An address must be http, and a change of embedder clears the model unless the body names one. A local server without a model says to choose one.
+- The embedder test reports whether the embedder answers. In the job suite, a successful test makes a failed job run again and end done.
+- The model list comes from the chosen server and says when the server does not answer; the local provider lists no models.
+
+What they leave unprotected: the hint shown when the system cannot store secrets, the slash trimming of an address, and the settings lock staying apart from the write lock during a long update.
+
 ## Gotchas
 
 - Changing the provider without naming a model clears the saved model, since a model belongs to one provider. A model set by the environment stays.

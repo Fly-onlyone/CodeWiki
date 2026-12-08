@@ -16,7 +16,7 @@ The list of all [[Unit]]s of a repository, plus lookup tables that map code to a
 
 ## How it works
 
-For a Rust symbol, `index_of` takes the first segment of its qualified name (the crate name) and looks it up with `rust_index`. For code in any other language it looks up the symbol's source file in a file map instead. `of_file` does the same lookup and returns the unit itself. `by_name` finds a unit by its stable key. `is_test` says whether a file was found to be test code, and `c_tests` whether C or C++ tests exist. `all_rust` is true when every unit is Rust. The renderer uses that to choose the words crate or package.
+For a Rust symbol, `index_of` takes the first segment of its qualified name (the crate name) and looks it up with `rust_index`. For code in any other language it looks up the symbol's source file in a file map instead. `of_file` does the same lookup for a file and returns the unit itself, and `index_of_file` returns the unit's place in the list instead. The suite notes use it to find the unit of a test file. `by_name` finds a unit by its stable key. `is_test` says whether a file was found to be test code, and `c_tests` whether C or C++ tests exist. `all_rust` is true when every unit is Rust. The renderer uses that to choose the words crate or package.
 
 ## Items
 
@@ -29,6 +29,7 @@ Members:
 - `pub fn rust_index(&self, qualified: &str) -> Option<usize>` — index of the crate a Rust path starts in.
 - `pub fn is_test(&self, file: &str) -> bool` — true for a source file the units found to be test code: one that holds a test, or sits in a project of tests.
 - `pub fn of_file(&self, file: &str) -> Option<&Unit>` — unit of a source file outside Rust.
+- `pub fn index_of_file(&self, file: &str) -> Option<usize>` — index in `Units::list` of the unit of a source file outside Rust.
 - `pub fn by_name(&self, name: &str) -> Option<&Unit>` — public method, returns `Option<&Unit>`.
 - `pub fn all_rust(&self) -> bool` — public method, returns `bool`.
 
@@ -42,9 +43,35 @@ Members:
 
 - [[RenderCtx]] — from `entry_label`, `render_crate`, `render_crate_flow`, `render_home`
 - [[Repo]] — from `Repo`, `build`, `top_modules`, `unit_index`
+- [[Suites Module]] — from `suites`, `unit_of_file`, `unit_of_test`
 - [[Manifests Module]] — from `declared`, `describe`
+- [[cw-wiki]] — from `unit_of_crate`
+- [[Commands Module]] — from `unit_commands`
 - [[Plan Module]] — from `plan`
 - [[Units Module]] — from `discover`
+
+## Tested by
+
+20 tests inline in `crates/cw-wiki/src/units.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib units::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+`Units` has no test of its own. It is filled by `discover`, and the inline tests of the units module check the result on small repositories: a C# project, a Go module, a Gradle module, CMake targets and files with no build file each land in the right unit, a vendored tree has none, and test files are told from code. Those checks use the lookups, so they hold the answers to "which unit holds this file" and "is this file a test".
+
+The testmap, pipeline, health and briefing suites run the whole generator and rely on the lookups to place symbols and test files, so a wrong unit would show as a wrong note or command.
+
+Left unprotected: `rust_index` for a crate name that clashes, `by_name` for an unknown key, and `all_rust` for an empty repository are not tested directly. `index_of_file` is new and is reached only through the suite notes.
 
 ## Gotchas
 

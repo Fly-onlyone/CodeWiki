@@ -54,6 +54,33 @@ If not, the hook judges the root, speaks or not, and calls `mark`. `mark` adds t
 - [[Guard Module]] — from `same_folder`
 - [[Briefing Module]] — from `other_project`
 
+## Tested by
+
+8 tests inline in `crates/cw-core/src/hook_briefed.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
+
+```sh
+cargo test -p cw-core --lib hook_briefed::
+cargo test -p cw-wiki --test briefing
+```
+
+## What the tests protect
+
+The tests inside `crates/cw-core/src/hook_briefed.rs` hold these promises:
+
+- Two spellings of one folder give one key, and on Windows case does not tell folders apart.
+- A session name cannot lead out of the `hook-briefed` folder.
+- Each agent of a session is judged on its own, so a subagent is briefed even when the main agent was.
+- Only the newest sessions are kept.
+- A draft left over for a day is deleted.
+- A folder that cannot be made gives an error from `mark`.
+- A broken file reads as nothing judged, not as an error.
+
+The file `crates/cw-wiki/tests/briefing.rs` tests the briefing text that the hook says, and does not call this module by name, so it adds no check of the memory itself.
+
+Left unprotected: `within` has no test of its own (`app2` not inside `app`), nor has the lost update when two hooks write at once, nor the rule that `prune` never deletes the current session.
+
 ## Gotchas
 
 - A root is marked even when the hook said nothing, for example for a linked worktree. Judging it again would cost a git call at every tool call.

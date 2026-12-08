@@ -73,6 +73,28 @@ And 2 more private items with no comment.
 - [[Reading Module]] — from `frame`, `style`
 - [[Doc View Module]] — from `choice_tint`
 
+## Tested by
+
+14 tests inline in `crates/codewiki-app/src/themes.rs`.
+
+```sh
+cargo test -p codewiki-app themes::
+```
+
+## What the tests protect
+
+Most of the inline tests read the bundled theme JSON files and measure them. They hold these promises:
+
+- The bundled set is exactly the themes on the menu, with the right dark and light split, and both defaults are bundled names.
+- Each reference family is one dark theme and one light theme named "<family> Light", so `resolve` can tell the mode of a missing theme from its name.
+- No two bundled themes of one mode have main colors closer than `MAIN_APART`.
+- Every bundled theme names the bundled fonts.
+- Colors that carry text pass WCAG AA on the reading pane, its cards and its tinted page, whatever is behind the window. Icon hues pass 3:1 on the page and the sidebar.
+- The selected row, a hovered link, a switched-on icon, and text under the yellow wash of a search match stay readable in every bundled theme.
+- `catalog` puts dark before light and bundled before user themes. `resolve` keeps a saved theme that exists, and falls back to the default of its mode when it is gone. `swatches` falls back to the primary color for a missing link or sidebar color.
+
+What they leave unprotected: everything that needs a running app. No test calls `init`, `apply`, `select`, `lend`, `brand` or `glyph_tint`, so loading user theme files, the baseline reset, the win32 mode call and the saved choice are unchecked. The contrast tests check the bundled files only, not a user theme.
+
 ## Gotchas
 
 - Without the baseline reset, a theme that names no fonts or radius would inherit those of the previously active theme.

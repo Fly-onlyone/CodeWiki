@@ -28,6 +28,26 @@ Declared as `pub enum RepoArg`.
 
 - [[Guard Module]] — from `direct_path`, `lookup_name`, `repo_arg`, `target`
 
+## Tested by
+
+17 tests inline in `crates/codewiki-mcp/src/guard.rs`.
+
+```sh
+cargo test -p codewiki-mcp guard::
+```
+
+## What the tests protect
+
+The tests that reach `RepoArg` are the inline tests of the guard file. They hold how a `repo` argument is read:
+
+- `repo_arg` classifies values: absolute paths, relative paths and bare words end up as the right case.
+- A value with a drive and no root, such as `D:secret`, becomes an absolute `Path` and cannot pass as a name.
+- `lookup_name` gives the last component of a missing path, so a missing path can still reach a listed repository.
+- `target` never hands the backend a bare word: a name that a registered repository answers to becomes its id, and any other word becomes a folder under the working directory. A word whose folder is covered by a closed entry is refused.
+- An id or name resolves to the path of its entry.
+
+What they leave unprotected: the behaviour with "Agents may open new projects" off. No test in the file checks that a `Path` which is not a listed project is refused while an `IdOrName` is only looked up. Nothing tests a value with a separator on the other platform's style beyond the cases written.
+
 ## Gotchas
 
 - A bare word that no repository answers to is still a folder, under the working directory. It is never passed on as a word.

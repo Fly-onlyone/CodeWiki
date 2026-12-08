@@ -60,6 +60,39 @@ And 2 more private items with no comment.
 - [[Scan Module]] — from `scan_repo`
 - [[ParsedFile]] — from `ParsedFile`
 
+## Tested by
+
+10 tests inline in `crates/cw-parse/src/rust.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib rust::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests parse a sample Rust file, and a few short sources, with `parse_rust`. They check the facts that come out.
+
+They hold in place:
+
+- Symbols: kind, visibility (public, `pub(crate)`, private, trait members public), doc text, one-line signature and attribute names for structs, enums, traits, methods, modules, functions and constants.
+- The `cfg(test)` marker lands on `#[cfg(test)]` and `#[cfg(all(test, windows))]` items and on nothing else. `not(test)`, `windows` and a feature named `testing` stay unmarked.
+- `use` trees are flattened with aliases, globs and `pub use`.
+- Calls keep their path, method flag, owner and enclosing type, and their place in the source. Calls and value uses inside macro arguments, such as `format!`, are found, and a name after a dot is not a value.
+- Impl facts (trait and inherent), inline and file module declarations, type mentions in fields and signatures, and the names a constant's value uses.
+- Broken source gives the good symbols and sets `has_errors`.
+
+The `cw-wiki` tests reach this module through a scan of fixtures and check the generated wiki. A failing one there points at a wiki result, not at an extractor rule.
+
+Left unprotected: a signature cut at its limit, doc text with attributes between lines, a `mod tests` body being skipped, odd macro token shapes, inline format captures like `{name}`, and unions or macro definitions as symbols have no named check.
+
 ## Gotchas
 
 - A value reference is recorded once for each owner and path. Locals are recorded too and just fail to resolve later.

@@ -1002,6 +1002,66 @@ async fn a_note_whose_file_is_gone_is_not_found_not_a_failure() {
 }
 
 #[tokio::test]
+async fn test_routes_name_the_suite_note() {
+    let h = Harness::new();
+    let root = h.repo.path();
+    write(
+        root,
+        "tests/math.rs",
+        "use demo::math::double;\n\n#[test]\nfn doubles() {\n    assert_eq!(double(2), 4);\n}\n",
+    );
+    let (id, _) = h.register(root).await;
+    h.post(&format!("/v1/repos/{id}/update"), None).await;
+
+    let meta = cw_vault::VaultMeta::load(&root.join("obsidian")).unwrap();
+    let suite = meta
+        .notes
+        .values()
+        .find(|entry| entry.id.starts_with("suite:"))
+        .expect("the sync wrote a suite note")
+        .path
+        .clone();
+
+    let map = h.get(&format!("/v1/repos/{id}/tests")).await;
+    assert_eq!(map["test_files"][0]["path"], "tests/math.rs");
+    assert_eq!(map["test_files"][0]["note"], suite.as_str());
+
+    let impact = h
+        .post(
+            &format!("/v1/repos/{id}/impacted-tests"),
+            Some(json!({ "files": ["src/math.rs"] })),
+        )
+        .await;
+    assert_eq!(impact["test_files"][0]["path"], "tests/math.rs");
+    assert_eq!(impact["test_files"][0]["note"], suite.as_str());
+}
+
+#[tokio::test]
+async fn test_routes_without_a_suite_note_have_no_note_key() {
+    let h = Harness::new();
+    let root = h.repo.path();
+    write(
+        root,
+        "tests/math.rs",
+        "use demo::math::double;\n\n#[test]\nfn doubles() {\n    assert_eq!(double(2), 4);\n}\n",
+    );
+    // Never synced: the repository has no vault.
+    let (id, _) = h.register(root).await;
+    h.post(&format!("/v1/repos/{id}/reindex"), None).await;
+    let map = h.get(&format!("/v1/repos/{id}/tests")).await;
+    assert_eq!(map["test_files"][0]["path"], "tests/math.rs");
+    assert!(map["test_files"][0].get("note").is_none(), "{map}");
+    let impact = h
+        .post(
+            &format!("/v1/repos/{id}/impacted-tests"),
+            Some(json!({ "files": ["src/math.rs"] })),
+        )
+        .await;
+    assert_eq!(impact["test_files"][0]["path"], "tests/math.rs");
+    assert!(impact["test_files"][0].get("note").is_none(), "{impact}");
+}
+
+#[tokio::test]
 async fn analysis_routes() {
     let h = Harness::new();
     let root = h.repo.path();
@@ -1435,6 +1495,8 @@ async fn an_agent_explains_a_note_through_the_routes() {
         .iter()
         .map(|y| y["heading"].as_str().unwrap())
         .collect();
+    // No test reaches the module, so no section about its tests is the
+    // agent's to write.
     assert_eq!(yours, ["What it does", "How it works", "Gotchas"]);
     assert_eq!(brief["sources"], json!([{ "path": "src/math.rs" }]));
     assert_eq!(brief["limits"]["section_words"], 300);

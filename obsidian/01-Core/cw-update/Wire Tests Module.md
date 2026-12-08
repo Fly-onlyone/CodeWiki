@@ -46,6 +46,27 @@ And 6 more private items with no comment.
 - [[Release Module]] — uses `check`
 - [[Release]] — uses `Release`
 
+## Tested by
+
+6 tests inline in `crates/cw-update/src/wire_tests.rs`.
+
+```sh
+cargo test -p cw-update --lib wire_tests::
+```
+
+## What the tests protect
+
+This module is made of tests, so it protects the update check and download as a whole over real HTTP, against a local stand-in for GitHub.
+
+What a failing test would tell you:
+
+- The check finds a newer release, follows the redirect GitHub uses for assets, and keeps the exact bytes under the real name, with no `.part` file left. It also says up to date when the version is already the latest.
+- A package whose hash differs from its `.sha256` file is refused with a checksum message and deleted.
+- A package over the size limit is refused while streaming and leaves nothing behind.
+- No release yet is up to date, a rate limit is unavailable with a retry hint, and a closed port is unavailable.
+
+What they leave unprotected: anything that needs https, so the https-only redirect rule and the repository-address rule are not reached here (inline tests in the release module cover the address rule). Also unprotected: a broken connection mid-download, a draft release, a missing checksum file, and unpacking or installing, which other modules own.
+
 ## Gotchas
 
 - The stand-in uses http, so `agent` turns `https_only` off for it. The redirect, https-only and repository-address checks are not exercised here. `from_repository` skips any `api_base` other than GitHub's, so the stand-in may serve files from anywhere.

@@ -50,6 +50,29 @@ The app builds a `Snapshot` (open repository, state words, MCP words, whether sy
 
 - [[codewiki-app]] — from `AppView`, `Event`, `recent_menu_entries`, `run_tray_command`
 
+## Tested by
+
+8 tests inline in `crates/codewiki-app/src/tray.rs`.
+
+```sh
+cargo test -p codewiki-app tray::
+```
+
+## What the tests protect
+
+The inline tests cover the plain functions only: they build a `Snapshot` and check the rows, labels and click rules without Windows. They hold these promises:
+
+- The menu opens with the repository, the state and the MCP words, then the version row and a separator. With no repository it says so. Quit is the last row.
+- With no newer release the version row names the app and version and is greyed. A newer release takes its place and is enabled.
+- Update wiki now is enabled only when sync can run.
+- The rows keep the same kinds in the same order whatever the app does, which `Tray::refresh` relies on when it pairs old and new rows by position.
+- Recent repositories are capped at `RECENT_ROWS` and named by folder and place, and `recent_label` copes with a trailing slash, forward slashes and a bare name.
+- A row id decodes back to its `Command`, and an unknown id or a bare number gives nothing.
+- `menu_text` doubles an ampersand.
+- Only a left button released, or a left double click, asks for the window.
+
+What they leave unprotected: the real icon and menu. No test calls `Tray::new` or `Tray::refresh`, so the diffing of rows, the tooltip update, the icon resource, the handlers and the `keep_open` call are checked only by running the app. `tooltip` has no direct test here.
+
 ## Gotchas
 
 - The menu must keep the same rows in the same order. `refresh` pairs old and new rows by position. For example, with no update the version row is still there, greyed.

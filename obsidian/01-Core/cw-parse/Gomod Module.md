@@ -52,6 +52,35 @@ Reads Go's build files as plain text, with no Go tool involved. From `go.mod` it
 - [[Manifests Module]] — from `go`
 - [[Units Module]] — from `discover`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/gomod.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib gomod::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests feed literal file text to the readers and compare the parsed values:
+
+- `parse_go_mod` reads the module path, the `go` version, single and block `require` lines, quoted paths, the `// indirect` mark and both forms of `replace` (a local directory with an empty new version, and a fork with versions). A `//` comment is cut off, and `exclude` is skipped.
+- `parse_go_work` reads `use` from a single line and from a block, with a comment cut off.
+- `go_sum_versions` drops the `/go.mod` hash lines, so a module with only such a line is absent, and sorts versions by number, so `v1.9.0` comes before `v1.10.0`.
+- `guess_package_name` turns import paths into the name Go code uses: it drops `/v5`, `.v3`, `go-` and `-go`, and makes other characters safe.
+- `GoModules` maps files to packages and import paths to folders, with the nearest module winning. See [[GoModules]].
+
+The `cw-wiki` tests (explanations, health, pipeline, test map) run Go repositories with a `go.mod`, `go.sum` and a `go.work` through a whole scan. They check the written notes: the Go module build file, dependency versions with the locked version, and the workspace.
+
+Left unprotected: a malformed line is dropped silently and no test asserts that. A pre-release version such as `v1.0.0-rc1` is not tested in `version_key`, so the tie it makes goes unchecked. `go.work` `replace` lines and a `use` of an absolute path have no test.
+
 ## Gotchas
 
 - A line the parser cannot read is dropped without a message.

@@ -56,6 +56,27 @@ The app reads the list of folders kept from coding agents itself (`read_agents_o
 
 - [[codewiki-app]] — from `AppView`, `announce_page`, `commit_settings_field`, `load_embed_job`
 
+## Tested by
+
+7 tests inline in `crates/codewiki-app/src/settings_view.rs`.
+
+```sh
+cargo test -p codewiki-app settings_view::
+```
+
+## What the tests protect
+
+The tests cover only the small pure functions of this module, with hand-written JSON. They hold:
+
+- The job is what the backend names, or nothing: a null or a missing job gives none.
+- The settings are read again only when a job that ran has ended, whether it finished or vanished. A job still running, a job already done, and no earlier job all cause no re-read.
+- A change of the embedder, or of any address, key or model that the embedder reads from, makes the app read the job and models again. An unrelated change, such as the log level, does not.
+- A field shows a saved or environment value and never a default: the placeholder stands for a default.
+- `test_line` words a provider test: the success line with name, vector size and time, the failure with the server's reason, a missing provider name, and a backend that did not answer.
+- `change` makes the body of a `PUT /v1/settings` for exactly one field of one section, including remove and null values.
+
+Not protected: nearly all of the module. No test drives `open_settings`, `settings_frame`, `run_settings_action`, the numbered questions (`Sequence`) that drop late answers, the retry of the model probe, saving of the agent switches and the auto explain files, `connect_remote`, or the drawing. These need a window and a backend, and are covered by app runs, not by these tests. A broken switch or a stale answer shown after a category change would not fail any test here.
+
 ## Gotchas
 
 - Unsaved edits can keep the old page open: `open_settings` checks that the page really changed before it sets state.

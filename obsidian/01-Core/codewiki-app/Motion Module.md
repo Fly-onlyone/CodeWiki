@@ -41,6 +41,27 @@ And 1 more private item with no comment.
 
 - [[codewiki-app]] — from `main`, `run_action_with`, `run_command`, `settings_frame`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/motion.rs`.
+
+```sh
+cargo test -p codewiki-app motion::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/motion.rs`. They run on plain values, with no window and no preferences file, so they test the decision rule and the stored text of [[MotionPref]] only.
+
+They hold these promises:
+
+- Every choice survives being stored: its key parses back to itself.
+- Stored text is trimmed but not guessed: a capital letter, an empty string and an unknown word give no choice, so the caller falls back to the default.
+- The default follows Windows. `System` gives Windows's answer back, and `Reduced` and `Full` override it in both cases.
+- Keys and labels are different for each choice.
+
+What they leave unprotected: the functions of this module that use GPUI, `init`, `current` and `set`. No test checks that `init` reads the saved choice, that `set` writes it and applies it, that the Windows value is kept so a return to `System` works, or that `init` must run after `gpui_kit::init`. Nor do they test that an animation in the app really stays still under reduced motion: that is the job of the `mui` components, and it is checked by running the app.
+
 ## Gotchas
 
 - `init` must run after `gpui_kit::init`. Before that, there is no Windows value to remember.

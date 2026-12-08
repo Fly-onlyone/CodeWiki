@@ -46,6 +46,27 @@ Members:
 - [[codewiki-app]] — from `AppView`, `DiagramViewer`, `diagram_viewer_view`, `graph_view`
 - [[Graph Module (codewiki-app)]] — from `density_cells`, `pick`, `visible_edges`, `visible_nodes`
 
+## Tested by
+
+10 tests inline in `crates/codewiki-app/src/graph.rs`.
+
+```sh
+cargo test -p codewiki-app graph::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/graph.rs`. They hold these promises of `Camera`:
+
+- `fit` puts every node of a small graph inside the view and centres the camera on the middle of the bounding box.
+- `to_world` undoes `to_screen`, within a small rounding error.
+- `zoom_at` keeps the world point under the pointer in place, and a huge factor stops at `MAX_ZOOM`.
+- `pan` moves the picture by exactly the screen distance given, at a zoom other than 1.
+
+The tests also use the camera to check that picking finds the nearest node and that culling drops what is off screen.
+
+What they leave unprotected: the empty graph (zoom 1 at the origin), the lower clamp `MIN_ZOOM` in both `fit` and `zoom_at`, and a graph whose nodes all share one position. Nothing checks that a caller passes the same width and height to `to_screen` and `to_world`. The diagram viewer uses `Camera` too, but these tests do not exercise that use.
+
 ## Gotchas
 
 - The zoom is clamped to `MIN_ZOOM` (0.005) and `MAX_ZOOM` (40) both in `fit` and in `zoom_at`. A graph that spans a huge area is not fitted exactly; it stops at the lower limit.

@@ -54,6 +54,34 @@ Members:
 - [[Scan Module]] — from `scan_repo`
 - [[Units Module]] — from `discover`
 
+## Tested by
+
+8 tests inline in `crates/cw-parse/src/jsbuild.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib jsbuild::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+Inline tests build a `JsRepo` from a list of paths and file texts, with no disk, and check what it answers:
+
+- Config choice: the nearest `tsconfig.json` applies to a file, a root config covers files outside a sub-package, and `references` change nothing.
+- Workspaces: members come from `workspaces` as an array or as an object, from `pnpm-workspace.yaml` in block and flow form, with `!` exclusions. The workspace root's own package is not a member. `resolve_member` finds the source file behind `exports`, a subpath and `main`, and gives `None` for an excluded or unknown name.
+- Package manager: the `packageManager` field wins, then the lock file, then npm. The tests cover pnpm, classic Yarn, Yarn Berry (with its install command) and Bun, and a field in a root reaches every folder below it.
+- Lock files: the pinned version is read from npm, pnpm, Yarn and Bun locks. A lock format the reader does not know claims no version.
+
+The `cw-wiki` tests (explanations, health, pipeline and test map) scan JavaScript and TypeScript workspaces and check the written notes: dependency versions with the locked version, install and run commands, and which tests cover which files.
+
+Left unprotected: `resolve_import` as a whole has no test that I found, so the order of `paths`, `baseUrl` and a workspace name is checked only through pieces. A Berry decision from a `packageManager` major or `.yarnrc.yml` is not pinned. A package with no name, a `jsconfig.json` beside a tsconfig, and a lock file that is binary and unread are left to the scan tests.
+
 ## Gotchas
 
 - A `packageManager` field wins over a lock file of another manager. A lock file of that manager is then looked for.

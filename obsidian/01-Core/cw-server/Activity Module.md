@@ -43,6 +43,34 @@ And 1 more private item with no comment.
 
 - [[Activity]] — from `Activity`, `begin_update`, `bridge_called`, `report`
 
+## Tested by
+
+2 tests inline in `crates/cw-server/src/activity.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --lib activity::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The inline tests hold the record itself, and the API tests hold how `GET /v1/status` shows it.
+
+They hold in place:
+
+- An update is listed from `begin_update` until its guard is dropped. Two updates of one repository are two entries, and dropping one guard removes only its own.
+- With no bridge call, `last_call` is null. After `bridge_called` it is a positive time that is not later than the report's own `now`, and the report carries the program version.
+- Through the HTTP routes: `/v1/status` needs the token, starts with no updates and no bridge call, shows a bridge call only after a real bridge request, and lists no update once it has finished, even one that failed because the repository is unknown.
+- `notes_rev` rises after an update, after notes are claimed, and after a note is saved. This is checked in the claim tests of the API suite.
+
+The embedding job tests read `/v1/status` for the `model_job` field, not for this module.
+
+Left unprotected: no test drops a guard during a panic, so the promise that a failed update does not stay listed is checked only for an error return. A poisoned lock, and the rule that the bridge time is never stored as 0, have no test. `notes_changed` is checked only through the claim and save routes, not on a review or a proposal approval.
+
 ## Gotchas
 
 - Each update has its own key. Two updates of one repository can run, or wait, at the same time. Dropping one guard removes only its own entry.

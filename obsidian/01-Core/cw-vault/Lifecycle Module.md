@@ -48,6 +48,36 @@ Decides what the updater may do to a note, based on the note's state on disk. Co
 - [[Generate Module]] — from `generate_with`
 - [[Health Module]] — from `doc_drift`
 
+## Tested by
+
+5 tests inline in `crates/cw-vault/src/lifecycle.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib lifecycle::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests are pure: they build a manifest entry in memory and call `state` and `action` for every case. They hold in place that:
+
+- A note whose subject is gone is `Gone` for any origin and any text, `Keep` for any input, except that a missing file is `Missing`, the stronger fact.
+- Every state is told apart: missing, generated, stale, human edited and human edited stale. A CRLF copy of the body is still generated.
+- A note a person edited is never given `Regenerate`, for any state and input.
+- An unchanged input keeps a note, a changed one regenerates it, merges it when an agent explained it, or proposes when a person edited it, unless that input was rejected before.
+
+The pipeline and explanation tests of [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] run the same decisions through a real sync on a fixture repository and check what lands on disk.
+
+Unprotected: that `Merge` really leaves the agent's text alone (that is the weave step's tests), and a state this module has no name for, such as a note edited by hand after an agent explained it, which is only `HumanEdited` and never has its own case.
+
 ## Gotchas
 
 - An adopted note counts as human-edited even if untouched since adoption. It is never regenerated.

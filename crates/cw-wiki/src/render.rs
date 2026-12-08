@@ -7,10 +7,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use cw_core::{Language, Symbol, SymbolKind, Visibility};
-use cw_parse::PmInfo;
-use cw_vault::{NoteKind, Registry};
+use cw_vault::{NoteKind, Registry, TESTED_BY_SECTION};
 
+use crate::MAX_LISTED;
 use crate::analyze::DEPENDENCY_KINDS;
+use crate::commands;
 use crate::doctext::{clean_inline, doc_body, ensure_period, first_sentence};
 use crate::filemap;
 use crate::manifests;
@@ -23,8 +24,8 @@ use crate::zones::{
 
 // The walk-through of a note's calls, which only rendering uses.
 mod explain;
+mod test_notes;
 
-const MAX_LISTED: usize = 8;
 const MAX_NAMES: usize = 4;
 /// Build files named on one line of an integration note.
 const MAX_MANIFESTS: usize = 3;
@@ -60,6 +61,8 @@ pub struct RenderCtx<'a> {
     planned: std::collections::HashSet<String>,
     depends_on: NoteDeps,
     used_by: NoteDeps,
+    /// What tests reach the code of each module, type and crate note, by id.
+    tested: HashMap<String, test_notes::Tested>,
 }
 
 impl<'a> RenderCtx<'a> {
@@ -114,6 +117,7 @@ impl<'a> RenderCtx<'a> {
             planned: plan.notes.iter().map(|n| n.id.clone()).collect(),
             depends_on,
             used_by,
+            tested: test_notes::tested(repo, plan),
         };
         ctx.summaries = plan
             .notes
@@ -304,6 +308,10 @@ impl<'a> RenderCtx<'a> {
                 .folder(dir)
                 .map(|f| filemap::folder_summary(&self.plan.files, f))
                 .unwrap_or_default(),
+            Subject::Suite(id) => self.suite_summary(id),
+            Subject::Testing => {
+                "How the tests of the repository run, and the code they leave out.".into()
+            }
             Subject::Index(dir) => {
                 let count = self
                     .plan
@@ -563,6 +571,8 @@ impl<'a> RenderCtx<'a> {
                     }
                 }
             }
+            Subject::Suite(id) => self.render_suite(&mut doc, note, id),
+            Subject::Testing => self.render_testing(&mut doc, note),
             Subject::Index(dir) => return self.render_index(note, dir),
             Subject::Home => return self.render_home(note),
         }
@@ -701,6 +711,7 @@ impl<'a> RenderCtx<'a> {
             self.dep_bullets(&self.depends_on, &note.id, "uses"),
         );
         doc.section("Used by", self.dep_bullets(&self.used_by, &note.id, "from"));
+        doc.section(TESTED_BY_SECTION, self.tested_by(&note.id));
         doc.section("See also", self.see_also(&[self.link("flow:crates")]));
     }
 
@@ -737,6 +748,7 @@ impl<'a> RenderCtx<'a> {
             self.dep_bullets(&self.depends_on, &note.id, "uses"),
         );
         doc.section("Used by", self.dep_bullets(&self.used_by, &note.id, "from"));
+        doc.section(TESTED_BY_SECTION, self.tested_by(&note.id));
         let krate = self
             .repo
             .unit_of(q)
@@ -794,6 +806,7 @@ impl<'a> RenderCtx<'a> {
             self.dep_bullets(&self.depends_on, &note.id, "uses"),
         );
         doc.section("Used by", self.dep_bullets(&self.used_by, &note.id, "from"));
+        doc.section(TESTED_BY_SECTION, self.tested_by(&note.id));
         let unit = repo.unit_of(q);
         let module_note = symbol.parent.as_deref().map(|p| match unit {
             Some(u) if u.root.as_deref() == Some(p) => format!("crate:{}", u.name),
@@ -1349,28 +1362,10 @@ impl<'a> RenderCtx<'a> {
                 .join("\n"),
         );
         let crates = units.iter().filter(|u| u.is_rust()).count();
-        let mut commands: Vec<String> = Vec::new();
-        if crates > 0 {
-            commands.extend(
-                [
-                    "cargo build --workspace",
-                    "cargo test --workspace",
-                    "cargo fmt --all",
-                    "cargo clippy --workspace --all-targets -- -D warnings",
-                ]
-                .map(str::to_string),
-            );
-            if note.sources.iter().any(|s| s == "deny.toml") {
-                commands.push("cargo deny check".into());
-            }
-        }
-        for unit in units.iter().filter(|u| !u.is_rust()) {
-            for command in self.unit_commands(unit) {
-                if !commands.contains(&command) {
-                    commands.push(command);
-                }
-            }
-        }
+        let commands: Vec<String> = commands::operations(self.repo, &note.sources)
+            .into_iter()
+            .map(|c| c.line)
+            .collect();
         let mut body = if self.repo.units.all_rust() {
             format!(
                 "The repository is a Cargo workspace of {crates} packages. Run every command from the repository root."
@@ -1414,199 +1409,6 @@ impl<'a> RenderCtx<'a> {
             .collect();
         doc.section("Depends on", crates.join("\n"));
         doc.section("See also", self.see_also(&[self.link("flow:crates")]));
-    }
-
-    /// Commands that install, run and test a unit written in another
-    /// language than Rust, read off its build files and entry points.
-    fn unit_commands(&self, unit: &Unit) -> Vec<String> {
-        let repo = self.repo;
-        let quote = |path: &str| {
-            if path.contains(' ') {
-                format!("\"{path}\"")
-            } else {
-                path.to_string()
-            }
-        };
-        let file_name = |path: &str| path.rsplit('/').next().unwrap_or(path).to_string();
-        let dir_of = |path: &str| path.rsplit_once('/').map_or("", |(d, _)| d).to_string();
-        let mut out: Vec<String> = Vec::new();
-        match unit.language {
-            Language::Python => {
-                let mut project = None;
-                for m in &unit.manifests {
-                    let name = file_name(&m.path);
-                    if name.starts_with("requirements") {
-                        out.push(format!("python -m pip install -r {}", quote(&m.path)));
-                    } else if matches!(name.as_str(), "pyproject.toml" | "setup.py") {
-                        project = Some(dir_of(&m.path));
-                    }
-                }
-                if let Some(dir) = project {
-                    out.push(format!(
-                        "python -m pip install -e {}",
-                        if dir.is_empty() {
-                            ".".to_string()
-                        } else {
-                            quote(&dir)
-                        }
-                    ));
-                }
-                for entry in unit.entries.iter().take(1) {
-                    let Some(symbol) = repo.symbols.get(entry.symbol.as_str()) else {
-                        continue;
-                    };
-                    match symbol.qualified.strip_suffix("::__main__") {
-                        Some(package) => {
-                            out.push(format!("python -m {}", package.replace("::", ".")))
-                        }
-                        None => out.push(format!("python {}", quote(&symbol.file))),
-                    }
-                }
-                let tested = repo
-                    .facts
-                    .files
-                    .iter()
-                    .any(|f| f.language == Language::Python && is_test_file(&f.path));
-                if tested {
-                    out.push("python -m pytest".into());
-                }
-            }
-            Language::TypeScript | Language::JavaScript => {
-                if unit.manifests.is_empty() {
-                    return out;
-                }
-                let pm = unit.pm.clone().unwrap_or_else(|| PmInfo::plain(&unit.dir));
-                out.push(crate::pm::install(&pm));
-                for script in ["build", "test", "lint", "start"] {
-                    if unit.scripts.iter().any(|s| s == script) {
-                        out.push(crate::pm::run_script(&pm, &unit.dir, script));
-                    }
-                }
-            }
-            Language::CSharp => {
-                // One solution builds and tests every project; without one
-                // each project does.
-                let solution = repo
-                    .facts
-                    .files
-                    .iter()
-                    .map(|f| f.path.as_str())
-                    .filter(|p| p.ends_with(".sln") || p.ends_with(".slnx"))
-                    .filter(|p| {
-                        let dir = dir_of(p);
-                        dir.is_empty()
-                            || unit.dir == dir
-                            || unit.dir.starts_with(&format!("{dir}/"))
-                    })
-                    .min_by_key(|p| (p.matches('/').count(), p.len()));
-                let project = unit
-                    .manifests
-                    .first()
-                    .filter(|m| m.path.ends_with(".csproj"));
-                match (solution, project) {
-                    (Some(solution), _) => {
-                        out.push(format!("dotnet build {}", quote(solution)));
-                        if repo.units.list.iter().any(|u| u.tests) {
-                            out.push(format!("dotnet test {}", quote(solution)));
-                        }
-                    }
-                    (None, Some(project)) => {
-                        out.push(format!("dotnet build {}", quote(&project.path)));
-                        if unit.tests {
-                            out.push(format!("dotnet test {}", quote(&project.path)));
-                        }
-                    }
-                    (None, None) => {}
-                }
-                if let Some(project) = project
-                    && !unit.entries.is_empty()
-                {
-                    out.push(format!("dotnet run --project {}", quote(&project.path)));
-                }
-            }
-            Language::Go => {
-                if !unit
-                    .manifests
-                    .first()
-                    .is_some_and(|m| m.path.ends_with("go.mod"))
-                {
-                    return out;
-                }
-                // `-C` runs the command in the module's folder, so that every
-                // command runs from the repository root.
-                let from = if unit.dir.is_empty() {
-                    String::new()
-                } else {
-                    format!(" -C {}", quote(&unit.dir))
-                };
-                out.push(format!("go build{from} ./..."));
-                let tested = repo.facts.files.iter().any(|f| {
-                    f.path.ends_with("_test.go")
-                        && repo
-                            .units
-                            .of_file(&f.path)
-                            .is_some_and(|u| u.name == unit.name)
-                });
-                if tested {
-                    out.push(format!("go test{from} ./..."));
-                }
-                for entry in &unit.entries {
-                    let Some(symbol) = repo.symbols.get(entry.symbol.as_str()) else {
-                        continue;
-                    };
-                    let folder = dir_of(&symbol.file);
-                    let relative = folder
-                        .strip_prefix(unit.dir.as_str())
-                        .unwrap_or(&folder)
-                        .trim_start_matches('/');
-                    out.push(if relative.is_empty() {
-                        format!("go run{from} .")
-                    } else {
-                        format!("go run{from} ./{}", quote(relative))
-                    });
-                }
-            }
-            Language::C | Language::Cpp => {
-                // CMake builds in a folder next to the sources. Presets name
-                // a folder of their own (`binaryDir`), so no command here
-                // follows them: the reader sees `CMakePresets.json` among the
-                // sources, and the commands that follow assume `build`.
-                if !unit
-                    .manifests
-                    .iter()
-                    .any(|m| file_name(&m.path) == "CMakeLists.txt")
-                {
-                    return out;
-                }
-                out.push("cmake -S . -B build".into());
-                out.push("cmake --build build".into());
-                if repo.units.c_tests() {
-                    out.push("ctest --test-dir build".into());
-                }
-            }
-            Language::Java | Language::Kotlin => {
-                for m in &unit.manifests {
-                    let dir = dir_of(&m.path);
-                    if file_name(&m.path) == "pom.xml" {
-                        out.push(if dir.is_empty() {
-                            "mvn package".to_string()
-                        } else {
-                            format!("mvn -f {} package", quote(&m.path))
-                        });
-                    } else {
-                        let wrapper = repo.facts.files.iter().any(|f| f.path == "gradlew");
-                        let gradle = if wrapper { "./gradlew" } else { "gradle" };
-                        out.push(if dir.is_empty() {
-                            format!("{gradle} build")
-                        } else {
-                            format!("{gradle} -p {} build", quote(&dir))
-                        });
-                    }
-                }
-            }
-            _ => {}
-        }
-        out
     }
 
     fn render_index(&self, note: &Planned, dir: &str) -> String {

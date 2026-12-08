@@ -66,12 +66,45 @@ And 1 more private item with no comment.
 
 - [[cw-wiki]] — from `a_cycle_is_two_sibling_files_not_a_module_and_its_parent`, `a_healthy_repository_gets_no_suggestions`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `apply_writes_both_files_and_preserves_the_authors_text`
 - [[Semantic Module]] — from `behind`, `embed_documents`, `embed_documents_with`, `embed_within`
-- [[Gitintel Module]] — from `blast_radius`, `change_risk`, `dependents_by_file`, `file_risk`
 - [[Query Module]] — from `answer`, `context`, `dependency_path`, `overview`
 - [[Service Module]] — from `built`, `index_notes`, `open_existing_index_in`, `open_index`
+- [[Gitintel Module]] — from `blast_radius`, `change_risk`, `file_risk`, `hotspots`
 - [[Coverage Module]] — from `import`, `import_text`, `load`, `report`
 - [[Api Module]] — from `find_symbols`, `graph`, `index`, `list_files`
 - [[Health Module]] — from `dead_code`, `doc_drift`, `file_health`
+
+## Tested by
+
+5 tests inline in `crates/cw-index/src/store.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
+- and 2 more
+
+```sh
+cargo test -p cw-index --lib store::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test gitintel
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test refactor
+```
+
+## What the tests protect
+
+The inline tests use an in-memory `Index` and one temporary file. They hold in place the promises of the store itself:
+
+- Facts written come back equal: files, symbols, edges, crates and external uses. Writing the same facts twice replaces them and does not duplicate them.
+- A symbol attribute that holds a comma survives a round trip, and so does an empty attribute.
+- `find_symbols` puts an exact bare-name match first, and `_` in the needle is a plain character, not a wildcard.
+- `set_meta` replaces an earlier value, `meta` is `None` before any write, and metrics round-trip.
+- An index file in a folder that did not exist is created, and its data is still there when it is opened again.
+
+The analysis tests of [[Tests of cw-wiki]] use `Index` only as a fixture: they fill an in-memory index and check the reports built on it. A failure there points at the report code before it points at the store.
+
+What no test protects: the wipe when `SCHEMA_VERSION` differs, the WAL setting, the silent loss of a symbol with a repeated qualified name, the read-back of an unknown symbol or edge kind, a stored external-use row that does not decode, and `%` in a search needle.
 
 ## Gotchas
 

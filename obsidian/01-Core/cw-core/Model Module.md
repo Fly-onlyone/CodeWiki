@@ -44,13 +44,34 @@ Every enum has `as_str` and `parse` for the text stored in the index. They seria
 ## Used by
 
 - [[Index]] — from `edges`, `edges_from`, `edges_to`, `files`
+- [[Testmap Module]] — from `Indexed`, `RepoView`, `gather`
 - [[Repo]] — from `Repo`, `build`, `calls_from`
 - [[Scan Module]] — from `RepoFacts`, `scan_repo`
 - [[Query Module]] — from `context`, `related`
 - [[Store Module]] — from `edge_from_row`
 - [[Resolve Module]] — from `Resolved`
 - [[Api Module]] — from `list_files`
-- [[Analyze Module]] — from `DEPENDENCY_KINDS`
+
+## Tested by
+
+3 tests inline in `crates/cw-core/src/model.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-core --lib model::
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+Unit tests inside `crates/cw-core/src/model.rs` cover the vocabulary, and only a part of it. One checks language detection from a path: case-blind extensions, C and C++, Kotlin, and that a Gradle script is `Other`. Another checks the display names given to files without a parser, and the paths that must get none. A third checks that the text of `SymbolKind`, `EdgeKind` and `Confidence` reads back through `parse`, that classes and interfaces count as types, and that `Confidence` is ordered.
+
+End to end suites use these types through a whole run: `crates/cw-wiki/tests/pipeline.rs` indexes fixture repositories, and `crates/cw-wiki/tests/health.rs` runs the health checks on them. They would fail if a field of `Symbol` or `Edge` changed meaning, but they check notes and reports, not the types.
+
+Left unprotected: `Visibility` parsing, the default each `parse` falls back to, `file_node`, the call `site` offset order, and the serde defaults that let older stored data load.
 
 ## Gotchas
 

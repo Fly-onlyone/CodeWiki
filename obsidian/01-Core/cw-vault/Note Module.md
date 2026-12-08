@@ -22,6 +22,8 @@ Understands the shape of a wiki note. It reads a note's text into parts: frontma
 
 ## Items
 
+- `pub const TESTED_BY_SECTION: &str` — the section of a code note where rules list the tests that reach its code.
+- `pub const TESTS_SECTION: &str` — the section of a code note where a coding agent says what its tests protect.
 - [[NoteKind]] — what a note documents.
 - [[Section]] — struct
 - `pub struct WikiLink` — public struct; used by `Note`, `extract_links`.
@@ -39,14 +41,40 @@ Understands the shape of a wiki note. It reads a note's text into parts: frontma
 
 ## Used by
 
-- [[Generate Module]] — from `adopt_existing`, `adopted_kind`, `cited_sources`, `keep_placed_pictures`
+- [[cw-wiki]] — from `a_change_to_a_listed_test_file_puts_the_explanation_behind`, `a_code_note_lists_the_tests_that_reach_it`, `a_crate_with_no_tests_of_its_own_says_how_near_the_tests_of_others_are`, `a_listed_file_of_examples_that_leaves_the_list_no_longer_makes_the_note_behind`
+- [[Generate Module]] — from `adopt_existing`, `adopted_kind`, `cited_sources`, `generate_with`
 - [[Decisions Module]] — from `build`, `list`, `status_of`, `why`
-- [[cw-wiki]] — from `a_submission_is_woven_into_the_note_and_recorded`, `a_submission_with_faults_writes_nothing_and_names_each`, `every_explainable_note_splits_and_joins_to_itself`
+- [[Explanations Module]] — from `agent_sections`, `brief`, `lacks_tests_section`, `submit`
+- [[RenderCtx]] — from `render_crate`, `render_module`, `render_type`
 - [[Explanation Module]] — from `extract`, `weave`
 - [[Lint Module]] — from `link_resolution_rate`, `lint`
-- [[Explanations Module]] — from `brief`, `submit`
 - [[Gone Module]] — from `after_removal`, `dangling`
-- [[Agentdocs Module]] — from `render`
+
+## Tested by
+
+10 tests inline in `crates/cw-vault/src/note.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib note::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, that `parse` finds title, summary, sections, fenced code and tags, that a multi-line summary and a missing title do not fail, that links are found outside code and not inside it, that embeds are marked, and that only prose counts as words.
+
+They also pin the layout rules of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users, and that a suite note has sections of its own. Since the linter and the weaver both read these templates, a change to a template shows up there.
+
+The tests of [[Tests of codewiki]], [[Tests of cw-wiki]] and [[Tests of cw-wiki (pipeline.rs)]] use this module through the sync, the brief and the submit. One of them checks that every explainable note splits and joins to itself.
+
+Unprotected: the byte order mark and CRLF handling in `parse` and `split`, a `## ` line inside a fenced block in the middle of a section, a tags block list in the YAML form, and the loss of an empty section by `join`, which no test names as intended.
 
 ## Gotchas
 

@@ -40,6 +40,27 @@ Members:
 
 - [[Semantic Module]] — from `EMBEDDER`, `configure`
 
+## Tested by
+
+12 tests inline in `crates/cw-wiki/src/semantic.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-wiki --lib semantic::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+An inline test targets the slot directly: the slot takes another embedder while the old one is in use, and work that already holds the old embedder finishes with it. Other inline tests of [[Semantic Module]] use the slot only as a way to pass an embedder.
+
+The server tests start a backend with stand-in embedders: one held on a gate, one that fails, one that is down and then up, one that is off. They show that a change of embedder reaches running jobs and that a failure is reported with its reason. The API tests read the embedder name that the saved settings give.
+
+Left unprotected: the first `get` that fills the slot from the environment alone, a lock poisoned by a panic, and a build that fails and is stored as none. No test names them.
+
 ## Gotchas
 
 - Before `configure` is called, only the environment counts. A program that never reads the settings file, a test above all, is not changed by one.

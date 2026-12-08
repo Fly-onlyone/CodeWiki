@@ -46,6 +46,47 @@ Submodules: [[Platform Module]].
 - [[Resolved]] — from `saved_secret`
 - [[Settings]] — from `set`
 
+## Tested by
+
+5 tests inline in `crates/cw-core/src/secret.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/tests_command.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
+- and 11 more
+
+```sh
+cargo test -p cw-core --lib secret::
+cargo test -p codewiki --test agents
+cargo test -p codewiki --test hook
+cargo test -p codewiki --test tests_command
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+```
+
+## What the tests protect
+
+The unit tests inside `crates/cw-core/src/secret.rs`; which run depends on the system.
+
+On Windows:
+- A protected secret reads back, is stored as hex, and does not appear in clear or as plain hex of itself. Text beyond ASCII survives.
+- Hex that the system did not encrypt, or a stored secret with one byte changed, does not read back.
+
+On other systems:
+- `available` is false, and `protect` and `unprotect` fail.
+
+On every system:
+- An empty secret and an empty or non-hex stored text are refused.
+- The hint is the last four characters of a long secret, counted in characters not bytes, and empty for a secret shorter than twelve characters.
+
+The larger suites that list this module (settings in `crates/cw-server/tests/api.rs`, `crates/codewiki/tests/hook.rs` and others) reach it only through saving or loading settings; they do not test the encryption.
+
+Left unprotected: the fixed mix-in text of the Windows call, decryption by another user or machine (not testable in one run), and memory freeing after the system call.
+
 ## Gotchas
 
 - A stored secret cannot be moved. Copy the settings file to another user or machine and `unprotect` fails; the user must enter the secret again.

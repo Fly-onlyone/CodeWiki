@@ -31,6 +31,23 @@ fn short(commit: &str) -> &str {
     commit.get(..10).unwrap_or(commit)
 }
 
+/// What the waiting notes are, for the parentheses of the line about them.
+/// Notes that lack only the section about their tests are named when there
+/// are some.
+fn waiting_parts(waiting: crate::explanations::Counts) -> String {
+    let mut parts = format!(
+        "{} whose explanation may be behind the code, {} never explained",
+        waiting.behind, waiting.unexplained
+    );
+    if waiting.incomplete > 0 {
+        parts.push_str(&format!(
+            ", {} without the section about their tests",
+            waiting.incomplete
+        ));
+    }
+    parts
+}
+
 /// The agent host a briefing is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Host {
@@ -258,18 +275,15 @@ fn brief_for(root: &Path, explain: Explain, other: bool) -> Result<Briefing> {
     ));
     if waiting.total() > 0 && other {
         out.push_str(&format!(
-            "Notes waiting for an explanation: {} ({} whose explanation may be behind the code, {} never explained).
-",
+            "Notes waiting for an explanation: {} ({}).\n",
             waiting.total(),
-            waiting.behind,
-            waiting.unexplained
+            waiting_parts(waiting)
         ));
     } else if waiting.total() > 0 {
         out.push_str(&format!(
-            "Notes waiting for an explanation: {} ({} whose explanation may be behind the code, {} never explained). CodeWiki writes each note's facts from the code; what the thing is for and how it works is written by a coding agent, with the MCP tools `list_waiting_notes`, `get_note_brief` and `submit_note`. {}\n",
+            "Notes waiting for an explanation: {} ({}). CodeWiki writes each note's facts from the code; what the thing is for and how it works is written by a coding agent, with the MCP tools `list_waiting_notes`, `get_note_brief` and `submit_note`. {}\n",
             waiting.total(),
-            waiting.behind,
-            waiting.unexplained,
+            waiting_parts(waiting),
             explain_sentence(explain, waiting.total())
         ));
     }

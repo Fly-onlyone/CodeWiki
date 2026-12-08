@@ -23,6 +23,7 @@ A CI system needs one list of problems it can fail a build on or show on a pull 
 - Doc drift: missing source, dead path and subject gone are warnings, a changed source is a note, a broken link is an error.
 - Stale decisions: warnings.
 - Security scan results are copied with their own rule and level.
+- Test reach: each source file in the test map's `untested` list becomes a note under the rule `tests/unreached`, with the message "No test reaches this file."
 
 The list is sorted by file, line, rule, then message, so output is stable between runs.
 
@@ -31,7 +32,8 @@ The list is sorted by file, line, rule, then message, so output is stable betwee
 ## Items
 
 - `pub struct CheckFinding` — public struct; used by `check`, `fails`, `to_junit`, `to_sarif` and 1 more.
-- `pub(crate) const RULES: [(&str, &str); 23]` — what each rule means, shown by tools that list rules.
+- `pub(crate) const RULES: [(&str, &str); 24]` — what each rule means, shown by tools that list rules.
+- `const UNREACHED: &str` — the rule of a source file that no test reaches.
 - `pub fn check(root: &Path, index: &Index) -> Result<Vec<CheckFinding>>` — run every analysis and return findings sorted by file, line and rule.
 - `pub fn fails(findings: &[CheckFinding], threshold: Level) -> bool` — true when any finding is at or above `threshold`.
 - `pub fn to_text(findings: &[CheckFinding]) -> String` — public function, returns `String`; called by `run`.
@@ -46,20 +48,42 @@ The list is sorted by file, line, rule, then message, so output is stable betwee
 - [[cw-core]] — uses `VAULT_DIR`, `VERSION`
 - [[Error Module]] — uses `Result`
 - [[Decisions Module]] — uses `list`
+- [[Testmap Module]] — uses `test_map`
 - [[Index]] — uses `Index`
 - [[Level]] — uses `Level`
 
 ## Used by
 
+- [[cw-wiki]] — from `check_notes_each_file_no_test_reaches`, `check_reports_security_findings_as_rules`
 - [[codewiki]] — from `run`
-- [[cw-wiki]] — from `check_reports_security_findings_as_rules`
+
+## Tested by
+
+4 tests inline in `crates/cw-wiki/src/ci.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/security.rs`, `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-wiki --lib ci::
+cargo test -p cw-wiki --test security
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests use hand-made findings and hold the output formats: the threshold decides failure, the text output has the expected line shape and totals, SARIF carries the required keys and declares every rule it reports, and JUnit fails only rules at the threshold, escapes XML characters and keeps rule ids unique.
+
+Tests of the suites run `check` on a real fixture. The security suite shows that security findings come out as rules, fail at the error level and appear in text, SARIF and JUnit. The test map suite shows that a source file no test reaches is reported as a note under `tests/unreached`, and that such a note alone does not fail an error threshold.
+
+Left unprotected: the mapping of dead code, file health, doc drift and stale decisions into findings has no test here, so a wrong level for one of those rules would pass. The sort order and the whole-file line 0 case are checked only through the fixtures, not by a test aimed at them.
 
 ## Gotchas
 
-- `RULES` must list every rule id that `check` can emit, now 23 of them. JUnit and SARIF only show rules from that table, and a test checks that ids are unique.
+- `RULES` must list every rule id that `check` can emit. JUnit and SARIF only show rules from that table, and a test checks that ids are unique and that every rule the test findings use is declared.
 - Line 0 means the finding is about the whole file; SARIF then omits the region, and the text output prints the file alone.
 - A rule with findings below the threshold still passes in JUnit.
 - Doc-drift files are reported under the vault folder path, not the repo source path.
+- `tests/unreached` is a note, never a warning. It comes from the dependency graph, so it is not a measured coverage figure.
 - `xml_escape` replaces control characters with spaces because XML 1.0 cannot hold them.
 
 ## See also

@@ -63,6 +63,44 @@ And 17 more items.
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
 - [[Serve Module]] — from `run`
 
+## Tested by
+
+14 tests inline in `crates/cw-core/src/settings.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/tests_command.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
+- and 11 more
+
+```sh
+cargo test -p cw-core --lib settings::
+cargo test -p codewiki --test agents
+cargo test -p codewiki --test hook
+cargo test -p codewiki --test tests_command
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+```
+
+## What the tests protect
+
+The unit tests inside `crates/cw-core/src/settings.rs` hold these promises:
+
+- Every setting has its own variable and place in the file, and the embedding servers each have their own address and key.
+- The variable wins, then the file, then the default; with nothing saved and nothing set, the defaults apply.
+- A secret from the environment is used and not described. On Windows a saved secret is encrypted in the file and read back, and one that cannot be decrypted counts as missing.
+- An update keeps what it does not touch, and a failed change writes nothing.
+- A missing or damaged file loads as nothing saved.
+- The settings of the note writer that CodeWiki once had leave the file.
+- A built-in embedder choice becomes the word forms once, only what the model store wrote is deleted, and other choices are left alone.
+
+The larger suites (`crates/cw-server/tests/api.rs`, `crates/codewiki/tests/hook.rs`, `crates/cw-wiki/tests/briefing.rs` and others) only use settings from a temporary data folder as a side effect and check their own behaviour.
+
+Left unprotected: moving a damaged file to `settings.broken.json`, the stamped version, `drop_retired` for the old `llm`, `anthropic` and `cliproxy` sections beyond the writer test, and the warning for retired environment variables.
+
 ## Gotchas
 
 - Unknown parts of the file are kept as they are, so an older program does not erase what a newer one wrote.

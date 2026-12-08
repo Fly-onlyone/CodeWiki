@@ -72,6 +72,28 @@ And 13 more items.
 - [[Settings Pages Module]] — from `error_reports`
 - [[Api Module]] — from `trace_request`
 
+## Tested by
+
+19 tests inline in the crate's source files.
+
+```sh
+cargo test -p cw-telemetry
+```
+
+## What the tests protect
+
+All tests sit inside the crate's two source files and run without a network or a Sentry project.
+
+They hold in place:
+
+- Who may report: the environment DSN wins, the built-in DSN needs the switch, the switch is a file that says `on`, and a process that never started reports sends nothing.
+- The trace rate is a number from 0 to 1, or the default.
+- Which log records become reports: Error is a report, Warn and Info are trail, Debug and Trace are dropped. Panic records, the records of the sending crates and the app's drawn-page line are left out.
+- Two Error records that are not faults are only trail: a recovered graphics device loss and a pointer read refused on another desktop. A hung device and any other pointer error stay reports.
+- What [[Scrub Module]] removes before a report leaves: paths, host, user and request data.
+
+Unprotected: `init` and the real client setup, so a wrong release name or option would not be noticed. Nothing checks that `before_send` calls the scrubber, the five second recheck, the flush, or the per-request hub. Whether a report truly reaches Sentry is checked only by hand.
+
 ## Gotchas
 
 - Turning reports on takes effect at the next start of each program. Turning them off holds within about five seconds, with no restart.

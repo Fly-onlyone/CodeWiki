@@ -70,6 +70,35 @@ And 86 more items.
 
 - [[cw-server]] — from `router`, `serve`
 
+## Tested by
+
+3 tests inline in `crates/cw-server/src/api.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --lib api::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+Small tests inside `crates/cw-server/src/api.rs` pin the log level of a request (failures loud, routine and polled requests quiet) and the trace name (route, never path, and no trace for polls). The rest are end to end: [[Tests of cw-server (api.rs)]] and [[Tests of cw-server]] start the real router on a local port with temporary repositories, and send real HTTP requests.
+
+They hold in place what the API promises:
+
+- Only `/v1/health` is open. Every other route, shutdown included, needs the token, and the status counts only bridge calls.
+- Settings start at their defaults, a saved setting takes effect, a key is never shown, a change that cannot be applied changes nothing, an environment value cannot be overridden, and a server that listens beyond this machine takes no changes and answers no embedding job route.
+- The repository flow works end to end: listing with a present flag, a missing note answers not found, a linked worktree is filed under its repository and forgotten when gone, and the analysis and workspace routes answer.
+- The git webhook is off without a secret and updates the matching repository when the signature is right.
+- Agents are lent waiting notes one at a time. A saved note frees its claim and moves `notes_rev`; a submit with faults keeps the claim.
+- Proposals are counted per repository, approved or rejected in batches, and a retire proposal leaves chosen notes out.
+- The embedding job runs one at a time, can be cancelled, reports why it failed and starts again, and an update leaves embedding to it.
+
+Unprotected: the exact lock order, the constant-time token comparison, the webhook size limit, the GitLab token path, and slow-request timing, which the tests do not wait for.
+
 ## Gotchas
 
 - Lock order matters. Take the claims lock inside the write lock, never the other way round, and hold it briefly.

@@ -43,6 +43,32 @@ Members:
 - [[Query Module]] — from `dependency_path`
 - [[Refactor Module]] — from `break_cycles`
 
+## Tested by
+
+1 test inline in `crates/cw-graph/src/graph.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-graph --lib graph::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test refactor
+```
+
+## What the tests protect
+
+A single inline test pins `from_weighted`: nodes sorted by name, parallel edges merged with summed weights, self loops dropped, `out` and `inc` agreeing, and `undirected` carrying the summed weight. Everything that is built on a `Graph` leans on those rules, so a failure there would show up as odd ranks or cycles elsewhere.
+
+The wiki tests run the graph on small repositories through analysis and the refactor planner, which makes them a check that real edges produce a usable graph. They do not look at the graph's lists.
+
+What they leave unprotected: `from_edges` (kind filter and confidence weight), `id`, `len` and `is_empty` have no test of their own, and no test builds a graph from a name that was not listed in `nodes`.
+
 ## Gotchas
 
 - Node numbers come from sorted names, so they change when nodes are added.

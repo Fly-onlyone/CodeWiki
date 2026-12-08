@@ -41,6 +41,27 @@ Members:
 - [[Go Module]] — from `symbol`
 - [[Scan Module]] — from `merge_partial`
 
+## Tested by
+
+3 tests inline in `crates/cw-core/src/model.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-core --lib model::
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The unit test for enum text inside `crates/cw-core/src/model.rs` is the direct protection. It checks that `Module`, `TypeAlias`, `Macro`, `Class` and `Interface` read back through `parse` from `as_str`, and that class and interface count as types.
+
+`crates/cw-wiki/tests/pipeline.rs` and `crates/cw-wiki/tests/health.rs` use kinds through whole runs on fixture repositories: if the parsers set a wrong kind, the notes or findings they compare would change. They do not name the kind that failed.
+
+Left unprotected: the round trip of the other kinds (function, method, struct, enum, union, trait, impl, const, static), `is_type` for them, and the rule that `parse` gives `None` for unknown text. A variant missing from `as_str` or `parse` may pass every test.
+
 ## Gotchas
 
 - `parse` returns `Option` and gives `None` for an unknown name. The visibility and confidence enums fall back to a default instead. A caller must handle the `None`.

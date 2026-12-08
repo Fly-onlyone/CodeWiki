@@ -30,6 +30,26 @@ On save, `save_edit` calls `restore_line_endings`. The editor works with `\n`. I
 
 - [[codewiki-app]] — from `edit_view`, `save_edit`
 
+## Tested by
+
+3 tests inline in `crates/codewiki-app/src/editor.rs`.
+
+```sh
+cargo test -p codewiki-app editor::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/editor.rs`, with small strings. They cover all three functions.
+
+They hold these promises:
+
+- `wikilink_query` returns the typed part of an open `[[` before the cursor, an empty string right after `[[`, and nothing after a closed link, an alias bar, a line break, or plain text. A cursor inside a multi-byte character gives nothing.
+- `completions` puts names that start with the query before names that contain it, ignores case, honours the limit, offers map notes only for a query that starts with an underscore, and returns nothing for no match.
+- `restore_line_endings` gives an edit the line endings of the original, in both directions. Saving an unchanged note reproduces it byte for byte.
+
+What they leave unprotected: a file with mixed line endings (the code turns all of them into `\r\n`), a stray `[` or `]]` in the middle of the typed text, and a lone `\r`. The test of `completions` has no duplicate names, so the removal of repeats is not checked. The calls from `edit_view` and `save_edit` are not tested here, so a wrong cursor offset passed by the editor view would go unnoticed.
+
 ## Gotchas
 
 - `cursor` is a byte offset. A cursor inside a multi-byte character is not a valid position and gives `None`.

@@ -39,6 +39,24 @@ Members:
 - [[Settings View Module]] — from `State`
 - [[Action]] — from `Action`
 
+## Tested by
+
+4 tests inline in `crates/codewiki-app/src/settings.rs`.
+
+```sh
+cargo test -p codewiki-app settings::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/settings.rs`. They hold these promises of `Category`:
+
+- The list in `ALL` has the seven labels in the order the Settings list shows. A new category, or a changed order or label, fails here.
+- A slug names one category: each category's `slug` returns to itself through `from_slug`, spaces and capitals are ignored, and an empty, unknown or retired slug such as `ai` opens the first category.
+- No two categories share an icon.
+
+What they leave unprotected: the exact slug strings (a test only checks that they round trip, so renaming a slug passes, though it breaks a `settings:<slug>` startup argument that someone saved), and whether the icon fits the page. Nothing checks that every category has a page built for it in [[Settings Pages Module]].
+
 ## Gotchas
 
 - `from_slug` never fails. An empty or unknown slug opens Appearance, the first category. A test shows `ai`, the slug of a page CodeWiki once had, does this.

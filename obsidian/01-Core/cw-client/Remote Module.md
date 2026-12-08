@@ -48,6 +48,29 @@ Lets a user point the app at a backend in Docker or on another machine, without 
 - [[Settings Pages Module]] — from `Model`
 - [[Backend]] — from `named`
 
+## Tested by
+
+3 tests inline in `crates/cw-client/src/remote.rs`.
+
+- [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
+
+```sh
+cargo test -p cw-client --lib remote::
+cargo test -p cw-client --test log_secrets
+```
+
+## What the tests protect
+
+The inline tests in the module work on a temporary data folder. They hold these promises:
+
+- An address needs its scheme and loses its last slash.
+- With nothing saved, the answer is the backend on this machine.
+- A saved backend keeps its token encrypted, and the address and flag read back without the token.
+
+The `log_secrets` test lives beside them but guards another promise, that a request leaves no token in the log. It reaches this module only because it connects through a backend named by the environment.
+
+What they leave unprotected: the failure messages in the gotchas. No test here checks that a different address without a token is refused, that the token of another Windows user cannot be read, that `set_in_use_in` behaves differently with nothing saved, or that a broken `remote.json` reads as nothing saved. The atomic rename in `write` is not tested either, so a half-written file would not be noticed.
+
 ## Gotchas
 
 - A token belongs to one address. Saving a different address without a token fails with "enter the token of the backend"; a token is never sent to another backend.

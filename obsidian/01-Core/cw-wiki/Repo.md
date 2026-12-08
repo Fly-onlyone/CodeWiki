@@ -8,7 +8,7 @@ tags: [core, cw-wiki]
 
 ## What it does
 
-A read-only index over one scan of the repository. The scan gives flat lists of symbols and edges. `Repo` turns them into maps so planning and rendering can ask quick questions: who are the children of a symbol, which calls does it make, which unit holds it, how important is it, which types implement a trait. It also holds the repository's units (crates or packages) and what its build files say about outside packages.
+A read-only index over one scan of the repository. The scan gives flat lists of symbols and edges. `Repo` turns them into maps so planning and rendering can ask quick questions: who are the children of a symbol, which calls does it make, which unit holds it, how important is it, which types implement a trait. It also holds the repository's units (crates or packages), what its build files say about outside packages, and the test map: which tests exist and which code they reach.
 
 ## Source
 
@@ -16,9 +16,9 @@ A read-only index over one scan of the repository. The scan gives flat lists of 
 
 ## How it works
 
-`Repo::new` builds the tables from facts alone, with an empty `Packages`. `Repo::at` also reads manifests from the checked-out folder through one reader function: it finds the units and calls `Packages::read` with it, so it can name non-Rust units and read package data. Both go through `build`, which loops once over symbols (by name, children by parent) and once over edges (outgoing, incoming, and implementors for `Implements` edges). Rank comes from the page rank in the metrics.
+`Repo::new` builds the tables from facts alone, with an empty `Packages` and an empty test map. `Repo::at` also reads manifests from the checked-out folder through one reader function: it finds the units, calls `Packages::read` with the reader, and builds the test map for the folder. Both go through `build`, which loops once over symbols (by name, children by parent) and once over edges (outgoing, incoming, and implementors for `Implements` edges). Rank comes from the page rank in the metrics.
 
-The `units` and `packages` fields are public. Code that needs only those, such as `declared` and `describe` in [[Manifests Module]], takes them as arguments, so it does not need a whole `Repo`.
+The `units` and `packages` fields are public. Code that needs only those, such as `declared` and `describe` in [[Manifests Module]], takes them as arguments, so it does not need a whole `Repo`. The test map is public too, and the planner and the test notes read it.
 
 Queries are plain lookups. `calls_from` keeps only call edges, orders them by call site and keeps each callee once. `unit_of` finds the unit by symbol, or by Rust path when the symbol is unknown. `top_modules` lists the modules right below a unit's root; for units with no root it scans all modules of the unit and drops those nested in another module of the unit. `descendants` and `subtree_rank` add up everything nested below a symbol.
 
@@ -49,24 +49,50 @@ Members:
 
 - [[Units]] — uses `Units`, `index_of`, `rust_index`
 - [[Manifests Module]] — uses `Packages`, `read`
+- [[Testmap Module]] — uses `TestMap`, `test_map_of`
 - [[Units Module]] — uses `discover`, `is_test_file`
 - [[Unit]] — uses `Unit`, `is_rust`
 - [[Model Module]] — uses `Edge`
 - [[Store Module]] — uses `NodeMetrics`
 - [[Go Module]] — uses `GENERATED_ATTR`
-- [[Scan Module]] — uses `RepoFacts`
 
 ## Used by
 
 - [[RenderCtx]] — from `RenderCtx`, `new`, `render_crate`, `render_home`
+- [[Commands Module]] — from `operations`, `unit_commands`, `unit_tests`
 - [[Plan Module]] — from `enclosing_module`, `plan`, `startup_messages`
 - [[Explain Module]] — from `items`, `walk`
 - [[Generate Module]] — from `generate_with`
 - [[Render Module]] — from `top_children`
+- [[Test Notes Module]] — from `tested`
+
+## Tested by
+
+1 test inline in `crates/cw-wiki/src/plan.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib plan::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+`Repo` has no test of its own. It is held by the suites that generate whole wiki notes for fixture repositories (pipeline, explanations, health, decisions and agent docs), and by an inline test of the module that defines it.
+
+Through them, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, test code and generated Go code getting no notes, a Python package's `__init__` not counted as a module, and units outside Rust named from their layout and manifests. They would fail if `Repo` put a symbol in the wrong unit or let test code rank as a concept.
+
+Left unprotected: no test checks `rank_of` for an unknown symbol, the order of `children` (the code never sorts), or `top_modules` for a unit that has no root beyond the cases the fixtures happen to build. The test map held by `Repo::at` is checked through the test notes, not here.
 
 ## Gotchas
 
-- `Repo::new` names non-Rust units from layout only. Use `Repo::at` when manifests matter.
+- `Repo::new` names non-Rust units from layout only and has an empty test map. Use `Repo::at` when manifests or tests matter.
 - `rank_of` returns 0 for an unknown symbol, not an error.
 - `module_count` skips `__init__` files, because a Python package's `__init__` is the package, not one of its modules.
 - `children` is built in fact order. The field doc says name order, but the code never sorts. Callers that need an order sort themselves.

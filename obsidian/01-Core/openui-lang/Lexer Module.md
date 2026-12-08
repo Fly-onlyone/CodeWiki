@@ -36,6 +36,27 @@ A `-` is part of a number only when a digit follows and the previous token is no
 
 - [[Parser Module]] — from `ExprParser`, `cur`, `eat`, `infix_prec`
 
+## Tested by
+
+3 tests inline in `crates/openui-lang/src/lexer.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
+
+```sh
+cargo test -p openui-lang --lib lexer::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+The inline tests pin the token rules. A whole statement is tokenized into the expected tokens. A minus is a negative number only when a digit follows and no value comes before it, so `a -5` stays subtraction. Strings, state variables and comments are read as the language says.
+
+The plugin and explanation tests reach the lexer only through the evaluator, with picture programs. They show that valid pictures go through, not how the lexer treats odd input.
+
+Left unprotected: a malformed escape that keeps its raw text, an unterminated string that runs to the end of the input, a number such as `1.` that gives a `Dot`, unknown characters that vanish, the single `&` and `|` accepted as `And` and `Or`, and surrogate pairs in strings. A change in these would pass.
+
 ## Gotchas
 
 - A string with a malformed escape keeps its raw text; it is not an error.

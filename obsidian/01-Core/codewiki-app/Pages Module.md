@@ -18,7 +18,9 @@ These are the report pages of the app: decisions, dead code, code health, docume
 
 Every page follows one shape. It reads the JSON with three small helpers (`list` for arrays, `strings` for string arrays, `string` for text), builds a `Doc` with a title and a lead sentence, then pushes blocks: stat tiles, tables, cards or lists. When there is nothing to show, it pushes an empty-state block with a hint and returns early.
 
-Some pages sort first: `health_page` drops files with no findings and puts the lowest score first; `security_page` orders error, warning, then the rest; `coverage_page` shows the least covered files. Scores map to a tone: 0 to 4 is error, 5 to 7 is warning, the rest is success.
+Some pages sort first: `health_page` drops files with no findings and puts the lowest score first; `security_page` orders error, warning, then the rest; `coverage_page` shows the least covered files. Scores map to a tone: 0 to 4 is error, 5 to 7 is warning, the rest is success. Line coverage maps its own way: 80 percent and up is success, 50 and up is warning, below that is error.
+
+`tests_page` draws one row for each test file: kind, count of tests and the command that runs it. The path in the first cell is always set in the code font. When the backend names a suite note for the file, the path is a link to that note; without one it is a link to the file. Files that no test reaches follow in a list.
 
 `ownership_page` and `coupling_page` both read the commit history through `history_files`. Ownership counts files led per author and lists files with a bus factor of 1, meaning only one person has worked on them. Coupling lists each pair of files that change together once, and ranks pairs by strength.
 
@@ -55,6 +57,22 @@ And 1 more private item with no comment.
 ## Used by
 
 - [[codewiki-app]] — from `run_command`
+
+## Tested by
+
+8 tests inline in `crates/codewiki-app/src/pages.rs`.
+
+```sh
+cargo test -p codewiki-app pages::
+```
+
+## What the tests protect
+
+The tests are inline unit tests. They feed each page a small JSON value and read the resulting `Doc` back as words, headings, plain table cells and link actions.
+
+They hold in place what the pages promise: a stale decision record is marked and its cited files become links; health shows only files with findings, worst first; drift links notes and states the coverage share; ownership and coupling list each pair of files once; the workspace and contracts pages group rows under their headings; security sorts by severity; the dead code page links symbol and file. For the tests page they check that a file links to its suite note when the backend names one and to the file otherwise, and that the path cell is in the code font in both cases (the whole link span is compared, not only its text). Several tests also check the empty-state text, so a page with no data keeps saying so.
+
+What they leave unprotected: the caps on long lists (nothing sends enough rows to hit them), the tone given to scores and coverage percents, a missing or mistyped key (the helpers hide it, and no test feeds a page malformed data), and how the blocks look on screen, since the tests stop at the `Doc` model.
 
 ## Gotchas
 

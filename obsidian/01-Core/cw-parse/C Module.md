@@ -79,6 +79,38 @@ And 8 more items.
 - [[Render Module]] — from `implementation_files`
 - [[Resolver]] — from `see_c_modules`
 
+## Tested by
+
+10 tests inline in `crates/cw-parse/src/c.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib c::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests feed small C and C++ snippets to `parse_c` and check the symbols and facts that come out. They hold these promises in place:
+
+- Declarations of C and of C++ become symbols of the right kind, with names such as `module::Class::member`. A class of only pure virtual members is an interface.
+- An out-of-line definition names its class through the temporary `outline:` attribute.
+- An `#include` becomes a use of a module or of a library; a missing header or a macro include is left out.
+- Calls are read in both languages, including `this->step()`, which knows its class. A constant in a call's arguments is a value reference.
+- Every branch of `#if` is parsed, so three definitions of one function give three symbols.
+- Test macros of gtest, Catch and Boost are found, get their `test:` attributes, and the names inside the macro are not types the code uses.
+- A comment above a declaration becomes its doc, while a license, a detached comment and a line of slashes do not.
+- Code the grammar cannot read, such as `FT_EXPORT( int )` and lone namespace macros, still gives its symbols with no parse error.
+
+The `cw-wiki` tests (the pipeline and test-map ones) build small C and C++ repositories and check the notes written from them. They reach this file only through the scan, so they show that a real repository parses end to end, not that a given construct is read right.
+
+Left unprotected: the scan's later steps that fix visibility, resolve the `outline:` attribute and prefer the defining part of a declaration are not checked here, only the raw parser result. Templates and their specializations, and macro positions other than the two blanked forms, have no test of their own that I found.
+
 ## Gotchas
 
 - Visibility is rough. Inside a class it follows `public`, `protected` (shown as `Crate`) and `private`. Outside a class, `static` or an anonymous namespace means `Private`, everything else `Public`. The scan later lowers symbols that only a source file defines.

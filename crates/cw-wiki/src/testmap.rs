@@ -23,12 +23,15 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
 
-use cw_core::{Language, Result, Symbol, SymbolKind};
+use cw_core::{Edge, FileRecord, Language, Result, Symbol, SymbolKind};
 use cw_index::Index;
 use cw_parse::cmake::{Cmake, Target, read_cmake};
-use cw_parse::{CrateInfo, JsRepo, PythonRoots, c_module_map, module_path, owning_crate};
+use cw_parse::{
+    CrateInfo, JsRepo, PythonRoots, RepoFacts, c_module_map, module_path, owning_crate,
+};
 use serde::{Deserialize, Serialize};
 
+use crate::MAX_LISTED;
 use crate::gitintel::dependents_by_file;
 use crate::rustscan::{Scanned, is_test_path};
 mod js;
@@ -64,6 +67,10 @@ pub struct TestFile {
     pub tests: Vec<TestCase>,
     /// Command that runs these tests; empty when none can be derived.
     pub command: String,
+    /// Vault path of the suite note that covers this file; `None` when no
+    /// note of its own covers it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// How one source file is tested.
@@ -76,6 +83,13 @@ pub struct FileTests {
     pub direct: Vec<String>,
     /// Test files that reach this file only through other files.
     pub indirect: Vec<String>,
+    /// The test files kept apart from the code (of kind
+    /// [`TestKind::Integration`]) that reach this file in the fewest steps,
+    /// by path, with that step count; `None` when none reaches it. Left out
+    /// of the JSON: [`TestMap::nearest`] reads it. A map read back from JSON
+    /// has `None` here for every file, so it has no nearest test files.
+    #[serde(skip)]
+    pub(crate) nearest: Option<(u32, Vec<String>)>,
 }
 
 /// The tests of a repository and how they reach its source files.
@@ -92,10 +106,10 @@ pub struct TestMap {
 }
 
 /// What a language's test code is, found in a repository. Built once for a
-/// run from the index and the checkout.
+/// run from the repository's facts and the checkout.
 struct Env<'a> {
     root: &'a Path,
-    crates: Vec<CrateInfo>,
+    crates: &'a [CrateInfo],
     symbols_by_file: HashMap<String, Vec<Symbol>>,
     /// C# project files by their folder.
     projects: BTreeMap<String, String>,
@@ -207,7 +221,7 @@ impl TestLanguage for RustTests {
 
     /// The cargo command for the file's crate.
     fn command(&self, env: &Env, path: &str, kind: TestKind, _: &[TestCase]) -> String {
-        command(&env.crates, path, kind)
+        command(env.crates, path, kind)
     }
 }
 
@@ -1380,6 +1394,55 @@ fn add_go_package_dependents(files: &[String], dependents: &mut HashMap<String, 
     }
 }
 
+/// What the map reads of a repository: the facts of its scan, borrowed from
+/// the scan itself or from the index, which holds the same facts.
+struct RepoView<'a> {
+    files: &'a [FileRecord],
+    /// One symbol to a qualified name, as the scan keeps them.
+    symbols: &'a [Symbol],
+    edges: &'a [Edge],
+    crates: &'a [CrateInfo],
+}
+
+impl<'a> RepoView<'a> {
+    fn of(facts: &'a RepoFacts) -> Self {
+        Self {
+            files: &facts.files,
+            symbols: &facts.symbols,
+            edges: &facts.edges,
+            crates: &facts.crates,
+        }
+    }
+}
+
+/// The facts of a repository, read out of its index.
+struct Indexed {
+    files: Vec<FileRecord>,
+    symbols: Vec<Symbol>,
+    edges: Vec<Edge>,
+    crates: Vec<CrateInfo>,
+}
+
+impl Indexed {
+    fn read(index: &Index) -> Result<Self> {
+        Ok(Self {
+            files: index.files()?,
+            symbols: index.symbols()?,
+            edges: index.edges()?,
+            crates: index.crates()?,
+        })
+    }
+
+    fn repo(&self) -> RepoView<'_> {
+        RepoView {
+            files: &self.files,
+            symbols: &self.symbols,
+            edges: &self.edges,
+            crates: &self.crates,
+        }
+    }
+}
+
 /// Everything the analyses below need, gathered once.
 struct Facts {
     test_files: Vec<TestFile>,
@@ -1389,17 +1452,19 @@ struct Facts {
     dependents: HashMap<String, BTreeSet<String>>,
 }
 
-fn gather(root: &Path, index: &Index) -> Result<Facts> {
-    let records = index.files()?;
+fn gather(root: &Path, repo: &RepoView) -> Facts {
+    // In path order, whichever of the two holds them.
+    let mut records: Vec<&FileRecord> = repo.files.iter().collect();
+    records.sort_by(|a, b| a.path.cmp(&b.path));
     let mut symbols_by_file: HashMap<String, Vec<Symbol>> = HashMap::new();
-    for symbol in index.symbols()? {
+    for symbol in repo.symbols {
         if language_of(Language::from_path(&symbol.file))
             .is_some_and(|l| l.language() != Language::Rust)
         {
             symbols_by_file
                 .entry(symbol.file.clone())
                 .or_default()
-                .push(symbol);
+                .push(symbol.clone());
         }
     }
     for symbols in symbols_by_file.values_mut() {
@@ -1428,7 +1493,7 @@ fn gather(root: &Path, index: &Index) -> Result<Facts> {
         .collect();
     let env = Env {
         root,
-        crates: index.crates()?,
+        crates: repo.crates,
         symbols_by_file,
         projects,
         test_projects,
@@ -1473,21 +1538,22 @@ fn gather(root: &Path, index: &Index) -> Result<Facts> {
         };
         test_files.push(TestFile {
             command: language.command(&env, &file.path, kind, &tests),
-            path: file.path,
+            path: file.path.clone(),
             kind,
             tests,
+            note: None,
         });
     }
     test_files.sort_by(|a, b| a.path.cmp(&b.path));
     sources.sort();
-    let mut dependents = dependents_by_file(index)?;
+    let mut dependents = dependents_by_file(repo.symbols, repo.edges);
     add_go_package_dependents(&files, &mut dependents);
     add_c_pair_dependents(&files, &mut dependents);
-    Ok(Facts {
+    Facts {
         test_files,
         sources,
         dependents,
-    })
+    }
 }
 
 /// Breadth-first distances from `start` along `next`, `start` itself at 0.
@@ -1509,57 +1575,285 @@ fn distances<'a>(
     seen
 }
 
+/// The file dependency graph with its files numbered in path order, and a
+/// breadth-first search over it that finds the test files reaching a file.
+///
+/// Numbering in path order makes sorting numbers sort by path. The table of
+/// step counts and the queue are kept between searches; a search clears only
+/// the entries it set.
+struct TestReach<'a> {
+    /// The file of each number.
+    paths: Vec<&'a str>,
+    number_of: HashMap<&'a str, u32>,
+    /// The numbers of the files that depend on each file, in path order.
+    next: Vec<Vec<u32>>,
+    /// Whether each file is a test file.
+    is_test: Vec<bool>,
+    /// Steps from the start of the running search; [`Self::UNSEEN`] when the
+    /// search has not reached the file.
+    steps: Vec<u32>,
+    /// The numbers the running search set in `steps`.
+    touched: Vec<u32>,
+    queue: Vec<u32>,
+}
+
+impl<'a> TestReach<'a> {
+    const UNSEEN: u32 = u32::MAX;
+
+    /// The graph of `dependents` (file -> files that depend on it) over
+    /// `sources`, `tests` and every file `dependents` names.
+    fn new(
+        sources: &'a [String],
+        tests: impl Iterator<Item = &'a str>,
+        dependents: &'a HashMap<String, BTreeSet<String>>,
+    ) -> Self {
+        let tests: Vec<&str> = tests.collect();
+        let mut paths: Vec<&str> = sources.iter().map(String::as_str).collect();
+        paths.extend(tests.iter().copied());
+        for (file, users) in dependents {
+            paths.push(file);
+            paths.extend(users.iter().map(String::as_str));
+        }
+        paths.sort_unstable();
+        paths.dedup();
+        let number_of: HashMap<&str, u32> = paths.iter().zip(0..).map(|(p, n)| (*p, n)).collect();
+        let mut next = vec![Vec::new(); paths.len()];
+        for (file, users) in dependents {
+            next[number_of[file.as_str()] as usize] =
+                users.iter().map(|u| number_of[u.as_str()]).collect();
+        }
+        let mut is_test = vec![false; paths.len()];
+        for test in tests {
+            is_test[number_of[test] as usize] = true;
+        }
+        Self {
+            steps: vec![Self::UNSEEN; paths.len()],
+            paths,
+            number_of,
+            next,
+            is_test,
+            touched: Vec::new(),
+            queue: Vec::new(),
+        }
+    }
+
+    /// The test files that depend on `start`, directly or through other
+    /// files, with their step counts, in path order. `start` itself is left
+    /// out, and so is a file that is no node of the graph.
+    fn reaching(&mut self, start: &str) -> Vec<(&'a str, u32)> {
+        let Some(&first) = self.number_of.get(start) else {
+            return Vec::new();
+        };
+        self.steps[first as usize] = 0;
+        self.touched.push(first);
+        self.queue.push(first);
+        let mut head = 0;
+        while head < self.queue.len() {
+            let current = self.queue[head] as usize;
+            head += 1;
+            let hop = self.steps[current] + 1;
+            for &node in &self.next[current] {
+                if self.steps[node as usize] == Self::UNSEEN {
+                    self.steps[node as usize] = hop;
+                    self.touched.push(node);
+                    self.queue.push(node);
+                }
+            }
+        }
+        let mut found: Vec<u32> = self
+            .touched
+            .iter()
+            .copied()
+            .filter(|&n| self.is_test[n as usize] && self.steps[n as usize] > 0)
+            .collect();
+        found.sort_unstable();
+        let out = found
+            .into_iter()
+            .map(|n| (self.paths[n as usize], self.steps[n as usize]))
+            .collect();
+        for &n in &self.touched {
+            self.steps[n as usize] = Self::UNSEEN;
+        }
+        self.touched.clear();
+        self.queue.clear();
+        out
+    }
+}
+
 /// Tests per file and the files nothing tests.
 pub fn test_map(root: &Path, index: &Index) -> Result<TestMap> {
-    let facts = gather(root, index)?;
-    let own: HashMap<&str, usize> = facts
+    let indexed = Indexed::read(index)?;
+    Ok(map_of(root, &indexed.repo()))
+}
+
+/// [`test_map`] from the facts of a scan, for a caller that has no index:
+/// the same map for the same repository.
+pub fn test_map_of(root: &Path, facts: &RepoFacts) -> TestMap {
+    map_of(root, &RepoView::of(facts))
+}
+
+fn map_of(root: &Path, repo: &RepoView) -> TestMap {
+    let facts = gather(root, repo);
+    let own: HashMap<&str, &TestFile> = facts
         .test_files
         .iter()
-        .map(|t| (t.path.as_str(), t.tests.len()))
+        .map(|t| (t.path.as_str(), t))
         .collect();
+    let mut reach = TestReach::new(
+        &facts.sources,
+        facts.test_files.iter().map(|t| t.path.as_str()),
+        &facts.dependents,
+    );
     let files: Vec<FileTests> = facts
         .sources
         .iter()
         .map(|path| {
             let mut direct = Vec::new();
             let mut indirect = Vec::new();
-            for (file, hops) in distances(path, &facts.dependents) {
-                if hops == 0 || !own.contains_key(file) {
+            let mut nearest: Option<(u32, Vec<String>)> = None;
+            // In path order, so each list is too.
+            for (file, hops) in reach.reaching(path) {
+                let Some(test) = own.get(file) else {
                     continue;
-                }
+                };
                 if hops == 1 {
                     direct.push(file.to_string());
                 } else {
                     indirect.push(file.to_string());
                 }
+                if test.kind == TestKind::Integration {
+                    match &mut nearest {
+                        Some((best, near)) if *best == hops => near.push(file.to_string()),
+                        Some((best, _)) if *best < hops => {}
+                        _ => nearest = Some((hops, vec![file.to_string()])),
+                    }
+                }
             }
             FileTests {
-                unit_tests: own.get(path.as_str()).copied().unwrap_or(0),
+                unit_tests: own.get(path.as_str()).map_or(0, |t| t.tests.len()),
                 path: path.clone(),
                 direct,
                 indirect,
+                nearest,
             }
         })
         .collect();
     // A file of declarations and re-exports has nothing to test.
-    let with_code: BTreeSet<String> = index
-        .symbols()?
-        .into_iter()
+    let with_code: BTreeSet<&str> = repo
+        .symbols
+        .iter()
         .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
-        .map(|s| s.file)
+        .map(|s| s.file.as_str())
         .collect();
     let untested = files
         .iter()
         .filter(|f| f.unit_tests == 0 && f.direct.is_empty() && f.indirect.is_empty())
-        .filter(|f| with_code.contains(&f.path))
+        .filter(|f| with_code.contains(f.path.as_str()))
         .map(|f| f.path.clone())
         .collect();
-    Ok(TestMap {
+    TestMap {
         tests_total: facts.test_files.iter().map(|t| t.tests.len()).sum(),
         test_files: facts.test_files,
         files,
         untested,
-    })
+    }
+}
+
+/// Steps over the file dependency graph a test file may be from the code
+/// and still be one of its nearest tests.
+pub const NEAR_HOPS: u32 = 3;
+
+/// The tests nearest to a set of source files, such as the files of one
+/// note.
+///
+/// Two cases have no test file to list: `reached` false is code no test
+/// reaches at all; `reached` true with `hops` `None` is code that tests
+/// reach, its own or ones farther than [`NEAR_HOPS`] steps, with no test
+/// file that near.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NearTests {
+    /// Tests written inside the files themselves.
+    pub inline_tests: usize,
+    /// The test files kept apart from the code (of kind
+    /// [`TestKind::Integration`]) fewest steps from any of the files, by
+    /// path, at most 8. Unit tests of other source files are never listed.
+    pub files: Vec<String>,
+    /// Test files at that step count left out of `files`.
+    pub more: usize,
+    /// The step count of `files`, at most [`NEAR_HOPS`]; `None` when no test
+    /// file is that near.
+    pub hops: Option<u32>,
+    /// True when any test reaches the files: their own, or the tests of any
+    /// other file at any distance.
+    pub reached: bool,
+    /// The commands that run the inline tests and the listed test files,
+    /// grouped by language in the order of the map's languages (Rust first).
+    /// Each language folds its own from the inline tests, then the listed
+    /// files, as it folds the commands of impacted tests.
+    pub commands: Vec<String>,
+}
+
+impl TestMap {
+    /// The tests nearest to `files`, repository-relative paths. A path that
+    /// is no source file of the map adds nothing. A map read back from JSON
+    /// has no nearest data (see [`FileTests`]), so it lists no test file and
+    /// gives `hops` `None`.
+    pub fn nearest(&self, files: &[String]) -> NearTests {
+        let wanted: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+        let of: Vec<&FileTests> = wanted
+            .into_iter()
+            .filter_map(|path| {
+                let at = self
+                    .files
+                    .binary_search_by(|f| f.path.as_str().cmp(path))
+                    .ok()?;
+                Some(&self.files[at])
+            })
+            .collect();
+        let hops = of
+            .iter()
+            .filter_map(|f| f.nearest.as_ref().map(|(hops, _)| *hops))
+            .min()
+            .filter(|hops| *hops <= NEAR_HOPS);
+        let mut near: Vec<&str> = of
+            .iter()
+            .filter_map(|f| f.nearest.as_ref())
+            .filter(|(at, _)| Some(*at) == hops)
+            .flat_map(|(_, near)| near.iter().map(String::as_str))
+            .collect();
+        near.sort_unstable();
+        near.dedup();
+        let more = near.len().saturating_sub(MAX_LISTED);
+        near.truncate(MAX_LISTED);
+
+        let test_file = |path: &str| {
+            self.test_files
+                .binary_search_by(|t| t.path.as_str().cmp(path))
+                .ok()
+                .map(|at| &self.test_files[at])
+        };
+        let runs: Vec<ImpactedTestFile> = of
+            .iter()
+            .filter_map(|f| Some(ImpactedTestFile::of(test_file(&f.path)?, 0, Vec::new())))
+            .chain(near.iter().filter_map(|path| {
+                Some(ImpactedTestFile::of(
+                    test_file(path)?,
+                    hops.unwrap_or(0),
+                    Vec::new(),
+                ))
+            }))
+            .collect();
+        NearTests {
+            inline_tests: of.iter().map(|f| f.unit_tests).sum(),
+            files: near.into_iter().map(str::to_string).collect(),
+            more,
+            hops,
+            reached: of
+                .iter()
+                .any(|f| f.unit_tests > 0 || !f.direct.is_empty() || !f.indirect.is_empty()),
+            commands: commands_of(&runs),
+        }
+    }
 }
 
 /// A test file worth running after a change.
@@ -1574,6 +1868,38 @@ pub struct ImpactedTestFile {
     /// Changed files that reach this test file.
     pub because: Vec<String>,
     pub command: String,
+    /// Vault path of the suite note that covers this file; `None` when no
+    /// note of its own covers it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+impl ImpactedTestFile {
+    fn of(file: &TestFile, distance: u32, because: Vec<String>) -> Self {
+        Self {
+            path: file.path.clone(),
+            kind: file.kind,
+            tests: file.tests.iter().map(|t| t.name.clone()).collect(),
+            distance,
+            because,
+            command: file.command.clone(),
+            note: None,
+        }
+    }
+}
+
+/// The distinct commands that run every one of `files`, each language's
+/// folded as it folds them, in the order of `files` within a language.
+fn commands_of(files: &[ImpactedTestFile]) -> Vec<String> {
+    let mut commands: Vec<String> = Vec::new();
+    for language in LANGUAGES {
+        let own: Vec<&ImpactedTestFile> = files
+            .iter()
+            .filter(|f| language.covers(Language::from_path(&f.path)))
+            .collect();
+        commands.extend(language.commands(&own));
+    }
+    commands
 }
 
 /// The tests that a set of changed files impacts.
@@ -1592,7 +1918,8 @@ pub struct Impact {
 /// Tests to run when `changed` files change: tests in the changed files, and
 /// tests in every file that depends on them, however many hops away.
 pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<Impact> {
-    let facts = gather(root, index)?;
+    let indexed = Indexed::read(index)?;
+    let facts = gather(root, &indexed.repo());
     let by_path: HashMap<&str, &TestFile> = facts
         .test_files
         .iter()
@@ -1620,32 +1947,14 @@ pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<
     }
     let mut test_files: Vec<ImpactedTestFile> = hit
         .into_iter()
-        .map(|(path, (distance, because))| {
-            let file = by_path[path];
-            ImpactedTestFile {
-                path: path.to_string(),
-                kind: file.kind,
-                tests: file.tests.iter().map(|t| t.name.clone()).collect(),
-                distance,
-                because,
-                command: file.command.clone(),
-            }
-        })
+        .map(|(path, (distance, because))| ImpactedTestFile::of(by_path[path], distance, because))
         .collect();
     test_files.sort_by(|a, b| a.distance.cmp(&b.distance).then(a.path.cmp(&b.path)));
-    let mut commands: Vec<String> = Vec::new();
-    for language in LANGUAGES {
-        let own: Vec<&ImpactedTestFile> = test_files
-            .iter()
-            .filter(|f| language.covers(Language::from_path(&f.path)))
-            .collect();
-        commands.extend(language.commands(&own));
-    }
     Ok(Impact {
         tests_total: test_files.iter().map(|t| t.tests.len()).sum(),
+        commands: commands_of(&test_files),
         changed,
         test_files,
-        commands,
         untested_changes,
     })
 }
@@ -1713,5 +2022,48 @@ mod tests {
             BTreeMap::from([("a", 0), ("b", 1), ("c", 2), ("d", 2)])
         );
         assert_eq!(distances("zzz", &next), BTreeMap::from([("zzz", 0)]));
+    }
+
+    #[test]
+    fn the_numbered_search_finds_what_distances_finds() {
+        // A cycle (a, b, c), two routes of different length to `t2` and `t4`,
+        // `lonely` that nothing depends on, and test files one, two and
+        // three steps from `a`; `t4` is four steps from `x`.
+        let edges = [
+            ("a", "b"),
+            ("b", "c"),
+            ("c", "a"),
+            ("a", "t1"),
+            ("b", "t2"),
+            ("t1", "d"),
+            ("d", "e"),
+            ("e", "t4"),
+            ("c", "t2"),
+            ("t2", "t4"),
+            ("x", "a"),
+        ];
+        let mut next: HashMap<String, BTreeSet<String>> = HashMap::new();
+        for (from, to) in edges {
+            next.entry(from.into()).or_default().insert(to.into());
+        }
+        let sources: Vec<String> = ["a", "b", "c", "d", "e", "lonely", "x"]
+            .map(String::from)
+            .into();
+        let tests = ["t1", "t2", "t4", "t0"];
+        let mut reach = TestReach::new(&sources, tests.into_iter(), &next);
+        // Twice over, so a start sees nothing left by the one before.
+        for _ in 0..2 {
+            for start in sources.iter().map(String::as_str).chain(tests) {
+                let want: Vec<(&str, u32)> = distances(start, &next)
+                    .into_iter()
+                    .filter(|(file, hops)| tests.contains(file) && *hops > 0)
+                    .collect();
+                assert_eq!(reach.reaching(start), want, "from {start}");
+            }
+        }
+        assert_eq!(reach.reaching("a"), [("t1", 1), ("t2", 2), ("t4", 3)]);
+        assert_eq!(reach.reaching("x"), [("t1", 2), ("t2", 3), ("t4", 4)]);
+        assert!(reach.reaching("lonely").is_empty());
+        assert!(reach.reaching("not in the graph").is_empty());
     }
 }

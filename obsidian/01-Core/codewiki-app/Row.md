@@ -45,6 +45,20 @@ Members:
 - [[Doc View Module]] — from `choices_row`, `draw_row`
 - [[Block]] — from `Block`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/doc.rs`.
+
+```sh
+cargo test -p codewiki-app doc::
+```
+
+## What the tests protect
+
+A test reaches `Row` closely. It builds a page with two rows, the first with two asides, and checks the actions the page lists: the row's own action first, then its asides in the order they were added, then the next row. So the order of `aside` calls is held in place, and an aside's action is listed as its own, apart from the row's. Another test builds a page with a table, a card and a note link, and reads its headings, words and actions; it holds the helpers that other pages' tests use to read a page without a window, and does not use `Row`.
+
+Not protected: the builders `code`, `detail`, `selected` and `highlighted`, which no test sets or reads. That a click on an aside does not also press the row is a rule of the drawing code in the doc view, and nothing here checks it. The state `on` of an aside and the tooltip are not checked either. Tests of the pages that build rows (home, search, files) may cover a row's use, but none of them targets the row itself.
+
 ## Gotchas
 
 - Order of `aside` calls is the order of the buttons at the row's end.

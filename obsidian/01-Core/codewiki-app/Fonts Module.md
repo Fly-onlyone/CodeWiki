@@ -32,6 +32,10 @@ If `add_fonts` fails, `register` prints a line to standard error and returns. Th
 
 - [[codewiki-app]] — from `main`
 
+## Tested by
+
+No test file reaches this code within three steps.
+
 ## Gotchas
 
 - `UI_FAMILY` and `MONO_FAMILY` must match the family names the themes use, letter for letter. A test compares them.

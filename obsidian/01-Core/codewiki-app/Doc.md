@@ -61,6 +61,27 @@ Members:
 - [[Doc View Module]] — from `DocPage`, `column`, `draw_strip`, `show`
 - [[Settings Pages Module]] — from `page`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/doc.rs`.
+
+```sh
+cargo test -p codewiki-app doc::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/doc.rs`. One of them builds a `Doc` by hand, with a heading, a table and a card, and reads it back.
+
+It holds these promises of `Doc`:
+
+- `headings` lists section headings and card titles in order, and opens out the body of a card.
+- `tables` and the table's plain text give the rows as the reader sees them.
+- `words` starts with the title and the lead, then one line per block, and writes a card with its chips.
+- `actions` returns the links of the page in order, including a link inside a card. Another test shows that a row's aside actions follow the row's own action.
+
+What they leave unprotected: the rules for controls. No test checks that `actions` skips a locked switch, select or secret and a disabled button, that `fields` lists a locked field, or that a saved secret lists replace and remove. `Doc::new` with `lead`, `push` and `text` are only used to set up the page, so they are not tested on their own. Page tests in other modules read their pages with these helpers, so a mistake here would show up there, with a less direct message.
+
 ## Gotchas
 
 - `flat`, `tables`, `headings`, `words`, `actions` and `fields` exist only under test. They are not in the shipped app.

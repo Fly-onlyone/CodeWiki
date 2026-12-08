@@ -130,6 +130,14 @@ And 63 more items.
 - [[Review View Module]] — from `empty_review`
 - [[Settings View Module]] — from `new`
 
+## Tested by
+
+447 tests inline in the crate's source files.
+
+```sh
+cargo test -p codewiki-app
+```
+
 ## Gotchas
 
 - `zoom::init` must come after `themes::init`, so the theme is still at 100% when zoom takes its sizes as the base.

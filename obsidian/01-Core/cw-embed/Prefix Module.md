@@ -33,6 +33,27 @@ And 1 more private item with no comment.
 - [[OpenAiEmbedder]] — from `OpenAiEmbedder`, `new`
 - [[cw-embed]] — from `named`
 
+## Tested by
+
+3 tests inline in `crates/cw-embed/src/prefix.rs`.
+
+- [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-embed --lib prefix::
+cargo test -p cw-embed --test wire
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The inline tests pin the matching table. Each family matches the names its servers give: with a size tag, with a vendor folder in front, or with a `text-embedding-` lead. Close names that are not in the table get no rule (`bge-m3`, `text-embedding-3-small`, `granite-embedding`, `gte-modernbert-base`). A part must start a word, so `subge-small-v1.5` and `xe5-large` do not match. The qwen3 query text, with its instruction and newline, is held exactly.
+
+The wire tests reach the module through the embedders. They check that a known model gets its document and query prefixes in the request, that the vector name carries the rule id, and that a retry for a too long text keeps the prefix.
+
+What they leave unprotected: only the qwen3 prefix strings are checked exactly in this module. The other prefix texts are checked only for the gemma and nomic families through the wire tests, so a typo in the mxbai, bge or e5 text would pass. Rule order is not tested.
+
 ## Gotchas
 
 - The first matching rule wins, so order in `RULES` matters.

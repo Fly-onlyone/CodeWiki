@@ -58,6 +58,31 @@ Failures split in two. An index that cannot be read puts that repository in `ski
 - [[cw-server]] — from `serve`
 - [[Settings Module (cw-server)]] — from `test_embedder`
 
+## Tested by
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+`embed_job.rs` in the test folder is the main guard. It runs the backend in the same process, with stand-in embedders that answer at once, hold at a gate, fail, fail until a switch is flipped, or are off. The API tests only reach the job through the routes.
+
+They hold in place:
+
+- An update starts a job that embeds every repository, reports the model, the repository count and the documents done, ends with no error, and leaves nothing waiting. Once over, it is no longer shown in `/v1/status`.
+- One job at a time: a second reembed is refused while one runs. Cancelling inside the first batch stores that batch and stops, the next job embeds only the rest, and a job with nothing to do finishes at once.
+- A failing embedder ends the job as failed with a reason, leaves the documents waiting, and a new start tries again.
+- A Test on the settings that succeeds starts the embedding again.
+- A backend that starts behind tries once, shows why it failed, and does not retry by itself. `POST /v1/shutdown` still ends `serve`.
+- A backend that listens beyond this machine answers no job route.
+
+Left unprotected: the restart of a repository when an update lands during a batch, the extra pass for updates that ran meanwhile, and the `skipped` list for an index that cannot be read are not driven by a test, though the field is checked to be empty. A job that finds semantic search off, and the closing of the backend in mid-job, are not tested. These tests use pauses and polls on real time, so a slow machine may need `until` to wait longer.
+
 ## Gotchas
 
 - Nothing is saved about a job. A restart looks at the indexes and goes on from there.

@@ -45,6 +45,24 @@ And 1 more private item with no comment.
 
 - [[codewiki-app]] — from `body`, `context_items`, `main`, `new_tab`
 
+## Tested by
+
+3 tests inline in `crates/codewiki-app/src/tab_prefs.rs`.
+
+```sh
+cargo test -p codewiki-app tab_prefs::
+```
+
+## What the tests protect
+
+The inline tests check only how the two setting files turn into a `Settings` value, through the private `Settings::from`. They hold three promises:
+
+- With no file, tabs are on and opening in a new tab is off.
+- Each file controls its own setting: `off` in the tabs file turns tabs off, `on` in the new-tab file turns it on, and neither disturbs the other.
+- A word the module does not know, such as `maybe` or `yes`, gives the default, the same as a missing file.
+
+What they leave unprotected: everything that needs the app. No test calls `init`, `set_tabs` or `set_new_tab`, so nothing checks that a write reaches the file, that the global changes at once, or that the file is written before the global. No test calls `new_tab`, so the rule that it is true only when tabs are on too, and the fallback to defaults when `init` was missed, could break without any test noticing.
+
 ## Gotchas
 
 - A word the module does not know keeps the default. `maybe` for tabs means tabs on, and `yes` for new tab means off. A test shows this.

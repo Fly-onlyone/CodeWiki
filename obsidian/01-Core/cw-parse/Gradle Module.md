@@ -27,6 +27,31 @@ Reads Gradle's version catalog, `gradle/libs.versions.toml`, so the scanner know
 
 - [[Manifests Module]] — from `jvm_requirement`
 
+## Tested by
+
+1 test inline in `crates/cw-parse/src/gradle.rs`.
+
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib gradle::
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+An inline test feeds a version catalog to `parse_version_catalog` and checks each entry form:
+
+- A `module = "group:name"` entry, a `group` plus `name` entry and a plain `group:name:version` string all give the right group, name and version.
+- A version can be a `version.ref` that names a key of `[versions]` (a plain string or a `strictly` table), a `version = { require = ... }` table, or an inline string.
+- An entry with no version, or a `version.ref` that names a missing key, gets an empty version.
+- `accessor` turns the alias `kotlinx-coroutines-core` into `libs.kotlinx.coroutines.core`.
+- `[plugins]` entries are not libraries, and text that is not TOML gives an empty list.
+
+The `pipeline` test of `cw-wiki` runs a Kotlin and Java Gradle repository through a whole scan and checks that the written notes name the dependencies with their versions, such as `slf4j` and `coroutines`, and the `build.gradle.kts` file. It shows the catalog reaches the notes through `jvm_requirement`.
+
+Left unprotected: the `prefer` version key, an entry that has no readable group and name (skipped), and a catalog with a name other than `libs`, which this reader does not take. No test shows what happens with a BOM-managed entry beyond the empty version.
+
 ## Gotchas
 
 - Text that is not valid TOML gives an empty list, with no error.

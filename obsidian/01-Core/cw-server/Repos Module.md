@@ -47,6 +47,30 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries that were regi
 - [[Embed Job Module]] — from `embed_all`, `embed_repo`, `resume`
 - [[cw-server]] — from `serve`
 
+## Tested by
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+No test file here calls the functions of this module directly; they reach it through the HTTP routes of the backend, in-process, with a temporary data folder.
+
+What the API suite holds in place:
+
+- Registering a repository through `POST /v1/repos`, listing it, updating it and removing it work as a whole, in the long repository-flow test.
+- The repository list says whether each folder is still there.
+- A linked git worktree is filed under its main repository and forgotten once its folder is gone. This runs real `git` commands, so it needs git installed.
+- A repository whose folder is gone is left out of the status.
+- The job suite registers a repository the same way, so every job test uses `add` and `load`.
+
+What they leave unprotected: a damaged `repos.json` (only a missing file is a known case), removing an unknown id as an error, the Windows case where an open index file keeps a gone worktree listed, `mark_worktrees` for entries registered before worktrees were told apart, and the `\\?\` prefix cut. Two spellings of one path giving one entry is not asserted either.
+
 ## Gotchas
 
 - Callers that change the list must hold the write lock. The module itself does no locking, and `save` rewrites the whole file.

@@ -70,6 +70,25 @@ And 23 more items.
 - [[cw-wiki]] — from `scans_source_files_and_skips_tests`
 - [[Api Module]] — from `security`
 
+## Tested by
+
+12 tests inline in `crates/cw-wiki/src/security.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/security.rs`
+
+```sh
+cargo test -p cw-wiki --lib security::
+cargo test -p cw-wiki --test security
+```
+
+## What the tests protect
+
+The inline tests check each rule on small source strings, both ways: the rule fires on the risky shape and stays silent on the safe look-alike. They hold these promises: an `unsafe` block is reported but an `unsafe fn` signature is not, and a `// SAFETY:` comment silences a block; a secret needs both a secret-like name and a generated-looking value, and the name and the value are judged on their own; shell commands, SQL and plain HTTP are flagged only when built from interpolated values or aimed at remote hosts; disabled TLS checks, environment changes and world-writable modes are reported; test code and lines with `codewiki-allow` are skipped; and each finding carries its level and a declared rule id.
+
+The integration test runs the scan over a fixture repository. It shows that only source files outside test folders are read, that a comment holding `unsafe { }` or a URL gives nothing, that a Markdown file is ignored, that the findings come out in file, line and rule order with the expected levels, and that a file deleted after indexing is skipped and not an error. A second test shows that `check` turns the findings into `security/...` rules, that a hard-coded secret fails the default gate, and that the text, SARIF and JUnit outputs all name them.
+
+Left unprotected: the world-writable and TLS rules through a full repository, the `codewiki-allow` form without a rule name through `check`, and non-Rust files that look like Rust. The API and CLI that show these findings are tested elsewhere.
+
 ## Gotchas
 
 - To silence one rule write `// codewiki-allow: security/<rule>` on the line or the line above. A bare `// codewiki-allow` silences all rules there.

@@ -67,6 +67,28 @@ And 9 more items.
 - [[Explanations Module]] — from `brief`, `row`, `submit`
 - [[Workspace Module (cw-server)]] — from `summarize`
 
+## Tested by
+
+2 tests inline in `crates/cw-wiki/src/query.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib query::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests hold two small rules: unsafe vault paths are refused (empty, backslash, colon, leading slash, dot segments, hidden folders, a name without `.md`), and an agent gets a note without its rule-made walk-through while a whole view keeps it.
+
+The pipeline tests pin the reading of notes in a generated vault: a link by folder path opens its note, and a listed note whose file is gone gives a not-found error. The explanation tests reach `list_notes` and the note states: a note that is behind comes first and is cleared by writing again, and a note that waits to be retired is no note of the wiki. The briefing tests reach `status` and the comparison with HEAD through the briefing an agent gets.
+
+Unprotected: `write_note` and the rule that it leaves the manifest alone are not checked here, nor are `symbol_detail` (its relations, with the methods' edges and the removal of self-relations), `context`, `dependency_path` with its empty result for an unknown path, and `answer` with its fixed hint text. The server tests may call them through the API, but no test in this crate pins their results.
+
 ## Gotchas
 
 - `write_note` leaves the manifest alone on purpose. The changed hash is what marks the note as human-edited, so CodeWiki stops overwriting it. The note must already exist.

@@ -2,6 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The section of a code note where rules list the tests that reach its code.
+pub const TESTED_BY_SECTION: &str = "Tested by";
+/// The section of a code note where a coding agent says what its tests protect.
+pub const TESTS_SECTION: &str = "What the tests protect";
+
 /// What a note documents. Decides its section template and its zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -20,6 +25,8 @@ pub enum NoteKind {
     Glossary,
     /// A recorded decision and its reasons.
     Decision,
+    /// A test suite and what it protects.
+    Suite,
 }
 
 impl NoteKind {
@@ -36,6 +43,17 @@ impl NoteKind {
                 "Items",
                 "Depends on",
                 "Used by",
+                TESTED_BY_SECTION,
+                TESTS_SECTION,
+                "Gotchas",
+                "See also",
+            ],
+            Self::Suite => &[
+                "What it protects",
+                "Source",
+                "How it works",
+                "Tests",
+                "Protects",
                 "Gotchas",
                 "See also",
             ],
@@ -69,7 +87,8 @@ impl NoteKind {
     /// rules write it. Empty for a kind no agent explains.
     pub fn agent_sections(self) -> &'static [&'static str] {
         match self {
-            Self::Concept => &["What it does", "How it works", "Gotchas"],
+            Self::Concept => &["What it does", "How it works", TESTS_SECTION, "Gotchas"],
+            Self::Suite => &["What it protects", "How it works", "Gotchas"],
             Self::Flow | Self::Operations => &["How it works", "Gotchas"],
             Self::Pattern => &["Why", "Don't"],
             Self::Integration => &["What it does", "Wire-up", "Auth mode", "Gotchas"],
@@ -406,6 +425,7 @@ mod tests {
             NoteKind::Operations,
             NoteKind::Pattern,
             NoteKind::Integration,
+            NoteKind::Suite,
         ] {
             assert!(kind.explainable(), "{kind:?}");
             // Every one of them is a section of the kind, and rules keep
@@ -509,6 +529,52 @@ mod tests {
         // A flow's `How it works` is its diagram; it has no items.
         assert!(!NoteKind::Flow.sections().contains(&"Items"));
         assert_eq!(NoteKind::Flow.sections(), NoteKind::Operations.sections());
+    }
+
+    #[test]
+    fn a_suite_note_has_its_own_sections() {
+        assert_eq!(
+            NoteKind::Suite.sections(),
+            [
+                "What it protects",
+                "Source",
+                "How it works",
+                "Tests",
+                "Protects",
+                "Gotchas",
+                "See also"
+            ]
+        );
+        assert_eq!(
+            NoteKind::Suite.agent_sections(),
+            ["What it protects", "How it works", "Gotchas"]
+        );
+        assert!(NoteKind::Suite.explainable());
+        for heading in NoteKind::Suite.sections() {
+            assert!(!NoteKind::Suite.fact_fences(heading), "{heading}");
+        }
+        assert_eq!(
+            serde_json::to_string(&NoteKind::Suite).unwrap(),
+            "\"suite\""
+        );
+    }
+
+    #[test]
+    fn a_concept_lists_its_tests_after_its_users() {
+        let concept = NoteKind::Concept.sections();
+        let at = |heading: &str| concept.iter().position(|h| *h == heading).unwrap();
+        assert_eq!(at(TESTED_BY_SECTION), at("Used by") + 1);
+        assert_eq!(at(TESTS_SECTION), at(TESTED_BY_SECTION) + 1);
+        assert_eq!(at("Gotchas"), at(TESTS_SECTION) + 1);
+        assert_eq!(
+            NoteKind::Concept.agent_sections(),
+            ["What it does", "How it works", TESTS_SECTION, "Gotchas"]
+        );
+        assert!(
+            !NoteKind::Concept
+                .agent_sections()
+                .contains(&TESTED_BY_SECTION)
+        );
     }
 
     #[test]

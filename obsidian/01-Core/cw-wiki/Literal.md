@@ -29,6 +29,31 @@ Declared as `pub(crate) struct Literal`.
 - [[Contracts Module]] — from `first_literal`
 - [[Security Module]] — from `leading_literal`
 
+## Tested by
+
+4 tests inline in `crates/cw-wiki/src/rustscan.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/refactor.rs`, `crates/cw-wiki/tests/security.rs`, `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-wiki --lib rustscan::
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test refactor
+cargo test -p cw-wiki --test security
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+An inline test holds the promise of `Literal` on a sample with plain, raw, byte and character literals, comments and a nested block comment. The literals come out in order with their values as written, and a raw string keeps its inner quotes and braces. Its `open` and `close` cut the exact text from the source, including the closing hash. The line of its opening is right, and `literal_at` finds it from its opening offset. The masked code stays the same length and line count as the source, and the text of strings and comments is blanked while a lifetime such as `'static` survives.
+
+Another inline test shows that a test attribute written inside a string is no test, which is the reason literals are cut out first.
+
+The contracts, coverage, refactor, security and test-map tests use literals indirectly, when they read the first argument of a call or a route path. They would fail if a literal were missed or misplaced, but they name no `Literal` rule.
+
+Unprotected: an unterminated string that ends at the end of the file, C strings, escaped quotes in a plain string beyond the one byte-string case, and offsets after non-ASCII text have no case of their own.
+
 ## Gotchas
 
 - `value` keeps escapes as written. A `\n` stays two characters.

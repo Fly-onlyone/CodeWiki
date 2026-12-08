@@ -45,6 +45,29 @@ And 3 more private items with no comment.
 - [[Cfamily Module]] — from `declared_libraries`
 - [[CPlan]] — from `library`
 
+## Tested by
+
+3 tests inline in `crates/cw-parse/src/cdeps.rs`.
+
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib cdeps::
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests call the parsers on literal text and compare the `Library` lists they return:
+
+- `parse_vcpkg` reads bare names and objects with `version>=`, keeps the overrides and the baseline, and gives an empty `Vcpkg` for text that is not JSON. A dependency that names a platform is still listed.
+- The Conan readers return names and versions with the user, channel and revision cut off. They cover `[requires]` of a `conanfile.txt` while skipping `[tool_requires]`, a `conanfile.py` with a class attribute, a tuple or a `requirements()` call, and a `conan.lock` with both `requires` and `build_requires`. A commented-out requirement and a version range are not taken.
+- `names_library` accepts the evident pairs (`boost` and `Boost`, `nlohmann` and `nlohmann_json`, `Eigen` and `Eigen3`) and refuses the weak ones (`gmock` for `GTest`, a one-letter name, `lib` for `libpng`).
+
+The `pipeline` tests of `cw-wiki` run a C++ repository with a `vcpkg.json` through a whole scan, so the parsers are also used end to end. Those tests check the written notes, not the parsed lists.
+
+Left unprotected: a `conanfile.py` that builds a requirement from a variable, a `conanfile.txt` with an option section after `[requires]`, a vcpkg object with both `version>=` and `version`, and the plural family rule for names beyond the listed pairs. Nothing tests how a read failure of a file is handled; that sits with the caller.
+
 ## Gotchas
 
 - Bad input gives an empty result, never an error. A `vcpkg.json` or `conan.lock` that is not valid JSON returns nothing.

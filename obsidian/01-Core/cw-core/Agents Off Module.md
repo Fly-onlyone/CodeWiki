@@ -62,6 +62,34 @@ And 4 more private items with no comment.
 - [[Live Module]] — from `kept_by`
 - [[Settings View Module]] — from `read_agents_off`
 
+## Tested by
+
+15 tests inline in `crates/cw-core/src/agents_off.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/plugins.rs`
+
+```sh
+cargo test -p cw-core --lib agents_off::
+cargo test -p codewiki --test agents
+cargo test -p codewiki --test plugins
+```
+
+## What the tests protect
+
+Two layers of tests reach this module.
+
+The inline tests use temporary folders and check the matching rules:
+
+- An entry covers itself and everything below it. Case, separators and a trailing slash do not matter, and a sibling that shares a name prefix is not covered.
+- A folder that holds an entry is blocked too, and a covering entry is named before one inside.
+- A drive root holds every entry on its drive and covers only that drive. Relative and drive-relative paths are made absolute. A linked folder matches its target.
+- A missing file is an empty list. A broken file is an error and is not overwritten, and a relative entry is named in the error.
+- Adding, loading and removing round trip, and the fixed refusal texts are exact.
+
+The end to end tests run the real `codewiki agents` command against a temporary data folder. They check that `off` lists a folder and status sees it, that a second `off` names the entry, that `on` removes it, that `on` for a child of a listed parent exits with 1 and says the parent still covers it, that a failed write says what failed, and that a broken list is reported and left alone. One plugin test checks that the skills stop at the same refusal phrase the bridge gives.
+
+What they leave unprotected: the hook, MCP bridge and app that read the list. No test here proves that each of them treats an unreadable list as closed.
+
 ## Gotchas
 
 - Fail closed: callers treat a list that cannot be read as "tools off", never as "nothing listed". `reset` is the way out.

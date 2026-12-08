@@ -33,12 +33,33 @@ Declared as `pub struct Symbol`.
 
 - [[Resolver]] — from `Resolver`, `by_bare_name`, `c_callee`, `c_home`
 - [[Explain Module]] — from `Callers`, `Step`, `Walk`, `callers_sentence`
-- [[Testmap Module]] — from `Env`, `command`, `ctest_alternative`, `framework`
+- [[Testmap Module]] — from `Env`, `Indexed`, `RepoView`, `command`
 - [[Health Module]] — from `dead_code`, `file_health`, `is_c_api`, `is_csharp_main`
 - [[Repo]] — from `Repo`, `build`, `children_of`, `is_go_test_package`
 - [[Units Module]] — from `discover`, `is_c_entry`, `is_csharp_entry`, `is_go_entry`
 - [[Scan Module]] — from `RepoFacts`, `merge_package`, `merge_partial`, `scan_repo`
 - [[Plan Module]] — from `enclosing_module`, `files_of`, `module_title`, `plan`
+
+## Tested by
+
+3 tests inline in `crates/cw-core/src/model.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-core --lib model::
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+No test builds a `Symbol` just to check the struct: the unit tests in `crates/cw-core/src/model.rs` cover language detection, display names and enum text, not this type.
+
+The real protection is indirect. `crates/cw-wiki/tests/pipeline.rs` indexes fixture repositories end to end, and `crates/cw-wiki/tests/health.rs` runs the health checks on them. If a parser stopped filling `qualified`, `kind`, `visibility`, the line range or `parent` correctly, the notes and findings they compare would change and the tests would fail. A failing test there tells you the symbols were wrong or were read wrong, not which field.
+
+Left unprotected: the exact text of `signature` and `doc`, the content of `attrs`, the 1-based and inclusive line range, and loading stored data that has no `attrs`.
 
 ## Gotchas
 

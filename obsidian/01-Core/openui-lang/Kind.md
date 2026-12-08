@@ -29,6 +29,25 @@ Declared as `pub enum Kind`.
 - [[Eval Module]] — from `Param`, `matches_kind`
 - [[Library]] — from `component`, `signatures`
 
+## Tested by
+
+7 tests inline in `crates/openui-lang/src/eval.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
+
+```sh
+cargo test -p openui-lang --lib eval::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+No test is about `Kind` alone. The inline tests of the evaluator run components whose parameters have kinds, and the error-code test shows that a wrongly typed value gives a type error and that the component is dropped while the rest renders. The prompt-signature test shows the type words printed for kinds. The plugin test, which checks that the picture reference follows the library, and the explanation tests, which submit pictures, use kinds only through real picture programs.
+
+Left unprotected: that `Text` takes a number, that `List` does not check its items, that `Any` takes everything, and that `Element` takes only a component. Each of these could change and a test might not notice.
+
 ## Gotchas
 
 - `Text` also accepts a number. A numeric value passes where a string is expected.

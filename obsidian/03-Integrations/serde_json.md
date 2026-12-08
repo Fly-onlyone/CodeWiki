@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-`serde_json` reads and writes JSON. In the desktop app it is the common language with the backend server: every answer from the server arrives as JSON, and the app keeps it as a loose `Value` instead of fixed structs. Pages such as the hotspot list, the search results, the review queue and the settings pages read the fields they need straight from the `Value`. The same crate builds the small messages that two copies of the app send each other, and it reads the bundled theme files.
+`serde_json` reads and writes JSON. In the desktop app it is the common language with the backend server: every answer from the server arrives as JSON, and the app keeps it as a loose `Value` instead of fixed structs. Pages such as the hotspot list, the search results, the review queue, the tests page and the settings pages read the fields they need straight from the `Value`. The same crate builds the small messages that two copies of the app send each other, and it reads the bundled theme files.
 
 ## Used for
 

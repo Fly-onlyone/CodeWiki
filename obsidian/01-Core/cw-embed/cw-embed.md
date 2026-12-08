@@ -74,6 +74,24 @@ And 26 more items.
 - [[LocalEmbedder]] — from `add`, `embed_one`
 - [[Slot]] — from `configure`, `get`
 
+## Tested by
+
+16 tests inline in the crate's source files.
+
+- [[Tests of cw-embed]]
+
+```sh
+cargo test -p cw-embed
+```
+
+## What the tests protect
+
+The tests hold the promises that decide whether stored vectors stay valid. The local embedder is stable, unit length and named `local-hash-v1:384`. Provider answers are parsed in their documented shapes, ordered by `index`, and a wrong count or unequal lengths is an error. `from_config` picks the right embedder for each name, refuses an unknown one, and tells the user to choose a model for the local servers.
+
+A separate test file runs the HTTP embedders against a stand-in server and checks requests, tokens, prefixes, error messages, and the retries for texts that are too long. Model lists for each server are tested the same way.
+
+What they leave unprotected: no real server is called, so the code depends on the documented shapes being true. The rejection of `builtin` is not tested, nor is the 120 or 300 second timing against a slow server. `from_env` and `from_settings` are thin wrappers that no test calls directly.
+
 ## Gotchas
 
 - The choice `builtin` is refused with a message that the built-in model was removed. An unknown name lists the valid ones.

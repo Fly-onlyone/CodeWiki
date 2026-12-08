@@ -25,7 +25,7 @@ use crate::plan::{Plan, Planned, Repo, Subject, plan};
 use crate::render::{HandZone, RenderCtx};
 
 /// Bump when rendering changes in a way that should refresh every note.
-pub const TEMPLATE_VERSION: u32 = 2;
+pub const TEMPLATE_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Report {
@@ -94,6 +94,10 @@ pub struct Report {
     /// Notes rules wrote that no agent has explained yet.
     #[serde(default)]
     pub unexplained: usize,
+    /// Explained notes that are up to date but lack a section their agent
+    /// writes, which was added since: the one about their tests.
+    #[serde(default, skip_serializing_if = "explanations::is_zero")]
+    pub incomplete: usize,
     pub kept: usize,
     pub notes_total: usize,
     pub lint_warnings: usize,
@@ -307,6 +311,8 @@ fn adopted_kind(path: &str, note: &Note) -> NoteKind {
         NoteKind::Decision
     } else if has("glossary") {
         NoteKind::Glossary
+    } else if has("test-suite") {
+        NoteKind::Suite
     } else if has("operations") {
         NoteKind::Operations
     } else if has("flow") {
@@ -392,6 +398,8 @@ fn adopt_existing(
             behind: Vec::new(),
             cited: Vec::new(),
             gone: None,
+            tested: false,
+            test_sources: Vec::new(),
         };
         report.adopted.push(path);
         meta.notes.insert(entry.id.clone(), entry);
@@ -705,6 +713,7 @@ pub fn generate_with(
         mut notes,
         owner,
         files,
+        suites,
     } = plan(&repo, &covered, &pinned);
     let git = gone::Git::new(root);
     let mut renames = carry_moves(&vault, &mut meta, &notes, &git, &mut report)?;
@@ -926,6 +935,7 @@ pub fn generate_with(
         notes,
         owner,
         files,
+        suites,
     };
     let mut ctx = RenderCtx::new(&repo, &plan, &registry, &repo_name);
     ctx.hand_zones = hand_zones;
@@ -1016,14 +1026,27 @@ pub fn generate_with(
         dead: Default::default(),
     };
 
+    // Which notes name a test is set anew by every sync; a note that is not
+    // planned names none.
+    for entry in meta.notes.values_mut() {
+        entry.tested = false;
+    }
     for note in &plan.notes {
         let path = &paths[&note.id];
         let draft = &drafts[&note.id];
         let full = vault.join(path);
         let disk = read_optional(&full)?;
-        let sources: Vec<SourceRef> = note
-            .sources
-            .iter()
+        let tested = ctx.tested(&note.id);
+        // The test files the note lists are what it is written from too:
+        // a change to one may make what an agent wrote of them wrong.
+        let mut cited: Vec<&String> = note.sources.iter().collect();
+        for test in ctx.test_sources(&note.id) {
+            if !cited.contains(&test) {
+                cited.push(test);
+            }
+        }
+        let sources: Vec<SourceRef> = cited
+            .into_iter()
             .filter_map(|p| {
                 Some(SourceRef {
                     path: p.clone(),
@@ -1050,6 +1073,8 @@ pub fn generate_with(
             behind: Vec::new(),
             cited: Vec::new(),
             gone: None,
+            tested,
+            test_sources: ctx.test_sources(&note.id).to_vec(),
         };
 
         let Some(entry) = meta.notes.get_mut(&note.id) else {
@@ -1061,6 +1086,18 @@ pub fn generate_with(
         };
         // It has a place in the plan, so what it describes exists.
         entry.gone = None;
+        entry.tested = tested;
+        // The test files the note listed at the last sync and lists no more,
+        // and that are no source of the note itself: a source that is gone
+        // or changed stays a reason, whatever its path looks like.
+        let listed = ctx.test_sources(&note.id);
+        let dropped_tests: Vec<String> = entry
+            .test_sources
+            .iter()
+            .filter(|p| !listed.contains(p) && !note.sources.contains(p))
+            .cloned()
+            .collect();
+        entry.test_sources = listed.to_vec();
         // First contact with an adopted note: record what a regeneration
         // would say now, so only later source changes raise a proposal.
         if entry.origin == Origin::Adopted && entry.input_hash.is_empty() {
@@ -1183,6 +1220,15 @@ pub fn generate_with(
             report.unexplained += usize::from(explanations::waits(&vault, entry).is_some());
             continue;
         };
+        // A test file the note no longer lists, because no test reaches the
+        // note any more (`weave_kept` dropped what the agent wrote of its
+        // tests) or because the file is gone or reaches something else, is
+        // no longer something the explanation is written from.
+        if entry.origin == Origin::Generated {
+            explained
+                .sources
+                .retain(|source| !dropped_tests.contains(&source.path));
+        }
         // The explanation was written from files. One that reads otherwise
         // now may have made it wrong; only an agent can tell.
         let mut behind: Vec<String> = Vec::new();
@@ -1200,6 +1246,20 @@ pub fn generate_with(
                 Some(hash) if hash_holds(root, &source.path, &source.hash) => source.hash = hash,
                 Some(_) => behind.push(format!("{} changed", source.path)),
                 None => behind.push(format!("{} is gone", source.path)),
+            }
+        }
+        // What an agent wrote of the note's tests may miss what a test file
+        // listed since covers. An explanation that says nothing of its tests
+        // is not behind for one: the note waits for that section instead.
+        if explained
+            .sections
+            .iter()
+            .any(|h| h == cw_vault::TESTS_SECTION)
+        {
+            for test in listed {
+                if !explained.sources.iter().any(|s| s.path == *test) {
+                    behind.push(format!("{test} now tests this code"));
+                }
             }
         }
         // A section that moved, a subject that moved and a link that became
@@ -1223,6 +1283,8 @@ pub fn generate_with(
                 Some(_) => report.behind.push(path.clone()),
                 None => report.behind_edited.push(path.clone()),
             }
+        } else if explanations::waits(&vault, entry) == Some(explanations::Why::Incomplete) {
+            report.incomplete += 1;
         }
     }
     // A picture explains what a note says, and rules cannot tell what a
@@ -1388,6 +1450,9 @@ impl Links<'_> {
 /// With `owners_too`, for a note its owner edited: a section that rules do
 /// not write at all, such as `Gotchas`, is kept as well. It can only be the
 /// owner's, and the draft has nothing to put in its place.
+///
+/// A note no test reaches ([`NoteEntry::tested`] false) keeps no
+/// `What the tests protect`: the tests it described are gone.
 fn weave_kept(
     entry: &NoteEntry,
     current: &str,
@@ -1409,6 +1474,9 @@ fn weave_kept(
                 headings.push(heading.to_string());
             }
         }
+    }
+    if !entry.tested {
+        headings.retain(|h| h != cw_vault::TESTS_SECTION);
     }
     let mut agent = cw_vault::extract(current, kind, &headings);
     for section in &mut agent {

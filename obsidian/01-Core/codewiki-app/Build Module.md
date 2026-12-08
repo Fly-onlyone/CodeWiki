@@ -22,6 +22,10 @@ Cargo runs `main` before it builds the crate. The script tells Cargo to run it a
 
 - `fn main()` — private function.
 
+## Tested by
+
+No test reaches this code.
+
 ## Gotchas
 
 - The resource step uses `manifest_optional`, so a missing manifest is not an error. A resource that fails to compile still stops the build, with the message "the icon resource compiles".

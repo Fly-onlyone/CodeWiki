@@ -40,11 +40,32 @@ Members:
 - [[RenderCtx]] — from `composition`, `entry_label`, `new`, `render_crate`
 - [[Resolver]] — from `by_bare_name`, `lookup_c`, `lookup_from`, `new`
 - [[Explain Module]] — from `facts`, `is_rust`, `items`, `name_in`
-- [[Testmap Module]] — from `covers`, `gather`, `impacted_tests`, `language`
+- [[Testmap Module]] — from `commands_of`, `covers`, `gather`, `language`
 - [[Health Module]] — from `dead_code`, `doc_drift`, `file_health`, `is_c_api`
 - [[Doctext Module]] — from `blocks`, `doc_body`, `item_text`
 - [[Manifests Module]] — from `describe`, `describe_in`, `other`
 - [[Render Module]] — from `external_noun`, `language_name`, `unit_noun`
+
+## Tested by
+
+3 tests inline in `crates/cw-core/src/model.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-core --lib model::
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+Unit tests inside `crates/cw-core/src/model.rs` hold the detection rules in place. One checks the extension table: it is case-blind, `.h` is C, the C++ extensions give C++, Kotlin scripts are Kotlin, a Gradle script (`.gradle.kts`) is `Other`, the written name reads back through `parse` for the checked languages, and `has_symbol_support` and `is_c_family` answer as described. Another checks `file_level_name`: a table of paths with their display names, and a table of paths that must give nothing (parsed languages, data, prose, images, files with no extension).
+
+End to end tests in `crates/cw-wiki/tests/pipeline.rs` run a repository of Swift and AXAML files, and a mixed repository, through the whole pipeline, so a file with a display name is mapped at file level and a Rust file keeps its notes.
+
+Left unprotected: `parse` of every variant (only a few are round-tripped), Java, Python and JavaScript extension lists beyond a sample, and the rule that an unknown name reads back as `Other`.
 
 ## Gotchas
 

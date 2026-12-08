@@ -54,6 +54,25 @@ And 3 more private items with no comment.
 
 - [[Testmap Module]] — from `LANGUAGES`
 
+## Tested by
+
+4 tests inline in `crates/cw-wiki/src/testmap/js.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-wiki --lib testmap::js::
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests pin four things. Which paths count as test files: `*.test.*`, `*.spec.*`, and files in test folders count, and a source file that only calls `test(` does not. Titled `test`, `it` and `describe` calls are found outside comments. The runner is named from scripts and imports, with the file's own import beating the package's. Many files fold into one command whose head is the program.
+
+The integration tests build fixture repositories and check the commands that come out: a pnpm workspace gets pnpm commands per package, each package manager runs a test file its own way, `node --test` runs the file while an end-to-end spec only follows its imports, and many JS test files run whole. These are exact command strings, so a changed flag shows at once.
+
+Left unprotected: the Bun path from the repository root, the case of an unknown runner with no `test` script that gives an empty command, the exact limit of eight files, and names that hold one another such as `@playwright/test`. A change in those passes unless a fixture happens to use them.
+
 ## Gotchas
 
 - An unknown runner runs the package's `test` script whole, and gives an empty command when there is no such script.

@@ -54,6 +54,32 @@ And 3 more private items with no comment.
 - [[Embed Job Module]] — from `after_update`, `embed_all`, `embed_repo`, `run`
 - [[Inner]] — from `Inner`
 
+## Tested by
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The job tests drive the whole background job in-process, through the routes, with stand-in embedders. No model server is called, so they run on every platform.
+
+What they hold in place:
+
+- Only one job runs at a time. A second start while one runs is refused with "another embedding job is running".
+- A cancel stops the job at its next batch. What it already stored stays, and the next job embeds only the rest. A job with nothing to do ends as done with no documents.
+- A failing embedder ends the job as failed with the reason, leaves the work to do, and a new start tries again.
+- After a successful embedder test, a failed job runs again and ends done.
+- A backend that starts with documents waiting tries exactly once, and nothing retries by itself afterwards.
+- The status route shows a job to the tray only while it is not over.
+- A backend that listens beyond this machine answers no job route.
+
+What they leave unprotected: the three-pass repeat when an update finishes meanwhile, a repository skipped because its index cannot be read, the `closing` flag ending a job at shutdown, and semantic search switched off. The route tests in the API suite only touch the status line.
+
 ## Gotchas
 
 - An index that cannot be read or written skips that repository and goes on. The reason lands in `skipped`. A failing embedder ends the whole job, since it would fail for the next repository too.

@@ -20,7 +20,9 @@ use cw_core::{Error, Result, VAULT_DIR};
 use cw_illustrate::Picture;
 use cw_vault::lint::{Mode, Severity, lint};
 use cw_vault::proposal::{self, Offer, ProposalKind};
-use cw_vault::{Explained, NoteEntry, NoteKind, Origin, Section, SourceRef, VaultMeta, body_hash};
+use cw_vault::{
+    Explained, NoteEntry, NoteKind, Origin, Section, SourceRef, TESTS_SECTION, VaultMeta, body_hash,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::generate::{file_hash, hash_holds};
@@ -43,11 +45,15 @@ pub struct Counts {
     pub behind: usize,
     /// Written by rules; no agent has explained them yet.
     pub unexplained: usize,
+    /// Explained and up to date, but a section the agent writes was added
+    /// since and is still empty.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub incomplete: usize,
 }
 
 impl Counts {
     pub fn total(self) -> usize {
-        self.behind + self.unexplained
+        self.behind + self.unexplained + self.incomplete
     }
 }
 
@@ -60,6 +66,10 @@ pub enum Why {
     Behind,
     /// No agent has explained it.
     Unexplained,
+    /// It is explained and up to date, but a section its agent writes was
+    /// added since and is still empty. These come last: what the note has
+    /// is right.
+    Incomplete,
 }
 
 /// One note of the queue.
@@ -93,7 +103,7 @@ pub struct Queue {
     pub waiting: Counts,
 }
 
-fn is_zero(n: &usize) -> bool {
+pub(crate) fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
@@ -136,25 +146,47 @@ pub(crate) fn waits(vault: &Path, entry: &NoteEntry) -> Option<Why> {
         return None;
     }
     let why = match &entry.explained {
-        Some(_) if entry.behind.is_empty() => return None,
+        Some(explained) if entry.behind.is_empty() => {
+            if !lacks_tests_section(entry, &explained.sections) {
+                return None;
+            }
+            Why::Incomplete
+        }
         Some(_) => Why::Behind,
         None => Why::Unexplained,
     };
     untouched(vault, entry).then_some(why)
 }
 
-fn count(waiting: &[(Why, &NoteEntry)]) -> Counts {
-    let behind = waiting
+/// The agent's sections of a note: those of its kind, less the one about
+/// tests when no test reaches the note's code.
+fn agent_sections(entry: &NoteEntry) -> Vec<&'static str> {
+    entry
+        .kind
+        .agent_sections()
         .iter()
-        .filter(|(why, _)| *why == Why::Behind)
-        .count();
+        .copied()
+        .filter(|h| entry.tested || *h != TESTS_SECTION)
+        .collect()
+}
+
+/// Whether a note a test reaches has an explanation without the section
+/// about its tests. `written` holds the sections an agent wrote.
+fn lacks_tests_section(entry: &NoteEntry, written: &[String]) -> bool {
+    agent_sections(entry).contains(&TESTS_SECTION) && !written.iter().any(|h| h == TESTS_SECTION)
+}
+
+fn count(waiting: &[(Why, &NoteEntry)]) -> Counts {
+    let of = |reason: Why| waiting.iter().filter(|(why, _)| *why == reason).count();
     Counts {
-        behind,
-        unexplained: waiting.len() - behind,
+        behind: of(Why::Behind),
+        unexplained: of(Why::Unexplained),
+        incomplete: of(Why::Incomplete),
     }
 }
 
-/// Every waiting note: those behind first, then by path.
+/// Every waiting note: those behind first, then those never explained, then
+/// the incomplete; each by path.
 fn all_waiting<'a>(vault: &Path, meta: &'a VaultMeta) -> Vec<(Why, &'a NoteEntry)> {
     let mut waiting: Vec<(Why, &NoteEntry)> = meta
         .notes
@@ -294,7 +326,8 @@ pub struct Brief {
     /// Names this version of the note. A submission sends it back, so that
     /// one written against an older version is not woven into a newer.
     pub base: String,
-    /// The sections an agent writes in a note of this kind, in their order.
+    /// The sections an agent writes in this note, in their order: those of
+    /// its kind, less the one about tests when no test reaches its code.
     pub yours: Vec<Yours>,
     /// The sections rules write. They are facts; a submission cannot
     /// change them.
@@ -371,10 +404,8 @@ pub fn brief(root: &Path, path_or_name: &str) -> Result<Brief> {
         .as_ref()
         .map(|e| e.sections.as_slice())
         .unwrap_or(&[]);
-    let yours = entry
-        .kind
-        .agent_sections()
-        .iter()
+    let yours = agent_sections(entry)
+        .into_iter()
         .map(|heading| {
             let prose_only = entry.kind.fact_fences(heading);
             let body = sections
@@ -607,7 +638,7 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     }
 
     let mut issues: Vec<String> = Vec::new();
-    let owned = kind.agent_sections();
+    let owned = agent_sections(&entry);
     if submission.sections.is_empty() {
         issues.push(format!(
             "no section was sent; write at least one of: {}",
@@ -617,6 +648,18 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     let mut agent: Vec<Section> = Vec::new();
     for written in &submission.sections {
         let heading = written.heading.trim();
+        // The section about tests, of a kind that has one, in a note no test
+        // reaches. Any other heading that is not the note's gets the general
+        // answer below.
+        if heading == TESTS_SECTION
+            && kind.agent_sections().contains(&TESTS_SECTION)
+            && !entry.tested
+        {
+            issues.push(format!(
+                "`{heading}` is not a section of this note: no test reaches its code"
+            ));
+            continue;
+        }
         if !owned.contains(&heading) {
             issues.push(format!(
                 "`{heading}` is not a section an agent writes in this kind of note; yours are: {}",
@@ -738,8 +781,22 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
         .as_ref()
         .map(|e| e.sections.as_slice())
         .unwrap_or(&[]);
+    // A section that is kept was written from what its writer read then.
+    // Those files stay in the record, as they read then: one that changed
+    // since leaves the note behind at the next sync.
+    let kept = before
+        .iter()
+        .any(|h| !agent.iter().any(|s| s.heading == *h));
+    if kept && let Some(earlier) = &entry.explained {
+        for source in &earlier.sources {
+            if !sources.iter().any(|s| s.path == source.path) {
+                sources.push(source.clone());
+            }
+        }
+    }
     let explained = Explained {
-        sections: owned
+        sections: kind
+            .agent_sections()
             .iter()
             .filter(|h| before.iter().any(|b| b == *h) || woven.written.iter().any(|w| w == *h))
             .map(|h| h.to_string())

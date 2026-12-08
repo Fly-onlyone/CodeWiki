@@ -33,6 +33,8 @@ Each tool call goes through `call_tool`. It first runs `screen` on a blocking th
 
 `Bridge::call` also applies the owner's switch "Agents may open new projects", read at every call. With it off, a folder not in the project list is refused. With it on, the backend registers the folder on first use. `open_project` adds a folder or finds it. `close_project` removes an entry from the list only, and works only when the owner turned on "Agents may close projects".
 
+A `list_waiting_notes` call with `claim` gets an agent id of its own from `ClaimIds`. `submit_note` sends the id its note was listed under, so note writers behind one bridge never share notes.
+
 ## Depends on
 
 - [[codewiki-mcp]]

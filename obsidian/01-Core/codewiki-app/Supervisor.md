@@ -50,6 +50,29 @@ Members:
 
 - [[codewiki-app]] — from `AppView`, `connect`, `new`, `palette_matches`
 
+## Tested by
+
+16 tests inline in `crates/codewiki-app/src/connection.rs`.
+
+```sh
+cargo test -p codewiki-app connection::
+```
+
+## What the tests protect
+
+The tests run `Supervisor` with fake clock values (`Instant` plus seconds) and check each decision, with no network and no window. They hold:
+
+- Loss: the backend is lost only after two silent polls in a row. An answer or a poll that was not made resets the count, and more silence once lost starts no new loss.
+- Which attempt: a lost local backend gets one `Full` attempt at once, then only `ProbeOnly` looks after the waits 5, 10, 20 and 30 seconds. A remote backend is only ever looked for. After the loss ends, the next loss starts afresh with one full attempt.
+- Timing: one attempt runs at a time, even if a start takes half a minute. `until_due` answers none while one runs, and an answered poll during a loss makes the next attempt due now.
+- The offline page after a failed first connect: it waits before the first look, looks after each wait, and its looks never start a backend, also after `lose`.
+- Stale results: `restart` and `retry_now` drop the results of earlier attempts, so their failure or success counts for nothing. `restart` also starts the waits again from the first.
+- `retry_now` returns false when nothing is lost mid-session, and `lose` marks a backend lost that could not be restarted, with the first attempt waiting and a local one allowed to start a backend again.
+
+The same test list also covers the numbered `Sequence`, the `Backoff` doubling and its cap, and the rules for retrying the embedding server.
+
+Not protected: the app's real polling, the real starting of a backend, and the screens that show the loss. The tests assume the app passes the right `remote` flag and the right clock, and that it reports each attempt's result with its number.
+
 ## Gotchas
 
 - A single silent poll never counts: a busy machine can miss one.

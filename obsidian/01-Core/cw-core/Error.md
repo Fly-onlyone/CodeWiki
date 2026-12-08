@@ -42,6 +42,22 @@ Members:
 - [[Repos Module]] — from `add`, `get`, `load`, `remove`
 - [[Settings Module (cw-server)]] — from `apply`, `change`, `checked`, `message`
 
+## Tested by
+
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/coverage.rs`
+
+```sh
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test coverage
+```
+
+## What the tests protect
+
+No test targets this type directly; it is reached from the code that returns it. The coverage test in `crates/cw-wiki/tests/coverage.rs` checks that importing a coverage report from a missing folder or file gives the `NotFound` case, and that text which is not a coverage report gives the `Invalid` case. So callers can rely on those two cases for those inputs. The embed job test in `crates/cw-server/tests/embed_job.rs` only builds an `Invalid` error inside a test helper; it checks nothing about the type.
+
+Left unprotected: the message text of each case, the path in `Io`, and the `External` wrapper that keeps only the error's text. A change to a message would break no test.
+
 ## Gotchas
 
 - `external` keeps only text, not the original error, so it cannot be inspected later.

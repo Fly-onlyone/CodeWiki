@@ -52,13 +52,13 @@ Defined at the crate root:
 - `struct ClaimIds` — the agent ids this bridge lists notes under. Every listing that claims gets an id of its own: the main agent, its background note writer and a note writer launched after `/clear` all run through one bridge, and with one id for all of them a second batch was handed the notes the first still held. A submission sends the id its note was listed under.
 - `held_key` — the key of the note that `note` names in `repo`, read as the backend reads it: a vault path, or a note's name, which is its file name without `.md` in any case.
 - `fn agent_id() -> &'static str` — names this bridge process to the backend, so it can keep notes for it. Made once. A listing that claims adds a count to it (`ClaimIds::next`); a note not claimed through this bridge is submitted under it alone.
+- `fn impacted_file_text(file: &Value) -> String` — one test file of `get_impacted_tests`: where it is, what it runs and, when a suite note covers it, that note.
 - `fn waiting_line(waiting: &Value) -> String` — how many notes wait for an agent, in words; empty when none does.
 - `fn sync_text(report: &Value) -> String` — what a sync did, and what it left for an agent.
-- `fn waiting_text(queue: &Value, claimed: bool) -> String` — the queue of notes that wait, for an agent to read. `claimed` tells that the listing asked to keep the notes for this agent.
 - `fn note_text(content: &Value) -> String` — the text of a note as the backend answered, with a last line that names what was left out and how to get it.
 - `async fn main() -> std::process::ExitCode` — private function, returns `std::process::ExitCode`.
 
-And 33 more items.
+And 34 more items.
 
 ## Depends on
 
@@ -70,6 +70,29 @@ And 33 more items.
 - [[cw-client]] — uses `encode`
 - [[cw-telemetry]] — uses `init`
 - [[Paths Module]] — uses `data_dir`
+
+## Tested by
+
+58 tests inline in the crate's source files.
+
+```sh
+cargo test -p codewiki-mcp
+```
+
+## What the tests protect
+
+The tests sit inside `crates/codewiki-mcp/src/main.rs` and the guard module. They run the bridge against stand-in backends and a temporary list of kept folders, so no real backend is needed.
+
+They hold in place the promises about what an agent may do:
+
+- A kept folder is refused whether the agent names it by id, by name, by path, through the name fallback, or by a folder that holds a kept one. A repository registered by the call itself is checked too. `screen` refuses before any backend starts, and a list that cannot be read refuses instead of passing as empty.
+- Cross-project tools leave out kept repositories and the ones that hold them.
+- A refusal from the work reaches the agent as a normal result, not as an error.
+- `open_project` adds a folder and says what it found, and refuses a kept one. `close_project` removes a listed project by id, name or path, never registers a path to remove it, needs a repository, and removes nothing when a name is ambiguous. With the opening switch off no tool adds a folder, yet listed projects still work. Closing stays off until the user turns it on.
+- The text an agent reads is right: contracts, a note of vanished code, a cut note, the sync report, the waiting queue with claimed and incomplete notes, a brief that names the agent's own sections, and the next step after each answer to a submit.
+- Agent ids are made once, each claiming listing gets its own, and a saved or proposed note is forgotten while a fault keeps it.
+
+What they leave unprotected: the real stdio protocol with an MCP host, most tools' wiring to their backend routes, the clamps on `limit`, the six-note cap of `get_architecture`, and the retry after a backend that stopped answering.
 
 ## Gotchas
 

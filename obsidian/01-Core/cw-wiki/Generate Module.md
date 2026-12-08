@@ -18,21 +18,22 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 
 `generate_with` does these steps in order.
 
-- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags.
-- Ask the plan module which notes should exist. Files covered by adopted notes get no new notes.
-- Follow subjects. `carry_moves` gives a note whose type, module or pattern moved to the new planned note, when git saw the move or one old and one new note share kind and name. The note takes the new file name only if no other note in the vault has that name (compared without case), since links resolve by name. Otherwise it keeps its own file name, in the new folder. `follow_units` moves notes into the folder of a renamed unit.
+- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags (a `test-suite` tag gives a suite note).
+- Ask the plan module which notes should exist, now including suite notes and the Testing note. Files covered by adopted notes get no new notes.
+- Follow subjects. `carry_moves` gives a note whose type, module or pattern moved to the new planned note. It takes the new file name only if no other note has that name, compared without case; otherwise it keeps its own name. `follow_units` moves notes into the folder of a renamed unit.
 - Freeze names: existing notes keep their paths, new notes get a free name from the registry.
 - Judge hand-written notes with `gone::cited` and `gone::dangling`. Gone notes are queued in one retire proposal. A run deletes none.
 - Render every draft and lint it in strict mode. Any lint error aborts the run.
-- For each planned note, hash the draft with the template version. A new note is written. A known note goes through `lifecycle::state` and `lifecycle::action`: keep, merge, propose or regenerate. A merge keeps the agent's sections and pictures. A propose builds its text the same way; if that equals the note as it stands, no proposal is queued, and the new input hash is recorded.
-- Then the behind check: each file an explanation was written from is hashed again, and a changed or missing one puts a line in `NoteEntry::behind`.
-- `explanations::waits` sorts the behind notes: a waiting note goes to `Report::behind`; an explained note its owner edited goes to `Report::behind_edited`.
+- For each planned note, hash the draft with the template version. A new note is written. A known note goes through `lifecycle::state` and `lifecycle::action`: keep, merge, propose or regenerate. A merge keeps the agent's sections and pictures, except that a note no test reaches loses `What the tests protect`.
+- Each note records whether a test reaches it and which test files it lists. Those test files count as sources of the explanation.
+- Then the behind check: each file an explanation was written from is hashed again, and a changed or missing one puts a line in `NoteEntry::behind`. A note with a tests section also gets the reason "now tests this code" for a test file listed since.
+- `explanations::waits` sorts the notes into `Report::behind`, `Report::behind_edited` and `Report::incomplete`.
 - Notes CodeWiki wrote whose subject is gone are removed, or kept and marked `gone`.
 
 ## Items
 
 - `pub const TEMPLATE_VERSION: u32` — bump when rendering changes in a way that should refresh every note.
-- `pub struct Report` — public struct; used by `adopt_existing`, `carry_moves`, `follow_units`, `generate` and 6 more.
+- [[Report]] — struct
 - `fn some_of(paths: &[String]) -> String` — the first few of `paths`, and how many more there are.
 - `fn notes(count: usize) -> String` — `1 note` or `3 notes`.
 - `pub struct KeptGone` — A note a sync left in the vault although its subject is gone.
@@ -60,18 +61,42 @@ And 9 more items.
 - [[Proposal Module]] — uses `Retired`, `create`, `create_retire`, `list`
 - [[VaultMeta]] — uses `VaultMeta`, `live_notes`, `load`, `registry`
 - [[Explanation Module]] — uses `Woven`, `extract`, `unlink_dead`, `weave`
+- [[Note Module]] — uses `Note`, `TESTS_SECTION`, `parse`, `split`
 - [[NoteKind]] — uses `NoteKind`, `agent_sections`, `explainable`, `from_file_name`
 - [[Git]] — uses `Git`, `holds`, `moves`, `new`
 - [[cw-illustrate]] — uses `file_for`, `parse_pictures`, `serialize_pictures`
-- [[Note Module]] — uses `Note`, `parse`, `split`
 
 ## Used by
 
-- [[cw-wiki]] — from `a_moved_note_keeps_a_name_that_is_unique_in_the_vault`, `an_explained_python_module_survives_the_change_of_its_module_path`, `an_explanation_follows_its_subject_to_a_new_place`, `an_integration_note_says_what_is_taken_and_at_which_version`
+- [[cw-wiki]] — from `a_moved_note_keeps_a_name_that_is_unique_in_the_vault`, `a_second_sync_of_a_tested_repository_writes_nothing`, `an_explained_python_module_survives_the_change_of_its_module_path`, `an_explanation_follows_its_subject_to_a_new_place`
 - [[Explanations Module]] — from `brief`, `changed_since_sync`, `submit`
-- [[Service Module]] — from `run_update`, `update`, `update_in`
-- [[Api Module]] — from `run_update`, `update_repo`
-- [[codewiki]] — from `print_report`
+- [[Report]] — from `Report`, `summarize`
+- [[Service Module]] — from `run_update`
+
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The suites that list this module run the whole generator against temporary repositories, so they hold the engine's promises end to end:
+
+- A first run writes every planned note, and a second run of an unchanged repository writes nothing.
+- A hand-edited note is merged or proposed, never overwritten, and a run never deletes a hand-written note.
+- An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A moved note keeps a name that is unique in the vault.
+- Notes that tests reach get their tests recorded, a tested repository's second sync writes nothing, and a note that lacks only the tests section is counted as incomplete rather than behind.
+- CRLF files and raw byte hashes do not cause false changes.
+
+Left unprotected: no test aims at the rule that a style error in one draft stops the whole run, and the ways adoption, moves and gone notes interact are checked only for the cases the fixtures build.
 
 ## Gotchas
 
@@ -79,13 +104,13 @@ And 9 more items.
 - Raise `TEMPLATE_VERSION` when rendering changes and every note must refresh. It is part of every input hash.
 - First contact with an adopted note only records its input hash and keeps it. Only later source changes raise a proposal.
 - A run never deletes a hand-written note. It proposes, and a person decides.
-- A change in the input that the note does not show (a list cut off at "And N more", a fact this kind does not print) queues no empty proposal. The input hash is recorded so the next run does not come back to it, and the owner's file and body hash stay.
-- A moved note keeps its old file name when the new one is taken. Two notes of one name would break link resolution, so `carry_moves` checks every note's name, not only the ones in the same folder.
+- A change in the input that the note does not show queues no empty proposal. The input hash is recorded so the next run does not come back to it.
+- A moved note keeps its old file name when the new one is taken, because two notes of one name would break link resolution.
 - The sync report and the agents' queue count by one rule, `explanations::waits`. A behind note edited by hand is in `behind_edited`, not in `behind`.
 - When the target of a moved subject is not clear, the note is listed in `possible_moves` and nothing is carried over.
 - Two notes with the same name cannot both be managed. The second is skipped and listed in the report.
 - Folders starting with a dot, `_Templates` and `_Attachments` are not adopted.
-- When the action is keep, the note's recorded sources are still refreshed to the current hashes.
+- A note no test reaches loses its tests section on the next sync, since the tests it described no longer reach it.
 - Rules draw no pictures. A picture file of a note that no agent explained is deleted on every run.
 - A hash taken from raw bytes holds only while those bytes stay the same. A sync renews it.
 

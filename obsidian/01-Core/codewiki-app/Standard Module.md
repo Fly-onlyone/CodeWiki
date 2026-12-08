@@ -64,6 +64,29 @@ And 15 more items.
 
 - [[Themes Module]] — from `apply`, `glyph_tint`, `init`
 
+## Tested by
+
+8 tests inline in `crates/codewiki-app/src/standard.rs`.
+
+```sh
+cargo test -p codewiki-app standard::
+```
+
+## What the tests protect
+
+The tests run the real bundled theme files and a set of five hand-written foreign themes, each hard in its own way: an accent too dark to read, a pastel light theme, no hue at all, base colors only, and a link in the accent's own color. They hold:
+
+- A bundled theme sets exactly the role keys, no more and no fewer, and no key is listed twice. So no color of a bundled theme falls to the kit's fallbacks.
+- Bundled themes come back from `standardize` unchanged.
+- Every bundled and every foreign theme, once standardized, meets the contrast rules: the text keys at AA on the page, a card and the tinted page; icon colors, the link and the sidebar accent at 3:1 on the page and the sidebar; and a foreign theme's page sits at the reference lightness.
+- A foreign theme with one accent gets three hues that stand apart by the limits in the constants. A theme with no hue stays gray.
+- `brand_hues` takes the hues a theme names, sets the others beside the primary, skips a link that repeats the primary, and keeps the tertiary clear of a link in its way.
+- `readable_on` moves a color just far enough, keeps its hue, and leaves a color that already stands out as it is.
+- OKLCH converts to sRGB and back within one step of 8 bits.
+- A dark red accent keeps its hue and gets a readable link.
+
+Not protected: exact color values (tests check rules, so a visible shift in look that keeps the rules passes), `editor_colors`, the follower keys, the on-fill choice of white or background, and the reference averaging itself. The alpha of redrawn colors is not checked either.
+
 ## Gotchas
 
 - Only themes not in the bundled name list are changed. Adding a theme file to the bundle means it is drawn as written.

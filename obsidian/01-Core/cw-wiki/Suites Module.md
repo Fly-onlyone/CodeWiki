@@ -1,0 +1,104 @@
+---
+tags: [core, cw-wiki, module]
+---
+
+# Suites Module
+
+> Suites: the groups of test files that get a note of their own.
+
+## What it does
+
+A wiki that explains tests needs to decide which test files share a note. This module makes that decision. A test file kept apart from the code belongs to one unit and, inside it, to the outermost test folder it stands in (`tests`, `__tests__`, a C# `*.Tests` project), or to the tests beside the unit's code, such as Go's `_test.go` files. A test file with many tests in a folder of other test files gets a suite of its own. Source files that only hold inline tests belong to no suite.
+
+Everything here is pure: the test map and the units go in, the suites come out. `suite_for` works from suite ids alone, so a caller with a manifest and no sync can name the suite of a test file.
+
+## Source
+
+- `crates/cw-wiki/src/suites.rs` — module `cw_wiki::suites`
+
+## How it works
+
+`suites` goes through the test files of the map. `unit_of_test` picks the unit of each: the unit that holds the file, else the unit whose folder is the deepest one holding it, else the unit that holds most of the files the test depends on. `test_folder` then finds the outermost folder named for tests below the unit's own folder (the unit's folder itself never counts, whatever its name). Files in one such folder make a folder suite; a large file in a folder of other test files makes a suite of one file; the rest form the unit's tests beside the code. `main_suite` marks which suite of a unit carries the unit's name.
+
+`name_notes` fills in the note path of the suite that covers each test file, using `suite_for`, which prefers the suite of the file itself, then the deepest folder suite, then the deepest suite beside the code. Besides suites, `scripted_tests` finds scripts and notes whose name holds a whole word like a test word, and `runner_configs` finds configuration files of test runners. Each list is cut at `MAX_SCRIPTED`.
+
+## Items
+
+- `pub const OWN_NOTE_TESTS: usize` — tests in one file that earn it a suite of its own when its folder holds other test files: the point where a note's list of files is cut.
+- `pub enum Place` — where the tests of a suite stand.
+- `pub struct Suite` — A group of test files with a note of its own.
+- `const TEST_FOLDERS: [&str; 7]` — folders that hold tests, by name.
+- `const CSHARP_TEST_PROJECTS: [&str; 4]` — how the folder of a C# test project ends, as `units::is_test_file` reads it: `Core.Tests`.
+- `pub fn suites(map: &TestMap, units: &Units) -> Vec<Suite>` — the suites of a repository, by id.
+- `fn suite(place: Place, unit: usize, files: &[&TestFile]) -> Suite` — A suite of `files`, untitled.
+- `fn main_suite(suites: &[Suite], unit: usize) -> Option<String>` — the suite of unit `unit` that carries the unit's name: its folder suite with the most tests, else its tests beside the code, else its suite of one file with the most tests. Ties go to the first id.
+- `fn unit_of_test(units: &Units, path: &str, reached: &[&str]) -> Option<usize>` — the unit a test file belongs to: the unit that holds it, else the unit whose folder is the deepest one that holds it, else the unit that holds most of the files it depends on directly (`reached`).
+- `pub(crate) fn unit_of_file(units: &Units, path: &str) -> Option<usize>` — index of the unit that holds the file `path`: the unit it is a file of, else the unit whose folder is the deepest one that holds it.
+- `fn test_folder(path: &str, unit_dir: &str) -> Option<String>` — the test folder of a test file: the outermost folder that holds it and is named for tests (JVM `src/test` among them) or is a C# test project. When the file stands in the unit's folder `unit_dir`, only folders strictly below it count: the unit's own folder is never its test folder, whatever its name (`crates/testing`, a package folder `e2e`).
+- `fn within(path: &str, dir: &str) -> bool` — whether the folder `dir` holds `path`; the root holds everything.
+- `fn relative<'a>(folder: &'a str, dir: &str) -> &'a str` — `folder` relative to the unit's folder `dir`, when it stands in it.
+- `pub fn suite_for<'a>(path: &str, ids: impl IntoIterator<Item = &'a str>) -> Option<&'a str>` — the id among `ids` of the suite that covers the test file `path`: the suite of the file itself, else the deepest folder suite that holds it, else the deepest suite of tests beside the code whose unit holds it. `path` is repository-relative; a path written with backslashes is read with forward slashes, as the ids and the scan write them.
+- `name_notes` — fill in `TestFile::note` and `ImpactedTestFile::note` with the vault path of the suite note that covers each file, as the manifest `meta` records it. A file of inline tests is covered by none.
+- `pub(crate) const MAX_SCRIPTED: usize` — scripted or manual test files a note cites, and, counted apart, runner configuration files it cites: each kind is cut at this many.
+- `const SCRIPTED_EXTENSIONS: [&str; 6]` — files that run tests or tell how to run them by hand.
+- `scripted_tests` — scripts and notes of tests that the test map does not list, among the repository's `paths` (repository-relative, with forward slashes, as the scan writes them): a script or a note whose name, or the name of one of whose folders, holds a whole word of `TEST_WORDS`. The first `MAX_SCRIPTED` by path. The scan leaves out the repository's own vault, the folder `obsidian` at the root. Notes of another vault inside the repository, such as a nested project's, are no tests either: a file in a folder that holds a vault's manifest is left out. A plain folder named `obsidian` elsewhere is ordinary content.
+- `fn words(name: &str) -> Vec<&str>` — the words of a name: its parts between `-`, `_` and `.`, split again where the case changes (`ReleaseQA` is `Release` and `QA`, `E2ETests` is `E2E` and `Tests`).
+- `pub(crate) fn runner_configs<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<String>` — the configuration files of test runners among the repository's `paths`: Jest, Vitest, Playwright and Cypress by name anywhere, `pytest.ini` and `tox.ini`, and at the root `conftest.py` and `.config/nextest.toml`. The first `MAX_SCRIPTED` by path.
+
+And 4 more items.
+
+## Depends on
+
+- [[Testmap Module]] — uses `ImpactedTestFile`, `TestFile`, `TestMap`
+- [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
+- [[Units]] — uses `Units`, `index_of_file`
+- [[Filemap Module]] — uses `MAX_FILES_LISTED`
+- [[VaultMeta]] — uses `VaultMeta`
+- [[TestKind]] — uses `TestKind`
+
+## Used by
+
+- [[cw-wiki]] — from `protects`, `suite`
+- [[Api Module]] — from `impacted_tests`, `test_map`
+- [[Plan Module]] — from `Plan`, `plan`
+- [[codewiki]] — from `run`
+- [[Test Notes Module]] — from `tested`
+
+## Tested by
+
+18 tests inline in `crates/cw-wiki/src/suites.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib suites::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The tests inside the module pin down how files are grouped: which folder or unit a test file belongs to, which suite covers a file, which suite carries the unit's name, how names are split into words, and which scripts and runner configurations are found and in what order. The wider tests of the crate and the server run a whole sync and the impacted tests route, so they show that the suite notes appear and are named in the answers.
+
+What they leave open: layouts of other languages than the samples use, and odd nesting of test folders, are checked only where a sample has them.
+
+## Gotchas
+
+- The unit's own folder is never its test folder, even when it is named `tests` or `e2e`. Only folders strictly below it count.
+- Paths are read with forward slashes; `suite_for` converts backslashes, but ids and the scan always use forward slashes.
+- A file of inline tests is covered by no suite, so its `note` stays empty.
+- The repository's own vault, the folder `obsidian` at the root, and any folder holding another vault's manifest are skipped when looking for scripted tests. A plain folder named `obsidian` elsewhere counts as normal content.
+- Ties between suites go to the first id.
+
+## See also
+
+- [[_index]]
+- [[cw-wiki]]

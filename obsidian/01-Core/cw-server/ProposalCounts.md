@@ -45,6 +45,32 @@ Members:
 - [[Pending Module]] — from `End`
 - [[Inner]] — from `Inner`
 
+## Tested by
+
+4 tests inline in `crates/cw-server/src/pending.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --lib pending::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The inline tests drive `ProposalCounts` with stand-in counting closures and hold these promises:
+
+- `get` answers only what was counted at or after the question, and leaves out repositories reported as `None`.
+- A question asked while a count runs joins it and starts nothing; its closure is never called. Once the count ends, the next question starts a new one.
+- When the wait runs out, the answer holds only what the count had found by then, and the count goes on.
+- A count that panics frees the slot through `End`. What it found before the panic is shown, and the next count runs.
+
+The API suite adds the end-to-end view through `GET /v1/status`: the number and the ids of pending proposals per repository, and a replacing proposal changing the ids.
+
+Unprotected: that `Clone` shares the slot is only used, not asserted by itself, and no test measures the real wait against the app's timeout.
+
 ## Gotchas
 
 - A question that joins a running count gets only what is found after it asked. Older results are dropped on purpose: they may predate what the app has loaded, and the app would read the difference as news.

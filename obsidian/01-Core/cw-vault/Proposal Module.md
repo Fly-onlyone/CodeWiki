@@ -73,6 +73,36 @@ And 10 more items.
 - [[Briefing Module]] — from `brief_for`
 - [[Generate Module]] — from `generate_with`
 
+## Tested by
+
+14 tests inline in `crates/cw-vault/src/proposal.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib proposal::
+cargo test -p cw-server --test api
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests work on a temporary vault and hold the queue's promises:
+
+- Creating a proposal never touches the note. Approving writes it. Approval refuses, and marks the proposal overtaken, when the note changed meanwhile. Rejecting leaves the note alone.
+- Only pending proposals count. A newer proposal for the same note replaces the pending one, and a replacement keeps the count but changes the ids.
+- An agent's proposal carries what it explained and its pictures. A sync's and an agent's proposals do not replace each other. An old proposal written before agents existed reads as a sync's.
+- One retire proposal names every note and touches none. The same notes give one proposal, other notes replace it, and a decided retire proposal stays decided.
+- Ids that try to leave the proposals folder are refused.
+
+The wiki suites add the flows around it: a note its owner edited gets a proposal and is not written, a fault the owner wrote is not held against the agent, and notes about gone code wait to be retired. The API suite adds the status counts and the approve, reject and retire routes.
+
+Unprotected: that approving also updates the note's manifest entry (the caller does that, and it is the caller's tests that would notice), a proposal file that is damaged or half written, and two people deciding at once.
+
 ## Gotchas
 
 - A sync proposal and an agent proposal for the same note live side by side. A new one replaces only a pending proposal of its own kind.

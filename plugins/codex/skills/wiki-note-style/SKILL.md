@@ -30,8 +30,9 @@ Every heading is optional, but the order is fixed. Recognise a note's kind by th
 
 | Kind of note | Sections, in order |
 |---|---|
-| Module, crate or type | What it does, Source, How it works, Items, Depends on, Used by, Gotchas, See also |
+| Module, crate or type | What it does, Source, How it works, Items, Depends on, Used by, Tested by, What the tests protect, Gotchas, See also |
 | Architecture flow, operations | Source, How it works, Depends on, Used by, Gotchas, See also |
+| Test suite (`Tests of <unit>`) | What it protects, Source, How it works, Tests, Protects, Gotchas, See also |
 | Pattern | When to apply, The pattern, Why, Don't, See also |
 | Integration | What it does, Used for, Configuration, Wire-up, Auth mode, Gotchas, See also |
 | Glossary entry | Definition, See also |
@@ -45,12 +46,18 @@ What the sections of a module, crate or type note hold:
 - **How it works**: what happens when the thing is used, as numbered steps: who calls in, and what that call does next. CodeWiki lists the calls in the order they stand in the source. It cannot see a condition or a loop, so add those from the code: "when `on` is true, `set` calls `write`; otherwise `remove`".
 - **Items**: one bullet for each function, type and constant, with its signature and what it does. Keep the bullets and the code span each one starts with.
 - **Gotchas**: what a maintainer could get wrong.
+- **Tested by**: the tests that reach the code, their commands, and links to the suite notes. CodeWiki writes it; keep it as it is. It says `No test reaches this code.` or `No test file reaches this code within three steps.` when none does.
+- **What the tests protect**: only in a note a test reaches. The behaviour the tests pin down, as what the code promises, and what they leave unprotected. Do not list test names, and give no number of tests (write "the tests check", not "three tests check"): `Tested by` has them. Do not restate **How it works**. When a brief of the `write-notes` skill lists this section, never leave it out: a note sent without it waits again.
+
+In a test suite note, CodeWiki writes **Source**, **Tests** (the files, the test names and the command to run each) and **Protects** (the notes whose code the tests reach). **What it protects** says which behaviour of the product the suite guards and what kind of tests these are: end to end, against a fixture repository, a table of inputs. **How it works** says how a test is set up (fixtures, helpers, temporary folders, servers it starts) and how to run one alone. **Gotchas** says what makes the tests fail without a bug: a tool or the network they need, an order they depend on, slowness, a platform limit.
+
+The `Testing` note in `05-Operations` is an operations note. Its **How it works** explains the kinds of tests the repository has and when each runs, scripts and manual tests included. Its **Gotchas** says that the list of files no test reaches means "no test can reach this file through the dependency graph", not a measured coverage figure. The commands and that list are written by CodeWiki; keep them.
 
 In an integration note, **What it does** says what the package is, **Used for** which module takes which names from it, **Configuration** where it is declared and at which version, and **Wire-up** how this project uses it: the wrapper to call and what not to call directly.
 
 ## Writing
 
-- Clear technical prose in English, 50 to 200 words in the whole note (maps excepted). A module, crate or type note explains more and may run to 1200 words, an integration note to 400 words. Explain why, not only what. Write for a developer who is new to the code: say what a thing is for before you name its parts.
+- Clear technical prose in English, 50 to 200 words in the whole note (maps excepted). A module, crate, type or test suite note explains more and may run to 1200 words, an integration note to 400 words. Explain why, not only what. Write for a developer who is new to the code: say what a thing is for before you name its parts.
 - Put every identifier, file name and command in backticks.
 - Refer to code by its repo-relative path in backticks, such as `crates/cw-wiki/src/briefing.rs`. Never add a line number.
 - Use `**bold**` only for a constraint the reader must not break.

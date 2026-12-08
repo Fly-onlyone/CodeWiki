@@ -72,6 +72,34 @@ And 6 more items.
 - [[cw-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `check_remote_in`, `health_version`, `noted`
 - [[Review View Module]] — from `decide`
 
+## Tested by
+
+19 tests inline in `crates/cw-client/src/lib.rs`.
+
+- [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
+
+```sh
+cargo test -p cw-client --lib
+cargo test -p cw-client --test log_secrets
+```
+
+## What the tests protect
+
+Two kinds of tests reach `Backend`. The inline tests in the crate's root file run it against small fake backends on local sockets. They hold these promises:
+
+- The environment names the backend first, and a saved backend is used and never replaced by a local one. A dead address or a wrong token is found by a check.
+- `find` uses a running backend and starts none.
+- Only an older backend is replaced.
+- `stop` asks with the token and waits until the backend is gone. Asking a dead backend fails at once.
+- Only a client that names itself sends the client header, and a backend without the status route has no status.
+- A backend without the decide route says so by its status, and batch results keep their order and reasons.
+- Start rules: a start waits for the backend this program is starting, a backend still starting holds up a start however long it takes, one that ends unanswered is replaced once even when two starts wait, one that listened and is silent holds up nothing, and no backend starts while starts are held.
+- A logged route has no query.
+
+The second test is `log_secrets`, which runs in its own program. It sends a search and a write through `Backend`, with the log at Trace, and asserts that the log holds the method, route and status but never the token, the query, the body, an authorization header, or any line from the HTTP client libraries.
+
+What they leave unprotected: starting a real `codewiki serve` and its console window, the 30 second wait, the 600 second request timeout, and `repo_id` with a remote backend's name fallback.
+
 ## Gotchas
 
 - A named backend that fails is an error. `connect` never falls back to a local backend, because that would show other wikis or none.

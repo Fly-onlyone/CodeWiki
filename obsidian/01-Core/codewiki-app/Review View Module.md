@@ -50,6 +50,10 @@ News: `take_proposal_counts` gets the status counts and, from a newer backend, t
 
 - [[codewiki-app]] — from `decide_review`, `reload_stale_queue`, `review_queue`, `review_queue_width`
 
+## Tested by
+
+No test file reaches this code within three steps.
+
 ## Gotchas
 
 - The single-id route exists on every backend. The many-id call is refused by an older backend with an error that says so, so one proposal never depends on the newer call.

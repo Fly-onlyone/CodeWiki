@@ -37,6 +37,30 @@ And 3 more private items with no comment.
 
 - [[Analyze Module]] — from `analyze`
 
+## Tested by
+
+3 tests inline in `crates/cw-graph/src/layout.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-graph --lib layout::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests hold the promises a stored layout needs. The same graph and options give the same positions twice, every coordinate is finite, and another seed gives other positions. After enough rounds, linked nodes end nearer to each other than unlinked ones, on two triangles joined by one edge. An empty graph gives nothing, one node sits at the origin, and 200 nodes with no edges still give finite positions, which covers the case of points that coincide.
+
+The wiki tests run the layout as part of the analysis, so they show that it does not break a run. They do not look at positions.
+
+What they leave unprotected: exact coordinates, the Barnes-Hut shortcut against exact repulsion, and the effect of the options `scaling`, `gravity` and `theta`. Determinism is checked on one platform only; the generator is meant to be the same everywhere, but no test compares fixed values.
+
 ## Gotchas
 
 - Only the seed makes it random. Change `seed`, `iterations`, `scaling`, `gravity` or `theta` and every stored position changes.

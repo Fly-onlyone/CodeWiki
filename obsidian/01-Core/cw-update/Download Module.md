@@ -45,6 +45,28 @@ Fetches the update package of a [[Release]] from GitHub and proves it is the pac
 - [[cw-update]] — from `install`
 - [[Wire Tests Module]] — from `a_package_larger_than_the_limit_is_refused`
 
+## Tested by
+
+2 tests inline in `crates/cw-update/src/download.rs`.
+
+```sh
+cargo test -p cw-update --lib download::
+```
+
+## What the tests protect
+
+Two kinds of tests reach this code.
+
+Inline tests pin `parse_sha256`: it reads the release workflow's checksum file, accepts upper case, and rejects empty text, a "Not Found" page, a hash that is too short and one with a non-hex character.
+
+The wire tests run the real download against a stand-in for GitHub on a local socket, so no network is needed. They hold:
+
+- A newer package is downloaded through a redirect, kept under its real name with its exact bytes, and no `.part` file remains.
+- A package that does not match its checksum is refused with a message about the checksum, and nothing is left in the folder.
+- A package larger than the limit is refused while streaming, and nothing is left in the folder.
+
+Unprotected: the https-only rule for redirects (the stand-in is plain http, which turns the rule off), a broken connection in the middle of a download, a missing or unreadable `.sha256` file, a failing rename, and the real 1 GiB limit, which the test replaces with a small one.
+
 ## Gotchas
 
 - The final zip name appears only after the hash matched. A zip with that name in the folder is therefore always verified.

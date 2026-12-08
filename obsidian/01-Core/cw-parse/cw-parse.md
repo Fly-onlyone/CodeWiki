@@ -48,6 +48,28 @@ Modules:
 - [[Typescript Module]] — TypeScript and TSX symbol and fact extraction.
 - [[Workspace Module]] — Cargo package discovery and the file-to-module mapping.
 
+## Tested by
+
+139 tests inline in the crate's source files.
+
+```sh
+cargo test -p cw-parse
+```
+
+## What the tests protect
+
+All the tests of this crate are written inside its source files. There is no test folder, and `cargo test -p cw-parse` runs them all. They need no network and no tool beyond the Rust toolchain, since the grammars are compiled in.
+
+Three kinds of test stand here:
+
+- Extractor tests. Each language module parses a sample file and checks the symbols, signatures, docs, visibility, imports, calls (with their place in the source), type and value references and inheritance. A broken source must still give facts and set the error flag.
+- Build-file readers. Cargo, Go, Gradle, CMake, the C dependency files, the JavaScript build files and the Python roots are fed small texts and must give the right packages, roots, targets and dependencies. A text that does not parse gives nothing, not an error.
+- Scan tests in `scan.rs`. They write a fixture repository to a temporary folder and run `scan_repo`: they check which files are listed and which are not, the symbols, the edges with their confidence, outside uses, and the language-specific linking for every language the crate reads. Scanning twice gives equal facts.
+
+The tests of the wiki crate scan fixtures, but they check the wiki, not the facts.
+
+Left unprotected: the grammar versions are not pinned by a test, so a grammar upgrade shows up only where a sample uses the changed node. Resolution is a guess and no test measures how often it is right on real code. Size limits and unreadable files in a scan are not tested.
+
 ## Gotchas
 
 - Resolution works without a compiler. It is a best guess from imports and names, so macros, trait dispatch and generated code can stay unresolved.

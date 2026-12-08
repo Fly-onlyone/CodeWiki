@@ -71,6 +71,38 @@ And 10 more items.
 - [[cw-server]] — from `stand_in`
 - [[Backend]] — from `start_in`
 
+## Tested by
+
+18 tests inline in `crates/cw-core/src/logs.rs`.
+
+- [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
+- [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+
+```sh
+cargo test -p cw-core --lib logs::
+cargo test -p cw-client --test log_secrets
+cargo test -p cw-embed --test wire
+cargo test -p cw-server --test api
+```
+
+## What the tests protect
+
+The unit tests inside `crates/cw-core/src/logs.rs` hold most of the module:
+
+- Timestamps are UTC to the millisecond.
+- A log file is made with its folder and appended to; each program has its own file; the folder is the data folder unless `CODEWIKI_LOG_DIR` names one.
+- A full file is moved aside and the older copy dropped, a file under the limit stays, a failed move is tried again only after more growth, and a file held elsewhere is kept and appended to.
+- The level comes from the environment or the default, changes while the logger runs, and has one name everywhere.
+- Below Info only CodeWiki's own records are kept, every crate of the workspace counts as its own, and another crate's details never reach the file.
+- A logger without a file only prints.
+
+`crates/cw-client/tests/log_secrets.rs` runs a real request against a local fake server at Trace level and checks that the log holds no token, query or body. This is the end to end proof of the secret filter.
+
+`crates/cw-embed/tests/wire.rs` and `crates/cw-server/tests/api.rs` only use the logger to run; I found no check about logs in them.
+
+Left unprotected: the panic hook, the start line text, `init_with` with a wrapper, and `init_console`.
+
 ## Gotchas
 
 - Raising the level to Debug or Trace does not show other crates' detail. This is deliberate. Their warnings and errors still appear.

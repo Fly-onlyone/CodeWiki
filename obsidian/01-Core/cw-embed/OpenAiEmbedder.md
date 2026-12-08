@@ -61,6 +61,35 @@ And 2 more private items with no comment.
 
 - [[cw-embed]] — from `a_batch_refused_as_too_long_is_sent_again_with_shorter_texts`, `a_batch_refused_twice_is_sent_text_by_text`, `a_failed_probe_carries_the_providers_explanation`, `a_known_model_gets_its_prefixes_and_a_name_that_says_so`
 
+## Tested by
+
+9 tests inline in `crates/cw-embed/src/lib.rs`.
+
+- [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-embed --lib
+cargo test -p cw-embed --test wire
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+This is the most tested embedder. The wire tests run it against a stand-in HTTP server and hold these promises:
+
+- OpenAI gets a bearer token and the path `/v1/embeddings`; rows are put back in order by `index`.
+- Each local server gets its own path. A token is sent only when one is set, and only mistral.rs gets `truncate_sequence`.
+- An address that ends in `/v1` is treated as the server root.
+- A refused token on a local server names the setting that holds it.
+- A rate limit (429) is not retried, even when the message says exceeded.
+- A batch refused as too long is sent again with texts cut to 2,000 characters. A 400 about something else is not retried. A status 500 about length is retried too, as llama-server sends it.
+- A batch refused twice is sent text by text, and a text refused alone goes once more at 400 characters with its prefix kept. A text refused even then is an error.
+- Known models get their prefixes and a name that says so; unknown models send plain text.
+- llama.cpp and mistral.rs read their model list first. A model that is not listed means no embeddings request is sent. The list is read once, not again after a success.
+
+What they leave unprotected: the first-call timeout is checked only as a value, never against a slow server. The OpenAI path never reads a model list. Real servers are not run; all answers are written from documentation.
+
 ## Gotchas
 
 - llama.cpp and mistral.rs embed with whatever model they hold, even if the request names another. `check_listed` therefore compares the server's list with the chosen model first; a server that does not list it, or cannot be listed, gives an error.

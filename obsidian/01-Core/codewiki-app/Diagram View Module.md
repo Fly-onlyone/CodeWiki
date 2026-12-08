@@ -8,9 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-A note narrows a wide diagram to its column, which leaves the labels too small to read. A click on the diagram opens it in the viewer, over the window, where the wheel zooms and a drag moves it.
-
-The viewer looks at the diagram through a `Camera`, as the graph view looks at the graph: the world is the diagram, one unit per pixel of its natural size, with the origin at its top left corner. All sizes here are in design units. No view types, so it is unit-tested.
+A note narrows a wide diagram to the width of its column, and the labels become too small to read. A click opens the diagram in a viewer over the window, where the wheel zooms and a drag moves it. This module holds the geometry of that viewer: how the diagram is first placed, how far it may be zoomed or dragged, and where it is drawn on the stage. It reuses the [[Camera]] of the graph view, with one world unit for each pixel of the diagram's natural size. It has no view types, so tests run without a window.
 
 ## Source
 
@@ -53,6 +51,28 @@ After a zoom the app can draw the diagram again at `SHARP_SCALE` pixels per unit
 ## Used by
 
 - [[codewiki-app]] — from `diagram_viewer_view`, `move_diagram`, `open_diagram`, `sharpen_diagram`
+
+## Tested by
+
+7 tests inline in `crates/codewiki-app/src/diagram_view.rs`.
+
+```sh
+cargo test -p codewiki-app diagram_view::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/diagram_view.rs`, using a wide, a small and a stage-sized stand-in size.
+
+They hold these promises:
+
+- `fit` shows a wide diagram whole inside the margin and centres it along the free axis. It never enlarges a small diagram past its natural size.
+- `actual` shows 100 percent and starts a wide diagram at its top left.
+- `zoom_by` keeps the point under the pointer fixed and stops at both zoom limits.
+- After `clamp`, a part of the diagram stays in view however far it was dragged. A diagram already in view is not moved, and a stage too small to hold anything changes nothing and does not panic.
+- `png_size` reads the size from a real PNG that `cw_mermaid` draws, and returns nothing for a cut header, another format, an empty slice, or a zero size.
+
+What they leave unprotected: the constants `STEP` and `WHEEL` and how the app turns wheel travel into a factor, the sharp redraw at `SHARP_SCALE`, and a tall diagram that overflows the stage on the other axis. Only the `fit` and `actual` placements are tried with a diagram that is wider than the stage. The PNG test depends on the renderer, so a renderer change can fail it for a reason outside this module.
 
 ## Gotchas
 

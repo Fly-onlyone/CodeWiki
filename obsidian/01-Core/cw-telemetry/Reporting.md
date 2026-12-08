@@ -35,6 +35,31 @@ Declared as `pub enum Reporting`.
 - [[cw-telemetry]] — from `MODE`, `choose`, `reporting`
 - [[Settings Pages Module]] — from `Model`
 
+## Tested by
+
+11 tests inline in `crates/cw-telemetry/src/lib.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-telemetry --lib
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+Inline tests in the crate hold the rule of who may report:
+
+- The environment DSN always wins. The built-in DSN is used only while the user's switch is on. With neither, nothing is chosen.
+- The switch is a file that says `on`: a missing file or other text means off, surrounding spaces and a line break are fine, turning it off removes the file, and turning off what is already off is no error.
+- A process that never started reports sends nothing.
+
+The server test suites do not check reporting. They only run code that is linked to this crate's type.
+
+Unprotected: `reporting` itself, because it reads the real environment and the compile-time DSN. The five second re-read of the switch, the effect of turning it on only at the next start, and the real send path to Sentry are not tested.
+
 ## Gotchas
 
 - Turning the switch on takes effect at the next start of each program, because the client is only built in `init`.

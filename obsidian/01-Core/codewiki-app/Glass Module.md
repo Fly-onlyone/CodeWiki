@@ -60,6 +60,14 @@ And 12 more items.
 - [[Reading Module]] — from `style`
 - [[Standard Module]] — from `nudge_texts`
 
+## Tested by
+
+12 tests inline in `crates/codewiki-app/src/glass.rs`.
+
+```sh
+cargo test -p codewiki-app glass::
+```
+
 ## Gotchas
 
 - Chrome is never denser than the pane, by design. A test checks it for both modes.

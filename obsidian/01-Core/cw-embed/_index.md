@@ -4,7 +4,7 @@ tags: [moc, core, cw-embed]
 
 # Core / cw-embed — Map of Content
 
-> Notes for `cw-embed`: 8 concepts.
+> Notes for `cw-embed`: 9 concepts.
 
 ## Notes
 
@@ -16,6 +16,7 @@ tags: [moc, core, cw-embed]
 - [[OpenAiEmbedder]] — any endpoint that speaks the OpenAI embeddings API.
 - [[Prefix Module]] — the text some embedding models expect before a query and before a document.
 - [[Server]] — A server that speaks the OpenAI embeddings API.
+- [[Tests of cw-embed]] — tests of the `cw-embed` crate in `crates/cw-embed/tests`: 1 file, 20 tests.
 
 ## See also
 

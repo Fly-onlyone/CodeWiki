@@ -62,6 +62,32 @@ The rest serves notes whose subject is gone or moved:
 - [[Explanations Module]] — from `submit`
 - [[Generate Module]] — from `generate_with`
 
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/git.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test git
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The tests in their own file run these functions against real git repositories made in temporary folders. They pin these promises:
+
+- `history_paths` keeps deleted paths, and `moves` follows a chain of renames to its last path;
+- a deletion that is not committed is still in `at_head`;
+- only a tracked note with no change since its last commit is `recoverable`;
+- a repository inside a bigger checkout reads its own paths, not the paths of the outer one;
+- with no git repository nothing is known and nothing is recoverable, and no error shows;
+- only a change that a sync would read puts the wiki behind: a commit that touches only the vault or an ignored path does not.
+
+The briefing tests reach this module through the flow that orders a sync when the wiki is behind and no note waits, and through the check that a linked worktree is told from its main checkout. The pipeline tests use it while generating, to find moved and gone notes.
+
+Unprotected: a missing `git` program (the tests cannot remove it), git older than 2.31 with its relative paths and the echoed flag line, a rebased-away base commit or a shallow clone, and a rename moved back and forth. `repo_name` for a worktree has only the indirect check of the briefing tests.
+
 ## Gotchas
 
 - Commits that touch only files a sync never reads (the vault, an editor's folder, ignored paths) never make the wiki look behind. Committing the wiki must not make it stale, and an agent ordered to sync would find nothing to change.

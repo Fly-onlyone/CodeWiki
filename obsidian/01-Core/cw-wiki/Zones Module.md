@@ -35,6 +35,25 @@ The five `ZONE_*` constants are the folder names: `00-Architecture` for the crat
 - [[RenderCtx]] — from `render_home`, `summary`
 - [[Filemap Module]] — from `build`
 
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+This module has no test of its own. The pipeline tests build whole vaults from fixture repositories and look at the paths of the notes, so they hold the folder names in place: a note lands under its zone folder, and the home note reaches every folder. Pipeline tests protect the pinned part of `cut`: an explained note keeps its place when the ranking would drop it, for a type note and for a folder note.
+
+Left unprotected: the exact text of the folder constants beyond what a path assertion happens to show, and `cut` with a limit of zero, with nothing pinned, or with a list that is not ranked. A renamed constant moves every note and only the path tests would notice.
+
 ## Gotchas
 
 - `cut` expects `ranked` to be in order already. It counts places from the start and does not sort.

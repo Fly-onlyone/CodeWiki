@@ -608,7 +608,8 @@ pub fn sync_page(report: &Value) -> Doc {
     ]));
     // CodeWiki writes each note's facts; a coding agent explains it.
     let unexplained = report["unexplained"].as_u64().unwrap_or(0) as usize;
-    let waiting = count("behind") + unexplained;
+    let incomplete = report["incomplete"].as_u64().unwrap_or(0) as usize;
+    let waiting = count("behind") + unexplained + incomplete;
     // Behind too, but their owner's: no agent's queue lists them.
     let edited = count("behind_edited");
     if waiting > 0 || count("merged") > 0 || edited > 0 {
@@ -621,6 +622,12 @@ pub fn sync_page(report: &Value) -> Doc {
             }),
             Stat::new("Not explained yet", unexplained),
         ];
+        if incomplete > 0 {
+            stats.push(Stat::new(
+                "Without the section about their tests",
+                incomplete,
+            ));
+        }
         if edited > 0 {
             stats.push(Stat::new("Behind, edited by hand", edited));
         }
@@ -656,11 +663,14 @@ pub fn sync_page(report: &Value) -> Doc {
 
 /// How many notes wait for a coding agent, from the queue of
 /// `GET /explanations?all=true`: those behind the code and those never
-/// explained. 0 until the queue has been read.
+/// explained, and those that lack the section about their tests. 0 until the
+/// queue has been read.
 pub fn waiting_count(queue: Option<&Value>) -> u64 {
     queue.map_or(0, |queue| {
         let counts = &queue["waiting"];
-        counts["behind"].as_u64().unwrap_or(0) + counts["unexplained"].as_u64().unwrap_or(0)
+        counts["behind"].as_u64().unwrap_or(0)
+            + counts["unexplained"].as_u64().unwrap_or(0)
+            + counts["incomplete"].as_u64().unwrap_or(0)
     })
 }
 
@@ -698,7 +708,8 @@ pub fn waiting_page(queue: Option<&Value>, auto: Option<Count>) -> Doc {
     };
     let counts = &queue["waiting"];
     let behind = counts["behind"].as_u64().unwrap_or(0);
-    doc.push(Block::Stats(vec![
+    let incomplete = counts["incomplete"].as_u64().unwrap_or(0);
+    let mut stats = vec![
         Stat::new("Behind the code", behind).tone(if behind > 0 {
             Tone::Warning
         } else {
@@ -708,9 +719,20 @@ pub fn waiting_page(queue: Option<&Value>, auto: Option<Count>) -> Doc {
             "Never explained",
             counts["unexplained"].as_u64().unwrap_or(0),
         ),
-        // The backend leaves `claimed` out when no agent holds a note.
-        Stat::new("Being written", queue["claimed"].as_u64().unwrap_or(0)),
-    ]));
+    ];
+    // The backend leaves `incomplete` out when no note lacks that section.
+    if incomplete > 0 {
+        stats.push(Stat::new(
+            "Without the section about their tests",
+            incomplete,
+        ));
+    }
+    // The backend leaves `claimed` out when no agent holds a note.
+    stats.push(Stat::new(
+        "Being written",
+        queue["claimed"].as_u64().unwrap_or(0),
+    ));
+    doc.push(Block::Stats(stats));
     let rows: Vec<Row> = list(&queue["notes"])
         .into_iter()
         .filter_map(|note| {
@@ -719,10 +741,10 @@ pub fn waiting_page(queue: Option<&Value>, auto: Option<Count>) -> Doc {
                 .as_str()
                 .filter(|title| !title.is_empty())
                 .unwrap_or(note_stem(path));
-            let mut detail = if note["why"] == "behind" {
-                "behind the code"
-            } else {
-                "never explained"
+            let mut detail = match note["why"].as_str() {
+                Some("behind") => "behind the code",
+                Some("incomplete") => "lacks the section about its tests",
+                _ => "never explained",
             }
             .to_string();
             if note["claimed"].as_bool().unwrap_or(false) {
@@ -2184,6 +2206,76 @@ mod tests {
         assert!(words.contains("Explanation may be behind: 0"), "{words}");
         assert!(words.contains("Behind, edited by hand: 1"), "{words}");
         assert!(!words.contains("wait for a coding agent"), "{words}");
+    }
+
+    #[test]
+    fn a_sync_counts_notes_without_their_tests_section() {
+        let page = sync_page(&json!({
+            "written": [], "kept": 8, "proposed": [], "removed": [], "adopted": [],
+            "notes_total": 8, "link_rate": 1.0,
+            "merged": [], "behind": ["a"], "unexplained": 1, "incomplete": 4
+        }));
+        let words = page.words();
+        assert!(
+            words.contains("Without the section about their tests: 4"),
+            "{words}"
+        );
+        assert!(
+            words.contains("6 notes wait for a coding agent to explain them."),
+            "{words}"
+        );
+        // Only incomplete notes wait: the page still points at the agent.
+        let page = sync_page(&json!({
+            "written": [], "kept": 8, "proposed": [], "removed": [], "adopted": [],
+            "notes_total": 8, "link_rate": 1.0, "unexplained": 0, "incomplete": 2
+        }));
+        let words = page.words();
+        assert!(
+            words.contains("2 notes wait for a coding agent to explain them."),
+            "{words}"
+        );
+        // None incomplete: the stat is not there.
+        let page = sync_page(&json!({
+            "written": [], "kept": 8, "proposed": [], "removed": [], "adopted": [],
+            "notes_total": 8, "link_rate": 1.0, "behind": ["a"], "unexplained": 1
+        }));
+        assert!(!page.words().contains("their tests"), "{}", page.words());
+    }
+
+    #[test]
+    fn the_waiting_page_lists_notes_that_lack_their_tests_section() {
+        let queue = json!({
+            "notes": [
+                { "path": "01-Core/Parser.md", "title": "Parser", "kind": "module",
+                  "why": "unexplained", "sources": ["src/parse.rs"] },
+                { "path": "01-Core/Lexer.md", "title": "Lexer", "kind": "module",
+                  "why": "incomplete", "sources": ["src/lex.rs"] },
+            ],
+            "matching": 2,
+            "waiting": { "behind": 0, "unexplained": 1, "incomplete": 1 }
+        });
+        let page = waiting_page(Some(&queue), None);
+        let words = page.words();
+        assert!(
+            words.contains("Without the section about their tests: 1"),
+            "{words}"
+        );
+        let details: Vec<Option<&str>> = rows(&page).iter().map(|r| r.detail.as_deref()).collect();
+        assert_eq!(
+            details,
+            [
+                Some("never explained"),
+                Some("lacks the section about its tests")
+            ]
+        );
+        assert_eq!(waiting_count(Some(&queue)), 2);
+        // None incomplete: no such stat.
+        let page = waiting_page(Some(&self::queue()), None);
+        assert!(
+            !page
+                .words()
+                .contains("Without the section about their tests")
+        );
     }
 
     /// A queue as `GET /explanations?all=true` answers it: behind first, a

@@ -46,6 +46,27 @@ And 2 more private items with no comment.
 
 - [[codewiki-app]] — from `page_content`
 
+## Tested by
+
+4 tests inline in `crates/codewiki-app/src/illustration.rs`.
+
+```sh
+cargo test -p codewiki-app illustration::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/illustration.rs`. They never draw anything: they check the lists, numbers and mappings that drawing depends on.
+
+They hold these promises:
+
+- Every component of the picture library from `cw_illustrate` has a branch in `render`. The test compares the library's names with a list of the four drawn ones, so a component added to the library fails until the renderer learns it.
+- A callout without a tone, or with `info`, is information. `warning` and `success` map to their tones, and `danger` maps to the error tone.
+- A full row of boxes, with the room of an arrow after each, fits the note's reading column.
+- `rows` spreads the boxes evenly over as few rows as allowed: four boxes make two rows of two, never three and one. For every flow length up to the maximum the rows add up to the box count and none holds more than the row limit.
+
+What they leave unprotected: the look of a picture. No test renders a step, an arrow, a numbered disc or an alert, so the layout, the arrow after the last box of a row, and the wrapping in a narrow pane are checked only by eye. Blank text being treated as absent, the `[Name]` fallback for an unknown component, and a `Step` outside a flow are not tested either.
+
 ## Gotchas
 
 - `render` matches on component names. A component added to `cw_illustrate::library` needs a branch here, and a test fails until it has one.

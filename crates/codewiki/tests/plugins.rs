@@ -360,7 +360,7 @@ fn has_template(kind: NoteKind) -> bool {
     use NoteKind::*;
     match kind {
         Home | Index => false,
-        Flow | Concept | Pattern | Integration | Operations | Glossary | Decision => true,
+        Flow | Concept | Pattern | Integration | Operations | Glossary | Decision | Suite => true,
     }
 }
 
@@ -378,6 +378,7 @@ fn note_style_skill_follows_the_lint() {
         Operations,
         Glossary,
         Decision,
+        Suite,
     ] {
         assert_eq!(has_template(kind), !kind.sections().is_empty(), "{kind:?}");
         if has_template(kind) {
@@ -397,6 +398,7 @@ fn note_style_skill_follows_the_lint() {
     // The kinds with a limit of their own.
     for (kind, limit) in [
         (Concept, cw_vault::lint::CONCEPT_MAX_WORDS),
+        (Suite, cw_vault::lint::CONCEPT_MAX_WORDS),
         (Integration, cw_vault::lint::INTEGRATION_MAX_WORDS),
     ] {
         assert_eq!(cw_vault::lint::max_words(kind), limit);
@@ -404,6 +406,11 @@ fn note_style_skill_follows_the_lint() {
         assert!(skill.contains(&length), "the skill lacks `{length}`");
     }
     assert_eq!(cw_vault::lint::max_words(Flow), cw_vault::lint::MAX_WORDS);
+    // The suite note shares the concept note's limit, and the skill says so.
+    assert!(
+        skill.contains("module, crate, type or test suite note"),
+        "the skill gives the suite note no limit of its own"
+    );
 }
 
 /// The fenced blocks of `text` that are marked with `language`.
@@ -495,7 +502,7 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
     }
 
     // Each section an agent writes, of every kind of note, is described.
-    for kind in [Flow, Concept, Pattern, Integration, Operations] {
+    for kind in [Flow, Concept, Pattern, Integration, Operations, Suite] {
         for heading in kind.agent_sections() {
             assert!(
                 skill.contains(&format!("| {heading} |")),
@@ -521,6 +528,60 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         )),
         "{plugin}"
     );
+    // The sections about tests: when to write them, what they hold, what to
+    // leave to the rules, and the note that waits for only one of them.
+    assert_eq!(cw_vault::TESTS_SECTION, "What the tests protect");
+    assert_eq!(
+        Suite.agent_sections(),
+        ["What it protects", "How it works", "Gotchas"]
+    );
+    let waiting_why = serde_json::to_value(cw_wiki::explanations::Why::Incomplete).unwrap();
+    assert_eq!(waiting_why, "incomplete");
+    for needle in [
+        // The reason a note waits that lacks only the tests section.
+        "`why` is `incomplete`",
+        // The reason `behind` gives when a test file starts to reach the code.
+        "now tests this code",
+        // What the rules write, which the agent must not repeat.
+        "`Tested by`",
+        "`Tests of <unit>`",
+        // The operations note about the tests.
+        "### Notes about tests",
+        "The `Testing` note** is an operations note",
+        // Written in the same submit as the other sections, never left out.
+        "write it in the same submit as the other sections",
+        "Never leave it out when the brief lists it",
+        // A note that waits as incomplete gets that section alone.
+        "send that section alone",
+        "Do not resend or rewrite the other sections",
+        // A crate's tests are found through its suite notes.
+        "read those notes with `read_note`",
+        // The three sections of a suite note.
+        "  - `What it protects`: the behaviour of the product",
+        "  - `How it works`: how a test in the suite is set up",
+        "  - `Gotchas`: what makes these tests fail for a reason other than a bug",
+        "the counts and the list of files no test reaches",
+        "No test reaches this code.",
+        "No test file reaches this code within three steps.",
+        "not a measured coverage figure",
+    ] {
+        assert!(
+            skill.contains(needle),
+            "{plugin}: the skill lacks `{needle}`"
+        );
+    }
+    let generator = read("crates/cw-wiki/src/generate.rs");
+    assert!(generator.contains("{test} now tests this code"));
+    let facts = read("crates/cw-wiki/src/render/test_notes.rs");
+    for sentence in [
+        "No test reaches this code.",
+        "No test file reaches this code within three steps.",
+    ] {
+        assert!(
+            facts.contains(sentence),
+            "the rules never write `{sentence}`"
+        );
+    }
     // It sends the agent to the reference beside it, which exists.
     assert!(skill.contains("`pictures.md`"));
     assert!(
@@ -627,6 +688,10 @@ fn note_writer_agent_claims_and_names_its_model() {
     assert!(agent.contains("`model: claude-code`"));
     // Several agents run at once for a large batch; each lists once.
     assert!(agent.contains("List once."));
+    // A note that lacks only the section about its tests gets that alone.
+    assert!(agent.contains("`why` is `incomplete`"));
+    assert!(agent.contains("`What the tests protect` alone"));
+    assert!(agent.contains("now tests this code"));
     // The briefing names the agent as the plugin namespaces it.
     let briefing = read("crates/cw-wiki/src/briefing.rs");
     assert!(briefing.contains("`codewiki:note-writer`"));

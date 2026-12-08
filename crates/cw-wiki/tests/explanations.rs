@@ -140,7 +140,8 @@ fn the_queue_lists_what_waits_and_counts_all_of_it() {
         queue.waiting,
         Counts {
             behind: 0,
-            unexplained: explainable
+            unexplained: explainable,
+            incomplete: 0
         }
     );
     assert_eq!(explanations::waiting_counts(root).unwrap(), queue.waiting);
@@ -232,6 +233,9 @@ fn a_brief_says_which_sections_are_the_agents() {
     assert_eq!(brief.title, "Price");
     assert_eq!(brief.text, read(root, &format!("obsidian/{PRICE}")));
     assert_eq!(brief.base, cw_vault::body_hash(&brief.text));
+    // No test reaches `Price`, so the section about its tests is not one of
+    // the agent's.
+    assert!(!entry(root, PRICE).tested);
     let yours: Vec<&str> = brief.yours.iter().map(|y| y.heading.as_str()).collect();
     assert_eq!(yours, ["What it does", "How it works", "Gotchas"]);
     assert!(
@@ -247,7 +251,14 @@ fn a_brief_says_which_sections_are_the_agents() {
     );
     assert_eq!(
         brief.rules,
-        ["Source", "Items", "Depends on", "Used by", "See also"]
+        [
+            "Source",
+            "Items",
+            "Depends on",
+            "Used by",
+            "Tested by",
+            "See also"
+        ]
     );
     assert_eq!(brief.sources.len(), 1);
     assert_eq!(brief.sources[0].path, "crates/engine/src/pricing.rs");
@@ -303,7 +314,8 @@ fn a_submission_is_woven_into_the_note_and_recorded() {
             pictures: 2,
             waiting: Counts {
                 behind: 0,
-                unexplained: waiting.unexplained - 1
+                unexplained: waiting.unexplained - 1,
+                incomplete: 0
             },
         }
     );
@@ -489,7 +501,8 @@ fn a_sync_counts_as_waiting_only_what_the_queue_lists() {
         explanations::waiting_counts(root).unwrap(),
         Counts {
             behind: report.behind.len(),
-            unexplained: report.unexplained
+            unexplained: report.unexplained,
+            incomplete: report.incomplete
         }
     );
     let queue = explanations::queue(
@@ -1061,4 +1074,433 @@ fn every_lists_all_waiting_notes_and_marks_the_claimed() {
             .windows(2)
             .all(|w| (w[0].why, &w[0].path) <= (w[1].why, &w[1].path))
     );
+}
+
+const TESTS: &str = "What the tests protect";
+const DOES: &str = "A price is a whole number of ticks.";
+const PROTECTS: &str = "The tests pin the zero price, which every empty book starts from.";
+/// A file no note is about, so that only an agent that says it read it
+/// is written from it.
+const NOTES: &str = "docs/notes.txt";
+
+/// [`repo`] with a test file that reaches `Price`, synced again.
+fn tested_repo() -> tempfile::TempDir {
+    let dir = repo();
+    let r = dir.path();
+    write(
+        r,
+        "crates/engine/tests/pricing.rs",
+        "use engine::pricing::Price;\n\n#[test]\nfn zero() {\n    let _ = Price::zero();\n}\n",
+    );
+    write(r, NOTES, "Notes on the engine.\n");
+    sync(r);
+    assert!(entry(r, PRICE).tested);
+    dir
+}
+
+/// Explain `Price` in every section of the agent's but the one about its
+/// tests.
+fn explain_price_but_its_tests(root: &Path) -> Outcome {
+    let sent = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    submit(root, PRICE, &sent)
+}
+
+fn every_why(root: &Path) -> Vec<(String, Why)> {
+    explanations::every(root, &[])
+        .unwrap()
+        .notes
+        .into_iter()
+        .map(|n| (n.path, n.why))
+        .collect()
+}
+
+#[test]
+fn an_explained_tested_note_without_the_section_about_its_tests_waits_as_incomplete() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let before = explanations::waiting_counts(root).unwrap();
+    assert_eq!(before.incomplete, 0);
+
+    let outcome = explain_price_but_its_tests(root);
+    assert_eq!(
+        outcome,
+        Outcome::Saved {
+            path: PRICE.into(),
+            sections: vec![
+                "What it does".into(),
+                "How it works".into(),
+                "Gotchas".into()
+            ],
+            pictures: 0,
+            waiting: Counts {
+                behind: 0,
+                unexplained: before.unexplained - 1,
+                incomplete: 1,
+            },
+        }
+    );
+    let waiting = every_why(root);
+    assert_eq!(
+        waiting.last(),
+        Some(&(PRICE.to_string(), Why::Incomplete)),
+        "{waiting:?}"
+    );
+    assert_eq!(
+        waiting
+            .iter()
+            .filter(|(_, why)| *why == Why::Incomplete)
+            .count(),
+        1
+    );
+    // A sync counts it the same way, and the queue says so in its JSON.
+    let report = sync(root);
+    assert_eq!(report.incomplete, 1, "{report:?}");
+    let queue = serde_json::to_value(explanations::every(root, &[]).unwrap()).unwrap();
+    assert_eq!(queue["waiting"]["incomplete"], 1, "{queue}");
+    let price = queue["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["path"] == PRICE)
+        .unwrap();
+    assert_eq!(price["why"], "incomplete");
+
+    // The same note when no test reaches it: it does not wait.
+    let vault = root.join("obsidian");
+    let mut meta = VaultMeta::load(&vault).unwrap();
+    let id = meta.by_path(PRICE).unwrap().id.clone();
+    meta.notes.get_mut(&id).unwrap().tested = false;
+    meta.save(&vault).unwrap();
+    assert_eq!(explanations::waiting_counts(root).unwrap().incomplete, 0);
+    assert!(!every_why(root).iter().any(|(path, _)| path == PRICE));
+}
+
+#[test]
+fn no_count_of_incomplete_notes_is_written_when_there_is_none() {
+    let dir = repo();
+    let root = dir.path();
+    let counts = serde_json::to_value(explanations::waiting_counts(root).unwrap()).unwrap();
+    assert!(counts.get("incomplete").is_none(), "{counts}");
+    let report = serde_json::to_value(sync(root)).unwrap();
+    assert!(report.get("incomplete").is_none(), "{report}");
+}
+
+#[test]
+fn a_hand_edited_incomplete_note_does_not_wait() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    assert!(matches!(
+        explain_price_but_its_tests(root),
+        Outcome::Saved { .. }
+    ));
+    assert_eq!(explanations::waiting_counts(root).unwrap().incomplete, 1);
+    let note = read(&vault, PRICE);
+    write(&vault, PRICE, &format!("{note}\nA line its owner wrote.\n"));
+    assert_eq!(explanations::waiting_counts(root).unwrap().incomplete, 0);
+    assert!(!every_why(root).iter().any(|(path, _)| path == PRICE));
+}
+
+#[test]
+fn behind_comes_first_then_never_explained_then_incomplete() {
+    const FIRST: &str = "Plain words about this note.";
+    let dir = tested_repo();
+    let root = dir.path();
+    // Every note is explained in full, but one that stays unexplained, one
+    // that lacks the section about its tests, and one written from a file
+    // that changes next.
+    for note in explanations::every(root, &[]).unwrap().notes {
+        if [BOOK, PRICE, FLOW].contains(&note.path.as_str()) {
+            continue;
+        }
+        let brief = explanations::brief(root, &note.path).unwrap();
+        let sections: Vec<(&str, &str)> = brief
+            .yours
+            .iter()
+            .map(|y| (y.heading.as_str(), FIRST))
+            .collect();
+        let outcome = submit(root, &note.path, &submission(root, &note.path, &sections));
+        assert!(matches!(outcome, Outcome::Saved { .. }), "{outcome:?}");
+    }
+    assert!(matches!(
+        explain_price_but_its_tests(root),
+        Outcome::Saved { .. }
+    ));
+    let mut sent = submission(root, FLOW, &[("How it works", FIRST)]);
+    sent.read = vec![NOTES.into()];
+    assert!(matches!(submit(root, FLOW, &sent), Outcome::Saved { .. }));
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    let report = sync(root);
+    assert_eq!(report.behind, [FLOW], "{report:?}");
+    assert_eq!(
+        (report.unexplained, report.incomplete),
+        (1, 1),
+        "{report:?}"
+    );
+
+    let queue = explanations::queue(root, &Scope::default()).unwrap();
+    assert_eq!(
+        queue.waiting,
+        Counts {
+            behind: 1,
+            unexplained: 1,
+            incomplete: 1
+        }
+    );
+    assert_eq!(queue.waiting.total(), 3);
+    let listed: Vec<(&str, Why)> = queue
+        .notes
+        .iter()
+        .map(|n| (n.path.as_str(), n.why))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            (FLOW, Why::Behind),
+            (BOOK, Why::Unexplained),
+            (PRICE, Why::Incomplete)
+        ]
+    );
+}
+
+#[test]
+fn a_brief_gives_the_section_about_tests_only_for_a_tested_note() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let brief = explanations::brief(root, PRICE).unwrap();
+    let yours: Vec<&str> = brief.yours.iter().map(|y| y.heading.as_str()).collect();
+    assert_eq!(yours, ["What it does", "How it works", TESTS, "Gotchas"]);
+    // Listed like any section of the agent's: empty until written.
+    let tests = &brief.yours[2];
+    assert_eq!(
+        (
+            tests.text.as_str(),
+            tests.written_by.as_str(),
+            tests.prose_only
+        ),
+        ("", "nobody", false)
+    );
+    assert!(
+        brief.rules.iter().any(|r| r == "Tested by"),
+        "{:?}",
+        brief.rules
+    );
+
+    // `OrderBook` is reached by no test: no section about tests is the
+    // agent's, and `Tested by` is still the rules'.
+    assert!(!entry(root, BOOK).tested);
+    let brief = explanations::brief(root, BOOK).unwrap();
+    assert!(!brief.yours.iter().any(|y| y.heading == TESTS));
+    assert!(
+        brief.rules.iter().any(|r| r == "Tested by"),
+        "{:?}",
+        brief.rules
+    );
+}
+
+#[test]
+fn the_section_about_tests_is_refused_for_a_note_no_test_reaches() {
+    let dir = repo();
+    let root = dir.path();
+    let found = issues(submit(
+        root,
+        PRICE,
+        &submission(root, PRICE, &[(TESTS, PROTECTS), ("Items", "Mine.")]),
+    ));
+    assert_eq!(
+        found,
+        [
+            "`What the tests protect` is not a section of this note: no test reaches its code",
+            "`Items` is not a section an agent writes in this kind of note; yours are: What it does, How it works, Gotchas",
+        ]
+    );
+    assert_eq!(entry(root, PRICE).explained, None);
+    // In a kind without that section, tests or none, the answer is the
+    // general one.
+    let found = issues(submit(
+        root,
+        FLOW,
+        &submission(root, FLOW, &[(TESTS, PROTECTS)]),
+    ));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with(
+            "`What the tests protect` is not a section an agent writes in this kind of note; yours are: "
+        ),
+        "{found:?}"
+    );
+
+    // A note a test reaches has four.
+    let dir = tested_repo();
+    let root = dir.path();
+    let found = issues(submit(
+        root,
+        PRICE,
+        &submission(root, PRICE, &[("Items", "Mine.")]),
+    ));
+    assert_eq!(
+        found,
+        [
+            "`Items` is not a section an agent writes in this kind of note; yours are: What it does, How it works, What the tests protect, Gotchas"
+        ]
+    );
+}
+
+#[test]
+fn the_section_about_tests_alone_completes_an_incomplete_note() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    explain_price_but_its_tests(root);
+    let before = explanations::waiting_counts(root).unwrap();
+    assert_eq!(before.incomplete, 1);
+
+    let outcome = submit(root, PRICE, &submission(root, PRICE, &[(TESTS, PROTECTS)]));
+    assert_eq!(
+        outcome,
+        Outcome::Saved {
+            path: PRICE.into(),
+            sections: vec![
+                "What it does".into(),
+                "How it works".into(),
+                TESTS.into(),
+                "Gotchas".into()
+            ],
+            pictures: 0,
+            waiting: Counts {
+                incomplete: 0,
+                ..before
+            },
+        }
+    );
+    let note = read(&vault, PRICE);
+    for text in [DOES, WORKS, PROTECTS, GOTCHA] {
+        assert!(note.contains(text), "{text} in {note}");
+    }
+    assert!(!every_why(root).iter().any(|(path, _)| path == PRICE));
+    // What it was written from holds the test file the note lists.
+    let saved = entry(root, PRICE);
+    let from: Vec<String> = saved
+        .explained
+        .unwrap()
+        .sources
+        .into_iter()
+        .map(|s| s.path)
+        .collect();
+    assert!(
+        from.contains(&"crates/engine/tests/pricing.rs".to_string()),
+        "{from:?}"
+    );
+    // A sync agrees: nothing is behind and nothing incomplete.
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+    assert_eq!(report.incomplete, 0);
+}
+
+/// The files the explanation of `note` was written from.
+fn written_from(root: &Path, note: &str) -> Vec<String> {
+    entry(root, note)
+        .explained
+        .unwrap()
+        .sources
+        .into_iter()
+        .map(|s| s.path)
+        .collect()
+}
+
+/// Explain `Price` in every section but the one about its tests, having
+/// read [`NOTES`] beside its sources.
+fn explain_price_from_notes(root: &Path) {
+    let mut sent = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    sent.read = vec![NOTES.into()];
+    assert!(matches!(submit(root, PRICE, &sent), Outcome::Saved { .. }));
+    assert!(written_from(root, PRICE).contains(&NOTES.to_string()));
+}
+
+#[test]
+fn a_section_sent_alone_keeps_what_the_other_sections_were_written_from() {
+    let dir = tested_repo();
+    let root = dir.path();
+    explain_price_from_notes(root);
+    // The section about tests alone; the other three are kept, and so is
+    // what their writer read.
+    let alone = submission(root, PRICE, &[(TESTS, PROTECTS)]);
+    assert!(matches!(submit(root, PRICE, &alone), Outcome::Saved { .. }));
+    assert!(
+        written_from(root, PRICE).contains(&NOTES.to_string()),
+        "{:?}",
+        written_from(root, PRICE)
+    );
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+    assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
+
+    // Sent alone again, the kept sections still stand on the file as it was
+    // read: the note is behind until they are written again.
+    let alone = submission(root, PRICE, &[(TESTS, PROTECTS)]);
+    assert!(matches!(submit(root, PRICE, &alone), Outcome::Saved { .. }));
+    assert!(entry(root, PRICE).behind.is_empty());
+    sync(root);
+    assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
+}
+
+#[test]
+fn a_submission_that_writes_every_recorded_section_again_replaces_what_it_was_written_from() {
+    let dir = tested_repo();
+    let root = dir.path();
+    explain_price_from_notes(root);
+    let all = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            (TESTS, PROTECTS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    assert!(matches!(submit(root, PRICE, &all), Outcome::Saved { .. }));
+    assert!(!written_from(root, PRICE).contains(&NOTES.to_string()));
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+    assert!(entry(root, PRICE).behind.is_empty());
+}
+
+#[test]
+fn a_note_behind_the_code_that_lacks_the_section_about_tests_waits_as_behind() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let mut sent = submission(root, PRICE, &[("Gotchas", GOTCHA)]);
+    sent.read = vec!["crates/engine/src/book.rs".into()];
+    assert!(matches!(submit(root, PRICE, &sent), Outcome::Saved { .. }));
+    let book = read(root, "crates/engine/src/book.rs")
+        .replace("self.best = price;", "self.best = price; let _ = 0;");
+    write(root, "crates/engine/src/book.rs", &book);
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+    assert_eq!(report.incomplete, 0, "{report:?}");
+    let price = every_why(root)
+        .into_iter()
+        .find(|(path, _)| path == PRICE)
+        .unwrap();
+    assert_eq!(price.1, Why::Behind);
+    assert_eq!(explanations::waiting_counts(root).unwrap().incomplete, 0);
 }

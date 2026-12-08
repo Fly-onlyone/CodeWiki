@@ -128,6 +128,15 @@ pub struct NoteEntry {
     /// Set while the note stays although what it describes is gone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gone: Option<Gone>,
+    /// Whether a test reaches the note's code, set by every sync. It decides
+    /// whether the note has the section `What the tests protect`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tested: bool,
+    /// The test files the `Tested by` section of the note listed at the last
+    /// sync. They are among `sources`. A file that leaves this list no longer
+    /// makes the explanation behind.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub test_sources: Vec<String>,
 }
 
 /// Hash used to tell whether a note changed on disk.
@@ -275,7 +284,21 @@ mod tests {
             behind: Vec::new(),
             cited: Vec::new(),
             gone: None,
+            tested: false,
+            test_sources: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_tested_flag_is_written_only_when_set() {
+        let mut e = entry("a", "01-Core/A.md", "src/a.rs");
+        let off = serde_json::to_string(&e).unwrap();
+        assert!(!off.contains("tested"), "{off}");
+        assert!(!serde_json::from_str::<NoteEntry>(&off).unwrap().tested);
+        e.tested = true;
+        let on = serde_json::to_string(&e).unwrap();
+        assert!(on.contains(r#""tested":true"#), "{on}");
+        assert_eq!(serde_json::from_str::<NoteEntry>(&on).unwrap(), e);
     }
 
     #[test]

@@ -28,8 +28,33 @@ Three small text helpers that the generated notes use to write sentences: a name
 
 - [[Filemap Module]] — from `build`, `file_lines`, `folder_bullet`, `folder_summary`
 - [[RenderCtx]] — from `composition`, `render_crate`, `render_crate_flow`, `render_home`
+- [[cw-wiki]] — from `render_suite`, `render_testing`, `suite_summary`, `tested_by`
 - [[Plan Module]] — from `module_title`, `plan`
 - [[Tally]] — from `names_up_to`
+
+## Tested by
+
+2 tests inline in `crates/cw-wiki/src/words.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib words::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests pin the three helpers on a few examples. `title_case` gives `Hash` for `hash`, `Note Lifecycle` for `note_lifecycle`, and `Cw Core` for `cw-core`, so both separators are treated alike. `count` writes `1 module` and `3 modules`. `join_and` writes `a and b` for two items and `a, b, and c` for three, with the comma before the last `and`.
+
+The integration tests of the vault pipeline, the explanation queue, the health check, the decisions and the agent files run these helpers through the notes they write. They check whole notes, so a changed word in a sentence would show up there, but only where a test reads that sentence.
+
+Left unprotected: `count(0, ...)`, an empty list and a one-item list in `join_and`, a name with empty pieces such as a double underscore, and nouns with an irregular plural. Nothing fails if those change.
 
 ## Gotchas
 

@@ -71,6 +71,26 @@ And 32 more items.
 - [[codewiki-app]] — from `AppView`, `body`, `diagram_viewer_view`, `doc_element`
 - [[Backdrop Module]] — from `Shell`, `new`, `render`, `set`
 
+## Tested by
+
+4 tests inline in `crates/codewiki-app/src/doc_view.rs`.
+
+```sh
+cargo test -p codewiki-app doc_view::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/doc_view.rs`. They need no window: they test only the two pure helpers `strips` and `kept_top`.
+
+They hold these promises:
+
+- A page is cut into strips in a fixed order: the title, one strip per block, and for a table longer than `SPLIT_ROWS` a head strip plus one strip per row. A table at the limit stays one strip. An empty page is only its title.
+- A table inside a card is never split, however long.
+- When a page is updated live, `kept_top` keeps the reader's place if it still exists, moves it to the last strip if the page got shorter, and never goes below the first strip.
+
+What they leave unprotected: all of the drawing. No test draws a block, a link, a select, a secret, the search field or a stat tile, and none checks that an action reaches `on_action`. The cached page, the deferred notify (`notify_after_draw`), the `PageSlot` and the remeasure after a zoom change are verified only by running the app. A change to how a block looks or behaves passes every test here.
+
 ## Gotchas
 
 - `notify_after_draw` defers the notify. A notify made during a frame marks the view but asks for no frame, so with reduced motion a new page stayed blank until the pointer moved. `PageSlot::set` and `DocPage::set_search` use it, and so does the app when it changes a note view's top room for the find card (`space_for_find`) or when the find results change.

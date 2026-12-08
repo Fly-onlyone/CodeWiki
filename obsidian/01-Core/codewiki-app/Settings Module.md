@@ -34,6 +34,25 @@ A [[FieldId]] tells where its value lives, whether it is a secret, and what an e
 - [[Settings View Module]] — from `State`
 - [[Block]] — from `Block`
 
+## Tested by
+
+4 tests inline in `crates/codewiki-app/src/settings.rs`.
+
+```sh
+cargo test -p codewiki-app settings::
+```
+
+## What the tests protect
+
+The tests check the tables that the Settings page is built from.
+
+- The categories are the seven, with these labels and in this order. The order is the order of the list on the page, so a reorder fails a test.
+- A slug names one category and round-trips. Case and surrounding spaces are ignored. An empty slug, an unknown one, and the old `ai` slug of the page CodeWiki once had all open the first category, so an old startup argument still lands on a real page.
+- Each category has an icon of its own.
+- Every field has a placeholder. A field with a place in the backend's settings has a place no other field shares, so two inputs never save into one setting. Only the remote address and token live in the app. The secrets are exactly the keys and the token, and every secret the backend keeps is an `api_key`.
+
+Not protected: `Note`, which has no logic. The tests do not check that a page builds each category or field, that placeholders show sensible addresses, or that a secret is hidden when drawn. These live in the pages and view modules. A new field that is added to `ALL` but not to `secret` would pass unless it is a key the test names.
+
 ## Gotchas
 
 - Nothing here draws. Changing how a setting looks happens in the pages and view modules, not here.

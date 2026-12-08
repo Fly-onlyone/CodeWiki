@@ -66,6 +66,33 @@ Defined at the crate root:
 - [[Serve Module]] — from `run`
 - [[Inner]] — from `Inner`
 
+## Tested by
+
+13 tests inline in the crate's source files.
+
+- [[Tests of cw-server]]
+- [[Tests of cw-server (api.rs)]]
+
+```sh
+cargo test -p cw-server
+```
+
+## What the tests protect
+
+The crate is tested through its router, in-process, with no socket and no model server, plus tests that run `serve` over a real socket. The test programs hold the promises of the backend.
+
+The API suite holds:
+
+- Only `/v1/health` is open; every other route needs the token. Shutdown needs the token, and the shutdown route ends `serve`.
+- The status counts only bridge calls, shows an update only while it runs, and counts pending proposals per repository by their ids.
+- Settings: defaults, saving, secrets never shown, a failed change changing nothing, environment-set values locked, and no changes from a server that listens beyond this machine.
+- The repository flow: register, update, read notes, test and analysis routes, workspace and contracts views, linked worktrees, proposals approved or rejected, and the git webhook (off without a secret, signed when on).
+- Agents explain a note through the routes, and claims on waiting notes are lent to one agent, freed on save, and kept after a refused submit.
+
+The job suite holds the background embedding job: one job at a time, cancel, failure with a reason, retry after a successful Test, and one try at start.
+
+Unprotected: the one second inline budget, the startup tidying of worktrees under the write lock, the bridge client header handling beyond the status count, and `serve` failing to bind.
+
 ## Gotchas
 
 - `settings_writable` is false for a server that listens beyond this machine. Otherwise a token holder could point a provider address at their own host and be sent the API key. The embedding job routes are closed for the same reason.

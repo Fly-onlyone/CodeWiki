@@ -60,6 +60,41 @@ With no owning crate, the file path itself becomes the module path.
 - [[Testmap Module]] — from `command`
 - [[Machine]] — from `describe`
 
+## Tested by
+
+4 tests inline in `crates/cw-parse/src/workspace.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
+- and 4 more
+
+```sh
+cargo test -p cw-parse --lib workspace::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test gitintel
+cargo test -p cw-wiki --test health
+```
+
+## What the tests protect
+
+The inline tests feed manifest texts, a lock file and a list of crates to the functions of this module.
+
+They hold in place:
+
+- `parse_manifest` reads the package name, swaps `-` for `_`, lists `deps` from `[dependencies]` only, and lists `code_deps` with dev, build and target-specific tables, sorted and without repeats. It tells a library from a binary by the files, and a virtual workspace manifest gives nothing.
+- `dependency_specs` returns dependencies in name order and merges one that several tables name. A `workspace = true` entry takes its version from the workspace and adds the member's features. Default features are off if any entry turns them off, a renamed package keeps its real name, a path dependency has an empty version, and without the workspace text the shared version is empty. Text that is not TOML gives an empty list.
+- `locked_versions` keeps every version of a package in file order, and bad TOML gives an empty map.
+- `package_description` folds a multi-line description to one line and gives nothing when there is none.
+- `module_path` maps `lib.rs`, `mod.rs`, plain files, `main.rs`, `tests`, a root crate, `src/bin` files and `build.rs` to the module names.
+
+The `cw-wiki` test files scan fixtures and check the wiki built from these facts. They would show a changed description or version, but not why.
+
+Left unprotected: `owning_crate` is tested only through `module_path`. A library crate with `src/main.rs` getting `main` is checked, but a path that is not repo-relative, a crate nested inside another crate's folder, and a dependency table with both a version and a git source are not.
+
 ## Gotchas
 
 - `dependency_specs` and `locked_versions` hide parse errors. A bad file gives an empty result. `parse_manifest` is the only function that returns an error.

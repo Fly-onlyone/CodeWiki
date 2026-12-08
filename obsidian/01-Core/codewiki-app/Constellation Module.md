@@ -61,6 +61,14 @@ And 9 more items.
 
 - [[Backdrop Module]] — from `Shell`, `drift`, `new`, `sky`
 
+## Tested by
+
+16 tests inline in `crates/codewiki-app/src/constellation.rs`.
+
+```sh
+cargo test -p codewiki-app constellation::
+```
+
 ## Gotchas
 
 - The sky never changes, and nothing is asked of the backend. Changing `SEED` or the grid redraws every user's sky.

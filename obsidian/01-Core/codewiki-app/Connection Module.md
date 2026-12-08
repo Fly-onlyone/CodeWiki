@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-Nothing here touches GPUI or the network. After each status poll `main.rs` hands `Supervisor` what the poll found, asks it whether an attempt is due, runs that attempt in a task of its own and hands the result back. A sequence number drops the result of an attempt that the user overtook by switching backends or pressing "Try again".
+The app talks to a backend process that can disappear: it may crash, be updated, or run on another machine. This module decides when the app should try to reach the backend again and what each try may do. It is pure logic with no window, network or clock of its own: the app tells it what a status poll found and what time it is, and it answers whether an attempt is due. The same waiting rule also serves the retry of the embedding server on its settings page. A sequence number lets the app ignore the result of an attempt that the user has already overtaken.
 
 ## Source
 
@@ -51,6 +51,31 @@ Separately, `embed_step` and `embed_came_up` decide about the embedding server: 
 - [[codewiki-app]] — from `embed_step`, `load_embed_models`, `probe_embed_models`, `reach`
 - [[Settings View Module]] — from `State`, `new`
 - [[Doc View Module]] — from `show`
+
+## Tested by
+
+16 tests inline in `crates/codewiki-app/src/connection.rs`.
+
+```sh
+cargo test -p codewiki-app connection::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/connection.rs`. They pass `Instant` values by hand, so they never wait.
+
+They hold these promises:
+
+- The waits double from a first value up to a cap, for the backend and for the embedding server, and `reset` starts again. A first wait above the cap becomes the cap.
+- `embed_step` retries only when all conditions hold, and a hidden window waits instead of asking. `embed_came_up` is true only for a change from not reachable to reachable for the same provider.
+- The backend counts as lost after two silent polls in a row. An answer or a poll not made resets the count, and a loss already open starts no second one.
+- A lost local backend gets one `Full` attempt at once and then only `ProbeOnly` attempts. A lost remote backend never gets a `Full` one.
+- Only one attempt runs at a time, and the offline page looks after each wait.
+- `restart` and `retry_now` drop the results of earlier attempts, and the waits start again from the first.
+- `lose` marks a backend as lost without a poll, and on a loss under way it lets a local backend be started again.
+- An answered poll during a loss makes the next attempt due now.
+
+What they leave unprotected: the code in `main.rs` that runs the attempts and calls these functions. A wrong call order there passes every test here. `Supervisor::succeeded` on a result with no loss open is not tried, and neither are very long runs of failures.
 
 ## Gotchas
 

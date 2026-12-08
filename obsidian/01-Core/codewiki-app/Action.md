@@ -50,6 +50,20 @@ Declared as `pub enum Action`.
 - [[Toasts Module]] — from `Notice`
 - [[Block]] — from `Block`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/doc.rs`.
+
+```sh
+cargo test -p codewiki-app doc::
+```
+
+## What the tests protect
+
+The tests in this file read pages through `Doc::actions`. They hold in place that the actions of a page come out in page order, with the actions of a row's aside buttons after the row's own action, in the order the buttons were added. They also check that a link to a symbol carries the symbol action with the full name, and that actions inside a card are found.
+
+What they leave open: no test runs an action. `run_action` and `run_settings_action` are not reached from here, so a variant that is handled wrongly, or not at all, fails no test. The rule that a locked or disabled control offers no action, and the meaning of `SetSetting` without a value, are checked only in the tests of the pages that build them.
+
 ## Gotchas
 
 - `Action` derives `PartialEq`, so tests compare whole actions, as the page tests do with `Doc::actions`.

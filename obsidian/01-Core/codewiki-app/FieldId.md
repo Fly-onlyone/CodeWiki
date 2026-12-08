@@ -41,6 +41,25 @@ Members:
 - [[Block]] — from `Block`
 - [[Doc]] — from `fields`
 
+## Tested by
+
+4 tests inline in `crates/codewiki-app/src/settings.rs`.
+
+```sh
+cargo test -p codewiki-app settings::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/settings.rs`. A test walks every id in `ALL` and holds these promises:
+
+- Every field has a non-empty placeholder.
+- A field kept by the backend has a `place` that no other field shares, so two inputs never write to the same backend setting.
+- Only the remote address and the remote token have no `place`.
+- The secrets are exactly the four keys and the remote token, in that order, and every secret that the backend keeps is stored under the field name `api_key`.
+
+What they leave unprotected: the section and field names themselves. A test checks that they are unique, not that the backend accepts them, so a typo passes until a save fails. The placeholder texts are not checked for content. The test of the secret list is exact, so a new key field fails it, which is the intended prompt to decide whether it is secret. Nothing checks that a secret is hidden on screen: that lives in [[Settings Pages Module]] and the views.
+
 ## Gotchas
 
 - Every field kept by the backend must have a place of its own. A test checks that no two share one.

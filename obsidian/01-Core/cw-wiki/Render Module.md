@@ -16,11 +16,11 @@ Turns each planned note into Markdown, with no model involved. Every sentence co
 
 ## How it works
 
-`RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, or the file-level notes for source no parser maps (a unit or a folder). Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout, so agent-written sections and rule-written ones share one format. Map notes (`_index`) and the home note are built by hand and skip `Doc`. The home note also links the top folders of notes their owner wrote, so none is cut off from the map.
+`RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, a test suite, the Testing guide, or the file-level notes for source no parser maps. Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout, so agent-written sections and rule-written ones share one format. Crate, module and type notes also get a `Tested by` section, built from the tests that reach their code. Map notes (`_index`) and the home note are built by hand and skip `Doc`.
 
-The walk-through of calls and the item lists come from the child module `explain`, which now lives in its own file under the `render` folder (see [[Explain Module]]).
+Three child modules hold the larger parts. `explain` writes the walk-through of calls and the item lists (see [[Explain Module]]). `test_notes` works out which tests reach each note and writes suite notes, the Testing guide and `Tested by` (see [[Test Notes Module]]). The build commands of the operations note come from a separate commands module, which reads them off the repository's build files, so this file no longer holds them.
 
-The folder names come from the `ZONE_*` constants of [[Zones Module]]. `join_and` (lists with an Oxford comma) and `count` (pluralising) come from [[Words Module]]. They are imported, not defined here.
+Folder names come from the `ZONE_*` constants of [[Zones Module]]. `join_and` and `count` come from [[Words Module]].
 
 The helpers that stay here are small. `zone_label` turns `01-Core` into `Core`. `language_name`, `unit_noun` and `external_noun` choose words such as crate or package. `build_role` names a build file. `lower_first` lowercases the first letter of a summary so it fits after a dash in a bullet. `cpp_override`, `csharp_override` and `kotlin_override` write the stub a type needs to take on a member of an interface, for pattern notes.
 
@@ -47,9 +47,9 @@ The helpers that stay here are small. `zone_label` turns `01-Core` into `Core`. 
 - `fn starts_with_language_unit(text: &str) -> bool` — true for the sentence of a unit that starts with the name of its language and that name is an ordinary word: `Go module `app` with 3 packages.` keeps its capital, a sentence that starts with "Go to" does not. (`C`, `C++` and `C#` are never lowered, whatever follows.).
 - `const PROPER_NOUNS: [&str; 18]` — product and technology names that keep their capital at the start of a list item.
 
-And 4 more items.
+And 3 more items.
 
-Submodules: [[Explain Module]].
+Submodules: [[Explain Module]], [[Test Notes Module]].
 
 ## Depends on
 
@@ -64,8 +64,33 @@ Submodules: [[Explain Module]].
 ## Used by
 
 - [[RenderCtx]] — from `RenderCtx`, `composition`, `dep_bullets`, `link`
+- [[cw-wiki]] — from `render_suite`, `render_testing`, `suite_summary`, `tested_by`
 - [[Generate Module]] — from `generate_with`
 - [[Explain Module]] — from `items`
+
+## Tested by
+
+5 tests inline in `crates/cw-wiki/src/render.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib render::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests pin the small text helpers on hand-made strings: the lowercasing of a summary's first letter (code, acronyms and product names keep their capital) and the override stubs for C++, C# and Kotlin members.
+
+The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces: each kind of note has the sections the vault linter requires, notes of tested code carry a `Tested by` section, suite and Testing notes appear, the home note links hand-written top folders, and a note that agents explained keeps its sections when the rules render it again.
+
+Left unprotected: the exact sentences of summaries and bullets are checked only where a fixture quotes them. The cap of eight hand-written names per folder in the home note, the Oxford-comma lists and the language-specific wording have no test of their own, so a small change in wording would pass unless a fixture happens to quote it.
 
 ## Gotchas
 

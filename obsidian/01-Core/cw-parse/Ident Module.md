@@ -32,6 +32,30 @@ Turns a folder or file name into a piece of a qualified name. Qualified names jo
 - [[GoModules]] — from `package_of`
 - [[PythonRoots]] — from `module`
 
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+`sanitize` has no test of its own: the file holds no inline test, and I found no test that calls it directly. It is reached only through its callers:
+
+- The inline tests of the Go module readers check names such as `example_com::app` and `cmd::tool`, which exist only because `sanitize` turned dots and slashes into underscores.
+- The `cw-wiki` tests (briefing, explanations, health, pipeline and test map) scan Go, Kotlin, C, C++, Java, C# and Python repositories. A module name that came out wrong would show as a missing or misnamed note and a broken link there.
+
+So a failing test tells you that some module name changed, not which rule of `sanitize` did it.
+
+Left unprotected: the rules themselves. Nothing asserts that `my-pkg.v2` gives `my_pkg_v2`, that non-ASCII letters stay, that case is kept, or that an empty segment stays empty. The same-length promise and the fact that two names can collide are also unchecked. A change that keeps ASCII fixtures working, such as dropping non-ASCII letters or trimming underscores, would not be noticed. Since every language reader shares the function, such a change moves names across all of them.
+
 ## Gotchas
 
 - It is one for one: two different names can give the same result (`a-b` and `a.b` both give `a_b`), and the text is not shortened or checked.

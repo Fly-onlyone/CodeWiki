@@ -4167,3 +4167,1136 @@ fn notes_follow_their_unit_when_the_unit_changes_its_folder() {
     assert!(again.written.is_empty(), "{again:?}");
     assert_eq!(again.link_rate, 1.0);
 }
+
+/// A repository with a build file of every kind the operations note reads:
+/// a Cargo workspace with a license policy, a Python project, a package.json
+/// with scripts, a Go module, a .NET solution, CMake with tests, Maven and
+/// Gradle.
+fn every_build_file() -> (tempfile::TempDir, std::path::PathBuf) {
+    named_repo(
+        "polyglot",
+        &[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n"),
+            ("deny.toml", "[advisories]\n"),
+            (
+                ".github/workflows/ci.yml",
+                "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test\n",
+            ),
+            (
+                "crates/core/Cargo.toml",
+                "[package]\nname = \"core\"\ndescription = \"Shared types\"\n",
+            ),
+            (
+                "crates/core/src/lib.rs",
+                "//! Shared types.\n\n/// Add two numbers.\npub fn add(a: u8, b: u8) -> u8 { a + b }\n",
+            ),
+            (
+                "crates/app/Cargo.toml",
+                "[package]\nname = \"app\"\n[dependencies]\ncore = { path = \"../core\" }\n",
+            ),
+            (
+                "crates/app/src/main.rs",
+                "//! The command line.\n\nfn main() {\n    println!(\"{}\", core::add(1, 2));\n}\n",
+            ),
+            ("py/requirements.txt", "requests>=2\n"),
+            (
+                "py/pyproject.toml",
+                "[project]\nname = \"shop\"\ndependencies = [\"requests\"]\n",
+            ),
+            ("py/shop/__init__.py", "\"\"\"The shop.\"\"\"\n"),
+            (
+                "py/shop/__main__.py",
+                "\"\"\"Runs the shop.\"\"\"\n\n\ndef main():\n    return 1\n\n\nif __name__ == \"__main__\":\n    main()\n",
+            ),
+            (
+                "py/tests/test_shop.py",
+                "from shop.__main__ import main\n\n\ndef test_main():\n    assert main()\n",
+            ),
+            (
+                "web/package.json",
+                "{ \"name\": \"web\", \"scripts\": { \"build\": \"tsc\", \"test\": \"jest\", \"lint\": \"eslint .\", \"start\": \"node dist\" } }\n",
+            ),
+            ("web/package-lock.json", "{ \"lockfileVersion\": 3 }\n"),
+            (
+                "web/src/index.ts",
+                "/** Start the server. */\nexport function serve(): number {\n  return 1;\n}\n",
+            ),
+            ("svc/go.mod", "module example.com/svc\n\ngo 1.22\n"),
+            (
+                "svc/main.go",
+                "package main\n\nimport \"example.com/svc/store\"\n\nfunc main() {\n\tstore.Open()\n}\n",
+            ),
+            (
+                "svc/store/store.go",
+                "// Package store keeps rows.\npackage store\n\n// Open opens the store.\nfunc Open() int { return 1 }\n",
+            ),
+            (
+                "svc/store/store_test.go",
+                "package store\n\nimport \"testing\"\n\nfunc TestOpen(t *testing.T) {\n\tif Open() != 1 {\n\t\tt.Fail()\n\t}\n}\n",
+            ),
+            (
+                "dotnet/Shop.sln",
+                "Microsoft Visual Studio Solution File, Format Version 12.00\n",
+            ),
+            (
+                "dotnet/App/App.csproj",
+                "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n",
+            ),
+            (
+                "dotnet/App/Program.cs",
+                "namespace App;\n\n/// <summary>The entry point.</summary>\npublic static class Program\n{\n    public static void Main() { }\n}\n",
+            ),
+            (
+                "dotnet/App.Tests/App.Tests.csproj",
+                "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n    <PackageReference Include=\"xunit\" Version=\"2.9.0\" />\n  </ItemGroup>\n</Project>\n",
+            ),
+            (
+                "dotnet/App.Tests/ProgramTests.cs",
+                "using Xunit;\n\nnamespace App.Tests;\n\npublic class ProgramTests\n{\n    [Fact]\n    public void Runs() { App.Program.Main(); }\n}\n",
+            ),
+            (
+                "CMakeLists.txt",
+                "cmake_minimum_required(VERSION 3.20)\nproject(tool C)\nadd_executable(tool native/main.c)\nenable_testing()\nadd_executable(tool_test native/tests/tool_test.c)\nadd_test(NAME tool_test COMMAND tool_test)\n",
+            ),
+            (
+                "native/main.c",
+                "/* The tool. */\nint main(void) { return 0; }\n",
+            ),
+            ("native/tests/tool_test.c", "int main(void) { return 0; }\n"),
+            (
+                "java/pom.xml",
+                "<project><groupId>com.acme</groupId><artifactId>billing</artifactId><version>1</version></project>\n",
+            ),
+            (
+                "java/src/main/java/com/acme/Billing.java",
+                "package com.acme;\n\n/** Bills customers. */\npublic class Billing {\n    public static void main(String[] args) { }\n}\n",
+            ),
+            (
+                "kt/build.gradle.kts",
+                "plugins { kotlin(\"jvm\") version \"2.0.0\" }\n",
+            ),
+            (
+                "kt/src/main/kotlin/com/acme/report/Report.kt",
+                "package com.acme.report\n\n/** Prints a report. */\nfun main() {\n    println(\"report\")\n}\n",
+            ),
+        ],
+    )
+}
+
+/// The operations note prints the commands of every build file, in an order
+/// and a wording other tools read: this pins its whole text.
+#[test]
+fn the_build_and_test_note_keeps_its_text() {
+    let (_dir, root) = every_build_file();
+    run(&root);
+    let ops = read(&root.join("obsidian"), "05-Operations/Build and Test.md");
+    assert_eq!(
+        ops,
+        "---\ntags: [operations]\n---\n\n# Build and Test\n\n> Commands and automation that build, check and test the repository.\n\n## Source\n\n- `.github/workflows/ci.yml` — CI workflow\n- `CMakeLists.txt` — CMake build\n- `Cargo.toml` — workspace manifest\n- `deny.toml` — license and advisory policy\n- `dotnet/App.Tests/App.Tests.csproj` — C# project\n- `dotnet/App/App.csproj` — C# project\n- `dotnet/Shop.sln` — solution\n- `java/pom.xml` — Maven build\n- `kt/build.gradle.kts` — Gradle build\n- `py/pyproject.toml` — Python project manifest\n- `py/requirements.txt` — Python dependencies\n- `svc/go.mod` — Go module\n- `web/package.json` — package manifest\n\n## How it works\n\nThe repository holds 1 Go module, 1 Python package, 2 crates, 1 C project, 2 C# projects, 1 Java module, 1 Kotlin module, and 1 TypeScript package. Run every command from the repository root.\n\n```sh\ncargo build --workspace\ncargo test --workspace\ncargo fmt --all\ncargo clippy --workspace --all-targets -- -D warnings\ncargo deny check\npython -m pip install -r py/requirements.txt\npython -m pip install -e py\npython -m shop\npython -m pytest\nnpm --prefix web ci\nnpm --prefix web run build\nnpm --prefix web run test\nnpm --prefix web run lint\nnpm --prefix web run start\nmvn -f java/pom.xml package\ngradle -p kt build\ndotnet build dotnet/Shop.sln\ndotnet test dotnet/Shop.sln\ndotnet run --project dotnet/App/App.csproj\ngo build -C svc ./...\ngo test -C svc ./...\ngo run -C svc .\ncmake -S . -B build\ncmake --build build\nctest --test-dir build\n```\n\nContinuous integration runs the same checks from `.github/workflows/ci.yml`.\n\n## Depends on\n\n- [[app]] — builds a binary\n- [[shop]] — runs from `__main__.py`\n- [[java]] — runs from `Billing.main`\n- [[kt]] — runs from `Report.kt`\n- [[App (app-csharp)]] — runs from `Program.Main`\n- [[svc]] — runs from `main.go`\n- [[tool]] — runs from `main.c`\n\n## See also\n\n- [[_index]]\n- [[Package Dependency Flow]]\n",
+        "{ops}"
+    );
+
+    let (_dir, root) = named_repo(
+        "workspace",
+        &[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n"),
+            ("deny.toml", "[advisories]\n"),
+            ("crates/core/Cargo.toml", "[package]\nname = \"core\"\n"),
+            (
+                "crates/core/src/lib.rs",
+                "//! Shared types.\n\n/// Add two numbers.\npub fn add(a: u8, b: u8) -> u8 { a + b }\n",
+            ),
+            (
+                "crates/app/Cargo.toml",
+                "[package]\nname = \"app\"\n[dependencies]\ncore = { path = \"../core\" }\n",
+            ),
+            (
+                "crates/app/src/main.rs",
+                "//! The command line.\n\nfn main() {\n    println!(\"{}\", core::add(1, 2));\n}\n",
+            ),
+        ],
+    );
+    run(&root);
+    let ops = read(&root.join("obsidian"), "05-Operations/Build and Test.md");
+    assert_eq!(
+        ops,
+        "---\ntags: [operations]\n---\n\n# Build and Test\n\n> Commands and automation that build, check and test the repository.\n\n## Source\n\n- `Cargo.toml` — workspace manifest\n- `deny.toml` — license and advisory policy\n\n## How it works\n\nThe repository is a Cargo workspace of 2 packages. Run every command from the repository root.\n\n```sh\ncargo build --workspace\ncargo test --workspace\ncargo fmt --all\ncargo clippy --workspace --all-targets -- -D warnings\ncargo deny check\n```\n\n## Depends on\n\n- [[app]] — builds a binary\n\n## See also\n\n- [[_index]]\n- [[Crate Dependency Flow]]\n",
+        "{ops}"
+    );
+}
+
+/// The fixture with tests: inline tests in `book.rs`, two test files in the
+/// engine's `tests/` folder and a file of 40 tests beside them, and a module
+/// `ledger` nothing tests.
+fn tested_fixture() -> tempfile::TempDir {
+    let dir = fixture();
+    let r = dir.path();
+    write(
+        r,
+        "crates/engine/src/lib.rs",
+        "//! Order matching engine.\npub mod book;\npub mod ledger;\npub mod pricing;\n",
+    );
+    write(
+        r,
+        "crates/engine/src/ledger.rs",
+        "//! The ledger of trades.\n\n/// Record a trade.\npub fn record(ticks: u64) -> u64 { ticks }\n",
+    );
+    let book = read(r, "crates/engine/src/book.rs");
+    write(
+        r,
+        "crates/engine/src/book.rs",
+        &format!(
+            "{book}\n#[cfg(test)]\nmod tests {{\n    #[test]\n    fn starts_empty() {{}}\n}}\n"
+        ),
+    );
+    write(
+        r,
+        "crates/engine/tests/book.rs",
+        "use engine::book::OrderBook;\n\n#[test]\nfn inserts() {\n    let mut book = OrderBook::new();\n    book.insert(engine::pricing::Price(1));\n}\n\n#[test]\nfn best() {\n    let _ = OrderBook::new().best();\n}\n",
+    );
+    write(
+        r,
+        "crates/engine/tests/pricing.rs",
+        "use engine::pricing::Price;\n\n#[test]\nfn zero() {\n    let _ = Price::zero();\n}\n",
+    );
+    let many: String = (0..40)
+        .map(|i| format!("#[test]\nfn zero_{i}() {{\n    let _ = Price::zero();\n}}\n\n"))
+        .collect();
+    write(
+        r,
+        "crates/engine/tests/big.rs",
+        &format!("use engine::pricing::Price;\n\n{many}"),
+    );
+    dir
+}
+
+const SUITE: &str = "01-Core/engine/Tests of engine.md";
+const BIG_SUITE: &str = "01-Core/engine/Tests of engine (big.rs).md";
+
+#[test]
+fn a_folder_of_tests_gets_a_suite_note_beside_its_unit() {
+    let dir = tested_fixture();
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+
+    let suite = read(&vault, SUITE);
+    assert!(
+        suite.starts_with(
+            "---\ntags: [core, engine, test-suite]\n---\n\n# Tests of engine\n\n> Tests of the `engine` crate in `crates/engine/tests`: 2 files, 3 tests.\n"
+        ),
+        "{suite}"
+    );
+    assert!(
+        suite.contains(
+            "## Source\n\n- `crates/engine/tests/book.rs` — test file\n- `crates/engine/tests/pricing.rs` — test file\n"
+        ),
+        "{suite}"
+    );
+    assert!(
+        suite.contains(
+            "## Tests\n\n- `crates/engine/tests/book.rs` — 2 tests: `inserts`, `best`. Run: `cargo test -p engine --test book`.\n- `crates/engine/tests/pricing.rs` — 1 test: `zero`. Run: `cargo test -p engine --test pricing`.\n"
+        ),
+        "{suite}"
+    );
+    assert!(
+        suite.contains(
+            "## Protects\n\n- [[Book Module]]\n- [[OrderBook]]\n- [[Price]]\n- [[Pricing Module]]\n"
+        ),
+        "{suite}"
+    );
+    assert!(
+        suite.contains("## See also\n\n- [[_index]]\n- [[engine]]\n- [[Testing]]\n"),
+        "{suite}"
+    );
+
+    // The file of 40 tests stands alone, with every name listed.
+    let big = read(&vault, BIG_SUITE);
+    assert!(
+        big.contains("> Tests of the `engine` crate in `crates/engine/tests/big.rs`: 40 tests.\n"),
+        "{big}"
+    );
+    assert!(
+        big.contains("- `crates/engine/tests/big.rs` — 40 tests: `zero_0`, `zero_1`,"),
+        "{big}"
+    );
+    assert!(big.contains("`zero_39`. Run:"), "{big}");
+    let entry = entry_of(dir.path(), SUITE);
+    assert_eq!(entry.kind, cw_vault::NoteKind::Suite);
+    assert_eq!(entry.id, "suite:dir:crates/engine/tests");
+    let sources: Vec<&str> = entry.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(
+        sources,
+        [
+            "crates/engine/tests/book.rs",
+            "crates/engine/tests/pricing.rs"
+        ]
+    );
+    // The map of the unit's folder lists them.
+    let map = read(&vault, "01-Core/engine/_index.md");
+    assert!(
+        map.contains("- [[Tests of engine]] — tests of the `engine` crate"),
+        "{map}"
+    );
+}
+
+const BOOK_MODULE: &str = "01-Core/engine/Book Module.md";
+const LEDGER: &str = "01-Core/engine/Ledger Module.md";
+
+/// The body of the section `heading` of `note`.
+fn section<'a>(note: &'a str, heading: &str) -> &'a str {
+    let start = note
+        .find(&format!("\n## {heading}\n\n"))
+        .unwrap_or_else(|| panic!("no section {heading} in {note}"))
+        + heading.len()
+        + 6;
+    let rest = &note[start..];
+    rest[..rest.find("\n## ").unwrap_or(rest.len())].trim_end()
+}
+
+#[test]
+fn a_code_note_lists_the_tests_that_reach_it() {
+    let dir = tested_fixture();
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+
+    let book = read(&vault, BOOK_MODULE);
+    assert_eq!(
+        section(&book, cw_vault::TESTED_BY_SECTION),
+        "1 test inline in `crates/engine/src/book.rs`.\n\n- [[Tests of engine]] — `crates/engine/tests/book.rs`\n\n```sh\ncargo test -p engine --lib book::\ncargo test -p engine --test book\n```",
+        "{book}"
+    );
+    // After what the module is, before the links.
+    let at = |heading: &str| book.find(&format!("## {heading}\n")).unwrap();
+    assert!(at("Items") < at("Tested by") && at("Tested by") < at("See also"));
+    let ledger = read(&vault, LEDGER);
+    assert_eq!(
+        section(&ledger, cw_vault::TESTED_BY_SECTION),
+        "No test reaches this code."
+    );
+
+    // The note of a crate links its suites and runs them all.
+    let engine = read(&vault, "01-Core/engine/engine.md");
+    assert_eq!(
+        section(&engine, cw_vault::TESTED_BY_SECTION),
+        "1 test inline in the crate's source files.\n\n- [[Tests of engine]]\n- [[Tests of engine (big.rs)]]\n\n```sh\ncargo test -p engine\n```",
+        "{engine}"
+    );
+    let cli = read(&vault, "01-Core/cli/cli.md");
+    assert_eq!(
+        section(&cli, cw_vault::TESTED_BY_SECTION),
+        "No test reaches this code."
+    );
+
+    // The listed test file is a source of the note; the manifest says which
+    // notes name a test.
+    let entry = entry_of(dir.path(), BOOK_MODULE);
+    let sources: Vec<&str> = entry.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(
+        sources,
+        ["crates/engine/src/book.rs", "crates/engine/tests/book.rs"]
+    );
+    assert!(entry.tested);
+    assert!(!entry_of(dir.path(), LEDGER).tested);
+    assert!(entry_of(dir.path(), "01-Core/engine/engine.md").tested);
+    assert!(!entry_of(dir.path(), "01-Core/cli/cli.md").tested);
+    assert!(!entry_of(dir.path(), SUITE).tested);
+}
+
+const PROTECTS: &str = "The tests pin the zero price, which every empty book starts from.";
+
+#[test]
+fn what_the_tests_protect_goes_with_the_tests() {
+    let dir = tested_fixture();
+    run(dir.path());
+    assert!(entry_of(dir.path(), PRICING_MODULE).tested);
+    explain(
+        dir.path(),
+        PRICING_MODULE,
+        &[
+            ("How it works", PRICE_WORKS),
+            (cw_vault::TESTS_SECTION, PROTECTS),
+            ("Gotchas", PRICE_GOTCHA),
+        ],
+        "",
+    );
+    let vault = dir.path().join("obsidian");
+    assert!(read(&vault, PRICING_MODULE).contains(PROTECTS));
+    for test in ["book", "pricing", "big"] {
+        fs::remove_file(dir.path().join(format!("crates/engine/tests/{test}.rs"))).unwrap();
+    }
+
+    let report = run(dir.path());
+    let note = read(&vault, PRICING_MODULE);
+    assert!(!note.contains(PROTECTS), "{note}");
+    assert!(
+        !note.contains(&format!("## {}", cw_vault::TESTS_SECTION)),
+        "{note}"
+    );
+    assert!(
+        note.contains(PRICE_WORKS) && note.contains(PRICE_GOTCHA),
+        "{note}"
+    );
+    // Only the inline tests of `book.rs` still reach it, from a step away.
+    assert_eq!(
+        section(&note, cw_vault::TESTED_BY_SECTION),
+        "No test file reaches this code within three steps."
+    );
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(!entry.tested);
+    assert_eq!(
+        entry.explained.as_ref().unwrap().sections,
+        ["How it works", "Gotchas"]
+    );
+    // The tests it described are gone: nothing for an agent to look at.
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert!(
+        !report.behind.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+    assert!(
+        report.merged.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn a_change_to_a_listed_test_file_puts_the_explanation_behind() {
+    let dir = tested_fixture();
+    run(dir.path());
+    explain(
+        dir.path(),
+        BOOK_MODULE,
+        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        "",
+    );
+    let vault = dir.path().join("obsidian");
+    let before = read(&vault, BOOK_MODULE);
+    let test = read(dir.path(), "crates/engine/tests/book.rs");
+    write(
+        dir.path(),
+        "crates/engine/tests/book.rs",
+        &format!("{test}\n#[test]\nfn empty() {{\n    let _ = OrderBook::new();\n}}\n"),
+    );
+
+    let report = run(dir.path());
+    assert_eq!(report.behind, [BOOK_MODULE], "{report:?}");
+    let entry = entry_of(dir.path(), BOOK_MODULE);
+    assert_eq!(entry.behind, ["crates/engine/tests/book.rs changed"]);
+    // The note names no count of the file's tests: it is not rewritten.
+    assert_eq!(read(&vault, BOOK_MODULE), before);
+    assert!(
+        read(&vault, SUITE).contains("- `crates/engine/tests/book.rs` — 3 tests:"),
+        "the suite note lists the new test"
+    );
+}
+
+const BUILD_AND_TEST: &str = "05-Operations/Build and Test.md";
+const EXTRA: &str = "01-Core/extra/extra.md";
+
+#[test]
+fn a_source_gone_from_an_untested_note_still_puts_its_explanation_behind() {
+    // `deny.toml` is a source of the Build and Test note, which lists no test.
+    let dir = tested_fixture();
+    write(dir.path(), "deny.toml", "[advisories]\n");
+    run(dir.path());
+    let entry = entry_of(dir.path(), BUILD_AND_TEST);
+    assert!(!entry.tested);
+    assert!(entry.sources.iter().any(|s| s.path == "deny.toml"));
+    explain(
+        dir.path(),
+        BUILD_AND_TEST,
+        &[("How it works", "Run every command from the root.")],
+        "",
+    );
+    fs::remove_file(dir.path().join("deny.toml")).unwrap();
+
+    let report = run(dir.path());
+    let entry = entry_of(dir.path(), BUILD_AND_TEST);
+    assert_eq!(entry.behind, ["deny.toml is gone"], "{entry:?}");
+    assert!(
+        report.behind.iter().any(|p| p == BUILD_AND_TEST),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn a_source_file_gone_from_an_untested_crate_note_puts_its_explanation_behind() {
+    let dir = tested_fixture();
+    write(
+        dir.path(),
+        "crates/extra/Cargo.toml",
+        "[package]\nname = \"extra\"\n",
+    );
+    write(
+        dir.path(),
+        "crates/extra/src/lib.rs",
+        "pub fn helper() {}\n",
+    );
+    write(dir.path(), "crates/extra/src/main.rs", "fn main() {}\n");
+    run(dir.path());
+    let entry = entry_of(dir.path(), EXTRA);
+    assert!(!entry.tested);
+    assert!(
+        entry
+            .sources
+            .iter()
+            .any(|s| s.path == "crates/extra/src/lib.rs"),
+        "{:?}",
+        entry.sources
+    );
+    explain(
+        dir.path(),
+        EXTRA,
+        &[("How it works", "The binary calls nothing.")],
+        "",
+    );
+    fs::remove_file(dir.path().join("crates/extra/src/lib.rs")).unwrap();
+
+    run(dir.path());
+    let entry = entry_of(dir.path(), EXTRA);
+    assert_eq!(
+        entry.behind,
+        ["crates/extra/src/lib.rs is gone"],
+        "{entry:?}"
+    );
+}
+
+#[test]
+fn a_test_file_the_note_stops_listing_leaves_what_its_explanation_is_written_from() {
+    let dir = tested_fixture();
+    run(dir.path());
+    explain(
+        dir.path(),
+        PRICING_MODULE,
+        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        "",
+    );
+    let listed = |root: &Path| -> Vec<String> {
+        entry_of(root, PRICING_MODULE)
+            .explained
+            .unwrap()
+            .sources
+            .into_iter()
+            .map(|s| s.path)
+            .collect()
+    };
+    assert!(listed(dir.path()).contains(&"crates/engine/tests/big.rs".to_string()));
+
+    // The file is gone; the note stays tested through the other two.
+    fs::remove_file(dir.path().join("crates/engine/tests/big.rs")).unwrap();
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(entry.tested);
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert!(!listed(dir.path()).contains(&"crates/engine/tests/big.rs".to_string()));
+
+    // Its later edits are no reason either way: it is not listed again.
+    write(
+        dir.path(),
+        "crates/engine/tests/big.rs",
+        "fn unrelated() {}\n",
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+
+    // A test file that is listed and changes still puts it behind.
+    let test = read(dir.path(), "crates/engine/tests/pricing.rs");
+    write(
+        dir.path(),
+        "crates/engine/tests/pricing.rs",
+        &format!("{test}\n#[test]\nfn again() {{\n    let _ = Price::zero();\n}}\n"),
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert_eq!(entry.behind, ["crates/engine/tests/pricing.rs changed"]);
+}
+
+/// A test file of the engine that reaches `Price` directly.
+fn add_more_tests(root: &Path) {
+    write(
+        root,
+        "crates/engine/tests/more.rs",
+        "use engine::pricing::Price;\n\n#[test]\nfn more() {\n    let _ = Price::zero();\n}\n",
+    );
+}
+
+/// The waiting reason of `note` in the agents' queue, if it waits.
+fn why_of(root: &Path, note: &str) -> Option<cw_wiki::explanations::Why> {
+    cw_wiki::explanations::every(root, &[])
+        .unwrap()
+        .notes
+        .into_iter()
+        .find(|n| n.path == note)
+        .map(|n| n.why)
+}
+
+#[test]
+fn a_test_file_that_becomes_listed_puts_a_written_tests_section_behind() {
+    let dir = tested_fixture();
+    let root = dir.path();
+    run(root);
+    explain(
+        root,
+        PRICING_MODULE,
+        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        "",
+    );
+    add_more_tests(root);
+    let report = run(root);
+    let vault = root.join("obsidian");
+    let note = read(&vault, PRICING_MODULE);
+    assert!(note.contains("crates/engine/tests/more.rs"), "{note}");
+    // What the agent wrote of the tests may miss what the new file covers.
+    let entry = entry_of(root, PRICING_MODULE);
+    assert_eq!(
+        entry.behind,
+        ["crates/engine/tests/more.rs now tests this code"]
+    );
+    assert!(
+        report.behind.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+    assert_eq!(
+        why_of(root, PRICING_MODULE),
+        Some(cw_wiki::explanations::Why::Behind)
+    );
+
+    // The agent writes the section again, from the files the note lists now.
+    let brief = cw_wiki::explanations::brief(root, PRICING_MODULE).unwrap();
+    let sent = cw_wiki::explanations::Submission {
+        base: brief.base,
+        sections: vec![cw_wiki::explanations::Written {
+            heading: cw_vault::TESTS_SECTION.into(),
+            text: PROTECTS.into(),
+        }],
+        ..Default::default()
+    };
+    let outcome = cw_wiki::explanations::submit(root, PRICING_MODULE, &sent).unwrap();
+    assert!(
+        matches!(outcome, cw_wiki::explanations::Outcome::Saved { .. }),
+        "{outcome:?}"
+    );
+    let report = run(root);
+    assert!(entry_of(root, PRICING_MODULE).behind.is_empty());
+    assert!(
+        !report.behind.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn a_test_file_that_becomes_listed_leaves_an_explanation_without_the_tests_section_incomplete() {
+    let dir = tested_fixture();
+    let root = dir.path();
+    run(root);
+    explain(root, PRICING_MODULE, &[("How it works", PRICE_WORKS)], "");
+    add_more_tests(root);
+    let report = run(root);
+    assert!(read(&root.join("obsidian"), PRICING_MODULE).contains("crates/engine/tests/more.rs"));
+    // The explanation says nothing of the tests, so a new one is no reason
+    // for it to be behind: the note waits, last, for that section.
+    let entry = entry_of(root, PRICING_MODULE);
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert!(
+        !report.behind.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+    // It is the only explained note.
+    assert_eq!(report.incomplete, 1, "{report:?}");
+    assert_eq!(
+        why_of(root, PRICING_MODULE),
+        Some(cw_wiki::explanations::Why::Incomplete)
+    );
+
+    // The explanation was never written from the new file, so a later edit
+    // of it is no reason either.
+    write(
+        root,
+        "crates/engine/tests/more.rs",
+        "use engine::pricing::Price;\n\n#[test]\nfn other() {\n    let _ = Price::zero();\n}\n",
+    );
+    let report = run(root);
+    let entry = entry_of(root, PRICING_MODULE);
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    assert_eq!(report.incomplete, 1, "{report:?}");
+    assert_eq!(
+        why_of(root, PRICING_MODULE),
+        Some(cw_wiki::explanations::Why::Incomplete)
+    );
+}
+
+#[test]
+fn suite_notes_and_the_testing_note_wait_as_never_explained() {
+    let dir = tested_fixture();
+    let root = dir.path();
+    run(root);
+    for note in [SUITE, BIG_SUITE, TESTING] {
+        assert!(root.join("obsidian").join(note).is_file(), "{note}");
+        let entry = entry_of(root, note);
+        assert!(entry.kind.explainable(), "{note}");
+        assert_eq!(entry.explained, None, "{note}");
+        assert_eq!(
+            why_of(root, note),
+            Some(cw_wiki::explanations::Why::Unexplained),
+            "{note}"
+        );
+    }
+}
+
+/// The fixture with a chain of crates behind `engine`: `engine` uses
+/// `util1`, which uses `util2`, and so on to `util4`. Only `engine` has tests.
+fn chained_fixture() -> tempfile::TempDir {
+    let dir = tested_fixture();
+    let r = dir.path();
+    let book = read(r, "crates/engine/src/book.rs");
+    write(
+        r,
+        "crates/engine/src/book.rs",
+        &format!("use util1::step;\n{book}\npub fn go() -> u64 {{ step() }}\n"),
+    );
+    write(
+        r,
+        "crates/engine/Cargo.toml",
+        "[package]\nname = \"engine\"\ndescription = \"Order matching engine\"\n[dependencies]\nutil1 = { path = \"../util1\" }\n",
+    );
+    for n in 1..=4 {
+        write(
+            r,
+            &format!("crates/util{n}/Cargo.toml"),
+            &if n < 4 {
+                format!(
+                    "[package]\nname = \"util{n}\"\n[dependencies]\nutil{} = {{ path = \"../util{}\" }}\n",
+                    n + 1,
+                    n + 1
+                )
+            } else {
+                format!("[package]\nname = \"util{n}\"\n")
+            },
+        );
+        write(
+            r,
+            &format!("crates/util{n}/src/lib.rs"),
+            &if n < 4 {
+                format!(
+                    "use util{}::step as next;\n\npub fn step() -> u64 {{ next() }}\n",
+                    n + 1
+                )
+            } else {
+                "pub fn step() -> u64 { 1 }\n".to_string()
+            },
+        );
+    }
+    let test = read(r, "crates/engine/tests/book.rs");
+    write(
+        r,
+        "crates/engine/tests/book.rs",
+        &format!("{test}\n#[test]\nfn goes() {{\n    let _ = engine::book::go();\n}}\n"),
+    );
+    dir
+}
+
+#[test]
+fn a_crate_with_no_tests_of_its_own_says_how_near_the_tests_of_others_are() {
+    let dir = chained_fixture();
+    run(dir.path());
+    let vault = dir.path().join("obsidian");
+    let tested_by = |name: &str| {
+        let note = read(&vault, &format!("01-Core/{name}/{name}.md"));
+        section(&note, cw_vault::TESTED_BY_SECTION).to_string()
+    };
+    let near = "- [[Tests of engine]] — `crates/engine/tests/book.rs`\n\n```sh\ncargo test -p engine --test book\n```";
+    // Within three steps: the tests are listed, and are sources of the note.
+    for name in ["util1", "util2"] {
+        assert_eq!(tested_by(name), near, "{name}");
+        let entry = entry_of(dir.path(), &format!("01-Core/{name}/{name}.md"));
+        assert!(entry.tested, "{name}");
+        assert!(
+            entry
+                .sources
+                .iter()
+                .any(|s| s.path == "crates/engine/tests/book.rs"),
+            "{name}: {:?}",
+            entry.sources
+        );
+    }
+    // Farther away the fixed sentence is the true one.
+    for name in ["util3", "util4"] {
+        assert_eq!(
+            tested_by(name),
+            "No test file reaches this code within three steps.",
+            "{name}"
+        );
+        assert!(!entry_of(dir.path(), &format!("01-Core/{name}/{name}.md")).tested);
+    }
+    // Reached by no test at all.
+    assert_eq!(tested_by("cli"), "No test reaches this code.");
+}
+
+#[test]
+fn a_listed_file_of_examples_that_leaves_the_list_no_longer_makes_the_note_behind() {
+    // The path rule of `units::is_test_file` knows no `examples` folder, the
+    // test map does: only the recorded list tells what the note listed.
+    let dir = tested_fixture();
+    write(
+        dir.path(),
+        "crates/engine/examples/more.rs",
+        "use engine::pricing::Price;\n\n#[test]\nfn more() {\n    let _ = Price::zero();\n}\n",
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(
+        entry
+            .test_sources
+            .contains(&"crates/engine/examples/more.rs".to_string()),
+        "{:?}",
+        entry.test_sources
+    );
+    explain(
+        dir.path(),
+        PRICING_MODULE,
+        &[(cw_vault::TESTS_SECTION, PROTECTS)],
+        "",
+    );
+    // It stops reaching the module, and is then edited.
+    write(
+        dir.path(),
+        "crates/engine/examples/more.rs",
+        "fn main() {}\n",
+    );
+    run(dir.path());
+    let entry = entry_of(dir.path(), PRICING_MODULE);
+    assert!(!entry.test_sources.iter().any(|p| p.contains("examples")));
+    assert!(entry.behind.is_empty(), "{:?}", entry.behind);
+    write(
+        dir.path(),
+        "crates/engine/examples/more.rs",
+        "fn main() { let _ = 1; }\n",
+    );
+    run(dir.path());
+    assert!(entry_of(dir.path(), PRICING_MODULE).behind.is_empty());
+    fs::remove_file(dir.path().join("crates/engine/examples/more.rs")).unwrap();
+    run(dir.path());
+    assert!(entry_of(dir.path(), PRICING_MODULE).behind.is_empty());
+}
+
+#[test]
+fn an_own_source_in_a_folder_named_testing_stays_a_reason_for_behind() {
+    // Its path looks like a test file's; the note never listed it as one.
+    let dir = tested_fixture();
+    let root = dir.path();
+    write(
+        root,
+        "crates/engine/src/testing/mod.rs",
+        "//! Helpers.\n\npub fn helper() -> u64 { 1 }\n",
+    );
+    let lib = read(root, "crates/engine/src/lib.rs");
+    write(
+        root,
+        "crates/engine/src/lib.rs",
+        &format!("{lib}pub mod testing;\n"),
+    );
+    write(
+        root,
+        "crates/engine/tests/helpers.rs",
+        "#[test]\nfn helps() {\n    let _ = engine::testing::helper();\n}\n",
+    );
+    run(root);
+    let note = "01-Core/engine/Testing Module.md";
+    let entry = entry_of(root, note);
+    assert!(entry.tested, "{entry:?}");
+    assert!(
+        !entry
+            .test_sources
+            .contains(&"crates/engine/src/testing/mod.rs".to_string())
+    );
+    explain(root, note, &[("How it works", "Helpers for tests.")], "");
+    write(
+        root,
+        "crates/engine/src/testing/mod.rs",
+        "//! Helpers.\n\npub fn helper() -> u64 { 2 }\n",
+    );
+    run(root);
+    assert_eq!(
+        entry_of(root, note).behind,
+        ["crates/engine/src/testing/mod.rs changed"]
+    );
+}
+
+const TESTING: &str = "05-Operations/Testing.md";
+
+#[test]
+fn the_testing_note_tells_how_to_run_the_tests_and_what_they_miss() {
+    // A repository without tests has no such note.
+    let plain = fixture();
+    run(plain.path());
+    assert!(!plain.path().join("obsidian").join(TESTING).exists());
+
+    let dir = tested_fixture();
+    write(
+        dir.path(),
+        "scripts/run-tests.ps1",
+        "cargo test --workspace\n",
+    );
+    write(dir.path(), "scripts/build.ps1", "cargo build\n");
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+    let note = read(&vault, TESTING);
+    assert!(
+        note.starts_with("---\ntags: [operations]\n---\n\n# Testing\n\n> "),
+        "{note}"
+    );
+    assert_eq!(
+        section(&note, "Source"),
+        "- `scripts/run-tests.ps1` — test script"
+    );
+    assert_eq!(
+        section(&note, "How it works"),
+        "```sh\ncargo test --workspace\n```\n\n```text\nFiles with tests: 4\nTests: 44\nSource files no test reaches: 2\ncrates/cli/src/main.rs\ncrates/engine/src/ledger.rs\n```"
+    );
+    assert_eq!(
+        section(&note, "Depends on"),
+        "- [[Tests of engine]] — 3 tests\n- [[Tests of engine (big.rs)]] — 40 tests"
+    );
+    assert!(
+        note.contains("## See also\n\n- [[_index]]\n- [[Build and Test]]\n"),
+        "{note}"
+    );
+    let entry = entry_of(dir.path(), TESTING);
+    assert_eq!(entry.id, "ops:testing");
+    assert_eq!(entry.kind, cw_vault::NoteKind::Operations);
+    // The operations map and the home note name it.
+    assert!(read(&vault, "05-Operations/_index.md").contains("[[Testing]]"));
+    assert!(read(&vault, "_HOME.md").contains("Build and Test, Testing."));
+}
+
+/// The entry of the note with `id`.
+fn entry_by_id(root: &Path, id: &str) -> cw_vault::NoteEntry {
+    let meta = VaultMeta::load(&root.join("obsidian")).unwrap();
+    meta.notes
+        .get(id)
+        .unwrap_or_else(|| panic!("no note {id} in {:?}", meta.notes.keys()))
+        .clone()
+}
+
+#[test]
+fn a_python_package_with_a_tests_folder_has_one_suite() {
+    let (_dir, root) = named_repo(
+        "shop",
+        &[
+            ("pyproject.toml", "[project]\nname = \"shop\"\n"),
+            ("shop/__init__.py", ""),
+            (
+                "shop/cart.py",
+                "\"\"\"The shopping cart.\"\"\"\n\n\nclass Cart:\n    \"\"\"Items a customer picked.\"\"\"\n\n    def add(self, item):\n        pass\n\n\ndef total(cart):\n    return 0\n\n\ndef empty():\n    return Cart()\n",
+            ),
+            (
+                "tests/test_cart.py",
+                "from shop.cart import Cart, total\n\n\ndef test_total():\n    assert total(Cart()) == 0\n\n\ndef test_add():\n    Cart().add(1)\n",
+            ),
+        ],
+    );
+    run_settled(&root);
+    let vault = root.join("obsidian");
+    let meta = VaultMeta::load(&vault).unwrap();
+    let suites: Vec<&str> = meta
+        .notes
+        .values()
+        .filter(|e| e.kind == cw_vault::NoteKind::Suite)
+        .map(|e| e.path.as_str())
+        .collect();
+    assert_eq!(suites, ["01-Core/shop/Tests of shop.md"]);
+    assert_eq!(entry_by_id(&root, "suite:dir:tests").path, suites[0]);
+    let suite = read(&vault, suites[0]);
+    assert!(
+        suite.contains("- `tests/test_cart.py` — 2 tests: `test_total`, `test_add`."),
+        "{suite}"
+    );
+
+    let module = entry_by_id(&root, "mod:shop::cart");
+    let note = read(&vault, &module.path);
+    let tested = section(&note, cw_vault::TESTED_BY_SECTION);
+    assert!(
+        tested.starts_with("- [[Tests of shop]] — `tests/test_cart.py`\n\n```sh\n"),
+        "{note}"
+    );
+    assert!(module.tested);
+}
+
+/// The `Tests` section of the only suite note of a Python package whose
+/// `tests/` folder holds `count` test files.
+fn tests_section_of_suite_with(count: usize) -> String {
+    let cart = "\"\"\"The shopping cart.\"\"\"\n\n\ndef total(cart):\n    return 0\n";
+    let owned: Vec<(String, String)> = (0..count)
+        .map(|i| {
+            (
+                format!("tests/test_cart_{i:03}.py"),
+                format!("from shop.cart import total\n\n\ndef test_total_{i}():\n    assert total(None) == 0\n"),
+            )
+        })
+        .collect();
+    let mut files: Vec<(&str, &str)> = vec![
+        ("pyproject.toml", "[project]\nname = \"shop\"\n"),
+        ("shop/__init__.py", ""),
+        ("shop/cart.py", cart),
+    ];
+    files.extend(owned.iter().map(|(p, t)| (p.as_str(), t.as_str())));
+    let (_dir, root) = named_repo("shop", &files);
+    run_settled(&root);
+    let vault = root.join("obsidian");
+    let suite = read(&vault, "01-Core/shop/Tests of shop.md");
+    assert!(
+        suite.contains(&format!(": {count} files, {count} tests.\n")),
+        "{suite}"
+    );
+    section(&suite, "Tests").to_string()
+}
+
+#[test]
+fn a_suite_note_lists_at_most_the_listed_file_cap_of_files() {
+    let cap = 40;
+    let tests = tests_section_of_suite_with(cap + 2);
+    let lines: Vec<&str> = tests.lines().collect();
+    assert_eq!(lines.len(), cap + 1, "{tests}");
+    assert!(lines[..cap].iter().all(|l| l.starts_with("- `tests/")));
+    assert_eq!(lines[cap], "- and 2 more");
+}
+
+#[test]
+fn a_suite_note_at_the_listed_file_cap_has_no_more_line() {
+    let tests = tests_section_of_suite_with(40);
+    assert_eq!(tests.lines().count(), 40, "{tests}");
+    assert!(!tests.contains("more"), "{tests}");
+}
+
+fn go_service(extra: &[(&str, &str)]) -> (tempfile::TempDir, std::path::PathBuf) {
+    let mut files = vec![
+        ("go.mod", "module example.com/svc\n\ngo 1.22\n"),
+        (
+            "store.go",
+            "package svc\n\n// Store keeps values.\ntype Store struct{ values map[string]string }\n\n// Put keeps a value.\nfunc (s *Store) Put(k, v string) { s.values[k] = v }\n\n// Get reads a value.\nfunc (s *Store) Get(k string) string { return s.values[k] }\n\n// New makes a store.\nfunc New() *Store { return &Store{values: map[string]string{}} }\n",
+        ),
+        (
+            "store_test.go",
+            "package svc\n\nimport \"testing\"\n\nfunc TestPut(t *testing.T) {\n\tNew().Put(\"a\", \"b\")\n}\n\nfunc TestGet(t *testing.T) {\n\t_ = New().Get(\"a\")\n}\n",
+        ),
+    ];
+    files.extend_from_slice(extra);
+    named_repo("svc", &files)
+}
+
+/// The title of the note of the only unit of a repository.
+fn unit_title(root: &Path) -> String {
+    let meta = VaultMeta::load(&root.join("obsidian")).unwrap();
+    let unit = meta
+        .notes
+        .values()
+        .find(|e| e.id.starts_with("crate:"))
+        .unwrap();
+    let file = unit.path.rsplit('/').next().unwrap();
+    file.trim_end_matches(".md").to_string()
+}
+
+#[test]
+fn go_tests_beside_the_code_get_a_suite_note() {
+    let (_dir, root) = go_service(&[]);
+    run_settled(&root);
+    let unit = unit_title(&root);
+    let loose = entry_by_id(&root, "suite:loose:");
+    assert!(
+        loose.path.ends_with(&format!("/Tests of {unit}.md")),
+        "{}",
+        loose.path
+    );
+
+    // Beside a folder of tests, the tests beside the code say where they are.
+    let (_dir, root) = go_service(&[(
+        "e2e/flow_test.go",
+        "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/svc\"\n)\n\nfunc TestFlow(t *testing.T) {\n\tsvc.New().Put(\"a\", \"b\")\n}\n",
+    )]);
+    run_settled(&root);
+    let unit = unit_title(&root);
+    let loose = entry_by_id(&root, "suite:loose:");
+    assert!(
+        loose
+            .path
+            .ends_with(&format!("/Tests of {unit} (beside the code).md")),
+        "{}",
+        loose.path
+    );
+    let folder = entry_by_id(&root, "suite:dir:e2e");
+    assert!(
+        folder.path.ends_with(&format!("/Tests of {unit}.md")),
+        "{}",
+        folder.path
+    );
+}
+
+/// Every note of the vault at `root`, by path.
+fn notes_of(root: &Path) -> std::collections::BTreeMap<String, String> {
+    let vault = root.join("obsidian");
+    VaultMeta::load(&vault)
+        .unwrap()
+        .notes
+        .values()
+        .map(|e| (e.path.clone(), read(&vault, &e.path)))
+        .collect()
+}
+
+/// Copy the files of `from` into `to`, with every line end `ending`.
+fn copy_with_line_ends(from: &Path, to: &Path, ending: &str) {
+    for entry in fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let target = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            copy_with_line_ends(&path, &target, ending);
+        } else {
+            let text = fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+            fs::create_dir_all(to).unwrap();
+            fs::write(&target, text.replace('\n', ending)).unwrap();
+        }
+    }
+}
+
+#[test]
+fn line_ends_change_no_test_fact() {
+    let source = tested_fixture();
+    let notes: Vec<_> = ["\n", "\r\n"]
+        .iter()
+        .map(|ending| {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path().join("repo");
+            copy_with_line_ends(source.path(), &root, ending);
+            run(&root);
+            (dir, notes_of(&root))
+        })
+        .collect();
+    assert!(notes[0].1.contains_key(SUITE));
+    assert_eq!(notes[0].1, notes[1].1);
+}
+
+#[test]
+fn a_second_sync_of_a_tested_repository_writes_nothing() {
+    let dir = tested_fixture();
+    let first = run(dir.path());
+    let before = notes_of(dir.path());
+    let second = run(dir.path());
+    assert!(
+        second.written.is_empty()
+            && second.merged.is_empty()
+            && second.proposed.is_empty()
+            && second.behind.is_empty(),
+        "{second:?}"
+    );
+    assert_eq!(second.kept, first.written.len());
+    assert_eq!(notes_of(dir.path()), before);
+    assert!(
+        proposal::list(&dir.path().join("obsidian"))
+            .unwrap()
+            .is_empty()
+    );
+    // The rendering of test facts refreshed every note once.
+    assert_eq!(cw_wiki::TEMPLATE_VERSION, 3);
+    let meta = VaultMeta::load(&dir.path().join("obsidian")).unwrap();
+    assert_eq!(meta.manifest.template_version, 3);
+}

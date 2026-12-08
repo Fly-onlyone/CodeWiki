@@ -49,6 +49,27 @@ Members:
 
 - [[codewiki-app]] — from `AppView`, `dismiss_toast`, `handle_event`, `notify_user`
 
+## Tested by
+
+22 tests inline in `crates/codewiki-app/src/toasts.rs`.
+
+```sh
+cargo test -p codewiki-app toasts::
+```
+
+## What the tests protect
+
+The inline tests drive `Toasts` directly with made-up notices and a fake clock, so they need no window and no Windows. They hold these promises of the type:
+
+- `push` shows the notice, the newest is last, and a notice with the same key replaces the old one and gets a new sequence number.
+- At most three toasts stay, and the list of leaving toasts stays bounded.
+- `expire` removes only a toast that still has the sequence number, and `dismiss` removes by key.
+- `offer` holds a repeating notice for a minute after the last one with its key, and never holds a notice that does not repeat. A notice that was also shown as a toast still waits for Windows, and a toast drops the waiting notice with its key.
+- `route` runs the action for a click on the button or the body, does nothing useful for a notice with no action, and answers from the latest notice with a tag. `sent` keeps only the latest eight.
+- `live` is true while a toast shows or for a minute after a Windows notification.
+
+What they leave unprotected: `next_due` and `take_due` are exercised only through the waiting-a-minute case, so the order in which waiting notices come back has little direct checking. Nothing checks the callers in the app that must push before they offer, or the real timers that call `expire`.
+
 ## Gotchas
 
 - Call `push` before `offer` when a notice goes both ways. `push` drops the waiting notice with its key, so the other order would lose the notice that waits its minute for Windows.

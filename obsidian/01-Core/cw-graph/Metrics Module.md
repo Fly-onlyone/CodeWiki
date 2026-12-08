@@ -35,6 +35,37 @@ This module answers questions about the shape of the dependency [[Graph]]. Which
 - [[Query Module]] — from `dependency_path`
 - [[Refactor Module]] — from `break_cycles`
 
+## Tested by
+
+4 tests inline in `crates/cw-graph/src/metrics.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-graph --lib metrics::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test refactor
+```
+
+## What the tests protect
+
+The inline tests, one for each function, hold the main promises on tiny graphs.
+
+- PageRank scores add up to 1, a node that many others depend on ranks above those that depend on it, and equal nodes get equal scores.
+- Components group cycles: three nodes in a loop are one component, a second loop is another, and ids start at 0 for the lowest node.
+- Betweenness peaks at the node every route passes through, with the exact value 4, and is zero elsewhere.
+- The shortest path picks the route with fewer edges, and returns `None` when no route exists in that direction.
+
+The wiki tests, mainly the refactor and health ones, run these metrics on small repositories, for example to break cycles and rank hotspots.
+
+What they leave unprotected: the sampling used for graphs over `max_pivots` nodes, weights in PageRank, the damping and tolerance values, and an out-of-range node number in `shortest_path`. Deep graphs are not tried, so the claim that Tarjan runs without recursion is not checked by a test.
+
 ## Gotchas
 
 - For a graph larger than `max_pivots` nodes, `betweenness` runs from evenly spaced start nodes and scales the result. It is an estimate, kept cheap for repositories of 50 thousand nodes.

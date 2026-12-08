@@ -39,6 +39,31 @@ Members:
 - [[Settings View Module]] — from `State`
 - [[Action]] — from `Action`
 
+## Tested by
+
+11 tests inline in `crates/cw-core/src/auto_explain.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
+
+```sh
+cargo test -p cw-core --lib auto_explain::
+cargo test -p cw-wiki --test briefing
+```
+
+## What the tests protect
+
+The inline tests in the auto-explain file use a temporary data folder and hold the rules of the count:
+
+- A missing count file gives the default.
+- A count is a positive number or `all`, in any letter case.
+- Text that cannot be understood gives the default, so a broken file never means nothing or everything.
+- A saved count reads back as saved.
+- `of` caps the waiting notes: `Notes(n)` gives n or fewer, and `All` gives all of them.
+
+The briefing tests in the wiki crate run the session briefing against real git repositories. They show that the batch order the briefing gives follows the count and that the waiting line orders a batch for each host.
+
+What they leave unprotected: the settings page and its presets, which no test here reads, and the rule that `save_count` never writes a number below 1, which the round trip does not exercise with zero.
+
 ## Gotchas
 
 - Zero, a negative number, a word other than `all`, and text like `20 notes` all mean the default, 20. A broken file never makes a session explain nothing or everything.

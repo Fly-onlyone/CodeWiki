@@ -31,6 +31,35 @@ Several coding agents may explain wiki notes at once. This module lets the backe
 
 - [[Claims]] — from `claim`, `renew`
 
+## Tested by
+
+4 tests inline in `crates/cw-server/src/claims.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --lib claims::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The inline tests drive `Claims` with a fixed clock, so no test waits for real time. The API tests drive it through the explanations routes.
+
+They hold in place:
+
+- Notes held by another agent are left out of an agent's list, its own are kept, and claiming what it already holds reports no change. Claims of another repository do not mix.
+- A claim lasts exactly the period: one second before the deadline it stays, at the deadline it goes, and a second `expire` reports nothing.
+- `renew` extends only the claims of that agent in that repository.
+- `release` frees a held note and says false for one that was not held.
+- Over HTTP: two agents asking get different notes, the same agent asking again keeps its own, `?all=true` marks the held ones, and bad `agent` values (empty, blank, too long, or `all` together with an agent) are refused. A saved note frees its claim and moves `notes_rev`. A submission with faults keeps its claim.
+
+The embedding job tests do not reach this module.
+
+Left unprotected: nothing checks that a claim survives no restart, since it is memory only. Expiry through the route (a stale claim freeing a note for another agent) is held only by the unit test, not by an API test. `renew` is checked at the unit level, not as part of a listing request.
+
 ## Gotchas
 
 - The period is one value for all claims. Renewing pushes every claim of that agent in that repository to a full period from now.

@@ -30,7 +30,7 @@ When all files are parsed, the NuGet ids of every `.csproj` and `.props` file ar
 
 - `const MAX_SOURCE_BYTES: u64` — files larger than this are recorded but not read as source.
 - `const SKIP_DIRS: [&str; 6]` — directories never worth indexing, on top of what `.gitignore` excludes.
-- `pub struct RepoFacts` — public struct; used by `Index::replace_facts`, `Repo`, `Repo::at`, `Repo::build` and 10 more.
+- `pub struct RepoFacts` — public struct; used by `Index::replace_facts`, `Repo`, `Repo::at`, `Repo::build` and 12 more.
 - `fn relative(root: &Path, path: &Path) -> Option<String>` — Repo-relative path with forward slashes.
 - `const IGNORE_FILE: &str` — the file that names what CodeWiki leaves out of a repository, written like a `.gitignore`.
 - `pub struct Unlisted` — what `list_files` never lists, told from a repo-relative path alone, without a walk: the vault, a folder of `SKIP_DIRS`, a `.git` link, and what the `.codewikiignore` at the root names. A change to such a path cannot change the wiki. It is not the whole of what the walk leaves out: `.gitignore`, a `.codewikiignore` in a folder below the root and Go's `vendor` are not asked. A path this does not cover may therefore still be left out, so a caller that takes "not covered" for "may matter" errs on the safe side only.
@@ -57,10 +57,41 @@ When all files are parsed, the NuGet ids of every `.csproj` and `.props` file ar
 - [[Repo]] — from `Repo`, `at`, `build`, `new`
 - [[Generate Module]] — from `adopt_existing`, `generate`, `generate_with`
 - [[Analyze Module]] — from `analyze`, `dependency_graph`
+- [[Testmap Module]] — from `of`, `test_map_of`
 - [[Filemap Module]] — from `build`
 - [[Git Module]] — from `vault_is_behind`
 - [[Service Module]] — from `reindex`
-- [[Units Module]] — from `discover`
+
+## Tested by
+
+26 tests inline in `crates/cw-parse/src/scan.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib scan::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests write fixture repositories into temporary folders and run `scan_repo` or `list_files` on them. They are the broadest tests of the parser crate, because they cross every language and the resolver.
+
+They hold in place:
+
+- What the walk lists: files named by `.codewikiignore`, the vault at the root, `target`, `node_modules` and similar are left out, and a nested folder called `obsidian` or a file called `target` is kept. `Unlisted::covers` never covers a path the walk lists, judges deleted paths by name, and holds only the fixed rules without an ignore file.
+- A Rust fixture with two crates gives the right crates, symbols, doc text, edges with confidence, and the outside use of `serde`.
+- Scanning twice gives the same facts.
+- Per language, a fixture checks that names, packages and imports link correctly: Python (also without init files), JavaScript, TypeScript with `tsconfig` aliases, a pnpm workspace package, Java, Kotlin with Java in one package, C#, Go (also a file with no module), C and C++ (header and source pairs, a `.h` holding C++, a vendored tree, joined and unbound declarations, mixed repositories).
+- Names do not match across languages, and a call edge keeps its first place.
+
+The `cw-wiki` tests use `scan_repo` only to feed the wiki and assert on wiki output.
+
+Left unprotected: the size limit for a file, non-UTF-8 files, and the whole-scan failure on one unreadable file have no named test. `.gitignore` handling and a nested ignore file are not covered. Symbol merging of equal names is checked only through the C#, Go and header cases.
 
 ## Gotchas
 

@@ -22,6 +22,32 @@ A graph is built with `from_weighted` or `from_edges`. The second one keeps only
 
 - [[Graph]] — A directed weighted graph.
 
+## Tested by
+
+1 test inline in `crates/cw-graph/src/graph.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-graph --lib graph::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test refactor
+```
+
+## What the tests protect
+
+An inline test holds the construction rules. Node names come out sorted and without duplicates. Two edges between the same pair add their weights. A self loop is dropped. The outgoing and incoming lists agree, the edge count counts the merged edge once, and the symmetric view carries the summed weight.
+
+The wiki test files build graphs through the analysis of small repositories, so they run this code on real edges. Their checks are about notes and reports, not about the graph itself.
+
+What they leave unprotected: `from_edges` is not tested on its own, so nothing checks that edge kinds are filtered or that a confidence turns into the expected weight. The `id` lookup, `is_empty`, and an edge naming a node that was not listed are also not checked directly.
+
 ## Gotchas
 
 - Node numbers are positions in the sorted name list. Adding a node can shift the numbers of others, so never store them between runs. Store names.

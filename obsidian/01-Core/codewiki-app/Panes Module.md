@@ -36,6 +36,20 @@ And 1 more private item with no comment.
 
 - [[codewiki-app]] — from `new`, `toggle_pane`
 
+## Tested by
+
+3 tests inline in `crates/codewiki-app/src/panes.rs`.
+
+```sh
+cargo test -p codewiki-app panes::
+```
+
+## What the tests protect
+
+The tests hold the rule that decides whether a stored value hides a pane: shown is the default, and only the word hidden (with whitespace around it trimmed) hides. A missing value, an empty one, `off`, `false`, `0` and `Hidden` with a capital all leave the pane shown, so a damaged or hand-edited settings file cannot make a pane vanish. A third test holds that the sidebar and the details pane use different setting names, so hiding one never hides the other.
+
+Not protected: `load` and `store` themselves. No test writes through [[Prefs Module]] and reads back, so a wrong setting file, a changed word written by `store`, or a mismatch between `SHOWN` and the words `is_open` expects would pass. The toggle in `AppView` is not tested here either.
+
 ## Gotchas
 
 - Shown is the default. Only the exact word hidden (surrounding whitespace is trimmed) hides a pane. A missing file, an empty file, or text like off, false, 0 or Hidden with a capital H leaves it shown.

@@ -49,6 +49,25 @@ And 1 more private item with no comment.
 - [[cw-embed]] — from `a_server_lists_with_its_token_and_path`, `a_server_that_does_not_answer_is_an_error_naming_it`, `an_ollama_model_whose_details_fail_is_still_listed`, `list_models_in`
 - [[OpenAiEmbedder]] — from `check_listed`
 
+## Tested by
+
+4 tests inline in `crates/cw-embed/src/list.rs`.
+
+- [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
+
+```sh
+cargo test -p cw-embed --lib list::
+cargo test -p cw-embed --test wire
+```
+
+## What the tests protect
+
+The tests promise that each server's documented list shape is read correctly and that the result is what a pick list needs. LM Studio models are told apart by `type` and their loaded state is kept. OpenAI models are kept only when the id says embed. Lemonade models are read from `labels`, and a model with no labels stays in the list as unknown. `arrange` puts known embedders first, then unknown ones, each by id, and drops models known not to embed.
+
+The tests that run over real HTTP against a stand-in server pin the request side. Ollama is asked for its tags and then once per model. A model whose details fail is still listed, with its embedding value unknown. A token goes out as a bearer header on the right path. `local` and `none` give no list. A server that does not answer gives an error that names it.
+
+What they leave unprotected: the other servers' paths are only partly covered (llama.cpp, mistral.rs and Lemonade are reached through the embedder tests, not through a list call). Nothing checks the 10 second limit, a server that changes its format and so gives an empty list, or an unknown provider name. The fixtures follow the documentation, not a run against a real server.
+
 ## Gotchas
 
 - `embedding` is a three-way value. `Some(false)` is removed; `None` (the server does not say) is kept but sorted last. llama.cpp and mistral.rs say nothing, so all their models are unknown.

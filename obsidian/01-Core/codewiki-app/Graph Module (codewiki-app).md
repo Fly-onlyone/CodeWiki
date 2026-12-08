@@ -51,6 +51,30 @@ Then the draw step chooses what to draw. `visible_nodes` keeps nodes inside the 
 - [[codewiki-app]] — from `AppView`, `graph_view`, `open_graph`
 - [[Camera]] — from `fit`, `zoom_at`
 
+## Tested by
+
+10 tests inline in `crates/codewiki-app/src/graph.rs`.
+
+```sh
+cargo test -p codewiki-app graph::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/graph.rs`. They need no window: they build small graphs from JSON, and large synthetic ones from `GraphData::stress`.
+
+They hold these promises:
+
+- `from_json` drops an edge that points at a missing node and an edge from a node to itself, and keeps the largest rank.
+- `Camera::fit` shows every node, and `visible_nodes` then returns all of them.
+- The conversions, `pan` and `zoom_at` behave as [[Camera]] promises.
+- `pick` returns the nearest node near a click and nothing in empty space.
+- `visible_edges` returns exactly the limit on a large graph and nothing for a limit of zero. `visible_nodes` drops most nodes when the view is zoomed in. `label_candidates` returns the highest-ranked nodes first.
+- `density_cells` stays within a bound set by the view size, not the graph size, and counts every node inside the view once.
+- A node with more rank, or a higher zoom, gets a larger `radius`.
+
+What they leave unprotected: `from_json` on missing or wrongly typed fields, `cell_size` at its lower limit of 6, which community a cell takes, and the exact result of the even sampling in `visible_edges`. The test of the cell bound uses a loose limit, so a small change in the cell count passes unnoticed. No test checks that `pick` and the drawing use the same radius.
+
 ## Gotchas
 
 - `from_json` is forgiving. A missing or wrong field becomes an empty string or zero, and an edge whose index is out of range, or that links a node to itself, is dropped without a message.

@@ -57,6 +57,31 @@ Members:
 - [[Csharp Module]] — from `Extractor`, `base_list`, `parse_csharp`, `signature`
 - [[Java Module]] — from `Extractor`, `parse_java`, `signature`, `type_decl`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/lang.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib lang::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+No test calls `Sink` on its own. The inline tests in `lang.rs` check the helpers beside it (module names for Python files, TypeScript specifier lookup and package names, NuGet ids and C# package names, text cleaning), not `Sink`.
+
+`Sink` is held only through the extractors that use it. Their tests parse sample files and check what comes out: symbols with their spans, calls with their place in the source and method flag, value and type references, imports with aliases and globs, and inheritance, in the Python and TypeScript tests, and the same for the other languages in their own files. If `Sink` changed the shape of a call, a reference or an inherit fact, those tests would fail, but they would name the extractor, not `Sink`.
+
+The `cw-wiki` tests reach it through a scan of fixtures and assert on the wiki.
+
+Left unprotected: no test says that the same path for the same owner is stored once, that a single uppercase letter is not a type reference, that `inherits` skips a parent outside the file's module, or that an import with an empty path does nothing. A change to any of these would pass unless some sample file happens to rely on it.
+
 ## Gotchas
 
 - `value` and `type_ref` remember what they saw for each owner. The same path for the same owner is stored once.

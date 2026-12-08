@@ -30,6 +30,26 @@ Declared as `pub struct Release`.
 - [[cw-update]] — from `install`
 - [[Wire Tests Module]] — from `release_at`
 
+## Tested by
+
+6 tests inline in `crates/cw-update/src/release.rs`.
+
+```sh
+cargo test -p cw-update --lib release::
+```
+
+## What the tests protect
+
+`Release` has no logic of its own; the tests check what is built into it.
+
+- A newer release gets the version from the tag, the package name `CodeWiki-<version>-windows-x64.zip`, and the zip and checksum addresses from the matching assets.
+- A release missing the zip or its checksum gives no `Release`, only an unavailable answer that names the missing file.
+- Pre-releases and older versions give no `Release`.
+- A `Release` from a real GitHub answer must point at this repository's downloads. This rule is tested on `Release` values built by hand.
+- In the wire tests the found `Release` is used by the download from end to end.
+
+Unprotected: the field values for a tag that disagrees with its asset names, because only the matching names are looked up, and equality of two releases, which the tests use but do not check by itself.
+
 ## Gotchas
 
 - A `Release` is never built without both addresses. A release with the zip but no checksum file is reported as unavailable, not as a half-filled `Release`.

@@ -77,6 +77,29 @@ And 17 more items.
 - [[Review View Module]] — from `decide`
 - [[Settings Pages Module]] — from `Model`
 
+## Tested by
+
+22 tests inline in the crate's source files.
+
+- [[Tests of cw-client]]
+
+```sh
+cargo test -p cw-client
+```
+
+## What the tests protect
+
+The crate's tests are inline tests in its root file and in the remote module, plus one end to end test in its own program (see [[Tests of cw-client]]). They use fake backends on local sockets and temporary data folders, so they need no real backend. Together they hold these promises:
+
+- Which backend a client uses: `CODEWIKI_URL` first, then the saved backend, then the local one named by `backend.json`. A named backend that fails is never replaced by a local one, and `find` starts nothing.
+- Only an older local backend is replaced, and starts are serialized: they wait for a backend that is starting, replace one that ends unanswered once, and stop while starts are held.
+- `stop` waits for the backend to go, and a dead backend fails at once.
+- A check finds a dead address and a wrong token. Query values are encoded. Batch decisions keep their order, and an old backend without the route says so.
+- Saved remote settings keep the token encrypted.
+- A request leaves no token, query or body in the log at any level.
+
+What they leave unprotected: spawning the real `codewiki serve`, the missing console window on Windows, request timeouts, and the pass-through functions `save_remote`, `use_local` and `forget_remote` beyond what the remote module's own tests cover.
+
 ## Gotchas
 
 - The spawned backend's output is discarded. Its own `backend.log` has the reports. A pipe nobody reads would fill and stall it.

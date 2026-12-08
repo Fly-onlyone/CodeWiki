@@ -57,6 +57,38 @@ And 1 more private item with no comment.
 - [[Index]] — from `external_uses`
 - [[RenderCtx]] — from `render_integration`
 
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
+- and 4 more
+
+```sh
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test gitintel
+cargo test -p cw-wiki --test health
+```
+
+## What the tests protect
+
+`resolve.rs` has no tests inside it. The code is held by the scan tests in `scan.rs`, which write a small repository to a temporary folder, run `scan_repo` and check the edges and outside uses that come out. The `cw-wiki` test files also scan fixtures, but they check the generated wiki, not edges.
+
+The scan tests hold in place:
+
+- A call through a re-export reaches its target with High confidence, and trait impls and type mentions become Implements and References edges. File-to-file Imports edges and Declares edges exist.
+- An import of a package outside the repository becomes an `ExternalUse` with its names, and nothing else does.
+- Names never match across languages, though C and C++ may meet.
+- A call edge keeps the place of the first call.
+- A bare method name matches only in a crate the caller depends on.
+- Language specifics: Python roots, TypeScript path aliases, pnpm workspace packages, Java and Kotlin in one package, C# namespaces, Go modules and dot imports, and C and C++ header and source pairs, vendored trees, and a name that two headers both declare, which stays unbound.
+- A scan twice over the same files gives the same result.
+
+Left unprotected: no test names the `COMMON_*_METHODS` lists, so a name added to or removed from one is not caught unless a scan fixture uses it. `visible_from` for private and `pub(crate)` items, the file-of-its-own rule for tests, benches and examples, and the cut-off for long re-export chains have no test named for them. `leaves` is checked only if a fixture produces nested names.
+
 ## Gotchas
 
 - Each `COMMON_*_METHODS` list is for one language and is matched by exact name, so `Add` and `add` stay apart. A call on an unknown receiver with a listed name is almost never a repository method, so only a private method of the caller's own module can match.

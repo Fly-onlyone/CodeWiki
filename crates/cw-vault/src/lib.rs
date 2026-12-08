@@ -13,6 +13,6 @@ pub use explanation::{Woven, extract, unlink_dead, weave};
 pub use lifecycle::{Action, NoteState};
 pub use lint::{Issue, Mode, Severity, link_resolution_rate, lint};
 pub use manifest::{Explained, Gone, Manifest, NoteEntry, Origin, SourceRef, VaultMeta, body_hash};
-pub use note::{Note, NoteKind, Section, WikiLink};
+pub use note::{Note, NoteKind, Section, TESTED_BY_SECTION, TESTS_SECTION, WikiLink};
 pub use proposal::{Inferred, Offer, Proposal, ProposalKind, ProposalStatus, Retired};
 pub use registry::{Registry, RegistryEntry, sanitize_name};

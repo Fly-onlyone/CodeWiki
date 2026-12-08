@@ -55,6 +55,30 @@ Each entry has an `Origin` (`Generated` or `Adopted`), its [[SourceRef]] list, a
 - [[Lifecycle Module]] — from `state`
 - [[Query Module]] — from `NoteInfo`
 
+## Tested by
+
+6 tests inline in `crates/cw-vault/src/manifest.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib manifest::
+cargo test -p cw-server --test api
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests use a temporary folder as the vault. They hold in place that saved metadata loads back equal, that a vault with no metadata loads as the empty default, that lookups by path and by source find the right entries, that `body_hash` ignores line endings, that a gone note is remembered across a save and an older line without the field still loads, and that the `tested` flag is written only when set, so notes of untested code leave no extra field in the file.
+
+The other tests reach this module only through its users. [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] run whole syncs, submits and briefs and read the manifest back, so they prove that `explained`, `behind` and the hashes are written at the right moment. The API tests do the same through the HTTP routes.
+
+Unprotected: a line of `notes.jsonl` that does not parse (the error that names the line), the rewrite of `registry.json` on each save, the sort order of the file, `rejected_inputs`, `cited`, `illustration` and `test_sources` on their own, and a manifest with another schema number.
+
 ## Gotchas
 
 - Loading and saving rewrite the whole file set each time. Save writes `registry.json` too, even though nobody edits it by hand.

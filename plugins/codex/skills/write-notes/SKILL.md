@@ -16,7 +16,7 @@ A note is written through three MCP tools. Never edit a file in `obsidian/` to d
 | Tool | Use |
 |---|---|
 | `sync_wiki` | Bring the notes' facts up to date with the code. |
-| `list_waiting_notes` | The notes that wait: those behind the code first, then those never explained. |
+| `list_waiting_notes` | The notes that wait: those behind the code first, then those never explained, then those that lack only `What the tests protect`. |
 | `get_note_brief` | One note: its text, the sections to write, the files to read, the limits. |
 | `submit_note` | Send the sections and pictures written for one note. |
 
@@ -61,6 +61,8 @@ Write only the sections the brief lists as yours. The brief also lists the secti
 |---|---|
 | What it does | What the thing is for, in two to five sentences a developer new to the code can follow. The problem it solves and who uses it. No list of its functions: `Items` has that. |
 | How it works | The path from a cause to its result: what starts it, what happens in which order, under which condition, and what happens on an error. Name the functions in backticks. In a flow or operations note the diagram or the commands stand above this text already; say what they do not show. |
+| What the tests protect | For a crate, module or type that a test reaches: the behaviour the tests hold in place, in terms of what the code promises, and what they leave unprotected. Only when the brief lists it. See "Notes about tests" below. |
+| What it protects | For a test suite note: the behaviour of the product that the suite guards, and what kind of tests these are. See "Notes about tests" below. |
 | Gotchas | What surprises: an order that matters, a limit, a value that must not change, a platform difference, a failure that is silent. One bullet for each. |
 | Wire-up | For an integration: where the package is set up, and how a call reaches it. |
 | Auth mode | For an integration: how it signs in, and where the secret comes from. Never a secret's value. |
@@ -69,7 +71,7 @@ Write only the sections the brief lists as yours. The brief also lists the secti
 
 Rules for every section:
 
-- Write what the code shows. State a reason only when the code, a comment or a test gives it. When a section has nothing true to say, leave it out; a note without `Gotchas` is better than one with invented gotchas.
+- Write what the code shows. State a reason only when the code, a comment or a test gives it. When a section has nothing true to say, leave it out; a note without `Gotchas` is better than one with invented gotchas. The one exception is `What the tests protect`, when the brief lists it.
 - A section an agent already wrote stays unless it is wrong or behind. The brief says who wrote each.
 - Write for a developer in their first week: short sentences, plain words, one idea in a sentence. Explain a term of the project the first time it appears.
 - At most 300 words in a section.
@@ -77,6 +79,22 @@ Rules for every section:
 - No `#` or `##` heading inside a section; `###` is allowed. No Markdown link, no callout (`> [!note]`), no checklist, no file name with a line number such as `main.rs:42`.
 - A path in backticks names a file or folder of this repository: write it whole, from the repository root (`src/net/socket.rs`). Write an import specifier with its quotes, as the code has it (`"./util/text"`), and a made-up path or another project's file in plain words. CodeWiki reports a path in backticks that the repository does not hold.
 - Never copy a secret, a token or a key from the code into a note.
+
+### Notes about tests
+
+Rules write the facts about tests and you write what they cannot see. Never copy their facts into your sections: they keep them current and a copy goes stale.
+
+- **`Tested by`** is the rules' section of a crate, module or type note: the tests that reach its code, their commands, and links to the suite notes. When no test reaches the code it says `No test reaches this code.` or `No test file reaches this code within three steps.`
+- **`What the tests protect`** is yours, in a crate, module or type note. Write it only when the brief lists it under your sections; when it does not, no test reaches the code, and a submit that holds it is refused. When the brief lists it, write it in the same submit as the other sections, also for a note never explained: a note sent without it waits again as `incomplete`. Find the tests first. For a module or type, the test files that `Tested by` lists are among the brief's sources, so you read them in step 2 (the list stops at eight files and says "and N more"; find the rest with Glob or Grep). For a crate with tests of its own, `Tested by` links suite notes instead of files: read those notes with `read_note`, open the test files they list, and read the tests inside the crate's own files too. For a crate no test reaches directly, `Tested by` lists the nearest test files like a module's, and they are among the sources. Say which behaviour the tests pin down, as what the code promises ("a refund never exceeds the payment"), and what they leave unprotected: a branch, an error path, an input no test uses. A reader should learn what a failing test would tell them, and what could break without any test noticing. Do not list test names, and give no number of tests (write "the tests check", not "three tests check"): `Tested by` has them. Do not restate `How it works`. If the tests only run the code and assert little, say so. If you cannot tell what a test checks, still write the section: say which tests run this code, that you found no check you could name, and what they leave unprotected. Never leave it out when the brief lists it: the note then waits as `incomplete` again. This is the one exception to leaving out a section that has nothing to say.
+- **A note that waits as `incomplete`.** When `list_waiting_notes` shows `why` is `incomplete`, the note is explained and up to date and lacks only `What the tests protect`. Get the brief, read the tests, and send that section alone. Do not resend or rewrite the other sections: they are right, and a section sent again loses its picture unless you send a picture with it. A submit that holds only some sections keeps the others.
+- **A note that waits as behind**, with a reason `<path> now tests this code`: that test file began to reach the note's code after its tests section was written. Read the file and rewrite `What the tests protect`. Leave the other sections as they are unless another reason says they are behind.
+- **A suite note** (`Tests of <unit>`) holds the tests of one crate, package or folder, or of one large test file that has its own note. The rules write `Source`, `Tests` (the files, the test names, the command to run each) and `Protects` (the notes whose code the tests reach). Do not repeat any of that. You write three sections, after reading the test files in the brief's sources whole and the helpers and fixtures they use:
+  - `What it protects`: the behaviour of the product that this suite guards, and what kind of tests these are: end to end through a real process, against a fixture repository, a table of inputs for a pure function, and so on.
+  - `How it works`: how a test in the suite is set up: the fixtures, the helper modules, the temporary folders, the servers it starts. Say how to run one test alone when the command in `Tests` runs them all.
+  - `Gotchas`: what makes these tests fail for a reason other than a bug: a tool or the network they need, an order they depend on, slowness, a platform they do not run on.
+- **The `Testing` note** is an operations note, and its sources are the repository's scripted and manual test files and the configuration files of its test runners. No other note explains them, so explain them here. The commands, the counts and the list of files no test reaches stand in the note as facts the rules write: leave them as they are.
+  - `How it works`: the kinds of tests the repository has (tests inside the code, tests in their own folder, end to end runs, scripts, manual checks) and when each runs: on every commit, before a release, by hand. Say what each script does, from the script.
+  - `Gotchas`: what the list of unreached files does and does not mean. A file in it is one that no test can reach through the dependency graph. It is not a measured coverage figure, and a test the index cannot follow, such as a script or a process another test starts, may run the file anyway. A file not in it has a test that reaches it, which says nothing about how well the test checks it. Write no percentages.
 
 ## Pictures
 

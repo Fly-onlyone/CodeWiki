@@ -46,6 +46,31 @@ Members:
 - [[Testmap Module]] — from `Env`
 - [[Units Module]] — from `discover`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/cmake.rs`.
+
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-parse --lib cmake::
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+No test builds a `Cmake` by hand. Its three methods are reached through `read_cmake`, in the inline tests of [[Cmake Module]]:
+
+- `include_dirs` is checked once: an executable that links a library gets that library's include directories. The test also checks a folder-wide `include_directories` call, reached through `dir_includes`.
+- `target_of` is checked for a header that has no listing (it falls to the target of its folder, also from a deeper folder), and for a file in a folder with no target, which gives `None`.
+- The `Cmake` fields `targets`, `packages` and `tests` are checked as the data `read_cmake` fills.
+
+The `pipeline` and `testmap` tests of `cw-wiki` reach the type through the scan, where the units and the test map ask it for targets.
+
+Left unprotected: the 200-step cap on following links, a cycle between targets, the rule that a library wins over an executable at the same depth, and the gotcha that a root target answers for every file. `has_targets` has no test of its own. A change to these rules would pass the inline tests.
+
 ## Gotchas
 
 - A target with an empty folder (the repository root) counts as containing every file, so root targets add their include directories to all files.

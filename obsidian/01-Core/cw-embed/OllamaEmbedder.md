@@ -50,6 +50,29 @@ Members:
 
 - [[cw-embed]] — from `a_known_model_gets_its_prefixes_and_a_name_that_says_so`, `a_probe_embeds_one_word_and_reports_the_vector_length`, `embedders_report_http_errors_and_short_responses`, `from_config`
 
+## Tested by
+
+9 tests inline in `crates/cw-embed/src/lib.rs`.
+
+- [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-embed --lib
+cargo test -p cw-embed --test wire
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The wire tests start a stand-in server on a local port and let the embedder talk to it over real HTTP. They hold these promises: a batch goes to `/api/embed` with the model name and the document prefix on every text, no authorization header is sent, and returned vectors come back scaled to unit length. A query gets the query prefix, and a known model's stored name ends in its rule id. A refused request gives an error that carries the status and the server's own message. One vector for two texts is not accepted. A probe embeds one word and reports the vector length.
+
+Inline tests check the response parser and the first-call timeout, which is longer until one call has succeeded.
+
+The server tests use other embedders, not this one, so they say nothing about Ollama.
+
+What they leave unprotected: a batch over 64 texts is never sent, so the splitting is not checked. Clipping of long texts is tested only on the clip helper. No test runs a real Ollama, and the fixtures are written from its documentation.
+
 ## Gotchas
 
 - The first call gets 300 seconds, because Ollama loads the model on the first request. After one batch succeeds, the `warm` flag is set and later calls get 120 seconds. `probe` always gets 60 seconds, even when cold.

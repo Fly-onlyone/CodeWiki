@@ -52,13 +52,13 @@ And 6 more items.
 ## Depends on
 
 - [[Run]] — uses `finish`, `is_done`, `plan`, `progress`
-- [[cw-index]] — uses `document_opening`, `nearest`, `vector_kinds`
 - [[Slot]] — uses `Slot`, `configure`, `new`
+- [[cw-index]] — uses `document_opening`, `vector_kinds`
 - [[Index]] — uses `Index`, `meta`
 - [[Error Module]] — uses `Result`
 - [[Search Module]] — uses `Hit`
+- [[Testmap Module]] — uses `nearest`
 - [[Resolved]] — uses `Resolved`
-- [[Embedder]] — uses `Embedder`
 
 ## Used by
 
@@ -70,6 +70,27 @@ And 6 more items.
 - [[codewiki]] — from `run`
 - [[cw-wiki]] — from `no_model_server`
 - [[Serve Module]] — from `run`
+
+## Tested by
+
+12 tests inline in `crates/cw-wiki/src/semantic.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-wiki --lib semantic::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The inline tests hold the promises of the vector index. Only new and changed documents are embedded again. Vectors find word forms that full-text search misses, and a hit found by both sides ranks first. Vectors made by an earlier embedder are never compared with a query from another one. A run that is stopped, by a callback or by a budget that ran out, leaves the rest waiting and goes on where it stopped. A stopped switch of embedder never counts as current. An update with the same embedder keeps search working meanwhile. A run refuses vectors that do not match its batch. A search embeds its text as a query. An index written before the embedder was recorded still matches. The slot takes another embedder while the old one is in use.
+
+The server tests drive this through a real backend with stand-in embedders. They show that an update leaves the embedding to a background job that covers every repository, that one job runs at a time and can be cancelled, that a failing embedder says why and can be started again, and that a backend starting behind tries once. The settings tests of the API show the embedder name that results from the saved settings.
+
+Left unprotected: a real neural model, since stand-ins are used. The 0.18 similarity cut-off and the rank fusion constant have no test that pins the number. A bad embedder setting that is reported once and turns search off is not checked here.
 
 ## Gotchas
 

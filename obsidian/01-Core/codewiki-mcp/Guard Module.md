@@ -62,6 +62,27 @@ And 5 more items.
 
 - [[codewiki-mcp]] — from `call`, `close_listed`, `get_contracts`, `get_workspace`
 
+## Tested by
+
+17 tests inline in `crates/codewiki-mcp/src/guard.rs`.
+
+```sh
+cargo test -p codewiki-mcp guard::
+```
+
+## What the tests protect
+
+The inline tests call the plain functions with paths and JSON values, so they need no backend. They hold these promises:
+
+- A session folder covered by a closed entry is refused, and so is a covered `CLAUDE_PROJECT_DIR`. A relative `CLAUDE_PROJECT_DIR` is made absolute first. A session folder that holds a closed entry is refused, and the refusal names that entry. An uncovered session is open.
+- A list that cannot be read refuses the call and names the file.
+- `repo_arg` sorts values into paths and names. A value with a drive and no root counts as an absolute path.
+- A missing path is looked up by its last component. The backend is never given a bare word: it gets a repository id or a folder under the working directory, and an unmatched word is refused when that folder is covered.
+- An id or name resolves to its path, and `path_of` matches by id alone.
+- `hide_repos` drops covered entries and entries that hold a closed one. `hide_in_workspace` drops hidden repositories and shared dependencies left with fewer than two. `hide_in_contracts` drops hidden rows and providers.
+
+What they leave unprotected: no test in this file calls `listed_project`, `worktree_parent` or `find_by_path`, which decide what a call reaches when agents may not add projects, so those rules depend on tests elsewhere or on none. The known limit of `hide_in_contracts`, a visible route called only by a hidden repository, is not pinned. Reading the real closed-folders file is also outside these tests.
+
 ## Gotchas
 
 - A value like `D:secret` has a drive but no root. Windows reads it against that drive's current folder. `repo_arg` treats it as a path and makes it absolute, so it cannot pass as a name.

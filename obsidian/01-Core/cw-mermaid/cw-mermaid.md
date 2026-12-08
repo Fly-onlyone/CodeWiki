@@ -50,6 +50,22 @@ Defined at the crate root:
 
 - [[codewiki-app]] — from `draw_queued_diagrams`, `sharpen_diagram`
 
+## Tested by
+
+4 tests inline in the crate's source files.
+
+```sh
+cargo test -p cw-mermaid
+```
+
+## What the tests protect
+
+The inline tests run the real renderer, so they also guard the dependency and its feature list in the manifest. If the font feature were dropped, every PNG test would fail.
+
+The promises they hold: a path label such as `Agent[/ws/agent]` is quoted and then draws, while real slanted shapes, already quoted labels and other diagram types are left exactly as written. A flowchart, a sequence diagram and a state diagram each render to an SVG and to a PNG with a valid header, and the dark palette changes the image. A PNG at scale 2 has about twice the pixels, within a rounding of two. Bad input (not a diagram, an unclosed label, a pie chart) gives an error and never a panic.
+
+What they leave unprotected: the 4096 pixel cap on a large diagram, how a diagram looks, other flowchart shapes and long diagrams. They check sizes and bytes, not appearance.
+
 ## Gotchas
 
 - The renderer holds a PNG to 4096 pixels a side. A large diagram at a big `scale` comes back smaller than asked, in the same ratio.

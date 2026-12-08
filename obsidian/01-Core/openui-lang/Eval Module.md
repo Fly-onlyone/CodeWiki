@@ -50,6 +50,27 @@ And 3 more private items with no comment.
 - [[Library]] — from `Library`, `component`, `get`
 - [[cw-illustrate]] — from `check`
 
+## Tested by
+
+7 tests inline in `crates/openui-lang/src/eval.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
+
+```sh
+cargo test -p openui-lang --lib eval::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+The inline tests hold the language rules of the evaluator. A statement may refer forward to one defined later, starting from `root`. The ternary example of the specification gives its value. The specification's error codes are reported. A missing root is handled with the warning first and the error when nothing fits. Expressions are computed and a field of a list is plucked as a column. Static documents refuse actions and cycles. Signatures print for prompts.
+
+Outside tests use the evaluator as a client. The plugin test checks that the picture reference given to agents follows the library: its limits are those of the code and its examples are programs that the evaluator accepts. The explanation tests submit notes with pictures and show that a bad picture is refused with its faults named, while a good one is woven into the note.
+
+Left unprotected: the built-in list functions beyond what the expression test touches, short-circuit `&&` and `||` returning an operand, division by zero giving null, the depth limit of 64 for references, and the once-per-statement error report. A change there passes unless a case happens to use it.
+
 ## Gotchas
 
 - A reference to a statement that does not exist evaluates to null without an error. A streamed program may simply not be finished.

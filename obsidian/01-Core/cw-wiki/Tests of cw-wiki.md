@@ -1,0 +1,91 @@
+---
+tags: [core, cw-wiki, test-suite]
+---
+
+# Tests of cw-wiki
+
+> Tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 93 tests.
+
+## What it protects
+
+These are the tests of the wiki engine, outside the large pipeline file that has a note of its own. They guard, in groups:
+
+- The agents' queue: what waits, in which order (behind the code, never explained, incomplete), claims between agents, how a submission is woven into a note, which faults refuse it, and that a note its owner edited gets a proposal instead of a write.
+- The test map: which test files reach which source files, for Rust, C#, Go, Java and Kotlin, C and C++, Python and JavaScript projects, the command that runs them, and the tests a change can break.
+- The briefing a session gets, including when a sync is ordered.
+- Git facts: history across moves and deletions, and what is recoverable.
+- Analysis: dead code, health, hotspots, blast radius, change risk, coverage import, contracts between client and server, decisions, refactoring hints and security findings.
+- The agent documents the wiki writes into a repository.
+
+They are mostly end to end tests of a function against a fixture repository.
+
+## Source
+
+- `crates/cw-wiki/tests/explanations.rs` — test file
+- `crates/cw-wiki/tests/testmap.rs` — test file
+- `crates/cw-wiki/tests/briefing.rs` — test file
+- `crates/cw-wiki/tests/git.rs` — test file
+- `crates/cw-wiki/tests/health.rs` — test file
+- `crates/cw-wiki/tests/gitintel.rs` — test file
+- `crates/cw-wiki/tests/contracts.rs` — test file
+- `crates/cw-wiki/tests/coverage.rs` — test file
+- `crates/cw-wiki/tests/decisions.rs` — test file
+- `crates/cw-wiki/tests/agentdocs.rs` — test file
+
+## How it works
+
+Each file builds its own small fixture repository in a temporary folder, writes source files, often runs `git` to make history, then calls the engine function under test (a scan and generate, the queue, the brief, the submit, the test map) and asserts on the result or on the notes written. The explanation tests run a sync first and then work through the queue functions, as an agent would. The test map tests build one fixture per language and check both the map and the command text. Run one file with its command in `Tests`, and one test by adding its name.
+
+## Tests
+
+- `crates/cw-wiki/tests/explanations.rs` — 27 tests: `the_queue_lists_what_waits_and_counts_all_of_it`, `a_brief_says_which_sections_are_the_agents`, `a_submission_is_woven_into_the_note_and_recorded`, `a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again`, `a_sync_counts_as_waiting_only_what_the_queue_lists`, `a_submission_with_faults_writes_nothing_and_names_each`, `a_submission_against_an_older_note_or_older_facts_is_turned_back`, `a_sync_that_changes_no_fact_still_lets_the_note_be_written`, `a_file_with_crlf_line_endings_holds_up_no_note`, `an_explanation_recorded_from_raw_bytes_is_behind_only_when_they_change`, `a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees`, `pictures_follow_the_sections_that_are_sent`, `the_diagram_of_a_flow_stays_above_the_agents_words`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`, `a_fault_the_owner_wrote_is_not_held_against_the_agent`, `claimed_notes_are_left_out_of_the_queue_and_counted`, `every_lists_all_waiting_notes_and_marks_the_claimed`, `an_explained_tested_note_without_the_section_about_its_tests_waits_as_incomplete`, `no_count_of_incomplete_notes_is_written_when_there_is_none`, `a_hand_edited_incomplete_note_does_not_wait`, `behind_comes_first_then_never_explained_then_incomplete`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `the_section_about_tests_is_refused_for_a_note_no_test_reaches`, `the_section_about_tests_alone_completes_an_incomplete_note`, `a_section_sent_alone_keeps_what_the_other_sections_were_written_from`, `a_submission_that_writes_every_recorded_section_again_replaces_what_it_was_written_from`, `a_note_behind_the_code_that_lacks_the_section_about_tests_waits_as_behind`. Run: `cargo test -p cw-wiki --test explanations`.
+- `crates/cw-wiki/tests/testmap.rs` — 23 tests: `maps_tests_to_the_files_they_reach`, `lists_the_tests_a_change_can_break`, `maps_csharp_tests_and_the_command_that_runs_them`, `lists_the_csharp_tests_a_change_can_break`, `maps_go_tests_and_the_command_that_runs_them`, `lists_the_go_tests_a_change_can_break`, `maps_jvm_tests_and_the_command_that_runs_them`, `lists_the_jvm_tests_a_change_can_break`, `maps_cpp_tests_and_the_command_that_runs_them`, `lists_the_cpp_tests_a_change_can_break`, `many_cpp_tests_in_one_run_run_whole`, `maps_python_tests_and_the_pytest_command_that_runs_them`, `a_python_project_without_pytest_runs_unittest_by_module_name`, `many_python_tests_run_by_file_and_then_whole`, `a_python_project_below_the_root_is_entered_first`, `maps_pnpm_workspace_tests_and_the_commands_that_run_them`, `each_manager_runs_a_test_file_its_own_way`, `node_test_runs_the_file_and_an_e2e_spec_only_follows_its_imports`, `many_js_test_files_run_whole`, `the_map_from_the_scan_is_the_map_from_the_index`, `a_test_file_carries_no_suite_note_in_its_json`, `the_nearest_test_files_are_the_ones_fewest_steps_away`, `check_notes_each_file_no_test_reaches`. Run: `cargo test -p cw-wiki --test testmap`.
+- `crates/cw-wiki/tests/briefing.rs` — 10 tests: `reports_a_missing_wiki_then_its_state`, `the_waiting_line_names_the_notes_that_lack_the_section_about_their_tests`, `the_line_about_waiting_notes_goes_when_none_waits`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`, `a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order`, `the_end_of_a_turn_orders_nothing_without_a_wiki_or_a_commit`, `the_waiting_line_orders_a_batch_for_each_host`, `a_folder_without_git_is_not_called_stale`, `a_linked_worktree_is_told_from_the_main_checkout`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`. Run: `cargo test -p cw-wiki --test briefing`.
+- `crates/cw-wiki/tests/git.rs` — 6 tests: `history_keeps_deleted_paths_and_follows_moves_to_their_end`, `a_deletion_that_is_not_committed_is_still_at_head`, `only_a_tracked_and_unchanged_note_is_recoverable`, `a_repository_inside_a_bigger_checkout_reads_its_own_paths`, `without_git_nothing_is_known_and_nothing_is_recoverable`, `only_a_change_a_sync_would_read_puts_the_wiki_behind`. Run: `cargo test -p cw-wiki --test git`.
+- `crates/cw-wiki/tests/health.rs` — 6 tests: `finds_dead_code_without_false_alarms`, `private_items_used_through_receivers_and_constants_are_alive`, `a_cycle_is_two_sibling_files_not_a_module_and_its_parent`, `reports_documentation_drift_and_coverage`, `checks_only_the_agents_sections_of_an_explained_note`, `scores_file_health_with_reasons`. Run: `cargo test -p cw-wiki --test health`.
+- `crates/cw-wiki/tests/gitintel.rs` — 5 tests: `mines_history_and_ranks_hotspots`, `blast_radius_follows_dependents`, `file_risk_explains_itself`, `change_risk_flags_forgotten_partners_and_reads_the_working_tree`, `works_without_git_history`. Run: `cargo test -p cw-wiki --test gitintel`.
+- `crates/cw-wiki/tests/contracts.rs` — 3 tests: `finds_what_a_server_provides`, `finds_what_a_client_consumes`, `matches_the_client_to_the_server`. Run: `cargo test -p cw-wiki --test contracts`.
+- `crates/cw-wiki/tests/coverage.rs` — 3 tests: `imports_lcov_and_ranks_gaps_by_what_depends_on_them`, `imports_cobertura_with_the_same_numbers`, `missing_and_malformed_reports_are_errors`. Run: `cargo test -p cw-wiki --test coverage`.
+- `crates/cw-wiki/tests/decisions.rs` — 3 tests: `lists_decisions_from_adr_files_and_vault_notes`, `a_decision_goes_stale_when_its_code_changes_later`, `why_gathers_decisions_rationale_and_commits`. Run: `cargo test -p cw-wiki --test decisions`.
+- `crates/cw-wiki/tests/agentdocs.rs` — 2 tests: `briefing_routes_agents_to_the_wiki`, `apply_writes_both_files_and_preserves_the_authors_text`. Run: `cargo test -p cw-wiki --test agentdocs`.
+- `crates/cw-wiki/tests/refactor.rs` — 2 tests: `suggests_one_refactoring_per_problem_with_evidence_and_steps`, `a_healthy_repository_gets_no_suggestions`. Run: `cargo test -p cw-wiki --test refactor`.
+- `crates/cw-wiki/tests/security.rs` — 2 tests: `scans_source_files_and_skips_tests`, `check_reports_security_findings_as_rules`. Run: `cargo test -p cw-wiki --test security`.
+- `crates/cw-wiki/tests/reembed.rs` — 1 test: `an_index_that_was_never_built_is_not_opened`. Run: `cargo test -p cw-wiki --test reembed`.
+
+## Protects
+
+- [[Agentdocs Module]]
+- [[Analyze Module]]
+- [[Auto Explain Module]]
+- [[Briefing Module]]
+- [[C Module]]
+- [[Cfamily Module]]
+- [[Ci Module]]
+- [[Cmake]]
+- [[Cmake Module]]
+- [[Commands Module]]
+- [[Community Module]]
+- [[Confidence]]
+- [[Contracts Module]]
+- [[Count]]
+- [[Counts]]
+- [[Coverage Module]]
+- [[CPlan]]
+- [[CrateInfo]]
+- [[Csharp Module]]
+- [[Decisions Module]]
+- and 106 more
+
+## Gotchas
+
+- Most files need `git` on the path; the git and git intelligence tests also depend on how git reports history, so an old or unusual git can fail them.
+- Fixtures are written as strings in the tests, so a change in what a scan reads makes many fail together.
+- The test map tests check command text exactly, so a changed flag or quoting fails them even if the command still works.
+- Coverage tests use sample report files, not a real run of a coverage tool.
+- The tests build no real language toolchain: a test file counts as a test by its name and imports, and no test here runs the commands it expects.
+
+## See also
+
+- [[_index]]
+- [[cw-wiki]]
+- [[Testing]]

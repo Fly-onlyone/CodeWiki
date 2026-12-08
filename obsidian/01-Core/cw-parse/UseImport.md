@@ -31,6 +31,39 @@ Declared as `pub struct UseImport`.
 - [[Rust Module]] — from `flatten_use`
 - [[ParsedFile]] — from `ParsedFile`
 
+## Tested by
+
+10 tests inline in `crates/cw-parse/src/rust.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib rust::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+`UseImport` is plain data, so it has no test of its own. It is held through the Rust extractor's test of `use` declarations and the import tests of the other extractors.
+
+The Rust test parses a sample with braces, an alias, a glob and a `pub use`, and checks:
+
+- A braced `use` becomes one `UseImport` for each name, with the full path.
+- An `as` alias is the bound name, and the path keeps the original name.
+- A glob import has `glob` set and its path is the module.
+- A `pub use` has `public` set, so the resolver can follow a re-export.
+
+The Python and TypeScript tests check the same fields for their imports: alias, glob and the relative-import path made absolute. The `scope` of each import is checked to be the module the import sits in.
+
+The `cw-wiki` tests only scan fixtures and check the wiki.
+
+Left unprotected: the `external` field has no check in these tests. The step that rewrites an import of an outside package into a package name plus what the file takes (`link_imports`) is held only by scan tests that look at outside uses. An empty-alias import that binds nothing is checked in the Python test only by what it records, not by what the resolver does with it.
+
 ## Gotchas
 
 - An empty `alias` for a non-glob import binds nothing. It only states that the file depends on the path.

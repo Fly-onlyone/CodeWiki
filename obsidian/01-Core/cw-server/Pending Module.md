@@ -42,6 +42,31 @@ What a count finds for a repository is generic (`T`). In the backend it is the l
 - [[ProposalCounts]] — from `ProposalCounts`, `get`, `start`
 - [[Api Module]] — from `backend_status`, `pending_proposals`
 
+## Tested by
+
+4 tests inline in `crates/cw-server/src/pending.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --lib pending::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The inline tests hold the promises of the count itself, with stand-in counting closures:
+
+- An answer holds only what was counted at or after the question. Older results and repositories left out (`None`) are dropped.
+- A slow count answers with what it found while the question waited. A question asked meanwhile joins the running count and its own closure never runs. After the count ends, the next question counts anew.
+- A count that panics still shows what it found before, and the next question can start a new count.
+
+The API suite checks the same through `GET /v1/status`: the proposal count per repository, the ids in queue order, the count falling after a reject, and a replacing proposal changing the ids while the number stays the same.
+
+What they leave unprotected: the `WAIT` value of one second against the app's 3 second limit (tests pass their own waits), a count that runs long on a real slow disk, and the case where the status route gets a repository left out because its vault cannot be read. The job tests in the other suite do not reach this code in a meaningful way.
+
 ## Gotchas
 
 - An answer holds only repositories counted after the question was asked. An older result could be older than what the app loaded since, and the app would show the difference as news. A repository missing from an answer is simply compared at the next one.

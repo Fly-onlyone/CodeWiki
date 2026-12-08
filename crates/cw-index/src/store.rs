@@ -48,12 +48,9 @@ fn symbol_from_row(row: &Row) -> rusqlite::Result<Symbol> {
         signature: row.get(7)?,
         doc: row.get(8)?,
         parent: row.get(9)?,
-        attrs: row
-            .get::<_, String>(10)?
-            .split(',')
-            .filter(|a| !a.is_empty())
-            .map(str::to_string)
-            .collect(),
+        // A JSON array, so an attribute may hold a comma (a Catch2 title).
+        // A row that does not read is a symbol without attributes.
+        attrs: serde_json::from_str(&row.get::<_, String>(10)?).unwrap_or_default(),
     })
 }
 
@@ -128,6 +125,8 @@ impl Index {
                 .prepare("INSERT OR IGNORE INTO symbols VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")
                 .map_err(&err)?;
             for s in &facts.symbols {
+                let attrs = serde_json::to_string(&s.attrs)
+                    .map_err(|e| Error::external("encoding attributes", e))?;
                 stmt.execute(params![
                     s.qualified,
                     s.name,
@@ -139,7 +138,7 @@ impl Index {
                     s.signature,
                     s.doc,
                     s.parent,
-                    s.attrs.join(",")
+                    attrs
                 ])
                 .map_err(&err)?;
             }
@@ -433,6 +432,20 @@ mod tests {
             }],
             files_with_errors: vec![],
         }
+    }
+
+    #[test]
+    fn an_attribute_with_a_comma_round_trips() {
+        let mut index = Index::open_in_memory().unwrap();
+        let mut facts = facts();
+        facts.symbols[1].attrs = vec![
+            "test".into(),
+            "test-name:push, then pop".into(),
+            String::new(),
+        ];
+        facts.symbols[2].attrs = Vec::new();
+        index.replace_facts(&facts).unwrap();
+        assert_eq!(index.symbols().unwrap(), facts.symbols);
     }
 
     #[test]

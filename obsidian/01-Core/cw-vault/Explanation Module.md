@@ -57,6 +57,25 @@ Inside `weave`:
 - [[Generate Module]] — from `weave_kept`
 - [[Gone Module]] — from `after_removal`
 
+## Tested by
+
+8 tests inline in `crates/cw-vault/src/explanation.rs`.
+
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib explanation::
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests call `weave`, `extract` and `unlink_dead` on small notes. They hold in place that the agent's sections take their places while the facts stay as the base has them, that the facts can change under an explanation that stays, and that a diagram inside an agent section is a fact and remains first. Text under a heading the kind lost is found and placed in another section, and a section the template does not know stays. A link that leads nowhere becomes plain words. Code blocks and prose are told apart.
+
+The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] run the whole sync on fixture repositories and check this module's promises through it: a code change refreshes the facts and keeps the explanation, a change the rules do not show marks it behind, a note edited by hand gets a proposal that carries the explanation, a dead link of the agent's is mended, a section the kind lost moves and its picture goes, and every explainable note splits and joins to itself.
+
+Unprotected: the backtick-counting rule of `unlink_dead` for a span opened with two backticks, an agent code block sent into a fact section (`submit` refuses it, and the pipeline tests do not send one here), and a blank agent section, which leaves the base's text.
+
 ## Gotchas
 
 - Even with nothing new to put in, `weave` sends an explainable note through `split` and `join`. Blank lines are evened out and empty sections dropped, so a note laid out differently comes back changed. A test in [[cw-wiki]] checks that every explainable note splits and joins to itself.

@@ -18,19 +18,19 @@ Most pages of the app are notes that the vault holds as Markdown files. Some thi
 
 The app calls a page function after it has the backend's answer: `open_symbol` calls `symbol_page`, `run_search` calls `search_page`, `open_hotspots` calls `hotspots_page`, and `open_file` calls `file_page` with three answers: context, risk and radius. Home is built by `home_page` from a `HomeInput`, on every frame.
 
-Small helpers read the JSON. `string` gives an empty text for a missing field, `list` an empty list for a missing array, and `number` a dash for null. Rows come from `symbol_row`, `file_row` and `note_rows`, each with an `Action`.
+Small helpers read the JSON. `string` gives an empty text for a missing field, `list` an empty list for a missing array, and `number` a dash for null.
 
 Search hits go through `hit_groups`, which sorts them under Notes, Symbols and Files. `hit_target` decides what a hit opens, and `plain_snippet` strips Markdown from a snippet.
 
-`proposal_page` shows one review proposal as a diff. A retire proposal goes to `retire_page`, which warns that approving deletes the ticked notes.
+`proposal_page` shows one review proposal as a diff, and says whether a sync or a coding agent proposed it. A retire proposal goes to `retire_page`, which warns that approving deletes the ticked notes.
 
-`sync_page` shows what a sync did: notes whose explanation may be behind, notes never explained, and an alert for how many wait for a coding agent.
+`sync_page` shows what a sync did. When notes wait it adds stats for notes behind the code, never explained, and without the section about their tests, and an alert with the count. Notes behind but edited by hand are counted apart: no agent's queue lists them.
 
-`home_page` puts the logo first. It adds an alert when a newer release waits, and another when the open repository has no wiki yet. The search block appears only when a project was opened before (`home_has_search`). Then come the Open folder row and the Recent projects list, newest first.
+`waiting_page` shows the queue in the backend's order, each row with why it waits. `kept_by` checks the file system for folders kept from agents.
 
-Home's search filters that list in place. `HomeInput` carries the field's `query` and a `highlight` index. With a non-blank query the list is `home_matches`: projects whose name holds the query, then those whose folder matches it (`path_matches`, which uses `word_start` of the [[Find Module]]), each in recency order. The row at `highlight` gets `Row::highlighted`: the one Enter opens. While filtering, the Folder not found list is left out, and no hit shows "No recent project matches".
+`home_page` puts the logo first. It adds an alert when a newer release waits, and another when the open repository has no wiki yet. The search block appears only when a project is listed. Then come the Open folder row and the Recent projects list, newest first.
 
-`waiting_page` shows the notes that wait for a coding agent. `kept_by` checks the file system.
+Home's search filters that list in place. With a non-blank query the list is `home_matches`: projects whose name holds the query, then those whose folder matches it (`path_matches`, which uses `word_start` of the [[Find Module]]). The row at `highlight` is the one Enter opens. The Folder not found list is left out.
 
 ## Items
 
@@ -44,7 +44,7 @@ Home's search filters that list in place. `HomeInput` carries the field's `query
 - `pub fn proposal_page(detail: &Value) -> Doc` — one proposal for review.
 - `pub fn review_empty_page() -> Doc` — the review page when no proposal waits.
 - `pub fn sync_page(report: &Value) -> Doc` — what a sync did.
-- `pub fn waiting_count(queue: Option<&Value>) -> u64` — how many notes wait for a coding agent, from the queue of `GET /explanations?all=true`: those behind the code and those never explained. 0 until the queue has been read.
+- `pub fn waiting_count(queue: Option<&Value>) -> u64` — how many notes wait for a coding agent, from the queue of `GET /explanations?all=true`: those behind the code and those never explained, and those that lack the section about their tests. 0 until the queue has been read.
 - `pub fn waiting_page(queue: Option<&Value>, auto: Option<Count>) -> Doc` — the notes that wait for a coding agent to explain them, from the queue of `GET /explanations?all=true`, in the backend's order: those behind the code first. `None` while the queue is being read. `auto` says how many of them agents explain by themselves at the start of a session, or `None` while auto explaining is off.
 - `pub fn agent_view_line(left_out: &[String]) -> String` — the line above a note in the agent view: what the view is, and what it leaves out of the note.
 - `pub fn explanation_lines(explanation: &str, by: &str, behind: &[String]) -> Vec<String>` — what the details pane says about a note's explanation, a line for each string: who wrote it, and why it may be behind. `explanation` is the backend's word for where it stands. Nothing for a note no agent explains.
@@ -73,6 +73,29 @@ And 21 more items.
 - [[Suggestions]] — from `Suggestions`, `chosen`, `groups`, `show`
 - [[Palette Module]] — from `agents_entry`
 - [[Review View Module]] — from `empty_review`
+
+## Tested by
+
+48 tests inline in `crates/codewiki-app/src/live.rs`.
+
+```sh
+cargo test -p codewiki-app live::
+```
+
+## What the tests protect
+
+The tests inline in this file build pages from JSON and plain structs, then read back the page's words, headings, tables and actions. No window or backend is needed.
+
+What they hold in place:
+
+- Home lists projects newest first, then the rest by name, and every row carries its remove button. The agent-access button follows the `Kept` state: keep out, let in, or a link to Settings when a parent or inner folder decides.
+- `kept_by` tells an exact entry from a parent and from a folder inside, and a parent entry wins in either file order.
+- `home_matches` puts name hits before folder hits, ignores case, matches a folder only where a word starts, has no cap, and gives nothing for a blank query. The highlight is clamped to the last row and shows only while filtering. Missing folders are hidden while filtering.
+- Search hits open notes by their whole vault path, and an unknown hit kind is skipped. `plain_snippet` is checked on frontmatter, links, tables and cut-off text.
+- Proposal, retire, sync, waiting and offline pages show the texts, counts and actions the app relies on, including the tests-section count.
+- A thin JSON answer drops empty sections instead of failing.
+
+What they leave unprotected: how the pages look when drawn, the app code that calls these functions, the highlight keys, and `kept_by` against a real file system with links.
 
 ## Gotchas
 

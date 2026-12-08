@@ -1333,7 +1333,12 @@ async fn test_map(
 ) -> Api<cw_wiki::testmap::TestMap> {
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
-        cw_wiki::testmap::test_map(&repo.root, &repo.index()?)
+        let mut map = cw_wiki::testmap::test_map(&repo.root, &repo.index()?)?;
+        // A vault that cannot be read leaves the files without a note.
+        if let Ok(meta) = cw_vault::VaultMeta::load(&repo.vault()) {
+            cw_wiki::suites::name_notes(&meta, &mut map.test_files, &mut []);
+        }
+        Ok(map)
     })
     .await
 }
@@ -1349,7 +1354,11 @@ async fn impacted_tests(
         if files.is_empty() {
             files = cw_wiki::gitintel::working_tree_changes(&repo.root);
         }
-        cw_wiki::testmap::impacted_tests(&repo.root, &repo.index()?, &files)
+        let mut impact = cw_wiki::testmap::impacted_tests(&repo.root, &repo.index()?, &files)?;
+        if let Ok(meta) = cw_vault::VaultMeta::load(&repo.vault()) {
+            cw_wiki::suites::name_notes(&meta, &mut [], &mut impact.test_files);
+        }
+        Ok(impact)
     })
     .await
 }

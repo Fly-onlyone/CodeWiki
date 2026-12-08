@@ -45,6 +45,30 @@ Declared as `pub(crate) struct Inner`.
 - [[cw-server]] — from `state`
 - [[AppState]] — from `AppState`
 
+## Tested by
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+No test names `Inner`. It is built by `state` whenever a test starts the backend, so every API and embedding job test runs on it.
+
+What the tests hold through it:
+
+- `config`: the bearer token is required on every route except health, a settings change is refused when the backend listens beyond this machine, and a setting given by the environment cannot be changed. Tests replace the environment reader and the `Host` hooks, which is what those fields are for.
+- `stop`: `POST /v1/shutdown` ends `serve`.
+- `activity`, `claims`: status, lending of notes, `notes_rev`.
+- `jobs`: one embedding job at a time, with cancel, failure and a retry.
+- `write_lock`: updates, note writes and repository changes run through the same handle, and a full repository flow passes.
+
+Left unprotected: no test takes the locks in the wrong order or races two writers, so the lock rules in the note rest on review. The separate `settings_lock` has no test showing a settings change goes through while an update runs. The `proposals` cache is used by tests that approve and reject proposals, but nothing checks that the count stays right after a restart.
+
 ## Gotchas
 
 - Lock order: take `write_lock` first and `claims` inside it, briefly. Never the other way round, or two requests can deadlock.

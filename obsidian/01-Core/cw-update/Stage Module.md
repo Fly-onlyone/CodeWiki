@@ -37,6 +37,24 @@ Takes the verified zip from [[Download Module]], unpacks it into a staging folde
 
 - [[cw-update]] — from `install`
 
+## Tested by
+
+3 tests inline in `crates/cw-update/src/stage.rs`.
+
+```sh
+cargo test -p cw-update --lib stage::
+```
+
+## What the tests protect
+
+The inline tests are small and cover the edges of staging, not a full successful install.
+
+- The version line of `--version` is read as clap prints it. A line with no version, or empty text, gives nothing.
+- A zip without the programs is not a package: `stage` fails with a message that names `codewiki.exe`, and the unpacked files stay in the folder.
+- A program that does not exist has no version.
+
+Unprotected: the happy path, meaning a real package whose `codewiki.exe` starts and prints the expected version; a program that prints a different version than the release; a non-zero exit; the 20 second time limit with the kill; the no-window flag; and emptying a folder that already exists. Those paths are only reached when an update is installed by hand or in a release test on a machine.
+
 ## Gotchas
 
 - On Windows the child starts with the no-window flag. Without it the desktop app would flash a terminal window.

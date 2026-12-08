@@ -61,6 +61,30 @@ And 2 more items.
 
 - [[RenderCtx]] — from `render_crate`, `render_module`, `render_type`
 
+## Tested by
+
+3 tests inline in `crates/cw-wiki/src/render/explain.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib render::explain::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests cover the signature reading and the call list. A test reads the type a function returns, from Rust and other signatures. Another test does the same for C functions. A further test checks that the calls of a step come out in source order. A wrong return type would show in the facts line of an item that has no comment.
+
+The pipeline tests write whole vaults and read the module notes, so they show that a module note explains before it lists, with its walk-through and its items, in the languages the fixtures use. They do not pin the caps on steps, calls and items, or the order of entry points.
+
+Left unprotected: the choice of entry points, the fallback when nothing calls in, the sharing of links between neighbours in one note, the cut at 20 items, and the signature replaced by the name when it is long, holds a backtick or reads as a line reference. A change there would pass these tests.
+
 ## Gotchas
 
 - No resolved incoming call does not mean unused. A call through a value of unknown type is not followed.

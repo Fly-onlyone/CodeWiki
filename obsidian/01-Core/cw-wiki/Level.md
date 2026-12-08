@@ -35,6 +35,22 @@ Members:
 - [[cw-wiki]] — from `scans_source_files_and_skips_tests`
 - [[Api Module]] — from `security`
 
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/security.rs`
+
+```sh
+cargo test -p cw-wiki --test security
+```
+
+## What the tests protect
+
+Nothing tests `Level` by itself. The security tests use its values, so they check a part of what it promises.
+
+They pin which level the scan gives to each kind of finding: error for a hard-coded secret, warning for an insecure address, for a command built from text and for an SQL string built by formatting. They also check that `ci::fails` with the threshold error is true for a run holding such a finding, and that the JUnit report accepts the same threshold.
+
+Unprotected: the order of the variants, which every comparison relies on, would survive a swap of note and warning unless that swap changed one of those cases. `as_str` and `parse` have no test: the exact lowercase words, the refusal of other spellings and of capitals, and the match between the words written to SARIF or JUnit and the words read back are all unchecked.
+
 ## Gotchas
 
 - `parse` is case sensitive and returns nothing for unknown words, so the caller must handle the missing value.

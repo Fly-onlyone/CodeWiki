@@ -53,6 +53,30 @@ In the hook, a result of on lets `hook_input` read the host's JSON from stdin an
 - [[Settings Pages Module]] — from `count_choices`
 - [[Settings View Module]] — from `new`
 
+## Tested by
+
+11 tests inline in `crates/cw-core/src/auto_explain.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
+
+```sh
+cargo test -p cw-core --lib auto_explain::
+cargo test -p cw-wiki --test briefing
+```
+
+## What the tests protect
+
+The inline tests use a temporary data folder and hold the rules of both settings:
+
+- A missing switch file means on. The words `on` and `off` are read as written, anything else means off, and a file that cannot be read means off.
+- Saving then loading round trips, and saving creates a missing data folder.
+- A missing count file gives the default. A count is a positive number or `all`, and text that cannot be understood gives the default.
+- A saved count reads back, and a count caps the number of waiting notes.
+
+The briefing tests in the wiki crate use real git repositories. They go through `load` and `load_count` to check what the session briefing orders: the line about waiting notes goes when none waits, a wiki behind the code with no note waiting orders a sync, a wiki behind with notes waiting keeps the batch order, the end of a turn orders nothing without a wiki or a commit, and the waiting line orders a batch for each host.
+
+What they leave unprotected: the writers' effect on a running app, and the hook's rule that with the switch off stdin is not read. No test shows that a count below 1 is never written by `save_count`, or that the count survives while the switch is off, beyond what the round trips show.
+
 ## Gotchas
 
 - Fail closed for the switch. A damaged file turns the feature off, so a broken file never spends anyone's usage allowance. Only a missing file means on.

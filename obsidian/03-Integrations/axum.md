@@ -49,6 +49,7 @@ The git webhook cannot send that token. It is signed instead. `webhook_signed` a
 - The webhook answers 202 and runs the update afterwards. Without a webhook secret it answers 404, not 401.
 - Updates, whether from the update route or the webhook, share one write lock. A second update waits, yet is already counted as running.
 - The note route answers 404 for an unknown note, a path that tries to leave the vault, and a note whose file was deleted outside the app until the next sync. A bad `view` value is 400.
+- The test map and impacted tests routes add the vault path of a test file's suite note when the vault can be read. If it cannot be read, the answer still comes, with no note paths.
 - Route parameters use the `{id}` form of this axum version.
 - A test that builds the router should first configure the embedder with no model server, or an update may call a real one.
 

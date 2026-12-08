@@ -44,6 +44,25 @@ Members:
 - [[Eval Module]] — from `Evaluator`, `evaluate`
 - [[cw-illustrate]] — from `library`
 
+## Tested by
+
+7 tests inline in `crates/openui-lang/src/eval.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
+
+```sh
+cargo test -p openui-lang --lib eval::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+The inline tests of the evaluator build a small library and run programs against it. They hold that a component call is checked against the library, that an unknown or badly used component gives the error codes of the specification, that a missing root falls back to the library's root component with a warning, and that `signatures` prints the one-line form for prompts. The plugin test goes further: the picture reference that agents read must match the real library's limits and its examples must evaluate, so the prompt text and the checker cannot drift apart. The explanation tests send pictures through the same checker.
+
+Left unprotected: that signatures and names come out in alphabetical order, that adding a component with an existing name replaces the old one, and that required parameters must come first. No test names those.
+
 ## Gotchas
 
 - Parameters are positional. Their order in `component` is the order the model must write its arguments, and required ones must come first.

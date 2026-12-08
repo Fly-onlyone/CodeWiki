@@ -35,6 +35,40 @@ The SQL query then matches the FTS table, optionally filters by `kind`, and sort
 - [[Api Module]] — from `search`
 - [[Query Module]] — from `Answer`
 
+## Tested by
+
+5 tests inline in `crates/cw-index/src/search.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`
+- and 7 more
+
+```sh
+cargo test -p cw-index --lib search::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+Inline tests run real searches on an in-memory index. They hold these promises:
+
+- A title match ranks above a body match, with a higher score.
+- The `kind` filter works, a word prefix matches, and `sha256` finds `sha256_hex`.
+- Hostile input is safe: a lone quote and an empty text give no hits, and `vault AND (` is read as words, not as syntax.
+- Replacing one kind leaves the others searchable.
+
+The server and wiki tests use search from above. The API tests call the search route and the wiki tests build the documents that it reads, so a break in the table or the query would show there as wrong or missing hits.
+
+What they leave unprotected: the snippet text, the limit, the tie-break by key, and the exact weight of five. Only the order is checked, not the numbers. Non-English words and very long queries are not tried.
+
 ## Gotchas
 
 - Quoting every word is what keeps input like `vault AND (` or a lone quote from being read as FTS5 syntax. Do not pass raw text to MATCH.

@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-Answers two questions about tests, in seven languages: Rust, C#, Go, Java and Kotlin, C and C++, Python, TypeScript and JavaScript. First: which tests exist, which source files do they reach, and which files has no test reached? Second: after these files change, which tests should I run, and with which command? It works without coverage data. A test reaches a file when it can get there through the file dependency graph. That means can reach, not does execute.
+Answers three questions about tests, in seven languages: Rust, C#, Go, Java and Kotlin, C and C++, Python, TypeScript and JavaScript. Which tests exist, which source files do they reach, and which files has no test reached? After these files change, which tests should I run, and with which command? And for a set of files, such as the files of one wiki note, which separate test files are nearest? It works without coverage data. A test reaches a file when it can get there through the file dependency graph. That means can reach, not does execute.
 
 ## Source
 
@@ -16,15 +16,15 @@ Answers two questions about tests, in seven languages: Rust, C#, Go, Java and Ko
 
 ## How it works
 
-Reachability is the same for every language. Two things differ, and a `TestLanguage` entry holds both: what a test is, and the command that runs it. The static `LANGUAGES` list holds one entry per language. Adding a language means adding an entry there.
+Reachability is the same for every language. Two things differ, and a `TestLanguage` entry holds both: what a test is, and the command that runs it. The static `LANGUAGES` list holds one entry per language.
 
-`gather` builds an `Env` once from the index and the checkout: crates, symbols by file, C# projects, Go modules, CMake targets, JavaScript and Python project facts. For each indexed file whose language is known, it asks the entry whether the file is test code, then which tests it holds. Files kept apart from the code (a `tests` folder, a test project, `_test.go`) count as integration tests. Other files with tests count as unit tests. The entry then derives a command.
+`gather` reads the facts of a repository (from the index, or straight from a scan through `test_map_of`) and builds an `Env`: crates, symbols by file, C# projects, Go modules, CMake targets, JavaScript and Python project facts. For each file whose language is known, the entry says whether it is test code and which tests it holds. Files kept apart from the code (a `tests` folder, a test project, `_test.go`) are integration tests; other files with tests are unit tests. The entry then derives a command. Rust scans the text lexically; the other languages read the symbols and attributes the parser recorded, and JavaScript reads the titled calls of `test`, `it` and `describe`.
 
-How each language finds tests: Rust scans the text lexically, because the structural parser leaves unit-test modules out of the index. C#, Go, Java and Kotlin, C and C++, and Python read the symbols and attributes the parser recorded. TypeScript and JavaScript read the titled calls of `test`, `it` and `describe` from the text.
+`gather` also adds edges the import graph lacks: every non-test file of a Go folder is a dependency of that folder's tests, and a C header and its source merge into one module.
 
-`gather` also adds edges the import graph lacks: `add_go_package_dependents` makes every non-test file of a Go folder a dependency of that folder's test files, and `add_c_pair_dependents` merges a header and its source into one module.
+`map_of` numbers the files in path order and runs `TestReach`, a breadth-first search over the numbered graph that finds, for each source file, every test file that depends on it with its step count. One step is direct, more is indirect. The search also keeps the nearest `Integration` test files. A file with functions, no unit tests and no test reaching it goes into `untested`. `TestMap::nearest` answers for a set of files, up to `NEAR_HOPS` steps, listing at most eight files.
 
-`distances` is a breadth-first walk from a file to the files that depend on it. `test_map` walks from each source file: a test file one hop away is direct, farther is indirect. A file with functions, no unit tests and no test reaching it goes into `untested`. `impacted_tests` walks from each changed file, keeps each test file with its smallest distance, sorts nearest first, and asks each language to fold its files into distinct commands.
+`impacted_tests` walks from each changed file, keeps each test file with its smallest distance, sorts nearest first, and asks each language to fold its files into distinct commands.
 
 ## Items
 
@@ -33,56 +33,85 @@ How each language finds tests: Rust scans the text lexically, because the struct
 - `pub struct TestFile` — A file that contains tests.
 - `pub struct FileTests` — how one source file is tested.
 - `pub struct TestMap` — the tests of a repository and how they reach its source files.
-- `struct Env<'a>` — what a language's test code is, found in a repository. Built once for a run from the index and the checkout.
 - `trait TestLanguage: Sync` — the two things that differ between languages: what a test is, and the command that runs one. Everything else about the map is reachability over the dependency graph.
 - `fn language_of(language: Language) -> Option<&'static dyn TestLanguage>` — private function, returns `Option<&'static dyn TestLanguage>`; called by `gather`.
-- `fn is_csharp_test(symbol: &Symbol) -> bool` — A test method: an attribute of a test framework on a method.
-- `enum GoTest` — what kind of test a Go function is, by the rules of `go test`: the name starts with `Test`, `Benchmark`, `Fuzz` or `Example` and what follows does not start with a lower-case letter, and the parameter says which: a `*testing.T`, `*testing.B` or `*testing.F`, none for an example.
-- `fn is_jvm_test(symbol: &Symbol) -> bool` — A test: a method with one of the annotations (as written: `Test`, `org.junit.Test`), or a class that extends one of Kotest's spec styles, whose tests are written in its constructor and carry no annotation.
 - `fn parent_dir(path: &str) -> &str` — private function, returns `&str`; called by `JsTests::command`, `JvmTests::gradle`, `JvmTests::maven`, `JvmTests::module`.
 - `fn join_path(dir: &str, name: &str) -> String` — private function, returns `String`; called by `JvmTests::gradle`, `JvmTests::is_gradle`, `JvmTests::maven`, `JvmTests::module` and 1 more.
-- `struct JvmTests` — Java and Kotlin tests, run by Gradle or Maven. A file is a test file when it is test code by name or by its Gradle source set (`src/test`, `src/commonTest`, `src/jvmTest`). One command runs a module's tests of both languages, so the two share this entry.
-- `fn gather(root: &Path, index: &Index) -> Result<Facts>` — private function, returns `Result<Facts>`; called by `impacted_tests`, `test_map`.
+- `fn gather(root: &Path, repo: &RepoView) -> Facts` — private function, returns `Facts`; called by `impacted_tests`, `map_of`.
 - `distances` — Breadth-first distances from `start` along `next`, `start` itself at 0.
 - `pub fn test_map(root: &Path, index: &Index) -> Result<TestMap>` — tests per file and the files nothing tests.
+- `pub fn test_map_of(root: &Path, facts: &RepoFacts) -> TestMap` — `test_map` from the facts of a scan, for a caller that has no index: the same map for the same repository.
+- `fn map_of(root: &Path, repo: &RepoView) -> TestMap` — private function, returns `TestMap`; called by `test_map`, `test_map_of`.
+- `pub const NEAR_HOPS: u32` — steps over the file dependency graph a test file may be from the code and still be one of its nearest tests.
+- `pub struct NearTests` — the tests nearest to a set of source files, such as the files of one note. Two cases have no test file to list: `reached` false is code no test reaches at all; `reached` true with `hops` `None` is code that tests reach, its own or ones farther than `NEAR_HOPS` steps, with no test file that near.
 - `pub struct ImpactedTestFile` — A test file worth running after a change.
+- `fn commands_of(files: &[ImpactedTestFile]) -> Vec<String>` — the distinct commands that run every one of `files`, each language's folded as it folds them, in the order of `files` within a language.
 - `pub struct Impact` — the tests that a set of changed files impacts.
 - `pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<Impact>` — tests to run when `changed` files change: tests in the changed files, and tests in every file that depends on them, however many hops away.
 
-And 21 more items.
+And 29 more items.
 
 Submodules: [[Js Module]], [[Python Module (testmap)]].
 
 ## Depends on
 
 - [[Units Module]] — uses `is_csharp_test_attribute`, `is_jvm_test_file`, `is_test_file`, `links_a_test_framework`
-- [[Index]] — uses `Index`, `crates`, `files`, `symbols`
+- [[Index]] — uses `Index`, `crates`, `edges`, `files`
 - [[C Module]] — uses `TEST_ATTR`, `TEST_FRAMEWORK_ATTR`, `TEST_NAME_ATTR`
 - [[Language]] — uses `Language`, `from_path`, `is_c_family`
+- [[Model Module]] — uses `Edge`, `FileRecord`
 - [[Cmake Module]] — uses `Target`, `read_cmake`
 - [[Workspace Module]] — uses `module_path`, `owning_crate`
 - [[JsRepo]] — uses `JsRepo`, `read`
-- [[PythonRoots]] — uses `PythonRoots`, `read`
 
 ## Used by
 
-- [[cw-wiki]] — from `a_python_project_without_pytest_runs_unittest_by_module_name`, `impact_of`, `lists_the_cpp_tests_a_change_can_break`, `lists_the_csharp_tests_a_change_can_break`
+- [[cw-wiki]] — from `a_python_project_without_pytest_runs_unittest_by_module_name`, `a_test_file_carries_no_suite_note_in_its_json`, `impact_of`, `lists_the_cpp_tests_a_change_can_break`
 - [[Js Module]] — from `JsTests`, `command`, `commands`, `find_tests`
 - [[PythonTests]] — from `PythonTests`, `command`, `commands`, `is_test_file`
+- [[Suites Module]] — from `Group`, `name_notes`, `scripted_tests`, `suite`
+- [[Repo]] — from `Repo`, `at`, `build`, `new`
 - [[Api Module]] — from `impacted_tests`, `test_map`
+- [[Test Notes Module]] — from `Tested`, `tested`
 - [[codewiki]] — from `run`
-- [[Python Module (testmap)]] — from `read_project`
+
+## Tested by
+
+3 tests inline in `crates/cw-wiki/src/testmap.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-wiki --lib testmap::
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The tests in `crates/cw-wiki/tests/testmap.rs` build a small fixture repository for each language and hold the promises the wiki and the impact tool rely on:
+
+- Each test file is found with its tests, its kind and the right command to run it, in Rust, C#, Go, the JVM languages, C++, Python and JavaScript, including the package managers' own commands.
+- Source files are mapped to the tests that reach them directly or through other files, and a file no test reaches is listed as untested.
+- The tests a change can break are listed nearest first, with commands folded per language, and many tests in one file or run fall back to running the whole file.
+- The map built from a scan equals the map built from the index, and a test file carries no suite note in its JSON.
+- The nearest test files are the ones fewest steps away.
+- A check run notes each file no test reaches.
+
+The inline tests pin the breadth-first helper and show that the numbered search finds exactly what it finds.
+
+Left unprotected: only the languages and layouts the fixtures use are covered, and the cap of eight names per filter is tested only for a few languages. A test the parser cannot see, or one started by a script, is invisible to every test here.
 
 ## Gotchas
 
 - A test file that itself changed is at distance 0.
 - Paths with backslashes are normalised to slashes.
 - Rust: only files directly in a `tests/` folder get an integration command. Helper modules deeper in it get an empty command.
-- Go, Java and Kotlin, and C and C++ fold the names of several tests into one filter. Past 8 names (`MAX_GO_NAMES`, `MAX_JVM_CLASSES`, `MAX_C_TESTS`) the run is the whole package, module or executable, because a long list would not save time.
+- Go, Java and Kotlin, and C and C++ fold the names of several tests into one filter. Past 8 names the run is the whole package, module or executable, because a long list would not save time.
 - C#: `--filter` is added only for VSTest projects. A project on Microsoft.Testing.Platform runs whole, since its filter syntax differs.
 - Go benchmarks go to `-bench`. A file of benchmarks alone runs with `-run '^$'`, so it runs no test.
 - A file with only declarations and re-exports is never called untested, because it has no functions.
 - A test file that cannot be read from disk is skipped without an error.
+- The nearest-test data is not saved in JSON. A map read back from JSON lists no nearest test files.
 
 ## See also
 

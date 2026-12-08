@@ -66,10 +66,35 @@ And 22 more items.
 - [[Testmap Module]] — from `add_go_package_dependents`, `command`, `gather`, `is_csharp_test`
 - [[Repo]] — from `at`, `is_test`, `new`
 - [[Health Module]] — from `dead_code`, `is_test_symbol`
-- [[RenderCtx]] — from `new`, `unit_commands`
+- [[Commands Module]] — from `unit_commands`
 - [[Filemap Module]] — from `build`
 - [[Machine]] — from `nuget_description`
-- [[Unit]] — from `Unit`
+- [[RenderCtx]] — from `new`
+
+## Tested by
+
+20 tests inline in `crates/cw-wiki/src/units.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib units::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests of this module hold how units are found, language by language, on small hand-made repositories: a C# project, a Go module (with and without `go.mod` or a workspace file), a Gradle module of Java and Kotlin, and CMake targets are each one unit with the right name, root and manifests. Files without a build file are grouped by namespace, folder or top folder. A vendored tree gets no unit. A unit may hold both C and C++. The readers of `package.json` and project XML, the safe names and slugs, `resolve_js_entry`, and whole-word package matching are checked directly.
+
+They also hold what counts as test code: the file patterns for Python, TypeScript, Java, Kotlin, C#, Go, C and C++, and the C# test attributes.
+
+The testmap, pipeline, health and briefing suites use units only through a full run. They show that units become crate notes and test commands, and that test files of other languages are told from code.
+
+Left unprotected: families the fixtures do not use (for example Python projects outside a package) are checked less closely. The rule that a name clash adds a family suffix, and the key `root-` plus a suffix for the unit that is the repository itself, have no test aimed at them. No test checks `index_of_file` alone.
 
 ## Gotchas
 

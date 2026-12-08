@@ -30,6 +30,28 @@ This module holds the SQL that defines the index database: a version number, the
 
 - [[Index]] — from `init`
 
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
+- and 2 more
+
+```sh
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test gitintel
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test refactor
+```
+
+## What the tests protect
+
+No test checks the schema text by itself. It runs whenever a test opens an index, so the tests only prove that the SQL is valid and that the tables hold what [[Index]] writes: facts, metrics and meta values come back equal, and data in a file survives opening it again. The report tests of [[Tests of cw-wiki]] fill an in-memory index on this schema and read it back through the analysis code.
+
+What they leave unprotected: that `SCHEMA_VERSION` was raised after a change to `SCHEMA`, that every table is named in `DROP_ALL`, that the version mismatch really wipes an old database, and the search table and the vectors table, which the store tests do not write. A schema edit without a version bump passes every test and breaks only the developer's existing index.
+
 ## Gotchas
 
 - Bump `SCHEMA_VERSION` on any change to `SCHEMA`. If you forget, an old database keeps the old tables, because `CREATE TABLE IF NOT EXISTS` skips them.

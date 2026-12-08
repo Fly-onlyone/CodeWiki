@@ -41,6 +41,26 @@ One small text file for each repository, in the `hook-head` folder of the data d
 
 - [[codewiki]] — from `session_start_hook`, `stop_hook`
 
+## Tested by
+
+3 tests inline in `crates/cw-core/src/hook_head.rs`.
+
+```sh
+cargo test -p cw-core --lib hook_head::
+```
+
+## What the tests protect
+
+The tests inside `crates/cw-core/src/hook_head.rs` hold these promises:
+
+- The commit judged last is kept for each repository on its own, so saving for one repository never changes what another loads.
+- A file that holds nothing, or only blanks, reads as no commit.
+- A data folder that cannot be made gives an error from `save`.
+
+They run against a temporary data folder, so they do not touch the real one.
+
+Left unprotected: the draft and rename step that keeps a reader from seeing half a file, the case of two hooks writing at once, and the choice of `load` to hide a read error as `None`. No integration test runs the stop or session-start hooks against this module.
+
 ## Gotchas
 
 - `load` hides read errors: an unreadable file looks like "nothing judged yet", so the hook may order a sync again.

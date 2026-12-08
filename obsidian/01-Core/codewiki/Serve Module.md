@@ -49,6 +49,20 @@ This is the `codewiki serve` command. It starts the backend: an HTTP server that
 
 - [[codewiki]] — from `run`
 
+## Tested by
+
+1 test inline in `crates/codewiki/src/serve.rs`.
+
+```sh
+cargo test -p codewiki serve::
+```
+
+## What the tests protect
+
+An inline test reaches this file, and it checks one rule: `names_process` says a connection file belongs to the process whose pid it holds. It is false for another pid, for text that is not JSON, and for JSON with no pid. That is the rule `withdraw` relies on so that a backend shutting down never deletes the file of the backend that started after it.
+
+Everything else in the file is unprotected by tests here: the choice of token and the refusal to start on a non-loopback host without `CODEWIKI_TOKEN`, the cleanup of retired settings, `publish` writing `backend.json`, the host shown for an all-interfaces bind, the Ctrl+C shutdown and the five second limit. Those paths start a real server and are covered only by running `codewiki serve`, or by tests of other crates that run the binary.
+
 ## Gotchas
 
 - `withdraw` deletes `backend.json` only if its pid is this process. A client may already have started the next backend while this one was finishing, and that file must stay.

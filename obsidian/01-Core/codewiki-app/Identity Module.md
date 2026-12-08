@@ -39,6 +39,27 @@ A Windows notification shows a name and an icon in its header. For an app withou
 
 - [[codewiki-app]] — from `register_identity`
 
+## Tested by
+
+4 tests inline in `crates/codewiki-app/src/identity.rs`.
+
+```sh
+cargo test -p codewiki-app identity::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/identity.rs`. Two are pure, and two touch the machine: one uses a registry key of its own under the current user, named after the process, and one a temporary folder. Both clean up after themselves.
+
+They hold these promises:
+
+- `wanted` names the app with `DisplayName` as a plain string and the icon with `IconUri` as an expandable string holding the full path.
+- `stale` reports only what is missing or different: a key GPUI made lists only the icon, an empty key lists both, a complete key lists nothing, and a value of the other type or a path from another data folder counts as stale.
+- `update` writes both values the first time, writes nothing the second time, and the values read back with the same text and type.
+- `write_icon` returns an absolute path, writes the file the first time, skips it when the bytes are the same, and rewrites it when they change.
+
+What they leave unprotected: `register` itself. It joins the data folder, the real registry key of the app id and the two steps, and no test runs it, since that would write to the key Windows reads. The error paths, a registry that refuses a write or a folder that cannot be created, are not tried. Nothing checks that Windows shows the icon: that is seen only in a real notification. The tests run only on Windows.
+
 ## Gotchas
 
 - `DisplayName` must be a plain string (`REG_SZ`), as GPUI writes it. `IconUri` is an expandable string (`REG_EXPAND_SZ`), as Microsoft's example writes it. A value of the wrong type counts as stale and is rewritten, so the two writers do not take turns.

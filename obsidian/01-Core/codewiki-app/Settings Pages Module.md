@@ -65,6 +65,27 @@ And 21 more items.
 - [[Settings View Module]] — from `State`, `job_ended`, `read_agents_off`, `test_line`
 - [[codewiki-app]] — from `probe_embed_models`, `settings_frame`, `take_embed_job`
 
+## Tested by
+
+43 tests inline in `crates/codewiki-app/src/settings_pages.rs`.
+
+```sh
+cargo test -p codewiki-app settings_pages::
+```
+
+## What the tests protect
+
+The tests build each page from a `Model` filled by hand and read the resulting `Doc` as words, actions and fields. No window and no backend are involved. They hold what a user can do on each page:
+
+- Every category has a page under its own name, and each page offers its controls: every theme, animation and zoom choice, the switches for startup, last repository, remembered sidebar folders, background graph, tabs, auto explaining and the two agent switches. The notes-per-session select appears only while auto explaining is on, and keeps a stored count that is no preset.
+- Typeahead is on only in selects whose choice stays on this machine.
+- Locks: a value set by the environment, a backend on another machine, a backend that cannot save keys, and an environment backend variable that wins over a saved one. A locked control shows why and offers no action. Error reports cannot be switched where the build or the environment decides.
+- Secrets show only their end, and can be replaced or removed.
+- Semantic search: the embedders with a test and a sync, only the rows of the chosen server, the models a server lists, the warning for an unlisted model, a stored model that stays chosen, no models of another server, and the job card for running, failed and finished jobs.
+- Repositories, kept folders (list, empty, broken list with reset, missing folder), updates, keyboard shortcuts and diagnostics.
+
+Not protected: how a page looks, and the clicks that run these actions, which belong to the view. The shortcut list is compared with what the app binds, so a binding changed without the page is caught only if it is in that check. Loading a real backend answer is not tested; the settings are hand-written JSON.
+
 ## Gotchas
 
 - A page that needs backend settings shows only a loading line or an error until they arrive.

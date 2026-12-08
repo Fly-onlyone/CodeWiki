@@ -29,6 +29,7 @@ The wording helpers `count`, `join_and` and `title_case` come from [[Words Modul
 - `pub const MIN_UNIT_FILES: usize` — fewer files than this and a unit folds into the repository's own.
 - `pub const MIN_FOLDER_FILES: usize` — fewer files than this and a folder rolls up into the one above it.
 - `pub const MAX_FOLDER_NOTES: usize` — the most folders that get a note, as many as a module ranking allows.
+- `pub(crate) const MAX_FILES_LISTED: usize` — files named in a note's list; the rest are counted.
 - `pub struct SourceFile` — A source file of a language without a parser.
 - [[Tally]] — files, lines, folders and languages of a set of source files.
 - `pub struct FileUnit` — the unit of a repository that is not mapped by a parser.
@@ -39,7 +40,6 @@ The wording helpers `count`, `join_and` and `title_case` come from [[Words Modul
 - `build` — build the file-level map of a repository. `taken_slugs` are the lowercase folders under `01-Core` that parsed units already use; `has_mapped` says whether the repository has such units; `pinned` holds the ids of the notes an agent explained.
 - `fn file_lines(files: &[SourceFile], base: &str) -> String` — `- `path` — C#, 120 lines`, the paths relative to `base`.
 - `fn holds(total: &Tally) -> String` — what a set of files holds: `Holds 3 source files with 60 lines in 1 folder: 2 in AXAML, 1 in C#.`.
-- `fn source_lines(files: &[SourceFile]) -> String` — the `Source` section: the files a note cites.
 - `pub type Link<'a> = &'a dyn Fn(&str) -> Option<String>` — links by note id; `None` when the note is not in the vault.
 - `pub fn unit_summary(unit: &FileUnit) -> String` — One-sentence summary of a unit's note.
 - `pub fn folder_summary(map: &FileMap, folder: &Folder) -> String` — One-sentence summary of a folder's note.
@@ -63,6 +63,32 @@ And 15 more items.
 - [[Plan Module]] — from `Plan`, `plan`
 - [[Tally]] — from `add`, `language_names`
 - [[RenderCtx]] — from `render`, `summary`
+- [[cw-wiki]] — from `render_suite`
+- [[Suites Module]] — from `OWN_NOTE_TESTS`
+
+## Tested by
+
+7 tests inline in `crates/cw-wiki/src/filemap.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib filemap::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline unit tests hold how the map is cut: projects under a container folder become units, a small unit folds into the root unit (and a repository that also has parsed code needs a larger root), folders roll their files up until they hold enough for a note, a folder with a note below another is its child, folders with the same name are told apart by their place, and the folder limit cuts the smallest folder but never one an agent explained. They also hold the wording of the language sentences.
+
+The pipeline tests run the whole generator on small fixture repositories: a Swift and AXAML repository is mapped at file level with the home note's sentence about parsers, a flat repository of two unparsed languages gets one unit, and a repository with Rust code gains file-level notes next to its parsed ones. The other suites that list this module (explanations, health, decisions, agent docs) reach it only through a full generation and check nothing about the map itself.
+
+Left unprotected: the exact one-line summaries of units and folders, the file lists cut at the listing limit, and the id scheme for a folder beyond what the fixtures use. No test shows what happens when a language gains a parser after notes exist for its files.
 
 ## Gotchas
 

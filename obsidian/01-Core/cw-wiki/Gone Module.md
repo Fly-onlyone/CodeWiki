@@ -68,6 +68,42 @@ And 3 more items.
 - [[Generate Module]] — from `generate_with`
 - [[Git]] — from `nearest_held_folder`
 
+## Tested by
+
+3 tests inline in `crates/cw-wiki/src/gone.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib gone::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests hold the small rules: the nearest held folder is the first parent in the set, a code span names a path only when it has the shape of one, and a move changes only the moved path and only inside a code span.
+
+The pipeline tests run real syncs on git repositories and pin the promises that matter most, that written work is never lost:
+
+- a note nobody wrote in goes with its subject at once;
+- without git, written work outlives its subject;
+- written work waits until the deletion is committed, and goes once it is;
+- a note that git cannot bring back stays;
+- hand-written notes about deleted code wait together in one retire proposal; a note with only dead links waits; a note with a live link, or with nothing to judge, stays;
+- a hand-written note follows a file that moved;
+- approving a retire proposal deletes all notes but those left out; rejecting keeps every note as history; a note changed after the proposal is not deleted by it; a file that comes back leaves the proposal;
+- links to retired notes become plain words, attachments go with them, and empty folders are swept.
+
+Unprotected: the order of reasons given to a `Gone` verdict is only partly asserted, the skipped link kinds (embeds, attachments, the home note and maps) have no case of their own, and an unreadable or locked note during removal is not tested. The dot folders and `_Templates` that the sweep must not touch have no check here.
+
 ## Gotchas
 
 - `retire` deletes a note only if it is still `Pending`, its text hash equals what the proposal saw, and git holds it. A note failing any test stays and is judged again at the next sync.

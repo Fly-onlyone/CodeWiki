@@ -53,6 +53,40 @@ There are three public ways to take text from a comment.
 - [[RenderCtx]] — from `render_crate`, `render_integration`, `render_module`, `render_pattern`
 - [[Explain Module]] — from `items`
 
+## Tested by
+
+9 tests inline in `crates/cw-wiki/src/doctext.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib doctext::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+Inline tests in the module hold its promise that cleaned text always obeys the note rules:
+
+- a comment is cut into sentences, and the summary ends with a period;
+- links, wikilink brackets and stray tags are cleaned from inline text;
+- the whole comment can be taken, with or without its first sentence;
+- a heading in a comment becomes a label, never a heading of the note;
+- lists and code blocks are kept, and a fence the comment never closes is closed;
+- no code span reads as a file with a line number;
+- an untagged block in a Go comment gets the language of the source;
+- Javadoc and JSDoc tags become list items;
+- a comment as one list item runs its paragraphs on and nests its lists.
+
+The larger tests (pipeline, explanations, health, briefing and decisions) reach this module only because they generate whole vaults from fixture repositories, and then lint them. They would fail if a doc comment put a forbidden heading or link into a note, but they name no doctext rule.
+
+Unprotected: the Python doctest block that runs to the next blank line, the dropped `@author` and `@since` tags with their following lines, the `mermaid` fence turned into `text`, the rustdoc fence words for Rust, the abbreviation list in the sentence cut (a sentence ending in another abbreviation is cut early), and tables are only lightly covered, if at all.
+
 ## Gotchas
 
 - Tags with no value for a reader, such as `@author` and `@since`, are dropped, with the lines that follow them.

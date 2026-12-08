@@ -50,6 +50,27 @@ And 2 more private items with no comment.
 - [[cw-wiki]] — from `apply_writes_both_files_and_preserves_the_authors_text`, `briefing_routes_agents_to_the_wiki`
 - [[codewiki]] — from `run`
 
+## Tested by
+
+4 tests inline in `crates/cw-wiki/src/agentdocs.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`
+
+```sh
+cargo test -p cw-wiki --lib agentdocs::
+cargo test -p cw-wiki --test agentdocs
+```
+
+## What the tests protect
+
+Two layers of tests hold the promises of the briefing.
+
+The inline tests pin `merge`: the block is appended to a file that has none and the author's text before it stays; a second merge replaces only what lies between the markers and is stable when the briefing is the same; an empty or blank file gets just the block; markers in the wrong order destroy no text.
+
+The tests in their own file build a small vault from a fixture repository and check the whole path. The briefing starts with its heading, points to the home note, routes to a flow note and to a crate note with its summary, and leaves map notes out. It stays short. `apply` writes both files, keeps the author's text around the block, changes nothing on a second run, and rewrites the block when a crate's description changes while text added by hand beside the block survives.
+
+Unprotected: the cut at 14 rows and the line about the rest, the hotspot list (the fixture has no history worth listing), the order of rows by kind, and the pipe replacement in a summary are not asserted directly. An unwritable target file is not tested either.
+
 ## Gotchas
 
 - Pipes in summaries are replaced with slashes, since a pipe would break the Markdown table cell.

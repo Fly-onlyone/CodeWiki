@@ -1,0 +1,77 @@
+---
+tags: [core, cw-wiki, module]
+---
+
+# Test Notes Module
+
+> The test facts of the notes: the notes of test suites, the `Tested by` section of a module, type or crate note, and the guide to the tests.
+
+## What it does
+
+This module writes the facts about tests into the wiki. Three places use it: the note of a test suite, the `Tested by` section of a module, type or crate note, and the guide to the tests. It answers one question for each code note: which tests reach this code, and how do I run them? It writes only facts that rules can know. What a test checks is left to the agent's section `What the tests protect`.
+
+## Source
+
+- `crates/cw-wiki/src/render/test_notes.rs` — module `cw_wiki::render::test_notes`
+
+## How it works
+
+`tested` runs once when the render context is made. For each module and type note it takes the nearest test files from the test map, plus the files with inline tests, and records them. For a crate it uses the tests of the crate's own unit: suite notes and inline tests, with the commands from the commands module (`cargo test -p` for a crate). The result is a map from note id to what reaches it.
+
+The `Tested by` text then depends on that record. With tests it lists them, links the suite notes and gives the commands. With none within the near distance it says either that no test reaches the code at all, or that no test file reaches it within three steps, when a test reaches it only from farther away. The suite note renderer lists test names for a file up to a cap, links the notes of the code it protects up to a cap, and counts the rest. `code` puts a text in a code span only when a span can hold it as written; it refuses empty text, a backtick, a line break, or text that reads like a file with a line number.
+
+## Items
+
+- `const NO_TEST: &str` — what `Tested by` says of code no test reaches at all.
+- `const NO_NEAR_TEST: &str` — what `Tested by` says of code that tests reach only from farther away than `crate::testmap::NEAR_HOPS` steps.
+- `const MAX_TEST_NAMES: usize` — test names a suite note lists for one file before it counts the rest.
+- `const MAX_PROTECTED: usize` — code notes a suite note links before it counts the rest.
+- `const MAX_UNREACHED: usize` — files no test reaches that the guide to the tests lists.
+- `pub(super) enum Tested` — what tests reach the code of a note.
+- `pub(super) fn tested(repo: &Repo, plan: &Plan) -> HashMap<String, Tested>` — the tests that reach each module, type and crate note of `plan`, by note id.
+- `fn code(text: &str) -> Option<String>` — `text` in a code span, or `None` when a span cannot hold it as it is: it is empty, holds a backtick or a line end, or would read as a file with a line number.
+
+## Depends on
+
+- [[Testmap Module]] — uses `NearTests`, `nearest`
+- [[Lint Module]] — uses `is_line_ref`
+- [[Commands Module]] — uses `unit_tests`
+- [[Plan Module]] — uses `Plan`
+- [[Suites Module]] — uses `unit_of_file`
+- [[Repo]] — uses `Repo`
+
+## Used by
+
+- [[cw-wiki]] — from `protects`, `render_suite`, `render_testing`, `tested`
+- [[RenderCtx]] — from `RenderCtx`, `new`
+
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The tests of the crate run whole syncs on sample repositories and read the generated notes. They hold in place that a code note with tests carries a `Tested by` section with the right suite links and commands, that code no test reaches says so in the exact words, that the agents' queue notices the section about tests, and that the guide to the tests lists the right files.
+
+What they leave open: the caps on listed names and notes are checked only where a sample is large enough to reach them, and the line between near and far tests is checked on a few shapes of dependency.
+
+## Gotchas
+
+- The two sentences for no tests are fixed texts that other code and tests compare against. Change one and the checks that look for it fail.
+- Near means a small number of steps through the dependency graph. A test that is near says nothing about how well it checks the code.
+- A line with a file name and a number would be refused by the note lint, which is why `code` refuses such text.
+- Lists are cut at fixed caps, and the rest is counted, so a note never shows every name.
+
+## See also
+
+- [[_index]]
+- [[cw-wiki]]

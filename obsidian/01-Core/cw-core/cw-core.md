@@ -62,6 +62,22 @@ Defined at the crate root:
 - [[Decisions Module]] — from `create`, `list`, `why`
 - [[Service Module]] — from `built`, `index_notes`, `is_stale`
 
+## Tested by
+
+91 tests inline in the crate's source files.
+
+```sh
+cargo test -p cw-core
+```
+
+## What the tests protect
+
+The tests live inside the crate's own files; there is no `tests` folder. Eleven modules carry a test block: the agent switches (`agent_projects`, `agents_off`, `auto_explain`), hashing, the two hook memories, logs, the data model, paths, secrets and settings. Each module note says what its tests hold. In short they pin down content hashing and line-ending handling, the signature check of a webhook, where data and logs live, the log level and the secret filter, the order of settings lookup, and how a secret is stored.
+
+The crate root `crates/cw-core/src/lib.rs` has no test. Its constants (`VAULT_DIR`, `MANIFEST_DIR`, `CLAIM_MINUTES`, `CLIENT_HEADER`, `MCP_CLIENT`) and the choice of `DEV_BUILD` and `APP_NAME` are protected only where another crate's test happens to use them. The `Error` type has no unit test either; other crates' suites reach it only on a few error paths.
+
+This crate sits under every other one, so a break here often shows first in a suite of another crate, such as `cw-wiki` or `cw-server`.
+
 ## Gotchas
 
 - `DEV_BUILD` is set at compile time by debug assertions. A debug build uses its own folders and name, so it never shares a backend, index or settings with an installed CodeWiki. A release build run from the sources does share them.

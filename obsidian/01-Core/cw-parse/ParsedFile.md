@@ -43,6 +43,38 @@ Declared as `pub struct ParsedFile`.
 - [[C Module]] — from `parse_c`
 - [[Csharp Module]] — from `parse_csharp`
 
+## Tested by
+
+10 tests inline in `crates/cw-parse/src/rust.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib rust::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+`ParsedFile` has no logic of its own. The tests that matter are the ones in the Rust extractor, which fills every list of it from a sample source.
+
+They hold in place:
+
+- Symbols come back with the right kind, visibility, doc text, signature and attributes. A private item stays private, a `pub(crate)` item is crate-visible, and the `cfg(test)` marker lands only on items compiled for tests, never on `cfg(not(test))` or a feature that merely has `test` in its name.
+- `use` lines are flattened to one import per name, with aliases, glob imports and `pub use` kept.
+- Calls keep their path, whether they were method calls, the enclosing type, and the place in the source where they stand. Calls and value uses inside macros are recorded, and a name after a dot is never taken for a value.
+- Impl facts, module declarations (inline or not), type mentions and the values a constant uses are recorded.
+- Broken source still gives the symbols before the error and sets `has_errors`.
+
+The `cw-wiki` tests only reach this type through a full scan of a fixture repository and check the wiki that comes out. They do not name any list of `ParsedFile`.
+
+Left unprotected: no test checks that the other extractors fill the lists the same way, apart from their own sample files. Nothing checks that a list is empty by default for a language that never fills it, and nothing pins the exact content of the unresolved paths for a case the samples do not use.
+
 ## Gotchas
 
 - `has_errors` is true when the parser met syntax errors. The facts are then probably incomplete, and the scan lists such files in `files_with_errors`.

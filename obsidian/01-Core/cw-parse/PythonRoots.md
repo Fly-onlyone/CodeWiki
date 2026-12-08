@@ -45,6 +45,37 @@ Members:
 - [[Units Module]] — from `discover`
 - [[PythonTests]] — from `project_dir`
 
+## Tested by
+
+4 tests inline in `crates/cw-parse/src/pyroots.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib pyroots::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests in `pyroots.rs` build a `PythonRoots` from lists of file paths and build-file texts, then ask `module` for the name of a file. Most of what `PythonRoots` promises is held there.
+
+They hold in place:
+
+- A `src` folder in a project is a root with no `__init__.py`; files beside it are named from the project folder.
+- Roots declared by each supported build file give the module name that starts below the root, and a prefixed root puts its prefix first.
+- A `setup.py` whose root is computed in code is not followed: the file falls back to a folder-based name.
+- With no build file, the outermost folder with an `__init__.py` starts the name, a `lib` or `src` at the top is dropped, and a loose file in a project folder is named by itself.
+- `in_package` is true for a file under a folder with `__init__.py`, and false for a namespace folder or a top-level file.
+
+The `cw-wiki` tests run the whole scan over fixture repositories and check the wiki. They do not ask about roots. A scan test in `scan.rs` checks that a Python project with no init files resolves absolute imports from its roots.
+
+Left unprotected: `project_of` is only used through `module`, so a nested project or two build files in one folder are not tested. The `__init__` fallback name for a file with no segments, the cleaning of odd folder names, and a `.pyi` file counting as an init are not checked.
+
 ## Gotchas
 
 - `module` never returns an empty name. A file with no segments is named `__init__`.

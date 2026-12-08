@@ -67,6 +67,31 @@ And 6 more items.
 - [[Api Module]] — from `coverage`, `import_coverage`
 - [[codewiki]] — from `run`
 
+## Tested by
+
+5 tests inline in `crates/cw-wiki/src/coverage.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/coverage.rs`
+
+```sh
+cargo test -p cw-wiki --lib coverage::
+cargo test -p cw-wiki --test coverage
+```
+
+## What the tests protect
+
+Inline tests hold the parsers and the path matching:
+
+- an LCOV file is read record by record;
+- a Cobertura file is read the same way, and a line listed under both a class and its methods counts once;
+- XML entities are decoded and attributes are read;
+- report paths (absolute, relative, or relative to a package) are matched to the right indexed file, and a short path that fits several files matches none;
+- runs of lines that never ran are grouped into ranges.
+
+The tests in their own file import real reports against an indexed fixture repository. They pin that an LCOV import records its format and source, counts the one file that matches nothing as unmatched, matches the rest, caches the data so `load` gives back the same value, and ranks the report: least covered first, source files that the report does not mention listed apart, and a gap in a file that many files depend on ranking above an equal gap in a leaf file. The Cobertura report gives the same numbers as the LCOV one, and an inline text import gives the same files as a file import. A missing report and a malformed report are errors of different kinds.
+
+Unprotected: the choice among the default report locations, Windows and `//?/` path forms, and the scale of the size factor are not asserted directly. The weight from change history is not exercised because the fixture has no history. A cache that cannot be read back is not tested.
+
 ## Gotchas
 
 - Windows paths and `//?/` prefixes are normalised to forward slashes before matching.

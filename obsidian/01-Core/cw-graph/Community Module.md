@@ -34,6 +34,30 @@ It stops when nothing moves or one community is left. The final ids come from `r
 
 - [[Analyze Module]] — from `analyze`
 
+## Tested by
+
+2 tests inline in `crates/cw-graph/src/community.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-graph --lib community::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests hold the plain promises. Two groups of four fully linked nodes joined by one bridge come out as two communities, numbered 0 and 1 in order of their lowest node. Isolated nodes stay alone, and an empty graph gives an empty answer.
+
+The wiki test files run the whole analysis on small repositories, and communities are only one part of what they build. They show that the step runs, not that the groups are good.
+
+What they leave unprotected: the second level of the method (collapsing communities and moving again), the sweep cap, weighted edges, and the tie rule. The inline cases are small enough that one level settles them. A change that breaks the collapse step would pass.
+
 ## Gotchas
 
 - The input must be symmetric. A directed list gives wrong gains.

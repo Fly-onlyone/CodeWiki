@@ -24,12 +24,43 @@ Declared as `pub struct CrateInfo`.
 
 ## Used by
 
+- [[Testmap Module]] — from `Env`, `Indexed`, `RepoView`, `command`
 - [[Workspace Module]] — from `module_path`, `owning_crate`, `parse_manifest`
-- [[Testmap Module]] — from `Env`, `command`
 - [[Scan Module]] — from `RepoFacts`
 - [[Query Module]] — from `Overview`
 - [[Index]] — from `crates`
 - [[Resolver]] — from `with_crates`
+
+## Tested by
+
+4 tests inline in `crates/cw-parse/src/workspace.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
+- and 4 more
+
+```sh
+cargo test -p cw-parse --lib workspace::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test gitintel
+cargo test -p cw-wiki --test health
+```
+
+## What the tests protect
+
+`CrateInfo` is plain data, so the tests hold the code that fills and reads it, in `crates/cw-parse/src/workspace.rs`:
+
+- `parse_manifest` turns a `Cargo.toml` into a `CrateInfo`: dashes become underscores in `name`, `package` keeps the manifest form, `deps` holds only `[dependencies]`, and `code_deps` adds dev, build and target-table dependencies, sorted and without duplicates. A workspace-only manifest gives no crate.
+- `module_path` maps a file to its Rust path for `lib.rs`, `mod.rs`, `main.rs`, `tests/`, `src/bin/` and `build.rs`, for a crate in a folder and for one at the repository root.
+- Dependency specs, lock files and descriptions are read in neighbouring tests. They cover the `CrateInfo` neighbours, not the struct itself.
+
+The `cw-wiki` tests (agent docs, briefing, contracts, coverage, decisions, explanations, git intelligence, health and others) scan small Rust repositories, so a crate with the wrong name, folder or dependencies shows up as a wrong note, a missing link or a wrong test command there.
+
+Left unprotected: `has_bin` and `has_lib` are only checked once each, and `description` only through the neighbouring test. The serde default that lets old saved data load with an empty `code_deps` has no test. No test checks that `deps` and `code_deps` stay apart in a caller: a caller that picks the wrong one is caught only if a scan test happens to cover the case.
 
 ## Gotchas
 

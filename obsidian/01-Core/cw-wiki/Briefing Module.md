@@ -16,15 +16,15 @@ When a coding agent starts a session in a repository, this module builds the sho
 
 ## How it works
 
-`vault_root` walks up from the start folder to find the nearest folder that holds a vault, so a session opened in a subfolder still finds the wiki.
+`vault_root` walks up from the start folder to the nearest folder that holds a vault, so a session opened in a subfolder still finds the wiki.
 
-`brief` builds the session-start text. With no notes or no home note it says no wiki exists and points to `sync_wiki`. Otherwise it states the note count and the home note, compares the manifest's last indexed commit with git HEAD (up to date, or stale with both short ids), counts pending proposals, adds a line about waiting notes (`waiting_counts`), and ends with a pointer to `get_overview` and `get_context`.
+`brief` builds the session-start text. With no notes or no home note it says no wiki exists and points to `sync_wiki`. Otherwise it states the note count and the home note, compares the manifest's last indexed commit with git HEAD, counts pending proposals, and adds a line about waiting notes from `waiting_counts`. `waiting_parts` words its parentheses: notes behind the code, notes never explained and, only when some exist, notes without the section about their tests. It ends with a pointer to `get_overview` and `get_context`.
 
-`explain_for` returns an order (`ClaudeCode` or `Codex`, each with a [[Count]]) only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. Otherwise it returns `Facts`. For Claude Code the order tells the agent to launch the `codewiki:note-writer` agent. `launch_order` caps one agent at `MAX_LIMIT` (20) notes, so a larger count launches several agents. When the wiki is behind but no note waits, `sync_sentence` orders a sync.
+`explain_for` returns an order (`ClaudeCode` or `Codex`, each with a count) only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. Otherwise it returns `Facts`. `launch_order` caps one agent at `MAX_LIMIT` (20) notes, so a larger count launches several agents. When the wiki is behind but no note waits, `sync_sentence` orders a sync.
 
 `stop` serves the hook at the end of a turn. It answers `Stop::Silent` when there is no commit, the commit was judged before, or the vault has no wiki. It answers `Stop::Judged` when the wiki is not behind, and `Stop::Order` when it is.
 
-For the tool-use hook, `tool_place` reads the hook's JSON and returns the folder the call works in: the file it names, else the folder it runs in (shell commands are not parsed). `other_project` returns that folder's vault root unless it is the session's own project. `other_project_briefing` reads that vault and builds facts that never ask for notes to be written. `other_project_text` wraps them, cut at 10,000 characters, the host's limit. It gives `None` when the folder has no wiki.
+For the tool-use hook, `tool_place` returns the folder a call works in. `other_project` returns that folder's vault root unless it is the session's own project. `other_project_briefing` builds facts that never ask for notes to be written, and `other_project_text` cuts them at the host's 10,000-character limit. The hook handlers in `crates/codewiki/src/main.rs` call all of these.
 
 ## Items
 
@@ -49,7 +49,7 @@ For the tool-use hook, `tool_place` reads the hook's JSON and returns the folder
 - `pub enum Stop` — what the hook at the end of an agent's turn does (`stop`).
 - `pub fn stop(root: &Path, count: Count, seen: Option<&str>) -> Result<Stop>` — what the hook at the end of an agent's turn does in the repository at `root`: order a sync when the wiki is behind `HEAD`, once for each commit. `seen` is the commit a hook judged last (`cw_core::hook_head`), and `count` how many notes the user lets a session explain. A commit made in the session is the moment the wiki falls behind, and nothing else would start the sync that finds the notes behind the code and removes those of code that is gone: the session-start briefing is over by then. Changes that are not committed order nothing, or every turn of an edit would end in a sync. The caller decides whether an order may be given at all (auto explaining, plan mode, a linked worktree, a folder kept from agents); this only reads the vault's manifest and asks git. Its usual answer, `Stop::Silent` for a commit seen before, costs one `git` call.
 
-And 5 more items.
+And 6 more items.
 
 ## Depends on
 
@@ -58,14 +58,40 @@ And 5 more items.
 - [[Explanations Module]] — uses `MAX_LIMIT`, `waiting_counts`
 - [[Git Module]] — uses `head_commit`, `vault_is_behind`
 - [[VaultMeta]] — uses `live_notes`, `load`
+- [[Counts]] — uses `Counts`, `total`
 - [[Error Module]] — uses `Result`
 - [[Proposal Module]] — uses `list`
-- [[Count]] — uses `Count`
 
 ## Used by
 
 - [[cw-wiki]] — from `a_folder_without_git_is_not_called_stale`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`, `a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order`
 - [[codewiki]] — from `of`, `session_start_hook`, `stop_hook`, `tool_use_hook`
+
+## Tested by
+
+13 tests inline in `crates/cw-wiki/src/briefing.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
+
+```sh
+cargo test -p cw-wiki --lib briefing::
+cargo test -p cw-wiki --test briefing
+```
+
+## What the tests protect
+
+The integration tests run against a real temporary git repository and a generated vault. They hold these promises:
+
+- A repository with no wiki gets a briefing that points to `sync_wiki`. After a sync, the briefing names the home note and says the wiki is up to date, also after the wiki itself is committed, because that moves HEAD but no code.
+- The briefing stays short. Its waiting-notes line counts what the explanation rules count, including notes that lack only the tests section. The text for another project carries the same counts but no order.
+- When no note waits, the line is left out for every host.
+- A wiki behind the code with no waiting note orders a sync, worded for each host. With notes waiting, the batch order is kept. The briefing remembers the commit it ordered for, and `stop` orders once for a commit, then stays silent.
+- A commit that touches only ignored files changes nothing. `stop` is silent without a wiki or a commit.
+- A folder without git is never called stale. A linked worktree is told from its main checkout. A note that waits to be retired does not count as live.
+
+The inline unit tests pin the wording of the orders, the split over several agents, and how `tool_place`, `other_project` and remote paths are read.
+
+Left unprotected: the hook handlers in `crates/codewiki/src/main.rs` that decide whether an order may be given (plan mode, worktrees, kept folders), and the 10,000-character cut against a real host.
 
 ## Gotchas
 

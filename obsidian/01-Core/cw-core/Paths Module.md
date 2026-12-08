@@ -47,6 +47,41 @@ Says where CodeWiki keeps per-user files and which file holds a repository's ind
 - [[Repos Module]] — from `add`, `main_of`
 - [[Backend]] — from `connect`, `find`
 
+## Tested by
+
+4 tests inline in `crates/cw-core/src/paths.rs`.
+
+- [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
+- [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`
+- and 7 more
+
+```sh
+cargo test -p cw-core --lib paths::
+cargo test -p cw-client --test log_secrets
+cargo test -p cw-embed --test wire
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+```
+
+## What the tests protect
+
+The unit tests inside `crates/cw-core/src/paths.rs` hold these promises:
+
+- `repo_id` is stable and safe as a file name.
+- `data_dir` takes the variable first, then the app folder.
+- A development build keeps folders and a name of its own, and a release build uses the installed folders and name. This is what keeps a run from the sources away from an installed CodeWiki's backend and index.
+
+The integration suites that list this module (for example `crates/cw-wiki/tests/briefing.rs` and `crates/cw-server/tests/api.rs`) reach it because they set `CODEWIKI_DATA_DIR` to a temporary folder and let the code find indexes and settings there. That shows the override works in practice, but they check their own behaviour, not the paths.
+
+Left unprotected: the fallback chain below the first two choices (`XDG_DATA_HOME`, `~/.local/share`, `.codewiki-data`), the empty variable counting as unset, the case folding in `repo_id`, the fallback when `canonicalize` fails, and the exact location of `index_path`.
+
 ## Gotchas
 
 - A development build uses `CodeWiki-Dev` or `codewiki-dev` folders. Without this, a run from the sources would use, and on Quit stop, an installed CodeWiki's backend and share its index and settings.

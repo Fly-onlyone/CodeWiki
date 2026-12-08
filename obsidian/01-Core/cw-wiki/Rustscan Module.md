@@ -52,6 +52,34 @@ A small scanner for Rust source, not a parser. The main parser skips unit-test m
 - [[Coverage Module]] — from `report`
 - [[Testmap Module]] — from `is_test_file`
 
+## Tested by
+
+4 tests inline in `crates/cw-wiki/src/rustscan.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/refactor.rs`, `crates/cw-wiki/tests/security.rs`, `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-wiki --lib rustscan::
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test refactor
+cargo test -p cw-wiki --test security
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests hold the promises of the scanner:
+
+- comments and the insides of literals are blanked while the length, the line count and every offset stay the same; nested block comments, raw strings with hashes, byte strings and character literals are handled, and a lifetime survives;
+- test functions and test-only regions are found: `#[test]`, an async test with an extra attribute, items under `cfg(test)`, and `cfg(all(test, ...))`; code under `cfg(not(test))` and an ordinary function are not in a test;
+- a test attribute written inside a string is no test;
+- whole words and statement ends are found, so `unsafe_thing` is not a hit for `unsafe`.
+
+The contracts, coverage, refactor, security and test-map tests run the scanner indirectly. Each of them would fail if a comment or a string were taken for code, or a test region were missed, because they check what is found in fixture sources and what is skipped as test code. They name no scanner rule.
+
+Unprotected: `is_test_path` (the folders `tests`, `benches`, `examples`) has no direct case here, an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the test attributes `rstest` and `test_case` are not asserted. The scanner is lexical, so macros that generate tests are outside what any test claims.
+
 ## Gotchas
 
 - `cfg(not(test))` is not counted as a test region.

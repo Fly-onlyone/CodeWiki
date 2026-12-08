@@ -8,13 +8,11 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-A folder given as the first argument is opened as given. Without one, the working folder counts only when it looks like a repository: started from the Start menu, the app's working folder is wherever the shortcut says (it once said the user's profile), and opening that folder would index whatever is in it. Otherwise the repository opened last, while its folder is still there. With none of these, the app opens the newest repository of the recent list that is still registered, or none: Home then lists the registered ones and offers to open a folder.
+This module decides what the app does at the start: which repository to open, and whether to show a window at all. It reads the command line, picks a folder in a fixed order, and keeps the list of repositories the user opened recently, newest first.
 
-The app starts on Home, unless "Open the last repository" is on in the settings: it then starts on the wiki map of the repository it opens, and on Home still when that repository has no wiki yet.
+The order protects the user from a bad guess. A folder given on the command line is opened as given. The working folder counts only when it looks like a repository, because a Start menu shortcut can start the app in the user's profile, and opening that would index whatever is in it. After these comes the repository opened last, while its folder still exists. If none applies, the app opens no repository and Home offers to open a folder.
 
-The recent list holds the folders of the repositories opened in the app, newest first. Home orders the registered repositories by it.
-
-The command line is `codewiki-app [--tray] [<folder> [<view>]]`. Flags may stand anywhere; the folder and the view are the first and second argument that is not a flag.
+The command line is `codewiki-app [--tray] [<folder> [<view>]]`. Flags may stand anywhere. An unknown flag is dropped and never taken for a folder or a view. Another small setting here says whether the app starts on the wiki map of the repository it opens instead of Home. The same rules serve a second launch of the app, which hands its folder to the running one.
 
 ## Source
 
@@ -64,6 +62,26 @@ The command line is `codewiki-app [--tray] [<folder> [<view>]]`. Flags may stand
 
 - [[codewiki-app]] — from `listen`, `main`, `new`, `open_startup_view`
 - [[Instance Module]] — from `acquire`, `new`
+
+## Tested by
+
+9 tests inline in `crates/codewiki-app/src/startup.rs`.
+
+```sh
+cargo test -p codewiki-app startup::
+```
+
+## What the tests protect
+
+The tests run the choice of the folder and the handling of the lists on real scratch folders under the system temp folder, which each test removes. They hold:
+
+- What looks like a repository: a `.git` folder, a `.git` file as in a worktree or submodule, or a CodeWiki vault with its manifest folder. A plain folder, or an `obsidian` folder alone, does not.
+- The order of the choice: an argument is used as given, even if it does not exist, and an empty argument counts as none. The working folder counts only if it is a repository. The last repository counts only while its folder exists. With nothing, no folder is chosen.
+- Arguments: flags may stand anywhere, `--tray` alone is valid, an unknown flag and the old `--illustration` flag are never a folder or a view, and an empty folder leaves the view.
+- A second launch names its folder in full: a relative path is read from that launch's working folder, and with no argument only a repository working folder counts.
+- The recent list: opening moves a folder to the front once, adds a new one, and keeps the list at its cap; unregistered folders are dropped in order; and the text form is one folder per line, tolerant of blank lines and Windows line ends.
+
+Not protected: the reading and writing of the settings through `remember`, `recent`, `keep_recent` and `open_last`, which use the real preference files. The `OnceLock` of `launch` and the real process arguments are not tested. Nothing checks that the app uses these rules in the right place at start.
 
 ## Gotchas
 

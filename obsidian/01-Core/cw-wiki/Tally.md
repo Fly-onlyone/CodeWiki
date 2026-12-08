@@ -40,6 +40,30 @@ And 1 more private item with no comment.
 
 - [[Filemap Module]] — from `FileMap`, `FileUnit`, `Folder`, `build`
 
+## Tested by
+
+7 tests inline in `crates/cw-wiki/src/filemap.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib filemap::
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+`Tally` has no test of its own. It is reached through the inline tests of the file map, which build units and folders from small lists of files and check the sentences made from the totals, and through the pipeline tests that generate whole notes for repositories of unparsed languages. There the totals show up as the file, line, folder and language counts in the notes' text, and the language list is checked in its cut form, such as two named languages or a named few and "other languages".
+
+Through them the tests hold that a language list is ordered by file count and then by name, and that a folder counts once.
+
+Left unprotected: no test counts lines or folders for a tally alone, and the exact cut at three names is checked only where a fixture reaches it. The other suites that list this note (explanations, health, decisions, agent docs) only run the whole generator, and would not tell a wrong total from a wrong sentence.
+
 ## Gotchas
 
 - Only [[Filemap Module]] can add files, because `add` is private.

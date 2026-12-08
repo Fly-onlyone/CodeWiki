@@ -60,6 +60,31 @@ A decision is stale when it cites a missing file, or when a cited file was last 
 - [[codewiki]] — from `run`
 - [[Ci Module]] — from `check`
 
+## Tested by
+
+3 tests inline in `crates/cw-wiki/src/decisions.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/decisions.rs`
+
+```sh
+cargo test -p cw-wiki --lib decisions::
+cargo test -p cw-wiki --test decisions
+```
+
+## What the tests protect
+
+Inline tests hold three small readers: which repository paths count as ADR files, how a status is read from the common forms, and how backticked paths are split into files that exist and files that do not.
+
+The tests in their own file use a real git repository with dated commits and pin the larger promises:
+
+- `create` numbers new records one above the highest, in the decisions folder, from the title;
+- `list` gathers ADR files and vault notes in path order, with title, status, cited files and missing files;
+- a superseded decision is never stale, even when it cites a missing file;
+- a decision goes stale when a file it cites changes in a later commit, with the reason text, and stops being stale once the record itself is updated afterward;
+- `why` for a path returns the citing decisions, a hand-written Gotchas section of the note about that file, and the recent commits with subject, date and author, newest first; a symbol name resolves to its file.
+
+Unprotected: the cut at eight commits, git missing or failing, a symbol name that matches several symbols, a title that cleans to nothing, the `adr` tag path, and a deprecated status are not covered. `why` for a target that is neither a file nor a symbol has no case here.
+
 ## Gotchas
 
 - Staleness depends on git history. Without it, only missing citations make a decision stale.

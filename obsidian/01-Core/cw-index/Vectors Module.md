@@ -42,6 +42,27 @@ There are three ways to write. `store_vectors` inserts rows and deletes every ve
 - [[cw-index]] — from `nearest`, `prune_vectors`, `store_vectors`, `upsert_vectors`
 - [[Run]] — from `store`
 
+## Tested by
+
+5 tests inline in `crates/cw-index/src/vectors.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-index --lib vectors::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The inline tests hold the storage rules. Vectors are ranked by dot product, best first, and the score is the product itself. A kind filter and a limit work. A query of another length matches nothing instead of garbage. `store_vectors` drops stale vectors only for the kinds it names. `upsert_vectors` never touches other rows, so a batch run keeps what earlier batches stored, and the same key replaces its vector and hash. `prune_vectors` returns how many it removed and removes none the second time. `document_opening` squeezes whitespace, cuts to the length asked, and gives an empty string for a missing document.
+
+The embedding job tests in the server crate use these calls through a background job that embeds batch by batch. They show that a cancelled run keeps its finished batches and that the next run embeds only the rest.
+
+What they leave unprotected: the byte layout of a stored vector (written and read by the same code, so a change in both passes), vectors that are not unit length, and the cost of scanning all rows.
+
 ## Gotchas
 
 - Scores are plain dot products. They are cosine similarity only if both the stored vectors and the query are unit length.

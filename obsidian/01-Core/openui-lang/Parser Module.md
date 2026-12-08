@@ -46,6 +46,27 @@ And 10 more private items with no comment.
 - [[cw-illustrate]] — from `check`
 - [[Node]] — from `display`
 
+## Tested by
+
+7 tests inline in `crates/openui-lang/src/parser.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
+
+```sh
+cargo test -p openui-lang --lib parser::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+The inline tests pin the promise that the parser never fails and reads the language as the reference does. The example of the specification parses to the expected tree. Operators bind in the right order. Members, indexes, objects and function calls parse. A statement may span lines inside brackets and before a ternary. Invalid lines are skipped, and the last definition of a name wins. Partial input is closed and marked `incomplete`. Hostile nesting does not overflow the stack.
+
+The plugin and explanation tests reach the parser through pictures that agents write, and they show that valid programs get through.
+
+Left unprotected: the exact depth limit, the number printing of `format_number` above 1e15, a left-hand name in PascalCase or `$state` form, and each odd token that is eaten as `Null`. A change there passes unless a case uses it.
+
 ## Gotchas
 
 - A line that is not `name = expr` is dropped without any error.

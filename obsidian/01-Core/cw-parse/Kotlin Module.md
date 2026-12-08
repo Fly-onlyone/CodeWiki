@@ -52,6 +52,38 @@ And 3 more private items with no comment.
 - [[Testmap Module]] — from `is_jvm_test`
 - [[Resolver]] — from `resolve`
 
+## Tested by
+
+9 tests inline in `crates/cw-parse/src/kotlin.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib kotlin::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests call `parse_kotlin` on short sources and check the symbols and facts. They hold these promises:
+
+- Declarations become the right kinds: classes, interfaces, enums with entries, objects, type aliases, functions and methods. A companion object is no symbol, and a property of a class gives none.
+- Imports are recorded as written.
+- Calls and inheritance are found, and a call knows where it stands. What the grammar reads as a comparison (a generic call shape) is still a call.
+- A signature is one line.
+- A file with no `package` is named after its directory.
+- Tests are found both by annotation and by a class that extends a Kotest spec style.
+- A `.kts` script is parsed, and error nodes keep their parts.
+
+The `cw-wiki` tests (briefing, explanations, health, pipeline and test map) scan Kotlin and mixed Java and Kotlin Gradle repositories. They check the written notes, that Java and Kotlin share packages, that a Kotlin test file links to the code it covers, and that dead-code and health checks treat test symbols right.
+
+Left unprotected: `blank_fun_interfaces` has no test named for it that I found, so the case of a `fun interface` with a body is checked only if the fixtures hold one. Extension functions and `EXTENSION_ATTR`, import aliases, the visibility mapping and destructuring declarations have no test of their own. A grammar update could change node kinds without any inline test noticing for those.
+
 ## Gotchas
 
 - The grammar loses the rest of the file after a `fun interface` with a body. `blank_fun_interfaces` blanks the `fun` word with spaces of the same length, so every position still stands.

@@ -27,6 +27,24 @@ The setup program shows CodeWiki in Windows Settings under Apps, with a version 
 
 - [[cw-update]] — from `install`
 
+## Tested by
+
+3 tests inline in `crates/cw-update/src/apps_entry.rs`.
+
+```sh
+cargo test -p cw-update --lib apps_entry::
+```
+
+## What the tests protect
+
+The tests, all Windows only, run against a throwaway key under the current user's registry hive, which each test removes at the end.
+
+- A missing entry is left alone: `record_version` answers `Ok(false)` and does not create the key. This guards the promise that an install made by `install.cmd` never gains an Apps entry.
+- An existing entry gets the new `DisplayVersion`, and its other values, such as the display name, stay.
+- The real key is the setup program's: it starts and ends as the setup program writes it.
+
+Unprotected: the real key itself (tests never touch it), the error text when the write fails, for instance on a locked key, and the non-Windows function, which only returns `Ok(false)`. On other platforms no test of this module runs at all.
+
 ## Gotchas
 
 - The key is opened, never created. An installation made by `install.cmd` has no entry and must not gain one, so a missing key is a quiet `Ok(false)`, not an error.

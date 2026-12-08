@@ -50,6 +50,28 @@ The tray words come from small functions. `state_text` says what the app is doin
 - [[Review Module]] — from `news`
 - [[Tray Module]] — from `tooltip`
 
+## Tested by
+
+10 tests inline in `crates/codewiki-app/src/status.rs`.
+
+```sh
+cargo test -p codewiki-app status::
+```
+
+## What the tests protect
+
+Every function here is pure, so the tests feed hand-written JSON and strings and compare the exact words. They hold:
+
+- Reading the status body: times become ages by the backend's own clock, a call ahead of that clock reads as just now, no bridge call is `Never`, and a body of the wrong shape names nothing. Missing fields from an older backend stay `None`, and a revision number of zero is kept.
+- Proposals: counts are read per repository, a count that is no number is dropped, and the ids are read as sets with entries that are no list or no id dropped. A backend that only counts gives no ids.
+- `rises`: only a repository known before and with a higher count is listed, the first answer is a baseline, and a fall or a new repository is no rise.
+- The embedding job is worded only for the embedding phase, and other phases say nothing. It replaces Idle in the tray state but never another state.
+- The bridge words: active up to five minutes, then idle with an age in minutes, hours or days, and the words for never, old backend and unknown.
+- The state words, including the app's own busy label coming first and how updates of the open or other repositories are named.
+- The tooltip: full form with and without a repository, only the repository name is shortened, with an ellipsis, to exactly the limit, one unit over is enough to shorten, and a cut never splits a character, also for characters that take two units.
+
+Not protected: that the app calls these at the right time, how often the status is polled, and the real tray. The limit is checked against the code's own constant, so a wrong constant would pass.
+
 ## Gotchas
 
 - The tooltip limit is 127 UTF-16 units, not characters or bytes. Windows holds 128 with its end mark.

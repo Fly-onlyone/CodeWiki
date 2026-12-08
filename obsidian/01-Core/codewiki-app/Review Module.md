@@ -69,6 +69,28 @@ And 11 more items.
 - [[Instance Module]] — from `listen`
 - [[Notifier Module]] — from `start`
 
+## Tested by
+
+31 tests inline in `crates/codewiki-app/src/review.rs`.
+
+```sh
+cargo test -p codewiki-app review::
+```
+
+## What the tests protect
+
+The tests are plain unit tests on data in and data out, with no window and no backend. They hold:
+
+- The queue: only pending proposals are listed, in the backend's order. A missing kind means a sync, and an entry with no id is skipped. A retire proposal has a name and a count line of its own, its notes are read from its detail, and its approve button says what is deleted and what is kept.
+- Selection: plain click, Ctrl toggle, Shift range (Shift wins over Ctrl), the header checkbox, and dropping rows that stopped waiting together with a stale anchor.
+- What a decision acts on: the selection when it holds anything, else the open proposal. A selection of only the open or the loading proposal counts as that proposal, and what no longer waits is never decided.
+- What opens next after a decision, including failures, decisions made elsewhere, and an empty queue.
+- The clash warning for a sync and an agent proposal on one note, and the exact toasts after a decision, with the warning that lists each failure.
+- Which notes an approval wrote, that their old pages leave the history, and that other tabs on them reload.
+- News: the app's own work is not news, what the app loaded itself is the baseline, a slow status answer keeps the old value, a proposal that replaced another counts as new where a bare count would miss it, the queue reloads once for each differing answer, and rises add up only while their notice is live.
+
+Not protected: the clicks and requests in `AppView` and the review view, the timing of the status poll, and real backend answers, since the tests use hand-written JSON.
+
 ## Gotchas
 
 - Approving a sync and an agent proposal for one note writes only one. The other no longer fits, so the clash warning appears.

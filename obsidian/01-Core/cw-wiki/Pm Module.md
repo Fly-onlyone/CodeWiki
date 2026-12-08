@@ -39,8 +39,31 @@ Writes the shell commands for a JavaScript or TypeScript package the way its own
 
 ## Used by
 
+- [[Commands Module]] — from `unit_commands`
 - [[Js Module]] — from `command`
-- [[RenderCtx]] — from `unit_commands`
+
+## Tested by
+
+3 tests inline in `crates/cw-wiki/src/pm.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-wiki --lib pm::
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+Inline tests hold the spelling of the commands for each manager:
+
+- a script runs the way each of npm, pnpm, yarn and bun runs one, for the root package, for a workspace member (the filter form) and for a package in a folder (`--prefix` or a change of folder);
+- an install follows the lock file, in the folder that holds the lock file;
+- a program runs through the manager's own exec form, and the result is nothing for a manager that has none for a workspace member.
+
+The test-map tests check the same strings from the other end: they build pnpm, yarn and bun repositories with lock files and test files, and compare the commands the notes print, for example a pnpm filter with a quoted scoped name and a plain `yarn jest` or `bun test` command for a single file.
+
+Unprotected: the quoting of names with characters other than letters, digits and a few signs is covered only through the scoped-name case. A workspace member without a name, npm with a nested folder together with an exec, and a repository with two lock files have no case I could find. Whether a printed command really runs under the manager is not tested: the tests compare text only.
 
 ## Gotchas
 

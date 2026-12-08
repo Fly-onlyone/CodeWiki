@@ -47,6 +47,31 @@ Declared as `pub(crate) struct AppState`.
 - [[Settings Module (cw-server)]] — from `change`, `describe`, `embed_models`, `resolved`
 - [[cw-server]] — from `state`
 
+## Tested by
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+No test names `AppState`. Both integration test files build one through `router` or `serve` and drive the backend with real requests, so they hold what the shared state makes possible.
+
+The API tests hold in place:
+
+- Every route except health needs the token, and a backend that listens beyond this machine refuses settings changes.
+- Shared state across requests: a registered repository is seen by the next request, an update shows in the status only while it runs, and claims and `notes_rev` are shared between two agents asking in turn.
+- A settings change that cannot be applied changes nothing.
+- `POST /v1/shutdown` ends `serve`.
+
+The embedding job tests hold the job state in `jobs`: one job at a time, a cancel that stores its first batch and stops, a failed job that says why and can be started again, a Test that succeeds starting the embedding again, and a backend that starts behind trying once and then not by itself. They also check that a backend listening beyond this machine answers no job route.
+
+Left unprotected: the lock order between `write_lock` and `claims`, and the separate `settings_lock`, have no test, since a wrong order would only show as a rare hang. The `updates` counter that restarts a running embedding has no direct check. The start-up tidying of the repository list (linked worktrees marked, folders that are gone forgotten) is not named in these tests.
+
 ## Gotchas
 
 - Lock order matters. Take `write_lock` first and `claims` inside it, held briefly. Nothing may take them the other way round.

@@ -72,6 +72,28 @@ Defined at the crate root:
 - [[Update Module]] — from `check`
 - [[Stage Module]] — from `stage`
 
+## Tested by
+
+30 tests inline in the crate's source files.
+
+```sh
+cargo test -p cw-update
+```
+
+## What the tests protect
+
+All tests live inside the crate and need no network: GitHub is replaced by a local stand-in server.
+
+What they hold in place:
+
+- Which folders count as an installation: only a copy with the uninstall script and without the install script. A development build and an unpacked package do not.
+- The check and download, end to end over HTTP: a newer release is found and downloaded through a redirect, a bad checksum or a too-large package is refused and leaves nothing behind, and no release, a rate limit or no network gives an answer that is not an update. Inline release tests add the rule that real GitHub files must come from this repository.
+- Staging: the version line is read, and a zip without the programs is rejected.
+- The swap: every file replaced with the old one set aside, a failed swap rolled back, a swap cut short undone at the next start, leftovers cleaned, and the old graphics-card worker folder removed.
+- The Apps entry is written only when it exists (Windows only).
+
+Unprotected: `install` itself, the whole sequence of download, stage, version check, backend stop, swap and Apps update, is not run by any test. The same holds for `relaunch`, `installed_dir`, `api_base`, the `AlreadyCurrent` shortcut, and the rule that a failed backend stop leaves everything unchanged. The pieces are tested one by one, so a wrong order in `install` would pass.
+
 ## Gotchas
 
 - Folder `.update` lives inside the installation on purpose, so every move is a rename on one volume.

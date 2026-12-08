@@ -30,6 +30,29 @@ Declared as `pub struct Picture`.
 - [[Api Module]] — from `ProposalDetail`
 - [[Query Module]] — from `NoteContent`
 
+## Tested by
+
+7 tests inline in `crates/cw-illustrate/src/lib.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
+
+```sh
+cargo test -p cw-illustrate --lib
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+An inline test holds the file format of a note's pictures. Writing and reading gives back the same pictures, each under a `# section: ` line, with a blank line between. Each picture of the file passes the check on its own. Text before the first mark, a mark with no name and a mark with no source are dropped, and no pictures give an empty file.
+
+The explanation tests send pictures with a submission and read them back: pictures stand in the order of the note's sections, a note reports how many pictures it has, a picture for a section the note does not own or for a section written twice is refused, and too many pictures are refused.
+
+The plugin tests use the picture type only to check that the writer's reference text matches the real component library.
+
+What they leave unprotected: a section name with odd characters, a source whose last line has no newline, and files edited by hand outside the tools.
+
 ## Gotchas
 
 - The section is the heading without the two hash signs, for example "How it works".

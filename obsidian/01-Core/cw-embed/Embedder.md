@@ -51,6 +51,31 @@ Implemented by [[LocalEmbedder]], [[OllamaEmbedder]], [[OpenAiEmbedder]], `Faili
 - [[OllamaEmbedder]] — from `OllamaEmbedder`
 - [[OpenAiEmbedder]] — from `OpenAiEmbedder`
 
+## Tested by
+
+9 tests inline in `crates/cw-embed/src/lib.rs`.
+
+- [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-embed --lib
+cargo test -p cw-embed --test wire
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+A trait has no behaviour of its own except its defaults, so the tests hold the contract through the implementors.
+
+Unit tests inside `crates/cw-embed/src/lib.rs` check that the built-in vectors are unit length and stable, that related texts score above unrelated ones, that a reply with the wrong number of vectors is rejected, that configuration selects the right embedder, and that the first call may wait for a model to load.
+
+`crates/cw-embed/tests/wire.rs` runs the Ollama and OpenAI-style embedders against a stand-in TCP server. It checks that a batch is posted and vectors are normalized, that a bearer token is sent and replies are ordered by index, that `probe` embeds one word and reports the vector length, and that a failed probe carries the provider's explanation. It also checks the retry rules for a batch refused as too long.
+
+`crates/cw-server/tests/embed_job.rs` runs the embed job with test doubles that implement the trait (a stand-in, a failing one, one that is down and then up). It checks that a failing embedder gives a reason and can be restarted.
+
+Left unprotected: the default `embed_query` (first vector, error when none), the default `batch_size` of the trait, the rule that `name` changes cause re-embedding, and the `Send + Sync` safety.
+
 ## Gotchas
 
 - `name` is stored with each vector. Vectors from different names are never compared, so a changed name, including a model change or a prefix rule, makes everything embed again.

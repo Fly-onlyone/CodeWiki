@@ -29,6 +29,30 @@ Declared as `pub struct SourceRef`.
 - [[Explanations Module]] — from `submit`
 - [[NoteEntry]] — from `NoteEntry`
 
+## Tested by
+
+6 tests inline in `crates/cw-vault/src/manifest.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib manifest::
+cargo test -p cw-server --test api
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+`SourceRef` is plain data. The inline tests of [[Manifest Module]] save and load entries that hold sources, and check that a lookup by source path finds the note that cites it. So the path and the hash survive a save.
+
+The real checks are in [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]]. They change a cited file, or a test file the note lists, and check that the explanation is marked behind, and that a file the note stops listing no longer does that. They also check that a submit records the files the agent says it read.
+
+Unprotected: that an empty symbol list is left out of the saved JSON, and the hash of a file that cannot be read.
+
 ## Gotchas
 
 - The symbol list is left out of the saved JSON when empty.

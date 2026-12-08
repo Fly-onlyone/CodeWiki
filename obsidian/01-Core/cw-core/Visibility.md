@@ -38,6 +38,27 @@ Members:
 - [[Kotlin Module]] — from `visibility`
 - [[Python Module]] — from `visibility`
 
+## Tested by
+
+3 tests inline in `crates/cw-core/src/model.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-core --lib model::
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+I found no test that checks `Visibility` itself. The unit tests in `crates/cw-core/src/model.rs` cover language detection, display names and the text of other enums, and leave `as_str` and `parse` of this one out.
+
+`crates/cw-wiki/tests/health.rs` runs the dead-code and other health checks on fixture repositories, and `crates/cw-wiki/tests/pipeline.rs` indexes fixtures end to end. Both run code that reads visibility, so a parser that marked everything private would probably change their results. Neither names the field in an assertion.
+
+Left unprotected: the three stored names, the fall back to `Private` for unknown text, and each language's own rules for what counts as public.
+
 ## Gotchas
 
 - `parse` never fails. Any text other than `public` or `crate` becomes `Private`, so a misspelled or new value is silently read as private.

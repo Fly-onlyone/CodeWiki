@@ -48,6 +48,29 @@ And 5 more private items with no comment.
 - [[codewiki-app]] — from `start_updates`
 - [[cw-update]] — from `install`
 
+## Tested by
+
+9 tests inline in `crates/cw-update/src/swap.rs`.
+
+```sh
+cargo test -p cw-update --lib swap::
+```
+
+## What the tests protect
+
+The inline tests build a fake installation and a fake staged package in a temporary folder and compare whole-folder snapshots. They hold these promises:
+
+- A swap replaces every file, keeps each old one aside as `.old`, installs files new in the release, and leaves out the installer. It closes its journal. The next start deletes what was set aside, and the `.update` folder with it.
+- An older stale `.old` file does not block a swap.
+- An emptied journal means a finished swap: the next start does not undo it.
+- A swap cut short, with moves recorded and one not made, is undone at the next start and the folder is as before.
+- An `.old` file whose replacement is missing is put back.
+- On Windows, a file held open with no sharing makes the whole swap fail, the installation returns to what it was with the message "nothing was changed", the journal is gone and the staged package stays.
+- The old graphics-card worker folder is removed only when it holds the worker program. A folder of that name without it is left alone.
+- Names of old files are told from similar names.
+
+Unprotected: the `.old2` and later names, a journal that cannot be undone and stays for the next start, an unreadable journal, the repeated rename attempts, and a journal that cannot be deleted at close.
+
 ## Gotchas
 
 - A step is recorded before it is made. `undo` skips a step whose target does not exist or whose source is back, so a recorded but unmade step is harmless and `undo` can run again after a crash.

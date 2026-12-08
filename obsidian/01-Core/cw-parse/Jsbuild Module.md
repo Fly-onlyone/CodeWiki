@@ -64,7 +64,38 @@ And 13 more items.
 - [[JsPackage]] — from `entry_specs`, `subpath_specs`
 - [[Lang Module]] — from `resolve_ts_import`
 - [[Pyroots Module]] — from `root`
-- [[Python Module (testmap)]] — from `read_project`
+- [[Commands Module]] — from `unit_commands`
+
+## Tested by
+
+8 tests inline in `crates/cw-parse/src/jsbuild.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib jsbuild::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests hold the readers of build files, each on literal text:
+
+- `parse_jsonc` drops comments, trailing commas and a byte-order mark, keeps `//` inside a string, and gives `None` for broken JSON.
+- `TsConfig::lookup` picks the `paths` pattern with the longest prefix, tries every target in order, honours `baseUrl` for bare names, and gives no candidate for a relative specifier.
+- `read_tsconfig` follows `extends` through a file, a package in `node_modules` and a missing parent that is skipped. The file's own `paths` replace inherited ones, and targets are relative to the right config.
+- The nearest config applies to a file, and `references` change nothing.
+- Workspace members, `exports` entries, `main`, and `parse_pnpm_workspace` with `glob_matches` for `*` and `**`.
+- The package manager comes from the field, then the lock, then npm, with the strict install command of each.
+- `JsLock` reads the pinned version from npm, pnpm, Yarn (classic and Berry) and Bun locks, and gives `None` for a format version it does not know.
+
+The `cw-wiki` tests (explanations, health, pipeline and test map) run JavaScript and TypeScript repositories through a scan. They check the notes show declared and locked versions, workspace packages and commands.
+
+Left unprotected: `resolve_source` and `resolve_js_entry` (the `dist` to `src` fallback) have no direct test I found. The Yarn rule that falls back to the only version present, the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, and `strip_jsonc` on odd quotes are not pinned either.
 
 ## Gotchas
 

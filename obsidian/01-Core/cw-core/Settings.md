@@ -48,6 +48,42 @@ Members:
 - [[Resolved]] — from `from_parts`, `saved_secret`
 - [[Settings Module (cw-server)]] — from `apply`
 
+## Tested by
+
+14 tests inline in `crates/cw-core/src/settings.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/tests_command.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
+- and 11 more
+
+```sh
+cargo test -p cw-core --lib settings::
+cargo test -p codewiki --test agents
+cargo test -p codewiki --test hook
+cargo test -p codewiki --test tests_command
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+```
+
+## What the tests protect
+
+The unit tests inside `crates/cw-core/src/settings.rs` reach `Settings` through the module's `update` and `load`. They hold these promises:
+
+- An update keeps what it does not touch, so unknown parts of the file survive.
+- A failed change writes nothing.
+- A missing or damaged file loads as nothing saved.
+- A secret from the environment is not described, and on Windows a saved secret is stored encrypted and read back; one that cannot be decrypted counts as missing.
+- The writer settings CodeWiki once had are removed from the file.
+
+The larger suites (`crates/cw-server/tests/api.rs`, `crates/codewiki/tests/hook.rs` and others) use settings from a temporary folder as a side effect and check their own behaviour.
+
+Left unprotected: that a blank value clears the setting, that an empty section is removed after `clear`, that `put` replaces a section that is not an object, and the rule that `value` gives `None` for a secret.
+
 ## Gotchas
 
 - `set` for a secret fails on a system that cannot protect one. The error comes from the [[Secret Module]]. Nothing is saved then.

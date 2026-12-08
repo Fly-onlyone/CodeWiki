@@ -48,6 +48,30 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon. I
 - [[Settings Pages Module]] — from `appearance`
 - [[Win32 Module]] — from `tray_procedure`
 
+## Tested by
+
+7 tests inline in `crates/codewiki-app/src/icons.rs`.
+
+```sh
+cargo test -p codewiki-app icons::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/icons.rs`. They go through `AppAssets`, the same path GPUI uses, so they check what the program really serves.
+
+They hold these promises:
+
+- Every embedded icon loads through `AppAssets`, lies under the app's icon folder, is an SVG on a 24 unit grid, and holds a path.
+- The logo loads and is a PNG.
+- The few icons that the kit's components and the `gpui-mui` crate draw still load, so the fallback to those sources works.
+- A listing has no path twice and holds more than the app's own icons.
+- The four kinds of sidebar row (map, overview, folder, note) have different hues, and back and close stay neutral.
+- Each dark bundled theme has an icon of its own, a light theme shares its dark twin's icon, and an unknown theme gets the palette icon.
+- A path that does not exist is an error, not an empty answer.
+
+What they leave unprotected: whether an icon looks right, the hue of icons not listed in the test (home, new tab, graph, hotspots), and `for_command`: it has no test, since the compiler forces an arm for each command. A wrong icon for a command passes. The tint in the active theme is not checked, because it needs a running app. The theme test reads the list `BUNDLED_NAMES`, so a theme added at the end of the list must fit its eight and four split.
+
 ## Gotchas
 
 - `for_command` matches every `Command` with no fallback arm. A new palette command will not compile until it gets an icon.

@@ -50,8 +50,32 @@ Members:
 - [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate_with`
 - [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`
 - [[Gone Module]] — from `after_removal`, `keep_all`, `retire`
-- [[Decisions Module]] — from `list`, `why`
-- [[Service Module]] — from `index_notes`, `is_stale`
+- [[cw-server]] — from `repo_with_proposals`, `test_routes_name_the_suite_note`
+- [[Api Module]] — from `impacted_tests`, `test_map`
+
+## Tested by
+
+6 tests inline in `crates/cw-vault/src/manifest.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib manifest::
+cargo test -p cw-server --test api
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests of [[Manifest Module]] use a temporary folder as the vault. They hold in place that `save` then `load` returns an equal `VaultMeta`, that a vault with no metadata loads as empty, that `by_path` and `notes_for_source` find the right entries, and that a gone note and an older line without newer fields both load.
+
+Every sync, brief, submit, proposal and API test of [[Tests of cw-wiki (pipeline.rs)]], [[Tests of cw-wiki]] and [[Tests of cw-server (api.rs)]] loads and saves this state, so a broken save shows up as a wrong note state in many places at once.
+
+Unprotected: the error for a broken line of `notes.jsonl`, the failure of `save` when two entries clash in name (and the files already written before it), two writers at once, and that `live_notes` leaves out gone notes in the numbers the app shows.
 
 ## Gotchas
 

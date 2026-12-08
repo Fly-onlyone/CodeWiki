@@ -43,6 +43,26 @@ At last `event` tags the event with the program name. `breadcrumb` scrubs one br
 
 - [[cw-telemetry]] — from `start`
 
+## Tested by
+
+8 tests inline in `crates/cw-telemetry/src/scrub.rs`.
+
+```sh
+cargo test -p cw-telemetry --lib scrub::
+```
+
+## What the tests protect
+
+The inline tests hold the privacy promise of a report:
+
+- `paths` replaces absolute Windows paths with the placeholder: drive paths with either slash, shares, the verbatim prefix, quoted and escaped paths, paths in brackets or tuples, and a folder name with a space inside it. Sentence punctuation after a path stays outside it.
+- Text that only looks like a path is returned untouched and uncopied: URLs, clock times, ratios, a lone backslash, empty text. Text around a path in other scripts keeps its characters.
+- `event` drops the host name, the user, and the request's query, cookies, body, headers and the URL's query and fragment. It scrubs the message, log entry, exception values and breadcrumb messages, cuts loaded program names to file names, and tags the program.
+- The source file of a log record keeps only its name, while other fields of that context are scrubbed and numbers stay.
+- `breadcrumb` loses its paths.
+
+Unprotected: Unix-style paths (the module does not handle them, and no test says so), the three-word look-ahead limit for a path with spaces, the culprit field, the request environment, and anything a log message holds that is not a path, such as a secret.
+
 ## Gotchas
 
 - Only Windows-style absolute paths are found. A Unix path such as `/home/me/x` is not replaced.

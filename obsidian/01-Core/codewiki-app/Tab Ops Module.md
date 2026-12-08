@@ -33,6 +33,28 @@ The active tab after a close follows three rules. If the active tab stays, it st
 
 - [[codewiki-app]] — from `ContextCommand`, `close_tabs`, `context_items`
 
+## Tested by
+
+9 tests inline in `crates/codewiki-app/src/tab_ops.rs`.
+
+```sh
+cargo test -p codewiki-app tab_ops::
+```
+
+## What the tests protect
+
+The inline tests call `plan` and `offered` with plain numbers, so they hold the promises of the tab menu without a window.
+
+- Closing a tab before the active one leaves the active tab shown, and `keep` holds old indexes in their old order.
+- Closing the active tab with `One` shows the tab that took its place, or the last one, and sets `active_closed`.
+- The last tab never closes by itself: `One` and `Others` on a single tab give `None`.
+- `Others`, `Right` and `Left` keep the tab the user acted on and show it when the active tab was closed. A close that would remove nothing gives `None`.
+- `All` keeps nothing, even of one tab, and reports the active tab as closed.
+- `offered` lists only rows that do something, in the fixed order, for the first, a middle and the last tab, and for a single tab.
+- An index outside the tab count, or a count of zero, closes nothing.
+
+What they leave unprotected: the labels from `Close::label`, and the callers `context_items` and `close_tabs`, which turn an `Outcome` into real tab changes. A caller that ignores `active_closed` or reads `active` as an old index would break without any test noticing. A `plan` call whose `active` is out of range is covered only through the count-zero case.
+
 ## Gotchas
 
 - `plan` returns `None` when nothing would close, when the index is out of range, and when it would close the last tab by itself. With one tab, only `All` is offered.

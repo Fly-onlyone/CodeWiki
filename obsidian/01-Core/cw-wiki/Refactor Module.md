@@ -65,6 +65,25 @@ And 6 more private items with no comment.
 - [[codewiki]] — from `run`
 - [[Api Module]] — from `refactor`
 
+## Tested by
+
+2 tests inline in `crates/cw-wiki/src/refactor.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/refactor.rs`
+
+```sh
+cargo test -p cw-wiki --lib refactor::
+cargo test -p cw-wiki --test refactor
+```
+
+## What the tests protect
+
+The tests in `crates/cw-wiki/tests/refactor.rs` build one fixture repository that holds exactly one of each problem: a long file with a big type, a cycle between two files, and a function that works only with another file. They hold that `plan` gives one suggestion for each problem, with the right kind, target and evidence, and steps that name the move, the helper type, the weakest link or the new owner. They also hold that every suggestion carries evidence and at least three steps, ends with a verify step, stays at or below 100, and that the list is sorted by priority and is the same on a second call. A second test holds that a small healthy repository gets no suggestions at all.
+
+The inline tests cover the helper logic on hand-made data.
+
+Left unprotected: only one example of each detector is tried. The cut-off numbers (method counts, line spans, link counts), the C and C++ header rule, the attribute rule that stops a function from moving, and the priority weights are not tested one by one. The dependents it reads come from `dependents_by_file`, which is shared with the git analysis; a change there would show here only if the fixture's evidence text changed.
+
 ## Gotchas
 
 - Test paths are skipped everywhere through `is_test_path`.

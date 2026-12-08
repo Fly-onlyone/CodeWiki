@@ -22,6 +22,22 @@ The file is one line of code, `pub use gpui_mui::*`, plus the tests that need th
 
 The crate cannot know the app, so the app lends it things at start, in `main`: a `Host` with the app's glass, brand colors, name and logo (set by `glass::lend` and `themes::lend`), the zoom factor, and the motion factor read from `CODEWIKI_MOTION_SCALE`. Without a `Host`, the crate draws plain defaults. The one test kept here walks the app's bundled dark themes and checks that the lifted suggestion list keeps its text readable.
 
+## Tested by
+
+1 test inline in `crates/codewiki-app/src/mui.rs`.
+
+```sh
+cargo test -p codewiki-app mui::
+```
+
+## What the tests protect
+
+The module holds a unit test, inside `crates/codewiki-app/src/mui.rs`. It needs the app's bundled themes, which the `gpui-mui` crate cannot see, so it lives here and not in the crate.
+
+The test holds this promise: in every bundled dark theme, the lifted surface of the suggestion list keeps the list's two text colors readable. It reads each theme's popover and muted colors, asks the crate's `autocomplete::lift` for the share of white to mix in, and checks that the contrast stays at the AA level. It also checks that at least eight dark themes were found, so an emptied theme list does not pass, and that the lift is at least 0.04 in every theme, so the list still stands out from the plain surface.
+
+What they leave unprotected: everything else the crate draws. The crate's own tests, in its repository, cover its components. Nothing here checks light themes, user themes, or the colors of other controls, and nothing checks the `Host` that `main` lends to the crate. The re-export `pub use gpui_mui::*` has no test of its own: it is checked by the build. A new crate version that changes `lift` can fail this test, and the cause is then outside this repository.
+
 ## Gotchas
 
 - Components are not edited here. A change is made in the `gpui-mui` repository, released there, and taken by raising the version in `crates/codewiki-app/Cargo.toml`. The lock file pins the version the app builds with.

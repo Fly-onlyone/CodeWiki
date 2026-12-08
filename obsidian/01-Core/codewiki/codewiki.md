@@ -43,6 +43,7 @@ Defined at the crate root:
 - `fn stop_hook(repo: &std::path::Path, agent: HookAgent)` — at the end of an agent's turn in the repository at `repo`: hold the agent to a sync when the wiki is behind a commit, once for each commit (`cw_wiki::briefing::stop`). It prints the JSON that makes Claude Code go on with a reason, and nothing in every other case: auto explaining is off, the host piped nothing in, the agent is already held by an order (`stop_hook_active`), plan mode, a linked worktree, a folder closed to agents, no wiki, or a commit that was judged before. Every failure is swallowed, and a commit that cannot be kept is not ordered for, or every turn would end in the same order.
 - `fn tool_use_hook(repo: &std::path::Path, agent: HookAgent)` — before a tool call of an agent in the session that started in `repo`: when the call works in another project that has a wiki, tell the agent what CodeWiki knows of it, once for each agent of the session (`cw_core::hook_briefed`). Everything that is not a plain yes is silence: another host, input that is no JSON object, a call with no place, a place in the session's own project or in a folder with no wiki, a folder kept from coding agents (the session's or the other one), a project that was judged before, a state that cannot be kept (or every call would say it again), a linked worktree, and any error. The checks run cheapest first; nothing opens the index, and no git call is made before the last two.
 - `fn session_start_hook(repo: &std::path::Path, agent: HookAgent)` — print the session-start briefing for the repository at `repo`. Every failure is swallowed: a hook must never break the agent's session.
+- `fn report_text(report: &cw_wiki::Report) -> String` — the lines `codewiki update` prints for a run.
 - `fn print_json(encoded: serde_json::Result<String>) -> Result<()>` — print a result encoded with `serde_json::to_string_pretty`.
 - `fn sentry_test(panic: bool) -> ExitCode` — `codewiki sentry-test`: one report through the same path an error or a panic of the backend takes.
 - `fn main() -> ExitCode` — private function, returns `ExitCode`; called by `tool_use_hook`.
@@ -59,6 +60,29 @@ And 6 more private items with no comment.
 - [[Gitintel Module]] — uses `change_risk`, `file_risk`, `hotspots`, `load`
 - [[Error]] — uses `Error`, `external`, `invalid`, `io`
 - [[cw-telemetry]] — uses `DSN_ENV`, `init`, `send_test_report`, `sending`
+
+## Tested by
+
+2 tests inline in the crate's source files.
+
+- [[Tests of codewiki]]
+
+```sh
+cargo test -p codewiki
+```
+
+## What the tests protect
+
+Most checks run the real `codewiki` program as a child process; see [[Tests of codewiki]]. They hold in place these promises:
+
+- A hook never fails and prints nothing on an error. The session-start briefing reaches an agent in a repository with or without a wiki, from a subfolder, in a worktree and with auto explaining on or off. An open stdin never holds the session.
+- Silence where it is promised: a folder kept from agents, a parent or vault root that covers it, a broken list, a project with no notes, a linked worktree of another project, a path on another machine.
+- The end-of-turn hook orders one sync for each commit and never a first wiki. The tool-use hook briefs once for another project that has a wiki, apart for a subagent, and gives no order to sync or write. A long write is briefed up to its cap.
+- `agents` lists, adds and removes folders, names a duplicate, refuses to remove a child of a parent entry, and leaves a broken list alone.
+- The `tests` and `impacted-tests` commands carry the suite note, only when a vault exists.
+- The plugin files stay in step with the code: versions, hook timeouts, manifests, skill names, and the limits quoted in skill texts. The workspace carries no model engine.
+
+What they leave unprotected: most analysis commands (`hotspots`, `risk`, `coverage`, `security`), the `check` output formats and its exit status, `approve` and `reject`, and `serve`, which has its own suite. Inside the crate's own source only the update report text is checked, so a change to what `print_report` shows beyond that text can go unnoticed.
 
 ## Gotchas
 

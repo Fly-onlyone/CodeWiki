@@ -50,6 +50,29 @@ In the app, `mark_finds` paints the matches in the note's view, the current one 
 - [[Live Module]] — from `path_matches`
 - [[Sidebar Tree Module]] — from `layout`
 
+## Tested by
+
+9 tests inline in `crates/codewiki-app/src/find.rs`.
+
+```sh
+cargo test -p codewiki-app find::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/find.rs`, over short strings. No window is involved.
+
+They hold these promises:
+
+- `matches` ignores case, returns hits first to last without overlap, and finds nothing for an empty query or an empty text.
+- Every range indexes the original text on character boundaries, also when lower-casing changes a text's length (`İ`, Greek, accented and Chinese letters). A one-letter query takes the whole `İ`.
+- `word_start` accepts a hit at the start of a path or after a word break, rejects one in the middle of a word, and lets a query with a separator match anywhere.
+- `Finder` steps through its matches and wraps around in both directions. The counter reads `n/total`, `No results` for a real search with no hit, and nothing for an empty query.
+- `search_again` keeps the match number when the text is rebuilt, falls back to the last match when there are fewer, and reports true only when matches appear where there were none, so the app scrolls to the first one.
+- `wait` makes the counter quiet until the text arrives. `search` starts at the first match and `clear` resets all.
+
+What they leave unprotected: the app side. Nothing checks `mark_finds`, the find card, the reveal inset below the card, or that the text searched is the rendered text of the view. Case mappings that lower-case to a different length are tried only for a few characters. The word breaks are checked for some of the six characters, not all.
+
 ## Gotchas
 
 - Ranges are byte offsets into the exact string that was searched. Searching a different string, for example the markdown source instead of the rendered text, gives wrong highlights. The app searches the rendered text of the note's view.

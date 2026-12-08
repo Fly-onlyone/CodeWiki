@@ -46,6 +46,33 @@ Small hashing helpers. CodeWiki hashes file and note content to tell whether any
 - [[Paths Module]] — from `repo_id`
 - [[Scan Module]] — from `scan_repo`
 
+## Tested by
+
+6 tests inline in `crates/cw-core/src/hash.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
+
+```sh
+cargo test -p cw-core --lib hash::
+cargo test -p cw-server --test api
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+Unit tests inside `crates/cw-core/src/hash.rs` hold the hash functions themselves in place:
+
+- A hash is stable for the same input.
+- A source file hashes the same with Unix or Windows line endings.
+- `hmac_sha256` matches the RFC 4231 vectors and GitHub's webhook example, so a signature GitHub sends will verify.
+- `constant_time_eq` tells equal from different content and length.
+- `normalize_text` ignores line endings and trailing space.
+
+Two integration suites guard the uses of these functions. `crates/cw-wiki/tests/explanations.rs` checks that a checkout with CRLF files does not make a note look behind, and that a sync renews a hash that was taken from raw bytes so another checkout agrees. `crates/cw-server/tests/api.rs` signs webhook bodies with `hmac_sha256` and checks that the webhook is off without a secret, rejects a wrong or unprefixed signature, and rejects a body changed by one byte.
+
+Left unprotected: the key longer than the block size has no named case beyond the RFC vectors, `constant_time_eq` timing is not measured, and a lone CR or a byte-order mark in `normalize_text` is not checked by name.
+
 ## Gotchas
 
 - Hash source files with `source_hash` and note text with `normalize_text` before comparing across machines. A hash of raw bytes differs for CRLF files, and the wiki would then mark notes behind for line endings alone.

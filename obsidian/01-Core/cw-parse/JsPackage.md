@@ -43,6 +43,33 @@ Members:
 - [[Js Module]] — from `command`, `package_runner`
 - [[Units Module]] — from `discover`
 
+## Tested by
+
+8 tests inline in `crates/cw-parse/src/jsbuild.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib jsbuild::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+No test builds a `JsPackage` alone. The inline tests reach it through `JsRepo::read`:
+
+- A workspace test reads a root `package.json` with `workspaces`, with an exclusion, and as an object. The packages in the members list are named, and `resolve_member` finds the source file behind `exports` for `.`, behind the subpath `./button`, and behind `main`. It returns `None` for an excluded or unknown package, so a name that only shares a prefix does not match.
+- A package manager test reads the `packageManager` field of a package, which is how `json` is used.
+- Lock file tests read the versions that `dependencies` names are pinned to.
+
+The `cw-wiki` tests (explanations, health, pipeline and test map) scan JavaScript and TypeScript workspaces. They check that the package notes name the dependency with its declared and locked version, in `package.json` of a member.
+
+Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main` and `types`, and a `*` pattern in `exports` have no direct test that I found. A string `exports` giving no subpaths is not pinned either.
+
 ## Gotchas
 
 - `entry_specs` and `subpath_specs` are private. Callers go through `JsRepo::resolve_member`.

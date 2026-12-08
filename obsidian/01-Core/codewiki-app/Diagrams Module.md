@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-Drawing one diagram takes seconds in a debug build, and the first of a session also reads every installed font. The view therefore never draws: it asks here, shows a placeholder for what is missing, and has the missing diagrams drawn off the UI thread. No view types, so it is unit-tested.
+A Mermaid diagram takes seconds to draw in a debug build, and the first one of a session also reads every installed font. The page view must not wait for that. This module is the store the view asks: it gives back a finished drawing, or says the drawing is pending and queues it once. The app then draws the queued diagrams away from the UI thread and stores the results. It has no view types, so tests run without a window.
 
 ## Source
 
@@ -42,6 +42,27 @@ The key holds the palette as well as the source, so a dark and a light drawing o
 - [[codewiki-app]] — from `AppView`, `DiagramViewer`, `draw_queued_diagrams`, `prepare_page`
 - [[Instance Module]] — from `release`
 - [[Win32 Module]] — from `keep_open`
+
+## Tested by
+
+4 tests inline in `crates/codewiki-app/src/diagrams.rs`.
+
+```sh
+cargo test -p codewiki-app diagrams::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/diagrams.rs`. They use a tiny empty PNG as a stand-in for a drawing, so no real diagram is rendered.
+
+They hold these promises:
+
+- A missing diagram is queued exactly once, however often the view asks, before or after the job starts. Once stored, it is ready and queues nothing more.
+- A diagram that could not be drawn is kept as a failure and is not queued again.
+- The same source in the dark and the light palette are separate entries.
+- When the store is full, a new request empties it, and a page with more diagrams than the limit still settles within a few rounds instead of redrawing forever.
+
+What they leave unprotected: the code in the app that calls `take_queued` and `store`. A key taken but never stored stays running and is never queued again, and no test here shows that the app avoids this. Real drawing through [[cw-mermaid]] is not exercised, so a drawing that fails is only simulated with a `None` result.
 
 ## Gotchas
 

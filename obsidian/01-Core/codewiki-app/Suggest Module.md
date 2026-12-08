@@ -38,6 +38,26 @@ The root view catches Up, Down and Escape while the list is open, before the sea
 
 - [[codewiki-app]] — from `suggest`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/suggest.rs`.
+
+```sh
+cargo test -p codewiki-app suggest::
+```
+
+## What the tests protect
+
+The tests drive `Suggestions` with hand-written hits and check what the keys and the list do, with no window and no backend. They hold:
+
+- Rows are counted across the groups in the order Notes, Symbols, Files, and the row number maps to the right action. A row past the last gives nothing. This is the count that the drawn list and Enter must share.
+- The keys: with nothing highlighted Enter has no chosen hit, so it searches the field's text. Down enters the list and stops at the last row, Up goes back and from the first row returns to the field, and typing gives the keys back to the field.
+- Targets found in the app, as for the sidebar filter, show like hits, start with no row highlighted, and can be chosen.
+- An empty list has nowhere to go.
+- The list comes back only for the text it was for. After `close` it reopens for the same trimmed text and not for other text, and `clear` forgets the hits.
+
+Not protected: the pause before a lookup, the limit of hits, and the backend request, which live in `AppView` and the search route. Dropping a waiting lookup on `close` is not checked, since no test creates a task. The update guard, the Escape handling in the root view, the click path `choose_suggestion`, and the drawing of the list are also untested here. A failed lookup closing quietly is a property of the app code, not of these tests.
+
 ## Gotchas
 
 - Rows are counted across the groups, in the order Notes, Symbols, Files. The drawn list and `target` must count the same way, or Enter opens a different hit from the highlighted one.

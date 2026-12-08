@@ -27,7 +27,7 @@ History tells which files are risky to touch. This module mines `git log` for ch
 
 `hotspots` scores each file as commits times the log of its line count, scaled so the top file is 100.
 
-`dependents_by_file` builds reverse dependencies between files from import edges and call, reference and implement edges. `blast_radius` walks them breadth first: direct dependents, then those reached through more hops.
+`dependents_by_file` builds reverse dependencies between files. It takes plain slices of symbols and edges, so it works on a fresh scan as well as on the index. Import edges link files directly; call, reference and implement edges link the files of their two symbols. Where two symbols share a qualified name, the first stands. `blast_radius` walks the result breadth first: direct dependents, then those reached through more hops.
 
 `file_risk` adds points to a 0 to 100 score: up to 40 for reach, up to 35 for churn against the busiest file, 15 for a single author with at least 5 commits, 10 for a partner with strength 0.6 or more. Levels: low to 34, medium to 64, high above. `change_risk` takes the riskiest file, adds a breadth term and up to 15 points for partners missing from the change.
 
@@ -43,7 +43,7 @@ History tells which files are risky to touch. This module mines `git log` for ch
 - `pub fn load(index: &Index) -> Result<GitIntel>` — load mined history from the index; empty when none was stored.
 - `pub struct Hotspot` — public struct; used by `WorkspaceRepo`, `hotspots`.
 - `pub fn hotspots(index: &Index, intel: &GitIntel, limit: usize) -> Result<Vec<Hotspot>>` — files that are both large and frequently changed, highest first. These are where defects concentrate and where refactoring pays off.
-- `pub(crate) fn dependents_by_file(index: &Index) -> Result<HashMap<String, BTreeSet<String>>>` — File-level reverse dependencies: file -> files that depend on it.
+- `dependents_by_file` — File-level reverse dependencies: file -> files that depend on it, from the symbols and edges of a scan or of the index. A qualified name is one symbol; where two share it, the first stands, as the index keeps it.
 - `pub struct BlastRadius` — public struct; used by `blast_radius`.
 - `pub fn blast_radius(index: &Index, path: &str) -> Result<BlastRadius>` — files affected if `path` changes its behavior.
 - `pub enum RiskLevel` — public enum; used by `ChangeRisk`, `FileRisk`, `level`.
@@ -60,7 +60,9 @@ And 8 more items.
 
 - [[Index]] — uses `Index`, `edges`, `files`, `meta`
 - [[Error Module]] — uses `Result`
+- [[Model Module]] — uses `Edge`
 - [[Error]] — uses `external`
+- [[Symbol]] — uses `Symbol`
 
 ## Used by
 
@@ -73,12 +75,32 @@ And 8 more items.
 - [[Coverage Module]] — from `report`
 - [[Refactor Module]] — from `load`
 
+## Tested by
+
+5 tests inline in `crates/cw-wiki/src/gitintel.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/gitintel.rs`
+
+```sh
+cargo test -p cw-wiki --lib gitintel::
+cargo test -p cw-wiki --test gitintel
+```
+
+## What the tests protect
+
+The inline tests pin the parsing and the arithmetic with hand-made data: the numstat log is parsed, rename notation is resolved, owners, bus factor and coupling are computed, bulk commits create no coupling, and score ranges map to risk levels.
+
+The tests in `crates/cw-wiki/tests/gitintel.rs` build a real git repository with several authors and commits, then check the promises a user sees: history is mined and hotspots are ranked, the blast radius follows dependents, a file's risk explains itself, a change's risk flags partners the change forgot and reads the working tree, and everything works, with empty history, when there is no git.
+
+Left unprotected: the exact weights of the risk score are tested only through a few fixtures, so a small shift in them may go unnoticed. No test checks the cap of 3000 commits, and none aims at the rule that two symbols with one qualified name keep the first.
+
 ## Gotchas
 
 - Only the last 3000 commits are read, so old history does not count.
 - Outside a git repository `mine` returns empty data, and every file then reads as having no history.
 - `working_tree_changes` includes untracked files and reads the new name of a rename.
 - Missing partners need strength 0.5 or more, a stricter test than the 0.6 used for the score.
+- `dependents_by_file` is not tied to the index any more: pass it the symbols and edges you want. A file that depends on itself is not counted.
 
 ## See also
 

@@ -71,6 +71,27 @@ And 11 more items.
 - [[Settings Pages Module]] — from `zoom_card`
 - [[Themes Module]] — from `apply`
 
+## Tested by
+
+10 tests inline in `crates/codewiki-app/src/zoom.rs`.
+
+```sh
+cargo test -p codewiki-app zoom::
+```
+
+## What the tests protect
+
+The inline tests need no window. They check the arithmetic of zoom and the theme's sizes, and hold these promises:
+
+- `LEVELS` rise in order and contain the default.
+- `step` moves one level and the ends hold. A value between two levels steps to its neighbours.
+- Every level survives being stored and read back by `parse`, and nothing else is accepted.
+- One wheel notch is one step. Parts of a notch add up until the wheel turns back or rests, and a precise scroll counts by distance.
+- `px` scales by the factor and `unscaled` does not. A size measured back is in design units at every level, so measuring and drawing agree.
+- The theme scales from its base and rebases when something else changed it.
+
+What they leave unprotected: the parts that need GPUI. No test calls `set`, `init`, `step_by` or `reset` on a real app, so the saved level, the title bar chip and its timer, and `refresh_windows` are checked only by running the app. The per-frame `sync_theme` and the `FixedRem` layout of the title bar have no test, and neither has the rule that `init` runs after the theme's `init`.
+
 ## Gotchas
 
 - The factor is thread-local: only the main thread draws, and each test sees 1.0 on its own thread.

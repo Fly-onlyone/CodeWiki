@@ -45,6 +45,37 @@ And 4 more private items with no comment.
 
 - [[Scan Module]] — from `scan_repo`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/typescript.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib typescript::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests parse a sample TypeScript file with a stand-in import resolver and check what comes out of `parse_typescript`.
+
+They hold in place:
+
+- Symbols: functions with signature, doc text and line span, nested functions as private, symbols exported by a trailing `export { }` clause, constants, statics, arrow functions, interfaces with `extends`, type aliases, enums and their members, classes with `abstract`, `extends` and `implements`, methods and fields with their visibility, and namespaces whose inner exports stay private when the namespace is not exported.
+- Imports: a package keeps one segment, built-ins and unresolved paths vanish, a resolved path is recorded with its alias, a default import and a re-export are recorded, and local export aliases such as `default` are recorded.
+- Calls: a name bound locally hides an import of the same name, a call on `this` carries the enclosing class, an arrow-function field keeps `this`, a call on a local value is a method call of unknown type, and calls keep source order.
+- Inheritance, type mentions (generic parameters excluded) and value uses.
+- A TSX file parses and a component used as an element counts as a reference.
+
+The `cw-wiki` tests only scan fixtures and check the wiki. A scan test in `scan.rs` covers TypeScript path aliases and a pnpm workspace package end to end.
+
+Left unprotected: the `is_alias` rule has no direct test here, and a plain `.ts` file with a type cast is not tested against the TSX grammar. Doc-comment fallbacks (a run of `//` lines) and broken source have no check.
+
 ## Gotchas
 
 - Plain `.ts` needs its own grammar, because a cast like `<T>value` is not valid TSX. A `.ts` file with JSX would fail to parse cleanly.

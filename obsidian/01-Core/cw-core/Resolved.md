@@ -54,6 +54,41 @@ Members:
 - [[Logs Module]] — from `get`
 - [[Semantic Module]] — from `configure`
 
+## Tested by
+
+14 tests inline in `crates/cw-core/src/settings.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/tests_command.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
+- and 11 more
+
+```sh
+cargo test -p cw-core --lib settings::
+cargo test -p codewiki --test agents
+cargo test -p codewiki --test hook
+cargo test -p codewiki --test tests_command
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+```
+
+## What the tests protect
+
+The tests inside `crates/cw-core/src/settings.rs` hold the order of lookup and the secret rules in place:
+
+- The variable wins, then the saved file, then the default; with nothing saved and nothing set, the defaults apply.
+- The embedding servers each have their own address and key.
+- A secret from the environment is used and not described.
+- On Windows, a saved secret is encrypted in the file and read back; a secret that cannot be decrypted counts as missing.
+
+The larger suites (for example `crates/cw-server/tests/api.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/codewiki/tests/hook.rs`) reach `Resolved` only because the code under test loads settings from a temporary data folder; they check their own behaviour.
+
+Left unprotected: a blank variable counting as not set, the `Unreadable` state shown to a settings page on non-Windows systems, and `get` for a name that is not a setting. The saved-secret test runs on Windows only.
+
 ## Gotchas
 
 - It holds decrypted secrets. It has no `Debug` on purpose, so it cannot be printed by accident. Keep it only as long as needed.

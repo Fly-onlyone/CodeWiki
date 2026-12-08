@@ -1,0 +1,63 @@
+---
+tags: [core, cw-server, test-suite]
+---
+
+# Tests of cw-server (api.rs)
+
+> Tests of the `cw-server` crate in `crates/cw-server/tests/api.rs`: 42 tests.
+
+## What it protects
+
+This suite guards the HTTP API of the backend as a client sees it. It checks that every route except the health check needs the bearer token, and that settings, repositories, notes, analysis, proposals, claims on waiting notes, the git webhook and the repository status behave as documented. It also guards secrets (a saved key is never shown), refusals that change nothing (a setting the environment sets cannot be changed; a server open beyond this machine takes no changes), and the model lists and probe of the embedder. These are in-process tests of the whole router with real files in temporary folders, plus a few with a real listening socket.
+
+## Source
+
+- `crates/cw-server/tests/api.rs` — test file
+
+## How it works
+
+A `Harness` makes a temporary data folder and a temporary repository, builds the `cw_server::router` with a fixed token and a stub environment, and sends requests straight to the router with `tower::ServiceExt::oneshot`, no network involved. Helpers write files into the repository and read the JSON answer. A stand-in TCP server on a free port plays an embedding server for the model list and probe tests. The shutdown test starts `cw_server::serve` for real and calls it over a socket. The worktree tests run real `git` commands in a temporary folder.
+
+Run one test alone by adding its name to the command in `Tests`.
+
+## Tests
+
+- `crates/cw-server/tests/api.rs` — 42 tests: `health_is_open_and_everything_else_needs_the_token`, `shutdown_needs_the_token`, `backend_status_needs_the_token_and_counts_only_bridge_calls`, `an_update_shows_in_the_status_only_while_it_runs`, `settings_need_the_token_and_start_at_the_defaults`, `a_saved_setting_is_reported_and_takes_effect`, `a_saved_key_is_never_shown`, `a_change_that_cannot_be_applied_changes_nothing`, `a_built_in_embedder_named_by_the_environment_says_it_was_removed`, `a_setting_given_by_the_environment_cannot_be_changed`, `a_server_that_listens_beyond_this_machine_takes_no_changes`, `a_test_reports_whether_the_embedder_answers`, `the_routes_of_the_built_in_writer_are_gone`, `shutdown_route_ends_serve`, `the_repository_list_says_whether_each_folder_is_there`, `full_repository_flow`, `a_note_whose_file_is_gone_is_not_found_not_a_failure`, `test_routes_name_the_suite_note`, `test_routes_without_a_suite_note_have_no_note_key`, `analysis_routes`, `git_webhook_is_off_without_a_secret`, `git_webhook_updates_the_matching_repository`, `workspace_view_and_contracts`, `an_agent_explains_a_note_through_the_routes`, `the_local_servers_are_offered_with_their_addresses`, `an_address_must_be_http`, `a_change_of_embedder_clears_the_model_unless_it_names_one`, `a_local_server_without_a_model_says_to_choose_one`, `the_model_list_comes_from_the_chosen_server`, `the_model_list_says_when_the_server_does_not_answer`, `local_lists_no_models`, `the_status_counts_pending_proposals_per_repository`, `the_status_names_a_proposal_that_replaced_another`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_retire_proposal_is_approved_with_notes_left_out`, `a_repository_whose_folder_is_gone_is_left_out_of_the_status`, `deciding_several_proposals_approves_what_it_can`, `deciding_several_proposals_rejects_them`, `deciding_needs_ids_and_a_known_decision`, `a_listed_note_is_lent_to_one_agent` and 2 more. Run: `cargo test -p cw-server --test api`.
+
+## Protects
+
+- [[Activity]]
+- [[Activity Module]]
+- [[Api Module]]
+- [[AppState]]
+- [[Claims]]
+- [[Claims Module]]
+- [[Document]]
+- [[Embed Job Module]]
+- [[Gone]]
+- [[Hash Module]]
+- [[Inner]]
+- [[Jobs (cw-server)]]
+- [[Key]]
+- [[Logs Module]]
+- [[Manifest Module]]
+- [[NoteEntry]]
+- [[Paths Module]]
+- [[Pending Module]]
+- [[Platform Module]]
+- [[Proposal Module]]
+- and 19 more
+
+## Gotchas
+
+- The worktree and webhook tests need `git` on the path.
+- Settings tests pass a fake environment function, so the real process environment is not read; a test that wants an env value must say so through that function.
+- The full flow test is long and covers many routes in one function, so a failure there may come from an earlier step.
+- The stand-in embedding server serves a fixed reply, so the tests do not show how a real server behaves.
+- Tests that write the repository must wait for the index to be ready through the routes; a route that answers before indexing ends may make a test flaky.
+
+## See also
+
+- [[_index]]
+- [[cw-server]]
+- [[Testing]]

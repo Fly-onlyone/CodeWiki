@@ -41,6 +41,35 @@ Members:
 - [[Lang Module]] — from `GoBuild`
 - [[Scan Module]] — from `scan_repo`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/gomod.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib gomod::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+An inline test builds a `GoModules` by hand with a root module and a nested one, and checks the three methods:
+
+- `package_of` turns a file into a safe, qualified package name: `main.go` at the root is `example_com::app`, and a file under `internal/store` adds the folders.
+- The nearest `go.mod` wins: a file under the nested module is named from the nested module path.
+- `folder_of` maps an import path to its folder, the module root to the empty folder, and a nested module's import to its own folder.
+- A path outside every module gives `None`, and so does a path that only shares letters with a module path (`example.com/application`).
+- With no module at all, a file is named by its folder, and a root file by `""`.
+
+The `cw-wiki` tests (explanations, health, pipeline, test map) scan Go repositories with one `go.mod`, a `go.work` workspace and nested modules, so they show that the same mapping works end to end: imports land on the packages they name, and tests link to the code they cover.
+
+Left unprotected: `of` has no direct assertion, and the tie when two modules have equal folders is not tested. Neither is the claim that `package_of` and the name an import turns into stay equal when `sanitize` changes. A change to `sanitize` would pass these tests only if the fixtures hold no odd characters.
+
 ## Gotchas
 
 - The longest match wins in both directions. A nested module with its own `go.mod` therefore takes its files away from the module above it.

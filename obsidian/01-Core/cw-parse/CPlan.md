@@ -53,6 +53,36 @@ And 1 more private item with no comment.
 - [[Cfamily Module]] — from `home_of`, `includes_of`, `looks_cpp`, `merge`
 - [[Scan Module]] — from `scan_repo`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/cfamily.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib cfamily::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests build a `CPlan` from a list of paths and file texts, with no disk, and check what the plan decides. They hold these promises:
+
+- `looks_cpp` calls a header C++ when it holds C++-only words (class, namespace, template, `std::`), and not when those words sit in comments, strings, a name such as `class_id`, or a `__cplusplus` guard. The same words outside the guard count again.
+- A `.h` gets its language in the order the plan promises: its own text, then the source of the same name, then the folder's sources, else C. A `.hpp` is C++.
+- A header and its source of one stem become one module, also across folders when each name is unique. Two same-named sources with no header stay separate modules.
+- `include` resolves an include to a repository file, a library the build files declare (CMake `find_package`, vcpkg), a vendored library named by its folder, or `Include::Unknown`. Platform headers and unknown names are never guessed.
+- A repository of only vendored code is still parsed.
+
+The `cw-wiki` tests (briefing, explanations, health, pipeline and test map) run whole scans over small C and C++ repositories. They show the plan works through the scan: modules, units and build files appear in the written notes. They check the notes, not the plan's choices one by one.
+
+Left unprotected: the Conan files in the plan are not exercised here, and neither is the order of `include_dirs` across several CMake levels, or the walk up through `include`, `src` and `lib`. The unit test gives one include directory. A header shared by two folders of different languages has no test.
+
 ## Gotchas
 
 - A repository made only of vendored code is parsed normally. The vendored rule applies only if there is own code.

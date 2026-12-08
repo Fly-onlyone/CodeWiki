@@ -64,6 +64,34 @@ And 15 more items.
 - [[codewiki]] — from `run`
 - [[Api Module]] — from `repo_contracts`
 
+## Tested by
+
+8 tests inline in `crates/cw-wiki/src/contracts.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/contracts.rs`
+
+```sh
+cargo test -p cw-wiki --lib contracts::
+cargo test -p cw-wiki --test contracts
+```
+
+## What the tests protect
+
+Inline tests pin the reading of one source text:
+
+- axum routes are found with their methods, and chained methods on one route give one row each;
+- a nest prefix is stacked onto the routes inside it, when the nest and its target are in the same file;
+- attribute routes such as `#[get("/path")]` are found;
+- string literals become consumed paths, but the literals that define a route are not counted as calls;
+- text that is not a URL path (file roots, extensions, bare roots, one-letter paths) is rejected;
+- code in test paths and test blocks is skipped on both sides;
+- `normalize` turns parameters into `{}` and `same_shape` compares segment by segment;
+- `match_workspace` joins callers to providers across repositories.
+
+The tests in their own file run the whole path on a small server and a small client written to a temporary repository and indexed. They pin the exact provided rows with method, path, file and line, the exact consumed rows, and the matched links: the client's three paths match the server's routes and carry both methods for a path that has two. A query string and a template with a host are covered by the client fixture.
+
+Unprotected: unconsumed routes and unprovided calls are barely asserted, `route_service`, nested routes through a function or a `let` binding, and a nest of a nest have thin or no cases. A route that matches many calls because of a parameter is not tested either.
+
 ## Gotchas
 
 - Only Rust is scanned. A client written in another language is invisible.

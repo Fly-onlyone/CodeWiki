@@ -76,6 +76,35 @@ And 16 more items.
 - [[Python Module]] — from `bindings`, `block`, `class`, `collect_roots`
 - [[Sink]] — from `inherits`, `type_ref`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/lang.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib lang::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests cover the path and text rules of this module:
+
+- A Python file is named after its outermost package folder, and a script outside any package is named by its path.
+- A relative TypeScript import resolves to a file by trying the path, each extension and an `index` file. A non-relative one gives `None`.
+- `ts_package` names an outside package, and gives none for a Node built-in or an alias such as `@/x`.
+- A C# namespace is mapped to its NuGet package, with platform namespaces left out (`System` is not `Systematic`).
+- `collapse` and the other text helpers clean declaration text.
+
+The heavy part, `link_imports`, has no inline test. The `cw-wiki` tests (explanations, health, pipeline and test map) hold it from the outside: they scan repositories in several languages and check the written notes. Repository imports become links, outside packages appear as integrations with versions, and the language's own library is dropped. A failing pipeline test therefore says an import was classified differently, but not which language branch did it.
+
+Left unprotected: the Python standard library list, the Node built-in list, the Java rule that keeps two segments of an outside package, the Go branch (generated code, host guess, `go.mod` requires), `block_doc`, `dedent` and `marker_name` have no direct test I found. A module missing from a fixed list would be treated as an outside package, and nothing would flag it. The registering of Python package modules is not asserted either.
+
 ## Gotchas
 
 - The Python standard library list and the Node built-in list are fixed arrays. A module missing from them is treated as an outside package.

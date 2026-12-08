@@ -50,6 +50,27 @@ Members:
 - [[Toasts]] — from `offer`, `push`, `sent`
 - [[Startup Module]] — from `touched`
 
+## Tested by
+
+31 tests inline in `crates/codewiki-app/src/review.rs`.
+
+```sh
+cargo test -p codewiki-app review::
+```
+
+## What the tests protect
+
+Several tests in the review module's test list exercise `Selection` directly, with plain id lists and no window. They hold:
+
+- A plain click selects its row alone, returns it to be opened, and ignores an id the queue does not hold.
+- Ctrl click and `toggle` add or remove a row, and a toggled row becomes the anchor.
+- Shift click selects the rows from the anchor to the clicked row in queue order. A second range from the same anchor replaces the first, and with no anchor a range is the row alone. Shift wins over Ctrl in `Click::with_keys`.
+- The header checkbox shows none, some or all, `toggle_all` flips between all and none, `clear` empties the set, and an empty queue shows unchecked.
+- `retain` drops ids that no longer wait, and drops the anchor with its row, so the next range starts afresh.
+- `in_order` hands back ids in queue order whatever order they were selected in, which the decision buttons rely on.
+
+Not protected: that `AppView` passes the current queue order into each call, that `retain` is called after every refresh (the Gotchas rely on it), and how the checkboxes look. The tests also do not check that `select_all` leaves the anchor alone.
+
 ## Gotchas
 
 - Only a plain click returns a proposal to open; Ctrl and Shift clicks return nothing, so they never change the open proposal.

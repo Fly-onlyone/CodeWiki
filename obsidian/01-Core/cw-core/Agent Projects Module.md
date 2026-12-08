@@ -48,6 +48,25 @@ The MCP bridge calls `open_allowed` and `close_allowed` at every call. Both go t
 - [[codewiki-app]] — from `reload_agent_projects`, `run_settings_action`
 - [[Settings View Module]] — from `new`
 
+## Tested by
+
+4 tests inline in `crates/cw-core/src/agent_projects.rs`.
+
+```sh
+cargo test -p cw-core --lib agent_projects::
+```
+
+## What the tests protect
+
+The inline tests use a temporary data folder and hold the promises of the two switches:
+
+- With no file, each switch has its own default: opening on, closing off.
+- The text on and the text off are read as written, whatever the default is.
+- A damaged file means off for both switches, even for opening, whose default is on. A broken file never gives an agent more than the owner chose.
+- A saved switch reads back as saved, and saving one leaves the other file alone.
+
+What they leave unprotected: the callers. No test here proves that the MCP bridge asks `open_allowed` and `close_allowed` at every call, or that the app's settings page writes the files. The draft-and-rename in `write` is not checked for a half-written file, and a missing data folder is not tested directly. Which odd texts count as off, such as `yes`, an empty file or letter case and spaces around `on`, is pinned only as far as the damaged-file test chooses its examples.
+
 ## Gotchas
 
 - A damaged file means off for both switches, even for open, whose default is on. Only a missing file gives the default. This is deliberate: a broken file never gives an agent more than the owner chose.

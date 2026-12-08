@@ -45,6 +45,20 @@ Members:
 
 - [[Testmap Module]] — from `LANGUAGES`
 
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+`PythonTests` is tested only through the Python cases of the test map integration file. Those cases show that tests are mapped to the files they reach with the pytest command that runs them, that a project without pytest runs `unittest` by module name, that many tests run by file and then whole, and that a project below the root is entered first. A wrong command would fail those exact-string checks.
+
+Left unprotected: a unittest file when the scan found no module symbol, which gives an empty command, the caching of project settings by folder, and a file that imports `pytest` in a project that names none. No test sets those up.
+
 ## Gotchas
 
 - `command` gives an empty string for a unittest file when the scan found no module symbol.

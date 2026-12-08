@@ -20,11 +20,12 @@ The crate that turns a scanned repository into a wiki, and answers questions abo
 The crate root only lists modules and re-exports a few names: `analyze`, `dependency_graph`, `generate`, `generate_with`, `Report`, `KeptGone`, `Moved`, `TEMPLATE_VERSION`, `Plan`, `Planned`, `Repo` and `Subject`. The work falls into groups.
 
 - Generation: [[Plan Module]] picks the notes, [[Units Module]] names the top-level parts, [[Render Module]] writes Markdown, and [[Generate Module]] runs the whole pipeline: scan, plan, freeze names, render, lint, write. `Gone Module` decides what happens to notes whose subject is gone.
-- Small shared helpers: [[Words Module]] holds the word helpers (title case, counts, lists joined with "and"). [[Zones Module]] holds the vault folders and the `cut` rule for note limits. Plan, render and the file map all use them, so none of them needs to import another of those big modules for a small helper.
-- Source facts: [[Filemap Module]] maps files of languages with no parser, [[Manifests Module]] reads build files, [[Pm Module]] writes package commands for the right JavaScript package manager, and [[Git Module]] runs the `git` command line.
-- Agent explanations: [[Explanations Module]] is the only way a coding agent writes into a note. [[Doctext Module]] cleans doc comments so they fit the note rules. [[Explain Module]], now a child of the render module, adds the walk-through and item lists.
+- Small shared helpers: [[Words Module]] holds the word helpers. [[Zones Module]] holds the vault folders and the `cut` rule for note limits.
+- Source facts: [[Filemap Module]] maps files of languages with no parser, [[Manifests Module]] reads build files, [[Pm Module]] writes package commands for the right JavaScript package manager, [[Commands Module]] reads the build and test commands, and [[Git Module]] runs the `git` command line.
+- Tests: [[Testmap Module]] finds which tests reach which files, [[Suites Module]] groups test files into suites, and the test notes in the render module write the suite notes, the Testing note and the `Tested by` sections.
+- Agent explanations: [[Explanations Module]] is the only way a coding agent writes into a note. [[Doctext Module]] cleans doc comments so they fit the note rules.
 - Questions: [[Query Module]], [[Semantic Module]] and [[Service Module]] answer from the index. Service holds the operations the CLI, server and MCP tools share.
-- Analyses: [[Analyze Module]], [[Gitintel Module]], [[Health Module]], [[Security Module]], [[Testmap Module]], [[Coverage Module]], [[Contracts Module]], [[Refactor Module]] and [[Decisions Module]].
+- Analyses: [[Analyze Module]], [[Gitintel Module]], [[Health Module]], [[Security Module]], [[Coverage Module]], [[Contracts Module]], [[Refactor Module]] and [[Decisions Module]].
 - Output for tools: [[Briefing Module]], [[Agentdocs Module]] and [[Ci Module]].
 
 The crate builds on the embedding, illustration, core, graph, index, parse and vault crates, plus `serde`, `serde_json` and `log`.
@@ -37,6 +38,7 @@ Modules:
 - [[Analyze Module]] — graph metrics for a scanned repository.
 - [[Briefing Module]] — the briefing a coding agent is given when it starts a session.
 - [[Ci Module]] — findings for continuous integration, as text, SARIF or JUnit.
+- [[Commands Module]] — the commands that build, check and test a repository, read off its build files, each with what it does.
 - [[Contracts Module]] — HTTP contracts: the endpoints a repository provides and the ones it calls.
 - [[Coverage Module]] — test coverage imported from LCOV (`lcov.info`) and Cobertura XML reports.
 - [[Decisions Module]] — decision records and the "why" query.
@@ -59,21 +61,55 @@ Modules:
 - [[Security Module]] — security pattern findings for Rust source.
 - [[Semantic Module]] — semantic search: embeds search documents and blends vector matches with full-text matches.
 - [[Service Module]] — High-level operations shared by the CLI, the server and the MCP tools.
+- [[Suites Module]] — suites: the groups of test files that get a note of their own.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
 - [[Units Module]] — units: the top-level parts of a repository, each with its own folder under `01-Core`.
 - [[Words Module]] — the small words a note is written with: names in title case, counts with their noun, lists joined with "and".
 - [[Zones Module]] — the folders of the vault, one for each kind of note, and the rule that limits how many notes of a kind the planner keeps.
 
+Defined at the crate root:
+
+- `pub(crate) const MAX_LISTED: usize` — items a list names before it counts the rest: a list in a note, and the nearest test files of the test map.
+
 ## Depends on
 
 - [[Explanations Module]] — uses `Brief`, `DEFAULT_LIMIT`, `MAX_LIMIT`, `MAX_SECTION_WORDS`
 - [[Git Module]] — uses `at_head`, `head_commit`, `history_paths`, `is_linked_worktree`
+- [[Test Notes Module]] — uses `MAX_PROTECTED`, `MAX_TEST_NAMES`, `MAX_UNREACHED`, `NO_NEAR_TEST`
+- [[Testmap Module]] — uses `Impact`, `NearTests`, `TestFile`, `TestMap`
 - [[Proposal Module]] — uses `Inferred`, `Proposal`, `get`, `list`
 - [[Ci Module]] — uses `CheckFinding`, `check`, `fails`, `to_junit`
 - [[Gitintel Module]] — uses `blast_radius`, `change_risk`, `file_risk`, `hotspots`
-- [[Coverage Module]] — uses `import`, `import_text`, `load`, `report`
-- [[Security Module]] — uses `COMMAND_INJECTION`, `HARDCODED_SECRET`, `INSECURE_HTTP`, `SQL_FORMAT`
-- [[Service Module]] — uses `index_notes`, `is_stale`, `open_existing_index_in`, `open_index_in`
+- [[Briefing Module]] — uses `brief`, `other_project_briefing`, `session_start`, `stop`
+
+## Used by
+
+- [[RenderCtx]] — from `dep_bullets`, `render`, `render_crate`, `render_integration`
+- [[Generate Module]] — from `generate_with`
+- [[Testmap Module]] — from `nearest`
+
+## Tested by
+
+169 tests inline in the crate's source files.
+
+- [[Tests of cw-wiki]]
+- [[Tests of cw-wiki (pipeline.rs)]]
+
+```sh
+cargo test -p cw-wiki
+```
+
+## What the tests protect
+
+The crate's tests are mostly end to end: each builds a small fixture repository in a temporary folder, often with real git history, and calls one engine function. The suite notes give the full list; in short they hold these promises of the crate.
+
+- The agents' queue and submissions: what waits and in which order, how a submission is woven into a note, which faults refuse it, and that an owner-edited note gets a proposal.
+- The test map: which test files reach which source files, in each supported language, the command that runs them, and the tests a change can break.
+- The session briefing and the end-of-turn order, including when a sync is ordered.
+- Git facts, health, hotspots, blast radius, change risk, coverage import, contracts, decisions, refactoring suggestions, security findings and the agent documents the wiki writes.
+- The whole pipeline: generating a wiki, updating it, moving notes with their subject, keeping explanations, and notes for unparsed languages (in the large pipeline file with its own suite note).
+
+Left unprotected: no test runs the commands the test map writes, so a command can be well formed and still fail in a real toolchain. The crate root's re-exports and the order of the groups have no test of their own. Server and app behaviour on top of this crate is tested in their own crates.
 
 ## Gotchas
 

@@ -39,6 +39,36 @@ The flags forbid any window, so a call never blocks on a dialog.
 
 - [[Secret Module]] — from `protect`, `unprotect`
 
+## Tested by
+
+5 tests inline in `crates/cw-core/src/secret.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/tests_command.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
+- and 11 more
+
+```sh
+cargo test -p cw-core --lib secret::
+cargo test -p codewiki --test agents
+cargo test -p codewiki --test hook
+cargo test -p codewiki --test tests_command
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+```
+
+## What the tests protect
+
+The tests that reach this module are the unit tests in `crates/cw-core/src/secret.rs`, which call it through `protect` and `unprotect` of the [[Secret Module]]. On Windows they check that a secret goes through the system call and reads back, that the stored hex does not hold the secret in clear, that text beyond ASCII survives, and that hex the system did not encrypt, or a stored secret with one byte changed, does not read back. On other systems they check that both calls fail.
+
+The other suites that list this note (settings in `crates/cw-server/tests/api.rs`, `crates/codewiki/tests/hook.rs` and others) reach it only by saving or loading settings; they do not test the encryption.
+
+Left unprotected: the fixed `ENTROPY` value (changing it would break old secrets and no test notices), the refusal of input over 4 GiB, the freeing of the system buffer, and decryption by another user or machine.
+
 ## Gotchas
 
 - `ENTROPY` is not a key. The user's account protects the secret; the entropy only stops another program of the same user from decrypting it by accident. Changing the value makes every stored secret unreadable.

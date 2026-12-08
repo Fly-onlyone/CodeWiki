@@ -50,6 +50,28 @@ And 2 more private items with no comment.
 - [[codewiki-app]] — from `show_check`
 - [[Download Module]] — from `get`
 
+## Tested by
+
+6 tests inline in `crates/cw-update/src/release.rs`.
+
+```sh
+cargo test -p cw-update --lib release::
+```
+
+## What the tests protect
+
+Inline tests hold the reading of GitHub's answer and the rule about whose files may be installed:
+
+- A release must name its files at this repository's own release downloads when the real GitHub API is used. A file elsewhere, on plain http, or in another repository makes it unavailable. A stand-in API may serve from anywhere, and an up-to-date answer passes unchanged.
+- A newer release names its package and checksum from the asset list.
+- The same or an older release is up to date, and pre-releases are never offered, even when marked as a full release.
+- A release without the package or its checksum cannot be installed, and says which file is missing.
+- An unreadable answer or a tag that is no version is unavailable.
+
+The wire tests add `check` against a local stand-in: a newer release found, no release yet (404) as up to date, a rate limit (403) as unavailable with "try again later", and no listener as unavailable.
+
+Unprotected: status 429, an unreadable current version, a draft release, the connect and read timeouts, and the https-only setting of `agent`, because the stand-in runs on plain http.
+
 ## Gotchas
 
 - With real GitHub as `api_base`, both file addresses must start with this repository's release download address (compared in lower case). Otherwise the release is `Unavailable`. The reason: the package is run before it is installed, and its checksum comes from the same answer, so the address is what proves whose package it is. A stand-in on another `api_base` is exempt.

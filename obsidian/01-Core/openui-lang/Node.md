@@ -45,6 +45,25 @@ And 1 more private item with no comment.
 - [[codewiki-app]] — from `AppView`, `Page`, `open_note_as`
 - [[Illustration Module]] — from `Props`, `list_of`, `render`
 
+## Tested by
+
+7 tests inline in `crates/openui-lang/src/eval.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
+
+```sh
+cargo test -p openui-lang --lib eval::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+The inline tests of the evaluator read the tree through `Node`: forward references resolve to the right elements, the ternary example gives the right value, expressions are computed, and a field of a list is plucked as a column. They show that the tree has the shape a renderer expects. The plugin and explanation tests only send picture programs through and see that they pass.
+
+Left unprotected: `truthy` on empty lists, maps and NaN, `display` giving an empty string for non-text values when `+` joins text, the number printing, and `as_text` and `as_list` on the wrong kind of node. A change in any of these passes unless an expression test happens to touch it.
+
 ## Gotchas
 
 - `display` returns an empty string for `Null`, lists, maps and elements, so joining one of them into text adds nothing.

@@ -54,6 +54,26 @@ Members:
 
 - [[codewiki-app]] — from `AppView`, `choose_suggestion`, `filter_highlight`, `filter_notes`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/suggest.rs`.
+
+```sh
+cargo test -p codewiki-app suggest::
+```
+
+## What the tests protect
+
+All the tests of the file exercise `Suggestions` directly, with hand-written hits and no window or backend. They hold:
+
+- Rows are numbered across the groups in the order Notes, Symbols, Files, and `target` returns the right action for each row, and nothing past the last.
+- The keys: with no row highlighted Enter has no chosen hit, Down enters the list and stops at the last row, Up goes back and from the first row returns to the field, and `typed` gives the keys back to the field.
+- `show_targets` shows hits the app found itself, as the sidebar filter does: the list opens with no highlight, replaces earlier groups, and a row can be chosen and reopened by the same text.
+- An empty list is open but `down` does nothing.
+- `reopen` works only for the text the hits were for, after `close`, and not after `clear`, which also empties the groups.
+
+Not protected: `set_highlighted` is not called by a test, so the rule that a row past the last gives none is unchecked, and so is the keep-the-same-note highlight that the sidebar filter builds on it. The `task` field and its cancelling on `close` or `clear` are not tested, and `anchor` is just stored. The `query` is not checked for trimming beyond the cases that `reopen` uses.
+
 ## Gotchas
 
 - `task` is public: dropping a lookup cancels it, so a new lookup must replace the old one rather than sit beside it.

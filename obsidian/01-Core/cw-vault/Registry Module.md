@@ -40,6 +40,40 @@ Keeps the list of note names for a vault. Links between notes use the title only
 - [[Decisions Module]] — from `create`
 - [[Gone Module]] — from `dangling`
 
+## Tested by
+
+4 tests inline in `crates/cw-vault/src/registry.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib registry::
+cargo test -p codewiki --test plugins
+cargo test -p cw-server --test api
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The inline tests work on a small registry in memory and hold the naming promises:
+
+- A link target resolves by name, by vault path, and for map notes by their folder.
+- A name used twice is refused on insert, and `reserve` hands out a unique name when a title is taken.
+- Titles are made safe as file names and link targets.
+- A registry written out and read back is the same.
+
+Other suites reach the registry only as a side effect: the wiki pipeline, briefing, explanations, health and decisions tests, the API suite, and the plugin tests all create vaults and notes through it. If the naming rules broke, those would likely fail on a wrong note path or link, but none of them is written to check the rules themselves.
+
+Unprotected: the case-insensitive comparison on its own, the exact set of forbidden characters, collapsing of spaces and trimming of dots at the ends, and the way `reserve` builds a name from a folder or a counter when two sanitized titles collide.
+
 ## Gotchas
 
 - Names are compared in lower case, because Windows file names and Obsidian links ignore case.

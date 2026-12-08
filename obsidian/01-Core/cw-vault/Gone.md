@@ -37,6 +37,30 @@ Declared as `pub enum Gone`.
 - [[Query Module]] — from `NoteInfo`
 - [[NoteEntry]] — from `NoteEntry`
 
+## Tested by
+
+6 tests inline in `crates/cw-vault/src/manifest.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib manifest::
+cargo test -p cw-server --test api
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+An inline test saves a note that is gone and loads it back, and loads an older line written before the field existed. So a kept note keeps its reason across saves, and a manifest from an older version still opens.
+
+The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] drive each value through a real sync: a note about deleted code waits in one retire proposal, approving deletes all but the notes left out, rejecting keeps every note as history, written work waits until the deletion is committed, and a note git cannot bring back stays. The API and briefing tests check that the value shows up in the answers an agent and the app read.
+
+Unprotected: that each value is shown the same way everywhere. A new fifth value would load and save fine and fall into no branch of the tests until someone adds one.
+
 ## Gotchas
 
 - `History` is final: a note with it is not judged again and its links are left alone.

@@ -74,6 +74,39 @@ And 7 more items.
 - [[Health Module]] — from `is_c_api`
 - [[Testmap Module]] — from `add_c_pair_dependents`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/cfamily.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib cfamily::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests of this file cover the path-and-text decisions that come before the parse: `looks_cpp`, the language of a `.h`, the module a file belongs to, and the meaning of an `#include`. They build a `CPlan` from in-memory files and assert on its result. Read the note [[CPlan]] for the exact promises.
+
+The second phase, `merge`, has no inline test. It is held by the `cw-wiki` tests (briefing, explanations, health, pipeline and test map), which scan small C and C++ repositories and read the written notes. The ones that matter here:
+
+- A header and its source become one module, and a class declared in a header and defined in a source becomes one type with the methods of both and both files listed.
+- A class of pure virtual members is an interface that its subclass implements.
+- A template function of a header is one symbol, and a call to it is found.
+- A typedef'd struct is one type.
+- The test map pairs a header with its source for C and C++ (`add_c_pair_dependents`).
+- The health checks see a C header's functions as the public API.
+
+What a failing test tells you: a pipeline failure names a note whose text changed, so look at which fact vanished, a method, a file or a call, and trace it back to `merge`.
+
+Left unprotected: the three-hop include reach for merging a declaration with a definition in another module has no test, and neither does the visibility lowering of macros and statics, the rewrite of calls to renamed symbols, or the `_2` suffix of module names that still collide. A bug there changes notes without any test noticing.
+
 ## Gotchas
 
 - Vendored folders (`third_party`, `vendor`, `external`, `deps` and the like) are skipped only when the repository has C or C++ outside them.

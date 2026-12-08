@@ -8,7 +8,7 @@ tags: [core, cw-index]
 
 ## What it does
 
-Keeps what CodeWiki knows about a repository in one SQLite database: files, symbols, edges between them, graph metrics, full-text documents and embedding vectors. Other crates read it to answer questions fast, without parsing the code again.
+Keeps what CodeWiki knows about a repository in one SQLite database: files, symbols, edges between them, the crates found, the external crates each file imports, graph metrics, full-text documents and embedding vectors. Other crates read it to answer questions fast, without parsing the code again.
 
 The index is a cache. Everything in it can be rebuilt from the repository and the vault, so it is safe to delete at any time.
 
@@ -21,11 +21,13 @@ The index is a cache. Everything in it can be rebuilt from the repository and th
 
 The crate root only declares four modules and re-exports their public types: `Index`, `NodeMetrics`, `Document`, `Hit` and `VectorRow`. The work is in the modules.
 
-The [[Store Module]] holds `Index`. `Index::open` opens the database file, and `Index::open_in_memory` makes one for tests. Both check the schema version stored in the SQLite `user_version` setting. `replace_facts` writes a whole set of parsed facts. `replace_metrics` stores graph scores.
+The [[Store Module]] holds `Index`. `Index::open` creates the folders and the file, turns on WAL mode and opens the database. `Index::open_in_memory` makes one for tests. Both go through the same start-up step, which reads the schema version from the SQLite `user_version` setting. If it differs from `SCHEMA_VERSION`, every table is dropped. Then the tables are created and the version is written.
 
-The [[Search Module]] owns the full-text table. `Index::replace_documents` loads documents into it. `Index::search` turns the user's words into a safe query with `fts_query` and returns ranked hits.
+`replace_facts` clears the fact tables and writes files, symbols, edges, crates and external uses in one transaction. Symbol attributes and imported names are stored as JSON text. `replace_metrics` does the same for graph scores. Reads such as `symbols`, `edges_from` and `find_symbols` return rows in a fixed order.
 
-The [[Vectors Module]] stores embedding vectors. `store_vectors` and `upsert_vectors` write them, `prune_vectors` removes old ones, and `nearest` finds the closest ones. `vector_hashes` and `vector_kinds` let a caller see what is already embedded.
+The [[Search Module]] owns the full-text table. `Index::replace_documents` replaces the documents of the kinds named. `Index::documents` reads them back, so embedding needs no new scan. `Index::search` turns the user's words into a safe query with `fts_query` and returns ranked hits, with titles weighing five times the body.
+
+The [[Vectors Module]] stores embedding vectors as little-endian float blobs. `store_vectors` and `upsert_vectors` write them, `prune_vectors` removes old ones, and `nearest` ranks the stored vectors by dot product. `vector_hashes` and `vector_kinds` show what is already embedded. `document_opening` gives the start of a document body for hits that have no snippet.
 
 The [[Schema Module]] holds the table definitions and the version number.
 
@@ -53,11 +55,33 @@ Modules:
 - [[Run]] — from `plan`, `store`
 - [[Embed Job Module]] — from `embed_repo`
 
+## Tested by
+
+15 tests inline in the crate's source files.
+
+```sh
+cargo test -p cw-index
+```
+
+## What the tests protect
+
+The tests sit inside the crate's modules and use an in-memory index or one temporary file. No test needs a model or a network.
+
+Store: facts written come back equal, including crates and external uses. A second write replaces the first instead of adding to it. A file reopened keeps its data, also when its folder did not exist. `find_symbols` puts exact names first and treats `_` as plain text. A symbol attribute with a comma round-trips. Metadata and metrics are replaced by key.
+
+Search: a title match ranks above a body match. A kind filter, prefixes and names with underscores all match. Hostile input is never read as query syntax, so a stray quote or operator cannot fail a search. `documents` returns only the kinds asked for, in write order. Replacing the documents of one kind keeps the others.
+
+Vectors: stored vectors are ranked by closeness, a query of another length matches nothing, a batch leaves other vectors alone, pruning deletes only what is not kept of the kinds named, and a vector with the same key is replaced. The text used to open a document has its whitespace flattened.
+
+Unprotected: the schema version wipe (no test opens a database written with another version), the tables that exist after a version change, search ranking on a large body of text, and any failure halfway through a write.
+
 ## Gotchas
 
-- A database with a different schema version is dropped and rebuilt, not migrated. Anyone who changes a table must raise `SCHEMA_VERSION`.
+- A database with a different schema version is dropped and rebuilt, not migrated. Anyone who changes a table must raise `SCHEMA_VERSION`, or old files keep the old tables.
 - Do not keep anything in the index that cannot be rebuilt. It is a cache and may be deleted.
-- Vectors are stored under the name of the embedder that made them. Vectors from different embedders are never compared.
+- The index does not know which embedder made a vector. The embedder's name is part of the hash stored with each vector, so a changed embedder shows up as a changed hash. `nearest` skips vectors whose length differs from the query, but two embedders that give the same length would be compared.
+- `nearest` scores by dot product, so the caller must pass unit vectors.
+- `replace_facts` ignores a second symbol with the same qualified name: the first one stays.
 
 ## See also
 

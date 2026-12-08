@@ -71,6 +71,34 @@ And 14 more items.
 - [[cw-wiki]] — from `KnowsSerde`
 - [[RenderCtx]] — from `render_integration`
 
+## Tested by
+
+10 tests inline in `crates/cw-wiki/src/manifests.rs`.
+
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-wiki --lib manifests::
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+Inline tests in `manifests.rs` write small build files into temporary folders and pin what is read from them:
+
+- the locked version a requirement accepts, and the single-version fall-back;
+- requirements and features from Cargo, including a workspace spec resolved through the root manifest;
+- requirements of other languages: Python, Maven and Gradle, and the libraries of a Kotlin build with its version catalog;
+- NuGet requirements from the project file, the props file and the lock file;
+- Go requirements from `go.mod` and `go.sum`;
+- C and C++ requirements from CMake, vcpkg and Conan;
+- descriptions from the cargo cache, `node_modules` (also of a workspace package and pnpm's store) and an unpacked NuGet package;
+- a description found once is kept in `packages.json` and used when the machine no longer has it.
+
+The pipeline tests run whole vaults over repositories that have such build files, so a requirement or locked version that reads wrong shows in the integration notes they check, for every language they cover.
+
+Unprotected: removal of a package from `packages.json` when a run no longer names it, deleting the file when the result is empty, and the rule that a file is rewritten only when the result differs are not asserted. A lock file in a format the JavaScript reader does not know, ranges like `>=1, <3`, and the bare entry for a manifest that was not read have no case I could name.
+
 ## Gotchas
 
 - Requirement and locked version come from repository files, so every machine reads the same. Only the description depends on the machine.

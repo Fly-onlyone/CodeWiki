@@ -42,6 +42,24 @@ This module is the data and the matching of the command palette, the Ctrl+K box 
 - [[codewiki-app]] — from `AppView`, `palette_matches`, `run_command`
 - [[Icons Module]] — from `for_command`
 
+## Tested by
+
+11 tests inline in `crates/codewiki-app/src/palette.rs`.
+
+```sh
+cargo test -p codewiki-app palette::
+```
+
+## What the tests protect
+
+The tests hold the matching rules and the promises of the fixed command list.
+
+- Matching: a match at the start of the label beats a match at the start of a word, which beats a match inside a word, and case does not matter. Every word of the query must occur. A non-empty query always ends with the search entry, even when nothing else matches, and that entry takes one slot of the limit. An empty or blank query returns the first entries in order with no search entry.
+- The fixed list: labels are unique, so one label never names two commands. Each settings category has its own entry, and typing its name puts that entry first. Several commands are found by typing a word of their label first: logs, waiting notes, the sidebar commands, find in note, and the three zoom commands. This keeps each command reachable from the box.
+- `agents_entry` offers the keep out and let in commands for an open or own folder, and nothing when a parent folder covers the project or the project holds an entry.
+
+Not protected: the list that the app builds around `actions` (notes, themes, repositories, the state-bound commands such as reconnect and update), `run_command`, and the icons. Ties in the ranking are not checked. A new command with a label that outranks an existing one for a common word would change the first hit, and only the tests above that name a word would notice.
+
 ## Gotchas
 
 - A non-empty query always ends with a `Search for` entry. It takes one slot of `limit`, so at most `limit` minus one matches show. This makes Enter do something even with no match.

@@ -63,6 +63,33 @@ And 5 more private items with no comment.
 - [[Units Module]] — from `discover`
 - [[CPlan]] — from `build`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/cmake.rs`.
+
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-parse --lib cmake::
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests feed `CMakeLists.txt` text and a list of file paths to `read_cmake` (or to `commands`) and check the `Cmake` value. They hold these promises:
+
+- `commands` drops line comments and `#[[ ]]` block comments, lowercases the command name, and keeps a quoted or bracket argument as one item.
+- Targets get their sources through `set`, `list(APPEND)` and `${VAR}`, and their include directories and links. An executable sees the include directories of the library it links.
+- `add_subdirectory` is followed, a `file(GLOB)` matches only files that exist in the path list, `target_sources` and folder-wide `include_directories` are applied, and a header falls to the target of its folder.
+- `PARENT_SCOPE` hands a variable to the parent. Function bodies are skipped, a source behind an unknown variable or a generator expression is dropped, and both branches of an `if` give targets.
+- `find_package`, `FetchContent_Declare` and CPM calls become packages with their versions. `gtest_discover_tests` and `add_test` register tests, and a link to an alias lands on the real target.
+
+The `pipeline` and `testmap` tests of `cw-wiki` use small C and C++ projects with a real `CMakeLists.txt`. They check that the build file shows up in the written notes, that the build commands are right, and that the test executable is not a unit and CTest runs it.
+
+Left unprotected: `GLOB_RECURSE`, `list(PREPEND)` and `REMOVE_ITEM`, the depth limit of 16 for subdirectories, and `declared_packages` on its own have no test I found. `normalize` for paths that leave the repository is also untested here.
+
 ## Gotchas
 
 - No `if` is evaluated, so the targets from every branch are all recorded.

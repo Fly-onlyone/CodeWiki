@@ -40,6 +40,29 @@ Members:
 - [[Model Module]] — from `Edge`
 - [[Store Module]] — from `edge_from_row`
 
+## Tested by
+
+3 tests inline in `crates/cw-core/src/model.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-core --lib model::
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+The tests that name `Confidence` are narrow.
+
+An inline test checks the text form: `Medium` written by `as_str` is read back by `parse` as `Medium`, and `High` compares greater than `Low`, which is the ordering that the variant order gives.
+
+An integration test in the health suite indexes a small repository and checks a single case: a call to a method that exists on a type from another library, matched only by bare name among several candidates, is stored with `Low` confidence. That keeps a guess from being graded higher than it deserves.
+
+What they leave unprotected: the numbers in `weight` (1.0, 0.6 and 0.25) have no test, so a change to them would shift every ranking built from edges without any test noticing. The rule that `parse` turns unknown text into `Low` is not pinned. The `High` and `Medium` outcomes of the resolver are only exercised as a by-product of the pipeline tests, which run whole repositories and do not assert each edge's grade.
+
 ## Gotchas
 
 - `parse` turns any unknown text into `Low`, the safest reading. A typo in stored data never raises confidence.

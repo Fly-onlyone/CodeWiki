@@ -46,11 +46,11 @@ And 1 more private item with no comment.
 - [[Index]] — uses `Index`, `meta`, `metrics`, `open`
 - [[Paths Module]] — uses `data_dir`, `index_path`, `index_path_in`
 - [[Scan Module]] — uses `RepoFacts`, `scan_repo`
-- [[Generate Module]] — uses `Report`, `generate_with`
 - [[Git Module]] — uses `head_commit`, `vault_is_behind`
 - [[Gitintel Module]] — uses `mine`, `save`
 - [[cw-core]] — uses `VAULT_DIR`
 - [[cw-index]] — uses `replace_documents`
+- [[Error Module]] — uses `Result`
 
 ## Used by
 
@@ -60,6 +60,29 @@ And 1 more private item with no comment.
 - [[codewiki]] — from `run`
 - [[cw-server]] — from `waits`
 - [[Workspace Module (cw-server)]] — from `open`
+
+## Tested by
+
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
+- and 4 more
+
+```sh
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test gitintel
+cargo test -p cw-wiki --test health
+```
+
+## What the tests protect
+
+Almost every integration test of the crate builds a fixture repository and calls `reindex` or `update` first, so the service is run all the time as the set-up. What the tests then pin down is that its results are usable: the index holds facts, metrics, git history, decisions, coverage and notes that the later queries read. The briefing tests show the freshness rules around `is_stale`: a wiki missing, behind the code or up to date, a folder without git not called stale, a linked worktree judged from the main checkout, and a note that waits to be retired not counted as a note of the wiki. A test shows that an index that was never built is not opened as an empty one by the background job path. The embed job tests of the server run `update` and the embedding that follows it.
+
+Left unprotected: nothing checks `reindex` and `index_notes` as separate steps against each other, the early `built` key after a later failure, the summary that `update_in` logs, or a vault folder that cannot be read. A change there may pass every test that only needs a built index.
 
 ## Gotchas
 

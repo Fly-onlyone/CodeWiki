@@ -46,6 +46,30 @@ Modules:
 - [[Error Module]] — uses `Result`
 - [[Error]] — uses `external`
 
+## Tested by
+
+57 tests inline in the crate's source files.
+
+```sh
+cargo test -p cw-vault
+```
+
+## What the tests protect
+
+The tests sit inside each module and use temporary vault folders and small notes held in the test code. No network or model is needed.
+
+- Notes: a note splits into sections and joins again, and parsing finds structure and links outside code.
+- Manifest: metadata saves and loads equal, an empty vault loads as default, and older lines still load.
+- Registry: names, paths and maps resolve, a duplicate name is refused, titles are cleaned, and the registry survives a round trip.
+- Lint: a good note passes, banned constructs are caught outside code, and tolerant mode keeps a broken link an error.
+- Lifecycle: every state and action is covered, and a human-edited note never gets `Regenerate`.
+- Proposals: creating a proposal does not touch the note, approving writes it, approval refuses when the note changed, only pending ones are counted, a newer one replaces the pending one, a retire proposal names every note and touches none, and ids with path traversal are refused.
+- Explanation: weaving keeps the facts and the agent's text in their places.
+
+The end to end suites in [[Tests of cw-wiki (pipeline.rs)]] run these modules together through a real sync.
+
+Unprotected: two writers using one vault at once, a manifest with another schema number, and a corrupt line in the metadata files.
+
 ## Gotchas
 
 - This crate does not generate note text or call a model. It only decides, parses, checks and records.

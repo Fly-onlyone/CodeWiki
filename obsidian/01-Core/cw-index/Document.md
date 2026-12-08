@@ -33,6 +33,35 @@ Declared as `pub struct Document`.
 - [[Service Module]] — from `index_notes`, `reindex`
 - [[Run]] — from `plan`
 
+## Tested by
+
+5 tests inline in `crates/cw-index/src/search.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`
+- and 7 more
+
+```sh
+cargo test -p cw-index --lib search::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+```
+
+## What the tests protect
+
+The inline tests hold what a stored document promises. Documents come back for the kinds asked for, in the order they were written, whole and equal to what went in. A kind that has none gives an empty list. Replacing documents of one kind leaves the other kinds in place, and replacing with nothing clears that kind. A document is found by its title and body, and by a prefix of a word, including words with underscores.
+
+The server and wiki test files build real indexes from small repositories, so they fill and read documents through the same calls. Their checks are about what the API and the notes show, not about the table.
+
+What they leave unprotected: a kind that is written but not listed in the first argument of `replace_documents` (the gotcha in this note) has no test, and neither does a document with an odd character in its key.
+
 ## Gotchas
 
 - `replace_documents` deletes every old document of the kinds you pass before it inserts. Kinds you do not pass stay.

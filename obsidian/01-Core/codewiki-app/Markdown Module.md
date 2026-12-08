@@ -48,6 +48,28 @@ A vault note is Obsidian Markdown: it has frontmatter, `[[wikilinks]]` and Merma
 
 - [[codewiki-app]] — from `edit_view`, `follow_link`, `page_content`, `prepare_page`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/markdown.rs`.
+
+```sh
+cargo test -p codewiki-app markdown::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/markdown.rs`. They feed whole notes in and compare the text that comes out. The diagram callback is a stand-in, so no diagram is drawn.
+
+They hold these promises:
+
+- Frontmatter is cut off and its tags become a row of inline code right under the title.
+- Wikilinks in prose become note links with an encoded target. An alias gives the label, a trailing slash on the label is trimmed, and a wikilink inside inline code or a Mermaid block stays as written.
+- A Mermaid block is replaced by a linked image when the callback says so, by the drawing line while it is being drawn, and kept as code otherwise. Other code blocks are untouched, and the callback sees each block's source.
+- A picture block appears directly under the heading of its section, with the picture's number. No picture means no block. A heading inside a code block is skipped, and a heading met twice gets one block.
+- `figure_index` reads a number and refuses anything else, and `encode` followed by `decode` returns the name, also for accents and `%`.
+
+What they leave unprotected: a byte order mark at the start, an unclosed Mermaid block, a `#` in a link target being dropped, and a bad `%` escape in `decode`. The `#` rule and the byte order mark are in the code but have no test. The tests use the test-only `prepare_note`, while the app calls `prepare_note_with`. How the viewer shows the output is not covered here.
+
 ## Gotchas
 
 - Wikilinks inside inline code or fenced blocks are left alone, so `[[not a link]]` in backticks stays as text.

@@ -47,6 +47,20 @@ Declared as `pub enum Block`.
 - [[Doc View Module]] — from `draw`
 - [[Pages Module]] — from `file_list`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/doc.rs`.
+
+```sh
+cargo test -p codewiki-app doc::
+```
+
+## What the tests protect
+
+The tests in this file build small pages and read them back. They hold in place that a page gives up its headings, tables, words and actions through `Doc` helpers: a table row with a file link and a number reads as plain text, a card is opened out so its body counts, a card's chips show in the words, and a heading comes first. They also check that backticks in backend text mark code and that an unclosed backtick still shows its text.
+
+What they leave open: only a few block kinds are built here (text, table, card, rows). Switch, select, field, secret, choices, progress, logo and search are exercised in the page tests of other modules, if at all. The drawing of any block is not tested here, and adding a variant to the enum fails no test until a match on it is missing.
+
 ## Gotchas
 
 - Adding a variant breaks every `match` on `Block`: the draw code in the view and the test helpers `words` and `actions`. Update them together.

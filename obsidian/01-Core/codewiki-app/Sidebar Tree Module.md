@@ -66,6 +66,26 @@ And 4 more items.
 
 - [[codewiki-app]] — from `AppView`, `collapse_folders`, `expand_folders`, `filter_notes`
 
+## Tested by
+
+15 tests inline in `crates/codewiki-app/src/sidebar_tree.rs`.
+
+```sh
+cargo test -p codewiki-app sidebar_tree::
+```
+
+## What the tests protect
+
+The tests are unit tests on lists of notes and on the open-folder set. They hold:
+
+- Placing and order: a note is placed by its zone and the folder below it, notes in the zone itself have no folder, and the sidebar shows zones and folders by name with map notes first.
+- The filter: a note stays when its name or a word of its folder starts with the text, a matched folder says where it matched, rows matched by name come before rows brought in by their folder, and Enter opens the first note matched by name. Filtering never changes the set of remembered folders.
+- The keys: after a sync the filtered rows follow the notes and keep the highlighted one, or report that it is gone.
+- Open and closed: a folder starts closed and toggles, collapse all closes everything, expand all opens those listed, a folder opens when the note on show changes and only once, and a reload of the same note does not reopen a folder the user closed.
+- Saving: the saved text reads back as the same set, lines that are no folder are ignored, remembering is on unless turned off, and each repository saves in a file of its own with a safe name.
+
+Not protected: the app side of this, that is, `toggle_filter`, `clear_filter` and moving the focus, the sidebar's drawing, and the live write to preferences through `load` and `store`. The file name test checks the name, not that a very long id keeps its hash end as the Gotchas say. The behaviour with the setting off is tested for the setting only, not for `store` skipping the write.
+
 ## Gotchas
 
 - Filtering only changes what is drawn. It never changes the `Tree`, so the folders a filter shows open are not remembered.

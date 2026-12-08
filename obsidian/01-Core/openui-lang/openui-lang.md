@@ -37,6 +37,22 @@ Modules:
 
 - [[Parser Module]] — uses `Expr`, `parse`
 
+## Tested by
+
+17 tests inline in the crate's source files.
+
+```sh
+cargo test -p openui-lang
+```
+
+## What the tests protect
+
+All tests of this crate are inline, in the lexer, the parser and the evaluator. Together they hold that text is tokenized by the rules of the reference, that the parser never fails and gives a tree for half-written input, and that the evaluator resolves references, reports the specification's error codes, falls back to the library's root, rejects actions and cycles, and prints signatures for prompts. The test run is `cargo test -p openui-lang`.
+
+The crate has no tests in a folder of its own and no end-to-end test with a renderer. The picture checks of other crates use it as a client, but that is their protection, not this crate's.
+
+Left unprotected: the public re-exports of the crate root, the manifest, `Document::is_valid` as a rule, and the app that draws the tree. Each is checked only where another crate happens to use it.
+
 ## Gotchas
 
 - Only warnings leave a document valid. Any `Error` severity makes `is_valid` false even when part of the tree renders.

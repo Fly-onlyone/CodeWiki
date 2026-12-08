@@ -39,6 +39,35 @@ Members:
 - [[Api Module]] — from `backend_status`, `list_explanations`, `lock_claims`, `write_explanation`
 - [[Inner]] — from `Inner`
 
+## Tested by
+
+4 tests inline in `crates/cw-server/src/claims.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-server --lib claims::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+The inline tests call each method of `Claims` with a fixed clock, and the API tests drive it through the explanations routes.
+
+They hold in place:
+
+- `others` leaves out notes held by another agent and keeps the agent's own, keeps repositories apart, and with no agent lists every held note, sorted. `claim` reports a change only when the holder is new.
+- `expire` drops a claim exactly at its deadline, not a second before, and reports a change only when something went.
+- `renew` moves only the claims of that agent in that repository.
+- `release` frees a held note and reports false for one that was not held.
+- Over HTTP: two agents get different notes, the same agent asking again keeps its own, and `all=true` marks held notes. Bad `agent` values are refused. A saved note frees its claim and raises `notes_rev`, and a refused submission keeps the claim.
+
+The embedding job tests do not use claims.
+
+Left unprotected: the rule "claim and list under one lock" has no concurrency test, so two agents racing for the same note are not tried. `renew` is not checked through a save of a different note. Expiry through a real listing request, which should free a stale note for another agent, has no API test.
+
 ## Gotchas
 
 - Claim and list under one lock, or two agents can get the same note.

@@ -27,6 +27,8 @@ One record in the vault's bookkeeping: everything CodeWiki remembers about a sin
 - `rejected_inputs` lists inputs for which a person rejected a proposal.
 - `cited` lists the repository paths a note that CodeWiki did not write names in its text. It is read again at each sync.
 - `gone` is set while the note stays although what it describes is gone from the repository, see [[Gone]].
+- `tested` is set at every sync: whether a test reaches the note's code. It decides whether the note has the section `What the tests protect`.
+- `test_sources` lists the test files the `Tested by` section named at the last sync. They are among `sources`, and a file that leaves this list no longer makes the explanation behind.
 
 ## Items
 
@@ -41,14 +43,38 @@ Declared as `pub struct NoteEntry`.
 
 ## Used by
 
-- [[Explanations Module]] — from `all_waiting`, `changed_since_sync`, `count`, `fits_all`
+- [[Explanations Module]] — from `agent_sections`, `all_waiting`, `changed_since_sync`, `count`
 - [[Generate Module]] — from `adopt_existing`, `generate_with`, `keep_placed_pictures`, `weave_kept`
 - [[VaultMeta]] — from `VaultMeta`, `by_path`, `load`, `notes_for_source`
+- [[cw-wiki]] — from `entry`, `entry_by_id`, `entry_of`
 - [[Query Module]] — from `find_entry`, `info`, `title_of`
-- [[cw-wiki]] — from `entry`, `entry_of`
 - [[Lifecycle Module]] — from `action`, `state`
 - [[Gone Module]] — from `of_adopted`, `of_generated`
 - [[Git]] — from `holds`
+
+## Tested by
+
+6 tests inline in `crates/cw-vault/src/manifest.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-vault --lib manifest::
+cargo test -p cw-server --test api
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test pipeline
+```
+
+## What the tests protect
+
+Inline tests save entries and load them back equal, and check that `tested` is written only when it is set, so an entry for untested code has no extra field. They also check that an older line loads and that a gone note keeps its reason across a save.
+
+The tests of [[Tests of cw-wiki (pipeline.rs)]], [[Tests of cw-wiki]] and [[Tests of cw-server (api.rs)]] use entries through real syncs, briefs, submits and API answers. They prove that `explained`, `behind`, `gone`, `tested` and `test_sources` are set and cleared at the right moments, for example that a test file which starts to reach a note puts a written tests section behind.
+
+Unprotected: `rejected_inputs`, `cited`, `illustration` and `model` as fields on their own, and a hand-edited `body_hash`.
 
 ## Gotchas
 

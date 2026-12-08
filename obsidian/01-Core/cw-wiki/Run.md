@@ -8,16 +8,9 @@ tags: [core, cw-wiki]
 
 ## What it does
 
-A neural model takes minutes over a repository. A run stores every batch, so one that is stopped keeps what it did and the next run goes on from there: a document whose vector is stored is not embedded again. The caller drives it, which lets a server embed without holding a lock and take the lock for `Run::store` alone:
+Embedding a repository with a neural model takes minutes, and a user may stop it or the model server may fail. `Run` is one pass that makes the stored vectors match the documents, in batches. It stores each batch as soon as it is made, so a stopped run keeps its work and the next run goes on where it stopped. A document whose vector is already stored is not embedded again.
 
-```text
-let mut run = Run::plan(index, embedder, kinds, documents)?;
-while !run.is_done() {
-    let vectors = embedder.embed(&run.next())?;
-    run.store(index, vectors)?;
-}
-run.finish(index)?;
-```
+The caller drives the loop: plan, then take a batch, embed it, store it, and finish. That lets the server embed without holding the index lock, and take the lock only for the short `store` call.
 
 ## Source
 
@@ -57,6 +50,35 @@ Members:
 
 - [[Semantic Module]] — from `embed_documents_with`, `set_inline_budget`
 - [[Embed Job Module]] — from `embed_repo`
+
+## Tested by
+
+12 tests inline in `crates/cw-wiki/src/semantic.rs`.
+
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
+
+```sh
+cargo test -p cw-wiki --lib semantic::
+cargo test -p cw-server --test api
+cargo test -p cw-server --test embed_job
+```
+
+## What the tests protect
+
+Inline tests in `semantic.rs` hold the promises of a run:
+
+- only new and changed documents are embedded again;
+- a run that is stopped goes on where it stopped;
+- a stopped switch from one embedder to another never counts as current, and vectors of an earlier embedder are not compared;
+- an update with the same embedder keeps search working meanwhile;
+- a budget that ran out leaves the rest waiting;
+- a run refuses vectors whose number does not match its batch, and stores nothing;
+- an index from before the embedder was recorded still matches.
+
+The server tests drive it as a background job: one job runs at a time and cancel stops it, a job whose embedder fails says why and can be started again, an update leaves the embedding to a job for every repository, and a job that starts behind tries once. They use stand-in embedders (a held one, a failing one, one that is down and then up) and no real model.
+
+Unprotected: the full loop against a real neural model, a crash between `store` and `finish`, and `plan` pruning the vectors of removed documents are not asserted on their own in the job tests. The wording of the progress numbers is not checked here.
 
 ## Gotchas
 

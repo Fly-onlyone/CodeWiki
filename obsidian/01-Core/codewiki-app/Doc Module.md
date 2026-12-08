@@ -70,6 +70,28 @@ And 3 more items.
 - [[Settings View Module]] — from `OpenMenu`, `lists_themes`
 - [[Row]] — from `Row`, `aside`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/doc.rs`.
+
+```sh
+cargo test -p codewiki-app doc::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/doc.rs`. They build small pages by hand and read them back with the test-only helpers.
+
+They hold these promises:
+
+- `symbol` labels a link with the last part of a qualified name, keeps the full name in its action, and sets it in the code font.
+- `rich` turns the text between backticks into code, keeps plain text plain, returns nothing for an empty string, and still shows the text after an unclosed backtick.
+- `plain` drops the styling of a line.
+- A page gives up its headings, tables, words and actions in order, including the headings of a card and a link inside a card.
+- A row's aside actions come right after the row's own action.
+
+What they leave unprotected: most of the block kinds. No test builds a `Switch`, `Select`, `Field`, `Secret`, `Buttons` or `Progress` block, so the lock rules of `actions`, the secret states, `fields`, and the saving notes of `words` are not checked here. The debug assertion in `Table::row`, `SecretState::text`, and the builder methods of `Stat`, `Column` and `Row` are not tried either. Pages elsewhere (see [[Pages Module]] and [[Settings Pages Module]]) use these helpers in their own tests, and that is where those rules are exercised.
+
 ## Gotchas
 
 - `Table::row` checks the cell count against the column count only with a debug assertion. A release build draws a ragged row without a warning.

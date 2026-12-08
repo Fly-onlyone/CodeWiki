@@ -47,6 +47,26 @@ The glide stores the place it wrote (`written`, a block and an offset into it). 
 
 - [[codewiki-app]] — from `AppView`, `jump_to_heading`, `outline_entries`, `step_outline`
 
+## Tested by
+
+9 tests inline in `crates/codewiki-app/src/outline.rs`.
+
+```sh
+cargo test -p codewiki-app outline::
+```
+
+## What the tests protect
+
+The tests hold every pure rule of the outline in place, with plain numbers and no window.
+
+- Which entry is lit: none before the first heading, a heading exactly on the line has begun its section, the last heading past the line wins, and with no headings nothing is lit. At the very bottom the last entry lights even though its heading never reaches the line, and just short of the bottom it does not. A note that fits its view is lit by the line alone.
+- Where a click scrolls to: the heading's top, or the end of the body when the note ends first, never below zero, and not at all for a note that fits.
+- The glide's arithmetic runs from the start to the target, in both directions.
+- A scroll counts as the user's only when the place differs from the one the glide wrote by more than the half-pixel tolerance, or is in another block. With no written place, nothing counts as the user's.
+- The outline is the `##` headings of the note as the body draws it: link text is shown as its label, inline code and bold lose their marks, and headings inside a code block or a quote are not entries. The test also pins the block number of each entry.
+
+Not protected: `Jump` itself, the frame loop in `AppView` (`jump_to_heading`, `step_outline`), the reduced motion path, the reuse of the last answer while blocks are not laid out, and the dropping of a jump when the page changes. These live in the app and no test here drives them.
+
 ## Gotchas
 
 - A `Jump` is tied to one text view by `body`. If the page changes or editing starts, the ids differ and the jump is dropped.

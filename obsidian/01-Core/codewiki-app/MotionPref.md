@@ -38,6 +38,27 @@ Members:
 - [[codewiki-app]] — from `tab_bar`
 - [[Action]] — from `Action`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/motion.rs`.
+
+```sh
+cargo test -p codewiki-app motion::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/motion.rs`. They cover every function of `MotionPref` and need no window.
+
+They hold these promises:
+
+- A choice stored under its key is read back as the same choice.
+- Stored text is trimmed, but it is case-sensitive and never guessed: `Reduced`, an empty string and `off` give no choice.
+- The default is `System`, which gives Windows's answer back. `Reduced` always holds animations still and `Full` never does, whatever Windows says.
+- No two choices share a key or a label, so the stored text and the menus stay unambiguous.
+
+What they leave unprotected: the exact words. A test checks that keys and labels differ, not what they say, so renaming a key passes while it silently turns a value that users saved earlier into the default. That a new value is listed in `ALL` is not checked either. The tests do not show that the settings page or the palette offers the choices, nor that [[Motion Module]] applies them.
+
 ## Gotchas
 
 - `parse` trims spaces and newlines but is case-sensitive, and it does not guess. An unknown text gives `None`, and the caller falls back to `System`.

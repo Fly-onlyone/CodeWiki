@@ -64,6 +64,29 @@ And 7 more items.
 
 - [[codewiki-app]] — from `AppView`, `Event`, `install_update`, `main`
 
+## Tested by
+
+7 tests inline in `crates/codewiki-app/src/instance.rs`.
+
+```sh
+cargo test -p codewiki-app instance::
+```
+
+## What the tests protect
+
+The tests are unit tests inside `crates/codewiki-app/src/instance.rs`. The last two start a real lock file and a real listener on the loopback address, in a temporary folder of their own that is removed afterwards. They start no window.
+
+They hold these promises:
+
+- The key is the same for one program file whatever the letter case of its path, and different for a build in another folder.
+- A request survives the line it is sent in, in one line, including quotes and empty fields. A line with the wrong token, another version, bad JSON, or missing fields is refused.
+- The info file names port, token and process, in any order and with Windows line ends. A half or broken file names nothing.
+- Two tokens differ.
+- A second launch reaches the first app, which gets its request, and ends as `HandedOver`. A program at another path is a separate app. After `release` removes the info file, the next launch becomes the app.
+- A launch runs by itself when the running app answers no, and when a lock is held with no info file beside it, without waiting past its timeout.
+
+What they leave unprotected: `acquire` itself, with its program path, the settings folder and the `CODEWIKI_INSTANCE` switch. The foreground hand-over in [[Win32 Module]], the real `main` flow, and a crash of the first app are not tried. A launch that arrives while the app is ending is only simulated by a held lock. The timeouts are short in the tests, so slow machines are not covered. The tests rely on the lock behaviour of the file system, which is Windows in practice.
+
 ## Gotchas
 
 - The app never refuses to start. Any failure (no settings folder, lock error, no listener) gives `Separate`: a second app, not an error.

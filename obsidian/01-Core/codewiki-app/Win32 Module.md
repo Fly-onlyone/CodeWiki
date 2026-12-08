@@ -66,6 +66,24 @@ And 6 more items.
 - [[Themes Module]] — from `apply`
 - [[Tray Module]] — from `new`
 
+## Tested by
+
+3 tests inline in `crates/codewiki-app/src/win32.rs`.
+
+```sh
+cargo test -p codewiki-app win32::
+```
+
+## What the tests protect
+
+The inline tests cover only the dark-menu feature, `prefer_menu_mode` and its helpers. They hold three promises:
+
+- A dark theme maps to the force-dark mode and a light theme to the force-light mode.
+- `has_preferred_app_mode` is false before Windows 10 1903, including build 17763 where the same export number is another function, and true from build 18362 on, including Windows 11.
+- On the Windows that runs the tests, the two `uxtheme.dll` exports are found, and calling `prefer_menu_mode` with true and then false neither fails nor ends the process. This test needs a real Windows with those exports.
+
+What they leave unprotected is everything else here. No test hides, shows or reads a window, so `hide`, `show`, `is_visible`, `is_minimized`, `is_foreground` and `hwnd` need a real GPUI window and are checked only by running the app. Nothing tests `keep_open` against Alt+F4, `on_console_stop` against Ctrl+C, `allow_foreground`, or the fallbacks of `small_icon_size` and `wheel_scroll_lines`. The menu test proves that the calls run, not that the menu is drawn dark.
+
 ## Gotchas
 
 - `show` and `hide` make Windows call back into GPUI before they return. Call them from the app's event task between updates, never inside a GPUI update.

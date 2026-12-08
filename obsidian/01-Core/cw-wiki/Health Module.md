@@ -68,6 +68,34 @@ And 10 more items.
 - [[codewiki]] — from `run`
 - [[Ci Module]] — from `check`
 
+## Tested by
+
+4 tests inline in `crates/cw-wiki/src/health.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/health.rs`
+
+```sh
+cargo test -p cw-wiki --lib health::
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test health
+```
+
+## What the tests protect
+
+Inline tests hold the small readers of the module: the count of parameters without receivers or nested commas, which backticked spans look like repository paths, how a span is read from the repository root, and that fenced lines of a note are skipped.
+
+The tests in their own file run the three analyses on fixture repositories:
+
+- dead code: unused private items are found and used ones are not, with no false alarms; a private item used through a receiver or a constant stays alive;
+- file health: a file gets a score with reasons for what lowered it;
+- a cycle means two sibling files that use each other, and not a module with its parent;
+- documentation drift: coverage is counted, and drift of the kinds the module names is reported;
+- an explained note is checked only in the sections the agent wrote, and a note that waits to be retired is no note of the wiki.
+
+The briefing tests reach the module through the flow that decides what an agent is told.
+
+Unprotected: the `Likely` and `Possible` split for languages other than Rust, and the entry points of Go, C#, Kotlin and C, have little or no case here. The thresholds of each penalty in a score, the rule that a source change counts only for hand-edited notes, and an import specifier that must not read as a path are not asserted one by one. Pass or fail of whole runs says little about the exact scores.
+
 ## Gotchas
 
 - Only Rust symbols can be `Likely` dead. Other languages are `Possible`, because reflection and decorators are invisible to the index.

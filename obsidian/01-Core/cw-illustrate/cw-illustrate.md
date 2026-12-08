@@ -78,6 +78,22 @@ And 4 more items.
 - [[Query Module]] — from `read_note_as`
 - [[Git]] — from `holds`
 
+## Tested by
+
+7 tests inline in the crate's source files.
+
+```sh
+cargo test -p cw-illustrate
+```
+
+## What the tests protect
+
+The inline tests guard the gate that every picture passes. A valid flow with a callout is accepted, and so is a flow alone or a callout alone. The library holds exactly the four components, and the old ones (Card, Stat, BarChart, Table) are refused as unknown. Each limit has a case at its edge and just past it: steps, title and text lengths, callout text and tone, callouts, flows, source size, empty pictures, a wrong root and a non-program. Backticks, `[[` links and a line that starts with the section mark are refused. The limits text contains every number and tone. `quote` produces a literal that reads back to the same text. The picture file round trip is checked too.
+
+Other suites reach the crate from outside: the explanation tests send pictures through a submission, and a plugin test checks that the writer's reference file follows the library.
+
+What they leave unprotected: the check counts characters for text but nothing tests a text with multi-byte characters near the limit. The `file_for` rule has no test here. The app's renderer is not tested against this library.
+
 ## Gotchas
 
 - The limits are constants, and the words in `limits` and the checks in `review` both come from them. Change a constant and the briefs change at once.

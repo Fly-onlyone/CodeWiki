@@ -45,6 +45,35 @@ Imports are stored as written. A static import also records the class it comes f
 
 - [[Scan Module]] — from `scan_repo`
 
+## Tested by
+
+5 tests inline in `crates/cw-parse/src/java.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib java::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests call `parse_java` on short Java sources and check the symbols and facts. They hold these promises:
+
+- Classes, interfaces, enums, records, methods, constructors and constants become symbols with the right kind, and the module is named after the `package`. Plain fields give no symbol.
+- Imports are recorded as written.
+- A call knows where it stands: a bare call, `this.x()`, `Type.x()` and a call on another receiver are told apart.
+- Calls and inheritance (`extends` and `implements`) are found.
+- A file with no package is named after its directory.
+
+The `cw-wiki` tests (explanations, health, pipeline and test map) scan small Java and mixed Java and Kotlin Gradle repositories. They check the written notes and that tests link to the code they cover. They show that `link_imports` in [[Lang Module]] keeps imports of repository packages and drops platform ones, since the notes list only the right links. That behaviour belongs to the scan step, not to this parser alone.
+
+Left unprotected: the visibility mapping of `protected` and package-private, interface members as public, the rule that only capitalised names are value references, static imports, annotations and Javadoc tags have no test of their own that I found. A bare call that should find an inherited method is not followed, and no test pins that limit.
+
 ## Gotchas
 
 - Only capitalized names count as value references. Java keeps methods and variables apart, so a lowercase name in an expression is a variable, and recording it would invent links.

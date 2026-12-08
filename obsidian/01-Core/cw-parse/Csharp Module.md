@@ -53,6 +53,36 @@ And 5 more private items with no comment.
 
 - [[Scan Module]] — from `scan_repo`
 
+## Tested by
+
+12 tests inline in `crates/cw-parse/src/csharp.rs`.
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib csharp::
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The inline tests call `parse_csharp` on short source texts and check the symbols and facts that come out. They hold these promises:
+
+- Symbols come out with the right kind and name: classes, records, structs, interfaces, enums, delegates, methods, constructors and constants, with the module named after the namespace. Properties and plain fields are not symbols, but a property typed like its own owner still records the type reference.
+- `using` directives are read as written, and a `global using` has an empty scope.
+- Calls know where they stand, inheritance is found, and extension blocks and explicit interface members are read.
+- A file with no namespace is named after its directory, block and nested namespaces give one module each, and top-level statements become a function `Main`.
+- Every branch of `#if` is kept.
+- XML doc comments of every form become plain text, with generic and attribute syntax read.
+
+The `cw-wiki` tests (explanations, health, pipeline, test map) scan small C# repositories with a solution layout: namespaces split over files, a partial class in two files, a program with top-level code and an xUnit-style test project. They check the written notes and the test map. They show the parser works inside a scan, and that tests in `tests/` link to the code they cover.
+
+Left unprotected: no test checks the default access level of members in each kind of container, and the mapping of `file`, `protected` and `internal` has no table test. Properties' accessors, events, indexers and operators are left out on purpose, and no test says so. A grammar change that shifts node kinds would show up only where a test text uses that construct.
+
 ## Gotchas
 
 - A `global using` is recorded with an empty scope. The scan applies it to every namespace. Other imports are stored as written, and the scan decides later which ones name repository namespaces.

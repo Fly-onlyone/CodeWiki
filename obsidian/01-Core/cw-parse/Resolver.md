@@ -61,6 +61,37 @@ Members:
 
 - [[Scan Module]] — from `scan_repo`
 
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
+- and 4 more
+
+```sh
+cargo test -p cw-wiki --test agentdocs
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test contracts
+cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test decisions
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test gitintel
+cargo test -p cw-wiki --test health
+```
+
+## What the tests protect
+
+The `Resolver` has no tests inside its own file. It is held by the scan tests in `scan.rs`, which write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce.
+
+The scan tests hold in place:
+
+- A call through a `pub use` re-export reaches its target with High confidence. Implements and References edges, file Imports edges and Declares edges appear.
+- A call edge keeps the place of the first call.
+- A bare method name matches only in a crate the caller depends on.
+- Names never match across languages.
+- Per language: Python packages and roots, JavaScript and TypeScript modules with path aliases and pnpm packages, Java and Kotlin sharing a package, C# namespaces, Go modules and dot imports, and C and C++ with header and source pairs, a vendored tree left alone, a function defined in another module joining its declaration, and two headers declaring one name leaving it unbound.
+- Scanning the same files twice gives equal symbols, edges and files.
+
+Left unprotected: the confidence ladder (Medium for a method call on a known `self` type, Low for a name-only match) is checked only where a fixture happens to hit it. The six-hop limit on re-exports, the drop of a self-calling edge, Rust visibility in `by_bare_name` for private and `pub(crate)` methods, and the rule that tests, benches and examples are separate crates have no named test. A failing scan test tells you an edge moved, not which lookup step moved it.
+
 ## Gotchas
 
 - Resolution is a guess without a compiler, so each edge carries a confidence of High, Medium or Low.

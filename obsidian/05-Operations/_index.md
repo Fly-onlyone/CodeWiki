@@ -9,6 +9,7 @@ tags: [moc, operations]
 ## Notes
 
 - [[Build and Test]] — commands and automation that build, check and test the repository.
+- [[Testing]] — how the tests of the repository run, and the code they leave out.
 
 ## See also
 

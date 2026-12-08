@@ -52,6 +52,14 @@ Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link colo
 - [[codewiki-app]] — from `edit_view`, `page_content`, `reading_measure`, `reading_side`
 - [[Doc View Module]] — from `render`
 
+## Tested by
+
+4 tests inline in `crates/codewiki-app/src/reading.rs`.
+
+```sh
+cargo test -p codewiki-app reading::
+```
+
 ## Gotchas
 
 - `LinkHoverStyle` exists only in the patched copy of gpui-base in `vendor/gpui-base` (see its NOTICE and the root Cargo.toml patch section for crates-io). The upstream request is longbridge/gpui-kit issue 4116. Without the patch this module does not build.

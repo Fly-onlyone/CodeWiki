@@ -31,6 +31,10 @@ It has no functions, only constants. The theme files are put into the program at
 - [[Standard Module]] — from `REFERENCE`, `from_json`
 - [[Themes Module]] — from `catalog`, `init`
 
+## Tested by
+
+No test file reaches this code within three steps.
+
 ## Gotchas
 
 - `BUNDLED_NAMES` is a hand-kept list. Its length (12) is part of its type. Adding or renaming a theme in a file means changing the list too, and a test in `themes` checks that the bundled themes are the twelve on the menu.

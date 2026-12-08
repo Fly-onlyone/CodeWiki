@@ -57,6 +57,20 @@ And 1 more private item with no comment.
 - [[Testmap Module]] — from `Env`
 - [[Js Module]] — from `split_files`
 
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+This module has no inline tests. Its tests are the Python cases of the test map integration file, which build fixture projects and check the exact commands: pytest ids for a project that names pytest, `unittest` by module name for a project that does not, many tests running first by file and then whole, and a project below the root that is entered with `cd` first. They also show which files are tests and which tests they hold.
+
+Left unprotected: the tool wrappers `uv run`, `poetry run`, `pdm run` and `hatch run`, the reading of `tox.ini`, `setup.cfg` and `Pipfile` as signs of pytest, a class that derives from a `TestCase` through a base of the same file, and the quoting of odd paths. A change in those would pass these tests.
+
 ## Gotchas
 
 - Past 8 names a run names the files. Past 8 files it runs the whole project.

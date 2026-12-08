@@ -36,6 +36,10 @@ The file is only constants, all in logical pixels. The page frame (`AppView::set
 - [[codewiki-app]] — from `settings_entry`, `settings_frame`
 - [[Doc View Module]] — from `row`
 
+## Tested by
+
+No test file reaches this code within three steps.
+
 ## Gotchas
 
 - Label width, row gap and control width add up to 624, which fits in the 760 measure with room for the page padding. Change one and check the others.

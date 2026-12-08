@@ -185,6 +185,11 @@
     "kind": "flow"
   },
   {
+    "id": "mod:cw_wiki::commands",
+    "path": "01-Core/cw-wiki/Commands Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_graph::community",
     "path": "01-Core/cw-graph/Community Module.md",
     "kind": "concept"
@@ -960,6 +965,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:cw_wiki::generate::Report",
+    "path": "01-Core/cw-wiki/Report.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_telemetry::Reporting",
     "path": "01-Core/cw-telemetry/Reporting.md",
     "kind": "concept"
@@ -1210,6 +1220,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::suites",
+    "path": "01-Core/cw-wiki/Suites Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:codewiki_app::connection::Supervisor",
     "path": "01-Core/codewiki-app/Supervisor.md",
     "kind": "concept"
@@ -1245,9 +1260,19 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::render::test_notes",
+    "path": "01-Core/cw-wiki/render/Test Notes Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_wiki::rustscan::TestFn",
     "path": "01-Core/cw-wiki/TestFn.md",
     "kind": "concept"
+  },
+  {
+    "id": "ops:testing",
+    "path": "05-Operations/Testing.md",
+    "kind": "operations"
   },
   {
     "id": "type:cw_wiki::testmap::TestKind",
@@ -1258,6 +1283,41 @@
     "id": "mod:cw_wiki::testmap",
     "path": "01-Core/cw-wiki/Testmap Module.md",
     "kind": "concept"
+  },
+  {
+    "id": "suite:dir:crates/codewiki/tests",
+    "path": "01-Core/codewiki/Tests of codewiki.md",
+    "kind": "suite"
+  },
+  {
+    "id": "suite:dir:crates/cw-client/tests",
+    "path": "01-Core/cw-client/Tests of cw-client.md",
+    "kind": "suite"
+  },
+  {
+    "id": "suite:dir:crates/cw-embed/tests",
+    "path": "01-Core/cw-embed/Tests of cw-embed.md",
+    "kind": "suite"
+  },
+  {
+    "id": "suite:dir:crates/cw-server/tests",
+    "path": "01-Core/cw-server/Tests of cw-server.md",
+    "kind": "suite"
+  },
+  {
+    "id": "suite:file:crates/cw-server/tests/api.rs",
+    "path": "01-Core/cw-server/Tests of cw-server (api.rs).md",
+    "kind": "suite"
+  },
+  {
+    "id": "suite:dir:crates/cw-wiki/tests",
+    "path": "01-Core/cw-wiki/Tests of cw-wiki.md",
+    "kind": "suite"
+  },
+  {
+    "id": "suite:file:crates/cw-wiki/tests/pipeline.rs",
+    "path": "01-Core/cw-wiki/Tests of cw-wiki (pipeline.rs).md",
+    "kind": "suite"
   },
   {
     "id": "mod:codewiki_app::themes",

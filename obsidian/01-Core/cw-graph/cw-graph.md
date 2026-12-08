@@ -28,6 +28,22 @@ Modules:
 - [[Layout Module]] — Force-directed layout.
 - [[Metrics Module]] — centrality and connectivity metrics.
 
+## Tested by
+
+10 tests inline in the crate's source files.
+
+```sh
+cargo test -p cw-graph
+```
+
+## What the tests protect
+
+The crate's own tests are small checks on hand-made graphs, one group for each module. They hold the promises that the rest of CodeWiki relies on: graph building is deterministic and merges edges, PageRank sums to 1 and favours what is depended on, cycles are found, betweenness finds a bridge, communities separate two linked groups, and the layout is repeatable and finite.
+
+The wiki crate's tests then run these pieces on real small repositories, as part of building notes, reports and refactor plans.
+
+What they leave unprotected: results on large graphs, weights, and the sampling used for big repositories. Nothing compares output against a known good answer for a repository-sized graph, so a change that keeps the small cases right but alters rankings at scale would pass.
+
 ## Gotchas
 
 - Determinism is a rule here: names are sorted, ties go to the lowest index, and the layout uses its own random generator with a fixed seed. Do not add an algorithm that depends on hash order or the system clock.

@@ -78,6 +78,14 @@ And 28 more items.
 
 - [[codewiki-app]] — from `AppView`, `body`, `main`, `reading_side`
 
+## Tested by
+
+8 tests inline in `crates/codewiki-app/src/backdrop.rs`.
+
+```sh
+cargo test -p codewiki-app backdrop::
+```
+
 ## Gotchas
 
 - The title bar must stay out of the cached app view. GPUI keeps the hit areas of a cached view but clears the window control areas each frame, so the buttons and the drag area died in every frame where only the shapes moved.

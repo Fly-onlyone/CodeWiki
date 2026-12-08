@@ -61,6 +61,26 @@ The style checker for vault notes. It reads a note's text and returns a list of 
 - [[Explanations Module]] — from `submit`
 - [[Generate Module]] — from `generate_with`
 - [[Explain Module]] — from `label`
+- [[Test Notes Module]] — from `code`
+
+## Tested by
+
+10 tests inline in `crates/cw-vault/src/lint.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+
+```sh
+cargo test -p cw-vault --lib lint::
+cargo test -p codewiki --test plugins
+```
+
+## What the tests protect
+
+The inline tests lint small notes held in the test file. They hold in place that a well formed note passes with no issue, and that structure problems are flagged. A concept note must explain before it lists, and its test sections come after `Used by`. A longer note is accepted when it explains. Banned constructs (callouts, checklists, inline tags, Markdown links, line numbers in code) are flagged outside code and left alone inside it. Tolerant mode lowers structure issues to warnings, but a broken link stays an error. An index note must link up first. The link resolution rate is counted, and `is_line_ref` tells a file with a line number from other code spans.
+
+A test in the `codewiki` crate, listed in [[Tests of codewiki]], reads the note style skill and checks that its templates, its word limits and the limits of the kinds with their own match this module, so a change here that is not copied there fails that test.
+
+Unprotected: the Mermaid warning that only strict mode gives, the exact word count at each limit, and the seven extra section names that tolerant mode accepts.
 
 ## Gotchas
 

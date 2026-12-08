@@ -55,6 +55,25 @@ A failure is logged and the loop goes on.
 
 - [[codewiki-app]] — from `AppView`, `send_own_notification`
 
+## Tested by
+
+5 tests inline in `crates/codewiki-app/src/notifier.rs`.
+
+```sh
+cargo test -p codewiki-app notifier::
+```
+
+## What the tests protect
+
+The tests hold the pure parts of the module in place: what goes into the notification XML and how a notice becomes a job.
+
+- A notification always carries the title and the body (empty when there is none), and is always silent. The one button appears only when the notice has an action, sits after the visual part and before the audio element, and carries the id that the toast routing knows, so a click is routed to the right action.
+- Text from the user, such as a repository name, cannot break the document: the five XML special characters are escaped, characters XML forbids are dropped, and ordinary Unicode passes through unchanged.
+- The Windows tag is short (16 hex digits), stable for one key, different for different keys, and still short for a very long key.
+- `Job::of` copies the key, title and action label from a `Notice` and turns a missing body into an empty string.
+
+Not protected: the thread, the channel and `Sender`, the calls into Windows, the click handler, the replacement of a held notification with the same key, the limit of held notifications, and the warning when notifications are off. These need a real Windows session, and no test runs them. The tag test also does not check that the hash equals GPUI's, so a change of hasher would pass.
+
 ## Gotchas
 
 - The click function runs on a thread owned by Windows, not on the app's thread. It may only pass the click on.

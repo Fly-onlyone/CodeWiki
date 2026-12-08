@@ -24,7 +24,7 @@ Setting blocks carry no value of their own in two cases. A `Field` has an id, a 
 
 A `Select` also has a `typeahead` flag. When it is set, typing on the closed control chooses a choice and runs its action, once per key. The view passes the flag to the select control of the published `gpui-mui` crate, which the app reaches as `crate::mui`. Settings pages turn it on only for settings that take effect at once on this machine (Theme, Zoom, App log level, Notes per session).
 
-`Search` has the same shape: it holds nothing. The app owns the input and the list of suggestions under it, and the view draws them in the place the block marks.
+`Search` has the same shape: it holds nothing. The app owns the input, and the view draws it where the block marks. On Home, the text typed there filters the Recent projects rows of the same page in place; the block itself does not change.
 
 In tests, `Doc::flat` opens cards out into one list of blocks. `words` and `actions` use it to read a page's text and its actions. `words` writes nothing for `Logo` and `Search`.
 

@@ -73,16 +73,16 @@ Inside the run loop, `gpui_kit::init` comes first. Then the app builds a `mui::H
 ## Gotchas
 
 - Instance handover must run before anything of GPUI. A handed-over launch ends with no window.
-- The `Host` must be set right after `gpui_kit::init` and before any control draws. An earlier control would use the plain defaults, not the app's glass and brand colors.
-- Fonts register before the themes, which name the font families. The Zoom Module comes after the themes, because it takes the theme's sizes as its 100% sizes.
-- Closing the window only hides it when a tray icon exists. Without one, close ends the app, unless unsaved edits keep the window open.
-- Hide and show are never done inside the close hook. GPUI is in the middle of a message there, so the hook sends `Event::Hide` and the view's task hides the window later.
-- The shortcuts sit on the generated page too. A focused button or input there is not under the root, and its shortcuts would stay dead until a click elsewhere.
-- Ctrl+F does nothing on a page that is no note, or under the palette, the diagram viewer or a menu. In the note's editor it opens the editor's own search.
-- Escape closes the find bar wherever the focus is, once nothing took it first.
+- The `Host` must be set right after `gpui_kit::init` and before any control draws, or controls use plain defaults.
+- Fonts register before the themes, which name the font families. The Zoom Module comes after the themes, because it takes their sizes as its 100% sizes.
+- Close hides the window only when a tray icon exists; otherwise it ends the app, unless unsaved edits keep it open.
+- Hide and show never run inside the close hook (GPUI is mid-message there). The hook sends `Event::Hide`.
+- A focused input on the generated page, such as Home's search, is not under the root, so its shortcuts stay dead until a click elsewhere.
+- Ctrl+F does nothing on a page that is no note, or under the palette, the diagram viewer or a menu. In the note's editor it opens the editor's own search; otherwise the find card.
+- The find card never leaves the box it floats in. `find_bar` is told that box's width (the pane, or half of it beside the editor's source). With less room the card drops the two step buttons first (Enter and Shift+Enter still step), then the counter, then narrows its field down to `FIND_FIELD_LEAST`.
+- The sidebar's filter folds (`fold_filter`) when the left button is released outside its header and field, or when the field loses focus. Folding at the press moved the tree, so the clicked row was never hit.
 - GPUI paints the theme background over the whole window and would hide the backdrop. `main` clears it after the window opens.
-- On quit the app does not wait for the backend. GPUI waits only 200 ms for the quit hook, so asking a dead backend must fail fast. A backend named by `CODEWIKI_URL`, or one an update has stopped, is not asked.
-- GPUI may end the process before `main` drops the telemetry guard, so the quit hook flushes the reports itself.
+- On quit the app does not wait for the backend: GPUI waits only 200 ms for the quit hook and may end the process early, so the hook flushes telemetry.
 
 ## See also
 

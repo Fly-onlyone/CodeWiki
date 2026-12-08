@@ -551,9 +551,15 @@ struct AppView {
     /// Whether the sidebar's filter field is drawn. The search icon shows
     /// it; emptying the filter hides it.
     filter_shown: bool,
+    /// How far the filter field's row is open, from 0 to 1, as it grows in
+    /// and back (`mui::motion::drawer`, set in each frame).
+    filter_reveal: f32,
     /// The field was just shown: on the next frame, which draws it, its
     /// input takes the focus.
     filter_focus_pending: bool,
+    /// The left button went down outside the sidebar's header and the filter
+    /// field while the field was shown: its release folds the field.
+    filter_press_out: bool,
     /// The sidebar's filter of the notes, by name and folder.
     sidebar_filter: Entity<InputState>,
     /// The notes the filter leaves, in the order they are drawn, which Up,
@@ -569,6 +575,9 @@ struct AppView {
     /// What find in note last searched: a new parse, another view, another
     /// note or another query searches again.
     find_seen: Option<FindSeen>,
+    /// The text view given room above its start for the find bar, so that
+    /// its first lines can scroll out from under the bar.
+    find_spaced: Option<WeakEntity<TextViewState>>,
     /// Set while the current note is open in the editor.
     editing: Option<Editing>,
     /// The text view of the note on show; `None` on other pages.
@@ -765,12 +774,16 @@ impl AppView {
         let filter_subscription = cx.subscribe_in(
             &sidebar_filter,
             window,
-            |this, input, event: &InputEvent, _, cx| match event {
+            |this, input, event: &InputEvent, window, cx| match event {
                 InputEvent::Change => {
                     let text = input.read(cx).value().to_string();
                     this.filter_notes(&text, None, cx);
                 }
                 InputEvent::PressEnter { .. } => this.open_filtered(cx),
+                // The focus went elsewhere, by a key or a view that takes it.
+                // A switch to another window is no leaving: the field still
+                // has the focus when the window comes back.
+                InputEvent::Blur if window.is_window_active() => this.fold_filter(window, cx),
                 _ => {}
             },
         );
@@ -875,13 +888,16 @@ impl AppView {
             shown_note: None,
             filter_reset: false,
             filter_shown: false,
+            filter_reveal: 0.0,
             filter_focus_pending: false,
+            filter_press_out: false,
             sidebar_filter,
             sidebar_matches: suggest::Suggestions::default(),
             find_open: false,
             find_input,
             finder: find::Finder::default(),
             find_seen: None,
+            find_spaced: None,
             editing: None,
             reader: None,
             outline_jump: None,
@@ -2632,6 +2648,7 @@ impl AppView {
             input.focus(window, cx);
         });
         self.find_seen = None;
+        self.space_for_find(cx);
         self.refresh_find(cx);
         cx.notify();
     }
@@ -2649,6 +2666,7 @@ impl AppView {
         for view in views.into_iter().flatten() {
             view.update(cx, |state, cx| state.clear_range_highlights(cx));
         }
+        self.space_for_find(cx);
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -2767,13 +2785,11 @@ impl AppView {
         self.find_open && self.find_input.read(cx).focus_handle(cx).is_focused(window)
     }
 
-    /// Before a frame: the find bar closes on a page that is no note, and
-    /// searches again when the note's view or its text changed.
+    /// Before a frame: the find bar closes on a page that is no note, the
+    /// view it searches has room above its start, and it searches again
+    /// when the note's view or its text changed.
     fn sync_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.find_open {
-            return;
-        }
-        if self.body_state().is_none() {
+        if self.find_open && self.body_state().is_none() {
             let had_focus = self.find_focused(window, cx);
             self.find_open = false;
             self.finder.clear();
@@ -2781,6 +2797,10 @@ impl AppView {
             if had_focus {
                 window.focus(&self.focus, cx);
             }
+        }
+        // Before the search, so that a reveal scrolls in the spaced view.
+        self.space_for_find(cx);
+        if !self.find_open {
             return;
         }
         let before = self
@@ -2798,15 +2818,39 @@ impl AppView {
         }
     }
 
+    /// Give the view find searches room above its start as tall as the find
+    /// bar, as VS Code does: at the very top of a note its title would stay
+    /// under the bar, since a view cannot scroll above its start. The view
+    /// that had the room, when find closes or the body is another view (a
+    /// new note, Edit mode entered or left), gives it back. Nothing on
+    /// screen moves when it changes hands.
+    fn space_for_find(&mut self, cx: &mut Context<Self>) {
+        let wanted = self.body_state().filter(|_| self.find_open).cloned();
+        let had = self.find_spaced.as_ref().and_then(WeakEntity::upgrade);
+        if had.as_ref().map(Entity::entity_id) == wanted.as_ref().map(Entity::entity_id) {
+            return;
+        }
+        for (view, space) in [(had, 0.0), (wanted.clone(), FIND_REVEAL_INSET)] {
+            if let Some(view) = view {
+                view.update(cx, |state, cx| state.set_top_space(px(space), cx));
+                // Changed while the frame is built: make sure one follows.
+                doc_view::notify_after_draw(view.entity_id(), cx);
+            }
+        }
+        self.find_spaced = wanted.map(|view| view.downgrade());
+    }
+
     /// The find bar: a small card in the top right corner of the page that
     /// floats over the note, so that it never moves the text. It holds the
     /// field, the counter, the previous and next match, and close. Put it in
-    /// a `relative` box that is the page: it keeps clear of the page's
-    /// scrollbar, and in a narrow pane its field shrinks, not the buttons,
-    /// down to `FIND_FIELD_MIN_WIDTH`.
-    fn find_bar(&self, cx: &mut Context<Self>) -> Div {
+    /// a `relative` box that is the page, `host_width` wide: it keeps clear
+    /// of the page's scrollbar and never leaves that box. In a narrow one
+    /// its field shrinks, then the two step buttons go, then the counter
+    /// (`find_card`); Enter and Shift+Enter still step.
+    fn find_bar(&self, host_width: f32, cx: &mut Context<Self>) -> Div {
         let query = self.find_input.read(cx).value().to_string();
         let none = self.finder.matches().is_empty();
+        let parts = find_card(host_width - FIND_CARD_TOP - FIND_CARD_RIGHT);
         let card = surfaces::paper(FIND_ELEVATION, cx)
             .flex_row()
             .px_2()
@@ -2815,39 +2859,41 @@ impl AppView {
             .items_center()
             // Its field's width would be the least it shrinks to, so it is
             // told its least: the field's, with the rest at its own size.
-            .min_w(px(FIND_CARD_MIN_WIDTH))
+            .min_w(px(parts.min_width()))
             // The card takes its mouse events: they do not reach the note.
             .occlude()
             .child(
                 div()
                     .w(px(FIND_FIELD_WIDTH))
-                    // Narrower than this the text cannot be read; the card
-                    // then reaches left, past the pane's edge, instead.
-                    .min_w(px(FIND_FIELD_MIN_WIDTH))
+                    .min_w(px(parts.field_min))
                     .flex_shrink(1.)
                     .child(TextField::new("find-in-note", &self.find_input).icon(icons::SEARCH)),
             )
-            .child(
-                surfaces::text(Variant::Body2, self.finder.label(&query))
-                    .min_w(px(FIND_COUNTER_WIDTH))
-                    .flex_none()
-                    .px_1()
-                    .text_color(cx.theme().muted_foreground),
-            )
-            .child(
-                IconButton::new("find-previous", icons::FIND_PREVIOUS)
-                    .tooltip("Previous match (Shift+Enter)")
-                    .small()
-                    .disabled(none)
-                    .on_click(cx.listener(|this, _, _, cx| this.find_step(false, cx))),
-            )
-            .child(
-                IconButton::new("find-next", icons::FIND_NEXT)
-                    .tooltip("Next match (Enter)")
-                    .small()
-                    .disabled(none)
-                    .on_click(cx.listener(|this, _, _, cx| this.find_step(true, cx))),
-            )
+            .when(parts.counter, |card| {
+                card.child(
+                    surfaces::text(Variant::Body2, self.finder.label(&query))
+                        .min_w(px(FIND_COUNTER_WIDTH))
+                        .flex_none()
+                        .px_1()
+                        .text_color(cx.theme().muted_foreground),
+                )
+            })
+            .when(parts.steps, |card| {
+                card.child(
+                    IconButton::new("find-previous", icons::FIND_PREVIOUS)
+                        .tooltip("Previous match (Shift+Enter)")
+                        .small()
+                        .disabled(none)
+                        .on_click(cx.listener(|this, _, _, cx| this.find_step(false, cx))),
+                )
+                .child(
+                    IconButton::new("find-next", icons::FIND_NEXT)
+                        .tooltip("Next match (Enter)")
+                        .small()
+                        .disabled(none)
+                        .on_click(cx.listener(|this, _, _, cx| this.find_step(true, cx))),
+                )
+            })
             .child(
                 IconButton::new("find-close", icons::CLOSE)
                     .tooltip("Close (Escape)")
@@ -2855,8 +2901,8 @@ impl AppView {
                     .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
             );
         // The strip the card sits in spans the page between its margins and
-        // has no events of its own, so only the card is in the way. Ends at
-        // its right, a card wider than the strip reaches past its left.
+        // has no events of its own, so only the card is in the way. The card
+        // ends at its right and is told a least width that fits in it.
         h_flex()
             .absolute()
             .top(px(FIND_CARD_TOP))
@@ -4572,6 +4618,51 @@ impl AppView {
         self.filter_notes("", None, cx);
     }
 
+    /// A mouse button went down outside the sidebar's header and the filter
+    /// field while the field is shown. The left button folds the field when
+    /// it is released, not now: folding moves the tree up, and a row that
+    /// moved from under the pointer before the release would not be clicked.
+    /// Another button folds it at once.
+    fn filter_pressed_out(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.button == MouseButton::Left {
+            self.filter_press_out = true;
+        } else {
+            self.fold_filter(window, cx);
+        }
+    }
+
+    /// The left button was released outside the sidebar's header and the
+    /// filter field: fold the field if the press began outside them too. A
+    /// drag out of the field, which selects its text, leaves it shown.
+    fn filter_released_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.filter_press_out) {
+            self.fold_filter(window, cx);
+        }
+    }
+
+    /// The sidebar's filter was left: a click outside the sidebar's header
+    /// and the field, or the focus gone elsewhere. The field hides and the
+    /// filter stays, which the search icon shows; the icon brings the field
+    /// back with its text. The keys go back to the app, or they would reach
+    /// a field that is not drawn: a control's press never moves the focus.
+    fn fold_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.filter_press_out = false;
+        if !self.filter_shown {
+            return;
+        }
+        if self.filter_focused(window, cx) {
+            window.focus(&self.focus, cx);
+        }
+        self.filter_shown = false;
+        self.filter_focus_pending = false;
+        cx.notify();
+    }
+
     /// The search icon of the sidebar: show the filter and put the focus in
     /// it, or empty and hide it.
     fn toggle_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -4586,6 +4677,7 @@ impl AppView {
     /// Show the sidebar's filter. The field is not drawn yet, so its input
     /// takes the focus in the next frame.
     fn show_filter(&mut self) {
+        self.filter_press_out = false;
         self.filter_shown = true;
         self.filter_focus_pending = true;
     }
@@ -4774,6 +4866,16 @@ impl AppView {
             }
         }
 
+        // A filter the hidden field still holds keeps the icon switched on,
+        // and its tooltip says what the tree is filtered by.
+        let filter_text = self.sidebar_filter.read(cx).value().to_string();
+        let filter_tip = if !self.filter_shown && !filter_text.is_empty() {
+            format!("Filter notes: {filter_text}")
+        } else {
+            "Filter notes".to_string()
+        };
+        let filter_on = self.filter_shown || !filter_text.is_empty();
+        let reveal = self.filter_reveal;
         let theme = cx.theme();
         v_flex()
             .w(px(SIDEBAR_WIDTH))
@@ -4784,57 +4886,94 @@ impl AppView {
             .bg(self.glass.chrome(glass::tinted(theme.sidebar, cx)))
             .text_color(theme.sidebar_foreground)
             .child(
-                h_flex()
-                    .pl_4()
-                    .pr_2()
-                    .py_3()
-                    .gap_1()
-                    .items_center()
+                // The header and the filter field: a click anywhere else
+                // leaves the field. The icon is inside, so it still toggles.
+                v_flex()
+                    .when(self.filter_shown, |head| {
+                        head.capture_any_mouse_down(cx.listener(
+                            |this, _: &MouseDownEvent, _, _| this.filter_press_out = false,
+                        ))
+                        .on_mouse_down_out(cx.listener(
+                            |this, event: &MouseDownEvent, window, cx| {
+                                this.filter_pressed_out(event, window, cx)
+                            },
+                        ))
+                        .on_mouse_up_out(
+                            MouseButton::Left,
+                            cx.listener(|this, _: &MouseUpEvent, window, cx| {
+                                this.filter_released_out(window, cx)
+                            }),
+                        )
+                    })
                     .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().font_bold().child(cw_core::APP_NAME))
+                        h_flex()
+                            .pl_4()
+                            .pr_2()
+                            .py_3()
+                            .gap_1()
+                            .items_center()
                             .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.muted_foreground)
-                                    .truncate()
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(div().font_bold().child(cw_core::APP_NAME))
                                     .child(
-                                        self.repo
-                                            .as_ref()
-                                            .map(|r| r.name.clone())
-                                            .unwrap_or_default(),
+                                        div()
+                                            .text_xs()
+                                            .text_color(theme.muted_foreground)
+                                            .truncate()
+                                            .child(
+                                                self.repo
+                                                    .as_ref()
+                                                    .map(|r| r.name.clone())
+                                                    .unwrap_or_default(),
+                                            ),
+                                    ),
+                            )
+                            .child(
+                                IconButton::new("filter-notes", icons::SEARCH)
+                                    .toggled(filter_on)
+                                    .tooltip(filter_tip)
+                                    .small()
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.toggle_filter(window, cx)
+                                    })),
+                            )
+                            .child(
+                                IconButton::new("collapse-folders", icons::COLLAPSE_ALL)
+                                    .tooltip("Collapse all folders")
+                                    .small()
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.collapse_folders(cx)),
+                                    ),
+                            )
+                            .child(
+                                IconButton::new("expand-folders", icons::EXPAND_ALL)
+                                    .tooltip("Expand all folders")
+                                    .small()
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.expand_folders(cx)),
                                     ),
                             ),
                     )
-                    .child(
-                        IconButton::new("filter-notes", icons::SEARCH)
-                            .toggled(self.filter_shown)
-                            .tooltip("Filter notes")
-                            .small()
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.toggle_filter(window, cx)),
-                            ),
-                    )
-                    .child(
-                        IconButton::new("collapse-folders", icons::COLLAPSE_ALL)
-                            .tooltip("Collapse all folders")
-                            .small()
-                            .on_click(cx.listener(|this, _, _, cx| this.collapse_folders(cx))),
-                    )
-                    .child(
-                        IconButton::new("expand-folders", icons::EXPAND_ALL)
-                            .tooltip("Expand all folders")
-                            .small()
-                            .on_click(cx.listener(|this, _, _, cx| this.expand_folders(cx))),
-                    ),
+                    // The field's row grows and fades in as it opens, and back
+                    // as it hides, so the tree under it slides.
+                    .when(reveal > 0.0, |head| {
+                        head.child(
+                            div()
+                                .h(px(FILTER_ROW_HEIGHT * reveal))
+                                .flex_shrink_0()
+                                .overflow_hidden()
+                                .opacity(reveal)
+                                .child(
+                                    div().px_3().pb(px(FILTER_ROW_GAP)).child(
+                                        TextField::new("sidebar-filter", &self.sidebar_filter)
+                                            .icon(icons::SEARCH),
+                                    ),
+                                ),
+                        )
+                    }),
             )
-            .when(self.filter_shown, |sidebar| {
-                sidebar.child(div().px_3().pb_2().child(
-                    TextField::new("sidebar-filter", &self.sidebar_filter).icon(icons::SEARCH),
-                ))
-            })
             // Scrolled through a handle of the view's own, so that a note can
             // be revealed in it (`reveal_note`).
             .child(
@@ -5784,7 +5923,9 @@ impl AppView {
                     ))
                     // The find card searches the preview, so it floats over
                     // the preview's corner and leaves the source uncovered.
-                    .when(self.find_open, |this| this.child(self.find_bar(cx))),
+                    .when(self.find_open, |this| {
+                        this.child(self.find_bar(self.pane_width / 2.0, cx))
+                    }),
             )
     }
 
@@ -5837,7 +5978,7 @@ impl AppView {
                     .child(self.on_reading_glass(page, side, cx))
                     .when(
                         self.find_open && matches!(self.page, Page::Note { .. }),
-                        |this| this.child(self.find_bar(cx)),
+                        |this| this.child(self.find_bar(self.pane_width, cx)),
                     ),
             )
     }
@@ -6745,6 +6886,7 @@ impl Render for AppView {
         // A pane the user hides or shows slides out or in; the page takes
         // the width that is left, frame by frame.
         self.sidebar_shown = mui::motion::drawer("sidebar-shown", self.sidebar_open, window, cx);
+        self.filter_reveal = mui::motion::drawer("filter-shown", self.filter_shown, window, cx);
         self.details_shown = mui::motion::drawer("details-shown", self.details_open, window, cx);
         let chrome = if self.fills_window() {
             0.0
@@ -7019,16 +7161,77 @@ const FIND_PREFILL: usize = 200;
 /// The find bar's field, and the room its counter keeps, in design units.
 const FIND_FIELD_WIDTH: f32 = 280.0;
 const FIND_COUNTER_WIDTH: f32 = 72.0;
-/// How far the find field shrinks in a narrow pane: its icon and a word of
-/// seven letters still fit (at 120 the seventh was cut).
+/// The room under the sidebar's filter field, and the height of its row:
+/// the field and that room.
+const FILTER_ROW_GAP: f32 = 8.0;
+const FILTER_ROW_HEIGHT: f32 = mui::text_field::HEIGHT + FILTER_ROW_GAP;
+
+/// How far the find field shrinks before the card gives up a part: its
+/// icon and a word of seven letters still fit (at 120 the seventh was cut).
 const FIND_FIELD_MIN_WIDTH: f32 = 150.0;
+/// The least the find field shrinks to, with only close beside it: its icon
+/// and two or three letters.
+const FIND_FIELD_LEAST: f32 = 80.0;
 /// A small icon button of gpui-mui: its padding on both sides of the icon.
 const FIND_ICON_BUTTON: f32 = 28.0;
-/// The least the find card shrinks to: the field at its least, the card's
-/// border, padding and four gaps, the counter and the three buttons. In a
-/// pane narrower than that the card reaches left, past the pane's edge.
-const FIND_CARD_MIN_WIDTH: f32 =
-    FIND_FIELD_MIN_WIDTH + 2.0 + 16.0 + 16.0 + FIND_COUNTER_WIDTH + 3.0 * FIND_ICON_BUTTON;
+/// The find card's border and padding, left and right together.
+const FIND_CARD_FRAME: f32 = 2.0 + 16.0;
+/// The gap between two parts of the find card.
+const FIND_CARD_GAP: f32 = 4.0;
+
+/// What the find card holds beside its field and close, and how far its
+/// field shrinks, in the room it has.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct FindCard {
+    /// The counter, "3/12".
+    counter: bool,
+    /// The buttons for the previous and the next match.
+    steps: bool,
+    /// The least width of the field.
+    field_min: f32,
+}
+
+impl FindCard {
+    /// The width of everything but the field: the border and padding, close,
+    /// the parts held, and a gap before each.
+    fn rest(counter: bool, steps: bool) -> f32 {
+        let part = |held: bool, width: f32| if held { FIND_CARD_GAP + width } else { 0.0 };
+        FIND_CARD_FRAME
+            + part(counter, FIND_COUNTER_WIDTH)
+            + part(steps, 2.0 * FIND_ICON_BUTTON + FIND_CARD_GAP)
+            + part(true, FIND_ICON_BUTTON)
+    }
+
+    /// The least width of the card: its field at its least and the rest.
+    fn min_width(self) -> f32 {
+        self.field_min + Self::rest(self.counter, self.steps)
+    }
+}
+
+/// The find card for `room` design units between the margins of its page, so
+/// that it never reaches out of the page, over the pane beside it. With room
+/// to spare it holds every part and the field shrinks, down to
+/// `FIND_FIELD_MIN_WIDTH`. With less it gives up the two step buttons, whose
+/// keys still work, then the counter, which says where those keys are and
+/// when nothing is found, so it stays longer; then the field shrinks
+/// further, down to `FIND_FIELD_LEAST`.
+fn find_card(room: f32) -> FindCard {
+    for (counter, steps) in [(true, true), (true, false)] {
+        if room >= FindCard::rest(counter, steps) + FIND_FIELD_MIN_WIDTH {
+            return FindCard {
+                counter,
+                steps,
+                field_min: FIND_FIELD_MIN_WIDTH,
+            };
+        }
+    }
+    FindCard {
+        counter: false,
+        steps: false,
+        field_min: (room - FindCard::rest(false, false))
+            .clamp(FIND_FIELD_LEAST, FIND_FIELD_MIN_WIDTH),
+    }
+}
 /// The shadow of the find card, as the menus' (gpui-mui `surfaces::paper`).
 const FIND_ELEVATION: usize = 8;
 /// How far the find card is from the top of the page, and from its left
@@ -7039,7 +7242,8 @@ const FIND_CARD_TOP: f32 = 8.0;
 const FIND_CARD_RIGHT: f32 = 24.0;
 /// How far below the top of the note a revealed match is kept: clear of the
 /// find card, which is its top gap, the field (the tallest part), its
-/// vertical padding and border, and 8 of air.
+/// vertical padding and border, and 8 of air. The room above the note's
+/// start while find is open is as tall.
 const FIND_REVEAL_INSET: f32 = FIND_CARD_TOP + mui::text_field::HEIGHT + 8.0 + 2.0 + 8.0;
 
 /// The placeholder for a search field `width` design units wide (icon and
@@ -7489,6 +7693,33 @@ mod tests {
         let (padding, icon) =
             crate::mui::button::icon_button_metrics(crate::mui::button::Scale::Small);
         assert_eq!(super::FIND_ICON_BUTTON, 2.0 * padding + icon);
+    }
+
+    #[test]
+    fn the_find_card_gives_up_parts_to_stay_in_its_page() {
+        use super::{FIND_FIELD_LEAST, FIND_FIELD_MIN_WIDTH, FindCard, find_card};
+        let card = |counter, steps, field_min| FindCard {
+            counter,
+            steps,
+            field_min,
+        };
+        // Every part: the field at its least, the counter and three buttons.
+        assert_eq!(FindCard::rest(true, true), 190.0);
+        assert_eq!(find_card(900.0), card(true, true, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(340.0), card(true, true, FIND_FIELD_MIN_WIDTH));
+        // The two step buttons go first, then the counter.
+        assert_eq!(find_card(339.0), card(true, false, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(276.0), card(true, false, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(275.0), card(false, false, FIND_FIELD_MIN_WIDTH));
+        assert_eq!(find_card(200.0), card(false, false, FIND_FIELD_MIN_WIDTH));
+        // Then the field takes what is left, down to its least.
+        assert_eq!(find_card(190.0), card(false, false, 140.0));
+        assert_eq!(find_card(60.0), card(false, false, FIND_FIELD_LEAST));
+        // Whatever it holds, the card fits in its room until the field is
+        // at its least.
+        for room in (130..=900).map(|room| room as f32) {
+            assert!(find_card(room).min_width() <= room, "room {room}");
+        }
     }
 
     #[test]

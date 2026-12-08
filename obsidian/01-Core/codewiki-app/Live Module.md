@@ -16,21 +16,21 @@ Most pages of the app are notes that the vault holds as Markdown files. Some thi
 
 ## How it works
 
-The app calls a page function after it has the backend's answer. `AppView::open_symbol` calls `symbol_page`, `run_search` calls `search_page`, `open_hotspots` calls `hotspots_page`, and `open_file` calls `file_page` with three answers: context, risk and radius. Home is built by `home_page` from a `HomeInput`, on every frame.
+The app calls a page function after it has the backend's answer: `open_symbol` calls `symbol_page`, `run_search` calls `search_page`, `open_hotspots` calls `hotspots_page`, and `open_file` calls `file_page` with three answers: context, risk and radius. Home is built by `home_page` from a `HomeInput`, on every frame.
 
 Small helpers read the JSON. `string` gives an empty text for a missing field, `list` an empty list for a missing array, and `number` a dash for null. Rows come from `symbol_row`, `file_row` and `note_rows`, each with an `Action`.
 
 Search hits go through `hit_groups`, which sorts them under Notes, Symbols and Files. `hit_target` decides what a hit opens, and `plain_snippet` strips Markdown from a snippet.
 
-`proposal_page` shows one review proposal as a diff. A retire proposal goes to `retire_page`, which lists the notes that name only gone files and warns that approving deletes the ticked ones.
+`proposal_page` shows one review proposal as a diff. A retire proposal goes to `retire_page`, which warns that approving deletes the ticked notes.
 
-`sync_page` shows what a sync did. Its stats count notes whose explanation may be behind and those never explained, and an alert says how many wait for a coding agent. A fourth stat, Behind, edited by hand, shows only when `behind_edited` is not empty. Those notes are behind too, but no agent's queue lists them, so the waiting count leaves them out.
+`sync_page` shows what a sync did: notes whose explanation may be behind, notes never explained, and an alert for how many wait for a coding agent.
 
-`home_page` puts the logo first. It adds an alert when a newer release waits, and another when the open repository has no wiki yet. The search block appears only when a project was opened in the app before (`home_has_search`). Then come the Open folder row, the projects newest first, and a Folder not found list.
+`home_page` puts the logo first. It adds an alert when a newer release waits, and another when the open repository has no wiki yet. The search block appears only when a project was opened before (`home_has_search`). Then come the Open folder row and the Recent projects list, newest first.
 
-`recent_matches` feeds Home's search. `path_matches` uses `word_start` of the [[Find Module]].
+Home's search filters that list in place. `HomeInput` carries the field's `query` and a `highlight` index. With a non-blank query the list is `home_matches`: projects whose name holds the query, then those whose folder matches it (`path_matches`, which uses `word_start` of the [[Find Module]]), each in recency order. The row at `highlight` gets `Row::highlighted`: the one Enter opens. While filtering, the Folder not found list is left out, and no hit shows "No recent project matches".
 
-`waiting_page` shows the notes that wait for a coding agent. `explanation_lines` and `agent_view_line` give the details pane its lines. `kept_by` checks the file system.
+`waiting_page` shows the notes that wait for a coding agent. `kept_by` checks the file system.
 
 ## Items
 
@@ -82,9 +82,11 @@ And 21 more items.
 - `kept_by` reads the file system and follows links. Call it when Home's data is refreshed, never while a page is built, since Home is built every frame.
 - A parent entry wins over a folder's own entry in `kept_by`, because removing the own entry would leave the folder kept.
 - `waiting_count` is 0 until the queue has been read, and `waiting_page` takes `None` while it is being read.
-- Home's search matches a folder path only where a folder name or a word in it starts with the query, so a short query does not match every path through `AppData`. A query with a slash matches anywhere in the path.
+- Home's search matches a folder path only where a folder name or a word in it starts with the query. A query with a slash matches anywhere.
+- `home_matches` has no cap and gives nothing for a blank query. The page and the app's Enter and arrow keys both ask it, so they agree on the order.
+- The highlight shows only while the list is filtered. Past the last row it falls back to the last.
 - A linked worktree has no row of its own. It shows only as a count on its project, or while it is the open repository.
-- The offline page does not return to a backend on this machine by itself. It offers a button, because that backend could show other wikis or none.
+- The offline page does not return to a backend on this machine by itself.
 
 ## See also
 

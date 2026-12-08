@@ -1,8 +1,9 @@
 // Modified for CodeWiki: `TextViewState` reports its headings and where a
 // block starts (`DocumentHeading`, `headings`, `block_top`,
 // `markdown_headings`), and a reveal keeps its line below an inset the app
-// sets (`set_reveal_inset`); see NOTICE at the root of the CodeWiki
-// repository.
+// sets (`set_reveal_inset`), and the view can hold room above its first block
+// for something the app draws over it (`set_top_space`); see NOTICE at the
+// root of the CodeWiki repository.
 
 use futures::Stream as _;
 #[cfg(not(target_family = "wasm"))]
@@ -212,6 +213,8 @@ pub struct TextViewState {
     pub(super) pending_reveal: Option<PendingReveal>,
     // Modified for CodeWiki: see `set_reveal_inset`.
     reveal_inset: Pixels,
+    // Modified for CodeWiki: see `set_top_space`.
+    top_space: Pixels,
     pub(super) selection_revision: usize,
     compatible_layout_update: bool,
     layout_text_style: Option<(gpui::TextStyle, Pixels)>,
@@ -310,6 +313,7 @@ impl TextViewState {
             range_highlights: None,
             pending_reveal: None,
             reveal_inset: px(0.),
+            top_space: px(0.),
             selection_revision: 0,
             compatible_layout_update: false,
             layout_text_style: None,
@@ -745,6 +749,35 @@ impl TextViewState {
     /// drawn over, which a reveal keeps its line below. Zero by default.
     pub fn set_reveal_inset(&mut self, inset: Pixels) {
         self.reveal_inset = inset;
+    }
+
+    /// Modified for CodeWiki: extra room above the first block, inside the
+    /// scrolled content, for something the app draws over the top of the
+    /// view. Scrolled up into it, the first lines show below that thing.
+    /// Changing it keeps what is on screen where it is. Zero by default;
+    /// only a [`Self::scrollable`] view draws it.
+    pub fn set_top_space(&mut self, space: Pixels, cx: &mut Context<Self>) {
+        let old = self.top_space;
+        if space == old {
+            return;
+        }
+        self.top_space = space;
+        let list = &self.list_state;
+        if list.item_count() > 0 {
+            // The first block's height is measured again, and the scroll
+            // offset inside it moves by as much, so the text stays put. A
+            // scroll top further down is held by its own block, which the
+            // room above does not move.
+            list.remeasure_items(0..1);
+            let top = list.logical_scroll_top();
+            if top.item_ix == 0 {
+                list.scroll_to(ListOffset {
+                    item_ix: 0,
+                    offset_in_item: (top.offset_in_item + space - old).max(px(0.)),
+                });
+            }
+        }
+        cx.notify();
     }
 
     /// Scroll the line `range` starts on into view, `range` indexing the
@@ -1252,6 +1285,8 @@ impl Render for TextViewState {
                         None
                     },
                     &node_cx,
+                    // Modified for CodeWiki: see `set_top_space`.
+                    self.top_space,
                     window,
                     cx,
                 )),

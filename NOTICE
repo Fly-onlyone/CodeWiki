@@ -53,8 +53,11 @@ link under the pointer in a TextView takes a hover style the app sets
 (LinkHoverStyle), and a TextViewState reports the headings of its document
 and where a block starts (DocumentHeading, headings, block_top,
 markdown_headings), and a reveal of a range keeps its line below an inset the
-app sets (set_reveal_inset). The changed files are src/text/style.rs,
-src/text/inline.rs, src/text/node.rs, src/text/range_highlight.rs and
-src/text/state.rs; each says so at
+app sets (set_reveal_inset); a scrollable view also holds room above its first
+block for something the app draws over its top, and changing that room keeps
+what is on screen in place (set_top_space). The changed files are
+src/text/style.rs, src/text/inline.rs, src/text/node.rs,
+src/text/range_highlight.rs, src/text/document.rs and src/text/state.rs; each
+says so at
 the top or at the change. The hover style is asked of gpui-kit in
 https://github.com/longbridge/gpui-kit/issues/4116.

@@ -1,5 +1,10 @@
+// Modified for CodeWiki: `render_root` puts room above the first block of a
+// scrollable list (`TextViewState::set_top_space`); see NOTICE at the root of
+// the CodeWiki repository.
+
 use gpui::{
-    App, IntoElement, ListState, ParentElement as _, SharedString, Styled as _, Window, div,
+    App, IntoElement, ListState, ParentElement as _, Pixels, SharedString, Styled as _, Window,
+    div, px,
 };
 
 use std::{
@@ -237,10 +242,13 @@ impl ParsedDocument {
             .join("\n\n")
     }
 
+    /// Modified for CodeWiki: `top_space` is room above the first block of a
+    /// scrollable list, set by `TextViewState::set_top_space`.
     pub(super) fn render_root(
         &self,
         list_state: Option<ListState>,
         node_cx: &NodeContext,
+        top_space: Pixels,
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
@@ -281,20 +289,25 @@ impl ParsedDocument {
                 move |ix, window, cx| {
                     let is_last = ix + 1 == blocks.len();
                     let (is_first, prev) = flow_position(&blocks, ix);
-                    blocks[ix]
-                        .render_block(
-                            NodeRenderOptions {
-                                ix,
-                                is_last,
-                                is_first,
-                                prev,
-                                ..options
-                            },
-                            &node_cx,
-                            window,
-                            cx,
-                        )
-                        .into_any_element()
+                    let block = blocks[ix].render_block(
+                        NodeRenderOptions {
+                            ix,
+                            is_last,
+                            is_first,
+                            prev,
+                            ..options
+                        },
+                        &node_cx,
+                        window,
+                        cx,
+                    );
+                    // Modified for CodeWiki: the room above the first block
+                    // is part of its item, so the list scrolls into it.
+                    if ix == 0 && top_space > px(0.) {
+                        div().pt(top_space).child(block).into_any_element()
+                    } else {
+                        block.into_any_element()
+                    }
                 }
             })
             .size_full(),

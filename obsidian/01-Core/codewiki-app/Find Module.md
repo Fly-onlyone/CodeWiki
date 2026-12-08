@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-Case-insensitive text search for the app. The sidebar filter uses it to match note names and folders. Find in note (Ctrl+F) uses it to list every match in the open note, step through them, and show a counter such as 3/12.
+Case-insensitive text search for the app. The sidebar filter and Home's search of recent projects use it to match names and folders. Find in note (Ctrl+F) uses it to list every match in the open note, step through them, and show a counter such as 3/12.
 
 The hard part is that lower-casing can change a string's length. The query is searched in a lower-cased copy, and each hit is mapped back to byte ranges of the original text, so callers can slice or highlight the text they own. `Finder` also keeps the user's place when the note's text is rebuilt, and when a long note has not been parsed yet.
 
@@ -18,19 +18,21 @@ The hard part is that lower-casing can change a string's length. The query is se
 
 ## How it works
 
-`matches` lower-cases the query, then `fold` lower-cases the text one character at a time. `fold` also records, for each byte of the result, which original character it came from and whether it is the first byte of that character's lower-case form.
+`matches` lower-cases the query, then `fold` lower-cases the text one character at a time. `fold` also records, for each byte of the result, which original character it came from.
 
-`matches` then runs a plain substring search on the folded text. For each hit it takes the start from the origin table. If the hit stops where a new original character begins, that is the end; if it stops inside one character's lower-case form, the whole character is taken. Hits never overlap. An empty query finds nothing.
+`matches` then runs a plain substring search on the folded text and maps each hit back through the origin table. A hit that stops inside one character's lower-case form takes the whole character. Hits never overlap. An empty query finds nothing.
 
-`first` is the first hit of `matches`. `word_start` is for folder paths. It keeps only a hit at the start of the path or right after one of `WORD_BREAKS`, so "al" does not match `AppData\Local` in the middle of a word. A query with a slash or backslash is a piece of the path and may match anywhere.
+`first` is the first hit of `matches`. `word_start` is for folder paths. It keeps only a hit at the start of the path or right after one of `WORD_BREAKS`, so "al" does not match `AppData\Local`. A query with a slash or backslash may match anywhere. The sidebar filter and Home's search share it.
 
 `Finder` holds the match list and a current index, and has three ways to search:
 
 - `search`: a new note or query. It starts at the first match.
-- `search_again`: the same note's text built again (a reload, a drawn diagram). It keeps the match number, or takes the last one if there are fewer. It returns true when there was no match before and there is one now, so the app scrolls to it.
+- `search_again`: the same note's text built again. It keeps the match number, or takes the last one if there are fewer. It returns true when there was no match before and there is one now, so the app scrolls to it.
 - `wait`: another note whose text is not parsed yet. It forgets all matches.
 
-`next` and `previous` wrap around. `clear` resets everything when the bar closes. `label` gives the counter text.
+`next` and `previous` wrap around. `clear` resets everything. `label` gives the counter text.
+
+In the app, `mark_finds` paints the matches in the note's view, the current one in another color, and reveals it. `find_bar` draws the find card: a box floating in the page's top right corner, over the note, with the field, counter, previous, next and close. It does not move the text.
 
 ## Items
 
@@ -54,7 +56,9 @@ The hard part is that lower-casing can change a string's length. The query is se
 - A match that touches only part of a character's lower-case form widens to the whole character, so a one-letter query can highlight `İ` whole.
 - `word_start` does not match in the middle of a word, so "ore" does not find `cw-core`; a query with a separator does match anywhere.
 - `Finder::label` shows nothing for an empty query, and also while the finder waits for a long note to be parsed. Only a real search with no hit says "No results".
-- `search_again` keeps the match number even when no match is left, so matches that come back reappear at the old number and are scrolled into view.
+- `search_again` keeps the match number even when no match is left, so matches that come back reappear at the old number.
+- The find card covers the top of the note. `mark_finds` sets a reveal inset on the note's view (`FIND_REVEAL_INSET`, in the vendored `gpui-base`), so a revealed match stops below the card. If the card's size changes, the constant must follow.
+- In a narrow pane the field shrinks to `FIND_FIELD_MIN_WIDTH`; below that the card reaches left past the pane's edge.
 
 ## See also
 

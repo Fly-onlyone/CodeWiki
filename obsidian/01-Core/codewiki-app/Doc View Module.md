@@ -20,15 +20,15 @@ The page is its own view, `DocPage`, drawn cached, so a ripple or hover in the w
 
 `strips` cuts a page into strips: the title, one strip for each block, and for a table of more than 12 rows (`SPLIT_ROWS`) a head strip plus one strip for each row. `DocPage` hands them to a GPUI `list`, which builds only the strips on screen plus 400 px beyond (`OVERDRAW`). `draw_strip` adds the side gutter, spacing, and a staggered entrance for the first strips.
 
-`draw` turns one block into elements. Controls report through `on_action`. `show` swaps the page: a new page starts at the top, the same page with new content keeps its scroll place (`kept_top` clamps it). A zoom change re-measures the list.
+`draw` turns one block into elements. Controls report through `on_action`. `draw_row` draws a [[Row]] as a list item button: its `selected` and `highlighted` marks become the button's own states. `show` swaps the page: a new page starts at the top, the same page with new content keeps its scroll place (`kept_top` clamps it). A zoom change re-measures the list.
 
-`column` draws a short page whole with live controls, such as a settings category. Only it has `Controls` for text inputs and selects, since those belong to the view that handles their events. Settings blocks share one row layout: name and help on the left, control on the right, and under it the reason it is locked or the news about its last change.
+`column` draws a short page whole with live controls, such as a settings category. Only it has `Controls` for text inputs and selects. Settings blocks share one row layout: name and help on the left, control on the right, and under it the lock reason or the last change's news.
 
-`select_control` draws the closed control of a select. A click asks the owner to open the list. When the block has `typeahead` set, typing finds a choice, and the view runs that choice's action through `on_action`, as a click on a row of the list would.
+`select_control` draws the closed control of a select. A click asks the owner to open the list. With `typeahead` set, typing finds a choice, and the view runs its action through `on_action`.
 
 `line` turns spans into one wrapping run of text. A line with links becomes a `LinkedLine`, which keeps the index of the hovered link.
 
-`Search` draws Home's search field from a `SearchSlot`, which `DocPage::set_search` takes from the app. The app owns the input and the list under it. The field sends Escape, Up and Down to the app through `on_key`, since the app's own key handlers never see keys typed beside it.
+`Search` draws Home's search field from a `SearchSlot`, which `DocPage::set_search` takes from the app. The app owns the input. As the text changes it draws the page again, so the list shows only the matches, and it moves the highlight. The field sends Escape, Up and Down to the app through `on_key`, since the app's own key handlers never see keys typed beside it.
 
 ## Items
 
@@ -73,7 +73,7 @@ And 32 more items.
 
 ## Gotchas
 
-- `notify_after_draw` defers the notify. A notify made during a frame marks the view but asks for no frame, so with reduced motion a new page stayed blank until the pointer moved. `PageSlot::set` and `DocPage::set_search` use it.
+- `notify_after_draw` defers the notify. A notify made during a frame marks the view but asks for no frame, so with reduced motion a new page stayed blank until the pointer moved. `PageSlot::set` and `DocPage::set_search` use it, and so does the app when it changes a note view's top room for the find card (`space_for_find`) or when the find results change.
 - `PageSlot::set` is cheap each frame. It tells the reader only when the place changed. `DocPage::show` and `set_search` are cheap each frame too.
 - The page ids include a serial, so state kept for one page does not leak into the next.
 - `LinkedLine` is used only when a line has a link. Its highlight index points into the highlight list, so keep link and highlight pushes in step.
@@ -81,6 +81,7 @@ And 32 more items.
 - `DocPage` has no `Controls`. A `Field` or `Secret` input draws nothing there, and a `Select` shows only its chosen label, with no typeahead. Pages with those controls must go through `column`.
 - Typeahead runs the action of every choice it finds, one per key. The block's `typeahead` flag must stay off for a setting sent to the backend.
 - `Block::Search` draws nothing without a `SearchSlot`. `column` never has one.
+- A key the app used does not reach the input. Home's search keys return true only when they did something, so Escape on an empty field passes on as usual.
 - A table inside a card is never split into row strips, however long it is.
 
 ## See also

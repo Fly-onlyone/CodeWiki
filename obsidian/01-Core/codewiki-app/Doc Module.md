@@ -19,12 +19,12 @@ This module holds the data a generated page is made of. A page function turns ba
 A page function builds a [[Doc]] from backend data with these pieces.
 
 - Text is a [[Span]] (`text`, `strong`, `code`) or a link span (`file`, `symbol`, `note`) that carries an [[Action]]. A `Line` is a list of spans. `rich` turns backend text into a line: every second part between backticks becomes code.
-- Tables are built from `Column::new` or `Column::numeric` and `Table::row`, with one `Cell` per column. A cell is a line, a chip with a tone, or a share bar.
-- `Stat` is a headline number with an optional hint and a tone. `Row` is a pressable row with an icon, a detail and optional aside buttons (`Aside`). `Choice` and `Press` feed choice groups, selects and button rows.
-- Settings controls are blocks too: `Switch`, `Select`, `Field`, `Secret`, `Setting`, `Choices` and `Buttons`. A control can carry a lock text that says why it cannot be changed, and a note that shows saving, saved or an error. A `Field` holds only an id: the typed text lives in the input the app keeps for that id. A `Select` has a `typeahead` flag: when set, typing on the closed control chooses, and each key runs the action of the choice it finds.
-- `SecretState` says whether a secret setting is empty, being replaced, saved (with its last characters) or unreadable. Its `text` gives the line the page shows in place of the input.
-- `Progress` shows how far long work is. A bar that is not `moving` stands still, as for work that waits.
-- `Logo` draws the app's logo. `Search` marks the place of Home's search field. Its input belongs to the app, not to the `Doc`.
+- Tables are built from `Column::new` or `Column::numeric` and `Table::row`, with one `Cell` per column: a line, a chip with a tone, or a share bar.
+- `Stat` is a headline number with a hint and a tone. [[Row]] is a pressable row with an icon, a detail and optional `Aside` buttons. It has two marks: `selected` (the current item) and `highlighted` (the row a key would open). `Choice` and `Press` feed choice groups, selects and button rows.
+- Settings controls are blocks: `Switch`, `Select`, `Field`, `Secret`, `Setting`, `Choices` and `Buttons`. A control can carry a lock text and a note that shows saving, saved or an error. A `Field` holds only an id: the typed text lives in the app's input. A `Select` with `typeahead` set chooses as keys are typed, and each key runs the action of the choice it finds.
+- `SecretState` says whether a secret is empty, being replaced, saved (with its last characters) or unreadable.
+- `Progress` shows how far long work is; a bar that is not `moving` stands still.
+- `Logo` draws the app's logo. `Search` marks the place of Home's search field. Its input belongs to the app: it builds Home's page again from the field's text, so the Recent projects list shows only matches, one row highlighted.
 
 Test-only helpers on `Doc` read a page back: `flat`, `tables`, `headings`, `words`, `actions` and `fields`.
 
@@ -75,10 +75,11 @@ And 3 more items.
 - `Table::row` checks the cell count against the column count only with a debug assertion. A release build draws a ragged row without a warning.
 - `rich` has no escape for a backtick. A text with an odd number of backticks turns its tail into code.
 - `symbol` labels a link with the last part of the qualified name only, so two symbols with the same last part look alike. The link target keeps the full name.
-- `Block::Search` holds no input. A page drawn without the app's input leaves the place empty, so a test cannot see the field.
+- `Block::Search` holds no input. A page drawn without the app's input leaves the place empty.
+- `Row::highlighted` is not `selected`. Home sets it only while its list is filtered.
 - `plain`, `Cell::plain` and the `Doc` read-back helpers exist only in tests.
 - `Doc::actions` skips locked switches, selects and secrets, and disabled buttons. A row's aside actions come right after the row's own. `Doc::fields` still lists a locked field.
-- A page that adds a switch needs a matching `Action` variant that carries the state the click asks for, as `AgentsOpen` and `AgentsClose` do for the two switches that govern what coding agents may do with the project list.
+- A page that adds a switch needs a matching `Action` variant that carries the state the click asks for, as `AgentsOpen` and `AgentsClose` do.
 
 ## See also
 

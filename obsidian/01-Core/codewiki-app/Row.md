@@ -16,7 +16,9 @@ A `Row` is one line of a list in the app's own pages: an icon, a label, an actio
 
 ## How it works
 
-`Row::new` takes the icon, the label and the [[Action]] that a press runs. Builder methods then adjust it: `code` sets the label in the code font, `detail` adds a second, quieter text after the label, `selected` draws it as the current item of the list, and `aside` adds a small round icon button at the row's end, after the ones added before. An `Aside` has its own icon, tooltip, `on` state (drawn switched on) and action. A click on an aside runs the aside's action, not the row's.
+`Row::new` takes the icon, the label and the [[Action]] that a press runs. Builder methods then adjust it: `code` sets the label in the code font, `detail` adds a second, quieter text after the label, `selected` draws it as the current item of the list, `highlighted` draws it as the row a key would open, and `aside` adds a small round icon button at the row's end, after the ones added before. An `Aside` has its own icon, tooltip, `on` state (drawn switched on) and action. A click on an aside runs the aside's action, not the row's.
+
+Home's Recent projects list uses both marks: the open project is `selected`, and while the list is filtered the row Enter would open is `highlighted`.
 
 ## Items
 
@@ -48,6 +50,7 @@ Members:
 - Order of `aside` calls is the order of the buttons at the row's end.
 - Give every `Aside` a tooltip: the icon alone may not say what a click does.
 - A press on an aside does not also press the row.
+- `selected` and `highlighted` are separate. A row can be both, and the highlight does not mean the row is the open item.
 
 ## See also
 

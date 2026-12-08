@@ -44,7 +44,7 @@ impl Suggestions {
     }
 
     /// Show `groups`, found for `query` in the app itself, with no row
-    /// highlighted: Home's search of the projects opened before.
+    /// highlighted: the sidebar's filter of the notes.
     pub fn show_targets(&mut self, query: &str, groups: Vec<(&'static str, Vec<HitTarget>)>) {
         self.query = query.trim().to_string();
         self.groups = groups;

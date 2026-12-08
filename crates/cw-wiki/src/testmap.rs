@@ -1575,6 +1575,111 @@ fn distances<'a>(
     seen
 }
 
+/// The file dependency graph with its files numbered in path order, and a
+/// breadth-first search over it that finds the test files reaching a file.
+///
+/// Numbering in path order makes sorting numbers sort by path. The table of
+/// step counts and the queue are kept between searches; a search clears only
+/// the entries it set.
+struct TestReach<'a> {
+    /// The file of each number.
+    paths: Vec<&'a str>,
+    number_of: HashMap<&'a str, u32>,
+    /// The numbers of the files that depend on each file, in path order.
+    next: Vec<Vec<u32>>,
+    /// Whether each file is a test file.
+    is_test: Vec<bool>,
+    /// Steps from the start of the running search; [`Self::UNSEEN`] when the
+    /// search has not reached the file.
+    steps: Vec<u32>,
+    /// The numbers the running search set in `steps`.
+    touched: Vec<u32>,
+    queue: Vec<u32>,
+}
+
+impl<'a> TestReach<'a> {
+    const UNSEEN: u32 = u32::MAX;
+
+    /// The graph of `dependents` (file -> files that depend on it) over
+    /// `sources`, `tests` and every file `dependents` names.
+    fn new(
+        sources: &'a [String],
+        tests: impl Iterator<Item = &'a str>,
+        dependents: &'a HashMap<String, BTreeSet<String>>,
+    ) -> Self {
+        let tests: Vec<&str> = tests.collect();
+        let mut paths: Vec<&str> = sources.iter().map(String::as_str).collect();
+        paths.extend(tests.iter().copied());
+        for (file, users) in dependents {
+            paths.push(file);
+            paths.extend(users.iter().map(String::as_str));
+        }
+        paths.sort_unstable();
+        paths.dedup();
+        let number_of: HashMap<&str, u32> = paths.iter().zip(0..).map(|(p, n)| (*p, n)).collect();
+        let mut next = vec![Vec::new(); paths.len()];
+        for (file, users) in dependents {
+            next[number_of[file.as_str()] as usize] =
+                users.iter().map(|u| number_of[u.as_str()]).collect();
+        }
+        let mut is_test = vec![false; paths.len()];
+        for test in tests {
+            is_test[number_of[test] as usize] = true;
+        }
+        Self {
+            steps: vec![Self::UNSEEN; paths.len()],
+            paths,
+            number_of,
+            next,
+            is_test,
+            touched: Vec::new(),
+            queue: Vec::new(),
+        }
+    }
+
+    /// The test files that depend on `start`, directly or through other
+    /// files, with their step counts, in path order. `start` itself is left
+    /// out, and so is a file that is no node of the graph.
+    fn reaching(&mut self, start: &str) -> Vec<(&'a str, u32)> {
+        let Some(&first) = self.number_of.get(start) else {
+            return Vec::new();
+        };
+        self.steps[first as usize] = 0;
+        self.touched.push(first);
+        self.queue.push(first);
+        let mut head = 0;
+        while head < self.queue.len() {
+            let current = self.queue[head] as usize;
+            head += 1;
+            let hop = self.steps[current] + 1;
+            for &node in &self.next[current] {
+                if self.steps[node as usize] == Self::UNSEEN {
+                    self.steps[node as usize] = hop;
+                    self.touched.push(node);
+                    self.queue.push(node);
+                }
+            }
+        }
+        let mut found: Vec<u32> = self
+            .touched
+            .iter()
+            .copied()
+            .filter(|&n| self.is_test[n as usize] && self.steps[n as usize] > 0)
+            .collect();
+        found.sort_unstable();
+        let out = found
+            .into_iter()
+            .map(|n| (self.paths[n as usize], self.steps[n as usize]))
+            .collect();
+        for &n in &self.touched {
+            self.steps[n as usize] = Self::UNSEEN;
+        }
+        self.touched.clear();
+        self.queue.clear();
+        out
+    }
+}
+
 /// Tests per file and the files nothing tests.
 pub fn test_map(root: &Path, index: &Index) -> Result<TestMap> {
     let indexed = Indexed::read(index)?;
@@ -1594,6 +1699,11 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
         .iter()
         .map(|t| (t.path.as_str(), t))
         .collect();
+    let mut reach = TestReach::new(
+        &facts.sources,
+        facts.test_files.iter().map(|t| t.path.as_str()),
+        &facts.dependents,
+    );
     let files: Vec<FileTests> = facts
         .sources
         .iter()
@@ -1602,8 +1712,8 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
             let mut indirect = Vec::new();
             let mut nearest: Option<(u32, Vec<String>)> = None;
             // In path order, so each list is too.
-            for (file, hops) in distances(path, &facts.dependents) {
-                let Some(test) = own.get(file).filter(|_| hops > 0) else {
+            for (file, hops) in reach.reaching(path) {
+                let Some(test) = own.get(file) else {
                     continue;
                 };
                 if hops == 1 {
@@ -1912,5 +2022,48 @@ mod tests {
             BTreeMap::from([("a", 0), ("b", 1), ("c", 2), ("d", 2)])
         );
         assert_eq!(distances("zzz", &next), BTreeMap::from([("zzz", 0)]));
+    }
+
+    #[test]
+    fn the_numbered_search_finds_what_distances_finds() {
+        // A cycle (a, b, c), two routes of different length to `t2` and `t4`,
+        // `lonely` that nothing depends on, and test files one, two and
+        // three steps from `a`; `t4` is four steps from `x`.
+        let edges = [
+            ("a", "b"),
+            ("b", "c"),
+            ("c", "a"),
+            ("a", "t1"),
+            ("b", "t2"),
+            ("t1", "d"),
+            ("d", "e"),
+            ("e", "t4"),
+            ("c", "t2"),
+            ("t2", "t4"),
+            ("x", "a"),
+        ];
+        let mut next: HashMap<String, BTreeSet<String>> = HashMap::new();
+        for (from, to) in edges {
+            next.entry(from.into()).or_default().insert(to.into());
+        }
+        let sources: Vec<String> = ["a", "b", "c", "d", "e", "lonely", "x"]
+            .map(String::from)
+            .into();
+        let tests = ["t1", "t2", "t4", "t0"];
+        let mut reach = TestReach::new(&sources, tests.into_iter(), &next);
+        // Twice over, so a start sees nothing left by the one before.
+        for _ in 0..2 {
+            for start in sources.iter().map(String::as_str).chain(tests) {
+                let want: Vec<(&str, u32)> = distances(start, &next)
+                    .into_iter()
+                    .filter(|(file, hops)| tests.contains(file) && *hops > 0)
+                    .collect();
+                assert_eq!(reach.reaching(start), want, "from {start}");
+            }
+        }
+        assert_eq!(reach.reaching("a"), [("t1", 1), ("t2", 2), ("t4", 3)]);
+        assert_eq!(reach.reaching("x"), [("t1", 2), ("t2", 3), ("t4", 4)]);
+        assert!(reach.reaching("lonely").is_empty());
+        assert!(reach.reaching("not in the graph").is_empty());
     }
 }

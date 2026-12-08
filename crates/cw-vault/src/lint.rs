@@ -229,7 +229,10 @@ pub fn lint(text: &str, path: &str, kind: NoteKind, registry: &Registry, mode: M
 
     if mode == Mode::Strict
         && note.code_languages.iter().any(|l| l == "mermaid")
-        && kind != NoteKind::Flow
+        && !matches!(
+            kind,
+            NoteKind::Flow | NoteKind::Workflow | NoteKind::Operations
+        )
     {
         push(
             "mermaid-placement",
@@ -493,6 +496,29 @@ mod tests {
         assert_eq!(max_words(NoteKind::Suite), CONCEPT_MAX_WORDS);
         assert_eq!(max_words(NoteKind::Integration), INTEGRATION_MAX_WORDS);
         assert_eq!(max_words(NoteKind::Pattern), MAX_WORDS);
+    }
+
+    #[test]
+    fn a_diagram_belongs_in_a_flow_a_workflow_or_an_operations_note() {
+        let text = good().replace(
+            "## See also",
+            "```mermaid
+flowchart LR
+    a --> b
+```
+
+## See also",
+        );
+        let placement = |kind| {
+            lint(&text, "01-Core/Widget.md", kind, &registry(), Mode::Strict)
+                .iter()
+                .filter(|i| i.rule == "mermaid-placement")
+                .count()
+        };
+        assert_eq!(placement(NoteKind::Flow), 0);
+        assert_eq!(placement(NoteKind::Workflow), 0);
+        assert_eq!(placement(NoteKind::Operations), 0);
+        assert_eq!(placement(NoteKind::Concept), 1);
     }
 
     #[test]

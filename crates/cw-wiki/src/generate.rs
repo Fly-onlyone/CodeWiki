@@ -313,6 +313,8 @@ fn adopted_kind(path: &str, note: &Note) -> NoteKind {
         NoteKind::Glossary
     } else if has("test-suite") {
         NoteKind::Suite
+    } else if has("ci-workflow") {
+        NoteKind::Workflow
     } else if has("operations") {
         NoteKind::Operations
     } else if has("flow") {

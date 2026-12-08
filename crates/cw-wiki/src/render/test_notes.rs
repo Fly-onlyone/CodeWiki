@@ -283,7 +283,7 @@ impl RenderCtx<'_> {
     }
 
     /// The `Tests` section lists the first [`MAX_FILES_LISTED`] files of the
-    /// suite and counts the rest; every file stays a source of the note.
+    /// suite and counts the rest. The note's sources are chosen by the plan.
     pub(super) fn render_suite(&self, doc: &mut Doc, note: &Planned, id: &str) {
         let Some(suite) = self.suite(id) else {
             return;

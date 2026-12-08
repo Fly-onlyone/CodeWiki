@@ -5,7 +5,7 @@
 use serde_json::Value;
 
 use crate::doc::{
-    Block, Cell, Column, Doc, Line, Stat, Table, code, file, note, rich, symbol, text,
+    Action, Block, Cell, Column, Doc, Line, Span, Stat, Table, code, file, note, rich, symbol, text,
 };
 use crate::mui::feedback::Tone;
 
@@ -254,9 +254,14 @@ pub fn tests_page(map: &Value) -> Doc {
         ]);
         for file_row in files {
             let path = string(file_row, "path");
-            // A suite note covers the file: the link goes to the note.
+            // A suite note covers the file: the link goes to the note. The
+            // path is in the code font either way.
             let path_link = match file_row["note"].as_str() {
-                Some(suite) => note(path, suite),
+                Some(suite) => Span::Link {
+                    label: path.to_string(),
+                    code: true,
+                    action: Action::Note(suite.to_string()),
+                },
                 None => file(path),
             };
             table.row([
@@ -864,6 +869,15 @@ mod tests {
             ]
         );
         assert_eq!(suites.tables()[0].plain()[0][0], "tests/api.rs");
+        // The path is in the code font whichever it links to.
+        assert_eq!(
+            suites.tables()[0].rows[0][0],
+            Cell::from(Span::Link {
+                label: "tests/api.rs".into(),
+                code: true,
+                action: Action::Note("01-Core/demo/Tests of demo.md".into()),
+            })
+        );
 
         let coverage = coverage_page(&json!({
             "percent": 62.5, "lines_hit": 5, "lines_found": 8, "source": "lcov.info",

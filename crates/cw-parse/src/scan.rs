@@ -11,7 +11,7 @@ use cw_core::{
 use ignore::WalkBuilder;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 
-use crate::actions::{MAX_WORKFLOW_BYTES, Workflow, parse_workflow};
+use crate::actions::{MAX_WORKFLOW_BYTES, Workflow, parse_workflow, too_large};
 use crate::c::{CInput, parse_c};
 use crate::cfamily::{CPlan, merge as merge_c_family};
 use crate::csharp::parse_csharp;
@@ -80,7 +80,7 @@ fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
             let too_big =
                 std::fs::metadata(&full).is_ok_and(|meta| meta.len() > MAX_WORKFLOW_BYTES as u64);
             let workflow = if too_big {
-                parse_workflow(&" ".repeat(MAX_WORKFLOW_BYTES + 1))
+                too_large()
             } else {
                 match std::fs::read(&full).map(String::from_utf8) {
                     Ok(Ok(text)) => parse_workflow(&text),

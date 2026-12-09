@@ -3,6 +3,7 @@
 //! environment variables it uses. A value of `env:`, `with:` or `secrets:` is
 //! never kept.
 
+use std::collections::HashSet;
 use std::fmt;
 
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
@@ -24,6 +25,10 @@ const FILTER_KEYS: [&str; 7] = [
 ];
 
 /// One workflow file as facts, every list in the order of the file.
+///
+/// An alias copies a scalar wherever it is used, so a file that aliases a
+/// value of `env:` into `name:` shows that value there: that is what the
+/// YAML says.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Workflow {
     pub name: Option<String>,
@@ -87,10 +92,30 @@ pub fn parse_workflow(text: &str) -> Workflow {
     }
 }
 
+/// The problem of a file over [`MAX_WORKFLOW_BYTES`].
+pub(crate) const TOO_LARGE: &str = "The file is larger than 512 KB, so it was not read.";
+
+/// The problem of a file whose aliases expand to more text than it may hold.
+const EXPANDED_TOO_FAR: &str =
+    "The file expands to more text than it may hold, so it was not read.";
+
+/// The most expansions of one anchor.
+const MAX_EXPANSIONS_PER_ANCHOR: usize = 64;
+
+/// The workflow of a file that is too large to read.
+pub(crate) fn too_large() -> Workflow {
+    Workflow {
+        problem: Some(TOO_LARGE.into()),
+        ..Workflow::default()
+    }
+}
+
 fn read(text: &str) -> Result<Workflow, String> {
     if text.len() > MAX_WORKFLOW_BYTES {
-        return Err("The file is larger than 512 KB, so it was not read.".into());
+        return Err(TOO_LARGE.into());
     }
+    // The positions of the parser count from after a byte order mark.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     if text.trim().is_empty() {
         return Err("The file is empty.".into());
     }
@@ -104,6 +129,7 @@ fn read(text: &str) -> Result<Workflow, String> {
         },
         alias_limits: serde_saphyr::alias_limits! {
             max_total_replayed_events: 100_000,
+            max_alias_expansions_per_anchor: MAX_EXPANSIONS_PER_ANCHOR,
         },
         duplicate_keys: DuplicateKeyPolicy::Error,
         strict_booleans: true,
@@ -111,6 +137,9 @@ fn read(text: &str) -> Result<Workflow, String> {
     };
     let mut top: Node =
         serde_saphyr::from_str_with_options(text, options).map_err(|error| reason(&error))?;
+    if top.scalar_bytes() > 4 * MAX_WORKFLOW_BYTES {
+        return Err(EXPANDED_TOO_FAR.into());
+    }
     top.resolve_numbers(text);
     match &top {
         Node::Map(_) => {}
@@ -128,11 +157,35 @@ fn reason(error: &serde_saphyr::Error) -> String {
         .location()
         .map(|at| format!("line {}, column {}", at.line(), at.column()));
     let message = error.to_string();
-    let message = message.lines().next().unwrap_or("").trim();
+    let message = fixed_message(message.lines().next().unwrap_or("").trim());
     match at {
         Some(at) => format!("{at}: {message}"),
         None => message.to_string(),
     }
+}
+
+/// The parser's message with what it quotes from the file taken out: a
+/// message that names a key, a tag or a value gets a fixed text, any other is
+/// cut to 200 characters.
+fn fixed_message(message: &str) -> String {
+    const FIXED: [(&str, &str); 6] = [
+        ("duplicate mapping key", "duplicate mapping key"),
+        ("unsupported tag", "unsupported tag"),
+        ("tag `", "a tag on a mapping key is not allowed"),
+        ("non-finite float", "non-finite float"),
+        ("The string value [", "a string value must be quoted"),
+        ("value `", "a value is not a finite number"),
+    ];
+    for (start, fixed) in FIXED {
+        if message.starts_with(start) {
+            return fixed.to_string();
+        }
+    }
+    // The position stands in front of the message already.
+    let message = message
+        .rfind(" at line ")
+        .map_or(message, |at| &message[..at]);
+    message.chars().take(200).collect()
 }
 
 fn only_comments(text: &str) -> bool {
@@ -168,7 +221,7 @@ impl Node {
                 let raw = number
                     .at
                     .and_then(|(offset, len)| source.get(offset..offset.checked_add(len)?));
-                if let Some(raw) = raw.map(str::trim).filter(|raw| !raw.is_empty()) {
+                if let Some(raw) = raw.filter(|raw| plausible_number(raw, &number.text)) {
                     number.text = raw.to_string();
                 }
             }
@@ -179,6 +232,20 @@ impl Node {
                 .iter_mut()
                 .for_each(|(_, value)| value.resolve_numbers(source)),
             Node::Null | Node::Bool(_) | Node::Str(_) => {}
+        }
+    }
+
+    /// The bytes of every scalar of the tree, keys included.
+    fn scalar_bytes(&self) -> usize {
+        match self {
+            Node::Str(text) => text.len(),
+            Node::Number(number) => number.text.len(),
+            Node::Seq(items) => items.iter().map(Node::scalar_bytes).sum(),
+            Node::Map(entries) => entries
+                .iter()
+                .map(|(key, value)| key.len() + value.scalar_bytes())
+                .sum(),
+            Node::Null | Node::Bool(_) => 0,
         }
     }
 
@@ -212,6 +279,27 @@ impl Node {
             Node::Map(entries) => entries.iter().map(|(key, _)| key.clone()).collect(),
             _ => Vec::new(),
         }
+    }
+}
+
+/// Whether `raw`, cut from the source by a position, is a number as written
+/// and agrees with the number `formatted` that the parser read.
+fn plausible_number(raw: &str, formatted: &str) -> bool {
+    let unsigned = raw.strip_prefix(['+', '-']).unwrap_or(raw);
+    let shaped = raw.len() <= 64
+        && unsigned.starts_with(|c: char| c.is_ascii_digit() || c == '.')
+        && raw
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'));
+    if !shaped {
+        return false;
+    }
+    match (
+        raw.replace('_', "").parse::<f64>(),
+        formatted.parse::<f64>(),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => true,
     }
 }
 
@@ -446,7 +534,7 @@ fn job_of(id: &str, job: &Node) -> Job {
 }
 
 fn runs_on_of(runs_on: &Node) -> Option<String> {
-    match runs_on {
+    let shown = match runs_on {
         Node::Seq(_) => Some(runs_on.texts().join(", ")),
         Node::Map(_) => {
             let mut parts = Vec::new();
@@ -459,7 +547,8 @@ fn runs_on_of(runs_on: &Node) -> Option<String> {
             Some(parts.join(", "))
         }
         other => other.text(),
-    }
+    };
+    shown.filter(|shown| !shown.is_empty())
 }
 
 fn matrix_of(matrix: &Node) -> Vec<(String, String)> {
@@ -493,43 +582,90 @@ fn matrix_values(value: &Node) -> String {
             .filter_map(Node::text)
             .collect::<Vec<_>>()
             .join("/"),
+        Node::Null => "null".to_string(),
         other => other.text().unwrap_or_default(),
     };
     match value {
         Node::Seq(items) => items.iter().map(one).collect::<Vec<_>>().join(", "),
         Node::Map(_) => value.keys().join(", "),
-        other => other.text().unwrap_or_default(),
+        other => one(other),
     }
 }
 
-/// The names `X` of every `secrets.X` in the string values of `node`.
-fn secrets_in(node: &Node, out: &mut Vec<String>) {
+/// Distinct names in the order of first appearance.
+#[derive(Default)]
+struct Names {
+    list: Vec<String>,
+    seen: HashSet<String>,
+}
+
+impl Names {
+    fn push(&mut self, name: String) {
+        if !name.is_empty() && self.seen.insert(name.clone()) {
+            self.list.push(name);
+        }
+    }
+
+    fn push_all(&mut self, names: Vec<String>) {
+        names.into_iter().for_each(|name| self.push(name));
+    }
+}
+
+/// The names `X` of every `secrets.X` and `secrets['X']` in the expressions
+/// of the string values of `node`: those inside `${{ }}` anywhere, and the
+/// whole value of an `if:` key.
+fn secrets_in(node: &Node, out: &mut Names) {
     match node {
-        Node::Str(text) => secrets_in_text(text, out),
+        Node::Str(text) => secrets_in_braces(text, out),
         Node::Seq(items) => items.iter().for_each(|item| secrets_in(item, out)),
-        Node::Map(entries) => entries.iter().for_each(|(_, value)| secrets_in(value, out)),
+        Node::Map(entries) => {
+            for (key, value) in entries {
+                match value {
+                    Node::Str(text) if key == "if" => {
+                        secrets_in_expression(text, out);
+                    }
+                    other => secrets_in(other, out),
+                }
+            }
+        }
         Node::Null | Node::Bool(_) | Node::Number(_) => {}
     }
 }
 
-fn secrets_in_text(text: &str, out: &mut Vec<String>) {
-    const NEEDLE: &str = "secrets.";
-    for (at, _) in text.match_indices(NEEDLE) {
-        let before = text[..at].chars().next_back();
-        if before.is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) {
-            continue;
-        }
-        let name: String = text[at + NEEDLE.len()..]
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-            .collect();
-        push_new(out, name);
+/// The expressions between `${{` and `}}` of a text.
+fn secrets_in_braces(text: &str, out: &mut Names) {
+    let mut rest = text;
+    while let Some(start) = rest.find("${{") {
+        let inner = &rest[start + 3..];
+        let end = inner.find("}}").unwrap_or(inner.len());
+        secrets_in_expression(&inner[..end], out);
+        rest = &inner[end..];
     }
 }
 
-fn push_new(out: &mut Vec<String>, name: String) {
-    if !name.is_empty() && !out.contains(&name) {
-        out.push(name);
+fn secrets_in_expression(expression: &str, out: &mut Names) {
+    const NEEDLE: &str = "secrets";
+    let name_of = |text: &str| -> String {
+        text.chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect()
+    };
+    for (at, _) in expression.match_indices(NEEDLE) {
+        let before = expression[..at].chars().next_back();
+        if before.is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) {
+            continue;
+        }
+        let after = &expression[at + NEEDLE.len()..];
+        if let Some(name) = after.strip_prefix('.') {
+            out.push(name_of(name));
+        } else if let Some(bracket) = after.strip_prefix('[')
+            && let Some(quoted) = bracket.strip_prefix(['\'', '"'])
+        {
+            let name = name_of(quoted);
+            if quoted[name.len()..].starts_with(['\'', '"']) {
+                out.push(name);
+            }
+        }
     }
 }
 
@@ -539,18 +675,18 @@ fn secrets_of(job: &Node) -> Vec<String> {
     let Node::Map(entries) = job else {
         return Vec::new();
     };
-    let mut out = Vec::new();
+    let mut out = Names::default();
     for (key, value) in entries {
         if key == "secrets" {
             match value {
-                Node::Str(text) if text == "inherit" => push_new(&mut out, text.clone()),
-                Node::Map(_) => value.keys().into_iter().for_each(|k| push_new(&mut out, k)),
+                Node::Str(text) if text == "inherit" => out.push(text.clone()),
+                Node::Map(_) => out.push_all(value.keys()),
                 _ => {}
             }
         }
         secrets_in(value, &mut out);
     }
-    out
+    out.list
 }
 
 /// The names of the `env:` mappings of a job and of its steps.
@@ -558,21 +694,21 @@ fn job_env_of(job: &Node) -> Vec<String> {
     let Node::Map(entries) = job else {
         return Vec::new();
     };
-    let mut out = Vec::new();
+    let mut out = Names::default();
     for (key, value) in entries {
         match (key.as_str(), value) {
-            ("env", _) => value.keys().into_iter().for_each(|k| push_new(&mut out, k)),
+            ("env", _) => out.push_all(value.keys()),
             ("steps", Node::Seq(steps)) => {
                 for step in steps {
                     if let Some(env) = step.get("env") {
-                        env.keys().into_iter().for_each(|k| push_new(&mut out, k));
+                        out.push_all(env.keys());
                     }
                 }
             }
             _ => {}
         }
     }
-    out
+    out.list
 }
 
 #[cfg(test)]
@@ -807,9 +943,8 @@ mod tests {
 
     #[test]
     fn numbers_keep_the_text_they_were_written_with() {
-        let text = "jobs:\n  a:\n    strategy:\n      matrix:\n        python: [3.10, 3.9, 1e3, 007]\n        alias: *x\n";
-        let text = text.replace("alias: *x", "n: 0o17");
-        let workflow = parse_workflow(&text);
+        let text = "jobs:\n  a:\n    strategy:\n      matrix:\n        python: [3.10, 3.9, 1e3, 007]\n        n: 0o17\n";
+        let workflow = parse_workflow(text);
         assert_eq!(
             workflow.jobs[0].matrix[0],
             ("python".to_string(), "3.10, 3.9, 1e3, 007".to_string())
@@ -952,5 +1087,208 @@ mod tests {
         assert_eq!(jobs(&release), [("package".to_string(), vec![])]);
         assert!(events(&release).contains(&"workflow_dispatch"));
         assert!(release.jobs[0].steps.iter().any(|s| s.run.is_some()));
+    }
+
+    fn file_with_aliases(anchor_len: usize, uses: usize) -> String {
+        let mut text = format!(
+            "x: &x {}\njobs:\n  a:\n    steps:\n",
+            "a".repeat(anchor_len)
+        );
+        for _ in 0..uses {
+            text.push_str("      - run: *x\n");
+        }
+        text
+    }
+
+    #[test]
+    fn many_aliases_of_one_big_scalar_give_a_problem_quickly() {
+        let text = file_with_aliases(400_000, 1_900);
+        assert!(text.len() < MAX_WORKFLOW_BYTES);
+        let started = std::time::Instant::now();
+        let workflow = parse_workflow(&text);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        assert!(workflow.problem.is_some(), "{:?}", workflow.problem);
+    }
+
+    #[test]
+    fn a_normal_file_may_reuse_an_anchor_a_few_times() {
+        let workflow = parse_workflow(&file_with_aliases(1_000, 10));
+        assert_eq!(workflow.problem, None);
+        assert_eq!(workflow.jobs[0].steps.len(), 10);
+    }
+
+    #[test]
+    fn expanded_text_over_the_limit_is_a_problem() {
+        // Each anchor is expanded fewer times than the limit of one anchor,
+        // and together they are more than the file may hold.
+        let mut text = String::new();
+        for i in 0..10 {
+            text.push_str(&format!("k{i}: &k{i} {}\n", "b".repeat(40_000)));
+        }
+        text.push_str("jobs:\n  a:\n    steps:\n");
+        for i in 0..10 {
+            for _ in 0..9 {
+                text.push_str(&format!("      - run: *k{i}\n"));
+            }
+        }
+        assert!(text.len() < MAX_WORKFLOW_BYTES);
+        let reason = problem(&text);
+        assert_eq!(reason, EXPANDED_TOO_FAR);
+    }
+
+    #[test]
+    fn a_problem_never_quotes_a_key_an_anchor_or_a_tag_of_the_file() {
+        for text in [
+            "SECRETWORD: 1\nSECRETWORD: 2\n",
+            "a: *SECRETWORD\n",
+            "a: &SECRETWORD 1\nb: *SECRETWORD2\n",
+            "a: .nan\nb: !!float SECRETWORD\n",
+        ] {
+            let reason = problem(text);
+            assert!(!reason.contains("SECRETWORD"), "{reason}");
+            assert!(reason.chars().count() <= 230, "{reason}");
+        }
+        assert_eq!(
+            problem("k: 1\nk: 2\n"),
+            "line 2, column 1: duplicate mapping key"
+        );
+        assert_eq!(
+            problem("a: *x\n"),
+            "line 1, column 4: alias references unknown anchor"
+        );
+    }
+
+    fn matrix_text(file: &str) -> String {
+        parse_workflow(file).jobs[0].matrix[0].1.clone()
+    }
+
+    #[test]
+    fn a_number_is_read_from_the_source_only_where_it_stands() {
+        let body = "jobs:\n  a:\n    strategy:\n      matrix:\n        v: [3.10, 0x1F]\n";
+        assert_eq!(matrix_text(body), "3.10, 0x1F");
+        assert_eq!(matrix_text(&format!("\u{feff}{body}")), "3.10, 0x1F");
+        assert_eq!(matrix_text(&body.replace('\n', "\r\n")), "3.10, 0x1F");
+        let multibyte = "\u{e9}: 1\n\u{65e5}\u{672c}: \"x\"\njobs:\n  a:\n    strategy:\n      matrix:\n        v: [3.10, 2.0]\n";
+        assert_eq!(matrix_text(multibyte), "3.10, 2.0");
+        let anchored =
+            "n: &n 5.50\njobs:\n  a:\n    strategy:\n      matrix:\n        v: [*n, &m 7.10, *m]\n";
+        assert_eq!(matrix_text(anchored), "5.50, 7.10, 7.10");
+    }
+
+    #[test]
+    fn only_a_number_as_written_replaces_the_formatted_one() {
+        assert!(plausible_number("3.10", "3.1"));
+        assert!(plausible_number("-0x1F", "-31"));
+        assert!(plausible_number(".5", "0.5"));
+        assert!(plausible_number("1_000", "1000"));
+        assert!(!plausible_number("a: SECRET", "3.1"));
+        assert!(!plausible_number("abc", "3.1"));
+        assert!(!plausible_number("1 2", "1"));
+        assert!(!plausible_number("", "1"));
+        assert!(!plausible_number(&"1".repeat(65), "1"));
+        assert!(!plausible_number("4.20", "3.1"));
+    }
+
+    #[test]
+    fn secrets_are_read_from_expressions_only() {
+        let text = "jobs:\n  a:\n    steps:\n      - run: ./scripts/secrets.sh\n      - run: echo secrets.PLAIN\n      - run: echo ${{ secrets.IN_BRACES }} and ${{ format('{0}', secrets['BRACKET']) }}\n      - run: echo ${{ secrets[\"DOUBLE\"] }}\n      - if: secrets.IN_IF != ''\n        run: x\n      - if: ${{ secrets.IN_IF_BRACES }}\n        run: y\n      - run: echo ${{ my-secrets.NOT }} ${{ xsecrets.NOT }}\n      - name: secrets.NOT_AN_EXPRESSION\n        run: z\n";
+        let job = &parse_workflow(text).jobs[0];
+        assert_eq!(
+            job.secrets,
+            ["IN_BRACES", "BRACKET", "DOUBLE", "IN_IF", "IN_IF_BRACES"]
+        );
+    }
+
+    #[test]
+    fn runs_on_without_a_value_is_none() {
+        let text = "jobs:\n  a:\n    runs-on: []\n  b:\n    runs-on:\n      other: 1\n  c:\n    runs-on:\n";
+        let jobs = parse_workflow(text).jobs;
+        assert!(jobs.iter().all(|j| j.runs_on.is_none()), "{jobs:?}");
+    }
+
+    #[test]
+    fn a_null_in_a_matrix_is_written_null() {
+        let text = "jobs:\n  a:\n    strategy:\n      matrix:\n        v: [a, ~, b]\n        w:\n";
+        let matrix = &parse_workflow(text).jobs[0].matrix;
+        assert_eq!(matrix[0].1, "a, null, b");
+        assert_eq!(matrix[1].1, "null");
+    }
+
+    #[test]
+    fn a_job_with_tens_of_thousands_of_names_is_read_at_once() {
+        let mut text = String::from("jobs:\n  a:\n    env:\n");
+        for i in 0..20_000 {
+            text.push_str(&format!("      V{i}: 1\n"));
+        }
+        let started = std::time::Instant::now();
+        let job = &parse_workflow(&text).jobs[0];
+        assert_eq!(job.env.len(), 20_000);
+        assert_eq!(job.env[0], "V0");
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
+
+    #[test]
+    fn odd_shapes_read_as_far_as_they_go() {
+        let w = parse_workflow(
+            "on:\njobs:\n  a: just text\n  b:\n    steps: not a list\n  c:\n    steps:\n      - a string\n      - run: x\n  d: [1, 2]\n",
+        );
+        assert_eq!(w.problem, None);
+        assert!(w.triggers.is_empty());
+        let ids: Vec<&str> = w.jobs.iter().map(|j| j.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b", "c", "d"]);
+        assert!(w.jobs[0].steps.is_empty() && w.jobs[1].steps.is_empty());
+        assert_eq!(w.jobs[2].steps.len(), 1);
+        let on = parse_workflow("on: 5\n");
+        assert!(on.triggers.is_empty() && on.problem.is_none());
+    }
+
+    #[test]
+    fn keys_that_are_sequences_mappings_or_aliases() {
+        for text in ["? [a, b]\n: 1\n", "? {a: 1}\n: 2\n", "x: &k name\n*k : 1\n"] {
+            let w = parse_workflow(text);
+            // Either read or a problem; never a panic, and a problem leaves
+            // nothing else.
+            if w.problem.is_some() {
+                assert_eq!(Workflow { problem: None, ..w }, Workflow::default());
+            }
+        }
+        let w = parse_workflow("x: &k name\n*k : 1\njobs: {}\n");
+        assert_eq!(w.problem, None);
+    }
+
+    #[test]
+    fn a_file_indented_with_tabs_is_a_problem() {
+        let reason = problem("jobs:\n\ta:\n\t\tx: 1\n");
+        assert!(reason.starts_with("line "), "{reason}");
+    }
+
+    #[test]
+    fn no_value_is_kept_from_a_file_that_also_has_names_and_runners() {
+        let text = "name: wfname\nenv:\n  A: topvalue\njobs:\n  a:\n    name: jobname\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        os: [linux]\n    env:\n      B: jobvalue\n    steps:\n      - name: stepname\n        uses: x/y@v1\n        with:\n          c: withvalue\n        env:\n          D: stepvalue\n  b:\n    uses: o/r/.github/workflows/w.yml@v1\n    with:\n      e: callvalue\n    secrets:\n      F: secretvalue\n";
+        let workflow = parse_workflow(text);
+        let debug = format!("{workflow:?}");
+        let json = serde_json::to_string(&workflow).unwrap();
+        for value in [
+            "topvalue",
+            "jobvalue",
+            "withvalue",
+            "stepvalue",
+            "callvalue",
+            "secretvalue",
+        ] {
+            assert!(!debug.contains(value) && !json.contains(value), "{value}");
+        }
+        for kept in ["jobname", "stepname", "ubuntu-latest", "linux", "wfname"] {
+            assert!(json.contains(kept), "{kept}");
+        }
+    }
+
+    #[test]
+    fn an_alias_copies_a_scalar_wherever_it_is_used() {
+        // What the YAML says: a value of `env:` aliased into `name:` shows
+        // there, and nowhere else.
+        let w = parse_workflow("env:\n  A: &v shown\nname: *v\n");
+        assert_eq!(w.name.as_deref(), Some("shown"));
+        assert_eq!(w.env, ["A"]);
     }
 }

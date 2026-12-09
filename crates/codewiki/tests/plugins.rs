@@ -401,6 +401,7 @@ fn note_style_skill_follows_the_lint() {
     for (kind, limit) in [
         (Concept, cw_vault::lint::CONCEPT_MAX_WORDS),
         (Suite, cw_vault::lint::CONCEPT_MAX_WORDS),
+        (Workflow, cw_vault::lint::CONCEPT_MAX_WORDS),
         (Integration, cw_vault::lint::INTEGRATION_MAX_WORDS),
     ] {
         assert_eq!(cw_vault::lint::max_words(kind), limit);
@@ -408,6 +409,15 @@ fn note_style_skill_follows_the_lint() {
         assert!(skill.contains(&length), "the skill lacks `{length}`");
     }
     assert_eq!(cw_vault::lint::max_words(Flow), cw_vault::lint::MAX_WORDS);
+    // The CI notes: a diagram belongs in a flow, workflow or operations note,
+    // and a command keeps its expressions as written.
+    for needle in [
+        "- Put Mermaid diagrams only in architecture flow, CI workflow and operations notes.",
+        "In a CI workflow note, CodeWiki writes **Source**, **Triggers** and **Jobs**",
+        "Name a secret or an environment variable, never give its value: a command keeps an expression of `env`, `secrets` or `vars` as written, and a literal credential in a command is replaced by its name.",
+    ] {
+        assert!(skill.contains(needle), "the skill lacks `{needle}`");
+    }
     // The suite note shares the concept note's limit, and the skill says so.
     assert!(
         skill.contains("module, crate, type or test suite note"),
@@ -462,6 +472,32 @@ fn write_notes_skills_follow_the_tools_and_the_limits() {
         read(&format!("{CLAUDE}/skills/write-notes/pictures.md")),
         read(&format!("{CODEX}/skills/write-notes/pictures.md"))
     );
+}
+
+/// The part "Notes about CI" of a skill: from its heading to the next
+/// heading of the same level or a higher one.
+fn ci_part(text: &str) -> String {
+    let start = text.find("### Notes about CI").expect("the part exists");
+    let rest = &text[start + 1..];
+    let end = ["\n## ", "\n### "]
+        .iter()
+        .filter_map(|heading| rest.find(heading))
+        .min()
+        .map_or(text.len(), |at| start + 1 + at);
+    text[start..end].to_string()
+}
+
+#[test]
+fn the_claude_readme_names_the_notes_about_ci() {
+    let readme = read(&format!("{CLAUDE}/README.md"));
+    for needle in [
+        "- **CI.** A workflow note (`CI Workflow (<file>)`) has `Source`, `Triggers` and `Jobs` from CodeWiki",
+        "Claude writes `What it checks`, `When it fails` and `Run it locally`",
+        "Secrets and environment variables are named, never valued.",
+        "Claude explains the path from a push to a release in words.",
+    ] {
+        assert!(readme.contains(needle), "the README lacks `{needle}`");
+    }
 }
 
 fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str) {
@@ -595,10 +631,22 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         "**Secrets and environment variables** are named, never valued",
         "Never write a value, a token, or a guess of one",
         "**A workflow note CodeWiki could not read** says so in its `Jobs` section",
-        "Say in `When it fails` that the file does not parse",
+        "Say in `When it fails` that the file cannot be read",
         // Only the guidance for the guide holds this.
         "**`From Push to Release`** is an operations note",
         "a tag pushed before the checks are green",
+        // The commands of `Run it locally`, and the secrets rule they follow.
+        "in a `sh` code fence, copied from the file as written",
+        "never resolve an expression of `env`, `secrets` or `vars`, leave it as written",
+        "replace a literal credential that stands in a command by its name",
+        "A command keeps an expression of `env`, `secrets` or `vars` as written",
+        // What the sections hold and what the brief's sources are.
+        "Do not list the jobs: `Jobs` has them.",
+        "it is the brief's first source",
+        "the local actions it uses (they are sources too)",
+        // The guide's text is prose, and Dependabot is explained there.
+        "`How it works` takes prose only, and a code block there is refused",
+        "what Dependabot does when its configuration is among the sources",
     ] {
         assert!(
             skill.contains(needle),
@@ -606,6 +654,11 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         );
     }
     let generator = read("crates/cw-wiki/src/generate.rs");
+    assert_eq!(
+        ci_part(&read(&format!("{CLAUDE}/skills/write-notes/SKILL.md"))),
+        ci_part(&read(&format!("{CODEX}/skills/write-notes/SKILL.md"))),
+        "the part `Notes about CI` differs between the plugins"
+    );
     assert!(generator.contains("{test} now tests this code"));
     let facts = read("crates/cw-wiki/src/render/test_notes.rs");
     for sentence in [

@@ -217,8 +217,12 @@ fn first_word(program: &str, words: &[String]) -> Option<usize> {
 }
 
 fn label_of_words(words: &[String]) -> Option<Label> {
-    let (program, rest) = words.split_first()?;
-    let program = program.as_str();
+    let (program, rest) = without_prefixes(words).split_first()?;
+    // The wrapper script is named with or without its folder.
+    let program = match program.as_str() {
+        "gradlew" => "./gradlew",
+        program => program,
+    };
     let Some(at) = first_word(program, rest) else {
         let asks = rest.iter().any(|w| {
             matches!(w.as_str(), "--version" | "--help" | "-h") || (w == "-V" && program != "ctest")
@@ -249,7 +253,7 @@ fn label_of_words(words: &[String]) -> Option<Label> {
         ("yarn", _) => label_of("yarn", word).or_else(|| label_of_words(&rest[at..])),
         ("gradle" | "./gradlew", task) => {
             let task = task.rsplit(':').next().unwrap_or(task);
-            let task = if task == "allTests" || is_source_set_test(task) {
+            let task = if task == "allTests" || is_test_task(task) {
                 "test"
             } else {
                 task
@@ -260,35 +264,76 @@ fn label_of_words(words: &[String]) -> Option<Label> {
     }
 }
 
-/// Whether a Gradle task is the test task of a source set or target
-/// (`jvmTest`, `iosX64Test`), and not a task that only ends in `Test`.
-fn is_source_set_test(task: &str) -> bool {
-    const TARGETS: [&str; 16] = [
-        "jvm",
-        "js",
-        "wasm",
-        "wasmJs",
-        "wasmWasi",
-        "native",
-        "android",
-        "desktop",
-        "common",
-        "ios",
-        "macos",
-        "linux",
-        "mingw",
-        "tvos",
-        "watchos",
-        "androidNative",
+/// Whether a Gradle task runs tests: it ends in `Test` (`jvmTest`,
+/// `connectedAndroidTest`, `integrationTest`) or is `test` followed by a
+/// capital (`testDebugUnitTest`), unless it only builds, packages or
+/// publishes what the tests use.
+fn is_test_task(task: &str) -> bool {
+    const BUILDS: [&str; 8] = [
+        "assemble",
+        "compile",
+        "bundle",
+        "publish",
+        "package",
+        "install",
+        "upload",
+        "testClasses",
     ];
-    let Some(target) = task.strip_suffix("Test") else {
+    if BUILDS.iter().any(|prefix| task.starts_with(prefix)) {
         return false;
-    };
-    TARGETS.iter().any(|t| {
-        target.strip_prefix(t).is_some_and(|tail| {
-            tail.is_empty()
-                || tail.starts_with(|c: char| c.is_ascii_uppercase() || c.is_ascii_digit())
-        })
+    }
+    (task.len() > 4 && task.ends_with("Test"))
+        || task
+            .strip_prefix("test")
+            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase()))
+}
+
+/// The words of a command without what only sets it up: `NAME=value`
+/// words, `!`, and the wrappers `env`, `sudo`, `time`, `nohup` and
+/// `xvfb-run` with their flags. What the label of a line and the unit it
+/// points at are read from.
+pub(crate) fn without_prefixes(words: &[String]) -> &[String] {
+    let mut rest = words;
+    while let Some(first) = rest.first() {
+        let flags: &[&str] = match first.as_str() {
+            "env" => &["-u", "-C"],
+            "time" | "nohup" => &[],
+            "sudo" => &["-u", "-g"],
+            "xvfb-run" => &[
+                "-s",
+                "--server-args",
+                "-e",
+                "--error-file",
+                "-f",
+                "--auth-file",
+                "-n",
+                "--server-num",
+                "-l",
+                "-w",
+                "--wait",
+            ],
+            word if word == "!" || is_assignment(word) => &[],
+            _ => return rest,
+        };
+        let mut skip = 1;
+        if !is_assignment(first) && first != "!" {
+            while let Some(word) = rest.get(skip) {
+                if !word.starts_with('-') {
+                    break;
+                }
+                skip += if flags.contains(&word.as_str()) { 2 } else { 1 };
+            }
+        }
+        rest = rest.get(skip..).unwrap_or(&[]);
+    }
+    rest
+}
+
+/// `NAME=value`.
+fn is_assignment(word: &str) -> bool {
+    word.split_once('=').is_some_and(|(name, _)| {
+        name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     })
 }
 
@@ -674,6 +719,13 @@ mod tests {
             "./gradlew -x test --console plain",
             "gradle publishTest",
             "./gradlew :lib:publishTest",
+            "./gradlew assembleDebugAndroidTest",
+            "./gradlew compileTestKotlin",
+            "./gradlew bundleTest",
+            "./gradlew packageTest installTest uploadTest",
+            "./gradlew testClasses",
+            "sudo make install",
+            "RUST_LOG=debug ./run.sh",
             "mvn publishTest",
             "mvn deployTest",
         ] {
@@ -687,6 +739,22 @@ mod tests {
             ("./gradlew :lib:desktopTest", Label::Test),
             ("cmake --build build", Label::Build),
             ("pytest -x tests", Label::Test),
+            ("./gradlew testDebugUnitTest", Label::Test),
+            ("./gradlew connectedAndroidTest", Label::Test),
+            ("./gradlew :app:connectedDebugAndroidTest", Label::Test),
+            ("gradle integrationTest", Label::Test),
+            ("gradle functionalTest", Label::Test),
+            ("gradlew test", Label::Test),
+            ("RUST_BACKTRACE=1 cargo test -p a", Label::Test),
+            ("CI=true npm test", Label::Test),
+            ("env X=1 cargo build", Label::Build),
+            ("env -i X=1 Y=2 cargo build", Label::Build),
+            ("sudo -E cargo build", Label::Build),
+            ("time cargo build", Label::Build),
+            ("xvfb-run -a npm test", Label::Test),
+            ("xvfb-run -s \"-screen 0 1x1x8\" npm test", Label::Test),
+            ("nohup cargo test", Label::Test),
+            ("! cargo fmt --check", Label::Format),
             ("ctest -V", Label::Test),
         ] {
             assert_eq!(label_of_line(line), Some(label), "{line}");

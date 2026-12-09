@@ -502,12 +502,7 @@ mod tests {
     fn a_diagram_belongs_in_a_flow_a_workflow_or_an_operations_note() {
         let text = good().replace(
             "## See also",
-            "```mermaid
-flowchart LR
-    a --> b
-```
-
-## See also",
+            "```mermaid\nflowchart LR\n    a --> b\n```\n\n## See also",
         );
         let placement = |kind| {
             lint(&text, "01-Core/Widget.md", kind, &registry(), Mode::Strict)

@@ -11,6 +11,7 @@ use cw_core::{
 use ignore::WalkBuilder;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 
+use crate::actions::{MAX_WORKFLOW_BYTES, Workflow, parse_workflow};
 use crate::c::{CInput, parse_c};
 use crate::cfamily::{CPlan, merge as merge_c_family};
 use crate::csharp::parse_csharp;
@@ -49,6 +50,59 @@ pub struct RepoFacts {
     pub external_uses: Vec<ExternalUse>,
     /// Files whose syntax tree contained errors; their facts may be partial.
     pub files_with_errors: Vec<String>,
+    /// The GitHub Actions workflow files, sorted by path.
+    pub workflows: Vec<WorkflowFile>,
+}
+
+/// A workflow file directly in `.github/workflows`, read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkflowFile {
+    /// Repo-relative path with forward slashes.
+    pub path: String,
+    pub workflow: Workflow,
+}
+
+/// Whether `path` is a `.yml` or `.yaml` file directly in `.github/workflows`.
+fn is_workflow_path(path: &str) -> bool {
+    path.strip_prefix(".github/workflows/").is_some_and(|name| {
+        !name.contains('/') && (name.ends_with(".yml") || name.ends_with(".yaml"))
+    })
+}
+
+/// Read the workflow files among `paths`, sorted by path. A file that is not
+/// text or cannot be read gets an entry with a problem.
+fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
+    let mut found: Vec<WorkflowFile> = paths
+        .iter()
+        .filter(|path| is_workflow_path(path))
+        .map(|path| {
+            let full = root.join(path);
+            let too_big =
+                std::fs::metadata(&full).is_ok_and(|meta| meta.len() > MAX_WORKFLOW_BYTES as u64);
+            let workflow = if too_big {
+                parse_workflow(&" ".repeat(MAX_WORKFLOW_BYTES + 1))
+            } else {
+                match std::fs::read(&full).map(String::from_utf8) {
+                    Ok(Ok(text)) => parse_workflow(&text),
+                    Ok(Err(_)) => problem_of("The file is not UTF-8 text."),
+                    Err(_) => problem_of("The file could not be read."),
+                }
+            };
+            WorkflowFile {
+                path: path.clone(),
+                workflow,
+            }
+        })
+        .collect();
+    found.sort_by(|a, b| a.path.cmp(&b.path));
+    found
+}
+
+fn problem_of(reason: &str) -> Workflow {
+    Workflow {
+        problem: Some(reason.into()),
+        ..Workflow::default()
+    }
 }
 
 /// Repo-relative path with forward slashes.
@@ -475,6 +529,7 @@ pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
     facts.edges = resolved.edges;
     facts.external_uses = resolved.external_uses;
     facts.symbols.sort_by(|a, b| a.qualified.cmp(&b.qualified));
+    facts.workflows = read_workflows(root, &paths);
     Ok(facts)
 }
 
@@ -668,6 +723,62 @@ mod tests {
             write(dir.path(), rel, text);
         }
         scan_repo(dir.path()).unwrap()
+    }
+
+    #[test]
+    fn the_workflow_files_are_read_in_path_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        write(
+            r,
+            ".github/workflows/b.yaml",
+            "on: push\njobs:\n  one: {}\n",
+        );
+        write(
+            r,
+            ".github/workflows/a.yml",
+            "name: A\non: push\njobs:\n  build:\n    runs-on: x\n  test:\n    needs: build\n",
+        );
+        write(r, ".github/workflows/notes.md", "not a workflow\n");
+        write(r, ".github/workflows/sub/c.yml", "on: push\n");
+        write(r, ".github/dependabot.yml", "version: 2\n");
+        fs::write(r.join(".github/workflows/z.yml"), [0xff, 0xfe, 0x00, 0x9f]).unwrap();
+        let facts = scan_repo(r).unwrap();
+        let paths: Vec<&str> = facts.workflows.iter().map(|w| w.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                ".github/workflows/a.yml",
+                ".github/workflows/b.yaml",
+                ".github/workflows/z.yml"
+            ]
+        );
+        let a = &facts.workflows[0].workflow;
+        assert_eq!(a.name.as_deref(), Some("A"));
+        assert_eq!(a.jobs[1].needs, ["build"]);
+        assert_eq!(facts.workflows[1].workflow.jobs.len(), 1);
+        let z = &facts.workflows[2].workflow;
+        assert_eq!(z.problem.as_deref(), Some("The file is not UTF-8 text."));
+        assert!(z.jobs.is_empty());
+    }
+
+    #[test]
+    fn a_workflow_file_over_the_limit_gets_a_problem() {
+        let dir = tempfile::tempdir().unwrap();
+        let big = format!("name: x\n# {}\n", "a".repeat(MAX_WORKFLOW_BYTES));
+        write(dir.path(), ".github/workflows/big.yml", &big);
+        let facts = scan_repo(dir.path()).unwrap();
+        assert_eq!(facts.workflows.len(), 1);
+        assert_eq!(
+            facts.workflows[0].workflow.problem.as_deref(),
+            Some("The file is larger than 512 KB, so it was not read.")
+        );
+    }
+
+    #[test]
+    fn a_repository_without_workflows_has_none() {
+        let facts = scan_files(&[("src/lib.rs", "fn a() {}\n")]);
+        assert!(facts.workflows.is_empty());
     }
 
     fn edge_of(facts: &RepoFacts, src: &str, dst: &str, kind: EdgeKind) -> Option<Confidence> {

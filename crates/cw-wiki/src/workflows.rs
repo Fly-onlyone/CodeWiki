@@ -1,0 +1,739 @@
+//! The GitHub Actions workflows of a repository as the planner and the
+//! renderer share them: which local actions and reusable workflows each one
+//! uses, the command lines of its steps, and the units and files those
+//! commands point at.
+
+// TEMP-C3: rendering does not read the workflows yet.
+#![expect(dead_code, reason = "TEMP-C3")]
+
+use std::collections::{BTreeSet, HashSet};
+
+use cw_parse::{Job, RepoFacts, Step, Workflow};
+
+use crate::commands::{Label, label_of_line, words_of};
+use crate::units::Units;
+
+/// Jobs a workflow note lists before it counts the rest.
+pub(crate) const MAX_JOBS_LISTED: usize = 30;
+/// Steps a workflow note lists for one job before it counts the rest.
+pub(crate) const MAX_STEPS_LISTED: usize = 20;
+/// Workflow files the guide from push to release cites as sources.
+pub(crate) const MAX_GUIDE_WORKFLOWS: usize = 10;
+
+/// Words that start a line of shell that runs nothing a note names.
+const CONTROL_WORDS: [&str; 14] = [
+    "if", "then", "fi", "for", "do", "done", "set", "echo", "else", "elif", "while", "esac",
+    "case", "exit",
+];
+
+/// A workflow file with what the rest of the repository says about it.
+#[derive(Debug)]
+pub(crate) struct WorkflowItem<'a> {
+    pub path: &'a str,
+    pub workflow: &'a Workflow,
+    /// Id of its note, `workflow:<path>`.
+    pub id: String,
+    /// Title of its note, before the registry settles a clash.
+    pub title: String,
+    /// The action files of the local actions its steps use, in path order.
+    pub actions: Vec<String>,
+    /// The paths of the workflows its jobs call, in order of the jobs.
+    pub called: Vec<String>,
+}
+
+impl WorkflowItem<'_> {
+    pub fn file_name(&self) -> &str {
+        self.path.rsplit('/').next().unwrap_or(self.path)
+    }
+
+    /// The events that start it, each once, in the order of the file.
+    pub fn events(&self) -> Vec<&str> {
+        let mut events: Vec<&str> = Vec::new();
+        for trigger in &self.workflow.triggers {
+            if !events.contains(&trigger.event.as_str()) {
+                events.push(&trigger.event);
+            }
+        }
+        events
+    }
+}
+
+/// What a command line points at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Target {
+    /// Index in [`Units::list`].
+    Unit(usize),
+    /// A file of the repository.
+    File(String),
+}
+
+/// One command of a step.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CommandLine {
+    pub text: String,
+    pub label: Option<Label>,
+    /// The folder an earlier `cd` of the step moved to.
+    pub cwd: Option<String>,
+}
+
+/// The steps of a job, read.
+#[derive(Debug, Default)]
+pub(crate) struct JobFacts {
+    /// The commands of each step, in the order of the steps.
+    pub steps: Vec<Vec<CommandLine>>,
+    /// The distinct labels of all steps, in step order.
+    pub labels: Vec<Label>,
+    /// The units and files the commands point at, each once.
+    pub targets: Vec<Target>,
+}
+
+#[derive(Debug)]
+pub(crate) struct WorkflowView<'a> {
+    pub workflows: Vec<WorkflowItem<'a>>,
+    /// The local actions no workflow uses, by path.
+    pub unused_actions: Vec<String>,
+    /// `.github/dependabot.yml` or `.yaml`.
+    pub dependabot: Option<String>,
+    files: HashSet<&'a str>,
+}
+
+impl<'a> WorkflowView<'a> {
+    pub fn new(facts: &'a RepoFacts) -> Self {
+        let files: HashSet<&str> = facts.files.iter().map(|f| f.path.as_str()).collect();
+        let mut sorted: Vec<&_> = facts.workflows.iter().collect();
+        sorted.sort_by(|a, b| a.path.cmp(&b.path));
+        let paths: HashSet<&str> = sorted.iter().map(|w| w.path.as_str()).collect();
+        let mut used: HashSet<String> = HashSet::new();
+        let mut workflows = Vec::new();
+        for file in sorted {
+            let mut actions: BTreeSet<String> = BTreeSet::new();
+            let mut called: Vec<String> = Vec::new();
+            for job in &file.workflow.jobs {
+                if let Some(path) = job.uses.as_deref().and_then(local_path)
+                    && paths.contains(path.as_str())
+                    && !called.contains(&path)
+                {
+                    called.push(path);
+                }
+                for step in &job.steps {
+                    if let Some(action) = step
+                        .uses
+                        .as_deref()
+                        .and_then(local_path)
+                        .and_then(|dir| action_file(&files, &dir))
+                    {
+                        actions.insert(action);
+                    }
+                }
+            }
+            used.extend(actions.iter().cloned());
+            let name = file.path.rsplit('/').next().unwrap_or(&file.path);
+            workflows.push(WorkflowItem {
+                path: &file.path,
+                workflow: &file.workflow,
+                id: format!("workflow:{}", file.path),
+                title: format!("CI Workflow ({name})"),
+                actions: actions.into_iter().collect(),
+                called,
+            });
+        }
+        let mut unused_actions: Vec<String> = files
+            .iter()
+            .filter(|p| {
+                p.starts_with(".github/actions/")
+                    && matches!(p.rsplit('/').next(), Some("action.yml" | "action.yaml"))
+                    && !used.contains(**p)
+            })
+            .map(|p| p.to_string())
+            .collect();
+        unused_actions.sort();
+        let dependabot = [".github/dependabot.yml", ".github/dependabot.yaml"]
+            .into_iter()
+            .find(|p| files.contains(p))
+            .map(str::to_string);
+        Self {
+            workflows,
+            unused_actions,
+            dependabot,
+            files,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.workflows.is_empty()
+    }
+
+    pub fn by_path(&self, path: &str) -> Option<&WorkflowItem<'a>> {
+        self.workflows.iter().find(|w| w.path == path)
+    }
+
+    /// The sources of the guide from push to release: the Dependabot
+    /// configuration, the actions no workflow uses, then the workflow
+    /// files with the most jobs, at most [`MAX_GUIDE_WORKFLOWS`].
+    pub fn guide_sources(&self) -> Vec<String> {
+        let mut sources: Vec<String> = self.dependabot.iter().cloned().collect();
+        sources.extend(self.unused_actions.iter().cloned());
+        let mut ranked: Vec<&WorkflowItem> = self.workflows.iter().collect();
+        ranked.sort_by(|a, b| {
+            b.workflow
+                .jobs
+                .len()
+                .cmp(&a.workflow.jobs.len())
+                .then(a.path.cmp(b.path))
+        });
+        sources.extend(
+            ranked
+                .into_iter()
+                .take(MAX_GUIDE_WORKFLOWS)
+                .map(|w| w.path.to_string()),
+        );
+        sources
+    }
+
+    /// The commands, labels and targets of the steps of `job`.
+    pub fn job_facts(&self, job: &Job, units: &Units) -> JobFacts {
+        let mut facts = JobFacts::default();
+        for step in &job.steps {
+            let lines = step_lines(step);
+            for line in &lines {
+                if let Some(label) = line.label
+                    && !facts.labels.contains(&label)
+                {
+                    facts.labels.push(label);
+                }
+                for target in self.targets(line, units) {
+                    if !facts.targets.contains(&target) {
+                        facts.targets.push(target);
+                    }
+                }
+            }
+            facts.steps.push(lines);
+        }
+        facts
+    }
+
+    /// The units and files a command line points at.
+    pub fn targets(&self, line: &CommandLine, units: &Units) -> Vec<Target> {
+        let words = words_of(&line.text);
+        let mut targets: Vec<Target> = Vec::new();
+        let mut push = |target: Target| {
+            if !targets.contains(&target) {
+                targets.push(target);
+            }
+        };
+        let keys = unit_keys(&words);
+        let mut explicit = keys
+            .iter()
+            .filter_map(|key| unit_named(units, key))
+            .peekable();
+        if explicit.peek().is_some() {
+            explicit.for_each(|unit| push(Target::Unit(unit)));
+        } else if let Some(unit) = line.cwd.as_deref().and_then(|cwd| unit_named(units, cwd)) {
+            push(Target::Unit(unit));
+        }
+        for word in &words {
+            let word = match word.strip_prefix('-') {
+                Some(_) => match word.split_once('=') {
+                    Some((_, value)) => value,
+                    None => continue,
+                },
+                None => word.as_str(),
+            };
+            let word = word.replace('\\', "/");
+            let word = word.strip_prefix("./").unwrap_or(&word);
+            let under = line.cwd.as_ref().map(|cwd| format!("{cwd}/{word}"));
+            if self.files.contains(word) {
+                push(Target::File(word.to_string()));
+            } else if let Some(path) = under.filter(|p| self.files.contains(p.as_str())) {
+                push(Target::File(path));
+            }
+        }
+        targets
+    }
+}
+
+/// The repository-relative path a `uses:` names when it starts with `./`.
+fn local_path(uses: &str) -> Option<String> {
+    let rest = uses.trim().strip_prefix("./")?;
+    if rest.contains("${{") {
+        return None;
+    }
+    Some(rest.trim_end_matches('/').to_string())
+}
+
+/// The action file of the local action in `dir`, when the repository has one.
+fn action_file(files: &HashSet<&str>, dir: &str) -> Option<String> {
+    ["action.yml", "action.yaml"].into_iter().find_map(|name| {
+        let path = if dir.is_empty() {
+            name.to_string()
+        } else {
+            format!("{dir}/{name}")
+        };
+        files.contains(path.as_str()).then_some(path)
+    })
+}
+
+/// The command lines of a step: its script split into commands, each with
+/// the label of its line.
+pub(crate) fn step_lines(step: &Step) -> Vec<CommandLine> {
+    step.run.as_deref().map(command_lines).unwrap_or_default()
+}
+
+/// The commands of a script. It is split on line breaks, `&&`, `||` and
+/// `;`, and of a pipe only the first command is kept. A line that ends in
+/// `\` or a backtick goes on in the next one. Comments, blank lines and the
+/// shell's control words are left out; a `cd` runs no command of its own,
+/// but the folder it moves to is that of the lines after it.
+pub(crate) fn command_lines(script: &str) -> Vec<CommandLine> {
+    let mut logical: Vec<String> = Vec::new();
+    let mut pending = String::new();
+    for raw in script.split('\n') {
+        let line = raw.trim_end_matches('\r').trim_end();
+        // A backtick that ends a line goes on only when it is not the
+        // close of a command substitution.
+        let (body, goes_on) = match line.strip_suffix(['\\', '`']) {
+            Some(body) if !line.ends_with('`') || line.matches('`').count() % 2 == 1 => {
+                (body, true)
+            }
+            _ => (line, false),
+        };
+        let body = body.trim();
+        if !body.is_empty() {
+            if !pending.is_empty() {
+                pending.push(' ');
+            }
+            pending.push_str(body);
+        }
+        if !goes_on {
+            logical.push(std::mem::take(&mut pending));
+        }
+    }
+    logical.push(pending);
+    let mut lines: Vec<CommandLine> = Vec::new();
+    let mut cwd: Option<String> = None;
+    for line in logical {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        for segment in split_commands(line) {
+            let mut text = segment.as_str();
+            while let Some(rest) = ["then ", "do ", "else "]
+                .iter()
+                .find_map(|word| text.strip_prefix(word))
+            {
+                text = rest.trim_start();
+            }
+            let first = text.split_whitespace().next().unwrap_or("");
+            if first.is_empty() || CONTROL_WORDS.contains(&first) || matches!(first, "then" | "do")
+            {
+                continue;
+            }
+            if first == "cd" {
+                cwd = words_of(text)
+                    .get(1)
+                    .and_then(|dir| join_dir(cwd.as_deref(), dir));
+                continue;
+            }
+            lines.push(CommandLine {
+                text: text.to_string(),
+                label: label_of_line(text),
+                cwd: cwd.clone(),
+            });
+        }
+    }
+    lines
+}
+
+/// The commands of one line of shell. A quoted part and a `${{ … }}`
+/// expression hold no separator; an unquoted ` #` starts a comment.
+fn split_commands(line: &str) -> Vec<String> {
+    let chars: Vec<char> = line.chars().collect();
+    let mut kept: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let mut expression = false;
+    // The command that follows a `|` is not the first of its pipe.
+    let mut after_pipe = false;
+    let mut i = 0;
+    let end = |current: &mut String, after_pipe: bool, kept: &mut Vec<String>| {
+        let text = current.trim();
+        if !after_pipe && !text.is_empty() {
+            kept.push(text.to_string());
+        }
+        current.clear();
+    };
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        if expression {
+            current.push(c);
+            if c == '}' && next == Some('}') {
+                current.push('}');
+                i += 1;
+                expression = false;
+            }
+        } else if let Some(q) = quote {
+            current.push(c);
+            if c == '\\' && q == '"' {
+                if let Some(n) = next {
+                    current.push(n);
+                    i += 1;
+                }
+            } else if c == q {
+                quote = None;
+            }
+        } else if c == '$' && next == Some('{') && chars.get(i + 2) == Some(&'{') {
+            current.push_str("${{");
+            expression = true;
+            i += 2;
+        } else if matches!(c, '"' | '\'') {
+            quote = Some(c);
+            current.push(c);
+        } else if c == '#' && current.chars().last().is_none_or(char::is_whitespace) {
+            break;
+        } else if (c == '&' && next == Some('&')) || (c == '|' && next == Some('|')) {
+            end(&mut current, after_pipe, &mut kept);
+            after_pipe = false;
+            i += 1;
+        } else if c == ';' {
+            end(&mut current, after_pipe, &mut kept);
+            after_pipe = false;
+        } else if c == '|' {
+            end(&mut current, after_pipe, &mut kept);
+            after_pipe = true;
+        } else {
+            current.push(c);
+        }
+        i += 1;
+    }
+    end(&mut current, after_pipe, &mut kept);
+    kept
+}
+
+/// The folder `dir` names when a script stands in `cwd`; `None` when it
+/// leaves the repository or names a folder only the runner knows.
+fn join_dir(cwd: Option<&str>, dir: &str) -> Option<String> {
+    let dir = dir.replace('\\', "/");
+    if dir.starts_with(['/', '~', '$', '-']) || dir.contains("${{") || dir.contains(':') {
+        return None;
+    }
+    let mut parts: Vec<&str> = cwd.map(|c| c.split('/').collect()).unwrap_or_default();
+    for part in dir.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            part => parts.push(part),
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+/// What a command line names as a unit: the values of the flags that pick a
+/// package, a workspace or a folder.
+fn unit_keys(words: &[String]) -> Vec<String> {
+    let Some((program, rest)) = words.split_first() else {
+        return Vec::new();
+    };
+    let flags: &[&str] = match program.as_str() {
+        "cargo" => &["-p", "--package"],
+        "npm" => &["-w", "--workspace"],
+        "pnpm" => &["--filter"],
+        "go" => &["-C"],
+        "mvn" => &["-pl", "--projects"],
+        "gradle" | "./gradlew" => &["-p", "--project-dir"],
+        _ => &[],
+    };
+    let mut keys: Vec<String> = Vec::new();
+    let mut take = |value: &str| {
+        for key in value.split(',') {
+            keys.push(key.to_string());
+        }
+    };
+    let mut i = 0;
+    while i < rest.len() {
+        let word = rest[i].as_str();
+        if flags.contains(&word) {
+            if let Some(value) = rest.get(i + 1) {
+                take(value);
+            }
+            i += 1;
+        } else if let Some((flag, value)) = word.split_once('=')
+            && flags.contains(&flag)
+        {
+            take(value);
+        } else if word == "--manifest-path" && program == "cargo" {
+            if let Some(value) = rest.get(i + 1) {
+                take(value.strip_suffix("Cargo.toml").unwrap_or(value));
+            }
+            i += 1;
+        } else if let Some(value) = word.strip_prefix("--manifest-path=")
+            && program == "cargo"
+        {
+            take(value.strip_suffix("Cargo.toml").unwrap_or(value));
+        } else if program == "yarn" && word == "workspace" {
+            if let Some(value) = rest.get(i + 1) {
+                take(value);
+            }
+            i += 1;
+        }
+        i += 1;
+    }
+    keys
+}
+
+/// The unit a name stands for: the one with that package, else that name,
+/// else that directory.
+fn unit_named(units: &Units, key: &str) -> Option<usize> {
+    let key = key.replace('\\', "/");
+    let key = key.trim().trim_start_matches("...").trim_start_matches(':');
+    let key = key.strip_prefix("./").unwrap_or(key).trim_end_matches('/');
+    if key.is_empty() || key == "." {
+        return None;
+    }
+    let list = &units.list;
+    list.iter()
+        .position(|u| u.package == key)
+        .or_else(|| list.iter().position(|u| u.name == key))
+        .or_else(|| list.iter().position(|u| u.dir == key))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plan::Repo;
+
+    fn lines(script: &str) -> Vec<(String, Option<Label>)> {
+        command_lines(script)
+            .into_iter()
+            .map(|c| (c.text, c.label))
+            .collect()
+    }
+
+    fn expect(script: &str, want: &[(&str, Option<Label>)]) {
+        let want: Vec<(String, Option<Label>)> =
+            want.iter().map(|(t, l)| (t.to_string(), *l)).collect();
+        assert_eq!(lines(script), want, "{script:?}");
+    }
+
+    #[test]
+    fn a_script_is_split_into_its_commands() {
+        expect(
+            "cargo build && cargo test || echo failed; cargo fmt --all\n",
+            &[
+                ("cargo build", Some(Label::Build)),
+                ("cargo test", Some(Label::Test)),
+                ("cargo fmt --all", Some(Label::Format)),
+            ],
+        );
+        expect(
+            "cargo test 2>&1 | tee test.log | grep ok && cargo clippy\n",
+            &[
+                ("cargo test 2>&1", Some(Label::Test)),
+                ("cargo clippy", Some(Label::Lint)),
+            ],
+        );
+        expect(
+            "# a comment\n\n   \ncargo \\\n  test \\\n  --workspace\nset -e\necho hi\n",
+            &[("cargo test --workspace", Some(Label::Test))],
+        );
+        expect(
+            "if [ -f x ]; then\n  npm test\nfi\nfor f in a b; do\n  ./run.sh $f\ndone\n",
+            &[("npm test", Some(Label::Test)), ("./run.sh $f", None)],
+        );
+        expect(
+            "cargo test # run it\r\ncargo fmt\r\n",
+            &[
+                ("cargo test", Some(Label::Test)),
+                ("cargo fmt", Some(Label::Format)),
+            ],
+        );
+        // A line ending in a backtick goes on, as in PowerShell.
+        expect(
+            "cargo build `\n  --release\n",
+            &[("cargo build --release", Some(Label::Build))],
+        );
+    }
+
+    #[test]
+    fn a_quote_and_an_expression_hold_no_separator() {
+        expect(
+            "echo x\nmake \"a && b\" && npm test\n",
+            &[("make \"a && b\"", None), ("npm test", Some(Label::Test))],
+        );
+        expect(
+            "if [ \"${{ a && b || c }}\" = x ]; then cargo test; fi\n",
+            &[("cargo test", Some(Label::Test))],
+        );
+        expect(
+            "cargo test -- --skip 'a;b' # c && d\n",
+            &[("cargo test -- --skip 'a;b'", Some(Label::Test))],
+        );
+    }
+
+    #[test]
+    fn a_cd_moves_the_commands_after_it() {
+        let found = command_lines("cd web && npm test\ncd ../api\nmake\ncd /abs\nls\n");
+        let cwd: Vec<Option<&str>> = found.iter().map(|c| c.cwd.as_deref()).collect();
+        assert_eq!(cwd, [Some("web"), Some("api"), None]);
+        let found = command_lines("cd a/b\ncd ..\nmake\n");
+        assert_eq!(found[0].cwd.as_deref(), Some("a"));
+        assert_eq!(command_lines("cd web\ncd -\nmake\n")[0].cwd, None);
+    }
+
+    fn write(root: &std::path::Path, files: &[(&str, &str)]) {
+        for (rel, text) in files {
+            let path = root.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+    }
+
+    /// A repository with two crates, a web package and scripts.
+    fn fixture() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        write(
+            dir.path(),
+            &[
+                (
+                    "Cargo.toml",
+                    "[workspace]\nmembers = [\"crates/core\", \"crates/cli\"]\nresolver = \"2\"\n",
+                ),
+                (
+                    "crates/core/Cargo.toml",
+                    "[package]\nname = \"shapes-core\"\nversion = \"0.1.0\"\n",
+                ),
+                ("crates/core/src/lib.rs", "pub fn area() -> u8 { 1 }\n"),
+                (
+                    "crates/cli/Cargo.toml",
+                    "[package]\nname = \"shapes-cli\"\nversion = \"0.1.0\"\n",
+                ),
+                ("crates/cli/src/main.rs", "fn main() {}\n"),
+                (
+                    "web/package.json",
+                    "{ \"name\": \"@acme/web\", \"scripts\": { \"test\": \"jest\" } }\n",
+                ),
+                (
+                    "web/src/index.ts",
+                    "export function a(): number { return 1; }\n",
+                ),
+                ("scripts/vm/test-release.ps1", "Write-Host hi\n"),
+                ("scripts/check.sh", "echo hi\n"),
+                (
+                    ".github/actions/setup/action.yml",
+                    "name: setup\nruns:\n  using: composite\n  steps: []\n",
+                ),
+                (
+                    ".github/actions/spare/action.yaml",
+                    "name: spare\nruns:\n  using: composite\n  steps: []\n",
+                ),
+                (".github/dependabot.yml", "version: 2\nupdates: []\n"),
+                (
+                    ".github/workflows/ci.yml",
+                    "name: CI\non:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/setup\n      - uses: ./.github/actions/missing\n      - uses: actions/checkout@v4\n      - run: cargo test -p shapes-core\n  deploy:\n    needs: test\n    uses: ./.github/workflows/release.yaml\n",
+                ),
+                (
+                    ".github/workflows/release.yaml",
+                    "on: workflow_call\njobs:\n  ship:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pwsh scripts/vm/test-release.ps1\n",
+                ),
+                (".github/workflows/sub/nested.yml", "on: push\njobs: {}\n"),
+            ],
+        );
+        dir
+    }
+
+    #[test]
+    fn the_view_finds_actions_called_workflows_and_dependabot() {
+        let dir = fixture();
+        let facts = cw_parse::scan_repo(dir.path()).unwrap();
+        let view = WorkflowView::new(&facts);
+        let paths: Vec<&str> = view.workflows.iter().map(|w| w.path).collect();
+        assert_eq!(
+            paths,
+            [".github/workflows/ci.yml", ".github/workflows/release.yaml"]
+        );
+        let ci = &view.workflows[0];
+        assert_eq!(ci.id, "workflow:.github/workflows/ci.yml");
+        assert_eq!(ci.title, "CI Workflow (ci.yml)");
+        assert_eq!(ci.actions, [".github/actions/setup/action.yml"]);
+        assert_eq!(ci.called, [".github/workflows/release.yaml"]);
+        assert_eq!(ci.events(), ["push"]);
+        assert!(view.workflows[1].actions.is_empty());
+        assert!(view.workflows[1].called.is_empty());
+        assert_eq!(view.unused_actions, [".github/actions/spare/action.yaml"]);
+        assert_eq!(view.dependabot.as_deref(), Some(".github/dependabot.yml"));
+        assert_eq!(
+            view.guide_sources(),
+            [
+                ".github/dependabot.yml",
+                ".github/actions/spare/action.yaml",
+                ".github/workflows/ci.yml",
+                ".github/workflows/release.yaml",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_command_points_at_units_and_files() {
+        let dir = fixture();
+        let facts = cw_parse::scan_repo(dir.path()).unwrap();
+        let metrics = crate::analyze(&facts);
+        let repo = Repo::at(dir.path(), &facts, &metrics);
+        let view = WorkflowView::new(&facts);
+        let unit = |name: &str| {
+            repo.units
+                .list
+                .iter()
+                .position(|u| u.package == name)
+                .unwrap_or_else(|| panic!("no unit {name}"))
+        };
+        let targets = |script: &str| -> Vec<Target> {
+            let mut all = Vec::new();
+            for line in command_lines(script) {
+                all.extend(view.targets(&line, &repo.units));
+            }
+            all
+        };
+        assert_eq!(
+            targets("cargo test -p shapes-core"),
+            [Target::Unit(unit("shapes-core"))]
+        );
+        assert_eq!(
+            targets("cargo build --package=shapes-cli"),
+            [Target::Unit(unit("shapes-cli"))]
+        );
+        assert_eq!(
+            targets("cargo test --manifest-path crates/core/Cargo.toml"),
+            [
+                Target::Unit(unit("shapes-core")),
+                Target::File("crates/core/Cargo.toml".into())
+            ]
+        );
+        assert_eq!(
+            targets("npm -w @acme/web test"),
+            [Target::Unit(unit("@acme/web"))]
+        );
+        assert_eq!(
+            targets("cd web && npm test"),
+            [Target::Unit(unit("@acme/web"))]
+        );
+        assert_eq!(targets("cd nowhere && make"), []);
+        assert_eq!(
+            targets("pwsh -File .\\scripts\\vm\\test-release.ps1 \"x\""),
+            [Target::File("scripts/vm/test-release.ps1".into())]
+        );
+        assert_eq!(
+            targets("cd scripts\n./check.sh"),
+            [Target::File("scripts/check.sh".into())]
+        );
+        assert_eq!(targets("cargo test -p no-such-crate"), []);
+        let job = &view.workflows[0].workflow.jobs[0];
+        let facts = view.job_facts(job, &repo.units);
+        assert_eq!(facts.labels, [Label::Test]);
+        assert_eq!(facts.targets, [Target::Unit(unit("shapes-core"))]);
+        assert_eq!(facts.steps.len(), 4);
+        assert!(facts.steps[0].is_empty());
+    }
+}

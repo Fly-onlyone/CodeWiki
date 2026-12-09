@@ -2,15 +2,8 @@
 //! files, each with what it does. The operations note prints them in this
 //! order; a step of continuous integration is labelled with the same words.
 
-// Nothing labels a step of continuous integration yet, so outside the
-// tests `label_of_line` and what only it reads are unused.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "no step of continuous integration is labelled yet"
-    )
-)]
+// TEMP-C3: rendering does not read the workflows yet.
+#![expect(dead_code, reason = "TEMP-C3")]
 
 use cw_core::Language;
 use cw_parse::PmInfo;
@@ -26,6 +19,19 @@ pub(crate) enum Label {
     Lint,
     Format,
     Package,
+}
+
+impl Label {
+    /// The word a note uses for the label.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Build => "build",
+            Self::Test => "test",
+            Self::Lint => "lint",
+            Self::Format => "format",
+            Self::Package => "package",
+        }
+    }
 }
 
 /// One command line and what it does.
@@ -161,7 +167,7 @@ pub(crate) fn label_of_line(line: &str) -> Option<Label> {
 }
 
 /// The words of a command line, a quoted part one word without its quotes.
-fn words_of(line: &str) -> Vec<String> {
+pub(crate) fn words_of(line: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut quote: Option<char> = None;

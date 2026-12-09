@@ -31,6 +31,7 @@ pub mod suites;
 pub mod testmap;
 pub mod units;
 mod words;
+mod workflows;
 pub mod zones;
 
 /// Items a list names before it counts the rest: a list in a note, and the

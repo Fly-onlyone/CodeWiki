@@ -10,8 +10,9 @@ use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_saphyr::{DuplicateKeyPolicy, Spanned};
 
-/// A workflow file larger than this is not read.
-pub const MAX_WORKFLOW_BYTES: usize = 512 * 1024;
+/// A workflow file larger than this is not read. Each `\r\n` counts as one
+/// byte, so a file has one size whatever its line endings.
+pub(crate) const MAX_WORKFLOW_BYTES: usize = 512 * 1024;
 
 /// The keys of an event that narrow when it starts the workflow.
 const FILTER_KEYS: [&str; 7] = [
@@ -82,7 +83,7 @@ pub struct Step {
 
 /// Read the text of a workflow file. A text that is not a workflow gives a
 /// `Workflow` with a `problem` and nothing else.
-pub fn parse_workflow(text: &str) -> Workflow {
+pub(crate) fn parse_workflow(text: &str) -> Workflow {
     match read(text) {
         Ok(workflow) => workflow,
         Err(problem) => Workflow {
@@ -93,7 +94,7 @@ pub fn parse_workflow(text: &str) -> Workflow {
 }
 
 /// The problem of a file over [`MAX_WORKFLOW_BYTES`].
-pub(crate) const TOO_LARGE: &str = "The file is larger than 512 KB, so it was not read.";
+const TOO_LARGE: &str = "The file is larger than 512 KB, so it was not read.";
 
 /// The problem of a file whose aliases expand to more text than it may hold.
 const EXPANDED_TOO_FAR: &str =
@@ -111,7 +112,7 @@ pub(crate) fn too_large() -> Workflow {
 }
 
 fn read(text: &str) -> Result<Workflow, String> {
-    if text.len() > MAX_WORKFLOW_BYTES {
+    if text.len() - text.matches("\r\n").count() > MAX_WORKFLOW_BYTES {
         return Err(TOO_LARGE.into());
     }
     // The positions of the parser count from after a byte order mark.
@@ -1019,6 +1020,34 @@ mod tests {
         assert_eq!(parse_workflow(&at_limit).problem, None);
     }
 
+    /// A workflow file of exactly `size` bytes with line feeds only.
+    fn file_of_size(size: usize) -> String {
+        let mut text = String::from("name: x\n");
+        while text.len() + 10 <= size {
+            text.push_str("#aaaaaaaa\n");
+        }
+        let rest = size - text.len();
+        if rest > 0 {
+            text.push('#');
+            text.push_str(&"a".repeat(rest - 1));
+        }
+        assert_eq!(text.len(), size);
+        text
+    }
+
+    #[test]
+    fn the_size_limit_counts_a_line_ending_as_one_byte() {
+        for (size, read) in [(MAX_WORKFLOW_BYTES, true), (MAX_WORKFLOW_BYTES + 1, false)] {
+            let lf = file_of_size(size);
+            let crlf = lf.replace('\n', "\r\n");
+            assert!(crlf.len() > MAX_WORKFLOW_BYTES + 1);
+            for text in [&lf, &crlf] {
+                assert_eq!(parse_workflow(text).problem.is_none(), read, "{size}");
+            }
+            assert_eq!(parse_workflow(&lf), parse_workflow(&crlf));
+        }
+    }
+
     #[test]
     fn a_broken_file_names_the_place_and_never_the_source() {
         for text in [
@@ -1073,12 +1102,10 @@ mod tests {
     }
 
     #[test]
-    fn the_repositorys_own_workflows_read_as_they_are_written() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let read = |name: &str| {
-            let path = root.join(".github/workflows").join(name);
-            parse_workflow(&std::fs::read_to_string(path).unwrap())
-        };
+    fn a_typical_pair_of_workflows_reads_as_it_is_written() {
+        const CI: &str = "name: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\nenv:\n  CARGO_TERM_COLOR: always\n\njobs:\n  check:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n    steps:\n      - uses: actions/checkout@v4\n      - run: cargo test --workspace --locked\n  deny:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: EmbarkStudios/cargo-deny-action@v2\n  wiki-check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo run --locked -p codewiki -- update\n";
+        const RELEASE: &str = "name: Release\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        required: true\n  push:\n    tags: ['v*']\njobs:\n  package:\n    runs-on: windows-latest\n    steps:\n      - run: ./scripts/package.ps1\n";
+        let read = parse_workflow;
         let jobs = |workflow: &Workflow| -> Vec<(String, Vec<String>)> {
             workflow
                 .jobs
@@ -1086,7 +1113,7 @@ mod tests {
                 .map(|j| (j.id.clone(), j.needs.clone()))
                 .collect()
         };
-        let ci = read("ci.yml");
+        let ci = read(CI);
         assert_eq!(ci.problem, None);
         assert_eq!(ci.name.as_deref(), Some("CI"));
         assert_eq!(events(&ci), ["push", "pull_request"]);
@@ -1100,7 +1127,7 @@ mod tests {
             ]
         );
         assert_eq!(ci.env, ["CARGO_TERM_COLOR"]);
-        let release = read("release.yml");
+        let release = read(RELEASE);
         assert_eq!(release.problem, None);
         assert_eq!(jobs(&release), [("package".to_string(), vec![])]);
         assert!(events(&release).contains(&"workflow_dispatch"));

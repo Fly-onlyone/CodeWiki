@@ -22,7 +22,7 @@ pub mod scan;
 pub mod typescript;
 pub mod workspace;
 
-pub use actions::{Job, MAX_WORKFLOW_BYTES, Step, Trigger, Workflow, parse_workflow};
+pub use actions::{Job, Step, Trigger, Workflow};
 pub use c::{
     CInput, ENTRY_NAMES, IMPL_ATTR, Include, TEST_ATTR, TEST_FRAMEWORK_ATTR, TEST_NAME_ATTR,
     parse_c,

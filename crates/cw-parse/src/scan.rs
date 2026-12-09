@@ -77,8 +77,10 @@ fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
         .filter(|path| is_workflow_path(path))
         .map(|path| {
             let full = root.join(path);
-            let too_big =
-                std::fs::metadata(&full).is_ok_and(|meta| meta.len() > MAX_WORKFLOW_BYTES as u64);
+            // A file over twice the limit stays over it whatever its line
+            // endings; a smaller one is measured by `parse_workflow`.
+            let too_big = std::fs::metadata(&full)
+                .is_ok_and(|meta| meta.len() > 2 * MAX_WORKFLOW_BYTES as u64);
             let workflow = if too_big {
                 too_large()
             } else {
@@ -772,6 +774,39 @@ mod tests {
         assert_eq!(
             facts.workflows[0].workflow.problem.as_deref(),
             Some("The file is larger than 512 KB, so it was not read.")
+        );
+    }
+
+    #[test]
+    fn a_workflow_file_has_one_size_whatever_its_line_endings() {
+        let dir = tempfile::tempdir().unwrap();
+        let line = "# aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let lines = |n: usize| format!("name: x\n{}", format!("{line}\n").repeat(n));
+        let fit = (MAX_WORKFLOW_BYTES - 8) / (line.len() + 1);
+        for (name, n) in [("fit", fit), ("over", fit + 1000)] {
+            let lf = lines(n);
+            let crlf = lf.replace('\n', "\r\n");
+            write(dir.path(), &format!(".github/workflows/{name}-lf.yml"), &lf);
+            write(
+                dir.path(),
+                &format!(".github/workflows/{name}-crlf.yml"),
+                &crlf,
+            );
+        }
+        let facts = scan_repo(dir.path()).unwrap();
+        let problems: Vec<(&str, bool)> = facts
+            .workflows
+            .iter()
+            .map(|w| (w.path.as_str(), w.workflow.problem.is_some()))
+            .collect();
+        assert_eq!(
+            problems,
+            [
+                (".github/workflows/fit-crlf.yml", false),
+                (".github/workflows/fit-lf.yml", false),
+                (".github/workflows/over-crlf.yml", true),
+                (".github/workflows/over-lf.yml", true),
+            ]
         );
     }
 

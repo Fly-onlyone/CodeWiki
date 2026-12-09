@@ -380,6 +380,7 @@ fn note_style_skill_follows_the_lint() {
         Glossary,
         Decision,
         Suite,
+        Workflow,
     ] {
         assert_eq!(has_template(kind), !kind.sections().is_empty(), "{kind:?}");
         if has_template(kind) {
@@ -503,7 +504,15 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
     }
 
     // Each section an agent writes, of every kind of note, is described.
-    for kind in [Flow, Concept, Pattern, Integration, Operations, Suite] {
+    for kind in [
+        Flow,
+        Concept,
+        Pattern,
+        Integration,
+        Operations,
+        Suite,
+        Workflow,
+    ] {
         for heading in kind.agent_sections() {
             assert!(
                 skill.contains(&format!("| {heading} |")),
@@ -565,6 +574,31 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         "No test reaches this code.",
         "No test file reaches this code within three steps.",
         "not a measured coverage figure",
+    ] {
+        assert!(
+            skill.contains(needle),
+            "{plugin}: the skill lacks `{needle}`"
+        );
+    }
+    // The notes about CI: the three sections of a workflow note, the rule
+    // about secrets, the file that does not parse, and the guide.
+    assert_eq!(
+        Workflow.agent_sections(),
+        ["What it checks", "When it fails", "Run it locally"]
+    );
+    for needle in [
+        "### Notes about CI",
+        "**A workflow note** (`CI Workflow (<file>)`) is about one file of `.github/workflows`",
+        "  - `What it checks`: what the workflow guards",
+        "  - `When it fails`: for each job or group of steps",
+        "  - `Run it locally`: the commands of the workflow",
+        "**Secrets and environment variables** are named, never valued",
+        "Never write a value, a token, or a guess of one",
+        "**A workflow note CodeWiki could not read** says so in its `Jobs` section",
+        "Say in `When it fails` that the file does not parse",
+        // Only the guidance for the guide holds this.
+        "**`From Push to Release`** is an operations note",
+        "a tag pushed before the checks are green",
     ] {
         assert!(
             skill.contains(needle),

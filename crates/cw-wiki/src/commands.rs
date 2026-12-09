@@ -2,9 +2,6 @@
 //! files, each with what it does. The operations note prints them in this
 //! order; a step of continuous integration is labelled with the same words.
 
-// TEMP-C3: rendering does not read the workflows yet.
-#![expect(dead_code, reason = "TEMP-C3")]
-
 use cw_core::Language;
 use cw_parse::PmInfo;
 

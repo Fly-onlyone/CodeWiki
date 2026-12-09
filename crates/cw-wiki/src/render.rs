@@ -18,11 +18,13 @@ use crate::manifests;
 use crate::plan::{Plan, Planned, Repo, Subject};
 use crate::units::{Unit, is_test_file};
 use crate::words::{count, join_and};
+use crate::workflows::WorkflowView;
 use crate::zones::{
     ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS,
 };
 
 // The walk-through of a note's calls, which only rendering uses.
+mod ci;
 mod explain;
 mod test_notes;
 
@@ -63,6 +65,8 @@ pub struct RenderCtx<'a> {
     used_by: NoteDeps,
     /// What tests reach the code of each module, type and crate note, by id.
     tested: HashMap<String, test_notes::Tested>,
+    /// The workflow files of the repository.
+    workflows: WorkflowView<'a>,
 }
 
 impl<'a> RenderCtx<'a> {
@@ -118,6 +122,7 @@ impl<'a> RenderCtx<'a> {
             depends_on,
             used_by,
             tested: test_notes::tested(repo, plan),
+            workflows: WorkflowView::new(repo.facts),
         };
         ctx.summaries = plan
             .notes
@@ -311,6 +316,11 @@ impl<'a> RenderCtx<'a> {
             Subject::Suite(id) => self.suite_summary(id),
             Subject::Testing => {
                 "How the tests of the repository run, and the code they leave out.".into()
+            }
+            Subject::Workflow(path) => self.workflow_summary(path),
+            Subject::PushToRelease => {
+                "How a push becomes a checked, built and released version: the workflows and what starts each."
+                    .into()
             }
             Subject::Index(dir) => {
                 let count = self
@@ -573,6 +583,8 @@ impl<'a> RenderCtx<'a> {
             }
             Subject::Suite(id) => self.render_suite(&mut doc, note, id),
             Subject::Testing => self.render_testing(&mut doc, note),
+            Subject::Workflow(path) => self.render_workflow(&mut doc, note, path),
+            Subject::PushToRelease => self.render_push_to_release(&mut doc, note),
             Subject::Index(dir) => return self.render_index(note, dir),
             Subject::Home => return self.render_home(note),
         }

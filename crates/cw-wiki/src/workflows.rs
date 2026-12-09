@@ -3,9 +3,6 @@
 //! uses, the command lines of its steps, and the units and files those
 //! commands point at.
 
-// TEMP-C3: rendering does not read the workflows yet.
-#![expect(dead_code, reason = "TEMP-C3")]
-
 use std::collections::{BTreeSet, HashSet};
 
 use cw_parse::{Job, RepoFacts, Step, Workflow};
@@ -165,6 +162,11 @@ impl<'a> WorkflowView<'a> {
 
     pub fn by_path(&self, path: &str) -> Option<&WorkflowItem<'a>> {
         self.workflows.iter().find(|w| w.path == path)
+    }
+
+    /// The workflow of the repository that a job's `uses:` calls.
+    pub fn called(&self, uses: &str) -> Option<&WorkflowItem<'a>> {
+        self.by_path(&local_path(uses)?)
     }
 
     /// The sources of the guide from push to release: the Dependabot

@@ -18,6 +18,7 @@ use crate::suites::{self, Suite};
 use crate::testmap::{TestMap, test_map_of};
 use crate::units::{self, Unit, Units, is_test_file};
 use crate::words::title_case;
+use crate::workflows::WorkflowView;
 use crate::zones::{
     ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS, cut,
 };
@@ -71,6 +72,10 @@ pub enum Subject {
     Suite(String),
     /// How the tests of the repository run, and what they leave out.
     Testing,
+    /// A GitHub Actions workflow file, by its repo-relative path.
+    Workflow(String),
+    /// How a push becomes a checked, built and released version.
+    PushToRelease,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -872,6 +877,35 @@ pub fn plan(repo: &Repo, covered: &HashMap<String, String>, pinned: &HashSet<Str
             tags: vec!["operations".into()],
             subject: Subject::Testing,
             sources,
+        });
+    }
+
+    // The workflows of continuous integration: a note for each file and a
+    // guide from push to release. They come after the notes above, so that a
+    // repository without workflow files keeps every note it had.
+    let workflows = WorkflowView::new(facts);
+    for item in &workflows.workflows {
+        let mut sources = vec![item.path.to_string()];
+        sources.extend(item.actions.iter().cloned());
+        notes.push(Planned {
+            id: item.id.clone(),
+            dir: ZONE_OPERATIONS.into(),
+            title: item.title.clone(),
+            kind: NoteKind::Workflow,
+            tags: vec!["operations".into(), "ci-workflow".into()],
+            subject: Subject::Workflow(item.path.to_string()),
+            sources,
+        });
+    }
+    if !workflows.is_empty() {
+        notes.push(Planned {
+            id: "ops:push-to-release".into(),
+            dir: ZONE_OPERATIONS.into(),
+            title: "From Push to Release".into(),
+            kind: NoteKind::Operations,
+            tags: vec!["operations".into()],
+            subject: Subject::PushToRelease,
+            sources: workflows.guide_sources(),
         });
     }
 

@@ -5479,6 +5479,86 @@ fn nothing_a_workflow_file_says_can_fail_the_lint() {
 }
 
 #[test]
+fn a_workflow_file_with_thousands_of_names_gets_a_short_note() {
+    let dir = ci_fixture();
+    let mut text = String::from("on:\n");
+    for i in 0..5_000 {
+        text.push_str(&format!("  ev{i}:\n"));
+    }
+    text.push_str("jobs:\n  big:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n");
+    let mut secrets = String::new();
+    for i in 0..5_000 {
+        secrets.push_str(&format!(" ${{{{ secrets.S{i} }}}}"));
+    }
+    text.push_str(&format!("          echo{secrets}\n"));
+    text.push_str("      - run: |\n");
+    for i in 0..5_000 {
+        write(dir.path(), &format!("scripts/t{i}.sh"), "echo hi\n");
+        text.push_str(&format!("          bash scripts/t{i}.sh\n"));
+    }
+    write(dir.path(), ".github/workflows/big.yml", &text);
+    let started = std::time::Instant::now();
+    run_settled(dir.path());
+    assert!(started.elapsed() < std::time::Duration::from_secs(120));
+    let big = read(
+        &dir.path().join("obsidian"),
+        "05-Operations/CI Workflow (big.yml).md",
+    );
+    let more = ", and 4980 more";
+    let summary = big.lines().find(|l| l.starts_with("> ")).unwrap();
+    assert!(summary.contains(&format!("`ev19`{more}.")), "{summary}");
+    assert!(summary.len() < 600, "{} bytes", summary.len());
+    let triggers = &big[big.find("## Triggers").unwrap()..big.find("## Jobs").unwrap()];
+    assert_eq!(triggers.matches("\n- `ev").count(), 20, "{triggers}");
+    assert!(triggers.contains("\n- and 4980 more\n"), "{triggers}");
+    let job = big.lines().find(|l| l.starts_with("- `big`")).unwrap();
+    assert!(job.contains(&format!("`S19`{more}.")), "{job}");
+    // The 5,000 scripts share the note of their folder: one link.
+    assert!(
+        job.contains("Points at [[Scripts Folder]]. Secrets:"),
+        "{job}"
+    );
+    assert!(job.len() < 3_000, "{} bytes", job.len());
+}
+
+#[test]
+fn the_guide_draws_at_most_thirty_nodes_and_counts_the_rest() {
+    let dir = ci_fixture();
+    for i in 0..40 {
+        write(
+            dir.path(),
+            &format!(".github/workflows/w{i}.yml"),
+            &format!("on: e{i}\njobs:\n  a:\n    runs-on: x\n"),
+        );
+    }
+    for i in 0..25 {
+        write(
+            dir.path(),
+            &format!(".github/actions/u{i:02}/action.yml"),
+            "name: spare\nruns:\n  using: composite\n  steps: []\n",
+        );
+    }
+    run_settled(dir.path());
+    let guide = read(&dir.path().join("obsidian"), PUSH_TO_RELEASE);
+    assert!(
+        guide.contains(
+            "— local action no workflow uses\n- and 5 more local actions no workflow uses\n- `.github/workflows/"
+        ),
+        "{guide}"
+    );
+    assert_eq!(guide.matches("— local action no workflow uses").count(), 20);
+    let diagram = &guide[guide.find("```mermaid").unwrap()..];
+    let diagram = &diagram[..diagram[3..].find("```").unwrap() + 6];
+    let nodes = diagram.lines().filter(|l| l.contains("[\"")).count();
+    assert_eq!(nodes, 30, "{diagram}");
+    // 44 events and 42 workflows exist; the events take all 30 nodes.
+    assert!(
+        guide.contains("```\n\nThe diagram leaves out 14 events and 42 workflows.\n"),
+        "{guide}"
+    );
+}
+
+#[test]
 fn two_workflow_files_with_one_cleaned_title_get_two_notes() {
     let dir = ci_fixture();
     write(dir.path(), ".github/workflows/a%b.yml", RELEASE_TEXT);

@@ -14,8 +14,12 @@ use crate::units::Units;
 pub(crate) const MAX_JOBS_LISTED: usize = 30;
 /// Steps a workflow note lists for one job before it counts the rest.
 pub(crate) const MAX_STEPS_LISTED: usize = 20;
+/// Names a note lists in one line, or lines of one kind, before it counts
+/// the rest: events, filter values, inputs, secrets, environment variables,
+/// `needs`, targets, matrix entries and local actions.
+pub(crate) const MAX_NAMES_LISTED: usize = 20;
 /// Workflow files the guide from push to release cites as sources.
-pub(crate) const MAX_GUIDE_WORKFLOWS: usize = 10;
+const MAX_GUIDE_WORKFLOWS: usize = 10;
 
 /// Words that start a line of shell that runs nothing a note names.
 const CONTROL_WORDS: [&str; 15] = [
@@ -52,8 +56,9 @@ impl WorkflowItem<'_> {
     /// The events that start it, each once, in the order of the file.
     pub fn events(&self) -> Vec<&str> {
         let mut events: Vec<&str> = Vec::new();
+        let mut seen: HashSet<&str> = HashSet::new();
         for trigger in &self.workflow.triggers {
-            if !events.contains(&trigger.event.as_str()) {
+            if seen.insert(trigger.event.as_str()) {
                 events.push(&trigger.event);
             }
         }
@@ -62,7 +67,7 @@ impl WorkflowItem<'_> {
 }
 
 /// What a command line points at.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) enum Target {
     /// Index in [`Units::list`].
     Unit(usize),
@@ -111,10 +116,11 @@ impl<'a> WorkflowView<'a> {
         for file in sorted {
             let mut actions: BTreeSet<String> = BTreeSet::new();
             let mut called: Vec<String> = Vec::new();
+            let mut called_seen: HashSet<String> = HashSet::new();
             for job in &file.workflow.jobs {
                 if let Some(path) = job.uses.as_deref().and_then(local_path)
                     && paths.contains(path.as_str())
-                    && !called.contains(&path)
+                    && called_seen.insert(path.clone())
                 {
                     called.push(path);
                 }
@@ -176,11 +182,12 @@ impl<'a> WorkflowView<'a> {
     }
 
     /// The sources of the guide from push to release: the Dependabot
-    /// configuration, the actions no workflow uses, then the workflow
-    /// files with the most jobs, at most [`MAX_GUIDE_WORKFLOWS`].
+    /// configuration, the actions no workflow uses (at most
+    /// [`MAX_NAMES_LISTED`]), then the workflow files with the most jobs, at
+    /// most [`MAX_GUIDE_WORKFLOWS`].
     pub fn guide_sources(&self) -> Vec<String> {
         let mut sources: Vec<String> = self.dependabot.iter().cloned().collect();
-        sources.extend(self.unused_actions.iter().cloned());
+        sources.extend(self.unused_actions.iter().take(MAX_NAMES_LISTED).cloned());
         let mut ranked: Vec<&WorkflowItem> = self.workflows.iter().collect();
         ranked.sort_by(|a, b| {
             b.workflow
@@ -201,6 +208,7 @@ impl<'a> WorkflowView<'a> {
     /// The commands, labels and targets of the steps of `job`.
     pub fn job_facts(&self, job: &Job, units: &Units) -> JobFacts {
         let mut facts = JobFacts::default();
+        let mut seen: HashSet<Target> = HashSet::new();
         for step in &job.steps {
             let lines = step_lines(step);
             for line in &lines {
@@ -210,7 +218,7 @@ impl<'a> WorkflowView<'a> {
                     facts.labels.push(label);
                 }
                 for target in self.targets(line, units) {
-                    if !facts.targets.contains(&target) {
+                    if seen.insert(target.clone()) {
                         facts.targets.push(target);
                     }
                 }
@@ -224,8 +232,9 @@ impl<'a> WorkflowView<'a> {
     pub fn targets(&self, line: &CommandLine, units: &Units) -> Vec<Target> {
         let words = words_of(&line.text);
         let mut targets: Vec<Target> = Vec::new();
+        let mut seen: HashSet<Target> = HashSet::new();
         let mut push = |target: Target| {
-            if !targets.contains(&target) {
+            if seen.insert(target.clone()) {
                 targets.push(target);
             }
         };
@@ -344,7 +353,7 @@ pub(crate) fn step_lines(step: &Step) -> Vec<CommandLine> {
 /// `\` or a backtick goes on in the next one. Comments, blank lines and the
 /// shell's control words are left out; a `cd` runs no command of its own,
 /// but the folder it moves to is that of the lines after it.
-pub(crate) fn command_lines(script: &str) -> Vec<CommandLine> {
+fn command_lines(script: &str) -> Vec<CommandLine> {
     let mut logical: Vec<String> = Vec::new();
     let mut pending = String::new();
     for raw in script.split('\n') {

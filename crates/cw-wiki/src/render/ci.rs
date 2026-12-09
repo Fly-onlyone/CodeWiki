@@ -6,16 +6,19 @@
 //! or command in a file can read as a link, a heading, a tag or the end of
 //! a code block.
 
+use std::collections::{HashMap, HashSet};
+
 use cw_parse::{Job, Step, Trigger};
 use cw_vault::lint::is_line_ref;
 
 use super::{Doc, RenderCtx};
 use crate::commands::Label;
-use crate::plan::Planned;
+use crate::plan::{Planned, Subject};
 use crate::suites::unit_of_file;
 use crate::words::{count, join_and};
 use crate::workflows::{
-    MAX_JOBS_LISTED, MAX_STEPS_LISTED, Target, WorkflowItem, is_invisible, step_lines,
+    MAX_JOBS_LISTED, MAX_NAMES_LISTED, MAX_STEPS_LISTED, Target, WorkflowItem, is_invisible,
+    step_lines,
 };
 
 /// Characters a step description keeps before it is cut.
@@ -136,6 +139,28 @@ fn sentence(text: &str) -> String {
     }
 }
 
+/// The first [`MAX_NAMES_LISTED`] of `items` as one line, each shaped by
+/// `shape`: `a, b, and c` when all of them fit, else the listed ones with
+/// `and N more` after them.
+fn list_and<T>(items: &[T], shape: impl Fn(&T) -> String) -> String {
+    if items.len() <= MAX_NAMES_LISTED {
+        join_and(&items.iter().map(shape).collect::<Vec<_>>())
+    } else {
+        list_with(items, shape, ", ")
+    }
+}
+
+/// The first [`MAX_NAMES_LISTED`] of `items` joined with `sep`, and
+/// `and N more` after them when there are more.
+fn list_with<T>(items: &[T], shape: impl Fn(&T) -> String, sep: &str) -> String {
+    let listed: Vec<String> = items.iter().take(MAX_NAMES_LISTED).map(shape).collect();
+    let mut text = listed.join(sep);
+    if items.len() > MAX_NAMES_LISTED {
+        text.push_str(&format!("{sep}and {} more", items.len() - MAX_NAMES_LISTED));
+    }
+    text
+}
+
 /// The names of the labels of a list of steps, once each.
 fn label_words(labels: &[Label]) -> Vec<&'static str> {
     labels.iter().map(|l| l.word()).collect()
@@ -154,7 +179,7 @@ impl RenderCtx<'_> {
             );
         }
         let jobs = count(item.workflow.jobs.len(), "job");
-        let events: Vec<String> = item.events().into_iter().map(quoted).collect();
+        let events = item.events();
         if events.is_empty() {
             format!(
                 "GitHub Actions workflow in {}: {jobs}, with no trigger.",
@@ -164,7 +189,7 @@ impl RenderCtx<'_> {
             format!(
                 "GitHub Actions workflow in {}: {jobs}, started by {}.",
                 span(path),
-                join_and(&events)
+                list_and(&events, |e| quoted(e))
             )
         }
     }
@@ -178,38 +203,56 @@ impl RenderCtx<'_> {
             .unwrap_or_else(|| quoted(&unit.package))
     }
 
-    /// The link to the note that covers the file `path`: the suite that
-    /// holds it, the folder or unit of the file-level map, or the unit.
+    /// The ids of the notes that cover each file, in the order a link prefers
+    /// them: the note of the file itself (a module, else a type), a suite
+    /// that holds it, the note of its folder, the note of its unit.
+    fn file_notes(&self) -> &HashMap<String, Vec<String>> {
+        self.file_notes.get_or_init(|| {
+            let mut map: HashMap<String, Vec<String>> = HashMap::new();
+            let mut add = |path: &str, id: &str| {
+                let ids = map.entry(path.to_string()).or_default();
+                if !ids.iter().any(|known| known == id) {
+                    ids.push(id.to_string());
+                }
+            };
+            for module in [true, false] {
+                for note in &self.plan.notes {
+                    let own = match &note.subject {
+                        Subject::Module(_) => module,
+                        Subject::Type(_) => !module,
+                        _ => false,
+                    };
+                    if own {
+                        note.sources.iter().for_each(|path| add(path, &note.id));
+                    }
+                }
+            }
+            for suite in &self.plan.suites {
+                suite.files.iter().for_each(|path| add(path, &suite.id));
+            }
+            for folder in &self.plan.files.folders {
+                let id = format!("dir:{}", folder.dir);
+                for file in folder.files.iter().chain(&folder.sources) {
+                    add(&file.path, &id);
+                }
+            }
+            for unit in &self.plan.files.units {
+                let id = format!("unit:{}", unit.name);
+                for file in unit.files.iter().chain(&unit.sources) {
+                    add(&file.path, &id);
+                }
+            }
+            map
+        })
+    }
+
+    /// The link to the most specific note that covers the file `path`: its
+    /// own note, a suite that holds it, the note of its folder, of its unit
+    /// in the file-level map, or of its unit.
     fn file_link(&self, path: &str) -> Option<String> {
-        let suite = self
-            .plan
-            .suites
-            .iter()
-            .find(|s| s.files.iter().any(|f| f == path))
-            .and_then(|s| self.link(&s.id));
-        let held = |files: &[crate::filemap::SourceFile],
-                    sources: &[crate::filemap::SourceFile]| {
-            files.iter().chain(sources).any(|f| f.path == path)
-        };
-        suite
-            .or_else(|| {
-                let folder = self
-                    .plan
-                    .files
-                    .folders
-                    .iter()
-                    .find(|f| held(&f.files, &f.sources))?;
-                self.link(&format!("dir:{}", folder.dir))
-            })
-            .or_else(|| {
-                let unit = self
-                    .plan
-                    .files
-                    .units
-                    .iter()
-                    .find(|u| held(&u.files, &u.sources))?;
-                self.link(&format!("unit:{}", unit.name))
-            })
+        self.file_notes()
+            .get(path)
+            .and_then(|ids| ids.iter().find_map(|id| self.link(id)))
             .or_else(|| {
                 let at = unit_of_file(&self.repo.units, path)?;
                 let unit = &self.repo.units.list[at];
@@ -230,12 +273,16 @@ impl RenderCtx<'_> {
         if item.workflow.triggers.is_empty() {
             return "The file names no trigger.".into();
         }
-        item.workflow
-            .triggers
+        let triggers = &item.workflow.triggers;
+        let mut lines: Vec<String> = triggers
             .iter()
+            .take(MAX_NAMES_LISTED)
             .map(trigger_line)
-            .collect::<Vec<_>>()
-            .join("\n")
+            .collect();
+        if triggers.len() > MAX_NAMES_LISTED {
+            lines.push(format!("- and {} more", triggers.len() - MAX_NAMES_LISTED));
+        }
+        lines.join("\n")
     }
 
     /// The `Jobs` section: the diagram of the `needs` of the jobs, when
@@ -246,14 +293,7 @@ impl RenderCtx<'_> {
         if !item.workflow.env.is_empty() {
             parts.push(format!(
                 "Environment variables for every job: {}.",
-                join_and(
-                    &item
-                        .workflow
-                        .env
-                        .iter()
-                        .map(|n| quoted(n))
-                        .collect::<Vec<_>>()
-                )
+                list_and(&item.workflow.env, |n| quoted(n))
             ));
         }
         if jobs.is_empty() {
@@ -301,9 +341,7 @@ impl RenderCtx<'_> {
         if let Some(name) = job.name.as_deref().filter(|n| *n != job.id) {
             head.push_str(&format!(" ({})", quoted(name)));
         }
-        let spans = |names: &[String]| -> String {
-            join_and(&names.iter().map(|n| quoted(n)).collect::<Vec<_>>())
-        };
+        let spans = |names: &[String]| -> String { list_and(names, |n| quoted(n)) };
         let mut facts_of: Vec<String> = Vec::new();
         if let Some(runs_on) = &job.runs_on {
             facts_of.push(format!("Runs on {}.", quoted(runs_on)));
@@ -313,18 +351,18 @@ impl RenderCtx<'_> {
         }
         if !job.matrix.is_empty() {
             // A matrix that is one expression has no key.
-            let axes: Vec<String> = job
-                .matrix
-                .iter()
-                .map(|(key, values)| {
+            let axes = list_with(
+                &job.matrix,
+                |(key, values)| {
                     if key.is_empty() {
                         quoted(values)
                     } else {
                         format!("{} = {}", quoted(key), quoted(values))
                     }
-                })
-                .collect();
-            facts_of.push(format!("Matrix: {}.", axes.join("; ")));
+                },
+                "; ",
+            );
+            facts_of.push(format!("Matrix: {axes}."));
         }
         if let Some(uses) = &job.uses {
             let called = self
@@ -343,14 +381,15 @@ impl RenderCtx<'_> {
             facts_of.push(format!("Step labels: {}.", join_and(&words)));
         }
         let mut targets: Vec<String> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
         for target in &facts.targets {
             let text = self.target_text(target);
-            if !targets.contains(&text) {
+            if seen.insert(text.clone()) {
                 targets.push(text);
             }
         }
         if !targets.is_empty() {
-            facts_of.push(format!("Points at {}.", join_and(&targets)));
+            facts_of.push(format!("Points at {}.", list_and(&targets, String::clone)));
         }
         // `inherit` is no name: the job passes on all the secrets it can.
         let names: Vec<String> = job
@@ -447,70 +486,108 @@ impl RenderCtx<'_> {
     /// The guide from push to release.
     pub(super) fn render_push_to_release(&self, doc: &mut Doc, note: &Planned) {
         let dependabot = self.repo.workflows.dependabot.as_deref();
-        doc.section(
-            "Source",
-            note.sources
-                .iter()
-                .map(|source| {
-                    let role = if Some(source.as_str()) == dependabot {
-                        "Dependabot configuration"
-                    } else if source.starts_with(".github/workflows/") {
-                        "workflow file"
-                    } else {
-                        "local action no workflow uses"
-                    };
-                    format!("- {} — {role}", span(source))
-                })
-                .collect::<Vec<_>>()
-                .join("\n"),
-        );
+        let mut sources: Vec<String> = note
+            .sources
+            .iter()
+            .map(|source| {
+                let role = if Some(source.as_str()) == dependabot {
+                    "Dependabot configuration"
+                } else if source.starts_with(".github/workflows/") {
+                    "workflow file"
+                } else {
+                    "local action no workflow uses"
+                };
+                format!("- {} — {role}", span(source))
+            })
+            .collect();
+        let unused = self.repo.workflows.unused_actions.len();
+        if unused > MAX_NAMES_LISTED {
+            // The actions are listed before the workflow files.
+            let at = usize::from(dependabot.is_some()) + MAX_NAMES_LISTED;
+            sources.insert(
+                at.min(sources.len()),
+                format!(
+                    "- and {} more local actions no workflow uses",
+                    unused - MAX_NAMES_LISTED
+                ),
+            );
+        }
+        doc.section("Source", sources.join("\n"));
         let workflows = &self.repo.workflows.workflows;
         let mut events: Vec<&str> = Vec::new();
+        let mut event_at: HashMap<&str, usize> = HashMap::new();
         for item in workflows {
             for event in item.events() {
-                if !events.contains(&event) {
+                if !event_at.contains_key(event) {
+                    event_at.insert(event, events.len());
                     events.push(event);
                 }
             }
         }
+        // The diagram holds at most MAX_JOBS_LISTED nodes: the events first,
+        // then the workflows that fit after them.
+        let drawn_events = events.len().min(MAX_JOBS_LISTED);
+        let drawn_workflows = workflows.len().min(MAX_JOBS_LISTED - drawn_events);
+        let drawn = &workflows[..drawn_workflows];
+        let workflow_at: HashMap<&str, usize> = drawn
+            .iter()
+            .enumerate()
+            .map(|(i, item)| (item.path, i))
+            .collect();
         let mut diagram = String::from("```mermaid\nflowchart LR\n");
-        for (i, event) in events.iter().enumerate() {
+        for (i, event) in events[..drawn_events].iter().enumerate() {
             diagram.push_str(&format!(
                 "    e{i}[\"{}\"]\n",
                 node_label(event, &format!("event {}", i + 1))
             ));
         }
-        for (i, item) in workflows.iter().enumerate() {
+        for (i, item) in drawn.iter().enumerate() {
             diagram.push_str(&format!(
                 "    w{i}[\"{}\"]\n",
                 node_label(item.file_name(), &format!("workflow {}", i + 1))
             ));
         }
-        for (i, item) in workflows.iter().enumerate() {
+        for (i, item) in drawn.iter().enumerate() {
             for event in item.events() {
-                if let Some(at) = events.iter().position(|e| *e == event) {
+                if let Some(&at) = event_at.get(event)
+                    && at < drawn_events
+                {
                     diagram.push_str(&format!("    e{at} --> w{i}\n"));
                 }
             }
         }
-        for (i, item) in workflows.iter().enumerate() {
+        for (i, item) in drawn.iter().enumerate() {
             for called in &item.called {
-                if let Some(at) = workflows.iter().position(|w| w.path == called) {
+                if let Some(&at) = workflow_at.get(called.as_str()) {
                     diagram.push_str(&format!("    w{i} --> w{at}\n"));
                 }
             }
         }
         diagram.push_str("```");
+        let left_out: Vec<String> = [
+            (events.len() - drawn_events, "event"),
+            (workflows.len() - drawn_workflows, "workflow"),
+        ]
+        .into_iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, noun)| count(n, noun))
+        .collect();
+        if !left_out.is_empty() {
+            diagram.push_str(&format!(
+                "\n\nThe diagram leaves out {}.",
+                join_and(&left_out)
+            ));
+        }
         doc.section("How it works", diagram);
         let lines: Vec<String> = workflows
             .iter()
             .filter_map(|item| {
                 let link = self.link(&item.id)?;
-                let events: Vec<String> = item.events().into_iter().map(quoted).collect();
+                let events = item.events();
                 Some(if events.is_empty() {
                     format!("- {link} — no trigger")
                 } else {
-                    format!("- {link} — started by {}", join_and(&events))
+                    format!("- {link} — started by {}", list_and(&events, |e| quoted(e)))
                 })
             })
             .collect();
@@ -527,20 +604,23 @@ fn trigger_line(trigger: &Trigger) -> String {
     let mut parts: Vec<String> = Vec::new();
     // The keys of the filters come from the parser's fixed list.
     for (key, values) in &trigger.filters {
-        let values: Vec<String> = values.iter().map(|v| quoted(v)).collect();
         if values.is_empty() {
             parts.push(key.clone());
         } else {
-            parts.push(format!("{key}: {}", values.join(", ")));
+            parts.push(format!("{key}: {}", list_with(values, |v| quoted(v), ", ")));
         }
     }
     if !trigger.inputs.is_empty() {
-        let names: Vec<String> = trigger.inputs.iter().map(|n| quoted(n)).collect();
-        parts.push(format!("inputs: {}", names.join(", ")));
+        parts.push(format!(
+            "inputs: {}",
+            list_with(&trigger.inputs, |n| quoted(n), ", ")
+        ));
     }
     if !trigger.secrets.is_empty() {
-        let names: Vec<String> = trigger.secrets.iter().map(|n| quoted(n)).collect();
-        parts.push(format!("secrets: {}", names.join(", ")));
+        parts.push(format!(
+            "secrets: {}",
+            list_with(&trigger.secrets, |n| quoted(n), ", ")
+        ));
     }
     if parts.is_empty() {
         format!("- {}", quoted(&trigger.event))
@@ -579,6 +659,22 @@ fn step_text(step: &Step) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_in_one_line_stops_at_twenty_names_and_counts_the_rest() {
+        let names = |n: usize| (0..n).map(|i| format!("n{i}")).collect::<Vec<_>>();
+        let same = |s: &String| s.clone();
+        assert_eq!(list_and(&names(2), same), "n0 and n1");
+        let twenty = list_and(&names(20), same);
+        assert!(twenty.ends_with(", and n19"), "{twenty}");
+        let many = list_and(&names(5_000), same);
+        assert!(many.ends_with(", n19, and 4980 more"), "{many}");
+        assert_eq!(many.matches(", ").count(), 20, "{many}");
+        assert_eq!(
+            list_with(&names(22), same, "; "),
+            format!("{}; and 2 more", names(20).join("; "))
+        );
+    }
 
     #[test]
     fn a_span_and_a_label_turn_invisible_and_direction_characters_into_spaces() {

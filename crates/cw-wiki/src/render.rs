@@ -64,6 +64,9 @@ pub struct RenderCtx<'a> {
     used_by: NoteDeps,
     /// What tests reach the code of each module, type and crate note, by id.
     tested: HashMap<String, test_notes::Tested>,
+    /// The ids of the notes that cover each source file, the most specific
+    /// first; built when a workflow note first links a file.
+    file_notes: std::cell::OnceCell<HashMap<String, Vec<String>>>,
 }
 
 impl<'a> RenderCtx<'a> {
@@ -119,6 +122,7 @@ impl<'a> RenderCtx<'a> {
             depends_on,
             used_by,
             tested: test_notes::tested(repo, plan),
+            file_notes: std::cell::OnceCell::new(),
         };
         ctx.summaries = plan
             .notes

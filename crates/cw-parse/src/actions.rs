@@ -168,13 +168,12 @@ fn reason(error: &serde_saphyr::Error) -> String {
 /// message that names a key, a tag or a value gets a fixed text, any other is
 /// cut to 200 characters.
 fn fixed_message(message: &str) -> String {
-    const FIXED: [(&str, &str); 6] = [
+    const FIXED: [(&str, &str); 5] = [
         ("duplicate mapping key", "duplicate mapping key"),
         ("unsupported tag", "unsupported tag"),
         ("tag `", "a tag on a mapping key is not allowed"),
         ("non-finite float", "non-finite float"),
         ("The string value [", "a string value must be quoted"),
-        ("value `", "a value is not a finite number"),
     ];
     for (start, fixed) in FIXED {
         if message.starts_with(start) {
@@ -299,8 +298,27 @@ fn plausible_number(raw: &str, formatted: &str) -> bool {
         formatted.parse::<f64>(),
     ) {
         (Ok(a), Ok(b)) => a == b,
-        _ => true,
+        _ => radix_value(raw).is_some_and(|value| formatted.parse::<i128>() == Ok(value)),
     }
+}
+
+/// The value of an integer written with a `0x`, `0o` or `0b` prefix, with an
+/// optional sign and `_` separators.
+fn radix_value(raw: &str) -> Option<i128> {
+    let digits = raw.replace('_', "");
+    let (negative, unsigned) = match digits.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, digits.strip_prefix('+').unwrap_or(&digits)),
+    };
+    let (radix, body) = if let Some(body) = unsigned.strip_prefix("0x") {
+        (16, body)
+    } else if let Some(body) = unsigned.strip_prefix("0o") {
+        (8, body)
+    } else {
+        (2, unsigned.strip_prefix("0b")?)
+    };
+    let value = i128::from_str_radix(body, radix).ok()?;
+    Some(if negative { -value } else { value })
 }
 
 impl<'de> Deserialize<'de> for Node {
@@ -1187,15 +1205,32 @@ mod tests {
         assert!(!plausible_number("", "1"));
         assert!(!plausible_number(&"1".repeat(65), "1"));
         assert!(!plausible_number("4.20", "3.1"));
+        // A span that landed on another token keeps the formatted number.
+        assert!(!plausible_number("5Gi", "5"));
+        assert!(!plausible_number("1abc", "1"));
+        assert!(!plausible_number("0x1F", "30"));
+        assert!(plausible_number("0o17", "15"));
+        assert!(plausible_number("+0b1_01", "5"));
     }
 
     #[test]
     fn secrets_are_read_from_expressions_only() {
-        let text = "jobs:\n  a:\n    steps:\n      - run: ./scripts/secrets.sh\n      - run: echo secrets.PLAIN\n      - run: echo ${{ secrets.IN_BRACES }} and ${{ format('{0}', secrets['BRACKET']) }}\n      - run: echo ${{ secrets[\"DOUBLE\"] }}\n      - if: secrets.IN_IF != ''\n        run: x\n      - if: ${{ secrets.IN_IF_BRACES }}\n        run: y\n      - run: echo ${{ my-secrets.NOT }} ${{ xsecrets.NOT }}\n      - name: secrets.NOT_AN_EXPRESSION\n        run: z\n";
+        let text = "jobs:\n  a:\n    steps:\n      - run: ./scripts/secrets.sh\n      - run: echo secrets.PLAIN\n      - run: echo ${{ secrets.IN_BRACES }} and ${{ format('{0}', secrets['BRACKET']) }}\n      - run: echo ${{ secrets[\"DOUBLE\"] }}\n      - if: secrets.IN_IF != ''\n        run: x\n      - if: ${{ secrets.IN_IF_BRACES }}\n        run: y\n      - run: echo ${{ my-secrets.NOT }} ${{ xsecrets.NOT }}\n      - name: secrets.NOT_AN_EXPRESSION\n        run: z\n      - run: echo ${{ fromJSON(secrets.E).x }}\n      - run: echo ${{ secrets.F}}${{secrets.G }}\n      - run: echo ${{ secrets.H\n";
         let job = &parse_workflow(text).jobs[0];
         assert_eq!(
             job.secrets,
-            ["IN_BRACES", "BRACKET", "DOUBLE", "IN_IF", "IN_IF_BRACES"]
+            [
+                "IN_BRACES",
+                "BRACKET",
+                "DOUBLE",
+                "IN_IF",
+                "IN_IF_BRACES",
+                "E",
+                "F",
+                "G",
+                // An expression left open reads to the end of the text.
+                "H"
+            ]
         );
     }
 

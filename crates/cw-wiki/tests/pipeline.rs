@@ -5332,7 +5332,7 @@ fn a_workflow_file_gets_a_note_with_its_triggers_jobs_and_links() {
     let vault = dir.path().join("obsidian");
     assert_eq!(
         read(&vault, CI_WORKFLOW),
-        "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (ci.yml)\n\n> GitHub Actions workflow in `.github/workflows/ci.yml`: 3 jobs, started by `push`, `pull_request`, and `schedule`.\n\n## Source\n\n- `.github/workflows/ci.yml` — workflow file\n- `.github/actions/setup/action.yml` — local action\n\n## Triggers\n\n- `push` — branches: `main`, `release/*`.\n- `pull_request`\n- `schedule` — cron: `0 3 * * 1`.\n\n## Jobs\n\n```mermaid\nflowchart LR\n    n0[\"lint\"]\n    n1[\"test\"]\n    n2[\"release\"]\n    n0 --> n1\n    n0 --> n2\n    n1 --> n2\n```\n\n- `lint`: Runs on `ubuntu-latest`. Step labels: format and lint. Points at [[engine]].\n  - `actions/checkout@v4`\n  - `./.github/actions/setup`\n  - `cargo fmt --all -- --check` — format\n  - `cargo clippy -p engine` — lint\n- `test` (`Test the engine`): Runs on `${{ matrix.os }}`. Needs `lint`. Matrix: `os` = `ubuntu-latest, windows-latest`. Step labels: test. Points at [[engine]] and `scripts/check.ps1`. Environment variables: `RUST_LOG`.\n  - `Run the tests` — test\n- `release`: Needs `lint` and `test`. Calls [[CI Workflow (release.yml)]]. Secrets: `inherit`.\n\n## See also\n\n- [[_index]]\n- [[From Push to Release]]\n- [[Testing]]\n- [[Build and Test]]\n"
+        "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (ci.yml)\n\n> GitHub Actions workflow in `.github/workflows/ci.yml`: 3 jobs, started by `push`, `pull_request`, and `schedule`.\n\n## Source\n\n- `.github/workflows/ci.yml` — workflow file\n- `.github/actions/setup/action.yml` — local action\n\n## Triggers\n\n- `push` — branches: `main`, `release/*`.\n- `pull_request`\n- `schedule` — cron: `0 3 * * 1`.\n\n## Jobs\n\n```mermaid\nflowchart LR\n    n0[\"lint\"]\n    n1[\"test\"]\n    n2[\"release\"]\n    n0 --> n1\n    n0 --> n2\n    n1 --> n2\n```\n\n- `lint`: Runs on `ubuntu-latest`. Step labels: format and lint. Points at [[engine]].\n  - `actions/checkout@v4`\n  - `./.github/actions/setup`\n  - `cargo fmt --all -- --check` — format\n  - `cargo clippy -p engine` — lint\n- `test` (`Test the engine`): Runs on `${{ matrix.os }}`. Needs `lint`. Matrix: `os` = `ubuntu-latest, windows-latest`. Step labels: test. Points at [[engine]] and `scripts/check.ps1`. Environment variables: `RUST_LOG`.\n  - `Run the tests` — test\n- `release`: Needs `lint` and `test`. Calls [[CI Workflow (release.yml)]]. Passes on all its secrets.\n\n## See also\n\n- [[_index]]\n- [[From Push to Release]]\n- [[Testing]]\n- [[Build and Test]]\n"
     );
     // No job needs another: the list stands alone.
     assert_eq!(
@@ -5382,10 +5382,53 @@ fn nothing_a_workflow_file_says_can_fail_the_lint() {
     let dir = ci_fixture();
     write(dir.path(), ".github/workflows/hostile.yml", HOSTILE);
     write(dir.path(), ".github/workflows/a [b] #c.yml", HOSTILE);
+    // A backtick, comment marks, math marks and a direction override in a
+    // file name, a file name of 120 characters, and a job that calls the
+    // first of them.
+    let odd_name = "odd `x` %%c%% $m$ \u{202e}d.yml";
+    write(
+        dir.path(),
+        &format!(".github/workflows/{odd_name}"),
+        HOSTILE,
+    );
+    let long_name = format!("{}.yml", "l".repeat(120));
+    write(
+        dir.path(),
+        &format!(".github/workflows/{long_name}"),
+        HOSTILE,
+    );
+    write(
+        dir.path(),
+        ".github/workflows/caller.yml",
+        &format!("on: push\njobs:\n  call:\n    uses: ./.github/workflows/{odd_name}\n"),
+    );
     // `run_settled` lints each written note in strict mode and runs a second
     // sync that must write nothing.
     run_settled(dir.path());
     let vault = dir.path().join("obsidian");
+    let weird = read(&vault, "05-Operations/CI Workflow (odd 'x' c m d.yml).md");
+    assert!(
+        weird.contains("- `.github/workflows/odd 'x' %%c%% $m$ d.yml` — workflow file"),
+        "{weird}"
+    );
+    assert!(
+        weird.starts_with(
+            "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (odd 'x' c m d.yml)\n"
+        ),
+        "{weird}"
+    );
+    let caller = read(&vault, "05-Operations/CI Workflow (caller.yml).md");
+    assert!(
+        caller.contains("Calls [[CI Workflow (odd 'x' c m d.yml)]]."),
+        "{caller}"
+    );
+    assert!(
+        read(&vault, PUSH_TO_RELEASE).contains("[[CI Workflow (odd 'x' c m d.yml)]] — started by"),
+    );
+    let long_title = format!("CI Workflow ({}…)", "l".repeat(100));
+    assert!(
+        read(&vault, &format!("05-Operations/{long_title}.md")).contains("`.github/workflows/llll"),
+    );
     let hostile = read(&vault, "05-Operations/CI Workflow (hostile.yml).md");
     assert!(hostile.contains("`[[x]]`"), "{hostile}");
     assert!(hostile.contains("`![[y]]`"), "{hostile}");
@@ -5410,6 +5453,28 @@ fn nothing_a_workflow_file_says_can_fail_the_lint() {
     assert!(read(&vault, PUSH_TO_RELEASE).contains("[[CI Workflow (a b c.yml)]]"));
     let again = run(dir.path());
     assert!(again.written.is_empty(), "{:?}", again.written);
+}
+
+#[test]
+fn two_workflow_files_with_one_cleaned_title_get_two_notes() {
+    let dir = ci_fixture();
+    write(dir.path(), ".github/workflows/a%b.yml", RELEASE_TEXT);
+    write(dir.path(), ".github/workflows/a$b.yml", RELEASE_TEXT);
+    run_settled(dir.path());
+    let meta = VaultMeta::load(&dir.path().join("obsidian")).unwrap();
+    let paths: Vec<&str> = meta
+        .notes
+        .values()
+        .filter(|e| e.id.starts_with("workflow:.github/workflows/a"))
+        .map(|e| e.path.as_str())
+        .collect();
+    assert_eq!(paths.len(), 2, "{paths:?}");
+    assert_ne!(paths[0], paths[1]);
+    let guide = read(&dir.path().join("obsidian"), PUSH_TO_RELEASE);
+    for path in &paths {
+        let stem = path.rsplit('/').next().unwrap().trim_end_matches(".md");
+        assert!(guide.contains(&format!("[[{stem}]]")), "{stem}: {guide}");
+    }
 }
 
 #[test]
@@ -5625,4 +5690,180 @@ fn a_yaml_file_is_a_workflow_and_a_file_in_a_subfolder_is_not() {
         3
     );
     assert!(first.written.len() > 3);
+}
+
+const LUA_FILES: [(&str, &str); 6] = [
+    ("tools/a.lua", "local function a() return 1 end\nreturn a\n"),
+    ("tools/b.lua", "local function b() return 2 end\nreturn b\n"),
+    ("tools/c.lua", "local function c() return 3 end\nreturn c\n"),
+    ("tools/d.lua", "local function d() return 4 end\nreturn d\n"),
+    ("tools/e.lua", "local function e() return 5 end\nreturn e\n"),
+    ("build.lua", "local function f() return 6 end\nreturn f\n"),
+];
+
+#[test]
+fn a_script_links_to_the_note_of_its_folder_or_its_unit() {
+    let mut files: Vec<(&str, &str)> = LUA_FILES.to_vec();
+    files.push((
+        ".github/workflows/lua.yml",
+        "on: push\njobs:\n  go:\n    runs-on: ubuntu-latest\n    steps:\n      - run: lua tools/c.lua && lua build.lua\n",
+    ));
+    let (_dir, root) = named_repo("luarepo", &files);
+    run_settled(&root);
+    let note = read(
+        &root.join("obsidian"),
+        "05-Operations/CI Workflow (lua.yml).md",
+    );
+    assert!(
+        note.contains(
+            "- `go`: Runs on `ubuntu-latest`. Points at [[Tools Folder]] and [[luarepo]].\n"
+        ),
+        "{note}"
+    );
+
+    // A script inside a Rust crate is linked to the crate's note.
+    let dir = ci_fixture();
+    write(dir.path(), "crates/engine/gen.sh", "echo gen\n");
+    write(
+        dir.path(),
+        ".github/workflows/gen.yml",
+        "on: push\njobs:\n  gen:\n    runs-on: ubuntu-latest\n    steps:\n      - run: bash crates/engine/gen.sh\n",
+    );
+    run_settled(dir.path());
+    let note = read(
+        &dir.path().join("obsidian"),
+        "05-Operations/CI Workflow (gen.yml).md",
+    );
+    assert!(note.contains("Points at [[engine]]."), "{note}");
+}
+
+fn workflow_with_jobs(jobs: usize, steps: usize) -> String {
+    let mut text = String::from("on: push\njobs:\n");
+    for i in 0..jobs {
+        text.push_str(&format!("  j{i}:\n    runs-on: ubuntu-latest\n"));
+        if i > 0 {
+            text.push_str(&format!("    needs: j{}\n", i - 1));
+        }
+        text.push_str("    steps:\n");
+        for s in 0..steps {
+            text.push_str(&format!("      - run: echo s{s}\n"));
+        }
+    }
+    text
+}
+
+#[test]
+fn a_workflow_note_lists_at_most_thirty_jobs_and_twenty_steps() {
+    let dir = fixture();
+    write(
+        dir.path(),
+        ".github/workflows/big.yml",
+        &workflow_with_jobs(31, 21),
+    );
+    run_settled(dir.path());
+    let note = read(
+        &dir.path().join("obsidian"),
+        "05-Operations/CI Workflow (big.yml).md",
+    );
+    assert!(note.contains("\n- and 1 more\n"), "{note}");
+    assert_eq!(
+        note.matches("\n  - and 1 more").count(),
+        30,
+        "one for each job"
+    );
+    let nodes = note
+        .lines()
+        .filter(|l| l.starts_with("    n") && l.contains("[\""))
+        .count();
+    assert_eq!(nodes, 30, "{note}");
+    assert!(!note.contains("n30"), "{note}");
+    assert!(note.contains("> GitHub Actions workflow in `.github/workflows/big.yml`: 31 jobs,"));
+}
+
+#[test]
+fn the_guide_cites_the_ten_workflow_files_with_the_most_jobs() {
+    let dir = fixture();
+    for i in 1..=11 {
+        let jobs = match i {
+            5 => 3,
+            11 => 2,
+            _ => 1,
+        };
+        write(
+            dir.path(),
+            &format!(".github/workflows/w{i:02}.yml"),
+            &workflow_with_jobs(jobs, 1),
+        );
+    }
+    run_settled(dir.path());
+    let entry = entry_of(dir.path(), PUSH_TO_RELEASE);
+    let sources: Vec<&str> = entry.sources.iter().map(|s| s.path.as_str()).collect();
+    let expected: Vec<String> = [5, 11, 1, 2, 3, 4, 6, 7, 8, 9]
+        .iter()
+        .map(|i| format!(".github/workflows/w{i:02}.yml"))
+        .collect();
+    assert_eq!(sources, expected);
+    // Every file still has its note and its line in the guide.
+    let guide = read(&dir.path().join("obsidian"), PUSH_TO_RELEASE);
+    assert!(guide.contains("[[CI Workflow (w10.yml)]]"), "{guide}");
+}
+
+#[test]
+fn a_job_that_calls_a_workflow_that_cannot_be_read_links_to_its_note() {
+    let dir = ci_fixture();
+    write(dir.path(), ".github/workflows/broken.yml", "jobs: [oops\n");
+    write(
+        dir.path(),
+        ".github/workflows/caller.yml",
+        "on: push\njobs:\n  call:\n    uses: ./.github/workflows/broken.yml\n    secrets: inherit\n",
+    );
+    run_settled(dir.path());
+    let note = read(
+        &dir.path().join("obsidian"),
+        "05-Operations/CI Workflow (caller.yml).md",
+    );
+    assert!(
+        note.contains("- `call`: Calls [[CI Workflow (broken.yml)]]. Passes on all its secrets.\n"),
+        "{note}"
+    );
+}
+
+#[test]
+fn what_a_workflow_file_holds_is_shown_as_it_is_and_never_too_long() {
+    let dir = ci_fixture();
+    let long = "b".repeat(10_000);
+    write(
+        dir.path(),
+        ".github/workflows/odd.yml",
+        &format!(
+            "on:\n  push:\n    branches: ['{long}']\nenv:\n  A: 1\n  B: 2\njobs:\n  big:\n    runs-on: '{long}'\n    strategy:\n      matrix: ${{{{ fromJSON(needs.x.outputs.m) }}}}\n    secrets:\n      TOKEN: x\n    steps:\n      - run: echo hi\n  inherit:\n    uses: org/repo/.github/workflows/x.yml@v1\n    secrets: inherit\n"
+        ),
+    );
+    run_settled(dir.path());
+    let note = read(
+        &dir.path().join("obsidian"),
+        "05-Operations/CI Workflow (odd.yml).md",
+    );
+    for line in note.lines() {
+        assert!(line.chars().count() < 400, "{}", line.chars().count());
+    }
+    assert!(
+        note.contains(&format!("branches: `{}…`.", "b".repeat(120))),
+        "{note}"
+    );
+    assert!(
+        note.contains("## Jobs\n\nEnvironment variables for every job: `A` and `B`.\n\n- `big`:"),
+        "{note}"
+    );
+    assert!(
+        note.contains(" Matrix: `${{ fromJSON(needs.x.outputs.m) }}`."),
+        "{note}"
+    );
+    assert!(note.contains(" Secrets: `TOKEN`."), "{note}");
+    assert!(
+        note.contains(
+            "- `inherit`: Calls `org/repo/.github/workflows/x.yml@v1`. Passes on all its secrets.\n"
+        ),
+        "{note}"
+    );
 }

@@ -123,6 +123,9 @@ pub struct Repo<'a> {
     /// The tests of the repository and the code they reach; empty for a
     /// repository read from facts alone ([`Repo::new`]).
     pub tests: TestMap,
+    /// The workflow files of the repository, read once for the planner and
+    /// the renderer.
+    pub(crate) workflows: WorkflowView<'a>,
 }
 
 impl<'a> Repo<'a> {
@@ -202,6 +205,7 @@ impl<'a> Repo<'a> {
             incoming,
             packages,
             tests,
+            workflows: WorkflowView::new(facts),
         }
     }
 
@@ -883,7 +887,7 @@ pub fn plan(repo: &Repo, covered: &HashMap<String, String>, pinned: &HashSet<Str
     // The workflows of continuous integration: a note for each file and a
     // guide from push to release. They come after the notes above, so that a
     // repository without workflow files keeps every note it had.
-    let workflows = WorkflowView::new(facts);
+    let workflows = &repo.workflows;
     for item in &workflows.workflows {
         let mut sources = vec![item.path.to_string()];
         sources.extend(item.actions.iter().cloned());

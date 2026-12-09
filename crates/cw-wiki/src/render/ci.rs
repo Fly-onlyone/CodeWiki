@@ -14,10 +14,14 @@ use crate::commands::Label;
 use crate::plan::Planned;
 use crate::suites::unit_of_file;
 use crate::words::{count, join_and};
-use crate::workflows::{MAX_JOBS_LISTED, MAX_STEPS_LISTED, Target, WorkflowItem, step_lines};
+use crate::workflows::{
+    MAX_JOBS_LISTED, MAX_STEPS_LISTED, Target, WorkflowItem, is_invisible, step_lines,
+};
 
 /// Characters a step description keeps before it is cut.
 const MAX_STEP_CHARS: usize = 80;
+/// Characters a code span of a text from a workflow file keeps.
+const MAX_QUOTED_CHARS: usize = 120;
 /// Characters a diagram label keeps.
 const MAX_LABEL_CHARS: usize = 60;
 
@@ -25,7 +29,13 @@ const MAX_LABEL_CHARS: usize = 60;
 /// spaces.
 fn one_line(text: &str) -> String {
     text.chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
+        .map(|c| {
+            if c.is_control() || is_invisible(c) {
+                ' '
+            } else {
+                c
+            }
+        })
         .collect::<String>()
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -46,6 +56,12 @@ pub(super) fn span(text: &str) -> String {
     format!("`{flat}`")
 }
 
+/// A text the workflow file holds, in a code span of at most
+/// [`MAX_QUOTED_CHARS`] characters.
+fn quoted(text: &str) -> String {
+    span(&cut(text, MAX_QUOTED_CHARS))
+}
+
 /// `text` cut to `limit` characters, with an ellipsis when it was cut.
 fn cut(text: &str, limit: usize) -> String {
     let flat = one_line(text);
@@ -64,6 +80,7 @@ fn node_label(text: &str, fallback: &str) -> String {
         .chars()
         .map(|c| {
             if c.is_control()
+                || is_invisible(c)
                 || matches!(
                     c,
                     '"' | '\''
@@ -127,7 +144,7 @@ fn label_words(labels: &[Label]) -> Vec<&'static str> {
 impl RenderCtx<'_> {
     /// The summary of a workflow note.
     pub(super) fn workflow_summary(&self, path: &str) -> String {
-        let Some(item) = self.workflows.by_path(path) else {
+        let Some(item) = self.repo.workflows.by_path(path) else {
             return String::new();
         };
         if item.workflow.problem.is_some() {
@@ -137,7 +154,7 @@ impl RenderCtx<'_> {
             );
         }
         let jobs = count(item.workflow.jobs.len(), "job");
-        let events: Vec<String> = item.events().into_iter().map(span).collect();
+        let events: Vec<String> = item.events().into_iter().map(quoted).collect();
         if events.is_empty() {
             format!(
                 "GitHub Actions workflow in {}: {jobs}, with no trigger.",
@@ -158,7 +175,7 @@ impl RenderCtx<'_> {
         let unit = &self.repo.units.list[at];
         self.link(&format!("crate:{}", unit.name))
             .or_else(|| self.link(&format!("unit:{}", unit.name)))
-            .unwrap_or_else(|| span(&unit.package))
+            .unwrap_or_else(|| quoted(&unit.package))
     }
 
     /// The link to the note that covers the file `path`: the suite that
@@ -225,11 +242,25 @@ impl RenderCtx<'_> {
     /// there are any, and a bullet for each job with its steps below.
     fn jobs(&self, item: &WorkflowItem) -> String {
         let jobs = &item.workflow.jobs;
+        let mut parts: Vec<String> = Vec::new();
+        if !item.workflow.env.is_empty() {
+            parts.push(format!(
+                "Environment variables for every job: {}.",
+                join_and(
+                    &item
+                        .workflow
+                        .env
+                        .iter()
+                        .map(|n| quoted(n))
+                        .collect::<Vec<_>>()
+                )
+            ));
+        }
         if jobs.is_empty() {
-            return "The file names no job.".into();
+            parts.push("The file names no job.".into());
+            return parts.join("\n\n");
         }
         let listed = &jobs[..jobs.len().min(MAX_JOBS_LISTED)];
-        let mut parts: Vec<String> = Vec::new();
         if listed.iter().any(|j| !j.needs.is_empty()) {
             let mut diagram = String::from("```mermaid\nflowchart LR\n");
             for (i, job) in listed.iter().enumerate() {
@@ -265,35 +296,43 @@ impl RenderCtx<'_> {
 
     /// The bullet of a job and the bullets of its steps.
     fn job_lines(&self, job: &Job) -> String {
-        let facts = self.workflows.job_facts(job, &self.repo.units);
-        let mut head = span(&job.id);
+        let facts = self.repo.workflows.job_facts(job, &self.repo.units);
+        let mut head = quoted(&job.id);
         if let Some(name) = job.name.as_deref().filter(|n| *n != job.id) {
-            head.push_str(&format!(" ({})", span(name)));
+            head.push_str(&format!(" ({})", quoted(name)));
         }
         let spans = |names: &[String]| -> String {
-            join_and(&names.iter().map(|n| span(n)).collect::<Vec<_>>())
+            join_and(&names.iter().map(|n| quoted(n)).collect::<Vec<_>>())
         };
         let mut facts_of: Vec<String> = Vec::new();
         if let Some(runs_on) = &job.runs_on {
-            facts_of.push(format!("Runs on {}.", span(runs_on)));
+            facts_of.push(format!("Runs on {}.", quoted(runs_on)));
         }
         if !job.needs.is_empty() {
             facts_of.push(format!("Needs {}.", spans(&job.needs)));
         }
         if !job.matrix.is_empty() {
+            // A matrix that is one expression has no key.
             let axes: Vec<String> = job
                 .matrix
                 .iter()
-                .map(|(key, values)| format!("{} = {}", span(key), span(values)))
+                .map(|(key, values)| {
+                    if key.is_empty() {
+                        quoted(values)
+                    } else {
+                        format!("{} = {}", quoted(key), quoted(values))
+                    }
+                })
                 .collect();
             facts_of.push(format!("Matrix: {}.", axes.join("; ")));
         }
         if let Some(uses) = &job.uses {
             let called = self
+                .repo
                 .workflows
                 .called(uses)
                 .and_then(|w| self.link(&w.id))
-                .unwrap_or_else(|| span(uses));
+                .unwrap_or_else(|| quoted(uses));
             facts_of.push(format!("Calls {called}."));
         }
         if !facts.labels.is_empty() {
@@ -313,8 +352,18 @@ impl RenderCtx<'_> {
         if !targets.is_empty() {
             facts_of.push(format!("Points at {}.", join_and(&targets)));
         }
-        if !job.secrets.is_empty() {
-            facts_of.push(format!("Secrets: {}.", spans(&job.secrets)));
+        // `inherit` is no name: the job passes on all the secrets it can.
+        let names: Vec<String> = job
+            .secrets
+            .iter()
+            .filter(|s| *s != "inherit")
+            .cloned()
+            .collect();
+        if names.len() < job.secrets.len() {
+            facts_of.push("Passes on all its secrets.".into());
+        }
+        if !names.is_empty() {
+            facts_of.push(format!("Secrets: {}.", spans(&names)));
         }
         if !job.env.is_empty() {
             facts_of.push(format!("Environment variables: {}.", spans(&job.env)));
@@ -347,7 +396,7 @@ impl RenderCtx<'_> {
 
     /// The note of a workflow file.
     pub(super) fn render_workflow(&self, doc: &mut Doc, note: &Planned, path: &str) {
-        let Some(item) = self.workflows.by_path(path) else {
+        let Some(item) = self.repo.workflows.by_path(path) else {
             return;
         };
         doc.section(
@@ -397,7 +446,7 @@ impl RenderCtx<'_> {
 
     /// The guide from push to release.
     pub(super) fn render_push_to_release(&self, doc: &mut Doc, note: &Planned) {
-        let dependabot = self.workflows.dependabot.as_deref();
+        let dependabot = self.repo.workflows.dependabot.as_deref();
         doc.section(
             "Source",
             note.sources
@@ -415,7 +464,7 @@ impl RenderCtx<'_> {
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
-        let workflows = &self.workflows.workflows;
+        let workflows = &self.repo.workflows.workflows;
         let mut events: Vec<&str> = Vec::new();
         for item in workflows {
             for event in item.events() {
@@ -457,7 +506,7 @@ impl RenderCtx<'_> {
             .iter()
             .filter_map(|item| {
                 let link = self.link(&item.id)?;
-                let events: Vec<String> = item.events().into_iter().map(span).collect();
+                let events: Vec<String> = item.events().into_iter().map(quoted).collect();
                 Some(if events.is_empty() {
                     format!("- {link} — no trigger")
                 } else {
@@ -476,30 +525,27 @@ impl RenderCtx<'_> {
 /// The bullet of one event of the `on:` of a workflow.
 fn trigger_line(trigger: &Trigger) -> String {
     let mut parts: Vec<String> = Vec::new();
+    // The keys of the filters come from the parser's fixed list.
     for (key, values) in &trigger.filters {
-        let key = one_line(key)
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
-            .collect::<String>();
-        let values: Vec<String> = values.iter().map(|v| span(v)).collect();
+        let values: Vec<String> = values.iter().map(|v| quoted(v)).collect();
         if values.is_empty() {
-            parts.push(key);
+            parts.push(key.clone());
         } else {
             parts.push(format!("{key}: {}", values.join(", ")));
         }
     }
     if !trigger.inputs.is_empty() {
-        let names: Vec<String> = trigger.inputs.iter().map(|n| span(n)).collect();
+        let names: Vec<String> = trigger.inputs.iter().map(|n| quoted(n)).collect();
         parts.push(format!("inputs: {}", names.join(", ")));
     }
     if !trigger.secrets.is_empty() {
-        let names: Vec<String> = trigger.secrets.iter().map(|n| span(n)).collect();
+        let names: Vec<String> = trigger.secrets.iter().map(|n| quoted(n)).collect();
         parts.push(format!("secrets: {}", names.join(", ")));
     }
     if parts.is_empty() {
-        format!("- {}", span(&trigger.event))
+        format!("- {}", quoted(&trigger.event))
     } else {
-        format!("- {} — {}.", span(&trigger.event), parts.join("; "))
+        format!("- {} — {}.", quoted(&trigger.event), parts.join("; "))
     }
 }
 
@@ -527,5 +573,28 @@ fn step_text(step: &Step) -> String {
     match first {
         Some(text) => span(&cut(&text, MAX_STEP_CHARS)),
         None => "an unnamed step".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_span_and_a_label_turn_invisible_and_direction_characters_into_spaces() {
+        for c in [
+            '\u{ad}', '\u{61c}', '\u{200b}', '\u{200f}', '\u{2028}', '\u{202e}', '\u{2060}',
+            '\u{2064}', '\u{2066}', '\u{2069}', '\u{feff}', '\u{fff9}', '\u{fffb}',
+        ] {
+            assert_eq!(span(&format!("a{c}b")), "`a b`", "{c:?}");
+            assert_eq!(node_label(&format!("a{c}b"), "x"), "a b", "{c:?}");
+        }
+        assert_eq!(span("a`b\tc\nd"), "`a'b c d`");
+        assert_eq!(span(""), "`(empty)`");
+        assert_eq!(span("src/main.rs:12"), "`src/main.rs:12 `");
+        assert_eq!(
+            quoted(&"x".repeat(500)).chars().count(),
+            MAX_QUOTED_CHARS + 3
+        );
     }
 }

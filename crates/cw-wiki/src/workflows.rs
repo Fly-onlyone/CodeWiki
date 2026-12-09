@@ -129,7 +129,7 @@ impl<'a> WorkflowView<'a> {
                 path: &file.path,
                 workflow: &file.workflow,
                 id: format!("workflow:{}", file.path),
-                title: format!("CI Workflow ({name})"),
+                title: format!("CI Workflow ({})", title_name(name)),
                 actions: actions.into_iter().collect(),
                 called,
             });
@@ -252,6 +252,49 @@ impl<'a> WorkflowView<'a> {
         }
         targets
     }
+}
+
+/// Characters of a file name that the title of a note does not keep: they
+/// open a comment, a formula, a table or emphasis in the notes' Markdown.
+const TITLE_MARKS: &str = "%$~=*_[]#|^<>";
+/// The most characters of a file name a title keeps.
+const MAX_TITLE_NAME_CHARS: usize = 100;
+
+/// Whether `c` draws nothing or changes the direction of the text around it.
+pub(crate) fn is_invisible(c: char) -> bool {
+    matches!(c,
+        '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'
+        | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{feff}'
+        | '\u{fff9}'..='\u{fffb}')
+}
+
+/// The file name of a workflow as its note's title holds it: a backtick is
+/// an apostrophe, marks and invisible characters are spaces, runs of spaces
+/// are one, and a name over [`MAX_TITLE_NAME_CHARS`] is cut. Two names may
+/// give one title; the vault tells their notes apart.
+fn title_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c == '`' {
+                '\''
+            } else if c.is_control() || is_invisible(c) || TITLE_MARKS.contains(c) {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let flat = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.is_empty() {
+        return "workflow".into();
+    }
+    if flat.chars().count() <= MAX_TITLE_NAME_CHARS {
+        return flat;
+    }
+    let mut cut: String = flat.chars().take(MAX_TITLE_NAME_CHARS).collect();
+    cut.push('…');
+    cut
 }
 
 /// The repository-relative path a `uses:` names when it starts with `./`.
@@ -557,6 +600,28 @@ mod tests {
             "cargo build `\n  --release\n",
             &[("cargo build --release", Some(Label::Build))],
         );
+    }
+
+    #[test]
+    fn a_title_keeps_nothing_that_marks_text_up() {
+        assert_eq!(title_name("ci.yml"), "ci.yml");
+        assert_eq!(title_name("a`b.yml"), "a'b.yml");
+        assert_eq!(
+            title_name("x%%y $x$ ~z~ =a= *b* _c_.yml"),
+            "x y x z a b c .yml"
+        );
+        assert_eq!(title_name("a[b]#c|d^e<f>.yml"), "a b c d e f .yml");
+        assert_eq!(
+            title_name("a\u{202e}b\u{200b}c\u{feff}d\te\n.yml"),
+            "a b c d e .yml"
+        );
+        assert_eq!(title_name("%$"), "workflow");
+        assert_eq!(title_name(""), "workflow");
+        let long = format!("{}.yml", "é".repeat(300));
+        let cut = title_name(&long);
+        assert_eq!(cut.chars().count(), MAX_TITLE_NAME_CHARS + 1);
+        assert!(cut.ends_with('…') && cut.starts_with("éé"));
+        assert!(is_invisible('\u{ad}') && is_invisible('\u{2069}') && !is_invisible('a'));
     }
 
     #[test]

@@ -18,7 +18,6 @@ use crate::manifests;
 use crate::plan::{Plan, Planned, Repo, Subject};
 use crate::units::{Unit, is_test_file};
 use crate::words::{count, join_and};
-use crate::workflows::WorkflowView;
 use crate::zones::{
     ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS,
 };
@@ -65,8 +64,6 @@ pub struct RenderCtx<'a> {
     used_by: NoteDeps,
     /// What tests reach the code of each module, type and crate note, by id.
     tested: HashMap<String, test_notes::Tested>,
-    /// The workflow files of the repository.
-    workflows: WorkflowView<'a>,
 }
 
 impl<'a> RenderCtx<'a> {
@@ -122,7 +119,6 @@ impl<'a> RenderCtx<'a> {
             depends_on,
             used_by,
             tested: test_notes::tested(repo, plan),
-            workflows: WorkflowView::new(repo.facts),
         };
         ctx.summaries = plan
             .notes

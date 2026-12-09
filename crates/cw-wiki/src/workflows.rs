@@ -267,8 +267,9 @@ impl<'a> WorkflowView<'a> {
 /// Characters of a file name that the title of a note does not keep: they
 /// open a comment, a formula, a table or emphasis in the notes' Markdown.
 const TITLE_MARKS: &str = "%$~=*_[]#|^<>";
-/// The most characters of a file name a title keeps.
-const MAX_TITLE_NAME_CHARS: usize = 100;
+/// The most bytes of a file name a title keeps, so that the file name of
+/// the note stays under the limit of a file system.
+const MAX_TITLE_NAME_BYTES: usize = 100;
 
 /// Whether `c` draws nothing or changes the direction of the text around it.
 pub(crate) fn is_invisible(c: char) -> bool {
@@ -280,7 +281,7 @@ pub(crate) fn is_invisible(c: char) -> bool {
 
 /// The file name of a workflow as its note's title holds it: a backtick is
 /// an apostrophe, marks and invisible characters are spaces, runs of spaces
-/// are one, and a name over [`MAX_TITLE_NAME_CHARS`] is cut. Two names may
+/// are one, and a name over [`MAX_TITLE_NAME_BYTES`] is cut. Two names may
 /// give one title; the vault tells their notes apart.
 fn title_name(name: &str) -> String {
     let cleaned: String = name
@@ -299,10 +300,14 @@ fn title_name(name: &str) -> String {
     if flat.is_empty() {
         return "workflow".into();
     }
-    if flat.chars().count() <= MAX_TITLE_NAME_CHARS {
+    if flat.len() <= MAX_TITLE_NAME_BYTES {
         return flat;
     }
-    let mut cut: String = flat.chars().take(MAX_TITLE_NAME_CHARS).collect();
+    let mut end = MAX_TITLE_NAME_BYTES;
+    while !flat.is_char_boundary(end) {
+        end -= 1;
+    }
+    let mut cut = flat[..end].to_string();
     cut.push('…');
     cut
 }
@@ -688,8 +693,18 @@ mod tests {
         assert_eq!(title_name(""), "workflow");
         let long = format!("{}.yml", "é".repeat(300));
         let cut = title_name(&long);
-        assert_eq!(cut.chars().count(), MAX_TITLE_NAME_CHARS + 1);
+        assert_eq!(cut.len(), MAX_TITLE_NAME_BYTES + '…'.len_utf8());
         assert!(cut.ends_with('…') && cut.starts_with("éé"));
+        let cjk = format!("{}.yml", "日".repeat(80));
+        let cut = title_name(&cjk);
+        assert_eq!(cut.len(), 99 + '…'.len_utf8());
+        assert!(cut.ends_with('…') && cut.starts_with("日日"));
+        let mixed = format!("{}{}.yml", "日".repeat(70), "a".repeat(30));
+        let cut = title_name(&mixed);
+        assert_eq!(cut.len(), 99 + '…'.len_utf8());
+        assert!(cut.ends_with("日…"), "{cut}");
+        let ascii = format!("{}.yml", "a".repeat(96));
+        assert_eq!(title_name(&ascii), ascii);
         assert!(is_invisible('\u{ad}') && is_invisible('\u{2069}') && !is_invisible('a'));
     }
 

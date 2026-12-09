@@ -5402,6 +5402,20 @@ fn nothing_a_workflow_file_says_can_fail_the_lint() {
         ".github/workflows/caller.yml",
         &format!("on: push\njobs:\n  call:\n    uses: ./.github/workflows/{odd_name}\n"),
     );
+    // File names of 80 CJK characters, and of 70 of them and 30 ASCII ones,
+    // are 244 bytes long; the note's file name must fit 255 bytes too.
+    let cjk_name = format!("{}.yml", "日".repeat(80));
+    write(
+        dir.path(),
+        &format!(".github/workflows/{cjk_name}"),
+        RELEASE_TEXT,
+    );
+    let mixed_name = format!("{}{}.yml", "語".repeat(70), "m".repeat(30));
+    write(
+        dir.path(),
+        &format!(".github/workflows/{mixed_name}"),
+        RELEASE_TEXT,
+    );
     // `run_settled` lints each written note in strict mode and runs a second
     // sync that must write nothing.
     run_settled(dir.path());
@@ -5451,6 +5465,15 @@ fn nothing_a_workflow_file_says_can_fail_the_lint() {
     let odd = read(&vault, "05-Operations/CI Workflow (a b c.yml).md");
     assert!(odd.contains("- `.github/workflows/a [b] #c.yml` — workflow file"));
     assert!(read(&vault, PUSH_TO_RELEASE).contains("[[CI Workflow (a b c.yml)]]"));
+    let mut cjk_notes = 0;
+    for entry in std::fs::read_dir(vault.join("05-Operations")).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        assert!(name.len() <= 255, "{} bytes: {name}", name.len());
+        if name.starts_with("CI Workflow (日") || name.starts_with("CI Workflow (語") {
+            cjk_notes += 1;
+        }
+    }
+    assert_eq!(cjk_notes, 2);
     let again = run(dir.path());
     assert!(again.written.is_empty(), "{:?}", again.written);
 }

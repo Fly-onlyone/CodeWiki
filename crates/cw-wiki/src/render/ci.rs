@@ -300,7 +300,7 @@ impl RenderCtx<'_> {
         }
         let mut lines: Vec<String> = Vec::new();
         for job in listed {
-            lines.push(self.job_lines(&item.workflow, job));
+            lines.push(self.job_lines(item.workflow, job));
         }
         if jobs.len() > listed.len() {
             lines.push(format!("- and {} more", jobs.len() - listed.len()));

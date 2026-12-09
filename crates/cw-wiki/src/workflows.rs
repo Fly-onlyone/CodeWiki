@@ -1167,7 +1167,7 @@ mod tests {
         );
         assert_eq!(targets("cargo test -p no-such-crate"), []);
         let job = &view.workflows[0].workflow.jobs[0];
-        let facts = view.job_facts(&view.workflows[0].workflow, job, &repo.units);
+        let facts = view.job_facts(view.workflows[0].workflow, job, &repo.units);
         assert_eq!(facts.labels, [Label::Test]);
         assert_eq!(facts.targets, [Target::Unit(unit("shapes-core"))]);
         assert_eq!(facts.steps.len(), 4);

@@ -205,12 +205,28 @@ impl<'a> WorkflowView<'a> {
         sources
     }
 
-    /// The commands, labels and targets of the steps of `job`.
-    pub fn job_facts(&self, job: &Job, units: &Units) -> JobFacts {
+    /// The commands, labels and targets of the steps of `job` of `workflow`.
+    /// A step starts in its own working directory, else its job's, else the
+    /// workflow's, else the root of the repository.
+    pub fn job_facts(&self, workflow: &Workflow, job: &Job, units: &Units) -> JobFacts {
         let mut facts = JobFacts::default();
         let mut seen: HashSet<Target> = HashSet::new();
+        let default_dir = job
+            .working_directory
+            .as_ref()
+            .or(workflow.working_directory.as_ref());
         for step in &job.steps {
-            let lines = step_lines(step);
+            // A folder the runner decides (an expression) is no folder here.
+            let start = step
+                .working_directory
+                .as_ref()
+                .or(default_dir)
+                .and_then(|dir| join_dir(None, dir));
+            let lines = step
+                .run
+                .as_deref()
+                .map(|script| command_lines_from(script, start))
+                .unwrap_or_default();
             for line in &lines {
                 if let Some(label) = line.label
                     && !facts.labels.contains(&label)
@@ -356,6 +372,11 @@ pub(crate) fn step_lines(step: &Step) -> Vec<CommandLine> {
 /// shell's control words are left out; a `cd` runs no command of its own,
 /// but the folder it moves to is that of the lines after it.
 fn command_lines(script: &str) -> Vec<CommandLine> {
+    command_lines_from(script, None)
+}
+
+/// The commands of a script that starts in the folder `start`.
+fn command_lines_from(script: &str, start: Option<String>) -> Vec<CommandLine> {
     let mut logical: Vec<String> = Vec::new();
     let mut pending = String::new();
     for raw in script.split('\n') {
@@ -381,7 +402,7 @@ fn command_lines(script: &str) -> Vec<CommandLine> {
     }
     logical.push(pending);
     let mut lines: Vec<CommandLine> = Vec::new();
-    let mut cwd: Option<String> = None;
+    let mut cwd: Option<String> = start;
     // The delimiter of a here-document whose body the lines are in.
     let mut here: Option<String> = None;
     // The folder outside each open group in parentheses.
@@ -1008,6 +1029,57 @@ mod tests {
     }
 
     #[test]
+    fn a_working_directory_is_where_the_commands_of_a_step_start() {
+        let dir = fixture();
+        write(
+            dir.path(),
+            &[(
+                ".github/workflows/dirs.yml",
+                "on: push\ndefaults:\n  run:\n    working-directory: web\njobs:\n  top:\n    steps:\n      - run: npm test\n  own:\n    defaults:\n      run:\n        working-directory: crates/core\n    steps:\n      - run: cargo test\n      - run: npm test\n        working-directory: web\n      - run: make\n        working-directory: ${{ github.workspace }}/web\n      - run: cd ../cli && cargo build\n  moved:\n    steps:\n      - run: cd .. && cd crates/cli && make\n        working-directory: web\n",
+            )],
+        );
+        let facts = cw_parse::scan_repo(dir.path()).unwrap();
+        let metrics = crate::analyze(&facts);
+        let repo = Repo::at(dir.path(), &facts, &metrics);
+        let view = WorkflowView::new(&facts);
+        let unit = |name: &str| {
+            repo.units
+                .list
+                .iter()
+                .position(|u| u.package == name)
+                .unwrap()
+        };
+        let item = view.by_path(".github/workflows/dirs.yml").unwrap();
+        let targets = |at: usize| {
+            let job = &item.workflow.jobs[at];
+            view.job_facts(item.workflow, job, &repo.units)
+                .steps
+                .iter()
+                .map(|lines| {
+                    lines
+                        .iter()
+                        .flat_map(|l| view.targets(l, &repo.units))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        };
+        // The workflow's default.
+        assert_eq!(targets(0), [vec![Target::Unit(unit("@acme/web"))]]);
+        // The job's default, a step's own folder, an expression, a `cd`.
+        assert_eq!(
+            targets(1),
+            [
+                vec![Target::Unit(unit("shapes-core"))],
+                vec![Target::Unit(unit("@acme/web"))],
+                vec![],
+                vec![Target::Unit(unit("shapes-cli"))],
+            ]
+        );
+        // A `cd` inside the step moves on from the folder of the step.
+        assert_eq!(targets(2), [vec![Target::Unit(unit("shapes-cli"))]]);
+    }
+
+    #[test]
     fn a_command_points_at_units_and_files() {
         let dir = fixture();
         let facts = cw_parse::scan_repo(dir.path()).unwrap();
@@ -1095,7 +1167,7 @@ mod tests {
         );
         assert_eq!(targets("cargo test -p no-such-crate"), []);
         let job = &view.workflows[0].workflow.jobs[0];
-        let facts = view.job_facts(job, &repo.units);
+        let facts = view.job_facts(&view.workflows[0].workflow, job, &repo.units);
         assert_eq!(facts.labels, [Label::Test]);
         assert_eq!(facts.targets, [Target::Unit(unit("shapes-core"))]);
         assert_eq!(facts.steps.len(), 4);

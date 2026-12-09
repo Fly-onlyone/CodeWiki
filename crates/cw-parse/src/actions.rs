@@ -37,6 +37,8 @@ pub struct Workflow {
     pub jobs: Vec<Job>,
     /// The names of the variables the workflow sets at its top level.
     pub env: Vec<String>,
+    /// `defaults.run.working-directory`, as written.
+    pub working_directory: Option<String>,
     /// Why the file could not be read as a workflow: one line that holds
     /// nothing copied from the file. Everything else is empty then.
     pub problem: Option<String>,
@@ -71,6 +73,8 @@ pub struct Job {
     pub secrets: Vec<String>,
     /// The names of the variables the job and its steps set.
     pub env: Vec<String>,
+    /// `defaults.run.working-directory` of the job, as written.
+    pub working_directory: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +83,8 @@ pub struct Step {
     pub uses: Option<String>,
     /// The script as written.
     pub run: Option<String>,
+    /// `working-directory` of the step, as written.
+    pub working_directory: Option<String>,
 }
 
 /// Read the text of a workflow file. A text that is not a workflow gives a
@@ -469,8 +475,17 @@ fn workflow_of(top: &Node) -> Workflow {
             _ => Vec::new(),
         },
         env: top.get("env").map(Node::keys).unwrap_or_default(),
+        working_directory: default_directory(top),
         problem: None,
     }
+}
+
+/// `defaults.run.working-directory` of a workflow or a job.
+fn default_directory(node: &Node) -> Option<String> {
+    node.get("defaults")?
+        .get("run")?
+        .get("working-directory")
+        .and_then(Node::text)
 }
 
 fn triggers_of(on: &Node) -> Vec<Trigger> {
@@ -543,12 +558,14 @@ fn job_of(id: &str, job: &Node) -> Job {
                     name: step.get("name").and_then(Node::text),
                     uses: step.get("uses").and_then(Node::text),
                     run: step.get("run").and_then(Node::text),
+                    working_directory: step.get("working-directory").and_then(Node::text),
                 })
                 .collect(),
             _ => Vec::new(),
         },
         secrets: secrets_of(job),
         env: job_env_of(job),
+        working_directory: default_directory(job),
     }
 }
 
@@ -948,6 +965,30 @@ mod tests {
     }
 
     #[test]
+    fn working_directories_come_from_defaults_jobs_and_steps() {
+        let text = "defaults:\n  run:\n    shell: bash\n    working-directory: top\njobs:\n  a:\n    defaults:\n      run:\n        working-directory: ${{ github.workspace }}/x\n    env:\n      JOBENVVALUE: envvalue\n    steps:\n      - run: one\n        working-directory: web\n        env:\n          STEPENVVALUE: stepvalue\n      - run: two\n  b:\n    steps:\n      - run: three\n";
+        let workflow = parse_workflow(text);
+        assert_eq!(workflow.working_directory.as_deref(), Some("top"));
+        let a = &workflow.jobs[0];
+        assert_eq!(
+            a.working_directory.as_deref(),
+            Some("${{ github.workspace }}/x")
+        );
+        assert_eq!(a.steps[0].working_directory.as_deref(), Some("web"));
+        assert_eq!(a.steps[1].working_directory, None);
+        assert_eq!(workflow.jobs[1].working_directory, None);
+        let json = serde_json::to_string(&workflow).unwrap();
+        assert!(
+            !json.contains("envvalue") && !json.contains("stepvalue"),
+            "{json}"
+        );
+        let none =
+            parse_workflow("defaults:\n  run: not a mapping\njobs:\n  a:\n    defaults: 5\n");
+        assert_eq!(none.working_directory, None);
+        assert_eq!(none.jobs[0].working_directory, None);
+    }
+
+    #[test]
     fn anchors_aliases_and_merge_keys_work_as_yaml_says() {
         let text = "defaults: &defaults\n  runs-on: ubuntu-latest\n  env:\n    SHARED: 1\njobs:\n  a:\n    <<: *defaults\n    steps:\n      - run: one\n  b:\n    <<: *defaults\n    runs-on: windows-latest\n    needs: &first a\n  c:\n    needs: *first\n";
         let workflow = parse_workflow(text);
@@ -1322,6 +1363,26 @@ mod tests {
     fn a_file_indented_with_tabs_is_a_problem() {
         let reason = problem("jobs:\n\ta:\n\t\tx: 1\n");
         assert!(reason.starts_with("line "), "{reason}");
+    }
+
+    #[test]
+    fn no_value_is_kept_beside_the_working_directories() {
+        let text = "env:\n  A: topvalue\ndefaults:\n  run:\n    working-directory: wfdir\njobs:\n  a:\n    env:\n      B: jobvalue\n    defaults:\n      run:\n        working-directory: jobdir\n    steps:\n      - uses: x/y@v1\n        working-directory: stepdir\n        with:\n          c: withvalue\n        env:\n          D: stepvalue\n  b:\n    uses: o/r/.github/workflows/w.yml@v1\n    secrets:\n      F: secretvalue\n";
+        let workflow = parse_workflow(text);
+        let debug = format!("{workflow:?}");
+        let json = serde_json::to_string(&workflow).unwrap();
+        for value in [
+            "topvalue",
+            "jobvalue",
+            "withvalue",
+            "stepvalue",
+            "secretvalue",
+        ] {
+            assert!(!debug.contains(value) && !json.contains(value), "{value}");
+        }
+        for kept in ["wfdir", "jobdir", "stepdir"] {
+            assert!(json.contains(kept), "{kept}");
+        }
     }
 
     #[test]

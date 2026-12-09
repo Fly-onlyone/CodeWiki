@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use cw_parse::{Job, Step, Trigger};
+use cw_parse::{Job, Step, Trigger, Workflow};
 use cw_vault::lint::is_line_ref;
 
 use super::{Doc, RenderCtx};
@@ -325,7 +325,7 @@ impl RenderCtx<'_> {
         }
         let mut lines: Vec<String> = Vec::new();
         for job in listed {
-            lines.push(self.job_lines(job));
+            lines.push(self.job_lines(&item.workflow, job));
         }
         if jobs.len() > listed.len() {
             lines.push(format!("- and {} more", jobs.len() - listed.len()));
@@ -335,8 +335,11 @@ impl RenderCtx<'_> {
     }
 
     /// The bullet of a job and the bullets of its steps.
-    fn job_lines(&self, job: &Job) -> String {
-        let facts = self.repo.workflows.job_facts(job, &self.repo.units);
+    fn job_lines(&self, workflow: &Workflow, job: &Job) -> String {
+        let facts = self
+            .repo
+            .workflows
+            .job_facts(workflow, job, &self.repo.units);
         let mut head = quoted(&job.id);
         if let Some(name) = job.name.as_deref().filter(|n| *n != job.id) {
             head.push_str(&format!(" ({})", quoted(name)));

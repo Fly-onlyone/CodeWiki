@@ -5300,3 +5300,329 @@ fn a_second_sync_of_a_tested_repository_writes_nothing() {
     let meta = VaultMeta::load(&dir.path().join("obsidian")).unwrap();
     assert_eq!(meta.manifest.template_version, 3);
 }
+
+const CI_WORKFLOW: &str = "05-Operations/CI Workflow (ci.yml).md";
+const RELEASE_WORKFLOW: &str = "05-Operations/CI Workflow (release.yml).md";
+const PUSH_TO_RELEASE: &str = "05-Operations/From Push to Release.md";
+const CI_FILE: &str = ".github/workflows/ci.yml";
+const SETUP_ACTION: &str = ".github/actions/setup/action.yml";
+
+const CI_TEXT: &str = "name: CI\non:\n  push:\n    branches: [main, 'release/*']\n  pull_request:\n  schedule:\n    - cron: '0 3 * * 1'\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: ./.github/actions/setup\n      - run: cargo fmt --all -- --check\n      - run: cargo clippy -p engine\n  test:\n    name: Test the engine\n    needs: [lint]\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n    env:\n      RUST_LOG: debug\n    steps:\n      - name: Run the tests\n        run: |\n          cargo test -p engine\n          pwsh scripts/check.ps1\n  release:\n    needs: [lint, test]\n    uses: ./.github/workflows/release.yml\n    secrets: inherit\n";
+const RELEASE_TEXT: &str = "name: Release\non:\n  workflow_call:\n  push:\n    tags: ['v*']\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo build --release\n";
+
+/// The fixture with tests, two workflows, a local action and a script.
+fn ci_fixture() -> tempfile::TempDir {
+    let dir = tested_fixture();
+    let r = dir.path();
+    write(r, CI_FILE, CI_TEXT);
+    write(r, ".github/workflows/release.yml", RELEASE_TEXT);
+    write(
+        r,
+        SETUP_ACTION,
+        "name: setup\nruns:\n  using: composite\n  steps: []\n",
+    );
+    write(r, "scripts/check.ps1", "Write-Host check\n");
+    dir
+}
+
+#[test]
+fn a_workflow_file_gets_a_note_with_its_triggers_jobs_and_links() {
+    let dir = ci_fixture();
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+    assert_eq!(
+        read(&vault, CI_WORKFLOW),
+        "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (ci.yml)\n\n> GitHub Actions workflow in `.github/workflows/ci.yml`: 3 jobs, started by `push`, `pull_request`, and `schedule`.\n\n## Source\n\n- `.github/workflows/ci.yml` — workflow file\n- `.github/actions/setup/action.yml` — local action\n\n## Triggers\n\n- `push` — branches: `main`, `release/*`.\n- `pull_request`\n- `schedule` — cron: `0 3 * * 1`.\n\n## Jobs\n\n```mermaid\nflowchart LR\n    n0[\"lint\"]\n    n1[\"test\"]\n    n2[\"release\"]\n    n0 --> n1\n    n0 --> n2\n    n1 --> n2\n```\n\n- `lint`: Runs on `ubuntu-latest`. Step labels: format and lint. Points at [[engine]].\n  - `actions/checkout@v4`\n  - `./.github/actions/setup`\n  - `cargo fmt --all -- --check` — format\n  - `cargo clippy -p engine` — lint\n- `test` (`Test the engine`): Runs on `${{ matrix.os }}`. Needs `lint`. Matrix: `os` = `ubuntu-latest, windows-latest`. Step labels: test. Points at [[engine]] and `scripts/check.ps1`. Environment variables: `RUST_LOG`.\n  - `Run the tests` — test\n- `release`: Needs `lint` and `test`. Calls [[CI Workflow (release.yml)]]. Secrets: `inherit`.\n\n## See also\n\n- [[_index]]\n- [[From Push to Release]]\n- [[Testing]]\n- [[Build and Test]]\n"
+    );
+    // No job needs another: the list stands alone.
+    assert_eq!(
+        read(&vault, RELEASE_WORKFLOW),
+        "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (release.yml)\n\n> GitHub Actions workflow in `.github/workflows/release.yml`: 1 job, started by `workflow_call` and `push`.\n\n## Source\n\n- `.github/workflows/release.yml` — workflow file\n\n## Triggers\n\n- `workflow_call`\n- `push` — tags: `v*`.\n\n## Jobs\n\n- `publish`: Runs on `ubuntu-latest`. Step labels: build.\n  - `cargo build --release` — build\n\n## See also\n\n- [[_index]]\n- [[From Push to Release]]\n- [[Build and Test]]\n"
+    );
+    let entry = entry_of(dir.path(), CI_WORKFLOW);
+    assert_eq!(entry.kind, cw_vault::NoteKind::Workflow);
+    assert_eq!(entry.id, "workflow:.github/workflows/ci.yml");
+    let sources: Vec<&str> = entry.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(sources, [CI_FILE, SETUP_ACTION]);
+    // The map of the folder lists them.
+    let map = read(&vault, "05-Operations/_index.md");
+    assert!(map.contains("[[CI Workflow (ci.yml)]]"), "{map}");
+    assert!(map.contains("[[From Push to Release]]"), "{map}");
+}
+
+#[test]
+fn a_workflow_file_that_does_not_parse_still_gets_its_note() {
+    let dir = ci_fixture();
+    write(dir.path(), ".github/workflows/broken.yml", "jobs: [oops\n");
+    write(dir.path(), ".github/workflows/empty.yml", "");
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+    let broken = read(&vault, "05-Operations/CI Workflow (broken.yml).md");
+    assert!(
+        broken.contains(
+            "> GitHub Actions workflow in `.github/workflows/broken.yml`, which CodeWiki could not read.\n\n## Source\n\n- `.github/workflows/broken.yml` — workflow file\n\n## Jobs\n\nCodeWiki could not read this file: line 1, column "
+        ),
+        "{broken}"
+    );
+    assert!(!broken.contains("## Triggers"), "{broken}");
+    assert!(!broken.contains("oops"), "{broken}");
+    let empty = read(&vault, "05-Operations/CI Workflow (empty.yml).md");
+    assert!(
+        empty.contains("## Jobs\n\nCodeWiki could not read this file: The file is empty.\n"),
+        "{empty}"
+    );
+    // The others are rendered as before.
+    assert!(read(&vault, CI_WORKFLOW).contains("## Triggers\n\n- `push` — branches:"));
+}
+
+const HOSTILE: &str = "name: '[[x]]'\non:\n  push:\n    branches: ['![[y]]', '# Heading', 'a`b', 'x|y', 'q\"]', '-->', 'src/main.rs:12', '', '日本語']\njobs:\n  '[[x]]':\n    name: '# Heading'\n    runs-on: \"a\\tb\"\n    steps:\n      - name: '![[y]]'\n        run: echo x\n      - name: \"a `b` | c \\\"q\\\"] --> d\"\n        run: |\n          cargo test src/main.rs:12 && ./run`x`.sh\n          echo \"# not a heading\"\n      - name: \"line one\\nline two\"\n        run: cargo build\n      - name: 'src/main.rs:12'\n      - name: ''\n      - uses: 'x/y@v1 [[z]]'\n      - run: \"```\\n## Heading\\n[[w]]\"\n      - run: \"## Heading [[w]] #tag\"\n      - run: 'cargo test --manifest-path src/main.rs:12'\n  '```':\n    needs: ['[[x]]', ghost, '```']\n    steps:\n      - name: '```mermaid'\n        run: cargo test\n  '\"]-->':\n    runs-on: 'x\"] --> y[\"'\n    needs: ['```']\n";
+
+#[test]
+fn nothing_a_workflow_file_says_can_fail_the_lint() {
+    let dir = ci_fixture();
+    write(dir.path(), ".github/workflows/hostile.yml", HOSTILE);
+    write(dir.path(), ".github/workflows/a [b] #c.yml", HOSTILE);
+    // `run_settled` lints each written note in strict mode and runs a second
+    // sync that must write nothing.
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+    let hostile = read(&vault, "05-Operations/CI Workflow (hostile.yml).md");
+    assert!(hostile.contains("`[[x]]`"), "{hostile}");
+    assert!(hostile.contains("`![[y]]`"), "{hostile}");
+    assert!(hostile.contains("`# Heading`"), "{hostile}");
+    assert!(hostile.contains("`src/main.rs:12 `"), "{hostile}");
+    assert!(hostile.contains("`line one line two`"), "{hostile}");
+    assert!(hostile.contains("`(empty)`"), "{hostile}");
+    assert!(hostile.contains("`a'b`"), "{hostile}");
+    // The diagram keeps one line for each node.
+    let diagram = &hostile[hostile.find("```mermaid").unwrap()..];
+    let diagram = &diagram[..diagram[3..].find("```").unwrap() + 6];
+    assert!(
+        diagram.contains("n1[\"job 2\"]") && diagram.contains("n0 --> n1"),
+        "{diagram}"
+    );
+    for line in diagram.lines().skip(2).take_while(|l| *l != "```") {
+        assert!(line.starts_with("    n"), "{line:?}");
+    }
+    // A file name no vault accepts is made fit, and the note is linked.
+    let odd = read(&vault, "05-Operations/CI Workflow (a b c.yml).md");
+    assert!(odd.contains("- `.github/workflows/a [b] #c.yml` — workflow file"));
+    assert!(read(&vault, PUSH_TO_RELEASE).contains("[[CI Workflow (a b c.yml)]]"));
+    let again = run(dir.path());
+    assert!(again.written.is_empty(), "{:?}", again.written);
+}
+
+#[test]
+fn a_local_action_a_workflow_uses_is_a_source_of_its_note() {
+    let dir = ci_fixture();
+    run(dir.path());
+    explain(
+        dir.path(),
+        CI_WORKFLOW,
+        &[("What it checks", "It formats, lints and tests the engine.")],
+        "",
+    );
+    write(
+        dir.path(),
+        SETUP_ACTION,
+        "name: setup the toolchain\nruns:\n  using: composite\n  steps: []\n",
+    );
+    let report = run(dir.path());
+    assert_eq!(report.behind, [CI_WORKFLOW], "{report:?}");
+    let entry = entry_of(dir.path(), CI_WORKFLOW);
+    assert_eq!(
+        entry.behind,
+        [format!("{SETUP_ACTION} changed")],
+        "{entry:?}"
+    );
+    assert!(
+        read(&dir.path().join("obsidian"), CI_WORKFLOW)
+            .contains("It formats, lints and tests the engine.")
+    );
+}
+
+#[test]
+fn the_guide_cites_dependabot_and_the_actions_no_workflow_uses() {
+    let dir = ci_fixture();
+    write(
+        dir.path(),
+        ".github/dependabot.yml",
+        "version: 2\nupdates: []\n",
+    );
+    write(
+        dir.path(),
+        ".github/actions/spare/action.yaml",
+        "name: spare\nruns:\n  using: composite\n  steps: []\n",
+    );
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+    let guide = read(&vault, PUSH_TO_RELEASE);
+    assert!(
+        guide.contains(
+            "## Source\n\n- `.github/dependabot.yml` — Dependabot configuration\n- `.github/actions/spare/action.yaml` — local action no workflow uses\n- `.github/workflows/ci.yml` — workflow file\n- `.github/workflows/release.yml` — workflow file\n"
+        ),
+        "{guide}"
+    );
+    assert!(
+        guide.contains(
+            "```mermaid\nflowchart LR\n    e0[\"push\"]\n    e1[\"pull_request\"]\n    e2[\"schedule\"]\n    e3[\"workflow_call\"]\n    w0[\"ci.yml\"]\n    w1[\"release.yml\"]\n    e0 --> w0\n    e1 --> w0\n    e2 --> w0\n    e3 --> w1\n    e0 --> w1\n    w0 --> w1\n```\n"
+        ),
+        "{guide}"
+    );
+    assert!(
+        guide.contains(
+            "## Depends on\n\n- [[CI Workflow (ci.yml)]] — started by `push`, `pull_request`, and `schedule`\n- [[CI Workflow (release.yml)]] — started by `workflow_call` and `push`\n\n## See also\n\n- [[_index]]\n- [[Build and Test]]\n- [[Testing]]\n"
+        ),
+        "{guide}"
+    );
+    let entry = entry_of(dir.path(), PUSH_TO_RELEASE);
+    assert_eq!(entry.kind, cw_vault::NoteKind::Operations);
+    assert_eq!(entry.id, "ops:push-to-release");
+    // The note about the workflow that uses the setup action cites it.
+    assert!(
+        !entry.sources.iter().any(|s| s.path == SETUP_ACTION),
+        "{entry:?}"
+    );
+
+    explain(
+        dir.path(),
+        PUSH_TO_RELEASE,
+        &[(
+            "How it works",
+            "A push starts the checks; a version tag starts the release.",
+        )],
+        "",
+    );
+    let woven = read(&vault, PUSH_TO_RELEASE);
+    assert!(woven.contains("e0 --> w0"), "the diagram stays: {woven}");
+    write(
+        dir.path(),
+        ".github/dependabot.yml",
+        "version: 2\nupdates:\n  - package-ecosystem: cargo\n",
+    );
+    let report = run(dir.path());
+    assert_eq!(report.behind, [PUSH_TO_RELEASE], "{report:?}");
+    assert_eq!(
+        entry_of(dir.path(), PUSH_TO_RELEASE).behind,
+        [".github/dependabot.yml changed"]
+    );
+}
+
+#[test]
+fn a_repository_without_workflow_files_has_no_notes_about_them() {
+    let dir = fixture();
+    run_settled(dir.path());
+    let notes = notes_of(dir.path());
+    assert!(
+        notes
+            .keys()
+            .all(|p| !p.contains("CI Workflow") && !p.contains("From Push to Release")),
+        "{:?}",
+        notes.keys()
+    );
+    let meta = VaultMeta::load(&dir.path().join("obsidian")).unwrap();
+    assert!(
+        meta.notes
+            .values()
+            .all(|e| e.kind != cw_vault::NoteKind::Workflow && e.id != "ops:push-to-release")
+    );
+    // A workflow file added later brings its notes, and removing it takes
+    // them away again.
+    write(dir.path(), CI_FILE, CI_TEXT);
+    let added = run(dir.path());
+    assert_eq!(added.link_rate, 1.0, "{added:?}");
+    assert!(notes_of(dir.path()).contains_key(CI_WORKFLOW));
+    fs::remove_file(dir.path().join(CI_FILE)).unwrap();
+    run(dir.path());
+    assert_eq!(notes_of(dir.path()).keys().collect::<Vec<_>>(), {
+        notes.keys().collect::<Vec<_>>()
+    });
+}
+
+#[test]
+fn the_workflow_notes_wait_for_an_agent_and_name_its_sections() {
+    let dir = ci_fixture();
+    run(dir.path());
+    let root = dir.path();
+    let queue = cw_wiki::explanations::queue(
+        root,
+        &cw_wiki::explanations::Scope {
+            limit: Some(500),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    for path in [CI_WORKFLOW, RELEASE_WORKFLOW, PUSH_TO_RELEASE] {
+        let waiting = queue
+            .notes
+            .iter()
+            .find(|n| n.path == path)
+            .unwrap_or_else(|| panic!("{path} does not wait"));
+        assert_eq!(waiting.why, cw_wiki::explanations::Why::Unexplained);
+    }
+    let brief = cw_wiki::explanations::brief(root, CI_WORKFLOW).unwrap();
+    let yours: Vec<&str> = brief.yours.iter().map(|y| y.heading.as_str()).collect();
+    assert_eq!(yours, ["What it checks", "When it fails", "Run it locally"]);
+    assert!(
+        brief.sources.iter().any(|s| s.path == SETUP_ACTION),
+        "{:?}",
+        brief.sources
+    );
+    for heading in ["Source", "Triggers", "Jobs", "See also"] {
+        assert!(
+            brief.rules.iter().any(|r| r == heading),
+            "{:?}",
+            brief.rules
+        );
+    }
+}
+
+#[test]
+fn line_ends_change_no_workflow_note() {
+    let source = ci_fixture();
+    let notes: Vec<_> = ["\n", "\r\n"]
+        .iter()
+        .map(|ending| {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path().join("repo");
+            copy_with_line_ends(source.path(), &root, ending);
+            run(&root);
+            (dir, notes_of(&root))
+        })
+        .collect();
+    assert!(notes[0].1.contains_key(CI_WORKFLOW));
+    assert!(notes[0].1.contains_key(PUSH_TO_RELEASE));
+    assert_eq!(notes[0].1, notes[1].1);
+}
+
+#[test]
+fn a_yaml_file_is_a_workflow_and_a_file_in_a_subfolder_is_not() {
+    let dir = ci_fixture();
+    write(
+        dir.path(),
+        ".github/workflows/deploy.yaml",
+        "on: workflow_dispatch\njobs:\n  ship:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo build\n",
+    );
+    write(
+        dir.path(),
+        ".github/workflows/sub/nested.yml",
+        "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n",
+    );
+    write(dir.path(), ".github/workflows/README.md", "Notes.\n");
+    let first = run_settled(dir.path());
+    let notes = notes_of(dir.path());
+    let deploy = notes
+        .get("05-Operations/CI Workflow (deploy.yaml).md")
+        .expect("the .yaml file has its note");
+    assert!(deploy.contains("- `workflow_dispatch`\n"), "{deploy}");
+    assert!(
+        notes
+            .keys()
+            .all(|p| !p.contains("nested") && !p.contains("README"))
+    );
+    assert_eq!(
+        notes.keys().filter(|p| p.contains("CI Workflow")).count(),
+        3
+    );
+    assert!(first.written.len() > 3);
+}

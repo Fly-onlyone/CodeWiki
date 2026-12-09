@@ -111,8 +111,11 @@ const VALUE_FLAGS: [(&str, &[&str]); 9] = [
             "--settings",
         ],
     ),
-    ("gradle", &["-p", "--project-dir"]),
-    ("./gradlew", &["-p", "--project-dir"]),
+    ("gradle", &["-p", "--project-dir", "-x", "--exclude-task"]),
+    (
+        "./gradlew",
+        &["-p", "--project-dir", "-x", "--exclude-task"],
+    ),
     ("go", &["-C"]),
 ];
 
@@ -214,7 +217,10 @@ fn label_of_words(words: &[String]) -> Option<Label> {
     let (program, rest) = words.split_first()?;
     let program = program.as_str();
     let Some(at) = first_word(program, rest) else {
-        return label_of(program, "");
+        let asks = rest.iter().any(|w| {
+            matches!(w.as_str(), "--version" | "--help" | "-h") || (w == "-V" && program != "ctest")
+        });
+        return if asks { None } else { label_of(program, "") };
     };
     let word = rest[at].as_str();
     let after = &rest[at + 1..];
@@ -240,7 +246,7 @@ fn label_of_words(words: &[String]) -> Option<Label> {
         ("yarn", _) => label_of("yarn", word).or_else(|| label_of_words(&rest[at..])),
         ("gradle" | "./gradlew", task) => {
             let task = task.rsplit(':').next().unwrap_or(task);
-            let task = if task == "allTests" || (task.len() > 4 && task.ends_with("Test")) {
+            let task = if task == "allTests" || is_source_set_test(task) {
                 "test"
             } else {
                 task
@@ -250,6 +256,39 @@ fn label_of_words(words: &[String]) -> Option<Label> {
         _ => label_of(program, word),
     }
 }
+
+/// Whether a Gradle task is the test task of a source set or target
+/// (`jvmTest`, `iosX64Test`), and not a task that only ends in `Test`.
+fn is_source_set_test(task: &str) -> bool {
+    const TARGETS: [&str; 16] = [
+        "jvm",
+        "js",
+        "wasm",
+        "wasmJs",
+        "wasmWasi",
+        "native",
+        "android",
+        "desktop",
+        "common",
+        "ios",
+        "macos",
+        "linux",
+        "mingw",
+        "tvos",
+        "watchos",
+        "androidNative",
+    ];
+    let Some(target) = task.strip_suffix("Test") else {
+        return false;
+    };
+    TARGETS.iter().any(|t| {
+        target.strip_prefix(t).is_some_and(|tail| {
+            tail.is_empty()
+                || tail.starts_with(|c: char| c.is_ascii_uppercase() || c.is_ascii_digit())
+        })
+    })
+}
+
 /// The commands of the operations note, in its order: Cargo's when the
 /// repository has a crate, then each other unit's, each line once.
 /// `sources` are the note's source files.
@@ -617,6 +656,37 @@ mod tests {
             "",
         ] {
             assert_eq!(label_of_line(line), None, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_query_a_skipped_task_and_a_task_that_only_ends_in_test_are_no_runs() {
+        for line in [
+            "cmake --version",
+            "pytest --version",
+            "pytest -h",
+            "cmake --help",
+            "pytest -V",
+            "gradle -x test",
+            "./gradlew -x test --console plain",
+            "gradle publishTest",
+            "./gradlew :lib:publishTest",
+            "mvn publishTest",
+            "mvn deployTest",
+        ] {
+            assert_eq!(label_of_line(line), None, "{line}");
+        }
+        for (line, label) in [
+            ("gradle -x test build", Label::Build),
+            ("gradle --exclude-task lint test", Label::Test),
+            ("gradle build -x test", Label::Build),
+            ("./gradlew iosX64Test", Label::Test),
+            ("./gradlew :lib:desktopTest", Label::Test),
+            ("cmake --build build", Label::Build),
+            ("pytest -x tests", Label::Test),
+            ("ctest -V", Label::Test),
+        ] {
+            assert_eq!(label_of_line(line), Some(label), "{line}");
         }
     }
 

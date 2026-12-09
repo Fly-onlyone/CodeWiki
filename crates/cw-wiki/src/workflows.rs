@@ -7,7 +7,7 @@ use std::collections::{BTreeSet, HashSet};
 
 use cw_parse::{Job, RepoFacts, Step, Workflow};
 
-use crate::commands::{Label, label_of_line, words_of};
+use crate::commands::{Label, label_of_line, without_prefixes, words_of};
 use crate::units::Units;
 
 /// Jobs a workflow note lists before it counts the rest.
@@ -18,9 +18,15 @@ pub(crate) const MAX_STEPS_LISTED: usize = 20;
 pub(crate) const MAX_GUIDE_WORKFLOWS: usize = 10;
 
 /// Words that start a line of shell that runs nothing a note names.
-const CONTROL_WORDS: [&str; 14] = [
-    "if", "then", "fi", "for", "do", "done", "set", "echo", "else", "elif", "while", "esac",
-    "case", "exit",
+const CONTROL_WORDS: [&str; 15] = [
+    "then", "fi", "for", "do", "done", "set", "echo", "else", "esac", "case", "exit", "[", "[[",
+    "test", "}",
+];
+
+/// Words that stand before the command of a statement, with the space that
+/// follows them: `if ! cargo fmt --check`, `while cargo test`.
+const STATEMENT_WORDS: [&str; 8] = [
+    "then ", "do ", "else ", "if ", "elif ", "while ", "until ", "! ",
 ];
 
 /// A workflow file with what the rest of the repository says about it.
@@ -230,7 +236,7 @@ impl<'a> WorkflowView<'a> {
             .peekable();
         if explicit.peek().is_some() {
             explicit.for_each(|unit| push(Target::Unit(unit)));
-        } else if let Some(unit) = line.cwd.as_deref().and_then(|cwd| unit_named(units, cwd)) {
+        } else if let Some(unit) = line.cwd.as_deref().and_then(|cwd| unit_at_dir(units, cwd)) {
             push(Target::Unit(unit));
         }
         for word in &words {
@@ -243,7 +249,11 @@ impl<'a> WorkflowView<'a> {
             };
             let word = word.replace('\\', "/");
             let word = word.strip_prefix("./").unwrap_or(&word);
-            let under = line.cwd.as_ref().map(|cwd| format!("{cwd}/{word}"));
+            // Relative to the folder of a `cd`, with `.` and `..` resolved.
+            let under = line
+                .cwd
+                .as_deref()
+                .and_then(|cwd| join_dir(Some(cwd), word));
             if self.files.contains(word) {
                 push(Target::File(word.to_string()));
             } else if let Some(path) = under.filter(|p| self.files.contains(p.as_str())) {
@@ -356,22 +366,31 @@ pub(crate) fn command_lines(script: &str) -> Vec<CommandLine> {
     logical.push(pending);
     let mut lines: Vec<CommandLine> = Vec::new();
     let mut cwd: Option<String> = None;
+    // The delimiter of a here-document whose body the lines are in.
+    let mut here: Option<String> = None;
     for line in logical {
+        // The lines are trimmed already, so `<<-` needs no case of its own.
         let line = line.trim();
+        if let Some(delimiter) = &here {
+            if line == delimiter {
+                here = None;
+            }
+            continue;
+        }
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
+        here = here_document(line);
         for segment in split_commands(line) {
-            let mut text = segment.as_str();
-            while let Some(rest) = ["then ", "do ", "else "]
+            let mut text = group_inner(&segment);
+            while let Some(rest) = STATEMENT_WORDS
                 .iter()
                 .find_map(|word| text.strip_prefix(word))
             {
                 text = rest.trim_start();
             }
             let first = text.split_whitespace().next().unwrap_or("");
-            if first.is_empty() || CONTROL_WORDS.contains(&first) || matches!(first, "then" | "do")
-            {
+            if first.is_empty() || CONTROL_WORDS.contains(&first) {
                 continue;
             }
             if first == "cd" {
@@ -388,6 +407,42 @@ pub(crate) fn command_lines(script: &str) -> Vec<CommandLine> {
         }
     }
     lines
+}
+
+/// The delimiter of the here-document a line opens (`<<EOF`, `<<-EOF`,
+/// `<<'EOF'`), not a here-string (`<<<`).
+fn here_document(line: &str) -> Option<String> {
+    let at = line.match_indices("<<").find_map(|(at, _)| {
+        let before = &line[..at];
+        let after = &line[at + 2..];
+        (!after.starts_with('<') && !before.ends_with('<')).then_some(after)
+    })?;
+    let rest = at.strip_prefix('-').unwrap_or(at).trim_start();
+    let delimiter: String = rest
+        .trim_start_matches(['\'', '"', '\\'])
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect();
+    (!delimiter.is_empty()).then_some(delimiter)
+}
+
+/// A command inside a group: the text without the `(` or `{ ` that opens
+/// the group and the `)` or `}` that closes it, when it has no pair of its
+/// own (`$(date)` and `${HOME}` keep theirs).
+fn group_inner(segment: &str) -> &str {
+    let mut text = segment.trim();
+    if let Some(rest) = text.strip_prefix('(') {
+        text = rest.trim_start();
+    } else if let Some(rest) = text.strip_prefix("{ ") {
+        text = rest.trim_start();
+    }
+    for (open, close) in [('(', ')'), ('{', '}')] {
+        let closes = text.matches(close).count();
+        if text.ends_with(close) && closes > text.matches(open).count() {
+            text = text[..text.len() - 1].trim_end();
+        }
+    }
+    text
 }
 
 /// The commands of one line of shell. A quoted part and a `${{ … }}`
@@ -479,16 +534,16 @@ fn join_dir(cwd: Option<&str>, dir: &str) -> Option<String> {
 /// What a command line names as a unit: the values of the flags that pick a
 /// package, a workspace or a folder.
 fn unit_keys(words: &[String]) -> Vec<String> {
-    let Some((program, rest)) = words.split_first() else {
+    let Some((program, rest)) = without_prefixes(words).split_first() else {
         return Vec::new();
     };
     let flags: &[&str] = match program.as_str() {
         "cargo" => &["-p", "--package"],
         "npm" => &["-w", "--workspace"],
-        "pnpm" => &["--filter"],
+        "pnpm" => &["--filter", "-F"],
         "go" => &["-C"],
         "mvn" => &["-pl", "--projects"],
-        "gradle" | "./gradlew" => &["-p", "--project-dir"],
+        "gradle" | "./gradlew" | "gradlew" => &["-p", "--project-dir"],
         _ => &[],
     };
     let mut keys: Vec<String> = Vec::new();
@@ -527,6 +582,20 @@ fn unit_keys(words: &[String]) -> Vec<String> {
         i += 1;
     }
     keys
+}
+
+/// The unit of the folder `dir`: the one whose directory it is, else the one
+/// whose directory holds it, the deepest. The unit at the repository root
+/// holds every folder and so says nothing.
+fn unit_at_dir(units: &Units, dir: &str) -> Option<usize> {
+    let list = &units.list;
+    list.iter().position(|u| u.dir == dir).or_else(|| {
+        list.iter()
+            .enumerate()
+            .filter(|(_, u)| !u.dir.is_empty() && dir.starts_with(&format!("{}/", u.dir)))
+            .max_by_key(|(_, u)| u.dir.len())
+            .map(|(at, _)| at)
+    })
 }
 
 /// The unit a name stands for: the one with that package, else that name,
@@ -622,6 +691,46 @@ mod tests {
         assert_eq!(cut.chars().count(), MAX_TITLE_NAME_CHARS + 1);
         assert!(cut.ends_with('…') && cut.starts_with("éé"));
         assert!(is_invisible('\u{ad}') && is_invisible('\u{2069}') && !is_invisible('a'));
+    }
+
+    #[test]
+    fn a_prefix_a_group_and_a_here_document_do_not_hide_or_add_commands() {
+        expect(
+            "if ! cargo fmt --check; then\n  exit 1\nfi\nwhile cargo test; do sleep 1; done\nif [ -f x ]; then npm test; fi\nuntil ! cargo build; do sleep 2; done\n",
+            &[
+                ("cargo fmt --check", Some(Label::Format)),
+                ("cargo test", Some(Label::Test)),
+                ("sleep 1", None),
+                ("npm test", Some(Label::Test)),
+                ("cargo build", Some(Label::Build)),
+                ("sleep 2", None),
+            ],
+        );
+        expect(
+            "RUST_BACKTRACE=1 cargo test -p a\nCI=true npm test\nxvfb-run -a npm test\n",
+            &[
+                ("RUST_BACKTRACE=1 cargo test -p a", Some(Label::Test)),
+                ("CI=true npm test", Some(Label::Test)),
+                ("xvfb-run -a npm test", Some(Label::Test)),
+            ],
+        );
+        expect(
+            "(cd web && npm test)\n{ cargo fmt; cargo clippy; }\necho $(date) ${HOME}\n",
+            &[
+                ("npm test", Some(Label::Test)),
+                ("cargo fmt", Some(Label::Format)),
+                ("cargo clippy", Some(Label::Lint)),
+            ],
+        );
+        expect(
+            "cat <<EOF > a.txt\ncargo test\nEOF\ncat <<-'END'\n\tcargo build\n\tEND\ncat <<< cargo\ncargo fmt\n",
+            &[
+                ("cat <<EOF > a.txt", None),
+                ("cat <<-'END'", None),
+                ("cat <<< cargo", None),
+                ("cargo fmt", Some(Label::Format)),
+            ],
+        );
     }
 
     #[test]
@@ -787,6 +896,39 @@ mod tests {
             [Target::Unit(unit("@acme/web"))]
         );
         assert_eq!(targets("cd nowhere && make"), []);
+        // A working folder is a directory: the unit that holds it.
+        assert_eq!(
+            targets("cd crates/core/src && make"),
+            [Target::Unit(unit("shapes-core"))]
+        );
+        assert_eq!(
+            targets("cd web && bash ../scripts/check.sh"),
+            [
+                Target::Unit(unit("@acme/web")),
+                Target::File("scripts/check.sh".into())
+            ]
+        );
+        assert_eq!(targets("cd .. && bash ../scripts/check.sh"), []);
+        assert_eq!(
+            targets("RUST_BACKTRACE=1 cargo test -p shapes-core"),
+            [Target::Unit(unit("shapes-core"))]
+        );
+        assert_eq!(
+            targets("env X=1 pnpm -F @acme/web test"),
+            [Target::Unit(unit("@acme/web"))]
+        );
+        assert_eq!(
+            targets("sudo cargo build -p shapes-cli"),
+            [Target::Unit(unit("shapes-cli"))]
+        );
+        assert_eq!(
+            targets("gradlew -p web build"),
+            [Target::Unit(unit("@acme/web"))]
+        );
+        assert_eq!(
+            targets("(cd web && npm test)"),
+            [Target::Unit(unit("@acme/web"))]
+        );
         assert_eq!(
             targets("pwsh -File .\\scripts\\vm\\test-release.ps1 \"x\""),
             [Target::File("scripts/vm/test-release.ps1".into())]

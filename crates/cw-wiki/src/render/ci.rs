@@ -9,13 +9,12 @@
 use std::collections::{HashMap, HashSet};
 
 use cw_parse::{Job, Step, Trigger, Workflow};
-use cw_vault::lint::is_line_ref;
 
 use super::{Doc, RenderCtx};
 use crate::commands::Label;
 use crate::plan::{Planned, Subject};
 use crate::suites::unit_of_file;
-use crate::words::{count, join_and};
+use crate::words::{count, join_and, one_line, span};
 use crate::workflows::{
     MAX_JOBS_LISTED, MAX_NAMES_LISTED, MAX_STEPS_LISTED, Target, WorkflowItem, is_invisible,
     step_lines,
@@ -27,37 +26,6 @@ const MAX_STEP_CHARS: usize = 80;
 const MAX_QUOTED_CHARS: usize = 120;
 /// Characters a diagram label keeps.
 const MAX_LABEL_CHARS: usize = 60;
-
-/// `text` as one line, its line ends, tabs and runs of spaces made single
-/// spaces.
-fn one_line(text: &str) -> String {
-    text.chars()
-        .map(|c| {
-            if c.is_control() || is_invisible(c) {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// `text` in a code span, whatever it holds: a backtick becomes an
-/// apostrophe, a line break a space, an empty text `(empty)`, and a text
-/// that would read as a file with a line number gets a space at its end.
-pub(super) fn span(text: &str) -> String {
-    let mut flat = one_line(&text.replace('`', "'"));
-    if flat.is_empty() {
-        flat = "(empty)".into();
-    }
-    if is_line_ref(&flat) {
-        flat.push(' ');
-    }
-    format!("`{flat}`")
-}
 
 /// A text the workflow file holds, in a code span of at most
 /// [`MAX_QUOTED_CHARS`] characters.

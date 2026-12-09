@@ -2,6 +2,10 @@
 //! their noun, lists joined with "and". The planner, the renderer and the
 //! file-level map share them, so they stand apart from all three.
 
+use cw_vault::lint::is_line_ref;
+
+use crate::workflows::is_invisible;
+
 /// `hash` -> `Hash`, `note_lifecycle` -> `Note Lifecycle`.
 pub(crate) fn title_case(snake: &str) -> String {
     snake
@@ -16,6 +20,48 @@ pub(crate) fn title_case(snake: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// `text` as one line, its line ends, tabs and runs of spaces made single
+/// spaces.
+pub(crate) fn one_line(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_control() || is_invisible(c) {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `text` in a code span, whatever it holds: a backtick becomes an
+/// apostrophe, a line break a space, an empty text `(empty)`, and a text
+/// that would read as a file with a line number gets a space at its end.
+pub(crate) fn span(text: &str) -> String {
+    let mut flat = one_line(&text.replace('`', "'"));
+    if flat.is_empty() {
+        flat = "(empty)".into();
+    }
+    if is_line_ref(&flat) {
+        flat.push(' ');
+    }
+    format!("`{flat}`")
+}
+
+/// A path in a code span. A path without a backtick stands as it is; one
+/// with a backtick goes through [`span`], so that the rest of its name
+/// cannot read as a tag or a link.
+pub(crate) fn path_span(path: &str) -> String {
+    if path.contains('`') {
+        span(path)
+    } else {
+        format!("`{path}`")
+    }
 }
 
 /// `a`, `a and b`, `a, b, and c`.

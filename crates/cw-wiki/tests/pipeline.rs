@@ -5867,6 +5867,25 @@ fn a_script_links_to_the_note_of_its_folder_or_its_unit() {
     assert!(note.contains("Points at [[engine]]."), "{note}");
 }
 
+#[test]
+fn a_source_file_whose_name_holds_a_backtick_does_not_fail_the_lint() {
+    let mut files: Vec<(&str, &str)> = LUA_FILES.to_vec();
+    files.push((
+        "tools/a`b #x`.lua",
+        "local function g() return 7 end\nreturn g\n",
+    ));
+    files.push((
+        "tools/c`d [[x]] `.lua",
+        "local function h() return 8 end\nreturn h\n",
+    ));
+    let (_dir, root) = named_repo("luarepo", &files);
+    run_settled(&root);
+    let vault = root.join("obsidian");
+    let map = read(&vault, "01-Core/luarepo/tools/Tools Folder.md");
+    assert!(map.contains("- `tools/a'b #x'.lua`"), "{map}");
+    assert!(map.contains("- `tools/c'd [[x]] '.lua`"), "{map}");
+}
+
 fn workflow_with_jobs(jobs: usize, steps: usize) -> String {
     let mut text = String::from("on: push\njobs:\n");
     for i in 0..jobs {

@@ -285,7 +285,9 @@ pub(crate) fn is_invisible(c: char) -> bool {
     matches!(c,
         '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'
         | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{feff}'
-        | '\u{fff9}'..='\u{fffb}')
+        | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}' | '\u{fe00}'..='\u{fe0f}'
+        | '\u{e0100}'..='\u{e01ef}' | '\u{180e}' | '\u{34f}' | '\u{115f}' | '\u{1160}'
+        | '\u{3164}' | '\u{ffa0}')
 }
 
 /// The file name of a workflow as its note's title holds it: a backtick is
@@ -382,6 +384,8 @@ fn command_lines(script: &str) -> Vec<CommandLine> {
     let mut cwd: Option<String> = None;
     // The delimiter of a here-document whose body the lines are in.
     let mut here: Option<String> = None;
+    // The folder outside each open group in parentheses.
+    let mut subshells: Vec<Option<String>> = Vec::new();
     for line in logical {
         // The lines are trimmed already, so `<<-` needs no case of its own.
         let line = line.trim();
@@ -396,7 +400,12 @@ fn command_lines(script: &str) -> Vec<CommandLine> {
         }
         here = here_document(line);
         for segment in split_commands(line) {
-            let mut text = group_inner(&segment);
+            let (mut text, opens, closes) = group_inner(&segment);
+            // A group in parentheses runs in a shell of its own: the folder
+            // of the shell outside it comes back at its end.
+            if opens {
+                subshells.push(cwd.clone());
+            }
             while let Some(rest) = STATEMENT_WORDS
                 .iter()
                 .find_map(|word| text.strip_prefix(word))
@@ -405,48 +414,93 @@ fn command_lines(script: &str) -> Vec<CommandLine> {
             }
             let first = text.split_whitespace().next().unwrap_or("");
             if first.is_empty() || CONTROL_WORDS.contains(&first) {
-                continue;
-            }
-            if first == "cd" {
+                // Nothing to run, but the group may end here.
+            } else if first == "cd" {
                 cwd = words_of(text)
                     .get(1)
                     .and_then(|dir| join_dir(cwd.as_deref(), dir));
-                continue;
+            } else {
+                lines.push(CommandLine {
+                    text: text.to_string(),
+                    label: label_of_line(text),
+                    cwd: cwd.clone(),
+                });
             }
-            lines.push(CommandLine {
-                text: text.to_string(),
-                label: label_of_line(text),
-                cwd: cwd.clone(),
-            });
+            if closes && let Some(outside) = subshells.pop() {
+                cwd = outside;
+            }
         }
     }
     lines
 }
 
 /// The delimiter of the here-document a line opens (`<<EOF`, `<<-EOF`,
-/// `<<'EOF'`), not a here-string (`<<<`).
+/// `<<'EOF'`). It starts at a `<<` outside quotes and outside `$(( … ))`
+/// whose delimiter starts with a letter, an underscore, a quote or a
+/// backslash; a here-string (`<<<`) starts none.
 fn here_document(line: &str) -> Option<String> {
-    let at = line.match_indices("<<").find_map(|(at, _)| {
-        let before = &line[..at];
-        let after = &line[at + 2..];
-        (!after.starts_with('<') && !before.ends_with('<')).then_some(after)
-    })?;
-    let rest = at.strip_prefix('-').unwrap_or(at).trim_start();
-    let delimiter: String = rest
-        .trim_start_matches(['\'', '"', '\\'])
-        .chars()
-        .take_while(|c| c.is_alphanumeric() || *c == '_')
-        .collect();
-    (!delimiter.is_empty()).then_some(delimiter)
+    let mut quote: Option<char> = None;
+    let mut arithmetic = 0usize;
+    let mut i = 0;
+    while i < line.len() {
+        let rest = &line[i..];
+        let c = rest.chars().next()?;
+        let step = c.len_utf8();
+        if let Some(q) = quote {
+            if c == '\\' && q == '"' {
+                i += step + rest[step..].chars().next().map_or(0, char::len_utf8);
+                continue;
+            }
+            if c == q {
+                quote = None;
+            }
+        } else if matches!(c, '"' | '\'') {
+            quote = Some(c);
+        } else if rest.starts_with("$((") {
+            arithmetic += 1;
+            i += 3;
+            continue;
+        } else if arithmetic > 0 && rest.starts_with("))") {
+            arithmetic -= 1;
+            i += 2;
+            continue;
+        } else if arithmetic == 0 && rest.starts_with("<<") {
+            let after = rest.trim_start_matches('<');
+            if rest.len() - after.len() > 2 {
+                // A here-string: skip all its angle brackets.
+                i += rest.len() - after.len();
+                continue;
+            }
+            let word = after.strip_prefix('-').unwrap_or(after).trim_start();
+            if word.starts_with(|c: char| c.is_alphabetic() || matches!(c, '_' | '\'' | '"' | '\\'))
+            {
+                let delimiter: String = word
+                    .trim_start_matches(['\'', '"', '\\'])
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect();
+                if !delimiter.is_empty() {
+                    return Some(delimiter);
+                }
+            }
+            i += 2;
+            continue;
+        }
+        i += step;
+    }
+    None
 }
 
 /// A command inside a group: the text without the `(` or `{ ` that opens
 /// the group and the `)` or `}` that closes it, when it has no pair of its
-/// own (`$(date)` and `${HOME}` keep theirs).
-fn group_inner(segment: &str) -> &str {
+/// own (`$(date)` and `${HOME}` keep theirs). The flags tell whether the
+/// segment opened and whether it closed a group in parentheses.
+fn group_inner(segment: &str) -> (&str, bool, bool) {
     let mut text = segment.trim();
+    let mut parens = (false, false);
     if let Some(rest) = text.strip_prefix('(') {
         text = rest.trim_start();
+        parens.0 = true;
     } else if let Some(rest) = text.strip_prefix("{ ") {
         text = rest.trim_start();
     }
@@ -454,9 +508,10 @@ fn group_inner(segment: &str) -> &str {
         let closes = text.matches(close).count();
         if text.ends_with(close) && closes > text.matches(open).count() {
             text = text[..text.len() - 1].trim_end();
+            parens.1 |= close == ')';
         }
     }
-    text
+    (text, parens.0, parens.1)
 }
 
 /// The commands of one line of shell. A quoted part and a `${{ … }}`
@@ -715,6 +770,83 @@ mod tests {
         let ascii = format!("{}.yml", "a".repeat(96));
         assert_eq!(title_name(&ascii), ascii);
         assert!(is_invisible('\u{ad}') && is_invisible('\u{2069}') && !is_invisible('a'));
+        for c in [
+            '\u{e0000}',
+            '\u{e0001}',
+            '\u{e007f}',
+            '\u{fe00}',
+            '\u{fe0f}',
+            '\u{e0100}',
+            '\u{e01ef}',
+            '\u{180e}',
+            '\u{34f}',
+            '\u{115f}',
+            '\u{1160}',
+            '\u{3164}',
+            '\u{ffa0}',
+        ] {
+            assert!(is_invisible(c), "{c:?}");
+            assert_eq!(title_name(&format!("a{c}b.yml")), "a b.yml", "{c:?}");
+        }
+        assert!(
+            !is_invisible('\u{e0080}') && !is_invisible('\u{fe10}') && !is_invisible('\u{e01f0}')
+        );
+    }
+
+    #[test]
+    fn a_group_in_parentheses_ends_the_folder_a_cd_in_it_moved_to() {
+        let found = command_lines("(cd web && npm ci)\ncargo test\n");
+        let cwd: Vec<Option<&str>> = found.iter().map(|c| c.cwd.as_deref()).collect();
+        assert_eq!(cwd, [Some("web"), None]);
+        let found = command_lines("cd api\n(cd ../web && npm ci)\nmake\n");
+        let cwd: Vec<Option<&str>> = found.iter().map(|c| c.cwd.as_deref()).collect();
+        assert_eq!(cwd, [Some("web"), Some("api")]);
+        // A group of braces runs in the shell itself and keeps the folder.
+        let found = command_lines("{ cd web; npm ci; }\ncargo test\n");
+        let cwd: Vec<Option<&str>> = found.iter().map(|c| c.cwd.as_deref()).collect();
+        assert_eq!(cwd, [Some("web"), Some("web")]);
+        let found = command_lines("(cd web)\ncargo test\n");
+        assert_eq!(found[0].cwd, None);
+    }
+
+    #[test]
+    fn a_here_document_starts_only_at_a_real_redirection() {
+        // Arithmetic and quoted text hold no here-document.
+        expect(
+            "echo $((1<<2))\ncargo test\n",
+            &[("cargo test", Some(Label::Test))],
+        );
+        expect(
+            "echo \"a << b\"\ncargo test\n",
+            &[("cargo test", Some(Label::Test))],
+        );
+        expect(
+            "echo 'x <<EOF'\ncargo test\n",
+            &[("cargo test", Some(Label::Test))],
+        );
+        expect(
+            "let x=1<<2\ncargo test\n",
+            &[("let x=1<<2", None), ("cargo test", Some(Label::Test))],
+        );
+        // A here-string opens none.
+        expect(
+            "cat <<<EOF\ncargo test\n",
+            &[("cat <<<EOF", None), ("cargo test", Some(Label::Test))],
+        );
+        // A delimiter may start with a letter, an underscore or a quote.
+        expect(
+            "cat <<_END\ncargo test\n_END\ncargo fmt\n",
+            &[("cat <<_END", None), ("cargo fmt", Some(Label::Format))],
+        );
+        expect(
+            "cat << \"EOF\"\ncargo test\nEOF\ncargo fmt\n",
+            &[("cat << \"EOF\"", None), ("cargo fmt", Some(Label::Format))],
+        );
+        // A real one after an arithmetic expression on the same line.
+        expect(
+            "echo $((1<<2)); cat <<EOF\ncargo test\nEOF\ncargo fmt\n",
+            &[("cat <<EOF", None), ("cargo fmt", Some(Label::Format))],
+        );
     }
 
     #[test]

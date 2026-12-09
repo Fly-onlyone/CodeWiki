@@ -45,7 +45,7 @@ pub const INTEGRATION_MAX_WORDS: usize = 400;
 /// The most words a note of `kind` should hold. More is a warning.
 pub fn max_words(kind: NoteKind) -> usize {
     match kind {
-        NoteKind::Concept | NoteKind::Suite => CONCEPT_MAX_WORDS,
+        NoteKind::Concept | NoteKind::Suite | NoteKind::Workflow => CONCEPT_MAX_WORDS,
         NoteKind::Integration => INTEGRATION_MAX_WORDS,
         _ => MAX_WORDS,
     }
@@ -494,6 +494,7 @@ mod tests {
         assert_eq!(lengths(NoteKind::Flow), 1);
         assert_eq!(max_words(NoteKind::Concept), CONCEPT_MAX_WORDS);
         assert_eq!(max_words(NoteKind::Suite), CONCEPT_MAX_WORDS);
+        assert_eq!(max_words(NoteKind::Workflow), CONCEPT_MAX_WORDS);
         assert_eq!(max_words(NoteKind::Integration), INTEGRATION_MAX_WORDS);
         assert_eq!(max_words(NoteKind::Pattern), MAX_WORDS);
     }

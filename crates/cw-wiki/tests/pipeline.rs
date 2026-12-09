@@ -5332,12 +5332,12 @@ fn a_workflow_file_gets_a_note_with_its_triggers_jobs_and_links() {
     let vault = dir.path().join("obsidian");
     assert_eq!(
         read(&vault, CI_WORKFLOW),
-        "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (ci.yml)\n\n> GitHub Actions workflow in `.github/workflows/ci.yml`: 3 jobs, started by `push`, `pull_request`, and `schedule`.\n\n## Source\n\n- `.github/workflows/ci.yml` — workflow file\n- `.github/actions/setup/action.yml` — local action\n\n## Triggers\n\n- `push` — branches: `main`, `release/*`.\n- `pull_request`\n- `schedule` — cron: `0 3 * * 1`.\n\n## Jobs\n\n```mermaid\nflowchart LR\n    n0[\"lint\"]\n    n1[\"test\"]\n    n2[\"release\"]\n    n0 --> n1\n    n0 --> n2\n    n1 --> n2\n```\n\n- `lint`: Runs on `ubuntu-latest`. Step labels: format and lint. Points at [[engine]].\n  - `actions/checkout@v4`\n  - `./.github/actions/setup`\n  - `cargo fmt --all -- --check` — format\n  - `cargo clippy -p engine` — lint\n- `test` (`Test the engine`): Runs on `${{ matrix.os }}`. Needs `lint`. Matrix: `os` = `ubuntu-latest, windows-latest`. Step labels: test. Points at [[engine]] and `scripts/check.ps1`. Environment variables: `RUST_LOG`.\n  - `Run the tests` — test\n- `release`: Needs `lint` and `test`. Calls [[CI Workflow (release.yml)]]. Passes on all its secrets.\n\n## See also\n\n- [[_index]]\n- [[From Push to Release]]\n- [[Testing]]\n- [[Build and Test]]\n"
+        "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (ci.yml)\n\n> GitHub Actions workflow in `.github/workflows/ci.yml`, named `CI`: 3 jobs, started by `push`, `pull_request`, and `schedule`.\n\n## Source\n\n- `.github/workflows/ci.yml` — workflow file\n- `.github/actions/setup/action.yml` — local action\n\n## Triggers\n\n- `push` — branches: `main`, `release/*`.\n- `pull_request`\n- `schedule` — cron: `0 3 * * 1`.\n\n## Jobs\n\n```mermaid\nflowchart LR\n    n0[\"lint\"]\n    n1[\"test\"]\n    n2[\"release\"]\n    n0 --> n1\n    n0 --> n2\n    n1 --> n2\n```\n\n- `lint`: Runs on `ubuntu-latest`. Step labels: format and lint. Points at [[engine]].\n  - `actions/checkout@v4`\n  - `./.github/actions/setup`\n  - `cargo fmt --all -- --check` — format\n  - `cargo clippy -p engine` — lint\n- `test` (`Test the engine`): Runs on `${{ matrix.os }}`. Needs `lint`. Matrix: `os` = `ubuntu-latest, windows-latest`. Step labels: test. Points at [[engine]] and `scripts/check.ps1`. Environment variables: `RUST_LOG`.\n  - `Run the tests` — test\n- `release`: Needs `lint` and `test`. Calls [[CI Workflow (release.yml)]]. Passes on all its secrets.\n\n## See also\n\n- [[_index]]\n- [[From Push to Release]]\n- [[Testing]]\n- [[Build and Test]]\n"
     );
     // No job needs another: the list stands alone.
     assert_eq!(
         read(&vault, RELEASE_WORKFLOW),
-        "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (release.yml)\n\n> GitHub Actions workflow in `.github/workflows/release.yml`: 1 job, started by `workflow_call` and `push`.\n\n## Source\n\n- `.github/workflows/release.yml` — workflow file\n\n## Triggers\n\n- `workflow_call`\n- `push` — tags: `v*`.\n\n## Jobs\n\n- `publish`: Runs on `ubuntu-latest`. Step labels: build.\n  - `cargo build --release` — build\n\n## See also\n\n- [[_index]]\n- [[From Push to Release]]\n- [[Build and Test]]\n"
+        "---\ntags: [operations, ci-workflow]\n---\n\n# CI Workflow (release.yml)\n\n> GitHub Actions workflow in `.github/workflows/release.yml`, named `Release`: 1 job, started by `workflow_call` and `push`.\n\n## Source\n\n- `.github/workflows/release.yml` — workflow file\n\n## Triggers\n\n- `workflow_call`\n- `push` — tags: `v*`.\n\n## Jobs\n\n- `publish`: Runs on `ubuntu-latest`. Step labels: build.\n  - `cargo build --release` — build\n\n## See also\n\n- [[_index]]\n- [[From Push to Release]]\n- [[Build and Test]]\n"
     );
     let entry = entry_of(dir.path(), CI_WORKFLOW);
     assert_eq!(entry.kind, cw_vault::NoteKind::Workflow);
@@ -5519,6 +5519,33 @@ fn a_workflow_file_with_thousands_of_names_gets_a_short_note() {
         "{job}"
     );
     assert!(job.len() < 3_000, "{} bytes", job.len());
+}
+
+#[test]
+fn a_script_with_a_note_of_its_own_links_to_that_note() {
+    let dir = ci_fixture();
+    write(
+        dir.path(),
+        ".github/workflows/py.yml",
+        "on: push\njobs:\n  tool:\n    steps:\n      - run: wc -l crates/engine/src/book.rs\n      - run: pwsh scripts/check.ps1\n",
+    );
+    run_settled(dir.path());
+    let vault = dir.path().join("obsidian");
+    let meta = VaultMeta::load(&vault).unwrap();
+    let own = meta
+        .notes
+        .values()
+        .find(|e| {
+            e.sources
+                .iter()
+                .any(|s| s.path == "crates/engine/src/book.rs")
+                && e.id.starts_with("mod:")
+        })
+        .expect("a note of the script");
+    let stem = own.path.trim_end_matches(".md").rsplit('/').next().unwrap();
+    let note = read(&vault, "05-Operations/CI Workflow (py.yml).md");
+    let job = note.lines().find(|l| l.starts_with("- `tool`")).unwrap();
+    assert!(job.contains(&format!("[[{stem}]]")), "{job}");
 }
 
 #[test]

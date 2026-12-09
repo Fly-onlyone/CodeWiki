@@ -180,14 +180,21 @@ impl RenderCtx<'_> {
         }
         let jobs = count(item.workflow.jobs.len(), "job");
         let events = item.events();
+        // The file's own name for the workflow, when it gives one.
+        let named = item
+            .workflow
+            .name
+            .as_deref()
+            .map(|name| format!(", named {}", quoted(name)))
+            .unwrap_or_default();
         if events.is_empty() {
             format!(
-                "GitHub Actions workflow in {}: {jobs}, with no trigger.",
+                "GitHub Actions workflow in {}{named}: {jobs}, with no trigger.",
                 span(path)
             )
         } else {
             format!(
-                "GitHub Actions workflow in {}: {jobs}, started by {}.",
+                "GitHub Actions workflow in {}{named}: {jobs}, started by {}.",
                 span(path),
                 list_and(&events, |e| quoted(e))
             )

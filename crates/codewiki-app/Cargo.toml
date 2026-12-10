@@ -43,7 +43,7 @@ tray-icon = { version = "0.26.1", default-features = false }
 windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
 # Already in the tree through GPUI. Reads and writes the one registry value
 # that starts the app with Windows.
-windows-registry = "0.100"
+windows-registry = "0.101"
 # Already in the tree through GPUI. The Win32 calls GPUI has no way to make;
 # all of them are in `win32.rs`.
 windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }

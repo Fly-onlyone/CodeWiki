@@ -1,0 +1,506 @@
+//! What the tools answer, in words: the text made of a backend's JSON answer.
+
+use cw_core::VAULT_DIR;
+use serde_json::{Value, json};
+
+/// What `open_project` tells the agent about a project in the list.
+pub(crate) fn open_text(entry: &Value, notes: Option<u64>) -> String {
+    let (name, id) = (field(entry, "name"), field(entry, "id"));
+    let wiki = match notes {
+        Some(0) => "no wiki yet".to_string(),
+        Some(n) => format!("wiki: {n} notes in `{VAULT_DIR}/`"),
+        None => String::new(),
+    };
+    let mut body = format!(
+        "`{name}` is in CodeWiki's project list.\nid: {id}\npath: {}\n",
+        field(entry, "path")
+    );
+    if !wiki.is_empty() {
+        body.push_str(&format!("{wiki}\n"));
+    }
+    body.push_str(&format!(
+        "Only CodeWiki's own project list was written; nothing in the folder changed.\nNext: `get_overview` with `repo` set to `{id}` answers about the architecture, and `sync_wiki` with `repo` set to `{id}` writes or refreshes the wiki in `{VAULT_DIR}/`.\n"
+    ));
+    body
+}
+
+/// What `close_project` tells the agent when it removed, or found nothing to
+/// remove.
+pub(crate) fn close_text(closed: &Value) -> String {
+    if let Some(path) = closed["not_listed"].as_str() {
+        return format!(
+            "`{path}` is not in CodeWiki's project list, so nothing was removed and nothing was added."
+        );
+    }
+    let entry = &closed["removed"];
+    format!(
+        "Removed `{}` (id {}) from CodeWiki's project list. Nothing on disk was deleted: the folder `{}`, its wiki in `{VAULT_DIR}/` and the index stay. `open_project` brings the project back. A project open in the CodeWiki app stays on its screen until the app reloads its list.\n",
+        field(entry, "name"),
+        field(entry, "id"),
+        field(entry, "path")
+    )
+}
+
+/// The string under `key`, or an empty string.
+pub(crate) fn field<'a>(value: &'a Value, key: &str) -> &'a str {
+    value[key].as_str().unwrap_or("")
+}
+
+pub(crate) fn rows<'a>(value: &'a Value, key: &str) -> Vec<&'a Value> {
+    value[key].as_array().into_iter().flatten().collect()
+}
+
+/// Text for the contracts of one repository.
+pub(crate) fn repo_contracts_text(found: &Value) -> String {
+    let provided = rows(found, "provided");
+    let consumed = rows(found, "consumed");
+    let mut body = format!("Provided endpoints ({}):\n", provided.len());
+    for p in &provided {
+        body.push_str(&format!(
+            "  {:<7} {}  {}:{}\n",
+            field(p, "method"),
+            field(p, "path"),
+            field(p, "file"),
+            p["line"]
+        ));
+    }
+    body.push_str(&format!("\nConsumed URL paths ({}):\n", consumed.len()));
+    for c in &consumed {
+        body.push_str(&format!(
+            "  {}  {}:{}\n",
+            field(c, "path"),
+            field(c, "file"),
+            c["line"]
+        ));
+    }
+    body
+}
+
+/// Text for contracts matched across the workspace.
+pub(crate) fn workspace_contracts_text(all: &Value) -> String {
+    let mut body = String::new();
+    for repo in rows(all, "repos") {
+        body.push_str(&format!(
+            "{}: {} provided, {} consumed\n",
+            field(repo, "repo"),
+            repo["provided"],
+            repo["consumed"]
+        ));
+    }
+    for failed in rows(all, "errors") {
+        body.push_str(&format!(
+            "{}: not read: {}\n",
+            field(failed, "repo"),
+            field(failed, "error")
+        ));
+    }
+    let matched = rows(all, "matched");
+    body.push_str(&format!("\nMatched calls ({}):\n", matched.len()));
+    for link in matched.iter().take(80) {
+        let providers = rows(link, "providers");
+        let mut servers: Vec<&str> = providers.iter().map(|p| field(p, "repo")).collect();
+        servers.dedup();
+        body.push_str(&format!(
+            "  {}  {}:{}:{}  <- {} ({} routes)\n",
+            field(link, "path"),
+            field(link, "repo"),
+            field(link, "file"),
+            link["line"],
+            servers.join(", "),
+            providers.len()
+        ));
+    }
+    if matched.len() > 80 {
+        body.push_str(&format!("  … and {} more\n", matched.len() - 80));
+    }
+    let unprovided = rows(all, "unprovided");
+    body.push_str(&format!(
+        "\nConsumed, provided by no registered repository ({}):\n",
+        unprovided.len()
+    ));
+    for call in &unprovided {
+        body.push_str(&format!(
+            "  {}  {}:{}:{}\n",
+            field(call, "path"),
+            field(call, "repo"),
+            field(call, "file"),
+            call["line"]
+        ));
+    }
+    let unconsumed = rows(all, "unconsumed");
+    body.push_str(&format!(
+        "\nProvided, consumed by nothing ({}):\n",
+        unconsumed.len()
+    ));
+    for route in &unconsumed {
+        body.push_str(&format!(
+            "  {:<7} {}  {}:{}:{}\n",
+            field(route, "method"),
+            field(route, "path"),
+            field(route, "repo"),
+            field(route, "file"),
+            route["line"]
+        ));
+    }
+    body
+}
+
+/// One test file of `get_impacted_tests`: where it is, what it runs and, when
+/// a suite note covers it, that note.
+pub(crate) fn impacted_file_text(file: &Value) -> String {
+    let tests: Vec<&str> = file["tests"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let shown: Vec<&str> = tests.iter().take(12).copied().collect();
+    let more = if tests.len() > shown.len() {
+        format!(" and {} more", tests.len() - shown.len())
+    } else {
+        String::new()
+    };
+    let note = file["note"]
+        .as_str()
+        .map(|note| format!(" (suite note: {note})"))
+        .unwrap_or_default();
+    format!(
+        "\n{} ({}, {} hops): {}{more}{note}\n",
+        file["path"].as_str().unwrap_or(""),
+        file["kind"].as_str().unwrap_or(""),
+        file["distance"],
+        shown.join(", "),
+    )
+}
+
+/// How many notes wait for an agent, in words; empty when none does.
+pub(crate) fn waiting_line(waiting: &Value) -> String {
+    let behind = waiting["behind"].as_u64().unwrap_or(0);
+    let unexplained = waiting["unexplained"].as_u64().unwrap_or(0);
+    // An older backend counts none.
+    let incomplete = waiting["incomplete"].as_u64().unwrap_or(0);
+    if behind + unexplained + incomplete == 0 {
+        return String::new();
+    }
+    let lacking = if incomplete > 0 {
+        format!(", {incomplete} without the section about their tests")
+    } else {
+        String::new()
+    };
+    format!(
+        "{} notes wait for an explanation: {behind} behind the code, {unexplained} never explained{lacking}.",
+        behind + unexplained + incomplete
+    )
+}
+
+/// What a sync did, and what it left for an agent.
+pub(crate) fn sync_text(report: &Value) -> String {
+    let count = |key: &str| report[key].as_array().map(Vec::len).unwrap_or(0);
+    let mut summary = format!(
+        "Wiki updated: {} notes written, {} unchanged, {} proposals queued for human review, {} removed, {} adopted. Total notes: {}.",
+        count("written"),
+        report["kept"],
+        count("proposed"),
+        count("removed"),
+        count("adopted"),
+        report["notes_total"]
+    );
+    // The warnings by rule. An older backend sends none.
+    let rules: Vec<String> = report["lint_rules"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|rule| format!("{} {}", field(rule, "rule"), rule["count"]))
+        .collect();
+    if !rules.is_empty() {
+        summary.push_str(&format!(" Lint warnings by rule: {}.", rules.join(", ")));
+    }
+    // Proposals approved by the backend are not among those queued. An older
+    // backend sends none.
+    if count("approved") > 0 {
+        summary.push_str(&format!(
+            " {} proposals applied at once, not queued: approve everything is on.",
+            count("approved")
+        ));
+    }
+    if count("merged") > 0 {
+        summary.push_str(&format!(
+            " {} explained notes got new facts and kept their explanation.",
+            count("merged")
+        ));
+    }
+    let waiting = waiting_line(&json!({
+        "behind": count("behind"),
+        "unexplained": report["unexplained"].as_u64().unwrap_or(0),
+        "incomplete": report["incomplete"].as_u64().unwrap_or(0),
+    }));
+    if !waiting.is_empty() {
+        summary.push_str(&format!(" {waiting} Call list_waiting_notes to see them."));
+    }
+    // Said apart, or an agent would look for them in a queue that leaves
+    // them out. An older backend sends none.
+    if count("behind_edited") > 0 {
+        summary.push_str(&format!(
+            " {} notes edited by hand may also be behind the code. They are not in the queue: their owner updates them.",
+            count("behind_edited")
+        ));
+    }
+    // What became of notes whose subject is gone or moved, in the words
+    // the backend chose. An older backend sends none.
+    for line in report["summary"].as_array().into_iter().flatten() {
+        if let Some(line) = line.as_str() {
+            summary.push(' ');
+            summary.push_str(line);
+        }
+    }
+    summary
+}
+
+/// The queue of notes that wait, for an agent to read. `claimed` tells that
+/// the listing asked to keep the notes for this agent.
+pub(crate) fn waiting_text(queue: &Value, claimed: bool) -> String {
+    let notes = rows(queue, "notes");
+    let waiting = waiting_line(&queue["waiting"]);
+    if waiting.is_empty() {
+        return "No note waits for an explanation.\n".to_string();
+    }
+    let mut body = format!("{waiting}\n");
+    let others = queue["claimed"].as_u64().unwrap_or(0);
+    if notes.is_empty() {
+        if others > 0 {
+            body.push_str(&format!(
+                "None is free now: another agent is writing the {others} that fit what you asked for.\n"
+            ));
+        } else {
+            body.push_str("None of them fits what you asked for.\n");
+        }
+        return body;
+    }
+    if others > 0 {
+        body.push_str(&format!(
+            "{others} more are being written by another agent.\n"
+        ));
+    }
+    body.push_str(&format!(
+        "{} fit what you asked for; the first {}:\n\n",
+        queue["matching"].as_u64().unwrap_or(0),
+        notes.len()
+    ));
+    if claimed {
+        body.push_str(&format!(
+            "These notes are kept for you for {} minutes.\n\n",
+            cw_core::CLAIM_MINUTES
+        ));
+    }
+    for (index, note) in notes.iter().enumerate() {
+        let why = match field(note, "why") {
+            "behind" => "behind the code",
+            "incomplete" => "lacks the section `What the tests protect`; send that section alone",
+            _ => "never explained",
+        };
+        body.push_str(&format!(
+            "{}. {}  ({why})\n",
+            index + 1,
+            field(note, "path")
+        ));
+        for reason in rows(note, "behind") {
+            body.push_str(&format!("   - {}\n", reason.as_str().unwrap_or("")));
+        }
+        let sources: Vec<&str> = rows(note, "sources")
+            .into_iter()
+            .filter_map(Value::as_str)
+            .collect();
+        if !sources.is_empty() {
+            body.push_str(&format!("   about: {}\n", sources.join(", ")));
+        }
+    }
+    body.push_str(
+        "\nFor each note: call get_note_brief, read every file it lists, then call submit_note.\n",
+    );
+    body
+}
+
+/// The brief of one note, for an agent to read.
+pub(crate) fn brief_text(brief: &Value) -> String {
+    let mut body = format!(
+        "Note: {}\nbase: {}  (send this value back in submit_note)\n",
+        field(brief, "path"),
+        field(brief, "base")
+    );
+    if brief["sync_first"] == true {
+        body.push_str(
+            "\nSTOP: the code under this note changed since the last sync, so the facts below are old. Call sync_wiki, then get this brief again.\n",
+        );
+    }
+    if brief["edited_by_hand"] == true {
+        body.push_str(
+            "\nThe owner edited this note by hand. What you submit is not written into it: it is queued for the owner to review.\n",
+        );
+    }
+    let behind = rows(brief, "behind");
+    if !behind.is_empty() {
+        body.push_str("\nThe explanation may be behind the code:\n");
+        for reason in behind {
+            body.push_str(&format!("- {}\n", reason.as_str().unwrap_or("")));
+        }
+        if let Some(advice) = brief["to_clear"].as_str() {
+            body.push_str(&format!("{advice}\n"));
+        }
+    }
+    body.push_str("\nYour sections (write these, and only these):\n");
+    for section in rows(brief, "yours") {
+        let state = match field(section, "written_by") {
+            "agent" => "an agent wrote it; rewrite it only if it is wrong or behind",
+            "rules" => "holds text made by rule from the code; replace it with an explanation",
+            _ => "not in the note yet",
+        };
+        body.push_str(&format!("- {}: {state}", field(section, "heading")));
+        if section["prose_only"] == true {
+            body.push_str(
+                ". Its code block is a fact CodeWiki writes: send prose only, it goes under the block",
+            );
+        }
+        body.push('\n');
+    }
+    let rules: Vec<&str> = rows(brief, "rules")
+        .into_iter()
+        .filter_map(Value::as_str)
+        .collect();
+    body.push_str(&format!(
+        "\nCodeWiki writes these sections from the code, and you cannot change them: {}.\n",
+        rules.join(", ")
+    ));
+    body.push_str("\nRead these files before you write:\n");
+    for source in rows(brief, "sources") {
+        body.push_str(&format!(
+            "- {}{}\n",
+            field(source, "path"),
+            if source["changed"] == true {
+                "  (changed since the note was explained)"
+            } else {
+                ""
+            }
+        ));
+    }
+    let limits = &brief["limits"];
+    body.push_str(&format!(
+        "\nText: at most {} words for a section. No `#` or `##` heading inside a text. Link to another note as [[Note Name]]; the note must exist. No Markdown links, no callouts, no checklists, no file names with line numbers.\n",
+        limits["section_words"]
+    ));
+    body.push_str(&format!(
+        "\nPictures: {}\nComponents:\n{}\n",
+        field(limits, "pictures"),
+        field(limits, "components")
+    ));
+    let pictures = rows(brief, "pictures");
+    if !pictures.is_empty() {
+        body.push_str("\nThe note's pictures now:\n");
+        for picture in pictures {
+            body.push_str(&format!(
+                "# section: {}\n{}\n",
+                field(picture, "section"),
+                field(picture, "source").trim_end()
+            ));
+        }
+    }
+    body.push_str(&format!(
+        "\n----- The note as it is -----\n{}",
+        field(brief, "text")
+    ));
+    body
+}
+
+/// What became of a submission, for an agent to act on.
+pub(crate) fn outcome_text(outcome: &Value) -> String {
+    match field(outcome, "outcome") {
+        "saved" => {
+            let sections: Vec<&str> = rows(outcome, "sections")
+                .into_iter()
+                .filter_map(Value::as_str)
+                .collect();
+            let waiting = waiting_line(&outcome["waiting"]);
+            let mut body = format!(
+                "Saved {}. An agent's text is in: {}. Pictures: {}. {}\n",
+                field(outcome, "path"),
+                sections.join(", "),
+                outcome["pictures"],
+                if waiting.is_empty() {
+                    "No note waits any more.".to_string()
+                } else {
+                    waiting
+                }
+            );
+            // The note stays in the queue: its kept sections stand on files
+            // that changed.
+            if let Some(message) = outcome["message"].as_str() {
+                body.push_str(message);
+                body.push('\n');
+            }
+            body
+        }
+        "issues" => {
+            let mut body =
+                "Not saved. Fix each of these, then call submit_note again with the same base:\n"
+                    .to_string();
+            for issue in rows(outcome, "issues") {
+                body.push_str(&format!("- {}\n", issue.as_str().unwrap_or("")));
+            }
+            body
+        }
+        "proposed" if outcome["approved"] == true => format!(
+            "Saved, applied at once: approve everything is on. Proposal {} for {} is approved and the note holds your text; nothing waits.\n",
+            field(outcome, "proposal"),
+            field(outcome, "path")
+        ),
+        "proposed" => format!(
+            "Not written: {} Proposal {}.\n",
+            field(outcome, "message"),
+            field(outcome, "proposal")
+        ),
+        "sync_first" => format!(
+            "Not saved: {}. Call sync_wiki, then get_note_brief again.\n",
+            field(outcome, "message")
+        ),
+        "changed" => format!(
+            "Not saved: {}. Call get_note_brief again.\n",
+            field(outcome, "message")
+        ),
+        other => format!("Unknown answer '{other}': {outcome}\n"),
+    }
+}
+
+/// The text of a note as the backend answered, with a last line that names
+/// what was left out and how to get it.
+pub(crate) fn note_text(content: &Value) -> String {
+    let mut body = content["text"].as_str().unwrap_or("").to_string();
+    // A note kept after what it describes went must not be read as a note
+    // about the code as it is.
+    if let Some(why) = content["info"]["gone"].as_str() {
+        let reason = match why {
+            "pending" => "it waits for its owner to retire it",
+            "history" => "its owner keeps it as history",
+            "uncommitted" => "the deletion is not committed yet",
+            _ => "git does not hold the note as it is, so it was not deleted",
+        };
+        body = format!(
+            "(What this note describes is gone from the repository; {reason}. Do not take it for the code as it is now.)\n\n{body}"
+        );
+    }
+    let left_out: Vec<String> = content["left_out"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|heading| heading.as_str())
+        .map(|heading| format!("`{heading}`"))
+        .collect();
+    if !left_out.is_empty() {
+        if !body.ends_with('\n') {
+            body.push('\n');
+        }
+        body.push_str(&format!(
+            "\n(Left out: {}. Call read_note with `full: true` to read it.)\n",
+            left_out.join(", ")
+        ));
+    }
+    body
+}

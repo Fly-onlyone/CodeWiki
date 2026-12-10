@@ -410,6 +410,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::entrances",
+    "path": "01-Core/codewiki-app/Entrances Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_core::error::Error",
     "path": "01-Core/cw-core/Error.md",
     "kind": "concept"

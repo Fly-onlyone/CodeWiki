@@ -9,7 +9,7 @@ tags: [moc, core]
 ## Folders
 
 - [[01-Core/codewiki/_index|codewiki]] — 3 notes
-- [[01-Core/codewiki-app/_index|codewiki-app]] — 64 notes
+- [[01-Core/codewiki-app/_index|codewiki-app]] — 65 notes
 - [[01-Core/codewiki-files/_index|codewiki-files]] — 4 notes
 - [[01-Core/codewiki-mcp/_index|codewiki-mcp]] — 3 notes
 - [[01-Core/cw-client/_index|cw-client]] — 4 notes

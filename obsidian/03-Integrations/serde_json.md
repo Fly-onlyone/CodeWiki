@@ -56,8 +56,8 @@ No sign-in. The token in the instance message is a random 128-bit value that pro
 - A change to the embedder section is detected by reading the settings body (`changes_the_embedder`), so a new field in that section needs the check kept in step.
 - The embedding job is a loose `Value` (`job_in`, `job_ended`). A `null` or missing `job` means no job; the end of a job is found by comparing the phase before and after.
 - `decode` returns `None` for any bad line, so a wrong or old message is ignored without a log entry.
-- A setting sent to the backend as JSON gets its answer later and in any order, so its select must not use typing to choose. `settings_pages.rs` sets `typeahead` only for Theme, Zoom, App log level and Notes per session, and a test checks this.
-- The two switches for what agents may do with the project list are not part of the `PUT /v1/settings` body. The settings view saves them through `cw_core::agent_projects`.
+- A setting sent to the backend as JSON gets its answer later and in any order, so its select must not use typing to choose. `settings_pages.rs` sets `typeahead` only on selects whose choice stays in the app, and a test asserts that no select sent to the backend has it.
+- The two switches for what agents may do with the project list are not part of the `PUT /v1/settings` body. The settings view saves them as files in the data folder (`agent_projects::save_open` and `save_close`).
 
 ## See also
 

@@ -34,24 +34,24 @@ Each proposal lives in a `proposals` folder under the metadata folder, as files 
 - `pub enum ProposalKind` — what made a proposal.
 - `pub struct Retired` — one note a retire proposal would delete.
 - `pub struct Inferred` — A path a note names that git never held, with the nearest folder above it that git held and that is gone now.
-- `pub struct Offer` — what an agent's proposal carries beside the note's text.
-- `pub struct Proposal` — public struct; used by `ProposalDetail`, `approve`, `approve_keeping`, `approve_proposal` and 15 more.
-- `pub fn unified_diff(old: &str, new: &str, path: &str) -> String` — unified diff between two note texts, for display.
+- `pub struct Proposal` — public struct; used by `ProposalDetail`, `approve`, `approve_by`, `approve_keeping` and 21 more.
+- `pub struct Held` — A reviewer's note on a pending proposal: it did not decide it, and says why a person should.
 - `create` — queue a sync's proposal. `current` is the note text on disk, empty for a new note. An earlier pending proposal of a sync for the same note is replaced; one of an agent stays.
 - `create_agent` — queue an agent's proposal: the note with the agent's sections woven in, and what comes with it. An earlier pending proposal of an agent for the same note is replaced; one of a sync stays, since it says something else: that the facts changed.
 - `pub fn create_retire(vault: &Path, mut notes: Vec<Retired>) -> Result<Option<Proposal>>` — queue the proposal to delete `notes`, which their owner wrote about code that is gone: one proposal for all of them, which a person decides as a whole, leaving out the notes they want to keep. With no notes nothing is queued. A pending retire proposal for other notes is replaced; one for these same notes stays as it is, and `None` says so.
-- `pub fn close_retire(vault: &Path, id: &str, status: ProposalStatus) -> Result<Proposal>` — record the decision on the pending retire proposal `id`. What the decision does to the notes is the caller's work: it needs to know what git holds, which this crate does not.
+- `close_retire` — record the decision on the pending retire proposal `id`. What the decision does to the notes is the caller's work: it needs to know what git holds, which this crate does not. `by` names who decided when it was not a person (`Proposal::decided_by`).
 - `pub fn list(vault: &Path) -> Result<Vec<Proposal>>` — all proposals, sorted by id.
 - `pub fn pending_ids(vault: &Path) -> Result<Vec<String>>` — the ids of the proposals that wait for a decision, in the order of `list`. Reads only the `id` and the `status` of each proposal file, so a patch or a text is never loaded. The ids say more than their number: a proposal that replaces a pending one for the same note leaves the number as it was.
-- `pub fn get(vault: &Path, id: &str) -> Result<Proposal>` — public function, returns `Result<Proposal>`; called by `approve`, `approve_keeping`, `close_retire`, `get_proposal` and 3 more.
+- `pub fn get(vault: &Path, id: &str) -> Result<Proposal>` — public function, returns `Result<Proposal>`; called by `approve_by`, `approve_keeping_by`, `close_retire`, `get_proposal` and 5 more.
 - `pub fn proposed_text(vault: &Path, id: &str) -> Result<String>` — proposed full text of the note.
 - `pub fn patch_text(vault: &Path, id: &str) -> Result<String>` — public function, returns `Result<String>`; called by `get_proposal`.
 - `pub fn pictures_text(vault: &Path, id: &str) -> Result<String>` — the pictures file an agent's proposal would give the note; empty when it carries none.
-- `pub fn approve(vault: &Path, id: &str) -> Result<Proposal>` — apply a pending proposal: write the note and record the outcome. Fails with the proposal marked `Superseded` when the note changed meanwhile.
+- `pub fn approve_by(vault: &Path, id: &str, by: Option<&str>) -> Result<Proposal>` — `approve`, recording who decided when it was not a person (`Proposal::decided_by`).
 - `pub fn supersede(vault: &Path, id: &str) -> Result<()>` — mark the pending proposal `id` as overtaken: what it would write is no longer true of the repository, so it can no longer be approved. A proposal that is not pending is left as it is.
-- `pub fn reject(vault: &Path, id: &str) -> Result<Proposal>` — reject a pending proposal. The caller records `input_hash` on the note entry so the same change is not proposed again.
+- `pub fn reject_by(vault: &Path, id: &str, by: Option<&str>) -> Result<Proposal>` — `reject`, recording who decided when it was not a person (`Proposal::decided_by`).
+- `pub fn hold(vault: &Path, id: &str, held: Held) -> Result<Proposal>` — record that a reviewer looked at the pending proposal `id` and left it for a person: `held` says who and why. A later hold replaces an earlier one. The proposal stays pending. Fails when it is not pending.
 
-And 10 more items.
+And 14 more items.
 
 ## Depends on
 
@@ -59,30 +59,33 @@ And 10 more items.
 - [[Manifest Module]] — uses `Explained`, `body_hash`
 - [[Error Module]] — uses `Result`
 - [[Hash Module]] — uses `sha256_hex`
+- [[Logs Module]] — uses `timestamp`
 - [[Key]] — uses `path`
 - [[VaultMeta]] — uses `dir`
 
 ## Used by
 
-- [[cw-wiki]] — from `a_fault_the_owner_wrote_is_not_held_against_the_agent`, `a_note_about_a_placeholder_in_a_folder_that_is_gone_waits_to_be_retired`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`, `a_note_whose_links_all_lead_nowhere_waits_to_be_retired`
+- [[cw-wiki]] — from `a_batch_decision_by_a_reviewer_records_who_decided`, `a_fault_the_owner_wrote_is_not_held_against_the_agent`, `a_note_about_a_placeholder_in_a_folder_that_is_gone_waits_to_be_retired`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`
+- [[Explanations Module]] — from `approve`, `approve_keeping`, `approve_keeping_by`, `approve_waiting`
 - [[Api Module]] — from `ProposalDetail`, `approve_proposal`, `get_proposal`, `list_proposals`
 - [[Gone Module]] — from `Cited`, `cited`, `keep_all`, `pending_retire`
-- [[Explanations Module]] — from `approve`, `approve_keeping`, `reject`, `submit`
+- [[codewiki]] — from `approve_everything_approves_what_an_update_queues`, `approving_a_retire_proposal_deletes_its_notes_except_those_kept`, `run`
 - [[cw-server]] — from `repo_with_proposals`, `the_status_names_a_proposal_that_replaced_another`
-- [[codewiki]] — from `run`
 - [[Briefing Module]] — from `brief_for`
 - [[Generate Module]] — from `generate_with`
 
 ## Tested by
 
-14 tests inline in `crates/cw-vault/src/proposal.rs`.
+20 tests inline in `crates/cw-vault/src/proposal.rs`.
 
+- [[Tests of codewiki]] — `crates/codewiki/tests/proposals_cli.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-vault --lib proposal::
+cargo test -p codewiki --test proposals_cli
 cargo test -p cw-server --test api
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations

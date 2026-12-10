@@ -37,6 +37,7 @@ Modules:
 - [[Logs Module]] — log files of the programs, under `<data dir>/logs`.
 - [[Model Module]] — data model shared between the parser, index, graph and API layers.
 - [[Paths Module]] — locations of per-user data.
+- [[Proposal Review Module]] — how the wiki's proposal queue is reviewed.
 - [[Secret Module]] — secrets kept in a settings file: API keys and the token of a remote backend.
 - [[Settings Module (cw-core)]] — settings the backend keeps for its user: which embedder serves semantic search, and the keys and addresses it needs.
 
@@ -54,8 +55,8 @@ Defined at the crate root:
 
 ## Used by
 
+- [[Explanations Module]] — from `approve_keeping_by`, `approve_waiting`, `brief`, `fits_all`
 - [[codewiki-app]] — from `APP_IDENTITY`, `after_hide`, `main`, `note_file`
-- [[Explanations Module]] — from `approve_keeping`, `brief`, `fits_all`, `record`
 - [[Query Module]] — from `answer`, `list_notes`, `notes_citing`, `overview`
 - [[codewiki-mcp]] — from `close_text`, `connected`, `open_text`, `waiting_text`
 - [[Api Module]] — from `health`, `pending_proposals`, `require_token`, `vault`
@@ -65,7 +66,7 @@ Defined at the crate root:
 
 ## Tested by
 
-91 tests inline in the crate's source files.
+99 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-core

@@ -42,7 +42,7 @@ Declared as `pub(crate) struct AppState`.
 
 ## Used by
 
-- [[Api Module]] — from `add_repo`, `approve_proposal`, `ask`, `backend_status`
+- [[Api Module]] — from `add_repo`, `approve_everything`, `approve_proposal`, `ask`
 - [[Embed Job Module]] — from `after_update`, `embed_all`, `embed_repo`, `resume`
 - [[Settings Module (cw-server)]] — from `change`, `describe`, `embed_models`, `resolved`
 - [[cw-server]] — from `state`

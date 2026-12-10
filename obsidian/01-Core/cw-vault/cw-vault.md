@@ -48,7 +48,7 @@ Modules:
 
 ## Tested by
 
-61 tests inline in the crate's source files.
+67 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-vault

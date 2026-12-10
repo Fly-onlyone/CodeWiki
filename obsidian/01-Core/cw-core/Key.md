@@ -32,7 +32,7 @@ Members:
 
 ## Used by
 
-- [[cw-wiki]] — from `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `a_brief_says_which_sections_are_the_agents`, `a_change_the_rules_do_not_show_still_marks_the_explanation_behind`, `a_change_to_a_listed_test_file_puts_the_explanation_behind`
+- [[cw-wiki]] — from `a_batch_decision_by_a_reviewer_records_who_decided`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `a_brief_says_which_sections_are_the_agents`, `a_change_the_rules_do_not_show_still_marks_the_explanation_behind`
 - [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `a_broken_list_silences_the_hook`, `a_failed_write_says_what_failed`, `a_file_in_another_project_with_a_wiki_briefs_once`
 - [[cw-server]] — from `a_backend_that_starts_behind_tries_once`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_listed_note_is_lent_to_one_agent`
 - [[Settings Module (cw-core)]] — from `ALL`, `EMBED_MODEL`, `EMBED_PROVIDER`, `LEMONADE_KEY`
@@ -45,22 +45,22 @@ Members:
 
 14 tests inline in `crates/cw-core/src/settings.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/tests_command.rs`
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/proposals_cli.rs`, `crates/codewiki/tests/tests_command.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
-- and 11 more
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`
+- and 12 more
 
 ```sh
 cargo test -p cw-core --lib settings::
 cargo test -p codewiki --test agents
 cargo test -p codewiki --test hook
+cargo test -p codewiki --test proposals_cli
 cargo test -p codewiki --test tests_command
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
-cargo test -p cw-wiki --test contracts
 ```
 
 ## What the tests protect

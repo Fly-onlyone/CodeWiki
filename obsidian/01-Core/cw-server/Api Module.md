@@ -43,24 +43,24 @@ The explanation routes let agents list and write waiting notes. Listing and lend
 - `fn embed_closed(state: &AppState) -> Option<Response>` — the answer of every embedding job route on a backend that listens beyond this machine. The job runs on the backend's machine and calls the model server its settings name; like the settings, that is decided there.
 - `struct Repo` — resolved repository: its root folder and its index.
 - `struct ListedRepo` — A registered repository as `GET /v1/repos` lists it. `present` is worked out on each request, on this machine, where the paths are; it is never written to `repos.json`.
+- `fn approve_everything(state: &AppState, repo: &Repo) -> Vec<explanations::Decided>` — when the review mode is `Mode::ApproveAll`, approve every proposal of the repository that waits, retire proposals included, and index the notes they wrote. The caller holds the write lock. A proposal that cannot be approved stays for a person, and so does any fault: this only logs, so it never fails the request that made the proposals. Returns the proposals it approved, so that the answer to the request can say they are applied and do not wait.
 - `fn run_update(state: &AppState, id: &str) -> Result<cw_wiki::Report>` — Re-index a repository and bring its wiki up to date, holding the write lock. Shared by the update route and the git webhook.
-- `const WEBHOOK_BODY_LIMIT: usize` — largest webhook body accepted; GitHub caps push payloads at 25 MB.
 - `fn webhook_signed(secret: &str, headers: &HeaderMap, body: &[u8]) -> bool` — true when the request proves knowledge of the webhook secret: GitHub's `X-Hub-Signature-256` (HMAC-SHA256 of the raw body, hex) or GitLab's `X-Gitlab-Token` (the secret itself).
 - `fn pushed_names(payload: &Value) -> Vec<String>` — folder names a push payload may refer to: GitHub's `repository.name` and `repository.full_name`, GitLab's `project.name` and `project.path_with_namespace`. Namespaced names contribute their last segment.
 - `struct NoteReadQuery` — what a read of a note asks for. A write names the note alone.
 - `struct ExplanationsQuery` — which waiting notes a coding agent asks for.
-- `const MAX_AGENT_LEN: usize` — the longest agent id accepted.
 - `struct WriteExplanationQuery` — which note an agent writes, and who it is.
 - `struct ApproveBody` — what an approval may say beside the proposal's id.
+- `fn one_line(text: &str) -> String` — `text` on one line: every run of blanks, newlines included, becomes one space, and none is left at either end.
 
-And 86 more items.
+And 92 more items.
 
 ## Depends on
 
+- [[Explanations Module]] — uses `Brief`, `Decided`, `Outcome`, `Queue`
 - [[Query Module]] — uses `Answer`, `Context`, `NoteContent`, `NoteInfo`
-- [[Explanations Module]] — uses `Brief`, `Outcome`, `Queue`, `Scope`
 - [[Gitintel Module]] — uses `BlastRadius`, `ChangeRisk`, `FileRisk`, `GitIntel`
-- [[Proposal Module]] — uses `Proposal`, `get`, `list`, `patch_text`
+- [[Proposal Module]] — uses `Proposal`, `get`, `list`, `now`
 - [[Index]] — uses `Index`, `edges`, `files`, `find_symbols`
 - [[Repos Module]] — uses `RepoEntry`, `add`, `get`, `load`
 - [[Coverage Module]] — uses `CoverageReport`, `import`, `import_text`, `load`

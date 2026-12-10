@@ -44,22 +44,24 @@ Says where CodeWiki keeps per-user files and which file holds a repository's ind
 - [[codewiki]] — from `agents`, `of`, `run`, `sentry_test`
 - [[Service Module]] — from `open_existing_index_in`, `open_index`, `open_index_in`, `update`
 - [[Settings View Module]] — from `new`, `read_agents_off`
+- [[Proposal Review Module]] — from `load`, `save`
 - [[Repos Module]] — from `add`, `main_of`
-- [[Backend]] — from `connect`, `find`
 
 ## Tested by
 
 4 tests inline in `crates/cw-core/src/paths.rs`.
 
+- [[Tests of codewiki]] — `crates/codewiki/tests/proposals_cli.rs`
 - [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`
-- and 7 more
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
+- and 8 more
 
 ```sh
 cargo test -p cw-core --lib paths::
+cargo test -p codewiki --test proposals_cli
 cargo test -p cw-client --test log_secrets
 cargo test -p cw-embed --test wire
 cargo test -p cw-server --test api
@@ -67,7 +69,6 @@ cargo test -p cw-server --test embed_job
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test contracts
-cargo test -p cw-wiki --test coverage
 ```
 
 ## What the tests protect

@@ -4,7 +4,7 @@ tags: [core, cw-server, test-suite]
 
 # Tests of cw-server (api.rs)
 
-> Tests of the `cw-server` crate in `crates/cw-server/tests/api.rs`: 43 tests.
+> Tests of the `cw-server` crate in `crates/cw-server/tests/api.rs`: 53 tests.
 
 ## What it protects
 
@@ -26,7 +26,7 @@ Run one test alone by adding its name to the command in `Tests`.
 
 ## Tests
 
-- `crates/cw-server/tests/api.rs` — 43 tests: `health_is_open_and_everything_else_needs_the_token`, `shutdown_needs_the_token`, `backend_status_needs_the_token_and_counts_only_bridge_calls`, `an_update_shows_in_the_status_only_while_it_runs`, `settings_need_the_token_and_start_at_the_defaults`, `a_saved_setting_is_reported_and_takes_effect`, `a_saved_key_is_never_shown`, `a_change_that_cannot_be_applied_changes_nothing`, `a_built_in_embedder_named_by_the_environment_says_it_was_removed`, `a_setting_given_by_the_environment_cannot_be_changed`, `a_server_that_listens_beyond_this_machine_takes_no_changes`, `a_test_reports_whether_the_embedder_answers`, `the_routes_of_the_built_in_writer_are_gone`, `shutdown_route_ends_serve`, `the_repository_list_says_whether_each_folder_is_there`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `full_repository_flow`, `a_note_whose_file_is_gone_is_not_found_not_a_failure`, `test_routes_name_the_suite_note`, `test_routes_without_a_suite_note_have_no_note_key`, `analysis_routes`, `git_webhook_is_off_without_a_secret`, `git_webhook_updates_the_matching_repository`, `workspace_view_and_contracts`, `an_agent_explains_a_note_through_the_routes`, `the_local_servers_are_offered_with_their_addresses`, `an_address_must_be_http`, `a_change_of_embedder_clears_the_model_unless_it_names_one`, `a_local_server_without_a_model_says_to_choose_one`, `the_model_list_comes_from_the_chosen_server`, `the_model_list_says_when_the_server_does_not_answer`, `local_lists_no_models`, `the_status_counts_pending_proposals_per_repository`, `the_status_names_a_proposal_that_replaced_another`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_retire_proposal_is_approved_with_notes_left_out`, `a_repository_whose_folder_is_gone_is_left_out_of_the_status`, `deciding_several_proposals_approves_what_it_can`, `deciding_several_proposals_rejects_them`, `deciding_needs_ids_and_a_known_decision` and 3 more. Run: `cargo test -p cw-server --test api`.
+- `crates/cw-server/tests/api.rs` — 53 tests: `health_is_open_and_everything_else_needs_the_token`, `shutdown_needs_the_token`, `backend_status_needs_the_token_and_counts_only_bridge_calls`, `an_update_shows_in_the_status_only_while_it_runs`, `settings_need_the_token_and_start_at_the_defaults`, `a_saved_setting_is_reported_and_takes_effect`, `a_saved_key_is_never_shown`, `a_change_that_cannot_be_applied_changes_nothing`, `a_built_in_embedder_named_by_the_environment_says_it_was_removed`, `a_setting_given_by_the_environment_cannot_be_changed`, `a_server_that_listens_beyond_this_machine_takes_no_changes`, `a_test_reports_whether_the_embedder_answers`, `the_routes_of_the_built_in_writer_are_gone`, `shutdown_route_ends_serve`, `the_repository_list_says_whether_each_folder_is_there`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `full_repository_flow`, `a_note_whose_file_is_gone_is_not_found_not_a_failure`, `test_routes_name_the_suite_note`, `test_routes_without_a_suite_note_have_no_note_key`, `analysis_routes`, `git_webhook_is_off_without_a_secret`, `git_webhook_updates_the_matching_repository`, `workspace_view_and_contracts`, `an_agent_explains_a_note_through_the_routes`, `the_local_servers_are_offered_with_their_addresses`, `an_address_must_be_http`, `a_change_of_embedder_clears_the_model_unless_it_names_one`, `a_local_server_without_a_model_says_to_choose_one`, `the_model_list_comes_from_the_chosen_server`, `the_model_list_says_when_the_server_does_not_answer`, `local_lists_no_models`, `the_status_counts_pending_proposals_per_repository`, `the_status_names_a_proposal_that_replaced_another`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_retire_proposal_is_approved_with_notes_left_out`, `a_repository_whose_folder_is_gone_is_left_out_of_the_status`, `deciding_several_proposals_approves_what_it_can`, `deciding_several_proposals_rejects_them`, `deciding_needs_ids_and_a_known_decision` and 13 more. Run: `cargo test -p cw-server --test api`.
 
 ## Protects
 
@@ -50,7 +50,7 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[Pending Module]]
 - [[Platform Module]]
 - [[Proposal Module]]
-- and 19 more
+- and 20 more
 
 ## Gotchas
 

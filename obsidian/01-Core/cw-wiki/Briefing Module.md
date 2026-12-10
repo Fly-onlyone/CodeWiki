@@ -33,14 +33,14 @@ For the tool-use hook, `tool_place` returns the folder a call works in. `other_p
 - `pub enum Host` — the agent host a briefing is for.
 - `pub enum Explain` — what the line about waiting notes asks of the agent.
 - `explain_for` — whether the waiting-notes line orders a batch: only when auto explaining is on, the session starts fresh (`startup`, `resume`, `clear`), it is not in plan mode and not in a linked worktree. `count` is how many notes the user chose (`cw_core::auto_explain::load_count`).
-- `fn launch_order(notes: usize) -> String` — how many plugin agents explain `notes` notes, and what each is told: an agent is lent at most one queue's worth, `MAX_LIMIT` notes, so a larger count takes several agents, all launched at once. `MAX_LIMIT`: crate::explanations::MAX_LIMIT.
+- `pub enum Review` — what the line about waiting proposals asks of the agent.
+- `review_for` — whether the briefing orders a review of the waiting proposals: only when the user chose auto review (`mode`, from `cw_core::proposal_review`), the session starts fresh (`startup`, `resume`, `clear`), it is not in plan mode and not in a linked worktree, as for `explain_for`.
 - `fn sync_sentence(explain: Explain) -> Option<String>` — the order that ends the line about a wiki that is behind the code, when no note waits yet: sync it, and explain what waits then. `None` when the line stays a fact. Which notes are behind the code, and which describe code that is gone, is only found by a sync. A session that starts after code changed, with every note explained at the last sync, has no waiting note to order a batch for, and without this order nothing would ever start that sync.
 - `pub struct Briefing` — A briefing, and what it ordered.
-- `pub fn session_start(root: &Path, explain: Explain) -> Result<String>` — `brief`, its text alone.
-- `pub fn brief(root: &Path, explain: Explain) -> Result<Briefing>` — Plain-text briefing for an agent starting work in the repository at `root`: whether a wiki exists, where its home note is, whether it is behind `HEAD`, how many proposals wait for review, how many notes wait for an explanation, and which tools read it. The lines state facts; an agent host adds them to the session as context. The line about waiting notes is a fact too, and says so: an agent that took it as an order would spend its user's allowance on notes at the start of every session. It becomes an order for the batch the user chose only when the user turned auto explaining on (`cw_core::auto_explain`), the session starts fresh (startup, resume, clear), is not in plan mode and is not in a linked worktree; `explain` says which, see `explain_for`. The line about a wiki that is behind the code becomes an order in the same cases, when no note waits yet (`sync_sentence`).
-- `fn brief_for(root: &Path, explain: Explain, other: bool) -> Result<Briefing>` — `brief`. With `other` the lines are facts about the project at `root` for an agent that works in another one (`other_project_briefing`): none names a tool without `repo` or tells the agent to write notes, since nothing of it is the session's to do.
+- `pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<String>` — `brief`, its text alone.
+- `pub fn brief(root: &Path, explain: Explain, review: Review) -> Result<Briefing>` — Plain-text briefing for an agent starting work in the repository at `root`: whether a wiki exists, where its home note is, whether it is behind `HEAD`, how many proposals wait for review, how many notes wait for an explanation, and which tools read it. The lines state facts; an agent host adds them to the session as context. The line about waiting notes is a fact too, and says so: an agent that took it as an order would spend its user's allowance on notes at the start of every session. It becomes an order for the batch the user chose only when the user turned auto explaining on (`cw_core::auto_explain`), the session starts fresh (startup, resume, clear), is not in plan mode and is not in a linked worktree; `explain` says which, see `explain_for`. The line about a wiki that is behind the code becomes an order in the same cases, when no note waits yet (`sync_sentence`). The line about proposals is a fact too, unless the user turned on auto review: then `review` adds a line that orders a review of those that wait (`review_for`), and nothing when none waits.
+- `fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Result<Briefing>` — `brief`. With `other` the lines are facts about the project at `root` for an agent that works in another one (`other_project_briefing`): none names a tool without `repo` or tells the agent to write notes, since nothing of it is the session's to do.
 - `pub fn tool_place(input: &serde_json::Value) -> Option<PathBuf>` — the folder a tool call of an agent works in, from the JSON the host pipes to a `PreToolUse` hook: the file the call names (`tool_input.file_path`, `notebook_path`, `path`), else the folder the call runs in (`cwd`), which is all a shell command gives (commands are not parsed). A relative path is read against `cwd`. The folder is the nearest one that exists, canonical; `None` when the input names nothing usable.
-- `fn is_remote(path: &str) -> bool` — whether `path` names another machine: it starts with two separators (`\\host\share`, `//host/share`, `\\?\UNC\host\share`, `\\.\device`), unless it is a drive in the long form (`\\?\D:\...`).
 - `pub fn other_project(place: &Path, own_root: &Path) -> Option<PathBuf>` — the root of another project that has a wiki, when `place` lies in one: the vault root of `place`, unless `place` is in the session's own project (`own_root`, which has a wiki or not) or that root is the session's own. Both paths are canonical.
 - `fn shown(path: &Path) -> String` — A path as people read it: no `\\?\` prefix.
 - `const TOOL_USE_LIMIT: usize` — most characters of context a `PreToolUse` hook may add (the host cuts at 10,000); the text stays well under it.
@@ -49,22 +49,22 @@ For the tool-use hook, `tool_place` returns the folder a call works in. `other_p
 - `pub enum Stop` — what the hook at the end of an agent's turn does (`stop`).
 - `pub fn stop(root: &Path, count: Count, seen: Option<&str>) -> Result<Stop>` — what the hook at the end of an agent's turn does in the repository at `root`: order a sync when the wiki is behind `HEAD`, once for each commit. `seen` is the commit a hook judged last (`cw_core::hook_head`), and `count` how many notes the user lets a session explain. A commit made in the session is the moment the wiki falls behind, and nothing else would start the sync that finds the notes behind the code and removes those of code that is gone: the session-start briefing is over by then. Changes that are not committed order nothing, or every turn of an edit would end in a sync. The caller decides whether an order may be given at all (auto explaining, plan mode, a linked worktree, a folder kept from agents); this only reads the vault's manifest and asks git. Its usual answer, `Stop::Silent` for a commit seen before, costs one `git` call.
 
-And 6 more items.
+And 9 more items.
 
 ## Depends on
 
 - [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
 - [[Hook Briefed Module]] — uses `folder_key`, `within`
+- [[Proposal Module]] — uses `Proposal`, `list`
 - [[Explanations Module]] — uses `MAX_LIMIT`, `waiting_counts`
 - [[Git Module]] — uses `head_commit`, `vault_is_behind`
 - [[VaultMeta]] — uses `live_notes`, `load`
 - [[Counts]] — uses `Counts`, `total`
 - [[Error Module]] — uses `Result`
-- [[Proposal Module]] — uses `list`
 
 ## Used by
 
-- [[cw-wiki]] — from `a_folder_without_git_is_not_called_stale`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`, `a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order`
+- [[cw-wiki]] — from `a_folder_without_git_is_not_called_stale`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_review_is_ordered_only_for_auto_review_in_a_fresh_plain_session`, `a_review_is_ordered_only_for_proposals_no_reviewer_held`
 - [[codewiki]] — from `of`, `session_start_hook`, `stop_hook`, `tool_use_hook`
 
 ## Tested by

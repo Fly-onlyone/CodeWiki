@@ -70,8 +70,8 @@ And 17 more items.
 ## Used by
 
 - [[Backend]] — from `Backend`, `answers`, `connect`, `decide_proposals`
+- [[codewiki-mcp]] — from `decide_proposal`, `get_architecture`, `get_blast_radius`, `get_context`
 - [[codewiki-app]] — from `backend_to_stop`, `connect`, `connect_remote`, `install_update`
-- [[codewiki-mcp]] — from `get_architecture`, `get_blast_radius`, `get_context`, `get_dependency_path`
 - [[Review Module]] — from `decided_notices`, `written`
 - [[Markdown Module]] — from `encode`
 - [[Review View Module]] — from `decide`
@@ -79,7 +79,7 @@ And 17 more items.
 
 ## Tested by
 
-23 tests inline in the crate's source files.
+24 tests inline in the crate's source files.
 
 - [[Tests of cw-client]]
 

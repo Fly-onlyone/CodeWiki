@@ -4,7 +4,7 @@ tags: [core, cw-wiki]
 
 # Report
 
-> `Report` struct defined in `cw_wiki::generate` with 1 methods.
+> `Report` struct defined in `cw_wiki::generate` with 2 methods.
 
 ## What it does
 
@@ -28,6 +28,7 @@ Declared as `pub struct Report`.
 
 Members:
 
+- `pub fn mark_approved(&mut self, paths: impl IntoIterator<Item = String>)` — record that the proposals for the notes at `paths` were approved at once: they leave `proposed`, which lists what waits, and join `approved`. A path that no proposal of this run was made for (a proposal queued earlier, or a retire proposal) is only added to `approved`.
 - `fn summarize(&self) -> Vec<String>` — the lines of `Report::summary`, from what the run recorded.
 
 ## Depends on
@@ -39,8 +40,8 @@ Members:
 
 - [[cw-wiki]] — from `kept_gone`, `run`, `run_settled`, `sync`
 - [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate`
+- [[codewiki]] — from `print_report`, `report_text`, `run`
 - [[Service Module]] — from `run_update`, `update`, `update_in`
-- [[codewiki]] — from `print_report`, `report_text`
 - [[Api Module]] — from `run_update`, `update_repo`
 
 ## Tested by

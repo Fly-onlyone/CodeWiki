@@ -44,6 +44,7 @@ Defined at the crate root:
 - `fn tool_use_hook(repo: &std::path::Path, agent: HookAgent)` — before a tool call of an agent in the session that started in `repo`: when the call works in another project that has a wiki, tell the agent what CodeWiki knows of it, once for each agent of the session (`cw_core::hook_briefed`). Everything that is not a plain yes is silence: another host, input that is no JSON object, a call with no place, a place in the session's own project or in a folder with no wiki, a folder kept from coding agents (the session's or the other one), a project that was judged before, a state that cannot be kept (or every call would say it again), a linked worktree, and any error. The checks run cheapest first; nothing opens the index, and no git call is made before the last two.
 - `fn session_start_hook(repo: &std::path::Path, agent: HookAgent)` — print the session-start briefing for the repository at `repo`. Every failure is swallowed: a hook must never break the agent's session.
 - `fn report_text(report: &cw_wiki::Report) -> String` — the lines `codewiki update` prints for a run.
+- `fn approve_everything(root: &std::path::Path) -> Vec<explanations::Decided>` — approve every proposal of the repository at `root` that waits, for the mode "approve everything", and index the notes they wrote. A proposal that cannot be approved stays for a person and is named on stderr. Returns the proposals it approved.
 - `fn print_json(encoded: serde_json::Result<String>) -> Result<()>` — print a result encoded with `serde_json::to_string_pretty`.
 - `fn sentry_test(panic: bool) -> ExitCode` — `codewiki sentry-test`: one report through the same path an error or a panic of the backend takes.
 - `fn main() -> ExitCode` — private function, returns `ExitCode`; called by `tool_use_hook`.
@@ -55,11 +56,11 @@ And 6 more private items with no comment.
 - [[cw-illustrate]] — uses `MAX_CALLOUTS`, `MAX_CALLOUT_TEXT`, `MAX_PICTURES`, `MAX_SOURCE`
 - [[Agents Off Module]] — uses `add`, `blocking`, `covering`, `file`
 - [[Briefing Module]] — uses `brief`, `explain_for`, `other_project`, `other_project_briefing`
+- [[Explanations Module]] — uses `DEFAULT_LIMIT`, `Decided`, `MAX_LIMIT`, `MAX_SECTION_WORDS`
 - [[Lint Module]] — uses `CONCEPT_MAX_WORDS`, `INTEGRATION_MAX_WORDS`, `MAX_WORDS`, `MIN_WORDS`
 - [[Ci Module]] — uses `check`, `fails`, `to_junit`, `to_sarif`
 - [[Gitintel Module]] — uses `change_risk`, `file_risk`, `hotspots`, `load`
-- [[Error]] — uses `Error`, `external`, `invalid`, `io`
-- [[cw-telemetry]] — uses `DSN_ENV`, `init`, `send_test_report`, `sending`
+- [[Service Module]] — uses `index_notes`, `is_stale`, `open_index`, `reindex`
 
 ## Tested by
 

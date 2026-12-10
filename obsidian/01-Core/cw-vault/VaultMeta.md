@@ -25,7 +25,9 @@ Declared as `pub struct VaultMeta`.
 Members:
 
 - `pub fn dir(vault: &Path) -> PathBuf` — public method, returns `PathBuf`; called by `VaultMeta::load`, `VaultMeta::save`, `proposals_dir`.
-- `pub fn load(vault: &Path) -> Result<Self>` — load metadata; a vault with none yields the default (empty) state.
+- `pub fn load(vault: &Path) -> Result<Self>` — load metadata; a vault with none yields the default (empty) state. A line that parses as JSON but not as a note (an unknown kind, a missing field) is listed in `unreadable` so a reader still shows the rest; a line that is not valid JSON fails the load.
+- `pub fn load_for_change(vault: &Path) -> Result<Self>` — load metadata to change it. Refuses when a line was left out, since writing the wiki back would lose that line.
+- `fn refuse_if_unreadable(&self) -> Result<()>` — private method, returns `Result<()>`; called by `VaultMeta::load_for_change`, `VaultMeta::save`.
 - `pub fn save(&self, vault: &Path) -> Result<()>` — write metadata. `registry.json` is derived from the note entries so the two can never disagree.
 - `pub fn registry(&self) -> Result<Registry>` — build the name registry from the note entries.
 - `pub fn live_notes(&self) -> usize` — how many notes the wiki has: those that describe something. A note kept after what it describes went is in the vault and not of the wiki, whatever the reason it stays for.
@@ -34,9 +36,9 @@ Members:
 
 ## Depends on
 
-- [[Manifest Module]] — uses `Json`, `Manifest`, `default`
+- [[Manifest Module]] — uses `Json`, `Manifest`, `Unreadable`, `default`
+- [[Error]] — uses `external`, `invalid`, `io`
 - [[Registry]] — uses `Registry`, `entries`, `new`
-- [[Error]] — uses `external`, `io`
 - [[cw-core]] — uses `MANIFEST_DIR`
 - [[Error Module]] — uses `Result`
 - [[Registry Module]] — uses `RegistryEntry`
@@ -55,7 +57,7 @@ Members:
 
 ## Tested by
 
-6 tests inline in `crates/cw-vault/src/manifest.rs`.
+8 tests inline in `crates/cw-vault/src/manifest.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`

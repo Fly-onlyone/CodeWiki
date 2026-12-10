@@ -59,7 +59,7 @@ And 15 more items.
 
 - [[Gone Module]] — uses `Left`, `UNLINKED`, `after_removal`, `cited`
 - [[Proposal Module]] — uses `Retired`, `create`, `create_retire`, `list`
-- [[VaultMeta]] — uses `VaultMeta`, `live_notes`, `load`, `registry`
+- [[VaultMeta]] — uses `VaultMeta`, `live_notes`, `load_for_change`, `registry`
 - [[Explanation Module]] — uses `Woven`, `extract`, `unlink_dead`, `weave`
 - [[Note Module]] — uses `Note`, `TESTS_SECTION`, `parse`, `split`
 - [[NoteKind]] — uses `NoteKind`, `agent_sections`, `explainable`, `from_file_name`

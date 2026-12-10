@@ -36,6 +36,7 @@ Each entry has an `Origin` (`Generated` or `Adopted`), its [[SourceRef]] list, a
 - [[Gone]] — why a note is still in the vault although what it describes is gone from the repository.
 - [[NoteEntry]] — struct
 - `pub fn body_hash(text: &str) -> String` — hash used to tell whether a note changed on disk.
+- `pub struct Unreadable` — A line of `notes.jsonl` this version cannot read, likely written by a newer CodeWiki.
 - [[VaultMeta]] — everything under `.codewiki/`, loaded.
 
 ## Depends on
@@ -57,7 +58,7 @@ Each entry has an `Origin` (`Generated` or `Adopted`), its [[SourceRef]] list, a
 
 ## Tested by
 
-6 tests inline in `crates/cw-vault/src/manifest.rs`.
+8 tests inline in `crates/cw-vault/src/manifest.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`

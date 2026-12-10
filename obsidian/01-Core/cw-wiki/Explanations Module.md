@@ -61,9 +61,9 @@ And 30 more items.
 - [[Proposal Module]] — uses `Offer`, `Proposal`, `approve`, `create_agent`
 - [[cw-illustrate]] — uses `MAX_PICTURES`, `file_for`, `library`, `limits`
 - [[Generate Module]] — uses `CHANGED`, `GONE`, `changed_sources`, `file_hash`
+- [[VaultMeta]] — uses `VaultMeta`, `load`, `load_for_change`, `registry`
 - [[NoteKind]] — uses `NoteKind`, `agent_sections`, `explainable`, `fact_fences`
 - [[Error]] — uses `Error`, `invalid`, `io`, `not_found`
-- [[VaultMeta]] — uses `VaultMeta`, `load`, `registry`, `save`
 - [[Explanation Module]] — uses `extract`, `weave`
 - [[Manifest Module]] — uses `Explained`, `body_hash`
 

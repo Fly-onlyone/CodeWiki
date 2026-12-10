@@ -34,7 +34,7 @@ Members:
 
 - [[cw-wiki]] — from `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `a_brief_says_which_sections_are_the_agents`, `a_change_the_rules_do_not_show_still_marks_the_explanation_behind`, `a_change_to_a_listed_test_file_puts_the_explanation_behind`
 - [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `a_broken_list_silences_the_hook`, `a_failed_write_says_what_failed`, `a_file_in_another_project_with_a_wiki_briefs_once`
-- [[cw-server]] — from `a_backend_that_starts_behind_tries_once`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_listed_note_is_lent_to_one_agent`, `a_note_whose_file_is_gone_is_not_found_not_a_failure`
+- [[cw-server]] — from `a_backend_that_starts_behind_tries_once`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_listed_note_is_lent_to_one_agent`
 - [[Settings Module (cw-core)]] — from `ALL`, `EMBED_MODEL`, `EMBED_PROVIDER`, `LEMONADE_KEY`
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
 - [[Settings Module (cw-server)]] — from `ADDRESS_KEYS`, `EMBEDDER_KEYS`, `apply`, `change`

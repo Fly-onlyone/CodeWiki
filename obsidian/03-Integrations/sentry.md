@@ -4,7 +4,7 @@ tags: [integration]
 
 # sentry
 
-> External crate `sentry`, imported by 3 source files.
+> External crate `sentry`, imported by 4 source files.
 
 ## What it does
 
@@ -12,9 +12,10 @@ Sentry is an error tracking service. The `sentry` crate sends it error reports, 
 
 ## Used for
 
-Imported by 3 source files. Main users:
+Imported by 4 source files. Main users:
 
 - [[Api Module]] — imports `protocol::SpanStatus`
+- [[Group Module]] — imports `protocol::Event`
 - [[Scrub Module]] — imports `protocol::Breadcrumb`, `protocol::Context`, `protocol::DebugImage`, `protocol::Event` and 1 more
 - [[cw-telemetry]] — imports `integrations::log::LogFilter`, `integrations::log::RecordMapping`, `integrations::log::SentryLogger`, `integrations::log::breadcrumb_from_record` and 1 more
 

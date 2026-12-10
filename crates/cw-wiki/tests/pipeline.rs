@@ -5888,6 +5888,46 @@ fn a_source_file_whose_name_holds_a_backtick_does_not_fail_the_lint() {
     assert!(map.contains("- `tools/c'd [[x]] '.lua`"), "{map}");
 }
 
+#[test]
+fn a_folder_named_with_marks_gets_a_note_the_lint_and_its_links_accept() {
+    let mut owned: Vec<(String, String)> = Vec::new();
+    for dir in ["tools", "tools/a`b", "tools/a%%b", "tools/$x$"] {
+        for n in 0..5 {
+            owned.push((
+                format!("{dir}/f{n}.lua"),
+                format!("local function f{n}() return {n} end\nreturn f{n}\n"),
+            ));
+        }
+    }
+    let files: Vec<(&str, &str)> = owned
+        .iter()
+        .map(|(p, t)| (p.as_str(), t.as_str()))
+        .collect();
+    let (_dir, root) = named_repo("luarepo", &files);
+    run_settled(&root);
+    let vault = root.join("obsidian");
+    let meta = VaultMeta::load(&vault).unwrap();
+    let titles: Vec<String> = meta
+        .notes
+        .values()
+        .map(|e| {
+            e.path
+                .rsplit('/')
+                .next()
+                .unwrap()
+                .trim_end_matches(".md")
+                .to_string()
+        })
+        .collect();
+    for title in ["A'b Folder", "A b Folder", "X Folder"] {
+        assert!(titles.iter().any(|t| t == title), "{title}: {titles:?}");
+    }
+    let tools = read(&vault, "01-Core/luarepo/tools/Tools Folder.md");
+    for link in ["[[A'b Folder]]", "[[A b Folder]]", "[[X Folder]]"] {
+        assert!(tools.contains(link), "{link}: {tools}");
+    }
+}
+
 /// A small Python package for the tests about odd file names.
 fn py_files() -> Vec<(&'static str, &'static str)> {
     vec![

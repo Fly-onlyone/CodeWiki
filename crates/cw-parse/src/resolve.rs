@@ -2538,6 +2538,131 @@ mod tests {
         assert_eq!(found(&w, "lib::c0", "c8f"), None);
     }
 
+    /// What `lookup` of each of `names` in `module` answers with every glob
+    /// target visited and with the index; the two must be equal.
+    fn answers_in_both_modes(world: &World, module: &str, names: &[String]) -> Vec<Option<String>> {
+        let r = world.resolver();
+        names
+            .iter()
+            .map(|name| {
+                r.all_globs.set(true);
+                let all = r
+                    .lookup(std::slice::from_ref(name), module, None)
+                    .map(|s| s.qualified.clone());
+                r.all_globs.set(false);
+                let indexed = r
+                    .lookup(std::slice::from_ref(name), module, None)
+                    .map(|s| s.qualified.clone());
+                assert_eq!(all, indexed, "{name} in {module}");
+                all
+            })
+            .collect()
+    }
+
+    /// Modules `{prefix}0` to `{prefix}{count - 1}` that glob each other in a
+    /// row, each with the name `{prefix}{i}n`.
+    fn add_chain(w: &mut World, prefix: &str, count: usize) {
+        for i in 0..count {
+            w.module(&format!("lib::{prefix}{i}"), &[&format!("{prefix}{i}n")]);
+            if i + 1 < count {
+                w.glob(
+                    &format!("lib::{prefix}{i}"),
+                    &format!("lib::{prefix}{}", i + 1),
+                );
+            }
+        }
+    }
+
+    fn chain_names(prefix: &str, count: usize) -> Vec<String> {
+        (0..count).map(|i| format!("{prefix}{i}n")).collect()
+    }
+
+    #[test]
+    fn a_chain_of_single_globs_resolves_to_depth_six_and_no_further() {
+        let mut w = World::default();
+        add_chain(&mut w, "m", 10);
+        w.module("lib::app", &[]);
+        w.glob("lib::app", "lib::m0");
+        assert_same_answers(&w, &[]);
+        let answers = answers_in_both_modes(&w, "lib::app", &chain_names("m", 10));
+        // `m0` is searched at depth 0, and the search through `m6` at depth
+        // 6 is the last that looks at a symbol: `m6n` resolves, `m7n` not.
+        for (i, answer) in answers.iter().enumerate() {
+            let wanted = (i <= MAX_REEXPORT_DEPTH).then(|| format!("lib::m{i}::m{i}n"));
+            assert_eq!(*answer, wanted, "m{i}n");
+        }
+    }
+
+    #[test]
+    fn a_chain_entered_through_an_alias_gives_the_same_answers() {
+        let mut w = World::default();
+        add_chain(&mut w, "m", 10);
+        w.module("lib::app", &[]);
+        // The import hop counts in the same depth, so one glob fewer remains.
+        for name in chain_names("m", 10) {
+            w.import("lib::app", &name, &format!("lib::m0::{name}"));
+        }
+        w.module("lib::re", &[]);
+        w.import("lib::re", "m0", "lib::m0");
+        w.glob("lib::app2", "lib::re");
+        w.module("lib::app2", &[]);
+        assert_same_answers(&w, &[]);
+        let answers = answers_in_both_modes(&w, "lib::app", &chain_names("m", 10));
+        let reached: Vec<bool> = answers.iter().map(Option::is_some).collect();
+        assert!(reached[0] && reached[MAX_REEXPORT_DEPTH - 1] && !reached[9]);
+        // Through a re-export of a module and then the chain.
+        let names = chain_names("m", 10);
+        let paths: Vec<Vec<String>> = names
+            .iter()
+            .map(|n| vec!["m0".to_string(), n.clone()])
+            .collect();
+        let r = w.resolver();
+        for p in &paths {
+            r.all_globs.set(true);
+            let all = r.lookup(p, "lib::app2", None).map(|s| s.qualified.clone());
+            r.all_globs.set(false);
+            let indexed = r.lookup(p, "lib::app2", None).map(|s| s.qualified.clone());
+            assert_eq!(all, indexed, "{p:?}");
+        }
+    }
+
+    #[test]
+    fn a_diamond_on_a_chain_gives_the_same_answers_at_each_depth() {
+        let mut w = World::default();
+        add_chain(&mut w, "c", 9);
+        w.module("lib::top", &["topn"]);
+        w.module("lib::left", &["leftn"]);
+        w.module("lib::right", &["rightn"]);
+        w.glob("lib::top", "lib::left");
+        w.glob("lib::top", "lib::right");
+        w.glob("lib::left", "lib::c0");
+        w.glob("lib::right", "lib::c0");
+        w.module("lib::app", &[]);
+        w.glob("lib::app", "lib::top");
+        assert_same_answers(&w, &[]);
+        let mut names = chain_names("c", 9);
+        names.extend(["topn", "leftn", "rightn"].map(String::from));
+        let answers = answers_in_both_modes(&w, "lib::app", &names);
+        // The chain starts two globs below `top`: `c4n` is at depth 6.
+        assert!(answers[4].is_some() && answers[5].is_none());
+        assert!(answers[9].is_some() && answers[11].is_some());
+    }
+
+    #[test]
+    fn a_cycle_in_the_middle_of_a_chain_gives_the_same_answers() {
+        let mut w = World::default();
+        add_chain(&mut w, "m", 10);
+        w.glob("lib::m4", "lib::m3");
+        w.module("lib::app", &[]);
+        w.glob("lib::app", "lib::m0");
+        assert_same_answers(&w, &[]);
+        let answers = answers_in_both_modes(&w, "lib::app", &chain_names("m", 10));
+        assert!(answers[6].is_some() && answers[7].is_none());
+        // From inside the cycle too.
+        answers_in_both_modes(&w, "lib::m3", &chain_names("m", 10));
+        answers_in_both_modes(&w, "lib::m4", &chain_names("m", 10));
+    }
+
     #[test]
     fn a_world_with_folder_barrels_gives_the_same_answers() {
         let w = barrel_world(150, true, true);

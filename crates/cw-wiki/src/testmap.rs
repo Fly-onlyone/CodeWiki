@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::MAX_LISTED;
 use crate::gitintel::dependents_by_file;
-use crate::rustscan::{Scanned, is_test_path};
+use crate::rustscan::{Scanned, build_script, is_test_path, is_unit_test_file, unit_test_parent};
 mod js;
 mod python;
 
@@ -221,11 +221,12 @@ impl TestLanguage for RustTests {
 
     /// The cargo command for the file's crate.
     fn command(&self, env: &Env, path: &str, kind: TestKind, _: &[TestCase]) -> String {
-        command(env.crates, path, kind)
+        command(env.crates, &env.files, path, kind)
     }
 }
 
-fn command(crates: &[CrateInfo], path: &str, kind: TestKind) -> String {
+/// The cargo command that runs the tests of `path`, one of `files`.
+fn command(crates: &[CrateInfo], files: &HashSet<String>, path: &str, kind: TestKind) -> String {
     let Some(krate) = owning_crate(crates, path) else {
         return String::new();
     };
@@ -236,16 +237,26 @@ fn command(crates: &[CrateInfo], path: &str, kind: TestKind) -> String {
     };
     match kind {
         TestKind::Integration => {
-            // Only files directly in `tests/` are test targets.
-            match rel
+            // A file directly in `tests/` is a test target, and so is a
+            // folder there with a `main.rs`, whose other files are its
+            // modules. A folder without one (`tests/common/`) is shared code.
+            let Some(inner) = rel
                 .strip_prefix("tests/")
                 .and_then(|r| r.strip_suffix(".rs"))
-            {
-                Some(stem) if !stem.contains('/') => {
-                    format!("cargo test -p {} --test {stem}", krate.package)
+            else {
+                return String::new();
+            };
+            let stem = match inner.split_once('/') {
+                None => inner,
+                Some((stem, _)) => {
+                    let main = join_path(&krate.dir, &format!("tests/{stem}/main.rs"));
+                    if !files.contains(&main) {
+                        return String::new();
+                    }
+                    stem
                 }
-                _ => String::new(),
-            }
+            };
+            format!("cargo test -p {} --test {stem}", krate.package)
         }
         TestKind::Unit => {
             if rel == "src/main.rs" || rel.starts_with("src/bin/") {
@@ -1450,6 +1461,9 @@ struct Facts {
     sources: Vec<String>,
     /// file -> files that depend on it.
     dependents: HashMap<String, BTreeSet<String>>,
+    /// Source file -> the unit-test files of its module kept apart from it
+    /// (`src/net/tests.rs` for `src/net.rs`), in path order.
+    credits: HashMap<String, Vec<String>>,
 }
 
 fn gather(root: &Path, repo: &RepoView) -> Facts {
@@ -1531,7 +1545,9 @@ fn gather(root: &Path, repo: &RepoView) -> Facts {
         if tests.is_empty() {
             continue;
         }
-        let kind = if in_test_dir {
+        // Unit tests moved out of their module (`src/net/tests.rs`) are
+        // test code, yet unit tests of that module.
+        let kind = if in_test_dir && !is_unit_test_file(&file.path) {
             TestKind::Integration
         } else {
             TestKind::Unit
@@ -1549,11 +1565,32 @@ fn gather(root: &Path, repo: &RepoView) -> Facts {
     let mut dependents = dependents_by_file(repo.symbols, repo.edges);
     add_go_package_dependents(&files, &mut dependents);
     add_c_pair_dependents(&files, &mut dependents);
+    let credits = credits_of(&test_files, &sources);
     Facts {
         test_files,
         sources,
         dependents,
+        credits,
     }
+}
+
+/// The file of the module whose unit tests the unit-test file `test` holds
+/// (`src/net.rs` for `src/net/tests.rs`), one of `sources` (sorted).
+fn credited_source(test: &str, sources: &[String]) -> Option<String> {
+    unit_test_parent(test, |f| {
+        sources.binary_search_by(|s| s.as_str().cmp(f)).is_ok()
+    })
+}
+
+/// Source file -> the unit-test files that hold its tests apart from it.
+fn credits_of(test_files: &[TestFile], sources: &[String]) -> HashMap<String, Vec<String>> {
+    let mut out: HashMap<String, Vec<String>> = HashMap::new();
+    for test in test_files.iter().filter(|t| t.kind == TestKind::Unit) {
+        if let Some(source) = credited_source(&test.path, sources) {
+            out.entry(source).or_default().push(test.path.clone());
+        }
+    }
+    out
 }
 
 /// Breadth-first distances from `start` along `next`, `start` itself at 0.
@@ -1729,8 +1766,14 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
                     }
                 }
             }
+            // Its own unit tests, and those kept in a file of their own.
+            let unit_tests = std::iter::once(path)
+                .chain(facts.credits.get(path).into_iter().flatten())
+                .filter_map(|file| own.get(file.as_str()))
+                .map(|t| t.tests.len())
+                .sum();
             FileTests {
-                unit_tests: own.get(path.as_str()).map_or(0, |t| t.tests.len()),
+                unit_tests,
                 path: path.clone(),
                 direct,
                 indirect,
@@ -1745,10 +1788,13 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
         .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
         .map(|s| s.file.as_str())
         .collect();
+    // Cargo runs a crate's build script, not its tests.
+    let build_scripts: HashSet<String> = repo.crates.iter().map(|c| build_script(&c.dir)).collect();
     let untested = files
         .iter()
         .filter(|f| f.unit_tests == 0 && f.direct.is_empty() && f.indirect.is_empty())
         .filter(|f| with_code.contains(f.path.as_str()))
+        .filter(|f| !build_scripts.contains(&f.path))
         .map(|f| f.path.clone())
         .collect();
     TestMap {
@@ -1832,9 +1878,29 @@ impl TestMap {
                 .ok()
                 .map(|at| &self.test_files[at])
         };
+        // Unit tests kept in a file of their own run with the file they test.
+        let is_source = |p: &str| {
+            self.files
+                .binary_search_by(|f| f.path.as_str().cmp(p))
+                .is_ok()
+        };
+        let apart: Vec<&TestFile> = self
+            .test_files
+            .iter()
+            .filter(|t| t.kind == TestKind::Unit && is_unit_test_file(&t.path))
+            .filter(|t| {
+                unit_test_parent(&t.path, is_source)
+                    .is_some_and(|source| of.iter().any(|f| f.path == source))
+            })
+            .collect();
         let runs: Vec<ImpactedTestFile> = of
             .iter()
             .filter_map(|f| Some(ImpactedTestFile::of(test_file(&f.path)?, 0, Vec::new())))
+            .chain(
+                apart
+                    .into_iter()
+                    .map(|t| ImpactedTestFile::of(t, 0, Vec::new())),
+            )
             .chain(near.iter().filter_map(|path| {
                 Some(ImpactedTestFile::of(
                     test_file(path)?,
@@ -1933,12 +1999,21 @@ pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<
     let mut untested_changes = Vec::new();
     for file in &changed {
         let mut reached = false;
-        for (path, hops) in distances(file, &facts.dependents) {
+        // Unit tests kept in a file of their own test the file itself.
+        let apart = facts
+            .credits
+            .get(file)
+            .into_iter()
+            .flatten()
+            .map(|test| (test.as_str(), 0));
+        for (path, hops) in distances(file, &facts.dependents).into_iter().chain(apart) {
             if by_path.contains_key(path) {
                 reached = true;
                 let entry = hit.entry(path).or_insert((hops, Vec::new()));
                 entry.0 = entry.0.min(hops);
-                entry.1.push(file.clone());
+                if !entry.1.contains(file) {
+                    entry.1.push(file.clone());
+                }
             }
         }
         if !reached && facts.sources.binary_search(file).is_ok() {
@@ -1982,7 +2057,8 @@ mod tests {
             krate("cw-wiki", "crates/cw-wiki", true),
             krate("tool", "", false),
         ];
-        let run = |path: &str, kind| command(&crates, path, kind);
+        let files: HashSet<String> = HashSet::from(["crates/cw-wiki/tests/cli/main.rs".into()]);
+        let run = |path: &str, kind| command(&crates, &files, path, kind);
         assert_eq!(
             run("crates/cw-wiki/tests/health.rs", TestKind::Integration),
             "cargo test -p cw-wiki --test health"
@@ -1991,6 +2067,27 @@ mod tests {
         assert_eq!(
             run("crates/cw-wiki/tests/common/mod.rs", TestKind::Integration),
             ""
+        );
+        // A folder with a `main.rs` is one, and its other files are its modules.
+        for path in [
+            "crates/cw-wiki/tests/cli/main.rs",
+            "crates/cw-wiki/tests/cli/args.rs",
+            "crates/cw-wiki/tests/cli/deep/flags.rs",
+        ] {
+            assert_eq!(
+                run(path, TestKind::Integration),
+                "cargo test -p cw-wiki --test cli",
+                "{path}"
+            );
+        }
+        // Unit tests kept apart run as the tests of their module.
+        assert_eq!(
+            run("crates/cw-wiki/src/health/tests.rs", TestKind::Unit),
+            "cargo test -p cw-wiki --lib health::tests::"
+        );
+        assert_eq!(
+            run("crates/cw-wiki/src/health/tests/drift.rs", TestKind::Unit),
+            "cargo test -p cw-wiki --lib health::tests::drift::"
         );
         assert_eq!(
             run("crates/cw-wiki/src/health.rs", TestKind::Unit),

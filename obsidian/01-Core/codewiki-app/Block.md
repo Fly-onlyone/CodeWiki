@@ -42,7 +42,7 @@ Declared as `pub enum Block`.
 
 ## Used by
 
-- [[Settings Pages Module]] — from `agent_projects_card`, `agents_card`, `appearance`, `auto_explain_card`
+- [[Settings Pages Module]] — from `agent_facts_card`, `agent_projects_card`, `agents_card`, `appearance`
 - [[Doc]] — from `Doc`, `flat`, `push`, `walk`
 - [[Doc View Module]] — from `draw`
 - [[Pages Module]] — from `file_list`

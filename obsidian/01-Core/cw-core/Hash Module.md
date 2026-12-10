@@ -38,23 +38,25 @@ Small hashing helpers. CodeWiki hashes file and note content to tell whether any
 ## Used by
 
 - [[cw-wiki]] — from `a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees`, `an_explanation_recorded_from_raw_bytes_is_behind_only_when_they_change`, `input_of`
+- [[codewiki]] — from `hand_made`, `the_other_notes_that_cite_the_file_are_named_and_the_smallest_note_speaks`
 - [[Api Module]] — from `require_token`, `webhook_signed`
 - [[Proposal Module]] — from `create_agent`, `create_retire`
+- [[Own Project Tests Module]] — from `a_file_that_changed_since_its_note_was_written_is_stale`, `the_wiki_of_a_project_answers_for_a_file_from_the_vault_alone`
 - [[Sources Module]] — from `file_hash`, `hash_holds`
 - [[cw-server]] — from `signature`
 - [[Hook Briefed Module]] — from `file`
-- [[Paths Module]] — from `repo_id`
-- [[Scan Module]] — from `file`
 
 ## Tested by
 
 6 tests inline in `crates/cw-core/src/hash.rs`.
 
+- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
 
 ```sh
 cargo test -p cw-core --lib hash::
+cargo test -p codewiki --test hook
 cargo test -p cw-server --test api
 cargo test -p cw-wiki --test explanations
 ```

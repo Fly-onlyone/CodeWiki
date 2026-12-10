@@ -26,6 +26,8 @@ The kind of a note fixes its template. `sections` lists the headings in order, `
 
 - `pub const TESTED_BY_SECTION: &str` — the section of a code note where rules list the tests that reach its code.
 - `pub const TESTS_SECTION: &str` — the section of a code note where a coding agent says what its tests protect.
+- `pub const WHAT_IT_DOES_SECTION: &str` — the section of a code note where a coding agent says what the thing is for.
+- `pub const GOTCHAS_SECTION: &str` — the section of a note where a coding agent lists what can go wrong.
 - [[NoteKind]] — what a note documents.
 - [[Section]] — struct
 - `pub struct WikiLink` — public struct; used by `Note`, `extract_links`.
@@ -50,7 +52,7 @@ The kind of a note fixes its template. `sections` lists the headings in order, `
 - [[RenderCtx]] — from `render_crate`, `render_module`, `render_type`
 - [[Explanation Module]] — from `extract`, `weave`
 - [[Lint Module]] — from `link_resolution_rate`, `lint`
-- [[Submit Module]] — from `sections`, `submit`
+- [[Briefing Module]] — from `card_text`, `line_text`
 
 ## Tested by
 

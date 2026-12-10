@@ -43,6 +43,7 @@ Submodules: [[Platform Module]].
 
 - [[Remote Module]] — from `save_in`, `token_in`
 - [[Settings Module (cw-server)]] — from `apply`, `describe`
+- [[codewiki]] — from `a_saved_backend_on_this_machine_is_asked`
 - [[Resolved]] — from `saved_secret`
 - [[Settings]] — from `set`
 
@@ -50,22 +51,11 @@ Submodules: [[Platform Module]].
 
 5 tests inline in `crates/cw-core/src/secret.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/proposals_cli.rs`, `crates/codewiki/tests/tests_command.rs`
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
-- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`
-- and 13 more
+- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
 
 ```sh
 cargo test -p cw-core --lib secret::
-cargo test -p codewiki --test agents
 cargo test -p codewiki --test hook
-cargo test -p codewiki --test proposals_cli
-cargo test -p codewiki --test tests_command
-cargo test -p cw-server --test api
-cargo test -p cw-server --test embed_job
-cargo test -p cw-wiki --test agentdocs
-cargo test -p cw-wiki --test briefing
 ```
 
 ## What the tests protect

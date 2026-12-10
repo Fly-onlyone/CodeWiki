@@ -30,7 +30,7 @@ The search page picks a provider, then `server_rows` shows its address, key, mod
 - `pub struct KeptFolder` — A folder on the list of those kept from coding agents. Whether it still exists is looked up when the list is read, never while a page is drawn: a folder on a share that is offline can take long to answer.
 - `pub struct Model<'a>` — everything the pages read.
 - `pub fn page(category: Category, model: &Model) -> Doc` — the page of `category`.
-- `fn card(title: &str, body: Vec<Block>) -> Block` — private function, returns `Block`; called by `agent_projects_card`, `agents_card`, `appearance`, `auto_explain_card` and 10 more.
+- `fn card(title: &str, body: Vec<Block>) -> Block` — private function, returns `Block`; called by `agent_facts_card`, `agent_projects_card`, `agents_card`, `appearance` and 11 more.
 - `fn appearance(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
 - `fn tabs_card(model: &Model) -> Block` — whether the app has tabs, and where a note the user opens goes.
 - `fn zoom_card(model: &Model) -> Block` — how large the whole app is drawn.
@@ -47,7 +47,7 @@ The search page picks a provider, then `server_rows` shows its address, key, mod
 - `pub fn review_step(current: Mode, armed: bool, action: &Action) -> Option<ReviewStep>` — what `action` asks of the proposal review setting while `current` is in effect; `None` for an action that is not about it. Approve everything is saved only by its confirmation, and only while its warning is showing (`armed`): a confirmation without the warning saves nothing.
 - `fn updates(model: &Model) -> Vec<Block>` — the version, what the last check found, and whether the app checks by itself.
 
-And 24 more items.
+And 25 more items.
 
 ## Depends on
 

@@ -14,7 +14,7 @@ tags: [core, cw-wiki, module]
 
 1. `Run::update_behind` in [[cw-wiki]] and `record` in [[Explanations Module]] call `changed_sources`. `changed_sources` calls `file_hash`, then `hash_holds`.
 2. `changed_since_sync` in [[Explanations Module]] and `Review::explained` in [[Submit Module]] call `file_hash`. `file_hash` calls `file_bytes`, then `source_hash` in [[Hash Module]].
-3. `brief` and `changed_since_sync` in [[Explanations Module]] call `hash_holds`. `hash_holds` calls `file_bytes`, then `source_hash`, then `sha256_hex` (both in [[Hash Module]]).
+3. `OwnWiki::file_note` in [[Briefing Module]] and `brief` in [[Explanations Module]], and 1 more, call `hash_holds`. `hash_holds` calls `file_bytes`, then `source_hash`, then `sha256_hex` (both in [[Hash Module]]).
 
 Calls are listed in the order of the source; a condition or a loop around a call is not shown.
 
@@ -37,6 +37,7 @@ Calls are listed in the order of the source; a condition or a loop around a call
 - [[Explanations Module]] — from `brief`, `changed_files`, `changed_since_sync`, `gone_files`
 - [[Generate Module]] — from `a_scan_without_a_hash_keeps_the_hash_a_writer_recorded`, `a_source_recorded_without_a_hash_holds_while_the_file_exists`
 - [[cw-wiki]] — from `update_behind`
+- [[Briefing Module]] — from `file_note`
 - [[Submit Module]] — from `explained`
 
 ## Tested by

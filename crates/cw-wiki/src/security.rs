@@ -31,7 +31,9 @@ pub const UNSAFE_BLOCK: &str = "security/unsafe-block";
 /// such as `token`, `secret`, `password` or `api_key`.
 pub const HARDCODED_SECRET: &str = "security/hardcoded-secret";
 /// `Command::new` on a shell with a `format!`-built command line, or with a
-/// `format!`-built program name.
+/// program name whose first word `format!` fills in. A bare `Command` counts
+/// only in a file that imports `process::Command` and defines no `Command`
+/// of its own; `process::Command::new` always counts.
 pub const COMMAND_INJECTION: &str = "security/command-injection";
 /// A SQL statement passed through `format!` with interpolated values.
 pub const SQL_FORMAT: &str = "security/sql-format";
@@ -330,13 +332,85 @@ fn bound_to_format(s: &Scanned, before: usize, name: &str) -> bool {
     })
 }
 
+fn is_ident_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// True when `s` declares a type, trait or alias named `Command`.
+fn defines_command(s: &Scanned) -> bool {
+    ["struct", "enum", "union", "trait", "type"]
+        .iter()
+        .any(|keyword| {
+            s.find(keyword).any(|pos| {
+                s.code[pos + keyword.len()..]
+                    .trim_start()
+                    .strip_prefix("Command")
+                    .is_some_and(|rest| !rest.starts_with(is_ident_char))
+            })
+        })
+}
+
+/// True when a `use` of `s` brings a `process` module's `Command` into
+/// scope: `use std::process::Command;`, `use std::process::{Command, Stdio};`
+/// or `use tokio::process::*;`.
+fn imports_process_command(s: &Scanned) -> bool {
+    s.find("use").any(|pos| {
+        let line: String = s.code[pos..s.statement_end(pos)]
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        line.match_indices("process::").any(|(at, _)| {
+            let rest = &line[at + "process::".len()..];
+            let group = rest
+                .strip_prefix('{')
+                .map_or(rest, |g| g.split('}').next().unwrap_or(""));
+            group.split(',').any(|name| {
+                name == "*"
+                    || name
+                        .strip_prefix("Command")
+                        .is_some_and(|after| !after.starts_with(is_ident_char))
+            })
+        })
+    })
+}
+
+/// True when the first whitespace-delimited word of a `format!` template
+/// holds a placeholder: the value picks the program, not only an argument.
+fn placeholder_in_program(template: &str) -> bool {
+    template
+        .split_whitespace()
+        .next()
+        .is_some_and(|word| word.replace("{{", "").contains('{'))
+}
+
 fn command_injection(s: &Scanned, out: &mut Vec<Hit>) {
+    // A bare `Command` is the process one only where the file imports it and
+    // has no `Command` of its own, such as a struct of display text.
+    let bare_is_process = !defines_command(s) && imports_process_command(s);
     for pos in s.find("Command::new") {
+        let path = s.code[..pos].trim_end();
+        let runs = if path.ends_with("::") {
+            path.ends_with("process::")
+        } else {
+            bare_is_process
+        };
+        if !runs {
+            continue;
+        }
         let Some((open, args)) = call_args(s, pos + "Command::new".len()) else {
             continue;
         };
         let program = args.trim_start().trim_start_matches('&');
         if program.starts_with("format!") {
+            // A literal template whose first word is fixed names the program;
+            // anything else may let the value pick it.
+            let at = open + 1 + (args.len() - program.len()) + "format!".len();
+            let picks_program = call_args(s, at)
+                .and_then(|(template, _)| leading_literal(s, template + 1))
+                .is_none_or(|l| placeholder_in_program(&l.value));
+            if !picks_program {
+                continue;
+            }
             out.push(Hit {
                 rule: COMMAND_INJECTION,
                 level: Level::Warning,
@@ -849,7 +923,7 @@ mod tests {
     fn commands_built_from_interpolated_shell_strings() {
         fires(
             COMMAND_INJECTION,
-            "fn f(dir: &str) {\n    Command::new(\"sh\").arg(\"-c\").arg(format!(\"ls {dir}\")).status();\n}\n",
+            "use std::process::Command;\nfn f(dir: &str) {\n    Command::new(\"sh\").arg(\"-c\").arg(format!(\"ls {dir}\")).status();\n}\n",
         );
         fires(
             COMMAND_INJECTION,
@@ -857,18 +931,77 @@ mod tests {
         );
         fires(
             COMMAND_INJECTION,
-            "fn f(tool: &str) { Command::new(format!(\"/opt/{tool}/bin/run\")).spawn(); }\n",
+            "use std::process::Command;\nfn f(tool: &str) { Command::new(format!(\"/opt/{tool}/bin/run\")).spawn(); }\n",
         );
         for source in [
             // Separate arguments are never parsed by a shell.
-            "fn f(root: &Path) { Command::new(\"git\").arg(\"-C\").arg(root).arg(format!(\"-n{MAX}\")).output(); }\n",
+            "use std::process::Command;\nfn f(root: &Path) { Command::new(\"git\").arg(\"-C\").arg(root).arg(format!(\"-n{MAX}\")).output(); }\n",
             // A shell running a fixed line.
-            "fn f() { Command::new(\"sh\").arg(\"-c\").arg(\"ls -la\").status(); }\n",
+            "use std::process::Command;\nfn f() { Command::new(\"sh\").arg(\"-c\").arg(\"ls -la\").status(); }\n",
             // The `format!` belongs to a later statement.
-            "fn f(n: u8) { Command::new(\"bash\").arg(\"x.sh\").status(); let s = format!(\"{n}\"); }\n",
-            "fn f(binary: &Path) { Command::new(&binary).arg(\"serve\").spawn(); }\n",
+            "use std::process::Command;\nfn f(n: u8) { Command::new(\"bash\").arg(\"x.sh\").status(); let s = format!(\"{n}\"); }\n",
+            "use std::process::Command;\nfn f(binary: &Path) { Command::new(&binary).arg(\"serve\").spawn(); }\n",
         ] {
             silent(source);
+        }
+    }
+
+    #[test]
+    fn a_bare_command_is_the_process_one_only_where_imported() {
+        let shell = "fn f(dir: &str) { Command::new(\"sh\").arg(\"-c\").arg(format!(\"ls {dir}\")).status(); }\n";
+        for import in [
+            "use std::process::Command;\n",
+            "use std::process::{Command, Stdio};\n",
+            "use std::{fs, process::{Stdio, Command}};\n",
+            "use tokio::process::*;\n",
+        ] {
+            fires(COMMAND_INJECTION, &format!("{import}{shell}"));
+        }
+        // A path through a `process` module needs no import.
+        fires(
+            COMMAND_INJECTION,
+            "fn f(tool: &str) { std::process::Command::new(format!(\"{tool}\")).spawn(); }\n",
+        );
+        for source in [
+            // No import: some other `Command`.
+            shell.to_string(),
+            // A `Command` of the file's own, holding display text.
+            format!("use std::process::Command as Run;\nstruct Command {{ line: String }}\n{shell}"),
+            "use std::process::Command;\nenum Command { Run }\nfn f(x: u8) { Command::new(format!(\"{x}\")); }\n".to_string(),
+            // An import of something else named like it.
+            format!("use std::process::CommandExt;\n{shell}"),
+            // A path to a `Command` of another module.
+            "use std::process::Command;\nfn f(x: u8) { crate::commands::Command::new(format!(\"{x} run\")); }\n".to_string(),
+        ] {
+            silent(&source);
+        }
+    }
+
+    #[test]
+    fn a_format_program_name_fires_only_when_its_first_word_is_filled_in() {
+        for program in [
+            "format!(\"/opt/{tool}/bin/run\")",
+            "format!(\"{prog} x\")",
+            "format!(\"{}\", tool)",
+            "&format!(\"run-{tool} --now\")",
+            "format!(TEMPLATE, tool)",
+        ] {
+            fires(
+                COMMAND_INJECTION,
+                &format!(
+                    "use std::process::Command;\nfn f(tool: &str) {{ Command::new({program}).spawn(); }}\n"
+                ),
+            );
+        }
+        for program in [
+            "format!(\"go build{tool} ./...\")",
+            "format!(\"dotnet test {}\", tool)",
+            "format!(\n        \"python -m pip install -e {}\",\n        tool\n    )",
+            "format!(\"{{literal}} {tool}\")",
+        ] {
+            silent(&format!(
+                "use std::process::Command;\nfn f(tool: &str) {{ Command::new({program}).spawn(); }}\n"
+            ));
         }
     }
 
@@ -987,6 +1120,11 @@ mod tests {
         assert!(scan_source("crates/x/tests/it.rs", risky).is_empty());
         assert!(scan_source("examples/demo.rs", risky).is_empty());
         assert_eq!(scan_source("build.rs", risky).len(), 1);
+        // Unit tests moved out of a module into a file or folder of their own.
+        assert!(scan_source("crates/x/src/net/tests.rs", risky).is_empty());
+        assert!(scan_source("crates/x/src/net/tests/proxy.rs", risky).is_empty());
+        assert!(scan_source("src/tests.rs", risky).is_empty());
+        assert_eq!(scan_source("crates/x/src/net/contests.rs", risky).len(), 1);
 
         silent(
             "// codewiki-allow: security/env-set-var\nfn f() { std::env::set_var(\"A\", \"b\"); }\n",

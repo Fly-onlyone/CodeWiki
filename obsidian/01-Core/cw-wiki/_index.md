@@ -64,6 +64,7 @@ tags: [moc, core, cw-wiki]
 
 ## Folders
 
+- [[01-Core/cw-wiki/briefing/_index|briefing]] — 1 notes
 - [[01-Core/cw-wiki/explanations/_index|explanations]] — 1 notes
 - [[01-Core/cw-wiki/generate/_index|generate]] — 4 notes
 - [[01-Core/cw-wiki/plan/_index|plan]] — 1 notes

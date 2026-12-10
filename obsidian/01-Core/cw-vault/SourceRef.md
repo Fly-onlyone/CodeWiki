@@ -27,6 +27,7 @@ Declared as `pub struct SourceRef`.
 - [[Generate Module]] — from `NoteInput`, `a_scan_without_a_hash_keeps_the_hash_a_writer_recorded`, `a_source_recorded_without_a_hash_holds_while_the_file_exists`
 - [[cw-wiki]] — from `input_of`
 - [[Manifest Module]] — from `Explained`
+- [[Own Project Tests Module]] — from `note`
 - [[Submit Module]] — from `explained`
 - [[Adopt Module]] — from `cited_sources`
 - [[Sources Module]] — from `changed_sources`

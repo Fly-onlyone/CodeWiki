@@ -25,6 +25,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_core::agent_facts",
+    "path": "01-Core/cw-core/Agent Facts Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_core::agent_projects",
     "path": "01-Core/cw-core/Agent Projects Module.md",
     "kind": "concept"
@@ -640,6 +645,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_core::hook_log",
+    "path": "01-Core/cw-core/Hook Log Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::icons",
     "path": "01-Core/codewiki-app/Icons Module.md",
     "kind": "concept"
@@ -732,6 +742,11 @@
   {
     "id": "type:cw_wiki::testmap::jvm::JvmTests",
     "path": "01-Core/cw-wiki/testmap/JvmTests.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_core::hook_briefed::Kept",
+    "path": "01-Core/cw-core/Kept.md",
     "kind": "concept"
   },
   {
@@ -932,6 +947,11 @@
   {
     "id": "mod:codewiki_app::outline",
     "path": "01-Core/codewiki-app/Outline Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::briefing::own_project_tests",
+    "path": "01-Core/cw-wiki/briefing/Own Project Tests Module.md",
     "kind": "concept"
   },
   {
@@ -1465,6 +1485,11 @@
     "kind": "suite"
   },
   {
+    "id": "suite:file:crates/codewiki/tests/hook.rs",
+    "path": "01-Core/codewiki/Tests of codewiki (hook.rs).md",
+    "kind": "suite"
+  },
+  {
     "id": "suite:dir:crates/cw-client/tests",
     "path": "01-Core/cw-client/Tests of cw-client.md",
     "kind": "suite"
@@ -1757,6 +1782,11 @@
   {
     "id": "index:01-Core/cw-wiki",
     "path": "01-Core/cw-wiki/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/cw-wiki/briefing",
+    "path": "01-Core/cw-wiki/briefing/_index.md",
     "kind": "index"
   },
   {

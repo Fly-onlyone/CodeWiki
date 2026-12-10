@@ -57,6 +57,7 @@ flowchart LR
     n1 --> n3
     n1 --> n4
     n1 --> n12
+    n2 --> n3
     n2 --> n4
     n2 --> n8
     n2 --> n11
@@ -107,7 +108,7 @@ The app has Windows-only outside dependencies: the tray icon, the autostart regi
 - [[codewiki-app]] — used by 0 workspace crates
 - [[codewiki-mcp]] — used by 0 workspace crates
 - [[codewiki]] — used by 0 workspace crates
-- [[cw-client]] — used by 2 workspace crates
+- [[cw-client]] — used by 3 workspace crates
 - [[cw-core]] — used by 12 workspace crates
 - [[cw-embed]] — used by 2 workspace crates
 - [[cw-graph]] — used by 1 workspace crates

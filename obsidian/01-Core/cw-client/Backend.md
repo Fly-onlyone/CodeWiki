@@ -70,11 +70,12 @@ And 10 more items.
 - [[codewiki-app]] — from `AppView`, `Reached`, `backend_to_stop`, `connect_remote`
 - [[codewiki-mcp]] — from `Bridge`, `call`, `close_listed`, `connected`
 - [[cw-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `check_remote_in`, `health_version`, `noted`
+- [[codewiki]] — from `backend_worker`
 - [[Review View Module]] — from `decide`
 
 ## Tested by
 
-21 tests inline in `crates/cw-client/src/lib.rs`.
+22 tests inline in `crates/cw-client/src/lib.rs`.
 
 - [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
 

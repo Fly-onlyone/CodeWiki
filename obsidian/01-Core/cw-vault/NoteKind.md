@@ -34,7 +34,7 @@ Members:
 
 ## Depends on
 
-- [[Note Module]] — uses `TESTED_BY_SECTION`, `TESTS_SECTION`
+- [[Note Module]] — uses `GOTCHAS_SECTION`, `TESTED_BY_SECTION`, `TESTS_SECTION`, `WHAT_IT_DOES_SECTION`
 
 ## Used by
 

@@ -593,6 +593,13 @@ fn report_text(report: &cw_wiki::Report) -> String {
     let _ = writeln!(out, "removed: {}", report.removed.len());
     let _ = writeln!(out, "adopted: {}", report.adopted.len());
     let _ = writeln!(out, "lint warnings: {}", report.lint_warnings);
+    for rule in &report.lint_rules {
+        let mut notes = rule.notes.join(", ");
+        if rule.more > 0 {
+            notes.push_str(&format!(" and {} more", rule.more));
+        }
+        let _ = writeln!(out, "  {}: {} ({notes})", rule.rule, rule.count);
+    }
     let _ = writeln!(out, "links resolved: {:.1}%", report.link_rate * 100.0);
     // CodeWiki writes a note's facts; a coding agent explains it.
     let _ = writeln!(
@@ -1301,6 +1308,41 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::report_text;
+
+    #[test]
+    fn report_breaks_the_lint_warnings_down_one_line_a_rule() {
+        let report = cw_wiki::Report {
+            lint_warnings: 4,
+            lint_rules: vec![
+                cw_wiki::LintRuleCount {
+                    rule: "length".into(),
+                    count: 3,
+                    notes: vec!["01-Core/a.md".into(), "01-Core/b.md".into()],
+                    more: 1,
+                },
+                cw_wiki::LintRuleCount {
+                    rule: "mermaid-placement".into(),
+                    count: 1,
+                    notes: vec!["01-Core/c.md".into()],
+                    more: 0,
+                },
+            ],
+            ..Default::default()
+        };
+        let text = report_text(&report);
+        assert!(
+            text.contains(
+                "lint warnings: 4\n  length: 3 (01-Core/a.md, 01-Core/b.md and 1 more)\n  mermaid-placement: 1 (01-Core/c.md)\nlinks resolved"
+            ),
+            "{text}"
+        );
+        let json = serde_json::to_value(&report).unwrap();
+        assert_eq!(json["lint_rules"][1]["rule"], "mermaid-placement");
+        assert!(
+            !report_text(&cw_wiki::Report::default()).contains("  length"),
+            "no rule, no line"
+        );
+    }
 
     #[test]
     fn report_names_incomplete_notes_only_when_there_are_some() {

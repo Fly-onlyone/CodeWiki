@@ -7,7 +7,8 @@ use std::path::Path;
 
 use cw_index::Index;
 use cw_wiki::ci::{self, Level};
-use cw_wiki::{security, service};
+use cw_wiki::security::{self, COMMAND_INJECTION};
+use cw_wiki::service;
 
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);
@@ -111,4 +112,114 @@ fn check_reports_security_findings_as_rules() {
     let junit = ci::to_junit(&findings, Level::Error);
     assert!(junit.contains("name=\"security/hardcoded-secret\">\n    <failure"));
     assert!(junit.contains("name=\"security/unsafe-block\"></testcase>"));
+}
+
+/// Rules that fire on `source` as the text of a library file.
+fn rules(source: &str) -> Vec<String> {
+    security::scan_source("src/lib.rs", source)
+        .into_iter()
+        .map(|f| f.rule)
+        .collect()
+}
+
+fn fires(rule: &str, source: &str) {
+    let found = rules(source);
+    assert!(
+        found.iter().any(|r| r == rule),
+        "{rule} should fire on:\n{source}\ngot {found:?}"
+    );
+}
+
+fn silent(source: &str) {
+    let found = rules(source);
+    assert!(
+        found.is_empty(),
+        "nothing should fire on:\n{source}\ngot {found:?}"
+    );
+}
+
+#[test]
+fn commands_built_from_interpolated_shell_strings() {
+    fires(
+        COMMAND_INJECTION,
+        "use std::process::Command;\nfn f(dir: &str) {\n    Command::new(\"sh\").arg(\"-c\").arg(format!(\"ls {dir}\")).status();\n}\n",
+    );
+    fires(
+        COMMAND_INJECTION,
+        "fn f(dir: &str) {\n    let line = format!(\"dir {dir}\");\n    std::process::Command::new(\"C:\\\\Windows\\\\System32\\\\cmd.exe\")\n        .args([\"/C\", &line])\n        .arg(&line)\n        .output();\n}\n",
+    );
+    fires(
+        COMMAND_INJECTION,
+        "use std::process::Command;\nfn f(tool: &str) { Command::new(format!(\"/opt/{tool}/bin/run\")).spawn(); }\n",
+    );
+    for source in [
+        // Separate arguments are never parsed by a shell.
+        "use std::process::Command;\nfn f(root: &Path) { Command::new(\"git\").arg(\"-C\").arg(root).arg(format!(\"-n{MAX}\")).output(); }\n",
+        // A shell running a fixed line.
+        "use std::process::Command;\nfn f() { Command::new(\"sh\").arg(\"-c\").arg(\"ls -la\").status(); }\n",
+        // The `format!` belongs to a later statement.
+        "use std::process::Command;\nfn f(n: u8) { Command::new(\"bash\").arg(\"x.sh\").status(); let s = format!(\"{n}\"); }\n",
+        "use std::process::Command;\nfn f(binary: &Path) { Command::new(&binary).arg(\"serve\").spawn(); }\n",
+    ] {
+        silent(source);
+    }
+}
+
+#[test]
+fn a_bare_command_is_the_process_one_only_where_imported() {
+    let shell = "fn f(dir: &str) { Command::new(\"sh\").arg(\"-c\").arg(format!(\"ls {dir}\")).status(); }\n";
+    for import in [
+        "use std::process::Command;\n",
+        "use std::process::{Command, Stdio};\n",
+        "use std::{fs, process::{Stdio, Command}};\n",
+        "use tokio::process::*;\n",
+    ] {
+        fires(COMMAND_INJECTION, &format!("{import}{shell}"));
+    }
+    // A path through a `process` module needs no import.
+    fires(
+        COMMAND_INJECTION,
+        "fn f(tool: &str) { std::process::Command::new(format!(\"{tool}\")).spawn(); }\n",
+    );
+    for source in [
+        // No import: some other `Command`.
+        shell.to_string(),
+        // A `Command` of the file's own, holding display text.
+        format!("use std::process::Command as Run;\nstruct Command {{ line: String }}\n{shell}"),
+        "use std::process::Command;\nenum Command { Run }\nfn f(x: u8) { Command::new(format!(\"{x}\")); }\n".to_string(),
+        // An import of something else named like it.
+        format!("use std::process::CommandExt;\n{shell}"),
+        // A path to a `Command` of another module.
+        "use std::process::Command;\nfn f(x: u8) { crate::commands::Command::new(format!(\"{x} run\")); }\n".to_string(),
+    ] {
+        silent(&source);
+    }
+}
+
+#[test]
+fn a_format_program_name_fires_only_when_its_first_word_is_filled_in() {
+    for program in [
+        "format!(\"/opt/{tool}/bin/run\")",
+        "format!(\"{prog} x\")",
+        "format!(\"{}\", tool)",
+        "&format!(\"run-{tool} --now\")",
+        "format!(TEMPLATE, tool)",
+    ] {
+        fires(
+            COMMAND_INJECTION,
+            &format!(
+                "use std::process::Command;\nfn f(tool: &str) {{ Command::new({program}).spawn(); }}\n"
+            ),
+        );
+    }
+    for program in [
+        "format!(\"go build{tool} ./...\")",
+        "format!(\"dotnet test {}\", tool)",
+        "format!(\n        \"python -m pip install -e {}\",\n        tool\n    )",
+        "format!(\"{{literal}} {tool}\")",
+    ] {
+        silent(&format!(
+            "use std::process::Command;\nfn f(tool: &str) {{ Command::new({program}).spawn(); }}\n"
+        ));
+    }
 }

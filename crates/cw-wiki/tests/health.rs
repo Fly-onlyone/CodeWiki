@@ -172,6 +172,50 @@ fn private_items_used_through_receivers_and_constants_are_alive() {
 }
 
 #[test]
+fn local_items_and_methods_sharing_a_name_are_not_likely_dead() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(r, "Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n");
+    write(r, "crates/kit/Cargo.toml", "[package]\nname = \"kit\"\n");
+    write(
+        r,
+        "crates/kit/src/lib.rs",
+        "//! Kit.\npub mod env;\npub mod graph;\n",
+    );
+    // Items local to a function, which the index does not follow.
+    write(
+        r,
+        "crates/kit/src/graph.rs",
+        "//! Graph.\n/// The size of the walk.\npub fn order() -> usize {\n    #[derive(Default)]\n    struct Walk {\n        seen: Vec<u8>,\n    }\n    impl Walk {\n        fn visit(&mut self) { self.seen.push(1); }\n    }\n    fn start() -> u8 { 1 }\n    let mut walk: Walk = Default::default();\n    walk.visit();\n    walk.seen.len() + usize::from(start())\n}\n",
+    );
+    // `env.read(..)` may mean `Env::read` or `Indexed::read`, so the
+    // resolver records neither; `Env::spare` is unused for sure.
+    write(
+        r,
+        "crates/kit/src/env.rs",
+        "//! Env.\nstruct Env;\n\nimpl Env {\n    fn read(&self, path: &str) -> String { path.to_string() }\n    fn spare(&self) -> u8 { 0 }\n}\n\nstruct Indexed;\n\nimpl Indexed {\n    fn read() -> Self { Indexed }\n}\n\nmod lang {\n    /// The text of `x`.\n    pub fn text(env: &super::Env) -> String { env.read(\"x\") }\n}\n\n/// Load.\npub fn load() -> String {\n    let _ = Indexed::read();\n    lang::text(&Env)\n}\n",
+    );
+    let index = indexed(r);
+    let dead = health::dead_code(&index).unwrap();
+    let find = |name: &str| dead.iter().find(|d| d.qualified.ends_with(name));
+
+    for local in ["::Walk", "::visit", "::start"] {
+        assert!(find(local).is_none(), "{local} is local: {dead:?}");
+    }
+    let read = find("::env::Env::read").map(|d| (d.certainty, d.reason.as_str()));
+    assert!(
+        read.is_none_or(|(certainty, reason)| certainty == Certainty::Possible
+            && reason.contains("share the name")),
+        "{read:?}"
+    );
+    assert_eq!(
+        find("::env::Env::spare").map(|d| d.certainty),
+        Some(Certainty::Likely),
+        "{dead:?}"
+    );
+}
+
+#[test]
 fn a_cycle_is_two_sibling_files_not_a_module_and_its_parent() {
     let dir = tempfile::tempdir().unwrap();
     let r = dir.path();

@@ -28,30 +28,25 @@ const BRIDGE: &str = "crates/codewiki-mcp/src";
 /// bridge is several files, and a sentence only a test says is not one the
 /// bridge says.
 fn bridge_source() -> String {
-    fn collect(dir: &Path, files: &mut Vec<PathBuf>) {
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
+    fn collect(dir: &Path, text: &mut String) {
+        let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        paths.sort();
+        for path in paths {
             let name = path.file_name().unwrap().to_string_lossy().into_owned();
-            if path.is_dir() {
-                if name != "tests" {
-                    collect(&path, files);
-                }
-            } else if name.ends_with(".rs") && name != "tests.rs" {
-                files.push(path);
+            if path.is_dir() && name != "tests" {
+                collect(&path, text);
+            } else if path.is_file() && name.ends_with(".rs") && name != "tests.rs" {
+                let source = std::fs::read_to_string(&path).unwrap();
+                text.push_str(&source.replace("\r\n", "\n"));
             }
         }
     }
-    let mut files = Vec::new();
-    collect(&repo().join(BRIDGE), &mut files);
-    files.sort();
-    files
-        .iter()
-        .map(|path| {
-            std::fs::read_to_string(path)
-                .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-                .replace("\r\n", "\n")
-        })
-        .collect()
+    let mut text = String::new();
+    collect(&repo().join(BRIDGE), &mut text);
+    text
 }
 
 fn json(rel: &str) -> Value {

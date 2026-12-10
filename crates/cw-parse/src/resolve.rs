@@ -3,9 +3,7 @@
 //! Turns the per-file facts into graph edges. Resolution is heuristic, so each
 //! edge records how it was matched; see [`cw_core::Confidence`].
 
-#[cfg(test)]
-use std::cell::Cell;
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -533,6 +531,9 @@ pub struct Resolver<'a> {
     /// Glob target -> the component of globs it is in, worked out when first
     /// asked.
     provided: RefCell<HashMap<Vec<String>, Rc<Comp>>>,
+    /// How many more names the unions of components and the indexes of
+    /// barrels may hold (see [`INDEX_NAMES`]).
+    index_room: Cell<usize>,
     /// [`Self::by_bare_name`] results that do not depend on the caller's
     /// module beyond its crate.
     bare_names: RefCell<HashMap<BareKey, Option<(&'a Symbol, Confidence)>>>,
@@ -554,8 +555,28 @@ pub struct Resolver<'a> {
 /// caller, the crate of its module, and `private_here`.
 type BareKey = (String, Language, String, bool);
 
-/// A module with at most this many glob targets tests each of them.
-const FEW_GLOBS: usize = 8;
+/// A module with at most this many glob targets tests each of them: a test
+/// is one probe of a set the targets share, and stores nothing for the module.
+const FEW_GLOBS: usize = 64;
+
+/// The names that the unions of components and the indexes of barrels may
+/// hold together. Past it a component may provide any name and a barrel
+/// tests each of its targets, which costs time and no memory.
+const INDEX_NAMES: usize = 1_000_000;
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: the room to give a new resolver in place of [`INDEX_NAMES`].
+    static INDEX_ROOM: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+fn index_names() -> usize {
+    #[cfg(test)]
+    if let Some(room) = INDEX_ROOM.with(|r| r.get()) {
+        return room;
+    }
+    INDEX_NAMES
+}
 
 /// Whether a path's text may split into segments other than its own.
 fn is_ambiguous(path: &str) -> bool {
@@ -636,20 +657,49 @@ impl Comp {
     }
 
     /// Whether the component may provide a name that starts with `first`.
+    /// A recorded component leads to one component at most unless it holds
+    /// the union, so this follows a single line of links.
     fn provides(&self, first: &str) -> bool {
-        self.walk(|c| c.open || c.names().contains(first))
+        let mut comp = self;
+        for _ in 0..=GLOB_HOPS {
+            if comp.open || comp.names().contains(first) {
+                return true;
+            }
+            debug_assert!(comp.all.is_some() || comp.links.len() <= 1);
+            match comp.links.first() {
+                Some(next) if comp.all.is_none() => comp = next,
+                _ => return false,
+            }
+        }
+        false
     }
 
-    /// Everything the component provides, or `None` when it may provide any
-    /// name.
-    fn closure(&self) -> Option<HashSet<String>> {
+    /// Everything the component provides, when that is at most `room` names.
+    fn closure(&self, room: usize) -> Closure {
         let mut names: HashSet<String> = HashSet::new();
-        let open = self.walk(|c| {
-            names.extend(c.names().iter().cloned());
-            c.open
+        let mut open = false;
+        let stopped = self.walk(|c| {
+            open = c.open;
+            if !open {
+                names.extend(c.names().iter().cloned());
+            }
+            open || names.len() > room
         });
-        (!open).then_some(names)
+        match (stopped, open) {
+            (false, _) => Closure::Names(names),
+            (true, true) => Closure::Open,
+            (true, false) => Closure::TooMany,
+        }
     }
+}
+
+/// What [`Comp::closure`] found.
+enum Closure {
+    Names(HashSet<String>),
+    /// The component may provide any name.
+    Open,
+    /// More names than there was room for.
+    TooMany,
 }
 
 /// The glob targets of one module that can provide a name, by position in
@@ -711,6 +761,7 @@ impl<'a> Resolver<'a> {
             follows: OnceCell::new(),
             glob_index: RefCell::new(HashMap::new()),
             provided: RefCell::new(HashMap::new()),
+            index_room: Cell::new(index_names()),
             bare_names: RefCell::new(HashMap::new()),
             #[cfg(test)]
             all_globs: Cell::new(false),
@@ -1137,6 +1188,8 @@ impl<'a> Resolver<'a> {
         // any name.
         let mut group_of: HashMap<*const Comp, Option<usize>> = HashMap::new();
         let mut open = Vec::new();
+        let room = self.index_room.get();
+        let mut stored = 0;
         for (position, comp) in comps.iter().enumerate() {
             if let Some(found) = group_of.get(&Rc::as_ptr(comp)) {
                 match found {
@@ -1145,21 +1198,26 @@ impl<'a> Resolver<'a> {
                 }
                 continue;
             }
-            let Some(names) = comp.closure() else {
-                group_of.insert(Rc::as_ptr(comp), None);
-                open.push(position);
-                continue;
+            let names = match comp.closure(room - stored) {
+                Closure::Names(names) => names,
+                Closure::Open => {
+                    group_of.insert(Rc::as_ptr(comp), None);
+                    open.push(position);
+                    continue;
+                }
+                Closure::TooMany => return GlobIndex::Few(comps),
             };
             let group = groups.len();
             group_of.insert(Rc::as_ptr(comp), Some(group));
             groups.push(vec![position]);
-            #[cfg(test)]
-            self.index_entries
-                .set(self.index_entries.get() + names.len());
+            stored += names.len();
             for name in names {
                 by_name.entry(name).or_default().push(group);
             }
         }
+        self.index_room.set(room - stored);
+        #[cfg(test)]
+        self.index_entries.set(self.index_entries.get() + stored);
         GlobIndex::Many {
             by_name,
             groups,
@@ -1276,6 +1334,7 @@ impl<'a> Resolver<'a> {
         let mut own: HashSet<String> = HashSet::new();
         let mut open = false;
         let mut links: Vec<Rc<Comp>> = Vec::new();
+        let mut linked: HashSet<*const Comp> = HashSet::new();
         for path in members {
             if let Some(next) = follows.next.get(&path.join("::")) {
                 own.extend(next.iter().cloned());
@@ -1286,7 +1345,7 @@ impl<'a> Resolver<'a> {
                     continue;
                 }
                 let comp = Rc::clone(&self.provided.borrow()[successor.as_slice()]);
-                if !links.iter().any(|l| Rc::ptr_eq(l, &comp)) {
+                if linked.insert(Rc::as_ptr(&comp)) {
                     links.push(comp);
                 }
             }
@@ -1297,18 +1356,21 @@ impl<'a> Resolver<'a> {
             links,
             all: None,
         };
-        if comp.open {
+        if !comp.open && comp.links.len() > 1 {
+            // The union holds the component's own names too, and nothing
+            // follows the links of a component that holds it.
+            match comp.closure(self.index_room.get()) {
+                Closure::Names(all) => {
+                    self.index_room.set(self.index_room.get() - all.len());
+                    comp.all = Some(all);
+                }
+                Closure::Open | Closure::TooMany => comp.open = true,
+            }
             comp.own.clear();
             comp.links.clear();
-        } else if comp.links.len() > 1 {
-            match comp.closure() {
-                Some(all) => comp.all = Some(all),
-                None => {
-                    comp.open = true;
-                    comp.own.clear();
-                    comp.links.clear();
-                }
-            }
+        } else if comp.open {
+            comp.own.clear();
+            comp.links.clear();
         }
         #[cfg(test)]
         self.index_entries.set(
@@ -2215,7 +2277,7 @@ mod tests {
         let mut w = World::default();
         w.module("lib::index", &[]);
         w.module("lib::app", &[]);
-        for i in 0..12 {
+        for i in 0..FEW_GLOBS + 6 {
             let m = format!("lib::m{i}");
             w.module(&m, &[&format!("f{i}"), "shared"]);
             w.glob("lib::index", &m);
@@ -2247,6 +2309,93 @@ mod tests {
         ] {
             assert_eq!(found(&w, "lib::app", name).as_deref(), Some(wanted));
         }
+        assert!(index_is_many(&w, "lib::index", "shared"));
+    }
+
+    /// Whether the index of `module`'s glob targets is the one by name, once
+    /// `name` was looked up in it.
+    fn index_is_many(world: &World, module: &str, name: &str) -> bool {
+        let r = world.resolver();
+        r.lookup(&[name.to_string()], module, None);
+        matches!(
+            r.glob_index.borrow().get(module).map(|index| &**index),
+            Some(GlobIndex::Many { .. })
+        )
+    }
+
+    /// Run `f` with room for `room` names in each resolver it makes.
+    fn with_index_room<T>(room: usize, f: impl FnOnce() -> T) -> T {
+        INDEX_ROOM.with(|r| r.set(Some(room)));
+        let out = f();
+        INDEX_ROOM.with(|r| r.set(None));
+        out
+    }
+
+    /// A barrel of more than a few modules, two names each, and a module
+    /// that imports one name of each through it.
+    fn plain_barrel() -> World {
+        let mut w = World::default();
+        w.module("lib::index", &[]);
+        w.module("lib::app", &[]);
+        for i in 0..FEW_GLOBS + 6 {
+            let m = format!("lib::m{i}");
+            w.module(&m, &[&format!("f{i}"), &format!("g{i}")]);
+            w.glob("lib::index", &m);
+            w.import("lib::app", &format!("f{i}"), &format!("lib::index::f{i}"));
+        }
+        w
+    }
+
+    #[test]
+    fn a_barrel_with_no_room_for_its_names_tests_each_target_and_answers_the_same() {
+        let w = plain_barrel();
+        assert!(index_is_many(&w, "lib::index", "f1"));
+        with_index_room(FEW_GLOBS, || {
+            assert!(!index_is_many(&w, "lib::index", "f1"));
+            assert!(assert_same_answers(&w, &["missing"]) > FEW_GLOBS);
+            let r = w.resolver();
+            r.glob_steps.set(0);
+            assert!(r.lookup(&["g3".to_string()], "lib::index", None).is_some());
+            assert_eq!(r.glob_steps.get(), 1, "only the target that has the name");
+            assert_eq!(r.index_room.get(), FEW_GLOBS, "nothing was stored");
+        });
+    }
+
+    #[test]
+    fn a_union_with_no_room_for_its_names_may_provide_any_name_and_answers_the_same() {
+        let mut w = World::default();
+        add_chain(&mut w, "c", 9);
+        w.module("lib::top", &["topn"]);
+        w.module("lib::left", &["leftn"]);
+        w.module("lib::right", &["rightn"]);
+        w.glob("lib::top", "lib::left");
+        w.glob("lib::top", "lib::right");
+        w.glob("lib::left", "lib::c0");
+        w.glob("lib::right", "lib::c0");
+        w.module("lib::app", &[]);
+        w.glob("lib::app", "lib::top");
+        let mut names = chain_names("c", 9);
+        names.extend(["topn", "leftn", "rightn", "missing"].map(String::from));
+        let with_room = answers_in_both_modes(&w, "lib::app", &names);
+        with_index_room(2, || {
+            assert_same_answers(&w, &[]);
+            assert_eq!(answers_in_both_modes(&w, "lib::app", &names), with_room);
+            let r = w.resolver();
+            r.glob_steps.set(0);
+            assert!(
+                r.lookup(&["missing".to_string()], "lib::app", None)
+                    .is_none()
+            );
+            assert!(r.glob_steps.get() > 0, "an open target is visited");
+            assert_eq!(r.index_room.get(), 2, "nothing was stored");
+        });
+        let r = w.resolver();
+        r.glob_steps.set(0);
+        assert!(
+            r.lookup(&["missing".to_string()], "lib::app", None)
+                .is_none()
+        );
+        assert_eq!(r.glob_steps.get(), 0, "with room, no target is visited");
     }
 
     #[test]

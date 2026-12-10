@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-use cw_core::{Confidence, EdgeKind, Result, Symbol, SymbolKind, VAULT_DIR, Visibility};
+use cw_core::{Confidence, Edge, EdgeKind, Result, Symbol, SymbolKind, VAULT_DIR, Visibility};
 use cw_index::Index;
 use cw_parse::{CFG_TEST_ATTR, EXTENSION_ATTR, GENERATED_ATTR, KOTEST_ATTR};
 use cw_vault::lifecycle::{self, NoteState};
@@ -15,6 +15,7 @@ use cw_vault::{Gone, Note, VaultMeta};
 use serde::{Deserialize, Serialize};
 
 use crate::analyze::DEPENDENCY_KINDS;
+use crate::rustscan::{build_script, is_test_path};
 use crate::units::{is_csharp_test_attribute, is_kotlin_entry, is_test_file};
 
 /// How sure the index is that a symbol is unused.
@@ -70,17 +71,18 @@ const PASSIVE_CSHARP_ATTRS: [&str; 10] = [
     "CLSCompliant",
 ];
 
-fn is_test_symbol(symbol: &Symbol) -> bool {
+/// Test code, and code only the build runs: a symbol of a crate's build
+/// script, one of `build_scripts`.
+fn is_test_symbol(symbol: &Symbol, build_scripts: &HashSet<String>) -> bool {
     // An item compiled only for tests is test code, though its uses in
     // `mod tests` are not indexed.
     symbol.attrs.iter().any(|a| {
         a == "test" || a.ends_with("::test") || a == CFG_TEST_ATTR || is_csharp_test_attribute(a)
     })
-        || symbol
-            .file
-            .split('/')
-            .any(|s| matches!(s, "tests" | "benches" | "examples"))
-        || symbol.file.ends_with("build.rs")
+        // `tests`, `benches` and `examples` folders, and unit tests moved
+        // out of their module (`src/net/tests.rs`).
+        || is_test_path(&symbol.file)
+        || build_scripts.contains(&symbol.file)
         || (symbol.file.ends_with(".cs") && is_test_file(&symbol.file))
         || symbol.file.ends_with("_test.go")
         // A Kotest spec is a test whatever it is called, and so is any
@@ -151,22 +153,117 @@ fn is_csharp_main(symbol: &Symbol) -> bool {
                 && symbol.signature.split_whitespace().any(|w| w == "static")))
 }
 
+/// True for an item declared inside a function or method body, at any depth
+/// (a struct local to a function, or a method of one): the index does not
+/// follow the uses of local items.
+fn is_local_item(symbol: &Symbol, by_name: &HashMap<&str, &Symbol>) -> bool {
+    let mut current = symbol;
+    while let Some(parent) = current
+        .parent
+        .as_deref()
+        .and_then(|p| by_name.get(p).copied())
+    {
+        if matches!(parent.kind, SymbolKind::Function | SymbolKind::Method) {
+            return true;
+        }
+        current = parent;
+    }
+    false
+}
+
+/// The Rust method names that two or more methods of one crate share, as
+/// `(crate, name)`. A call by such a name on a receiver of unknown type
+/// (`env.read(path)`) may mean any of them, and the resolver then records
+/// none, so the index cannot say that one of them is never called.
+fn shared_method_names(symbols: &[Symbol]) -> HashSet<(&str, &str)> {
+    let mut count: HashMap<(&str, &str), usize> = HashMap::new();
+    for symbol in symbols.iter().filter(|s| {
+        s.kind == SymbolKind::Method
+            && cw_core::Language::from_path(&s.file) == cw_core::Language::Rust
+    }) {
+        let krate = symbol.qualified.split("::").next().unwrap_or("");
+        *count.entry((krate, symbol.name.as_str())).or_default() += 1;
+    }
+    count
+        .into_iter()
+        .filter(|(_, n)| *n > 1)
+        .map(|(key, _)| key)
+        .collect()
+}
+
+/// How sure the index is that `symbol`, which nothing references, is
+/// unused, and why. `shared_name` is true for a Rust method whose name
+/// another method of its crate shares ([`shared_method_names`]).
+fn unused_because(symbol: &Symbol, shared_name: bool) -> (Certainty, String) {
+    let csharp = symbol.file.ends_with(".cs");
+    let wiring: Vec<&String> = symbol
+        .attrs
+        .iter()
+        .filter(|a| {
+            if csharp {
+                !PASSIVE_CSHARP_ATTRS.contains(&a.as_str())
+            } else {
+                !PASSIVE_ATTRS.contains(&a.as_str()) && a.as_str() != EXTENSION_ATTR
+            }
+        })
+        .collect();
+    if !wiring.is_empty() {
+        let (open, close) = if csharp { ("[", "]") } else { ("#[", "]") };
+        (
+            Certainty::Possible,
+            format!(
+                "no reference found, but `{open}{}{close}` may register it",
+                wiring[0]
+            ),
+        )
+    } else if cw_core::Language::from_path(&symbol.file) != cw_core::Language::Rust {
+        // Python, TypeScript, JavaScript, Java, Kotlin, C# and Go reach code through
+        // reflection, decorators, frameworks and duck typing that a
+        // static index cannot follow.
+        (
+            Certainty::Possible,
+            "no static reference found; dynamic dispatch may still reach it".to_string(),
+        )
+    } else if shared_name {
+        (
+            Certainty::Possible,
+            format!(
+                "no reference found, but a call `.{}(…)` may mean it: other methods of the crate share the name",
+                symbol.name
+            ),
+        )
+    } else if symbol.visibility == Visibility::Private {
+        (
+            Certainty::Likely,
+            "private and never referenced".to_string(),
+        )
+    } else {
+        (
+            Certainty::Possible,
+            "never referenced inside the repository".to_string(),
+        )
+    }
+}
+
 /// Symbols nothing refers to.
 ///
 /// Reported: functions, methods, types, constants and statics with no incoming
-/// call, reference or implementation edge. Skipped: entry points, tests,
-/// trait items and trait-impl methods (reached by dynamic dispatch), enum and
-/// struct members, and anything public in a library crate (it is API).
+/// call, reference or implementation edge. Skipped: entry points, tests and
+/// build scripts, items local to a function, trait items and trait-impl
+/// methods (reached by dynamic dispatch), enum and struct members, and
+/// anything public in a library crate (it is API).
 pub fn dead_code(index: &Index) -> Result<Vec<DeadSymbol>> {
     let symbols = index.symbols()?;
     let by_name: HashMap<&str, &Symbol> =
         symbols.iter().map(|s| (s.qualified.as_str(), s)).collect();
-    let library_crates: HashSet<String> = index
-        .crates()?
-        .into_iter()
+    let crates = index.crates()?;
+    let library_crates: HashSet<&str> = crates
+        .iter()
         .filter(|c| c.has_lib)
-        .map(|c| c.name)
+        .map(|c| c.name.as_str())
         .collect();
+    let build_scripts: HashSet<String> = crates.iter().map(|c| build_script(&c.dir)).collect();
+    let shared_names = shared_method_names(&symbols);
     let mut referenced: HashSet<String> = HashSet::new();
     let mut implements_trait: HashSet<String> = HashSet::new();
     for edge in index.edges()? {
@@ -194,7 +291,8 @@ pub fn dead_code(index: &Index) -> Result<Vec<DeadSymbol>> {
             SymbolKind::Module | SymbolKind::Impl | SymbolKind::Macro
         ) || referenced.contains(&symbol.qualified)
             || used_parents.contains(symbol.qualified.as_str())
-            || is_test_symbol(symbol)
+            || is_test_symbol(symbol, &build_scripts)
+            || is_local_item(symbol, &by_name)
             || (symbol.kind == SymbolKind::Function && symbol.name == "main")
             || is_csharp_main(symbol)
             || is_kotlin_entry(symbol)
@@ -226,46 +324,9 @@ pub fn dead_code(index: &Index) -> Result<Vec<DeadSymbol>> {
         if exported {
             continue;
         }
-        let csharp = symbol.file.ends_with(".cs");
-        let wiring: Vec<&String> = symbol
-            .attrs
-            .iter()
-            .filter(|a| {
-                if csharp {
-                    !PASSIVE_CSHARP_ATTRS.contains(&a.as_str())
-                } else {
-                    !PASSIVE_ATTRS.contains(&a.as_str()) && a.as_str() != EXTENSION_ATTR
-                }
-            })
-            .collect();
-        let (certainty, reason) = if !wiring.is_empty() {
-            let (open, close) = if csharp { ("[", "]") } else { ("#[", "]") };
-            (
-                Certainty::Possible,
-                format!(
-                    "no reference found, but `{open}{}{close}` may register it",
-                    wiring[0]
-                ),
-            )
-        } else if cw_core::Language::from_path(&symbol.file) != cw_core::Language::Rust {
-            // Python, TypeScript, JavaScript, Java, Kotlin, C# and Go reach code through
-            // reflection, decorators, frameworks and duck typing that a
-            // static index cannot follow.
-            (
-                Certainty::Possible,
-                "no static reference found; dynamic dispatch may still reach it".to_string(),
-            )
-        } else if symbol.visibility == Visibility::Private {
-            (
-                Certainty::Likely,
-                "private and never referenced".to_string(),
-            )
-        } else {
-            (
-                Certainty::Possible,
-                "never referenced inside the repository".to_string(),
-            )
-        };
+        let shared_name = symbol.kind == SymbolKind::Method
+            && shared_names.contains(&(krate, symbol.name.as_str()));
+        let (certainty, reason) = unused_because(symbol, shared_name);
         out.push(DeadSymbol {
             qualified: symbol.qualified.clone(),
             kind: symbol.kind.as_str().to_string(),
@@ -355,17 +416,9 @@ fn looks_like_path(span: &str) -> bool {
         && !span.contains(['(', '<', '{', '[', '*', '$', '=', '|', '"'])
 }
 
-/// Where the documentation no longer matches the code.
-pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
-    let vault = root.join(VAULT_DIR);
-    let meta = VaultMeta::load(&vault)?;
-    let registry = meta.registry()?;
-    let files = index.files()?;
-    let hashes: HashMap<&str, &str> = files
-        .iter()
-        .map(|f| (f.path.as_str(), f.hash.as_str()))
-        .collect();
-    let dirs: HashSet<&str> = files
+/// Every folder that holds one of `files`, at any depth.
+fn folders_of(files: &[cw_core::FileRecord]) -> HashSet<&str> {
+    files
         .iter()
         .flat_map(|f| {
             let mut out = Vec::new();
@@ -376,7 +429,36 @@ pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
             }
             out
         })
+        .collect()
+}
+
+/// What a note of something gone says about why it is still in the vault.
+fn gone_detail(why: Gone) -> &'static str {
+    match why {
+        Gone::Pending => {
+            "what it describes is gone; it waits in the retire proposal for a decision"
+        }
+        Gone::History => "what it describes is gone; its owner keeps it as history",
+        Gone::Uncommitted => {
+            "what it describes is gone in a change that is not committed; it stays until the change is"
+        }
+        Gone::Unsaved => {
+            "what it describes is gone; it stays because git does not hold the note as it is"
+        }
+    }
+}
+
+/// Where the documentation no longer matches the code.
+pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
+    let vault = root.join(VAULT_DIR);
+    let meta = VaultMeta::load(&vault)?;
+    let registry = meta.registry()?;
+    let files = index.files()?;
+    let hashes: HashMap<&str, &str> = files
+        .iter()
+        .map(|f| (f.path.as_str(), f.hash.as_str()))
         .collect();
+    let dirs = folders_of(&files);
 
     let mut drift = Vec::new();
     let mut cited: HashSet<&str> = HashSet::new();
@@ -387,13 +469,7 @@ pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
             drift.push(Drift {
                 note: entry.path.clone(),
                 kind: DriftKind::SubjectGone,
-                detail: match why {
-                    Gone::Pending => "what it describes is gone; it waits in the retire proposal for a decision",
-                    Gone::History => "what it describes is gone; its owner keeps it as history",
-                    Gone::Uncommitted => "what it describes is gone in a change that is not committed; it stays until the change is",
-                    Gone::Unsaved => "what it describes is gone; it stays because git does not hold the note as it is",
-                }
-                .to_string(),
+                detail: gone_detail(why).to_string(),
             });
             continue;
         }
@@ -617,6 +693,214 @@ fn parameter_count(signature: &str) -> usize {
         .count()
 }
 
+impl Finding {
+    fn new(detector: &str, penalty: u32, message: String) -> Self {
+        Self {
+            detector: detector.to_string(),
+            message,
+            penalty,
+        }
+    }
+}
+
+/// Who depends on whom between files, read off the edges of the index.
+#[derive(Default)]
+struct FileGraph<'a> {
+    /// File -> the other files it depends on.
+    fan_out: HashMap<&'a str, HashSet<&'a str>>,
+    /// The same without the edges matched by a bare name among several
+    /// candidates: one such guess (std's `Vec::retain` read as a sibling's
+    /// `retain`) is no proof that two files need each other.
+    firm_out: HashMap<&'a str, HashSet<&'a str>>,
+    /// (file of a module, file of a module it declares with `mod`).
+    declares: HashSet<(&'a str, &'a str)>,
+}
+
+impl<'a> FileGraph<'a> {
+    fn of(file_of: &HashMap<&'a str, &'a str>, edges: &[Edge]) -> Self {
+        let mut graph = Self::default();
+        for edge in edges {
+            let Some((src, dst)) = file_of
+                .get(edge.src.as_str())
+                .zip(file_of.get(edge.dst.as_str()))
+                .filter(|(src, dst)| src != dst)
+            else {
+                continue;
+            };
+            if edge.kind == EdgeKind::Declares {
+                graph.declares.insert((src, dst));
+            } else if DEPENDENCY_KINDS.contains(&edge.kind) {
+                graph.fan_out.entry(src).or_default().insert(dst);
+                if edge.confidence > Confidence::Low {
+                    graph.firm_out.entry(src).or_default().insert(dst);
+                }
+            }
+        }
+        graph
+    }
+}
+
+/// `long-file`: a file of many lines.
+fn long_file(lines: u32) -> Option<Finding> {
+    if lines >= VERY_LONG_FILE_LINES {
+        Some(Finding::new(
+            "long-file",
+            2,
+            format!("{lines} lines; hard to hold in mind at once"),
+        ))
+    } else if lines >= LONG_FILE_LINES {
+        Some(Finding::new("long-file", 1, format!("{lines} lines")))
+    } else {
+        None
+    }
+}
+
+/// `long-function`: the longest function of the file, when it is long, and
+/// how many more are.
+fn long_function(items: &[&Symbol]) -> Option<Finding> {
+    let mut longest: Vec<(&str, u32)> = items
+        .iter()
+        .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
+        .map(|s| (s.name.as_str(), s.end_line.saturating_sub(s.start_line) + 1))
+        .filter(|(_, lines)| *lines >= LONG_FUNCTION_LINES)
+        .collect();
+    longest.sort_by_key(|entry| std::cmp::Reverse(entry.1));
+    let (name, lines) = longest.first()?;
+    let penalty = if *lines >= VERY_LONG_FUNCTION_LINES {
+        2
+    } else {
+        1
+    };
+    let more = if longest.len() > 1 {
+        format!(", and {} more long functions", longest.len() - 1)
+    } else {
+        String::new()
+    };
+    Some(Finding::new(
+        "long-function",
+        penalty,
+        format!("`{name}` is {lines} lines{more}"),
+    ))
+}
+
+/// `large-type`: the type of the file with the most methods, when it has
+/// many.
+fn large_type(items: &[&Symbol], methods_of: &HashMap<&str, usize>) -> Option<Finding> {
+    let (name, count) = items
+        .iter()
+        .filter(|s| s.kind.is_type())
+        .map(|s| {
+            (
+                s.name.as_str(),
+                methods_of.get(s.qualified.as_str()).copied().unwrap_or(0),
+            )
+        })
+        .filter(|(_, count)| *count >= MANY_METHODS)
+        .max_by_key(|(_, count)| *count)?;
+    Some(Finding::new(
+        "large-type",
+        1,
+        format!("`{name}` has {count} methods; it may hold several responsibilities"),
+    ))
+}
+
+/// `high-fan-out` and `mutual-dependency`: a file that depends on many
+/// others, and one that depends on a file that depends back on it.
+fn fan_out(path: &str, graph: &FileGraph) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let reach = graph.fan_out.get(path).map(HashSet::len).unwrap_or(0);
+    if reach >= HIGH_FAN_OUT {
+        out.push(Finding::new(
+            "high-fan-out",
+            1,
+            format!("depends on {reach} other files"),
+        ));
+    }
+    // Two files that need each other cannot be understood, tested or
+    // moved one at a time. A module and the one that declares it are the
+    // exception: `lib.rs` declares `mod api;` and `api.rs` uses
+    // `crate::State`, and neither is meant to move without the other.
+    let mut mutual: Vec<&str> = graph
+        .firm_out
+        .get(path)
+        .into_iter()
+        .flatten()
+        .copied()
+        .filter(|other| {
+            graph
+                .firm_out
+                .get(other)
+                .is_some_and(|back| back.contains(path))
+        })
+        .filter(|other| {
+            !graph.declares.contains(&(path, *other)) && !graph.declares.contains(&(*other, path))
+        })
+        .collect();
+    mutual.sort_unstable();
+    if let Some(first) = mutual.first() {
+        let more = if mutual.len() > 1 {
+            format!(" and {} more", mutual.len() - 1)
+        } else {
+            String::new()
+        };
+        out.push(Finding::new(
+            "mutual-dependency",
+            1,
+            format!("depends on `{first}`{more}, which depends back on it"),
+        ));
+    }
+    out
+}
+
+/// `many-parameters`: the function of the file that takes the most
+/// parameters, when it takes many.
+fn many_parameters(items: &[&Symbol]) -> Option<Finding> {
+    let (name, count) = items
+        .iter()
+        .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
+        .map(|s| (s.name.as_str(), parameter_count(&s.signature)))
+        .filter(|(_, count)| *count >= MANY_PARAMETERS)
+        .max_by_key(|(_, count)| *count)?;
+    Some(Finding::new(
+        "many-parameters",
+        1,
+        format!("`{name}` takes {count} parameters; consider grouping them"),
+    ))
+}
+
+/// `undocumented-api` and `wide-api`: a file whose public items mostly lack
+/// doc comments, and one with many public items.
+fn public_api(items: &[&Symbol]) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let public: Vec<&&Symbol> = items
+        .iter()
+        .filter(|s| s.visibility == Visibility::Public && s.kind != SymbolKind::Module)
+        .filter(|s| s.kind != SymbolKind::Method || !s.doc.is_empty() || s.name != "new")
+        .collect();
+    let undocumented = public.iter().filter(|s| s.doc.is_empty()).count();
+    if public.len() >= 4 && undocumented * 2 > public.len() {
+        out.push(Finding::new(
+            "undocumented-api",
+            1,
+            format!(
+                "{undocumented} of {} public items have no doc comment",
+                public.len()
+            ),
+        ));
+    }
+    if public.len() >= WIDE_API {
+        out.push(Finding::new(
+            "wide-api",
+            1,
+            format!(
+                "{} public items; a narrower surface is easier to keep stable",
+                public.len()
+            ),
+        ));
+    }
+    out
+}
+
 /// Health score for every source file with symbol support, worst first.
 pub fn file_health(index: &Index) -> Result<Vec<FileHealth>> {
     let symbols = index.symbols()?;
@@ -637,31 +921,8 @@ pub fn file_health(index: &Index) -> Result<Vec<FileHealth>> {
         .iter()
         .map(|s| (s.qualified.as_str(), s.file.as_str()))
         .collect();
-    let mut fan_out: HashMap<&str, HashSet<&str>> = HashMap::new();
-    // The same without the edges matched by a bare name among several
-    // candidates: one such guess (std's `Vec::retain` read as a sibling's
-    // `retain`) is no proof that two files need each other.
-    let mut firm_out: HashMap<&str, HashSet<&str>> = HashMap::new();
-    // (file of a module, file of a module it declares with `mod`).
-    let mut declares: HashSet<(&str, &str)> = HashSet::new();
     let edges = index.edges()?;
-    for edge in &edges {
-        let Some((src, dst)) = file_of
-            .get(edge.src.as_str())
-            .zip(file_of.get(edge.dst.as_str()))
-            .filter(|(src, dst)| src != dst)
-        else {
-            continue;
-        };
-        if edge.kind == EdgeKind::Declares {
-            declares.insert((src, dst));
-        } else if DEPENDENCY_KINDS.contains(&edge.kind) {
-            fan_out.entry(src).or_default().insert(dst);
-            if edge.confidence > Confidence::Low {
-                firm_out.entry(src).or_default().insert(dst);
-            }
-        }
-    }
+    let graph = FileGraph::of(&file_of, &edges);
     let dead: HashMap<String, usize> = dead_code(index)?
         .into_iter()
         .filter(|d| d.certainty == Certainty::Likely)
@@ -679,154 +940,23 @@ pub fn file_health(index: &Index) -> Result<Vec<FileHealth>> {
             .get(file.path.as_str())
             .map(Vec::as_slice)
             .unwrap_or(&[]);
-        let mut findings = Vec::new();
-        let mut add = |detector: &str, penalty: u32, message: String| {
-            findings.push(Finding {
-                detector: detector.to_string(),
-                message,
-                penalty,
-            });
-        };
-
-        if file.lines >= VERY_LONG_FILE_LINES {
-            add(
-                "long-file",
-                2,
-                format!("{} lines; hard to hold in mind at once", file.lines),
-            );
-        } else if file.lines >= LONG_FILE_LINES {
-            add("long-file", 1, format!("{} lines", file.lines));
-        }
-
-        let mut longest: Vec<(&str, u32)> = items
-            .iter()
-            .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
-            .map(|s| (s.name.as_str(), s.end_line.saturating_sub(s.start_line) + 1))
-            .filter(|(_, lines)| *lines >= LONG_FUNCTION_LINES)
-            .collect();
-        longest.sort_by_key(|entry| std::cmp::Reverse(entry.1));
-        if let Some((name, lines)) = longest.first() {
-            let penalty = if *lines >= VERY_LONG_FUNCTION_LINES {
-                2
-            } else {
-                1
-            };
-            let more = if longest.len() > 1 {
-                format!(", and {} more long functions", longest.len() - 1)
-            } else {
-                String::new()
-            };
-            add(
-                "long-function",
-                penalty,
-                format!("`{name}` is {lines} lines{more}"),
-            );
-        }
-
-        if let Some((name, count)) = items
-            .iter()
-            .filter(|s| s.kind.is_type())
-            .map(|s| {
-                (
-                    s.name.as_str(),
-                    methods_of.get(s.qualified.as_str()).copied().unwrap_or(0),
-                )
-            })
-            .filter(|(_, count)| *count >= MANY_METHODS)
-            .max_by_key(|(_, count)| *count)
-        {
-            add(
-                "large-type",
-                1,
-                format!("`{name}` has {count} methods; it may hold several responsibilities"),
-            );
-        }
-
-        let reach = fan_out
-            .get(file.path.as_str())
-            .map(HashSet::len)
-            .unwrap_or(0);
-        if reach >= HIGH_FAN_OUT {
-            add("high-fan-out", 1, format!("depends on {reach} other files"));
-        }
-
-        // Two files that need each other cannot be understood, tested or
-        // moved one at a time. A module and the one that declares it are the
-        // exception: `lib.rs` declares `mod api;` and `api.rs` uses
-        // `crate::State`, and neither is meant to move without the other.
-        let path = file.path.as_str();
-        let mut mutual: Vec<&str> = firm_out
-            .get(path)
-            .into_iter()
-            .flatten()
-            .copied()
-            .filter(|other| firm_out.get(other).is_some_and(|back| back.contains(path)))
-            .filter(|other| {
-                !declares.contains(&(path, *other)) && !declares.contains(&(*other, path))
-            })
-            .collect();
-        mutual.sort_unstable();
-        if let Some(first) = mutual.first() {
-            let more = if mutual.len() > 1 {
-                format!(" and {} more", mutual.len() - 1)
-            } else {
-                String::new()
-            };
-            add(
-                "mutual-dependency",
-                1,
-                format!("depends on `{first}`{more}, which depends back on it"),
-            );
-        }
-
-        if let Some((name, count)) = items
-            .iter()
-            .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
-            .map(|s| (s.name.as_str(), parameter_count(&s.signature)))
-            .filter(|(_, count)| *count >= MANY_PARAMETERS)
-            .max_by_key(|(_, count)| *count)
-        {
-            add(
-                "many-parameters",
-                1,
-                format!("`{name}` takes {count} parameters; consider grouping them"),
-            );
-        }
-
-        let public: Vec<&&Symbol> = items
-            .iter()
-            .filter(|s| s.visibility == Visibility::Public && s.kind != SymbolKind::Module)
-            .filter(|s| s.kind != SymbolKind::Method || !s.doc.is_empty() || s.name != "new")
-            .collect();
-        let undocumented = public.iter().filter(|s| s.doc.is_empty()).count();
-        if public.len() >= 4 && undocumented * 2 > public.len() {
-            add(
-                "undocumented-api",
-                1,
-                format!(
-                    "{undocumented} of {} public items have no doc comment",
-                    public.len()
-                ),
-            );
-        }
-
-        if public.len() >= WIDE_API {
-            add(
-                "wide-api",
-                1,
-                format!(
-                    "{} public items; a narrower surface is easier to keep stable",
-                    public.len()
-                ),
-            );
-        }
-
+        let mut findings: Vec<Finding> = [
+            long_file(file.lines),
+            long_function(items),
+            large_type(items, &methods_of),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        findings.extend(fan_out(&file.path, &graph));
+        findings.extend(many_parameters(items));
+        findings.extend(public_api(items));
         if let Some(count) = dead.get(&file.path) {
-            add(
+            findings.push(Finding::new(
                 "dead-code",
                 1,
                 format!("{count} private items are never referenced"),
-            );
+            ));
         }
 
         let penalty: u32 = findings.iter().map(|f| f.penalty).sum();

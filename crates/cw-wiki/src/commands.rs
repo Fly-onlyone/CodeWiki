@@ -343,18 +343,7 @@ fn is_assignment(word: &str) -> bool {
 pub(crate) fn operations(repo: &Repo, sources: &[String]) -> Vec<Command> {
     let mut commands: Vec<Command> = Vec::new();
     if repo.units.list.iter().any(|u| u.is_rust()) {
-        commands.extend([
-            Command::new("cargo build --workspace", Some(Label::Build)),
-            Command::new("cargo test --workspace", Some(Label::Test)),
-            Command::new("cargo fmt --all", Some(Label::Format)),
-            Command::new(
-                "cargo clippy --workspace --all-targets -- -D warnings",
-                Some(Label::Lint),
-            ),
-        ]);
-        if sources.iter().any(|s| s == "deny.toml") {
-            commands.push(Command::new("cargo deny check", Some(Label::Lint)));
-        }
+        commands.extend(rust_commands(sources));
     }
     for unit in repo.units.list.iter().filter(|u| !u.is_rust()) {
         for command in unit_commands(repo, unit) {
@@ -379,229 +368,291 @@ pub(crate) fn unit_tests(repo: &Repo, unit: &Unit) -> Vec<String> {
         .collect()
 }
 
+/// `path` in double quotes when it holds a space.
+fn quote(path: &str) -> String {
+    if path.contains(' ') {
+        format!("\"{path}\"")
+    } else {
+        path.to_string()
+    }
+}
+
+/// The last part of `path`.
+fn file_name(path: &str) -> String {
+    path.rsplit('/').next().unwrap_or(path).to_string()
+}
+
+/// The folder of `path`, empty for a file at the root.
+fn dir_of(path: &str) -> String {
+    path.rsplit_once('/').map_or("", |(d, _)| d).to_string()
+}
+
+/// Cargo's commands for the workspace, and `cargo deny` when the note's
+/// sources hold its `deny.toml`.
+fn rust_commands(sources: &[String]) -> Vec<Command> {
+    let mut out = vec![
+        Command::new("cargo build --workspace", Some(Label::Build)),
+        Command::new("cargo test --workspace", Some(Label::Test)),
+        Command::new("cargo fmt --all", Some(Label::Format)),
+        Command::new(
+            "cargo clippy --workspace --all-targets -- -D warnings",
+            Some(Label::Lint),
+        ),
+    ];
+    if sources.iter().any(|s| s == "deny.toml") {
+        out.push(Command::new("cargo deny check", Some(Label::Lint)));
+    }
+    out
+}
+
 /// Commands that install, run and test a unit written in another
 /// language than Rust, read off its build files and entry points.
 fn unit_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {
-    let quote = |path: &str| {
-        if path.contains(' ') {
-            format!("\"{path}\"")
-        } else {
-            path.to_string()
-        }
-    };
-    let file_name = |path: &str| path.rsplit('/').next().unwrap_or(path).to_string();
-    let dir_of = |path: &str| path.rsplit_once('/').map_or("", |(d, _)| d).to_string();
-    let mut out: Vec<Command> = Vec::new();
     match unit.language {
-        Language::Python => {
-            let mut project = None;
-            for m in &unit.manifests {
-                let name = file_name(&m.path);
-                if name.starts_with("requirements") {
-                    out.push(Command::new(
-                        format!("python -m pip install -r {}", quote(&m.path)),
-                        None,
-                    ));
-                } else if matches!(name.as_str(), "pyproject.toml" | "setup.py") {
-                    project = Some(dir_of(&m.path));
-                }
-            }
-            if let Some(dir) = project {
-                out.push(Command::new(
-                    format!(
-                        "python -m pip install -e {}",
-                        if dir.is_empty() {
-                            ".".to_string()
-                        } else {
-                            quote(&dir)
-                        }
-                    ),
-                    None,
-                ));
-            }
-            for entry in unit.entries.iter().take(1) {
-                let Some(symbol) = repo.symbols.get(entry.symbol.as_str()) else {
-                    continue;
-                };
-                let line = match symbol.qualified.strip_suffix("::__main__") {
-                    Some(package) => format!("python -m {}", package.replace("::", ".")),
-                    None => format!("python {}", quote(&symbol.file)),
-                };
-                out.push(Command::new(line, None));
-            }
-            let tested = repo
-                .facts
-                .files
-                .iter()
-                .any(|f| f.language == Language::Python && is_test_file(&f.path));
-            if tested {
-                out.push(Command::new("python -m pytest", Some(Label::Test)));
-            }
-        }
-        Language::TypeScript | Language::JavaScript => {
-            if unit.manifests.is_empty() {
-                return out;
-            }
-            let pm = unit.pm.clone().unwrap_or_else(|| PmInfo::plain(&unit.dir));
-            out.push(Command::new(crate::pm::install(&pm), None));
-            for (script, label) in [
-                ("build", Some(Label::Build)),
-                ("test", Some(Label::Test)),
-                ("lint", Some(Label::Lint)),
-                ("start", None),
-            ] {
-                if unit.scripts.iter().any(|s| s == script) {
-                    out.push(Command::new(
-                        crate::pm::run_script(&pm, &unit.dir, script),
-                        label,
-                    ));
-                }
-            }
-        }
-        Language::CSharp => {
-            // One solution builds and tests every project; without one
-            // each project does.
-            let solution = repo
-                .facts
-                .files
-                .iter()
-                .map(|f| f.path.as_str())
-                .filter(|p| p.ends_with(".sln") || p.ends_with(".slnx"))
-                .filter(|p| {
-                    let dir = dir_of(p);
-                    dir.is_empty() || unit.dir == dir || unit.dir.starts_with(&format!("{dir}/"))
-                })
-                .min_by_key(|p| (p.matches('/').count(), p.len()));
-            let project = unit
-                .manifests
-                .first()
-                .filter(|m| m.path.ends_with(".csproj"));
-            match (solution, project) {
-                (Some(solution), _) => {
-                    out.push(Command::new(
-                        format!("dotnet build {}", quote(solution)),
-                        Some(Label::Build),
-                    ));
-                    if repo.units.list.iter().any(|u| u.tests) {
-                        out.push(Command::new(
-                            format!("dotnet test {}", quote(solution)),
-                            Some(Label::Test),
-                        ));
-                    }
-                }
-                (None, Some(project)) => {
-                    out.push(Command::new(
-                        format!("dotnet build {}", quote(&project.path)),
-                        Some(Label::Build),
-                    ));
-                    if unit.tests {
-                        out.push(Command::new(
-                            format!("dotnet test {}", quote(&project.path)),
-                            Some(Label::Test),
-                        ));
-                    }
-                }
-                (None, None) => {}
-            }
-            if let Some(project) = project
-                && !unit.entries.is_empty()
-            {
-                out.push(Command::new(
-                    format!("dotnet run --project {}", quote(&project.path)),
-                    None,
-                ));
-            }
-        }
-        Language::Go => {
-            if !unit
-                .manifests
-                .first()
-                .is_some_and(|m| m.path.ends_with("go.mod"))
-            {
-                return out;
-            }
-            // `-C` runs the command in the module's folder, so that every
-            // command runs from the repository root.
-            let from = if unit.dir.is_empty() {
-                String::new()
-            } else {
-                format!(" -C {}", quote(&unit.dir))
-            };
+        Language::Python => python_commands(repo, unit),
+        Language::TypeScript | Language::JavaScript => js_commands(unit),
+        Language::CSharp => dotnet_commands(repo, unit),
+        Language::Go => go_commands(repo, unit),
+        Language::C | Language::Cpp => c_commands(repo, unit),
+        Language::Java | Language::Kotlin => java_commands(repo, unit),
+        _ => Vec::new(),
+    }
+}
+
+/// pip installs, the program's first entry point, and pytest when the
+/// repository has Python tests.
+fn python_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {
+    let mut out: Vec<Command> = Vec::new();
+    let mut project = None;
+    for m in &unit.manifests {
+        let name = file_name(&m.path);
+        if name.starts_with("requirements") {
             out.push(Command::new(
-                format!("go build{from} ./..."),
+                format!("python -m pip install -r {}", quote(&m.path)),
+                None,
+            ));
+        } else if matches!(name.as_str(), "pyproject.toml" | "setup.py") {
+            project = Some(dir_of(&m.path));
+        }
+    }
+    if let Some(dir) = project {
+        out.push(Command::new(
+            format!(
+                "python -m pip install -e {}",
+                if dir.is_empty() {
+                    ".".to_string()
+                } else {
+                    quote(&dir)
+                }
+            ),
+            None,
+        ));
+    }
+    for entry in unit.entries.iter().take(1) {
+        let Some(symbol) = repo.symbols.get(entry.symbol.as_str()) else {
+            continue;
+        };
+        let line = match symbol.qualified.strip_suffix("::__main__") {
+            Some(package) => format!("python -m {}", package.replace("::", ".")),
+            None => format!("python {}", quote(&symbol.file)),
+        };
+        out.push(Command::new(line, None));
+    }
+    let tested = repo
+        .facts
+        .files
+        .iter()
+        .any(|f| f.language == Language::Python && is_test_file(&f.path));
+    if tested {
+        out.push(Command::new("python -m pytest", Some(Label::Test)));
+    }
+    out
+}
+
+/// The package manager's install, then its `build`, `test`, `lint` and
+/// `start` scripts that the package has.
+fn js_commands(unit: &Unit) -> Vec<Command> {
+    let mut out: Vec<Command> = Vec::new();
+    if unit.manifests.is_empty() {
+        return out;
+    }
+    let pm = unit.pm.clone().unwrap_or_else(|| PmInfo::plain(&unit.dir));
+    out.push(Command::new(crate::pm::install(&pm), None));
+    for (script, label) in [
+        ("build", Some(Label::Build)),
+        ("test", Some(Label::Test)),
+        ("lint", Some(Label::Lint)),
+        ("start", None),
+    ] {
+        if unit.scripts.iter().any(|s| s == script) {
+            out.push(Command::new(
+                crate::pm::run_script(&pm, &unit.dir, script),
+                label,
+            ));
+        }
+    }
+    out
+}
+
+/// `dotnet build` and `dotnet test` of the solution above the project, or
+/// of the project without one, and `dotnet run` of a project with an entry
+/// point.
+fn dotnet_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {
+    let mut out: Vec<Command> = Vec::new();
+    // One solution builds and tests every project; without one
+    // each project does.
+    let solution = repo
+        .facts
+        .files
+        .iter()
+        .map(|f| f.path.as_str())
+        .filter(|p| p.ends_with(".sln") || p.ends_with(".slnx"))
+        .filter(|p| {
+            let dir = dir_of(p);
+            dir.is_empty() || unit.dir == dir || unit.dir.starts_with(&format!("{dir}/"))
+        })
+        .min_by_key(|p| (p.matches('/').count(), p.len()));
+    let project = unit
+        .manifests
+        .first()
+        .filter(|m| m.path.ends_with(".csproj"));
+    match (solution, project) {
+        (Some(solution), _) => {
+            out.push(Command::new(
+                format!("dotnet build {}", quote(solution)),
                 Some(Label::Build),
             ));
-            let tested = repo.facts.files.iter().any(|f| {
-                f.path.ends_with("_test.go")
-                    && repo
-                        .units
-                        .of_file(&f.path)
-                        .is_some_and(|u| u.name == unit.name)
-            });
-            if tested {
+            if repo.units.list.iter().any(|u| u.tests) {
                 out.push(Command::new(
-                    format!("go test{from} ./..."),
+                    format!("dotnet test {}", quote(solution)),
                     Some(Label::Test),
                 ));
             }
-            for entry in &unit.entries {
-                let Some(symbol) = repo.symbols.get(entry.symbol.as_str()) else {
-                    continue;
-                };
-                let folder = dir_of(&symbol.file);
-                let relative = folder
-                    .strip_prefix(unit.dir.as_str())
-                    .unwrap_or(&folder)
-                    .trim_start_matches('/');
-                let line = if relative.is_empty() {
-                    format!("go run{from} .")
-                } else {
-                    format!("go run{from} ./{}", quote(relative))
-                };
-                out.push(Command::new(line, None));
+        }
+        (None, Some(project)) => {
+            out.push(Command::new(
+                format!("dotnet build {}", quote(&project.path)),
+                Some(Label::Build),
+            ));
+            if unit.tests {
+                out.push(Command::new(
+                    format!("dotnet test {}", quote(&project.path)),
+                    Some(Label::Test),
+                ));
             }
         }
-        Language::C | Language::Cpp => {
-            // CMake builds in a folder next to the sources. Presets name
-            // a folder of their own (`binaryDir`), so no command here
-            // follows them: the reader sees `CMakePresets.json` among the
-            // sources, and the commands that follow assume `build`.
-            if !unit
-                .manifests
-                .iter()
-                .any(|m| file_name(&m.path) == "CMakeLists.txt")
-            {
-                return out;
-            }
-            out.push(Command::new("cmake -S . -B build", Some(Label::Build)));
-            out.push(Command::new("cmake --build build", Some(Label::Build)));
-            if repo.units.c_tests() {
-                out.push(Command::new("ctest --test-dir build", Some(Label::Test)));
-            }
+        (None, None) => {}
+    }
+    if let Some(project) = project
+        && !unit.entries.is_empty()
+    {
+        out.push(Command::new(
+            format!("dotnet run --project {}", quote(&project.path)),
+            None,
+        ));
+    }
+    out
+}
+
+/// `go build`, `go test` when the module has tests, and `go run` of each
+/// entry point, all from the repository root.
+fn go_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {
+    let mut out: Vec<Command> = Vec::new();
+    if !unit
+        .manifests
+        .first()
+        .is_some_and(|m| m.path.ends_with("go.mod"))
+    {
+        return out;
+    }
+    // `-C` runs the command in the module's folder, so that every
+    // command runs from the repository root.
+    let from = if unit.dir.is_empty() {
+        String::new()
+    } else {
+        format!(" -C {}", quote(&unit.dir))
+    };
+    out.push(Command::new(
+        format!("go build{from} ./..."),
+        Some(Label::Build),
+    ));
+    let tested = repo.facts.files.iter().any(|f| {
+        f.path.ends_with("_test.go")
+            && repo
+                .units
+                .of_file(&f.path)
+                .is_some_and(|u| u.name == unit.name)
+    });
+    if tested {
+        out.push(Command::new(
+            format!("go test{from} ./..."),
+            Some(Label::Test),
+        ));
+    }
+    for entry in &unit.entries {
+        let Some(symbol) = repo.symbols.get(entry.symbol.as_str()) else {
+            continue;
+        };
+        let folder = dir_of(&symbol.file);
+        let relative = folder
+            .strip_prefix(unit.dir.as_str())
+            .unwrap_or(&folder)
+            .trim_start_matches('/');
+        let line = if relative.is_empty() {
+            format!("go run{from} .")
+        } else {
+            format!("go run{from} ./{}", quote(relative))
+        };
+        out.push(Command::new(line, None));
+    }
+    out
+}
+
+/// CMake's configure and build, and CTest when CMake registers tests.
+fn c_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {
+    let mut out: Vec<Command> = Vec::new();
+    // CMake builds in a folder next to the sources. Presets name
+    // a folder of their own (`binaryDir`), so no command here
+    // follows them: the reader sees `CMakePresets.json` among the
+    // sources, and the commands that follow assume `build`.
+    if !unit
+        .manifests
+        .iter()
+        .any(|m| file_name(&m.path) == "CMakeLists.txt")
+    {
+        return out;
+    }
+    out.push(Command::new("cmake -S . -B build", Some(Label::Build)));
+    out.push(Command::new("cmake --build build", Some(Label::Build)));
+    if repo.units.c_tests() {
+        out.push(Command::new("ctest --test-dir build", Some(Label::Test)));
+    }
+    out
+}
+
+/// Maven's `package` for each `pom.xml`, Gradle's `build` (through the
+/// wrapper when there is one) for each other build file.
+fn java_commands(repo: &Repo, unit: &Unit) -> Vec<Command> {
+    let mut out: Vec<Command> = Vec::new();
+    for m in &unit.manifests {
+        let dir = dir_of(&m.path);
+        if file_name(&m.path) == "pom.xml" {
+            let line = if dir.is_empty() {
+                "mvn package".to_string()
+            } else {
+                format!("mvn -f {} package", quote(&m.path))
+            };
+            out.push(Command::new(line, Some(Label::Package)));
+        } else {
+            let wrapper = repo.facts.files.iter().any(|f| f.path == "gradlew");
+            let gradle = if wrapper { "./gradlew" } else { "gradle" };
+            let line = if dir.is_empty() {
+                format!("{gradle} build")
+            } else {
+                format!("{gradle} -p {} build", quote(&dir))
+            };
+            out.push(Command::new(line, Some(Label::Build)));
         }
-        Language::Java | Language::Kotlin => {
-            for m in &unit.manifests {
-                let dir = dir_of(&m.path);
-                if file_name(&m.path) == "pom.xml" {
-                    let line = if dir.is_empty() {
-                        "mvn package".to_string()
-                    } else {
-                        format!("mvn -f {} package", quote(&m.path))
-                    };
-                    out.push(Command::new(line, Some(Label::Package)));
-                } else {
-                    let wrapper = repo.facts.files.iter().any(|f| f.path == "gradlew");
-                    let gradle = if wrapper { "./gradlew" } else { "gradle" };
-                    let line = if dir.is_empty() {
-                        format!("{gradle} build")
-                    } else {
-                        format!("{gradle} -p {} build", quote(&dir))
-                    };
-                    out.push(Command::new(line, Some(Label::Build)));
-                }
-            }
-        }
-        _ => {}
     }
     out
 }

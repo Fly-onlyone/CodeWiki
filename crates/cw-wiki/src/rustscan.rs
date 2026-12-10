@@ -37,10 +37,67 @@ pub(crate) struct Scanned {
     test_regions: Vec<(usize, usize)>,
 }
 
-/// True for paths under a `tests`, `benches` or `examples` directory.
+/// True for paths under a `tests`, `benches` or `examples` directory, and
+/// for a Rust unit-test file ([`is_unit_test_file`]).
 pub(crate) fn is_test_path(path: &str) -> bool {
     path.split('/')
         .any(|s| matches!(s, "tests" | "benches" | "examples"))
+        || is_unit_test_file(path)
+}
+
+/// True for a Rust file of unit tests kept apart from the module they test:
+/// `src/**/tests.rs`, or any `.rs` file under a `src/**/tests/` folder.
+pub(crate) fn is_unit_test_file(path: &str) -> bool {
+    tested_module_dir(path).is_some()
+}
+
+/// The folder of the module whose unit tests `path` holds: `src/net` for
+/// `src/net/tests.rs` and for `src/net/tests/proxy.rs`.
+fn tested_module_dir(path: &str) -> Option<&str> {
+    if !path.ends_with(".rs") {
+        return None;
+    }
+    let parts: Vec<&str> = path.split('/').collect();
+    let src = parts.iter().position(|p| *p == "src")?;
+    // A `src` inside a test, bench or example folder is no crate's.
+    if parts[..src]
+        .iter()
+        .any(|p| matches!(*p, "tests" | "benches" | "examples"))
+    {
+        return None;
+    }
+    let last = parts.len() - 1;
+    let at = (src + 1..=last).find(|&i| {
+        if i == last {
+            parts[i] == "tests.rs"
+        } else {
+            parts[i] == "tests"
+        }
+    })?;
+    let len = parts[..at].iter().map(|p| p.len() + 1).sum::<usize>() - 1;
+    Some(&path[..len])
+}
+
+/// The file of the module a unit-test file ([`is_unit_test_file`]) tests:
+/// `net.rs` for `net/tests.rs` or `net/tests/proxy.rs`, else `net/mod.rs`,
+/// and the crate root (`lib.rs`, `main.rs`) for `src/tests.rs`. `exists`
+/// says which files there are; `None` when none of them is.
+pub(crate) fn unit_test_parent(path: &str, exists: impl Fn(&str) -> bool) -> Option<String> {
+    let dir = tested_module_dir(path)?;
+    ["{dir}.rs", "{dir}/mod.rs", "{dir}/lib.rs", "{dir}/main.rs"]
+        .into_iter()
+        .map(|pattern| pattern.replace("{dir}", dir))
+        .find(|candidate| exists(candidate))
+}
+
+/// The path of the build script of a crate in `dir` (`""` for the
+/// repository root).
+pub(crate) fn build_script(dir: &str) -> String {
+    if dir.is_empty() {
+        "build.rs".to_string()
+    } else {
+        format!("{dir}/build.rs")
+    }
 }
 
 fn is_ident(byte: u8) -> bool {
@@ -470,5 +527,52 @@ mod tests {
         let end = s.statement_end(hits[0]);
         assert_eq!(&s.code[end..end + 8], "; done()");
         assert_eq!(s.find("::new").count(), 0);
+    }
+
+    #[test]
+    fn unit_test_files_are_test_paths_that_credit_their_module() {
+        for path in [
+            "crates/x/src/net/tests.rs",
+            "crates/x/src/net/tests/proxy.rs",
+            "crates/x/src/net/tests/deep/case.rs",
+            "src/tests.rs",
+            "src/tests/mod.rs",
+        ] {
+            assert!(is_unit_test_file(path), "{path}");
+            assert!(is_test_path(path), "{path}");
+        }
+        for path in [
+            "crates/x/src/net/contests.rs",
+            "crates/x/src/net/tests_util.rs",
+            "crates/x/tests/it.rs",
+            "crates/x/tests/src/tests.rs",
+            "crates/x/src/tests.py",
+            "tests.rs",
+        ] {
+            assert!(!is_unit_test_file(path), "{path}");
+        }
+        assert!(!is_test_path("crates/x/src/net/contests.rs"));
+
+        let files = [
+            "crates/x/src/lib.rs",
+            "crates/x/src/net.rs",
+            "crates/x/src/store/mod.rs",
+            "app/src/main.rs",
+        ];
+        let parent = |path: &str| unit_test_parent(path, |f| files.contains(&f));
+        for (test, module) in [
+            ("crates/x/src/net/tests.rs", "crates/x/src/net.rs"),
+            ("crates/x/src/net/tests/proxy.rs", "crates/x/src/net.rs"),
+            ("crates/x/src/store/tests.rs", "crates/x/src/store/mod.rs"),
+            ("crates/x/src/tests.rs", "crates/x/src/lib.rs"),
+            ("crates/x/src/tests/mod.rs", "crates/x/src/lib.rs"),
+            ("app/src/tests.rs", "app/src/main.rs"),
+        ] {
+            assert_eq!(parent(test).as_deref(), Some(module), "{test}");
+        }
+        assert_eq!(parent("crates/x/src/gone/tests.rs"), None);
+        assert_eq!(parent("crates/x/src/net.rs"), None);
+        assert_eq!(build_script(""), "build.rs");
+        assert_eq!(build_script("crates/app"), "crates/app/build.rs");
     }
 }

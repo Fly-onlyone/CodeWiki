@@ -1,4 +1,5 @@
 use super::*;
+use cw_vault::SourceRef;
 
 #[test]
 fn a_scan_without_a_hash_keeps_the_hash_a_writer_recorded() {

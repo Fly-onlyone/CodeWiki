@@ -129,21 +129,7 @@ pub fn tokenize(src: &str) -> Vec<Token> {
                 i += 1;
             }
             '(' | ')' | '[' | ']' | '{' | '}' | ',' | ':' | '.' | '?' | '+' | '*' | '%' => {
-                tokens.push(match c {
-                    '(' => Token::LParen,
-                    ')' => Token::RParen,
-                    '[' => Token::LBrack,
-                    ']' => Token::RBrack,
-                    '{' => Token::LBrace,
-                    '}' => Token::RBrace,
-                    ',' => Token::Comma,
-                    ':' => Token::Colon,
-                    '.' => Token::Dot,
-                    '?' => Token::Question,
-                    '+' => Token::Plus,
-                    '*' => Token::Star,
-                    _ => Token::Percent,
-                });
+                tokens.push(punctuation(c));
                 i += 1;
             }
             '=' => two(Token::Equals, Token::EqEq, &mut tokens, &mut i),
@@ -155,116 +141,15 @@ pub fn tokenize(src: &str) -> Vec<Token> {
                 tokens.push(if c == '&' { Token::And } else { Token::Or });
                 i += if next == Some(c) { 2 } else { 1 };
             }
-            '#' => {
-                while i < n && chars[i] != '\n' {
-                    i += 1;
-                }
-            }
-            '/' if next == Some('/') => {
-                while i < n && chars[i] != '\n' {
-                    i += 1;
-                }
-            }
+            '#' => skip_line(&chars, &mut i),
+            '/' if next == Some('/') => skip_line(&chars, &mut i),
             '/' => {
                 tokens.push(Token::Slash);
                 i += 1;
             }
-            '"' => {
-                let start = i + 1;
-                i += 1;
-                let mut end = None;
-                while i < n {
-                    match chars[i] {
-                        '\\' => i += 2,
-                        '"' => {
-                            end = Some(i);
-                            i += 1;
-                            break;
-                        }
-                        _ => i += 1,
-                    }
-                }
-                // An unterminated string (streamed input) runs to the end.
-                let body: String = chars[start..end.unwrap_or(n).min(n)].iter().collect();
-                tokens.push(Token::Str(unescape_json(&body).unwrap_or(body)));
-            }
-            '\'' => {
-                i += 1;
-                let mut out = String::new();
-                while i < n {
-                    match chars[i] {
-                        '\\' => {
-                            i += 1;
-                            if i < n {
-                                out.push(match chars[i] {
-                                    'n' => '\n',
-                                    't' => '\t',
-                                    other => other,
-                                });
-                                i += 1;
-                            }
-                        }
-                        '\'' => {
-                            i += 1;
-                            break;
-                        }
-                        other => {
-                            out.push(other);
-                            i += 1;
-                        }
-                    }
-                }
-                tokens.push(Token::Str(out));
-            }
-            '-' | '0'..='9' => {
-                let digit_follows = next.is_some_and(|d| d.is_ascii_digit());
-                let after_value = matches!(
-                    tokens.last(),
-                    Some(
-                        Token::Num(_)
-                            | Token::Str(_)
-                            | Token::Ident(_)
-                            | Token::Type(_)
-                            | Token::RParen
-                            | Token::RBrack
-                            | Token::True
-                            | Token::False
-                            | Token::Null
-                            | Token::StateVar(_)
-                            | Token::Builtin(_)
-                    )
-                );
-                // `-` is part of a number only when it cannot be subtraction.
-                if c == '-' && (after_value || !digit_follows) {
-                    tokens.push(Token::Minus);
-                    i += 1;
-                    continue;
-                }
-                let start = i;
-                if chars[i] == '-' {
-                    i += 1;
-                }
-                while i < n && chars[i].is_ascii_digit() {
-                    i += 1;
-                }
-                if i + 1 < n && chars[i] == '.' && chars[i + 1].is_ascii_digit() {
-                    i += 1;
-                    while i < n && chars[i].is_ascii_digit() {
-                        i += 1;
-                    }
-                }
-                if i < n && matches!(chars[i], 'e' | 'E') {
-                    i += 1;
-                    if i < n && matches!(chars[i], '+' | '-') {
-                        i += 1;
-                    }
-                    while i < n && chars[i].is_ascii_digit() {
-                        i += 1;
-                    }
-                }
-                let text: String = chars[start..i].iter().collect();
-                tokens.push(Token::Num(text.parse().unwrap_or(f64::NAN)));
-            }
+            '"' => tokens.push(double_quoted(&chars, &mut i)),
+            '\'' => tokens.push(single_quoted(&chars, &mut i)),
+            '-' | '0'..='9' => number_or_minus(&chars, &mut i, &mut tokens),
             '$' if next.is_some_and(is_word_start) => {
                 let start = i;
                 i += 1;
@@ -281,25 +166,163 @@ pub fn tokenize(src: &str) -> Vec<Token> {
                 }
                 tokens.push(Token::Builtin(chars[start..i].iter().collect()));
             }
-            c if is_word_start(c) => {
-                let start = i;
-                while i < n && is_word(chars[i]) {
-                    i += 1;
-                }
-                let word: String = chars[start..i].iter().collect();
-                tokens.push(match word.as_str() {
-                    "true" => Token::True,
-                    "false" => Token::False,
-                    "null" => Token::Null,
-                    _ if c.is_ascii_uppercase() => Token::Type(word),
-                    _ => Token::Ident(word),
-                });
-            }
+            c if is_word_start(c) => tokens.push(word(&chars, &mut i)),
             _ => i += 1,
         }
     }
     tokens.push(Token::Eof);
     tokens
+}
+
+/// The token of a character that is a token by itself.
+fn punctuation(c: char) -> Token {
+    match c {
+        '(' => Token::LParen,
+        ')' => Token::RParen,
+        '[' => Token::LBrack,
+        ']' => Token::RBrack,
+        '{' => Token::LBrace,
+        '}' => Token::RBrace,
+        ',' => Token::Comma,
+        ':' => Token::Colon,
+        '.' => Token::Dot,
+        '?' => Token::Question,
+        '+' => Token::Plus,
+        '*' => Token::Star,
+        _ => Token::Percent,
+    }
+}
+
+/// Move `i` to the end of the line, which a comment runs to.
+fn skip_line(chars: &[char], i: &mut usize) {
+    while *i < chars.len() && chars[*i] != '\n' {
+        *i += 1;
+    }
+}
+
+/// A double-quoted string, from its opening quote.
+fn double_quoted(chars: &[char], i: &mut usize) -> Token {
+    let n = chars.len();
+    let start = *i + 1;
+    *i += 1;
+    let mut end = None;
+    while *i < n {
+        match chars[*i] {
+            '\\' => *i += 2,
+            '"' => {
+                end = Some(*i);
+                *i += 1;
+                break;
+            }
+            _ => *i += 1,
+        }
+    }
+    // An unterminated string (streamed input) runs to the end.
+    let body: String = chars[start..end.unwrap_or(n).min(n)].iter().collect();
+    Token::Str(unescape_json(&body).unwrap_or(body))
+}
+
+/// A single-quoted string, from its opening quote.
+fn single_quoted(chars: &[char], i: &mut usize) -> Token {
+    let n = chars.len();
+    *i += 1;
+    let mut out = String::new();
+    while *i < n {
+        match chars[*i] {
+            '\\' => {
+                *i += 1;
+                if *i < n {
+                    out.push(match chars[*i] {
+                        'n' => '\n',
+                        't' => '\t',
+                        other => other,
+                    });
+                    *i += 1;
+                }
+            }
+            '\'' => {
+                *i += 1;
+                break;
+            }
+            other => {
+                out.push(other);
+                *i += 1;
+            }
+        }
+    }
+    Token::Str(out)
+}
+
+/// A number, or the minus sign when it cannot start one.
+fn number_or_minus(chars: &[char], i: &mut usize, tokens: &mut Vec<Token>) {
+    let n = chars.len();
+    let c = chars[*i];
+    let next = chars.get(*i + 1).copied();
+    let digit_follows = next.is_some_and(|d| d.is_ascii_digit());
+    let after_value = matches!(
+        tokens.last(),
+        Some(
+            Token::Num(_)
+                | Token::Str(_)
+                | Token::Ident(_)
+                | Token::Type(_)
+                | Token::RParen
+                | Token::RBrack
+                | Token::True
+                | Token::False
+                | Token::Null
+                | Token::StateVar(_)
+                | Token::Builtin(_)
+        )
+    );
+    // `-` is part of a number only when it cannot be subtraction.
+    if c == '-' && (after_value || !digit_follows) {
+        tokens.push(Token::Minus);
+        *i += 1;
+        return;
+    }
+    let start = *i;
+    if chars[*i] == '-' {
+        *i += 1;
+    }
+    while *i < n && chars[*i].is_ascii_digit() {
+        *i += 1;
+    }
+    if *i + 1 < n && chars[*i] == '.' && chars[*i + 1].is_ascii_digit() {
+        *i += 1;
+        while *i < n && chars[*i].is_ascii_digit() {
+            *i += 1;
+        }
+    }
+    if *i < n && matches!(chars[*i], 'e' | 'E') {
+        *i += 1;
+        if *i < n && matches!(chars[*i], '+' | '-') {
+            *i += 1;
+        }
+        while *i < n && chars[*i].is_ascii_digit() {
+            *i += 1;
+        }
+    }
+    let text: String = chars[start..*i].iter().collect();
+    tokens.push(Token::Num(text.parse().unwrap_or(f64::NAN)));
+}
+
+/// A word: a keyword, a component name or a reference to a statement.
+fn word(chars: &[char], i: &mut usize) -> Token {
+    let n = chars.len();
+    let start = *i;
+    let c = chars[start];
+    while *i < n && is_word(chars[*i]) {
+        *i += 1;
+    }
+    let word: String = chars[start..*i].iter().collect();
+    match word.as_str() {
+        "true" => Token::True,
+        "false" => Token::False,
+        "null" => Token::Null,
+        _ if c.is_ascii_uppercase() => Token::Type(word),
+        _ => Token::Ident(word),
+    }
 }
 
 #[cfg(test)]

@@ -10,14 +10,14 @@ tags: [core, codewiki-app, module]
 
 Zoom makes the whole app larger or smaller, as a browser zooms a page. Ctrl+wheel, Ctrl+= and Ctrl+- step through `LEVELS`; Ctrl+0 goes back to 100%. The level is remembered between runs.
 
-GPUI cannot change a window's scale: the display decides it. What GPUI offers is the rem, the size its `text_sm`, `p_2` and the like are measured in, which gpui-kit's root sets from the theme's font size on every frame. Most of the app is measured in pixels, though. So zoom works in two places:
+GPUI cannot change a window's scale: the display decides it. What GPUI offers is the rem, the size its `text_sm`, `p_2` and the like are measured in, which GPUI Kit's root sets from the theme's font size on every frame. Most of the app is measured in pixels, though. So zoom works in two places:
 
-- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number is then in design units too, so measuring and drawing agree at every level. The factor and `px` come from the `scale` module of the `gpui-mui` crate. That crate now lives in its own repository and is published on crates.io (version 0.1.0); the app depends on the published version. This module re-exports `factor` and `px` and sets the factor, so the crate's controls zoom together with the app's own sizes.
-- The theme. `sync_theme` scales its font sizes and radii, which moves the rem and with it every gpui-kit control.
+- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number is then in design units too, so measuring and drawing agree at every level. The factor and `px` come from the `scale` module of the `gpui-mui` crate (GPUI MUI), published on crates.io, version 0.2.0. This module re-exports `factor` and `px` and sets the factor with the crate's `set_scale`, so the crate's controls zoom together with the app's own sizes, and so do the entrances of [[Entrances Module]].
+- The theme. `sync_theme` scales its font sizes and radii, which moves the rem and with it every GPUI Kit control.
 
 The title bar stays as it is, as a browser's does: it is built at 100% (`unscaled`) and laid out in the unzoomed rem (`FixedRem`).
 
-The level chip in the title bar stays visible for a hold time that the crate's motion scale stretches (`scaled`), so a capture run with `CODEWIKI_MOTION_SCALE` can catch it.
+The level chip in the title bar stays visible for a hold time that the crate's motion speed stretches (`scaled`), so a capture run with `CODEWIKI_MOTION_SCALE` can catch it.
 
 ## Source
 

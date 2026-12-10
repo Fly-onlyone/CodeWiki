@@ -1,0 +1,239 @@
+//! Notes and the explanations that wait for a writer.
+
+use super::*;
+
+pub(super) async fn repo_status(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Api<cw_wiki::query::Status> {
+    blocking(move || {
+        let repo = Repo::open(&state, &id)?;
+        cw_wiki::query::status(&repo.root, &repo.index()?)
+    })
+    .await
+}
+
+pub(super) async fn repo_overview(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Api<cw_wiki::query::Overview> {
+    blocking(move || {
+        let repo = Repo::open(&state, &id)?;
+        cw_wiki::query::overview(&repo.root, &repo.index()?)
+    })
+    .await
+}
+
+pub(super) async fn list_notes(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Api<Vec<cw_wiki::query::NoteInfo>> {
+    blocking(move || cw_wiki::query::list_notes(&Repo::open(&state, &id)?.root)).await
+}
+
+#[derive(Deserialize)]
+pub(super) struct NoteQuery {
+    path: String,
+}
+
+/// What a read of a note asks for. A write names the note alone.
+#[derive(Deserialize)]
+pub(super) struct NoteReadQuery {
+    path: String,
+    /// `agent` for the view a coding agent gets; the whole note without it.
+    /// The app saves what it read, so it must never be given less than the
+    /// whole.
+    #[serde(default)]
+    view: Option<String>,
+}
+
+pub(super) async fn read_note(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<NoteReadQuery>,
+) -> Api<cw_wiki::query::NoteContent> {
+    blocking(move || {
+        let view = match q.view.as_deref() {
+            None => cw_wiki::query::View::Whole,
+            Some("agent") => cw_wiki::query::View::Agent,
+            Some(other) => {
+                return Err(cw_core::Error::invalid(format!(
+                    "unknown view '{other}'; the only one is 'agent'"
+                )));
+            }
+        };
+        cw_wiki::query::read_note_as(&Repo::open(&state, &id)?.root, &q.path, view)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub(super) struct NoteBody {
+    text: String,
+}
+
+pub(super) async fn write_note(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<NoteQuery>,
+    Json(body): Json<NoteBody>,
+) -> Api<Value> {
+    blocking(move || {
+        let repo = Repo::open(&state, &id)?;
+        let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
+        cw_wiki::query::write_note(&repo.root, &q.path, &body.text)?;
+        service::index_notes(&repo.root, &mut repo.index()?)?;
+        state.0.activity.notes_changed();
+        Ok(json!({ "saved": q.path }))
+    })
+    .await
+}
+
+/// Which waiting notes a coding agent asks for.
+#[derive(Deserialize)]
+pub(super) struct ExplanationsQuery {
+    /// Only notes in this folder of the vault.
+    #[serde(default)]
+    folder: Option<String>,
+    /// Only notes about one of these repository files, separated by commas.
+    #[serde(default)]
+    files: Option<String>,
+    #[serde(default)]
+    limit: Option<usize>,
+    /// Who asks. The notes listed are lent to this agent for a while, and
+    /// notes other agents hold are left out.
+    #[serde(default)]
+    agent: Option<String>,
+    /// List every waiting note, held ones marked, and lend none.
+    #[serde(default)]
+    all: bool,
+}
+
+/// The longest agent id accepted.
+const MAX_AGENT_LEN: usize = 64;
+
+/// The notes that wait for a coding agent to explain them.
+pub(super) async fn list_explanations(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<ExplanationsQuery>,
+) -> Api<explanations::Queue> {
+    blocking(move || {
+        let agent = match q.agent.as_deref().map(str::trim) {
+            None => None,
+            Some(agent) if agent.is_empty() || agent.chars().count() > MAX_AGENT_LEN => {
+                return Err(Error::invalid(format!(
+                    "`agent` must be 1 to {MAX_AGENT_LEN} characters"
+                )));
+            }
+            Some(agent) => Some(agent.to_string()),
+        };
+        if q.all && agent.is_some() {
+            return Err(Error::invalid("`all` and `agent` cannot go together"));
+        }
+        let root = Repo::open(&state, &id)?.root;
+        let mut scope = explanations::Scope {
+            folder: q.folder,
+            files: q
+                .files
+                .as_deref()
+                .unwrap_or("")
+                .split(',')
+                .map(str::trim)
+                .filter(|file| !file.is_empty())
+                .map(str::to_string)
+                .collect(),
+            limit: q.limit,
+            claimed: Vec::new(),
+        };
+        // List and lend under one lock, so that two agents never get the
+        // same note.
+        let mut claims = lock_claims(&state);
+        let now = Instant::now();
+        if claims.expire(now) {
+            state.0.activity.notes_changed();
+        }
+        if q.all {
+            return explanations::every(&root, &claims.others(&id, None));
+        }
+        scope.claimed = claims.others(&id, agent.as_deref());
+        let queue = explanations::queue(&root, &scope)?;
+        if let Some(agent) = &agent {
+            let listed: Vec<String> = queue.notes.iter().map(|n| n.path.clone()).collect();
+            if claims.claim(&id, agent, &listed, now) {
+                state.0.activity.notes_changed();
+            }
+        }
+        Ok(queue)
+    })
+    .await
+}
+
+/// What a coding agent needs to explain one note.
+pub(super) async fn read_explanation(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<NoteQuery>,
+) -> Api<explanations::Brief> {
+    blocking(move || explanations::brief(&Repo::open(&state, &id)?.root, &q.path)).await
+}
+
+/// Which note an agent writes, and who it is.
+#[derive(Deserialize)]
+pub(super) struct WriteExplanationQuery {
+    path: String,
+    /// The agent that writes, so that its other claims are renewed.
+    #[serde(default)]
+    agent: Option<String>,
+}
+
+/// Take what a coding agent wrote for one note. Every outcome is an answer
+/// with status 200, also the one that lists faults: a client keeps the body
+/// of an answer and only one line of an error, and the agent must read each
+/// fault to fix it.
+pub(super) async fn write_explanation(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<WriteExplanationQuery>,
+    Json(body): Json<explanations::Submission>,
+) -> Api<explanations::Outcome> {
+    blocking(move || {
+        let repo = Repo::open(&state, &id)?;
+        let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
+        let mut outcome = explanations::submit(&repo.root, &q.path, &body)?;
+        let indexed = if matches!(outcome, explanations::Outcome::Saved { .. }) {
+            repo.index()
+                .and_then(|mut index| service::index_notes(&repo.root, &mut index))
+                .map(|_| ())
+        } else {
+            Ok(())
+        };
+        if let explanations::Outcome::Proposed {
+            proposal, approved, ..
+        } = &mut outcome
+        {
+            // Everything that waits is approved, this one included: say so,
+            // so that the agent does not report a proposal that waits.
+            let done = approve_everything(&state, &repo);
+            *approved = done.iter().any(|done| done.id == *proposal);
+        }
+        // The note is written or queued whatever the index makes of it, so
+        // its claim goes and `notes_rev` moves even when indexing failed.
+        if let explanations::Outcome::Saved { path, .. }
+        | explanations::Outcome::Proposed { path, .. } = &outcome
+        {
+            // The claims lock inside the write lock, as everywhere.
+            let mut claims = lock_claims(&state);
+            claims.release(&id, path);
+            // A note an agent writes keeps its other claims alive.
+            if let Some(agent) = q.agent.as_deref() {
+                claims.renew(&id, agent.trim(), Instant::now());
+            }
+            drop(claims);
+            state.0.activity.notes_changed();
+        }
+        indexed?;
+        Ok(outcome)
+    })
+    .await
+}

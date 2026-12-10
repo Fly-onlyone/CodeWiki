@@ -16,9 +16,9 @@ Turns each planned note into Markdown, with no model involved. Every sentence co
 
 ## How it works
 
-`RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, a test suite, the Testing guide, or the file-level notes for source no parser maps. Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout, so agent-written sections and rule-written ones share one format. Crate, module and type notes also get a `Tested by` section, built from the tests that reach their code. Map notes (`_index`) and the home note are built by hand and skip `Doc`.
+`RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, a test suite, the Testing guide, a CI workflow, the push-to-release guide, or the file-level notes for source no parser maps. Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout, so agent-written sections and rule-written ones share one format. Crate, module and type notes also get a `Tested by` section, built from the tests that reach their code. Map notes (`_index`) and the home note are built by hand and skip `Doc`.
 
-Three child modules hold the larger parts. `explain` writes the walk-through of calls and the item lists (see [[Explain Module]]). `test_notes` works out which tests reach each note and writes suite notes, the Testing guide and `Tested by` (see [[Test Notes Module]]). The build commands of the operations note come from a separate commands module, which reads them off the repository's build files, so this file no longer holds them.
+Three child modules hold the larger parts. `explain` writes the walk-through of calls and the item lists (see [[Explain Module]]). `test_notes` works out which tests reach each note and writes suite notes, the Testing guide and `Tested by` (see [[Test Notes Module]]). `ci` writes the workflow notes and the guide from push to release (see [[Ci Module (render)]]). The build commands of the operations note come from a separate commands module, which reads them off the repository's build files.
 
 Folder names come from the `ZONE_*` constants of [[Zones Module]]. `join_and` and `count` come from [[Words Module]].
 
@@ -49,7 +49,7 @@ The helpers that stay here are small. `zone_label` turns `01-Core` into `Core`. 
 
 And 3 more items.
 
-Submodules: [[Explain Module]], [[Test Notes Module]].
+Submodules: [[Ci Module (render)]], [[Explain Module]], [[Test Notes Module]].
 
 ## Depends on
 
@@ -64,7 +64,7 @@ Submodules: [[Explain Module]], [[Test Notes Module]].
 ## Used by
 
 - [[RenderCtx]] — from `RenderCtx`, `composition`, `dep_bullets`, `link`
-- [[cw-wiki]] — from `render_suite`, `render_testing`, `suite_summary`, `tested_by`
+- [[cw-wiki]] — from `render_push_to_release`, `render_suite`, `render_testing`, `render_workflow`
 - [[Generate Module]] — from `generate_with`
 - [[Explain Module]] — from `items`
 
@@ -88,7 +88,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests pin the small text helpers on hand-made strings: the lowercasing of a summary's first letter (code, acronyms and product names keep their capital) and the override stubs for C++, C# and Kotlin members.
 
-The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces: each kind of note has the sections the vault linter requires, notes of tested code carry a `Tested by` section, suite and Testing notes appear, the home note links hand-written top folders, and a note that agents explained keeps its sections when the rules render it again.
+The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces: each kind of note has the sections the vault linter requires, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes appear, odd file and folder names do not break the linter, the home note links hand-written top folders, and a note that agents explained keeps its sections when the rules render it again.
 
 Left unprotected: the exact sentences of summaries and bullets are checked only where a fixture quotes them. The cap of eight hand-written names per folder in the home note, the Oxford-comma lists and the language-specific wording have no test of their own, so a small change in wording would pass unless a fixture happens to quote it.
 

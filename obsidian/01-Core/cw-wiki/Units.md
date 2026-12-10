@@ -42,24 +42,27 @@ Members:
 ## Used by
 
 - [[RenderCtx]] — from `entry_label`, `render_crate`, `render_crate_flow`, `render_home`
+- [[Workflows Module]] — from `job_facts`, `targets`, `unit_at_dir`, `unit_named`
 - [[Repo]] — from `Repo`, `build`, `top_modules`, `unit_index`
 - [[Suites Module]] — from `suites`, `unit_of_file`, `unit_of_test`
 - [[Manifests Module]] — from `declared`, `describe`
 - [[cw-wiki]] — from `unit_of_crate`
 - [[Commands Module]] — from `unit_commands`
 - [[Plan Module]] — from `plan`
-- [[Units Module]] — from `discover`
 
 ## Tested by
 
 20 tests inline in `crates/cw-wiki/src/units.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-wiki --lib units::
+cargo test -p codewiki --test plugins
 cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 cargo test -p cw-wiki --test testmap
@@ -69,9 +72,9 @@ cargo test -p cw-wiki --test testmap
 
 `Units` has no test of its own. It is filled by `discover`, and the inline tests of the units module check the result on small repositories: a C# project, a Go module, a Gradle module, CMake targets and files with no build file each land in the right unit, a vendored tree has none, and test files are told from code. Those checks use the lookups, so they hold the answers to "which unit holds this file" and "is this file a test".
 
-The testmap, pipeline, health and briefing suites run the whole generator and rely on the lookups to place symbols and test files, so a wrong unit would show as a wrong note or command.
+The testmap and pipeline suites run the whole generator and rely on the lookups to place symbols and test files, so a wrong unit would show as a wrong note, suite or command. The plugin, explanation, briefing and health suites only generate a wiki on a small fixture and check nothing about the lookups themselves.
 
-Left unprotected: `rust_index` for a crate name that clashes, `by_name` for an unknown key, and `all_rust` for an empty repository are not tested directly. `index_of_file` is new and is reached only through the suite notes.
+Left unprotected: `rust_index` for a crate name that clashes, `by_name` for an unknown key, and `all_rust` for an empty repository are not tested directly. `index_of_file` is reached only through the suite notes.
 
 ## Gotchas
 

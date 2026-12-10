@@ -27,6 +27,8 @@ pub enum NoteKind {
     Decision,
     /// A test suite and what it protects.
     Suite,
+    /// A GitHub Actions workflow file and what it checks.
+    Workflow,
 }
 
 impl NoteKind {
@@ -55,6 +57,15 @@ impl NoteKind {
                 "Tests",
                 "Protects",
                 "Gotchas",
+                "See also",
+            ],
+            Self::Workflow => &[
+                "What it checks",
+                "Source",
+                "Triggers",
+                "Jobs",
+                "When it fails",
+                "Run it locally",
                 "See also",
             ],
             Self::Flow | Self::Operations => &[
@@ -89,6 +100,7 @@ impl NoteKind {
         match self {
             Self::Concept => &["What it does", "How it works", TESTS_SECTION, "Gotchas"],
             Self::Suite => &["What it protects", "How it works", "Gotchas"],
+            Self::Workflow => &["What it checks", "When it fails", "Run it locally"],
             Self::Flow | Self::Operations => &["How it works", "Gotchas"],
             Self::Pattern => &["Why", "Don't"],
             Self::Integration => &["What it does", "Wire-up", "Auth mode", "Gotchas"],
@@ -426,6 +438,7 @@ mod tests {
             NoteKind::Pattern,
             NoteKind::Integration,
             NoteKind::Suite,
+            NoteKind::Workflow,
         ] {
             assert!(kind.explainable(), "{kind:?}");
             // Every one of them is a section of the kind, and rules keep
@@ -556,6 +569,35 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&NoteKind::Suite).unwrap(),
             "\"suite\""
+        );
+    }
+
+    #[test]
+    fn a_workflow_note_has_its_own_sections() {
+        assert_eq!(
+            NoteKind::Workflow.sections(),
+            [
+                "What it checks",
+                "Source",
+                "Triggers",
+                "Jobs",
+                "When it fails",
+                "Run it locally",
+                "See also"
+            ]
+        );
+        assert_eq!(
+            NoteKind::Workflow.agent_sections(),
+            ["What it checks", "When it fails", "Run it locally"]
+        );
+        assert!(NoteKind::Workflow.explainable());
+        for heading in NoteKind::Workflow.sections() {
+            assert!(!NoteKind::Workflow.fact_fences(heading), "{heading}");
+        }
+        assert!(!NoteKind::Workflow.sections().contains(&TESTED_BY_SECTION));
+        assert_eq!(
+            serde_json::to_string(&NoteKind::Workflow).unwrap(),
+            "\"workflow\""
         );
     }
 

@@ -1,5 +1,6 @@
 //! Source parsing and symbol extraction for CodeWiki.
 
+pub mod actions;
 pub mod c;
 pub mod cdeps;
 pub mod cfamily;
@@ -21,6 +22,7 @@ pub mod scan;
 pub mod typescript;
 pub mod workspace;
 
+pub use actions::{Job, Step, Trigger, Workflow};
 pub use c::{
     CInput, ENTRY_NAMES, IMPL_ATTR, Include, TEST_ATTR, TEST_FRAMEWORK_ATTR, TEST_NAME_ATTR,
     parse_c,
@@ -44,6 +46,6 @@ pub use rust::{
     CFG_TEST_ATTR, CallSite, ImplFact, ModDecl, ParsedFile, TypeRef, UseImport, ValueRef,
     parse_rust,
 };
-pub use scan::{RepoFacts, Unlisted, list_files, scan_repo};
+pub use scan::{RepoFacts, Unlisted, WorkflowFile, list_files, scan_repo};
 pub use typescript::{parse_typescript, parse_typescript_with};
 pub use workspace::{CrateInfo, DepSpec, Locked, module_path, owning_crate};

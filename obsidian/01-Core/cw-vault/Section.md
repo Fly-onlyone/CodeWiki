@@ -32,7 +32,7 @@ Declared as `pub struct Section`.
 
 ## Tested by
 
-10 tests inline in `crates/cw-vault/src/note.rs`.
+11 tests inline in `crates/cw-vault/src/note.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
@@ -50,7 +50,7 @@ cargo test -p cw-wiki --test pipeline
 
 `Section` is plain data, so no test targets it. The inline tests of [[Note Module]] touch it through parsing: a note splits into sections and joins again, `parse` finds the sections with the right heading and body, and a heading inside a fenced block starts none.
 
-The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] check that every explainable note splits and joins to itself, so sections travel through a sync without change. The explanation tests use sections as the unit an agent sends and a note receives.
+The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] check that every explainable note splits and joins to itself, so sections travel through a sync without change. The explanation tests use sections as the unit an agent sends and a note receives, including a section sent alone that leaves the others as they were.
 
 Unprotected: that a body is trimmed at both ends. A test that keeps a leading blank line would not fail when the trim moves, because no test says the trim is a promise.
 

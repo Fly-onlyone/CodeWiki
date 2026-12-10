@@ -65,7 +65,7 @@ The inline tests pin the promise that the parser never fails and reads the langu
 
 The plugin and explanation tests reach the parser through pictures that agents write, and they show that valid programs get through.
 
-Left unprotected: the exact depth limit, the number printing of `format_number` above 1e15, a left-hand name in PascalCase or `$state` form, and each odd token that is eaten as `Null`. A change there passes unless a case uses it.
+Left unprotected: the exact depth limit (the nesting test checks only that parsing survives), the number printing of `format_number` above 1e15, a left-hand name in PascalCase or `$state` form, and each odd token that is eaten as `Null`. A change there passes unless a case uses it.
 
 ## Gotchas
 

@@ -8,7 +8,7 @@ tags: [core, cw-wiki]
 
 ## What it does
 
-A read-only index over one scan of the repository. The scan gives flat lists of symbols and edges. `Repo` turns them into maps so planning and rendering can ask quick questions: who are the children of a symbol, which calls does it make, which unit holds it, how important is it, which types implement a trait. It also holds the repository's units (crates or packages), what its build files say about outside packages, and the test map: which tests exist and which code they reach.
+A read-only index over one scan of the repository. The scan gives flat lists of symbols and edges. `Repo` turns them into maps so planning and rendering can ask quick questions: who are the children of a symbol, which calls does it make, which unit holds it, how important is it, which types implement a trait. It also holds the repository's units (crates or packages), what its build files say about outside packages, the test map (which tests exist and which code they reach), and the workflow files read once for the planner and the renderer.
 
 ## Source
 
@@ -51,10 +51,10 @@ Members:
 - [[Manifests Module]] — uses `Packages`, `read`
 - [[Testmap Module]] — uses `TestMap`, `test_map_of`
 - [[Units Module]] — uses `discover`, `is_test_file`
+- [[Workflows Module]] — uses `WorkflowView`, `new`
 - [[Unit]] — uses `Unit`, `is_rust`
 - [[Model Module]] — uses `Edge`
 - [[Store Module]] — uses `NodeMetrics`
-- [[Go Module]] — uses `GENERATED_ATTR`
 
 ## Used by
 
@@ -84,9 +84,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-`Repo` has no test of its own. It is held by the suites that generate whole wiki notes for fixture repositories (pipeline, explanations, health, decisions and agent docs), and by an inline test of the module that defines it.
+`Repo` has no test of its own. It is held by the suites that generate whole wikis for fixture repositories (pipeline, explanations, health, decisions and agent docs), and by an inline test of the module that defines it.
 
-Through them, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, test code and generated Go code getting no notes, a Python package's `__init__` not counted as a module, and units outside Rust named from their layout and manifests. They would fail if `Repo` put a symbol in the wrong unit or let test code rank as a concept.
+Through them, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, test code and generated Go code getting no notes, a Python package's `__init__` not counted as a module, units outside Rust named from their layout and manifests, and suite and workflow notes planned only when the repository has tests or workflow files. They would fail if `Repo` put a symbol in the wrong unit or let test code rank as a concept.
 
 Left unprotected: no test checks `rank_of` for an unknown symbol, the order of `children` (the code never sorts), or `top_modules` for a unit that has no root beyond the cases the fixtures happen to build. The test map held by `Repo::at` is checked through the test notes, not here.
 

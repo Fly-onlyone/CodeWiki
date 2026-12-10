@@ -58,7 +58,7 @@ The Rust test parses a sample with braces, an alias, a glob and a `pub use`, and
 - A glob import has `glob` set and its path is the module.
 - A `pub use` has `public` set, so the resolver can follow a re-export.
 
-The Python and TypeScript tests check the same fields for their imports: alias, glob and the relative-import path made absolute. The `scope` of each import is checked to be the module the import sits in.
+The Python and TypeScript tests check the same fields for their imports: alias, glob and the relative-import path made absolute.
 
 The `cw-wiki` tests only scan fixtures and check the wiki.
 

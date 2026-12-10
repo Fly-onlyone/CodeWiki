@@ -58,11 +58,11 @@ No test calls `Manager::name` on its own. The enum is reached through the inline
 
 The `cw-wiki` tests (explanations, health, pipeline and test map) scan JavaScript workspaces and check the written commands and notes, so a wrong manager would show as a wrong install or run command there.
 
-Left unprotected: the order of `LOCK_FILES` when a folder holds several lock files is not pinned by a test. The word `name` returns for each manager is only seen through commands. Bun's text lock `bun.lock` is read in a lock test, but `bun.lockb` being unread is only partly checked. A `pnpm-workspace.yaml` that names pnpm with no field and no lock file has no test that I found.
+Left unprotected: the order of `LOCK_FILES` when a folder holds several lock files is not pinned by a test. The word `name` returns for each manager is only seen through commands. A `pnpm-workspace.yaml` that names pnpm with no field and no lock file has no test that I found.
 
 ## Gotchas
 
-- Both `bun.lock` and `bun.lockb` map to Bun, but only the text form `bun.lock` is read.
+- Both `bun.lock` and `bun.lockb` map to Bun, but only the text form `bun.lock` is read; a `bun.lockb` names Bun and counts as no lock.
 - The order of `LOCK_FILES` decides when a folder holds several lock files: pnpm, then Yarn, then Bun, then npm.
 
 ## See also

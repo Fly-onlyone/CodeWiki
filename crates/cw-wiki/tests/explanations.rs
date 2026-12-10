@@ -615,6 +615,77 @@ fn a_submission_with_faults_writes_nothing_and_names_each() {
     assert_eq!(missing.len(), lacking, "{found:?}");
 }
 
+const CI_NOTE: &str = "05-Operations/CI Workflow (ci.yml).md";
+const GUIDE_NOTE: &str = "05-Operations/From Push to Release.md";
+
+/// `repo()` with a workflow file, synced.
+fn repo_with_ci() -> tempfile::TempDir {
+    let dir = repo();
+    write(
+        dir.path(),
+        ".github/workflows/ci.yml",
+        "name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test -p engine\n",
+    );
+    sync(dir.path());
+    dir
+}
+
+#[test]
+fn a_command_block_in_run_it_locally_of_a_workflow_note_is_accepted() {
+    let dir = repo_with_ci();
+    let root = dir.path();
+    let text = "Run the same tests on your machine:\n\n```sh\ncargo test -p engine\n```";
+    let outcome = submit(
+        root,
+        CI_NOTE,
+        &submission(root, CI_NOTE, &[("Run it locally", text)]),
+    );
+    assert!(matches!(outcome, Outcome::Saved { .. }), "{outcome:?}");
+    let vault = root.join("obsidian");
+    let note = read(&vault, CI_NOTE);
+    assert!(
+        note.contains(&format!("## Run it locally\n\n{text}\n")),
+        "{note}"
+    );
+    let meta = VaultMeta::load(&vault).unwrap();
+    let found: Vec<_> = cw_vault::lint(
+        &note,
+        CI_NOTE,
+        NoteKind::Workflow,
+        &meta.registry().unwrap(),
+        cw_vault::Mode::Strict,
+    )
+    .into_iter()
+    .filter(|i| i.severity == cw_vault::Severity::Error)
+    .collect();
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn a_code_block_in_how_it_works_of_the_guide_from_push_to_release_is_refused() {
+    let dir = repo_with_ci();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    let before = read(&vault, GUIDE_NOTE);
+    let found = issues(submit(
+        root,
+        GUIDE_NOTE,
+        &submission(
+            root,
+            GUIDE_NOTE,
+            &[(
+                "How it works",
+                "My own.\n\n```mermaid\nflowchart LR\n  a --> b\n```",
+            )],
+        ),
+    ));
+    assert!(
+        found.iter().any(|i| i.contains("send prose only")),
+        "{found:?}"
+    );
+    assert_eq!(read(&vault, GUIDE_NOTE), before);
+}
+
 #[test]
 fn a_submission_against_an_older_note_or_older_facts_is_turned_back() {
     let dir = repo();

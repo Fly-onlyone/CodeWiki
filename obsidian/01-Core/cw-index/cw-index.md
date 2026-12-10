@@ -79,9 +79,11 @@ Unprotected: the schema version wipe (no test opens a database written with anot
 
 - A database with a different schema version is dropped and rebuilt, not migrated. Anyone who changes a table must raise `SCHEMA_VERSION`, or old files keep the old tables.
 - Do not keep anything in the index that cannot be rebuilt. It is a cache and may be deleted.
+- `replace_facts` stores files, symbols, edges, crates and external uses. It does not store the workflows that `RepoFacts` carries: there is no table for them, so a reader of the index cannot ask for them. Anyone who needs them must scan the repository again.
 - The index does not know which embedder made a vector. The embedder's name is part of the hash stored with each vector, so a changed embedder shows up as a changed hash. `nearest` skips vectors whose length differs from the query, but two embedders that give the same length would be compared.
 - `nearest` scores by dot product, so the caller must pass unit vectors.
-- `replace_facts` ignores a second symbol with the same qualified name: the first one stays.
+- `replace_facts` ignores a second symbol with the same qualified name: the first one stays. A second external use of the same crate by the same file is ignored too.
+- A symbol row whose attributes cannot be read as JSON comes back with no attributes, and an external use whose names cannot be read comes back with no names. Neither is an error. A crate row that cannot be decoded is different: `crates` fails with an error.
 
 ## See also
 

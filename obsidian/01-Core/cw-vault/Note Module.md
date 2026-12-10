@@ -8,7 +8,7 @@ tags: [core, cw-vault, module]
 
 ## What it does
 
-Understands the shape of a wiki note. It reads a note's text into parts: frontmatter and tags, title, one-line summary, sections, links and word count. It also defines [[NoteKind]], which says which sections each kind of note has and which of them an agent writes. The linter, the explanation weaver and the health checks all rely on it.
+Understands the shape of a wiki note. It reads a note's text into parts: frontmatter and tags, title, one-line summary, sections, links and word count. It also defines [[NoteKind]], which says which sections each kind of note has and which of them an agent writes. The kinds include code notes, suite notes about tests and workflow notes about CI. The linter, the explanation weaver and the health checks all rely on it.
 
 ## Source
 
@@ -19,6 +19,8 @@ Understands the shape of a wiki note. It reads a note's text into parts: frontma
 `Note::parse` walks the lines in four stages: before the title, expecting a summary, inside the summary, and the body. Frontmatter between `---` fences is read first and its tags go through `parse_tags`, which accepts `tags: [a, b]` or a block list. The `> ` lines under the title form the summary. Each `## ` heading starts a [[Section]]. Fenced code blocks are tracked, so their language is recorded and a heading inside them starts nothing. Links come from `extract_links`, and `count_words` counts prose only.
 
 `split` and `join` are the exact way to cut a note into its head and sections and to put it together again. `join` is the one definition of a note's layout: a blank line, the heading, a blank line, the body. `weave` in [[Explanation Module]] uses both to replace the agent's sections and keep the rule-made ones.
+
+The kind of a note fixes its template. `sections` lists the headings in order, `agent_sections` the ones an agent writes, and `fact_fences` says whether the code blocks of a section are rule-made facts. A suite note has its own agent sections, and a workflow note has three of its own: what it checks, when it fails and how to run it locally.
 
 ## Items
 
@@ -52,7 +54,7 @@ Understands the shape of a wiki note. It reads a note's text into parts: frontma
 
 ## Tested by
 
-10 tests inline in `crates/cw-vault/src/note.rs`.
+11 tests inline in `crates/cw-vault/src/note.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
@@ -70,9 +72,9 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, that `parse` finds title, summary, sections, fenced code and tags, that a multi-line summary and a missing title do not fail, that links are found outside code and not inside it, that embeds are marked, and that only prose counts as words.
 
-They also pin the layout rules of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users, and that a suite note has sections of its own. Since the linter and the weaver both read these templates, a change to a template shows up there.
+They also pin the layout rules of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users, that a suite note has sections of its own, and that a workflow note has its own sections, is explainable, has no test list and no fact fences. Since the linter and the weaver both read these templates, a change to a template shows up there.
 
-The tests of [[Tests of codewiki]], [[Tests of cw-wiki]] and [[Tests of cw-wiki (pipeline.rs)]] use this module through the sync, the brief and the submit. One of them checks that every explainable note splits and joins to itself.
+Tests in [[Tests of codewiki]] check that the plugin skills quote the same agent sections as the templates. The tests of [[Tests of cw-wiki]] and [[Tests of cw-wiki (pipeline.rs)]] use this module through the sync, the brief and the submit. One of them checks that every explainable note splits and joins to itself.
 
 Unprotected: the byte order mark and CRLF handling in `parse` and `split`, a `## ` line inside a fenced block in the middle of a section, a tags block list in the YAML form, and the loss of an empty section by `join`, which no test names as intended.
 

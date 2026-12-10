@@ -69,14 +69,14 @@ The inline tests parse one sample Python file and check what comes out of `parse
 They hold in place:
 
 - Symbols: the module symbol with its docstring and dotted signature, functions, nested functions, classes with their base list, methods, and a type alias. Names with one leading underscore and functions nested in functions are private, while `__repr__` stays public. A decorated method's range covers its decorator.
-- The `__main__` guard attribute lands on the module symbol only when the file ends in a real `if __name__ == "__main__":` block.
+- The `__main__` guard attribute lands on the module symbol only when the file has a real top-level `if __name__ == "__main__":` block.
 - Imports are flattened: plain, aliased, `from` imports, globs, and relative imports resolved against the package, with a different start for an `__init__.py`.
-- Calls: a bare name is a plain call, `self.x()` is a method call on the enclosing class, a call through an imported module is a path, and a call on a local value is a method call of unknown type. Calls keep the place they stand, and nested chains come out in source order.
+- Calls: a bare name is a plain call, `self.x()` is a method call on the enclosing class, a call through an imported module is a path, and a call on a local value is a method call of unknown type. Calls keep the place they stand.
 - A name rebound inside a function is not recorded as a reference to the module-level one.
 - Plain base classes become inheritance facts, in order.
 - Broken source sets `has_errors`.
 
-The `cw-wiki` tests reach this code through a full scan of fixtures and assert on the generated wiki, not on Python facts. Scan tests in `scan.rs` check a Python package end to end through the resolver.
+The `cw-wiki` tests reach this code through a full scan of fixtures and assert on the generated wiki, not on Python facts. Scan tests in `crates/cw-parse/src/scan.rs` check a Python package end to end through the resolver.
 
 Left unprotected: a metaclass or `Generic[T]` giving no base, the duplicate import for `import a.b.c`, a name rebound at module level, async functions, lambdas, comprehensions and `match` statements are not checked by name.
 

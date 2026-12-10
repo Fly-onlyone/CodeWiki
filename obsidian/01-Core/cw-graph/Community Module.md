@@ -52,7 +52,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests hold the plain promises. Two groups of four fully linked nodes joined by one bridge come out as two communities, numbered 0 and 1 in order of their lowest node. Isolated nodes stay alone, and an empty graph gives an empty answer.
+The inline tests hold the plain promises. Two groups of fully linked nodes joined by one bridge come out as two communities, numbered from 0 in order of their lowest node. Isolated nodes stay alone, and an empty graph gives an empty answer.
 
 The wiki test files run the whole analysis on small repositories, and communities are only one part of what they build. They show that the step runs, not that the groups are good.
 

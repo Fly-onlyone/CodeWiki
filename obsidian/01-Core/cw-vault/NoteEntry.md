@@ -72,7 +72,7 @@ cargo test -p cw-wiki --test pipeline
 
 Inline tests save entries and load them back equal, and check that `tested` is written only when it is set, so an entry for untested code has no extra field. They also check that an older line loads and that a gone note keeps its reason across a save.
 
-The tests of [[Tests of cw-wiki (pipeline.rs)]], [[Tests of cw-wiki]] and [[Tests of cw-server (api.rs)]] use entries through real syncs, briefs, submits and API answers. They prove that `explained`, `behind`, `gone`, `tested` and `test_sources` are set and cleared at the right moments, for example that a test file which starts to reach a note puts a written tests section behind.
+The tests of [[Tests of cw-wiki (pipeline.rs)]], [[Tests of cw-wiki]] and [[Tests of cw-server (api.rs)]] use entries through real syncs, briefs, submits and API answers. They prove that `explained`, `behind`, `gone`, `tested` and `test_sources` are set and cleared at the right moments, for example that a test file which starts to reach a note puts a written tests section behind, and that a section sent alone keeps what the other sections were written from.
 
 Unprotected: `rejected_inputs`, `cited`, `illustration` and `model` as fields on their own, and a hand-edited `body_hash`.
 

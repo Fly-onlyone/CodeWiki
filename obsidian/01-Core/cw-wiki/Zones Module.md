@@ -16,7 +16,7 @@ Names the top folders of the vault, one for each kind of note, and holds the rul
 
 ## How it works
 
-The five `ZONE_*` constants are the folder names: `00-Architecture` for the crate dependency flow and the startup flows, `01-Core` for a folder per unit, `03-Integrations` for the outside packages used most, `04-Patterns` for conventions, and `05-Operations` for build, test and run. The planner puts each note in one of them. The renderer matches on them to write the home note and each note's summary.
+The five `ZONE_*` constants are the folder names: `00-Architecture` for the crate dependency flow and the startup flows, `01-Core` for a folder per unit (its suite notes sit there too), `03-Integrations` for the outside packages used most, `04-Patterns` for conventions, and `05-Operations` for build, test and run: the build note, the Testing guide, the workflow notes and the guide from push to release. The planner puts each note in one of them. The renderer matches on them to write the home note and each note's summary.
 
 `cut` is the cap. The planner sorts candidates by rank and calls `cut` with a limit. `cut` keeps the first `limit` items and, behind them, every item for which the `pinned` test is true. A pinned item is one whose note an agent already explained. So a limit drops the least important notes, never an explained one.
 
@@ -50,9 +50,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-This module has no test of its own. The pipeline tests build whole vaults from fixture repositories and look at the paths of the notes, so they hold the folder names in place: a note lands under its zone folder, and the home note reaches every folder. Pipeline tests protect the pinned part of `cut`: an explained note keeps its place when the ranking would drop it, for a type note and for a folder note.
+This module has no test of its own. The pipeline tests build whole vaults from fixture repositories and look at the paths of the notes, so they hold the folder names in place: a note lands under its zone folder, suite notes beside their unit, workflow notes and the guide under operations, and the home note reaches every folder. Pipeline tests protect the pinned part of `cut`: an explained note keeps its place when the ranking would drop it, for a type note and for a folder note.
 
-Left unprotected: the exact text of the folder constants beyond what a path assertion happens to show, and `cut` with a limit of zero, with nothing pinned, or with a list that is not ranked. A renamed constant moves every note and only the path tests would notice.
+Left unprotected: the exact text of the folder constants beyond what a path assertion happens to show, and `cut` with a limit of zero, with nothing pinned, or with a list that is not ranked. A renamed constant moves every note and only the path tests would notice. The explanation, health, decisions and agent-docs suites only generate a wiki and check nothing about zones.
 
 ## Gotchas
 

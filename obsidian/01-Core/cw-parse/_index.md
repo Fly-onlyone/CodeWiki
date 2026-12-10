@@ -4,10 +4,11 @@ tags: [moc, core, cw-parse]
 
 # Core / cw-parse — Map of Content
 
-> Notes for `cw-parse`: 33 concepts.
+> Notes for `cw-parse`: 35 concepts.
 
 ## Notes
 
+- [[Actions Module]] — GitHub Actions workflow files read into facts: the events that start a workflow, its jobs and their steps, and the names of the secrets and environment variables it uses.
 - [[C Module]] — C and C++ symbol and fact extraction, one walker for both languages.
 - [[Cdeps Module]] — the files a C or C++ project names its libraries in, other than `CMakeLists.txt` (see `cmake.rs`): `vcpkg.json`, `conanfile.txt`, `conanfile.py` and `conan.lock`.
 - [[Cfamily Module]] — what the scan decides about C and C++ before and after it parses a file: which language a `.h` is, which header and source form one module, what an `#include` names, and how the parts of a declaration become one symbol.
@@ -40,6 +41,7 @@ tags: [moc, core, cw-parse]
 - [[Sink]] — collects the facts of one file.
 - [[Typescript Module]] — TypeScript and TSX symbol and fact extraction.
 - [[UseImport]] — one name brought into scope by a `use` declaration.
+- [[Workflow]] — one workflow file as facts, every list in the order of the file.
 - [[Workspace Module]] — Cargo package discovery and the file-to-module mapping.
 
 ## See also

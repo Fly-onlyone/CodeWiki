@@ -55,7 +55,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests hold the promises a stored layout needs. The same graph and options give the same positions twice, every coordinate is finite, and another seed gives other positions. After enough rounds, linked nodes end nearer to each other than unlinked ones, on two triangles joined by one edge. An empty graph gives nothing, one node sits at the origin, and 200 nodes with no edges still give finite positions, which covers the case of points that coincide.
+The inline tests hold the promises a stored layout needs. The same graph and options give the same positions twice, every coordinate is finite, and another seed gives other positions. After enough rounds, linked nodes end nearer to each other than unlinked ones, on two triangles joined by one edge. An empty graph gives nothing, one node sits at the origin, and a large set of nodes with no edges still gives finite positions, which covers the case of points that coincide.
 
 The wiki tests run the layout as part of the analysis, so they show that it does not break a run. They do not look at positions.
 

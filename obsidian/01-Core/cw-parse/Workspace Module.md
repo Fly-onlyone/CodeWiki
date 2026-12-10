@@ -93,7 +93,7 @@ They hold in place:
 
 The `cw-wiki` test files scan fixtures and check the wiki built from these facts. They would show a changed description or version, but not why.
 
-Left unprotected: `owning_crate` is tested only through `module_path`. A library crate with `src/main.rs` getting `main` is checked, but a path that is not repo-relative, a crate nested inside another crate's folder, and a dependency table with both a version and a git source are not.
+Left unprotected: `owning_crate` is tested only through `module_path`. A path that is not repo-relative, a crate nested inside another crate's folder, and a dependency table with both a version and a git source are not checked.
 
 ## Gotchas
 

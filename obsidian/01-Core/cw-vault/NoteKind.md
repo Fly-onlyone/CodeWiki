@@ -8,7 +8,7 @@ tags: [core, cw-vault]
 
 ## What it does
 
-Names the kind of thing a note documents: home, index, flow, concept, pattern, integration, operations, glossary, decision or suite. A suite note describes the tests of one crate, package or folder. The kind decides which sections the note has, in which order, and which of them an agent writes. The linter and the explanation tools both ask it.
+Names the kind of thing a note documents: home, index, flow, concept, pattern, integration, operations, glossary, decision, suite or workflow. A suite note describes the tests of one crate, package or folder. A workflow note describes one GitHub Actions workflow file. The kind decides which sections the note has, in which order, and which of them an agent writes. The linter and the explanation tools both ask it.
 
 ## Source
 
@@ -16,9 +16,9 @@ Names the kind of thing a note documents: home, index, flow, concept, pattern, i
 
 ## How it works
 
-`sections` returns the heading list of the kind in required order. Every heading is optional, because the writer leaves empty ones out, but the order is fixed. A concept note opens with `What it does` and puts the walk-through before the item list. It lists `Tested by` after `Used by`, then the tests section.
+`sections` returns the heading list of the kind in required order. Every heading is optional, because the writer leaves empty ones out, but the order is fixed. A concept note opens with `What it does` and puts the walk-through before the item list. It lists `Tested by` after `Used by`, then the tests section. A workflow note opens with `What it checks`, then has the rules' `Source`, `Triggers` and `Jobs`, then `When it fails` and `Run it locally`. It has no `Tested by`.
 
-`agent_sections` returns the part an agent writes. For a concept it is the purpose, the walk-through, what the tests protect and what can go wrong. For a suite it is what it protects, how it works and the gotchas. Rules write every other section from facts in the code. `explainable` is true when that list is not empty. `fact_fences` says that in a flow or operations note the code blocks of `How it works` are facts that rules write inside an agent's prose section. `from_file_name` maps `_HOME.md` and `_index.md` to their kinds; other file names have no implied kind.
+`agent_sections` returns the part an agent writes. For a concept it is the purpose, the walk-through, what the tests protect and what can go wrong. For a suite it is what it protects, how it works and the gotchas. For a workflow it is what it checks, when it fails and how to run it locally. Rules write every other section from facts in the code. `explainable` is true when that list is not empty. `fact_fences` says that in a flow or operations note the code blocks of `How it works` are facts that rules write inside an agent's prose section. For no other kind or heading is a code fence a fact. `from_file_name` maps `_HOME.md` and `_index.md` to their kinds; other file names have no implied kind.
 
 ## Items
 
@@ -49,7 +49,7 @@ Members:
 
 ## Tested by
 
-10 tests inline in `crates/cw-vault/src/note.rs`.
+11 tests inline in `crates/cw-vault/src/note.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
@@ -65,9 +65,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of [[Note Module]] pin the templates: the sections each kind has, which of them an agent writes, that a concept opens with its purpose and lists its tests after its users, and that a suite has sections of its own.
+The inline tests of [[Note Module]] pin the templates: the sections each kind has, which of them an agent writes, that a concept opens with its purpose and lists its tests after its users, and that a suite and a workflow have sections of their own. They also check that a suite and a workflow have no fenced facts and that a workflow has no `Tested by`.
 
-A test in the `codewiki` crate, in [[Tests of codewiki]], reads the skill texts and checks that the templates of every kind appear in the note style skill and that the write-notes skill follows these agent sections. So a section renamed here fails that test until the skills follow. The pipeline and explanation tests of [[Tests of cw-wiki (pipeline.rs)]] build real notes of each kind and check that every explainable note splits and joins to itself.
+A test in the `codewiki` crate, in [[Tests of codewiki]], reads the skill texts and checks that the templates of every kind appear in the note style skill and that the write-notes skill follows these agent sections. So a section renamed here fails that test until the skills follow. The pipeline and explanation tests of [[Tests of cw-wiki (pipeline.rs)]] build real notes of each kind and check that every explainable note splits and joins to itself, and that a command block is accepted in a workflow note's `Run it locally` but refused in the guide's `How it works`.
 
 Unprotected: the snake case names written into `notes.jsonl` for each kind, and `from_file_name` for names other than the two map files.
 

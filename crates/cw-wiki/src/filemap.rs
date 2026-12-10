@@ -44,7 +44,7 @@ use cw_core::Language;
 use cw_parse::RepoFacts;
 
 use crate::units::slug;
-use crate::words::{count, join_and, title_case};
+use crate::words::{count, join_and, path_span, title_case, title_safe};
 use crate::zones::{ZONE_CORE, cut};
 
 /// Fewer files than this and a unit folds into the repository's own.
@@ -510,11 +510,11 @@ pub fn build(
             vault_dir.push('/');
             vault_dir.push_str(&slug(segment));
         }
-        let name = dir.rsplit('/').next().unwrap_or(dir);
+        let name = title_safe(dir.rsplit('/').next().unwrap_or(dir));
         index_of.insert(dir.as_str(), folders.len());
         folders.push(Folder {
             dir: dir.clone(),
-            title: format!("{} Folder", title_case(name)),
+            title: format!("{} Folder", title_case(&name)),
             vault_dir,
             unit: *unit,
             parent: None,
@@ -537,7 +537,11 @@ pub fn build(
             let above = parent_of(&folder.dir)
                 .filter(|parent| *parent != unit.dir)
                 .map(|parent| parent.rsplit('/').next().unwrap_or(parent));
-            folder.title = format!("{} ({})", folder.title, above.unwrap_or(&unit.package));
+            folder.title = format!(
+                "{} ({})",
+                folder.title,
+                title_safe(above.unwrap_or(&unit.package))
+            );
         }
     }
     for index in 0..folders.len() {
@@ -604,7 +608,7 @@ fn file_lines(files: &[SourceFile], base: &str) -> String {
                     .strip_prefix(base)
                     .map_or(f.path.as_str(), |rest| rest.trim_start_matches('/'))
             };
-            format!("- `{shown}` — {}, {}", f.language, f.size())
+            format!("- {} — {}, {}", path_span(shown), f.language, f.size())
         })
         .collect();
     if more > 0 {
@@ -651,7 +655,7 @@ fn holds(total: &Tally) -> String {
 fn source_lines(files: &[SourceFile]) -> String {
     files
         .iter()
-        .map(|f| format!("- `{}` — {}, {}", f.path, f.language, f.size()))
+        .map(|f| format!("- {} — {}, {}", path_span(&f.path), f.language, f.size()))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -667,8 +671,8 @@ pub fn unit_summary(unit: &FileUnit) -> String {
         format!("{names} source of the repository with {files}, mapped at file level.")
     } else {
         format!(
-            "{names} source folder `{}` with {files}, mapped at file level.",
-            unit.dir
+            "{names} source folder {} with {files}, mapped at file level.",
+            path_span(&unit.dir)
         )
     }
 }
@@ -676,10 +680,10 @@ pub fn unit_summary(unit: &FileUnit) -> String {
 /// One-sentence summary of a folder's note.
 pub fn folder_summary(map: &FileMap, folder: &Folder) -> String {
     format!(
-        "{} source folder `{}` of `{}` with {}, mapped at file level.",
+        "{} source folder {} of {} with {}, mapped at file level.",
         folder.total.language_names(),
-        folder.dir,
-        map.units[folder.unit].package,
+        path_span(&folder.dir),
+        path_span(&map.units[folder.unit].package),
         count(folder.total.files, "source file")
     )
 }
@@ -735,7 +739,7 @@ pub fn folder_sections(map: &FileMap, folder: &Folder, link: Link) -> Vec<(&'sta
         (Some(parent), None) => format!(", inside {parent}"),
         (None, None) => String::new(),
     };
-    let mut items = vec![format!("Folder `{}`{place}.", folder.dir)];
+    let mut items = vec![format!("Folder {}{place}.", path_span(&folder.dir))];
     items.push(holds(&folder.total));
     let below: Vec<String> = folder
         .children

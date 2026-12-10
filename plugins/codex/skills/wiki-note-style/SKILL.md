@@ -33,6 +33,7 @@ Every heading is optional, but the order is fixed. Recognise a note's kind by th
 | Module, crate or type | What it does, Source, How it works, Items, Depends on, Used by, Tested by, What the tests protect, Gotchas, See also |
 | Architecture flow, operations | Source, How it works, Depends on, Used by, Gotchas, See also |
 | Test suite (`Tests of <unit>`) | What it protects, Source, How it works, Tests, Protects, Gotchas, See also |
+| CI workflow (`CI Workflow (<file>)`) | What it checks, Source, Triggers, Jobs, When it fails, Run it locally, See also |
 | Pattern | When to apply, The pattern, Why, Don't, See also |
 | Integration | What it does, Used for, Configuration, Wire-up, Auth mode, Gotchas, See also |
 | Glossary entry | Definition, See also |
@@ -51,19 +52,21 @@ What the sections of a module, crate or type note hold:
 
 In a test suite note, CodeWiki writes **Source**, **Tests** (the files, the test names and the command to run each) and **Protects** (the notes whose code the tests reach). **What it protects** says which behaviour of the product the suite guards and what kind of tests these are: end to end, against a fixture repository, a table of inputs. **How it works** says how a test is set up (fixtures, helpers, temporary folders, servers it starts) and how to run one alone. **Gotchas** says what makes the tests fail without a bug: a tool or the network they need, an order they depend on, slowness, a platform limit.
 
+In a CI workflow note, CodeWiki writes **Source**, **Triggers** and **Jobs** from the workflow file. **What it checks** says what the workflow guards, in the product's terms: which properties of the code or the release hold when it is green, and for which events. **When it fails** says, for each job or group of steps that can fail for a different reason, what a failure usually means and what to do first, from what the file and its scripts show. **Run it locally** holds the commands a developer can run on their own machine, in the order the workflow runs them, in a `sh` code fence, and says in a sentence or two what cannot be run locally and why. Name a secret or an environment variable, never give its value: a command keeps an expression of `env`, `secrets` or `vars` as written, and a literal credential in a command is replaced by its name. The `From Push to Release` note in `05-Operations` is an operations note: CodeWiki draws the diagram in its **How it works**, which you keep, and the text explains the path from a push to a release.
+
 The `Testing` note in `05-Operations` is an operations note. Its **How it works** explains the kinds of tests the repository has and when each runs, scripts and manual tests included. Its **Gotchas** says that the list of files no test reaches means "no test can reach this file through the dependency graph", not a measured coverage figure. The commands and that list are written by CodeWiki; keep them.
 
 In an integration note, **What it does** says what the package is, **Used for** which module takes which names from it, **Configuration** where it is declared and at which version, and **Wire-up** how this project uses it: the wrapper to call and what not to call directly.
 
 ## Writing
 
-- Clear technical prose in English, 50 to 200 words in the whole note (maps excepted). A module, crate, type or test suite note explains more and may run to 1200 words, an integration note to 400 words. Explain why, not only what. Write for a developer who is new to the code: say what a thing is for before you name its parts.
+- Clear technical prose in English, 50 to 200 words in the whole note (maps excepted). A module, crate, type or test suite note explains more and may run to 1200 words, as may a CI workflow note, an integration note to 400 words. Explain why, not only what. Write for a developer who is new to the code: say what a thing is for before you name its parts.
 - Put every identifier, file name and command in backticks.
 - Refer to code by its repo-relative path in backticks, such as `crates/cw-wiki/src/briefing.rs`. Never add a line number.
 - Use `**bold**` only for a constraint the reader must not break.
 - Keep the bullets under `## Source` and `## Items` as they are; CodeWiki writes them from the index.
 - Add `## Gotchas` only when the code shows something a maintainer could get wrong: an ordering constraint, a hidden side effect, an invariant that is not obvious, a failure mode.
-- Put Mermaid diagrams only in architecture flow notes.
+- Put Mermaid diagrams only in architecture flow, CI workflow and operations notes.
 
 ## Links
 

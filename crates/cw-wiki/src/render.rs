@@ -17,12 +17,13 @@ use crate::filemap;
 use crate::manifests;
 use crate::plan::{Plan, Planned, Repo, Subject};
 use crate::units::{Unit, is_test_file};
-use crate::words::{count, join_and};
+use crate::words::{count, join_and, path_span, title_safe};
 use crate::zones::{
     ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS,
 };
 
 // The walk-through of a note's calls, which only rendering uses.
+mod ci;
 mod explain;
 mod test_notes;
 
@@ -63,6 +64,9 @@ pub struct RenderCtx<'a> {
     used_by: NoteDeps,
     /// What tests reach the code of each module, type and crate note, by id.
     tested: HashMap<String, test_notes::Tested>,
+    /// The ids of the notes that cover each source file, the most specific
+    /// first; built when a workflow note first links a file.
+    file_notes: std::cell::OnceCell<HashMap<String, Vec<String>>>,
 }
 
 impl<'a> RenderCtx<'a> {
@@ -118,6 +122,7 @@ impl<'a> RenderCtx<'a> {
             depends_on,
             used_by,
             tested: test_notes::tested(repo, plan),
+            file_notes: std::cell::OnceCell::new(),
         };
         ctx.summaries = plan
             .notes
@@ -173,11 +178,11 @@ impl<'a> RenderCtx<'a> {
                     .or(doc.filter(|d| !d.is_empty()))
                     .unwrap_or_else(|| match unit.filter(|u| !u.is_rust()) {
                         Some(unit) => format!(
-                            "{} {}{} `{}` with {}.",
+                            "{} {}{} {} with {}.",
                             self.unit_language(unit),
                             if unit.tests { "test " } else { "" },
                             unit_noun(unit.language),
-                            note.title,
+                            path_span(&note.title),
                             count(
                                 repo.module_count(unit),
                                 // A Go package is a folder, not a file's module.
@@ -195,8 +200,8 @@ impl<'a> RenderCtx<'a> {
                                 .filter(|s| s.kind == SymbolKind::Module)
                                 .count();
                             format!(
-                                "Rust crate `{}` with {modules} top-level modules.",
-                                note.title
+                                "Rust crate {} with {modules} top-level modules.",
+                                path_span(&note.title)
                             )
                         }
                     })
@@ -258,8 +263,9 @@ impl<'a> RenderCtx<'a> {
                     .flat_map(|m| [m.from.as_str(), m.to.as_str()])
                     .collect();
                 format!(
-                    "Call sequence from the `{}` entry point of `{package}` across {} parts of the codebase.",
+                    "Call sequence from the `{}` entry point of {} across {} parts of the codebase.",
                     self.entry_label(entry),
+                    path_span(package),
                     parts.len()
                 )
             }
@@ -311,6 +317,11 @@ impl<'a> RenderCtx<'a> {
             Subject::Suite(id) => self.suite_summary(id),
             Subject::Testing => {
                 "How the tests of the repository run, and the code they leave out.".into()
+            }
+            Subject::Workflow(path) => self.workflow_summary(path),
+            Subject::PushToRelease => {
+                "How a push becomes a checked, built and released version: the workflows and what starts each."
+                    .into()
             }
             Subject::Index(dir) => {
                 let count = self
@@ -573,6 +584,8 @@ impl<'a> RenderCtx<'a> {
             }
             Subject::Suite(id) => self.render_suite(&mut doc, note, id),
             Subject::Testing => self.render_testing(&mut doc, note),
+            Subject::Workflow(path) => self.render_workflow(&mut doc, note, path),
+            Subject::PushToRelease => self.render_push_to_release(&mut doc, note),
             Subject::Index(dir) => return self.render_index(note, dir),
             Subject::Home => return self.render_home(note),
         }
@@ -612,7 +625,7 @@ impl<'a> RenderCtx<'a> {
             } else {
                 "source module"
             };
-            sources.push(format!("- `{path}` — {role}"));
+            sources.push(format!("- {} — {role}", path_span(path)));
         }
         if let Some(root) = root {
             // The summary is the manifest's description when there is one,
@@ -646,7 +659,7 @@ impl<'a> RenderCtx<'a> {
                 let place = if k.dir.is_empty() {
                     "at the repository root".to_string()
                 } else {
-                    format!("under `{}`", k.dir)
+                    format!("under {}", path_span(&k.dir))
                 };
                 // A Go package is a folder of files, not a module of one.
                 let noun = if k.language == Language::Go {
@@ -720,9 +733,12 @@ impl<'a> RenderCtx<'a> {
         let language = Language::from_path(&symbol.file);
         // The summary is the comment's first sentence; the rest is here.
         doc.section("What it does", doc_body(&symbol.doc, language, true));
-        let mut source = format!("- `{}` — module `{q}`", symbol.file);
+        let mut source = format!("- {} — module `{q}`", path_span(&symbol.file));
         for file in implementation_files(symbol) {
-            source.push_str(&format!("\n- `{file}` — implementation of module `{q}`"));
+            source.push_str(&format!(
+                "\n- {} — implementation of module `{q}`",
+                path_span(file)
+            ));
         }
         doc.section("Source", source);
         let walk = explain::walk(self, &note.id);
@@ -764,10 +780,15 @@ impl<'a> RenderCtx<'a> {
         let symbol = repo.symbols[q];
         let language = Language::from_path(&symbol.file);
         doc.section("What it does", doc_body(&symbol.doc, language, true));
-        let mut source = format!("- `{}` — definition of `{}`", symbol.file, symbol.name);
+        let mut source = format!(
+            "- {} — definition of `{}`",
+            path_span(&symbol.file),
+            symbol.name
+        );
         for file in implementation_files(symbol) {
             source.push_str(&format!(
-                "\n- `{file}` — implementation of `{}`",
+                "\n- {} — implementation of `{}`",
+                path_span(file),
                 symbol.name
             ));
         }
@@ -834,7 +855,7 @@ impl<'a> RenderCtx<'a> {
             "Source",
             note.sources
                 .iter()
-                .map(|s| format!("- `{s}` — declares dependencies"))
+                .map(|s| format!("- {} — declares dependencies", path_span(s)))
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
@@ -874,7 +895,7 @@ impl<'a> RenderCtx<'a> {
             crates
                 .iter()
                 .filter(|c| pick(&c.name))
-                .map(|c| format!("`{}`", c.package))
+                .map(|c| path_span(&c.package))
                 .collect()
         };
         let foundations = names(&|n| !internal_deps.contains_key(n) && dependents.contains_key(n));
@@ -949,7 +970,7 @@ impl<'a> RenderCtx<'a> {
             "Source",
             note.sources
                 .iter()
-                .map(|s| format!("- `{s}` — entry point"))
+                .map(|s| format!("- {} — entry point", path_span(s)))
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
@@ -1357,7 +1378,7 @@ impl<'a> RenderCtx<'a> {
             "Source",
             note.sources
                 .iter()
-                .map(|s| format!("- `{s}` — {}", role(s)))
+                .map(|s| format!("- {} — {}", path_span(s), role(s)))
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
@@ -1385,7 +1406,7 @@ impl<'a> RenderCtx<'a> {
             .sources
             .iter()
             .filter(|s| s.starts_with(".github/workflows/"))
-            .map(|s| format!("`{s}`"))
+            .map(|s| path_span(s))
             .collect();
         if !ci.is_empty() {
             body.push_str(&format!(
@@ -1559,7 +1580,8 @@ impl<'a> RenderCtx<'a> {
                 if self.registry.by_id(&format!("index:{dir}")).is_some() {
                     let summary = &self.summaries[&id];
                     out.push_str(&format!(
-                        "- [[{dir}/_index|{package}/]] — {}\n",
+                        "- [[{dir}/_index|{}/]] — {}\n",
+                        title_safe(package),
                         lower_first(summary)
                     ));
                     if !reached.contains(&ZONE_CORE) {

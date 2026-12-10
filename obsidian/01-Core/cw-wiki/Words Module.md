@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-Three small text helpers that the generated notes use to write sentences: a name in title case, a number with its noun, and a list joined with "and". The planner, the renderer and the file-level map all need them, so they live in a module of their own and none of those has to import another for a one-line helper.
+The small text helpers that the generated notes use to write sentences: a name in title case, a number with its noun, a list joined with "and", and a set of helpers that make a folder or file name safe to put into a note. A repository can hold names with backticks, line breaks, invisible characters or `%%` in them, and such a name could end a code span early, start a comment or read as a link. The planner, the renderer and the file-level map all need these helpers, so they live in a module of their own.
 
 ## Source
 
@@ -16,25 +16,44 @@ Three small text helpers that the generated notes use to write sentences: a name
 
 ## How it works
 
-`title_case` splits a name at `_` and `-`, drops empty pieces, raises the first letter of each piece and joins the pieces with spaces. `note_lifecycle` gives `Note Lifecycle`. `count` writes `1 module` for 1 and the noun with an `s` added for any other number, zero included. `join_and` writes nothing for an empty list, the one item alone, `a and b` for two, and `a, b, and c` for three or more, with a comma before the last `and`.
+`title_case` splits a name at `_` and `-`, drops empty pieces, raises the first letter of each piece and joins the pieces with spaces. `count` writes `1 module` for 1 and the noun with an `s` added for any other number, zero included. `join_and` writes nothing for an empty list, the one item alone, `a and b` for two, and `a, b, and c` for three or more.
+
+The safety helpers work like this:
+
+- `one_line` turns control and invisible characters into spaces and joins the words with single spaces.
+- `span` puts any text in a code span: a backtick becomes an apostrophe, line breaks go through `one_line`, an empty text is `(empty)`, and a text that would read as a file with a line number gets a space at its end.
+- `title_safe` leaves a name as it is unless it holds a backtick, a control or hidden character, `%` in a name with `%%`, or `$` in a name with two or more. Then those characters are replaced and runs of spaces become one. The joiners U+200C and U+200D and the variation selectors are kept, because ordinary names use them: Persian and Indic words, emoji.
+- `path_span` writes a path in backticks as it is, and sends only a path with a backtick, a control or hidden character, or a line-number look through `span`.
 
 ## Items
 
 - `pub(crate) fn title_case(snake: &str) -> String` — `hash` -> `Hash`, `note_lifecycle` -> `Note Lifecycle`.
+- `pub(crate) fn one_line(text: &str) -> String` — `text` as one line, its line ends, tabs and runs of spaces made single spaces.
+- `pub(crate) fn span(text: &str) -> String` — `text` in a code span, whatever it holds: a backtick becomes an apostrophe, a line break a space, an empty text `(empty)`, and a text that would read as a file with a line number gets a space at its end.
+- `fn is_hidden_mark(c: char) -> bool` — whether `c` is an invisible character that a name has no use for. The joiners (U+200C, U+200D) and the variation selectors belong to ordinary names: Persian and Indic words, emoji.
+- `pub(crate) fn title_safe(name: &str) -> String` — A folder or file name as a title holds it. A name that cannot start a comment, a formula or a code span is left as it is. Else a backtick is an apostrophe, a control or hidden character is a space, every `%` of a name with `%%` is a space, every `$` of a name with two or more is a space, and runs of spaces are one.
+- `pub(crate) fn path_span(path: &str) -> String` — A path in a code span. A path stands as it is; one with a backtick, a control or invisible character, or one that reads as a file with a line number, goes through `span`, so that the rest of its name cannot read as a tag or a link.
 - `pub(crate) fn join_and(items: &[String]) -> String` — `a`, `a and b`, `a, b, and c`.
 - `pub(crate) fn count(n: usize, noun: &str) -> String` — `1 module`, `3 modules`.
 
+## Depends on
+
+- [[Lint Module]] — uses `is_line_ref`
+- [[Workflows Module]] — uses `is_invisible`
+
 ## Used by
 
-- [[Filemap Module]] — from `build`, `file_lines`, `folder_bullet`, `folder_summary`
+- [[Filemap Module]] — from `build`, `file_lines`, `folder_bullet`, `folder_sections`
 - [[RenderCtx]] — from `composition`, `render_crate`, `render_crate_flow`, `render_home`
-- [[cw-wiki]] — from `render_suite`, `render_testing`, `suite_summary`, `tested_by`
+- [[cw-wiki]] — from `job_lines`, `listed_files`, `render_push_to_release`, `render_suite`
+- [[Ci Module (render)]] — from `cut`, `list_and`, `node_label`, `quoted`
 - [[Plan Module]] — from `module_title`, `plan`
+- [[Suites Module]] — from `suites`
 - [[Tally]] — from `names_up_to`
 
 ## Tested by
 
-2 tests inline in `crates/cw-wiki/src/words.rs`.
+4 tests inline in `crates/cw-wiki/src/words.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
@@ -50,17 +69,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests pin the three helpers on a few examples. `title_case` gives `Hash` for `hash`, `Note Lifecycle` for `note_lifecycle`, and `Cw Core` for `cw-core`, so both separators are treated alike. `count` writes `1 module` and `3 modules`. `join_and` writes `a and b` for two items and `a, b, and c` for three, with the comma before the last `and`.
+The inline tests pin the helpers on examples. `title_case` gives `Hash`, `Note Lifecycle` and `Cw Core`, so both separators are treated alike. `title_safe` keeps ordinary names whole (spaces inside, `%`, a lone `$`, Japanese, emoji, the Persian and family-emoji joiners) and changes a name only for a backtick, a line break or direction mark, `%%`, or two dollar signs. `path_span` leaves ordinary paths alone, including the `.github/workflows` path and a path with a colon, and changes the ones that could break a note. `count` and `join_and` have one example each for one, three, two and three items.
 
-The integration tests of the vault pipeline, the explanation queue, the health check, the decisions and the agent files run these helpers through the notes they write. They check whole notes, so a changed word in a sentence would show up there, but only where a test reads that sentence.
+The pipeline tests run the helpers through whole notes with folder, file, unit and workflow names that hold backticks or marks, and check that the vault still lints clean. The explanation, health, decisions and agent-docs suites only run them as part of generating a wiki.
 
-Left unprotected: `count(0, ...)`, an empty list and a one-item list in `join_and`, a name with empty pieces such as a double underscore, and nouns with an irregular plural. Nothing fails if those change.
+Left unprotected: `count(0, ...)`, an empty list and a one-item list in `join_and`, a name with empty pieces such as a double underscore, `one_line` and `span` on their own, and nouns with an irregular plural. Nothing fails if those change.
 
 ## Gotchas
 
 - `count` only adds `s`. It cannot make an irregular plural, so a noun must be one that takes a plain `s` (`other language` gives `other languages`).
 - `title_case` keeps the rest of each word as written and treats `-` like `_`, so `cw-core` gives `Cw Core`.
-- All three functions are `pub(crate)`. Code outside the crate cannot call them.
+- `title_safe` changes `%` and `$` only when the name holds `%%` or at least two `$`. A name with one of each stays as it is.
+- Invisible characters that make up ordinary names stay; `is_hidden_mark` removes only the others, such as direction marks.
+- All the helpers are `pub(crate)`. Code outside the crate cannot call them.
 
 ## See also
 

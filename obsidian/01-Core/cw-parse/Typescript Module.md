@@ -18,7 +18,7 @@ This module reads one TypeScript, TSX, JavaScript or JSX file and turns it into 
 
 `parse_typescript` calls `parse_typescript_with` with an alias check that always says no. The function picks a grammar by file extension. `.tsx`, `.js`, `.jsx`, `.mjs` and `.cjs` use the TSX grammar, which also accepts plain JavaScript. Any other file uses the plain TypeScript grammar. It then collects the roots (names bound by imports and top-level declarations), records the module symbol, and walks each top-level statement with `item`.
 
-The caller passes two functions. `resolve` takes an import specifier such as `./util/text` and returns the module that file defines, or nothing when no such file is indexed. `is_alias` says that a specifier matches a path alias of the repository's tsconfig. `Extractor::target` uses both to sort each import into three kinds: a repository module, an outside package, or unknown. The order is: `resolve` first, then the alias check (unknown, so it is not an outside package), then `ts_package` from [[Lang Module]], which names the package or returns nothing for a Node built-in or an unknown alias. Repository imports go to the [[Sink]] as paths. Package imports go through `import_package` and record the names taken.
+The caller passes two functions. `resolve` takes an import specifier such as `"./util/text"` and returns the module that file defines, or nothing when no such file is indexed. `is_alias` says that a specifier matches a path alias of the repository's tsconfig. `Extractor::target` uses both to sort each import into three kinds: a repository module, an outside package, or unknown. The order is: `resolve` first, then the alias check (unknown, so it is not an outside package), then `ts_package` from [[Lang Module]], which names the package or returns nothing for a Node built-in or an unknown alias. Repository imports go to the [[Sink]] as paths. Package imports go through `import_package` and record the names taken.
 
 After the walk, any name listed in an `export { a, b }` clause is made public.
 
@@ -72,7 +72,7 @@ They hold in place:
 - Inheritance, type mentions (generic parameters excluded) and value uses.
 - A TSX file parses and a component used as an element counts as a reference.
 
-The `cw-wiki` tests only scan fixtures and check the wiki. A scan test in `scan.rs` covers TypeScript path aliases and a pnpm workspace package end to end.
+The `cw-wiki` tests only scan fixtures and check the wiki. A scan test in `crates/cw-parse/src/scan.rs` covers TypeScript path aliases and a pnpm workspace package end to end.
 
 Left unprotected: the `is_alias` rule has no direct test here, and a plain `.ts` file with a type cast is not tested against the TSX grammar. Doc-comment fallbacks (a run of `//` lines) and broken source have no check.
 

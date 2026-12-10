@@ -59,7 +59,7 @@ The inline tests, one for each function, hold the main promises on tiny graphs.
 
 - PageRank scores add up to 1, a node that many others depend on ranks above those that depend on it, and equal nodes get equal scores.
 - Components group cycles: three nodes in a loop are one component, a second loop is another, and ids start at 0 for the lowest node.
-- Betweenness peaks at the node every route passes through, with the exact value 4, and is zero elsewhere.
+- Betweenness peaks at the node every route passes through, and is zero elsewhere.
 - The shortest path picks the route with fewer edges, and returns `None` when no route exists in that direction.
 
 The wiki tests, mainly the refactor and health ones, run these metrics on small repositories, for example to break cycles and rank hotspots.

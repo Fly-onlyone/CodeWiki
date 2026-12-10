@@ -59,7 +59,7 @@ cargo test -p cw-wiki --test explanations
 
 ## What the tests protect
 
-The inline tests of the evaluator build a small library and run programs against it. They hold that a component call is checked against the library, that an unknown or badly used component gives the error codes of the specification, that a missing root falls back to the library's root component with a warning, and that `signatures` prints the one-line form for prompts. The plugin test goes further: the picture reference that agents read must match the real library's limits and its examples must evaluate, so the prompt text and the checker cannot drift apart. The explanation tests send pictures through the same checker.
+The inline tests of the evaluator build a small library and run programs against it. They hold that a component call is checked against the library, that an unknown or badly used component gives the error codes of the specification, that a missing root falls back to the library's root component with a warning, and that `signatures` prints the one-line form for prompts. The plugin test goes further: it takes the real library of [[cw-illustrate]] and requires the picture reference that agents read to list every component, tone and limit, and every example in it to pass review. So the prompt text and the checker cannot drift apart. The explanation tests send pictures through the same checker.
 
 Left unprotected: that signatures and names come out in alphabetical order, that adding a component with an existing name replaces the old one, and that required parameters must come first. No test names those.
 

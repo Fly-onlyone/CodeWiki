@@ -74,7 +74,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-No test calls `Sink` on its own. The inline tests in `lang.rs` check the helpers beside it (module names for Python files, TypeScript specifier lookup and package names, NuGet ids and C# package names, text cleaning), not `Sink`.
+No test calls `Sink` on its own. The inline tests in `crates/cw-parse/src/lang.rs` check the helpers beside it (module names for Python files, TypeScript specifier lookup and package names, NuGet ids and C# package names, text cleaning), not `Sink`.
 
 `Sink` is held only through the extractors that use it. Their tests parse sample files and check what comes out: symbols with their spans, calls with their place in the source and method flag, value and type references, imports with aliases and globs, and inheritance, in the Python and TypeScript tests, and the same for the other languages in their own files. If `Sink` changed the shape of a call, a reference or an inherit fact, those tests would fail, but they would name the extractor, not `Sink`.
 

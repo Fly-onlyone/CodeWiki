@@ -8,7 +8,7 @@ tags: [core, cw-parse]
 
 ## What it does
 
-cw-parse turns a repository's source files into facts: symbols, imports, calls, type references and package data from build files. It uses tree-sitter grammars for Rust, Python, TypeScript and JavaScript, Java, Kotlin, C#, Go, C and C++, and needs no compiler. The index crate stores what it returns. The wiki, the dependency graph and the risk tools all rest on these facts.
+cw-parse turns a repository's source files into facts: symbols, imports, calls, type references and package data from build files. It also reads the GitHub Actions workflow files into facts. It uses tree-sitter grammars for Rust, Python, TypeScript and JavaScript, Java, Kotlin, C#, Go, C and C++, and needs no compiler. The index crate stores what it returns. The wiki, the dependency graph and the risk tools all rest on these facts.
 
 ## Source
 
@@ -17,9 +17,9 @@ cw-parse turns a repository's source files into facts: symbols, imports, calls, 
 
 ## How it works
 
-The crate is a library with one module per language, plus modules that read build files as data and never run them (Cargo, Go, Gradle, CMake, tsconfig and package.json, Python roots, C dependency files). `lib.rs` declares them and re-exports the main entry points, including `CFG_TEST_ATTR`, the marker for items compiled only for tests. One module, `ident`, is private: it holds `sanitize`, which turns a folder or file name into a segment of a qualified name, and the language extractors import it from there.
+The crate is a library with one module per language, plus modules that read build files as data and never run them (Cargo, Go, Gradle, CMake, tsconfig and package.json, Python roots, C dependency files) and [[Actions Module]], which reads a workflow file as YAML. `lib.rs` declares them and re-exports the main entry points, including `CFG_TEST_ATTR`, the marker for items compiled only for tests, and the `Workflow`, `Job`, `Step` and `Trigger` types. One module, `ident`, is private: it holds `sanitize`, which turns a folder or file name into a segment of a qualified name.
 
-`scan_repo` in [[Scan Module]] is the front door. It lists files with `list_files`, reads each `Cargo.toml` through [[Workspace Module]], reads the other build files, and sends each source file to its parser, for example `parse_rust`, `parse_python`, `parse_typescript_with`, `parse_java`, `parse_go` or `parse_c`. It returns a `RepoFacts` value. `Unlisted` from the same module tells, from a path alone, whether the walk would never list it, so a caller can skip a change that cannot affect the wiki.
+`scan_repo` in [[Scan Module]] is the front door. It lists files with `list_files`, reads each `Cargo.toml` through [[Workspace Module]], reads the other build files, reads the workflow files, and sends each source file to its parser, for example `parse_rust`, `parse_python`, `parse_typescript_with`, `parse_java`, `parse_go` or `parse_c`. It returns a `RepoFacts` value. `Unlisted` from the same module tells, from a path alone, whether the walk would never list it, so a caller can skip a change that cannot affect the wiki.
 
 The parsers only see one file at a time, so names stay unresolved. After parsing, `link_imports` in [[Lang Module]] sorts each import into repository code, an outside package or a language's own library. [[Resolve Module]] then links a call or type name to the symbol it means, using imports and the crate layout. [[Lang Module]] also holds the helpers and the fact collector [[Sink]] shared by the extractors.
 
@@ -27,6 +27,7 @@ The parsers only see one file at a time, so names stay unresolved. After parsing
 
 Modules:
 
+- [[Actions Module]] — GitHub Actions workflow files read into facts: the events that start a workflow, its jobs and their steps, and the names of the secrets and environment variables it uses.
 - [[C Module]] — C and C++ symbol and fact extraction, one walker for both languages.
 - [[Cdeps Module]] — the files a C or C++ project names its libraries in, other than `CMakeLists.txt` (see `cmake.rs`): `vcpkg.json`, `conanfile.txt`, `conanfile.py` and `conan.lock`.
 - [[Cfamily Module]] — what the scan decides about C and C++ before and after it parses a file: which language a `.h` is, which header and source form one module, what an `#include` names, and how the parts of a declaration become one symbol.
@@ -50,7 +51,7 @@ Modules:
 
 ## Tested by
 
-139 tests inline in the crate's source files.
+184 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-parse
@@ -63,19 +64,20 @@ All the tests of this crate are written inside its source files. There is no tes
 Three kinds of test stand here:
 
 - Extractor tests. Each language module parses a sample file and checks the symbols, signatures, docs, visibility, imports, calls (with their place in the source), type and value references and inheritance. A broken source must still give facts and set the error flag.
-- Build-file readers. Cargo, Go, Gradle, CMake, the C dependency files, the JavaScript build files and the Python roots are fed small texts and must give the right packages, roots, targets and dependencies. A text that does not parse gives nothing, not an error.
-- Scan tests in `scan.rs`. They write a fixture repository to a temporary folder and run `scan_repo`: they check which files are listed and which are not, the symbols, the edges with their confidence, outside uses, and the language-specific linking for every language the crate reads. Scanning twice gives equal facts.
+- Build-file readers. Cargo, Go, Gradle, CMake, the C dependency files, the JavaScript build files, the Python roots and the workflow files are fed small texts and must give the right packages, roots, targets, dependencies and jobs. A text that does not parse gives nothing, not an error.
+- Scan tests in `crates/cw-parse/src/scan.rs`. They write a fixture repository to a temporary folder and run `scan_repo`: they check which files are listed and which are not, the symbols, the edges with their confidence, outside uses, the workflow files, and the language-specific linking for every language the crate reads. Scanning twice gives equal facts.
 
 The tests of the wiki crate scan fixtures, but they check the wiki, not the facts.
 
-Left unprotected: the grammar versions are not pinned by a test, so a grammar upgrade shows up only where a sample uses the changed node. Resolution is a guess and no test measures how often it is right on real code. Size limits and unreadable files in a scan are not tested.
+Left unprotected: the grammar versions are not pinned by a test, so a grammar upgrade shows up only where a sample uses the changed node. Resolution is a guess and no test measures how often it is right on real code. Size limits and unreadable files in a source scan are not tested.
 
 ## Gotchas
 
 - Resolution works without a compiler. It is a best guess from imports and names, so macros, trait dispatch and generated code can stay unresolved.
 - Each language module extracts what it can from the syntax tree. Code that fails to parse well gives fewer facts, not an error.
-- Build files are only read, never run. A value that a build script computes is not seen.
+- Build files and workflow files are only read, never run. A value that a build script computes is not seen.
 - Each tree-sitter grammar is a separate dependency with its own version, so a grammar upgrade can change which node kinds the extractors see.
+- Workflow files are read with a YAML library, `serde-saphyr`, so the YAML rules of that library decide what a workflow file is.
 
 ## See also
 

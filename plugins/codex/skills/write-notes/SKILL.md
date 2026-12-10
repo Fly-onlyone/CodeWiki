@@ -63,6 +63,9 @@ Write only the sections the brief lists as yours. The brief also lists the secti
 | How it works | The path from a cause to its result: what starts it, what happens in which order, under which condition, and what happens on an error. Name the functions in backticks. In a flow or operations note the diagram or the commands stand above this text already; say what they do not show. |
 | What the tests protect | For a crate, module or type that a test reaches: the behaviour the tests hold in place, in terms of what the code promises, and what they leave unprotected. Only when the brief lists it. See "Notes about tests" below. |
 | What it protects | For a test suite note: the behaviour of the product that the suite guards, and what kind of tests these are. See "Notes about tests" below. |
+| What it checks | For a workflow note: what the workflow guards, in the product's terms, and for which events. See "Notes about CI" below. |
+| When it fails | For a workflow note: what a failure of each job usually means and what to do first. See "Notes about CI" below. |
+| Run it locally | For a workflow note: the commands a developer can run on their own machine, and what cannot be run locally. See "Notes about CI" below. |
 | Gotchas | What surprises: an order that matters, a limit, a value that must not change, a platform difference, a failure that is silent. One bullet for each. |
 | Wire-up | For an integration: where the package is set up, and how a call reaches it. |
 | Auth mode | For an integration: how it signs in, and where the secret comes from. Never a secret's value. |
@@ -95,6 +98,19 @@ Rules write the facts about tests and you write what they cannot see. Never copy
 - **The `Testing` note** is an operations note, and its sources are the repository's scripted and manual test files and the configuration files of its test runners. No other note explains them, so explain them here. The commands, the counts and the list of files no test reaches stand in the note as facts the rules write: leave them as they are.
   - `How it works`: the kinds of tests the repository has (tests inside the code, tests in their own folder, end to end runs, scripts, manual checks) and when each runs: on every commit, before a release, by hand. Say what each script does, from the script.
   - `Gotchas`: what the list of unreached files does and does not mean. A file in it is one that no test can reach through the dependency graph. It is not a measured coverage figure, and a test the index cannot follow, such as a script or a process another test starts, may run the file anyway. A file not in it has a test that reaches it, which says nothing about how well the test checks it. Write no percentages.
+
+### Notes about CI
+
+Rules write the facts about a repository's GitHub Actions workflows and you write what they cannot see. Never copy their facts into your sections: they keep them current and a copy goes stale.
+
+- **A workflow note** (`CI Workflow (<file>)`) is about one file of `.github/workflows`. CodeWiki writes `Source`, `Triggers` and `Jobs` from the file. You write three sections. Read the workflow file itself (it is the brief's first source), the local actions it uses (they are sources too), and open the scripts and commands it runs.
+  - `What it checks`: what the workflow guards, in the product's terms: which properties of the code or the release hold when it is green, and for which events. Do not list the jobs: `Jobs` has them.
+  - `When it fails`: for each job or group of steps that can fail for a different reason, what a failure usually means and what to do first: which step's output to read, which command to run again locally, which file to fix or regenerate. Write only causes that the file and its scripts show, never a guess.
+  - `Run it locally`: the commands of the workflow that a developer can run on their own machine, in the order the workflow runs them, in a `sh` code fence, copied from the file as written: never resolve an expression of `env`, `secrets` or `vars`, leave it as written, and replace a literal credential that stands in a command by its name. Then say in one or two sentences what cannot be run locally and why: a secret, a runner's operating system, a service, a signing key.
+- **Secrets and environment variables** are named, never valued. Never write a value, a token, or a guess of one. A command keeps an expression of `env`, `secrets` or `vars` as written, and a literal credential in a command is replaced by its name.
+- **A workflow note CodeWiki could not read** says so in its `Jobs` section. Write `What it checks` from the file as far as it can be read. Say in `When it fails` that the file cannot be read, and repeat what the sentence in `Jobs` says. Leave `Run it locally` to the commands that are readable.
+- **`From Push to Release`** is an operations note. Its `How it works` holds a diagram that CodeWiki draws, from events to workflows: keep it. Explain the path in words (`How it works` takes prose only, and a code block there is refused), after the diagram: what happens on a push, on a pull request, on a tag, on a schedule and on a manual start; which workflow gates which; where a release is built and published; and what Dependabot does when its configuration is among the sources. `Gotchas` holds what is easy to get wrong in the order of things: a tag pushed before the checks are green, a required secret, a workflow that runs only on the default branch.
+- The general rules above hold for these notes too: the cap on words, no line numbers, and a section left out when nothing true can be said, with no exception here.
 
 ## Pictures
 

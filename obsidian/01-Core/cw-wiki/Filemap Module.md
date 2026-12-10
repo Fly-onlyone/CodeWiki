@@ -20,9 +20,11 @@ The map has two kinds of note. A unit is the counterpart of a crate or a package
 
 `build` filters the repository's files to the file-level languages and groups them by `unit_dir`. A file at `<container>/<project>/...`, with a container such as `src`, `apps` or `tests`, belongs to the unit `<container>/<project>`. Every other file belongs to the root unit. A unit with fewer than `MIN_UNIT_FILES` files folds into the root unit. Next to parsed code, the root unit must also reach that size, so a few scripts beside a Rust workspace get no notes.
 
-`candidates` judges the folders of a unit from the deepest up. A folder gets a note when its own files, plus those rolled up from folders below that got none, number at least `MIN_FOLDER_FILES`. A smaller folder passes its files to its parent. `build` keeps at most `MAX_FOLDER_NOTES` folders, largest in lines first, using `cut` from [[Zones Module]]. Notes an agent explained (the `pinned` ids) are never cut while they still hold a file. `holder` finds the nearest folder with a note for a file. `unit_sections` and `folder_sections` write the note text, and `unit_summary` and `folder_summary` write the one-line summaries. `FileMap::home_summary` writes the sentence on the home note.
+`candidates` judges the folders of a unit from the deepest up. A folder gets a note when its own files, plus those rolled up from folders below that got none, number at least `MIN_FOLDER_FILES`. A smaller folder passes its files to its parent. `build` keeps at most `MAX_FOLDER_NOTES` folders, largest in lines first, using `cut` from [[Zones Module]]. Notes an agent explained (the `pinned` ids) are never cut while they still hold a file. `holder` finds the nearest folder with a note for a file.
 
-The wording helpers `count`, `join_and` and `title_case` come from [[Words Module]]; the `01-Core` folder name is `ZONE_CORE` from [[Zones Module]].
+`unit_sections` and `folder_sections` write the note text, and `unit_summary` and `folder_summary` write the one-line summaries. `FileMap::home_summary` writes the sentence on the home note. Every path in them goes through `path_span`, so a folder or file name with a backtick or another odd character cannot break the note or the lint.
+
+The wording helpers `count`, `join_and`, `path_span`, `title_case` and `title_safe` come from [[Words Module]]; the `01-Core` folder name is `ZONE_CORE` from [[Zones Module]].
 
 ## Items
 
@@ -52,7 +54,7 @@ And 15 more items.
 ## Depends on
 
 - [[Tally]] — uses `Tally`, `add`, `folders`, `language_names`
-- [[Words Module]] — uses `count`, `join_and`, `title_case`
+- [[Words Module]] — uses `count`, `join_and`, `path_span`, `title_case`
 - [[Zones Module]] — uses `ZONE_CORE`, `cut`
 - [[Scan Module]] — uses `RepoFacts`
 - [[Units Module]] — uses `slug`
@@ -94,7 +96,7 @@ Left unprotected: the exact one-line summaries of units and folders, the file li
 
 - A folder note id names the place only, so a change in a neighbour never renames it.
 - Unit slugs must not clash with folders parsed units already use; `unique` adds `-2`, `-3` and so on, ignoring case.
-- A note lists at most 40 files and cites at most 10 sources. The rest are only counted.
+- A note lists at most `MAX_FILES_LISTED` files, the largest by lines, and ends with a line that counts the rest. It cites at most `MAX_SOURCES` source files, so the rest are only counted.
 - A file with no lines read shows its size in bytes, or `empty`.
 
 ## See also

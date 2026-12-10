@@ -16,7 +16,7 @@ tags: [core, cw-parse]
 
 ## How it works
 
-An extractor fills the lists while it walks one syntax tree. [[Scan Module]] collects one `ParsedFile` per file and keeps the symbols. [[Lang Module]] then rewrites the imports of the Python, Java, Kotlin, C# and Go files. After that the [[Resolver]] reads all the files together. It matches each call, type mention and import to a known symbol and produces the edges of the graph.
+An extractor fills the lists while it walks one syntax tree. [[Scan Module]] collects one `ParsedFile` per file and keeps the symbols; when `has_errors` is set it adds the path to `files_with_errors`. [[Lang Module]] then rewrites the imports of the Python, Java, Kotlin, C# and Go files. After that the [[Resolver]] reads all the files together. It matches each call, type mention and import to a known symbol and produces the edges of the graph.
 
 The lists hold raw, unresolved paths as they were written in the source. For example a call stores the path segments of the callee and the module it was made in. Name lookup is the Resolver's job, not the extractor's.
 
@@ -71,7 +71,7 @@ They hold in place:
 - Impl facts, module declarations (inline or not), type mentions and the values a constant uses are recorded.
 - Broken source still gives the symbols before the error and sets `has_errors`.
 
-The `cw-wiki` tests only reach this type through a full scan of a fixture repository and check the wiki that comes out. They do not name any list of `ParsedFile`.
+The scan tests in `crates/cw-parse/src/scan.rs` assert that clean fixtures leave `files_with_errors` empty. The `cw-wiki` tests only reach this type through a full scan of a fixture repository and check the wiki that comes out. They do not name any list of `ParsedFile`.
 
 Left unprotected: no test checks that the other extractors fill the lists the same way, apart from their own sample files. Nothing checks that a list is empty by default for a language that never fills it, and nothing pins the exact content of the unresolved paths for a case the samples do not use.
 

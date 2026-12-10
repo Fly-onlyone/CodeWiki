@@ -4,13 +4,13 @@ tags: [core, cw-wiki, test-suite]
 
 # Tests of cw-wiki
 
-> Tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 93 tests.
+> Tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 95 tests.
 
 ## What it protects
 
 These are the tests of the wiki engine, outside the large pipeline file that has a note of its own. They guard, in groups:
 
-- The agents' queue: what waits, in which order (behind the code, never explained, incomplete), claims between agents, how a submission is woven into a note, which faults refuse it, and that a note its owner edited gets a proposal instead of a write.
+- The agents' queue: what waits, in which order (behind the code, never explained, incomplete), claims between agents, how a submission is woven into a note, which faults refuse it, and that a note its owner edited gets a proposal instead of a write. The same tests guard the rules for the notes about CI: a command block is accepted in `Run it locally` of a workflow note and a code block in `How it works` of the push-to-release guide is refused. They also guard how an explanation is judged behind: a file with Windows line endings holds up no note, and a hash recorded from raw bytes is renewed by a sync.
 - The test map: which test files reach which source files, for Rust, C#, Go, Java and Kotlin, C and C++, Python and JavaScript projects, the command that runs them, and the tests a change can break.
 - The briefing a session gets, including when a sync is ordered.
 - Git facts: history across moves and deletions, and what is recoverable.
@@ -38,7 +38,7 @@ Each file builds its own small fixture repository in a temporary folder, writes 
 
 ## Tests
 
-- `crates/cw-wiki/tests/explanations.rs` — 27 tests: `the_queue_lists_what_waits_and_counts_all_of_it`, `a_brief_says_which_sections_are_the_agents`, `a_submission_is_woven_into_the_note_and_recorded`, `a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again`, `a_sync_counts_as_waiting_only_what_the_queue_lists`, `a_submission_with_faults_writes_nothing_and_names_each`, `a_submission_against_an_older_note_or_older_facts_is_turned_back`, `a_sync_that_changes_no_fact_still_lets_the_note_be_written`, `a_file_with_crlf_line_endings_holds_up_no_note`, `an_explanation_recorded_from_raw_bytes_is_behind_only_when_they_change`, `a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees`, `pictures_follow_the_sections_that_are_sent`, `the_diagram_of_a_flow_stays_above_the_agents_words`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`, `a_fault_the_owner_wrote_is_not_held_against_the_agent`, `claimed_notes_are_left_out_of_the_queue_and_counted`, `every_lists_all_waiting_notes_and_marks_the_claimed`, `an_explained_tested_note_without_the_section_about_its_tests_waits_as_incomplete`, `no_count_of_incomplete_notes_is_written_when_there_is_none`, `a_hand_edited_incomplete_note_does_not_wait`, `behind_comes_first_then_never_explained_then_incomplete`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `the_section_about_tests_is_refused_for_a_note_no_test_reaches`, `the_section_about_tests_alone_completes_an_incomplete_note`, `a_section_sent_alone_keeps_what_the_other_sections_were_written_from`, `a_submission_that_writes_every_recorded_section_again_replaces_what_it_was_written_from`, `a_note_behind_the_code_that_lacks_the_section_about_tests_waits_as_behind`. Run: `cargo test -p cw-wiki --test explanations`.
+- `crates/cw-wiki/tests/explanations.rs` — 29 tests: `the_queue_lists_what_waits_and_counts_all_of_it`, `a_brief_says_which_sections_are_the_agents`, `a_submission_is_woven_into_the_note_and_recorded`, `a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again`, `a_sync_counts_as_waiting_only_what_the_queue_lists`, `a_submission_with_faults_writes_nothing_and_names_each`, `a_command_block_in_run_it_locally_of_a_workflow_note_is_accepted`, `a_code_block_in_how_it_works_of_the_guide_from_push_to_release_is_refused`, `a_submission_against_an_older_note_or_older_facts_is_turned_back`, `a_sync_that_changes_no_fact_still_lets_the_note_be_written`, `a_file_with_crlf_line_endings_holds_up_no_note`, `an_explanation_recorded_from_raw_bytes_is_behind_only_when_they_change`, `a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees`, `pictures_follow_the_sections_that_are_sent`, `the_diagram_of_a_flow_stays_above_the_agents_words`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`, `a_fault_the_owner_wrote_is_not_held_against_the_agent`, `claimed_notes_are_left_out_of_the_queue_and_counted`, `every_lists_all_waiting_notes_and_marks_the_claimed`, `an_explained_tested_note_without_the_section_about_its_tests_waits_as_incomplete`, `no_count_of_incomplete_notes_is_written_when_there_is_none`, `a_hand_edited_incomplete_note_does_not_wait`, `behind_comes_first_then_never_explained_then_incomplete`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `the_section_about_tests_is_refused_for_a_note_no_test_reaches`, `the_section_about_tests_alone_completes_an_incomplete_note`, `a_section_sent_alone_keeps_what_the_other_sections_were_written_from`, `a_submission_that_writes_every_recorded_section_again_replaces_what_it_was_written_from`, `a_note_behind_the_code_that_lacks_the_section_about_tests_waits_as_behind`. Run: `cargo test -p cw-wiki --test explanations`.
 - `crates/cw-wiki/tests/testmap.rs` — 23 tests: `maps_tests_to_the_files_they_reach`, `lists_the_tests_a_change_can_break`, `maps_csharp_tests_and_the_command_that_runs_them`, `lists_the_csharp_tests_a_change_can_break`, `maps_go_tests_and_the_command_that_runs_them`, `lists_the_go_tests_a_change_can_break`, `maps_jvm_tests_and_the_command_that_runs_them`, `lists_the_jvm_tests_a_change_can_break`, `maps_cpp_tests_and_the_command_that_runs_them`, `lists_the_cpp_tests_a_change_can_break`, `many_cpp_tests_in_one_run_run_whole`, `maps_python_tests_and_the_pytest_command_that_runs_them`, `a_python_project_without_pytest_runs_unittest_by_module_name`, `many_python_tests_run_by_file_and_then_whole`, `a_python_project_below_the_root_is_entered_first`, `maps_pnpm_workspace_tests_and_the_commands_that_run_them`, `each_manager_runs_a_test_file_its_own_way`, `node_test_runs_the_file_and_an_e2e_spec_only_follows_its_imports`, `many_js_test_files_run_whole`, `the_map_from_the_scan_is_the_map_from_the_index`, `a_test_file_carries_no_suite_note_in_its_json`, `the_nearest_test_files_are_the_ones_fewest_steps_away`, `check_notes_each_file_no_test_reaches`. Run: `cargo test -p cw-wiki --test testmap`.
 - `crates/cw-wiki/tests/briefing.rs` — 10 tests: `reports_a_missing_wiki_then_its_state`, `the_waiting_line_names_the_notes_that_lack_the_section_about_their_tests`, `the_line_about_waiting_notes_goes_when_none_waits`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`, `a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order`, `the_end_of_a_turn_orders_nothing_without_a_wiki_or_a_commit`, `the_waiting_line_orders_a_batch_for_each_host`, `a_folder_without_git_is_not_called_stale`, `a_linked_worktree_is_told_from_the_main_checkout`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`. Run: `cargo test -p cw-wiki --test briefing`.
 - `crates/cw-wiki/tests/git.rs` — 6 tests: `history_keeps_deleted_paths_and_follows_moves_to_their_end`, `a_deletion_that_is_not_committed_is_still_at_head`, `only_a_tracked_and_unchanged_note_is_recoverable`, `a_repository_inside_a_bigger_checkout_reads_its_own_paths`, `without_git_nothing_is_known_and_nothing_is_recoverable`, `only_a_change_a_sync_would_read_puts_the_wiki_behind`. Run: `cargo test -p cw-wiki --test git`.
@@ -54,6 +54,7 @@ Each file builds its own small fixture repository in a temporary folder, writes 
 
 ## Protects
 
+- [[Actions Module]]
 - [[Agentdocs Module]]
 - [[Analyze Module]]
 - [[Auto Explain Module]]
@@ -61,6 +62,7 @@ Each file builds its own small fixture repository in a temporary folder, writes 
 - [[C Module]]
 - [[Cfamily Module]]
 - [[Ci Module]]
+- [[Ci Module (render)]]
 - [[Cmake]]
 - [[Cmake Module]]
 - [[Commands Module]]
@@ -72,9 +74,7 @@ Each file builds its own small fixture repository in a temporary folder, writes 
 - [[Coverage Module]]
 - [[CPlan]]
 - [[CrateInfo]]
-- [[Csharp Module]]
-- [[Decisions Module]]
-- and 106 more
+- and 110 more
 
 ## Gotchas
 

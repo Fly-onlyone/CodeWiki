@@ -431,6 +431,7 @@ mod tests {
                 names: vec!["Deserialize".into(), "de::Visitor".into()],
             }],
             files_with_errors: vec![],
+            workflows: Vec::new(),
         }
     }
 

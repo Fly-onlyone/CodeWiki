@@ -21,19 +21,20 @@ Decides which wiki notes a repository gets. The vault is a set of curated concep
 `plan` then adds notes in this order:
 
 1. One crate note per unit.
-2. Module notes for modules that define something. In Rust, a private inline module needs 3 or more items. Outside Rust every file is a module, so it needs 3 items or 5 nested symbols. Tests and files covered by an adopted note are skipped. The best 300 by rank are kept.
+2. Module notes for modules that define something. A private inline Rust module needs 3 or more items. Outside Rust a file needs 3 items or 5 nested symbols. Tests and files covered by an adopted note are skipped. The best 300 by rank are kept.
 3. Type notes: per unit, the public types in the top quarter by rank, plus any with 3 or more children or 2 or more implementors, at most 12.
-4. Ownership: each symbol is mapped to the nearest enclosing note, falling back to its crate note.
+4. Ownership: each symbol is mapped to the nearest enclosing note, else its crate note.
 5. A dependency flow for 2 or more units, and up to 3 startup flows per unit.
 6. Integrations (at most 15), patterns (at most 10), a build note, and notes for source no parser maps.
-7. Test notes: one suite note per group of test files, in the folder of its unit. When the repository has tests or scripts of tests, one `Testing` operations note.
-8. One `_index` map per folder, then the home note.
+7. Test notes: one suite note per group of test files, and one `Testing` note when tests or test scripts exist.
+8. CI notes: one note per workflow file, and one `From Push to Release` guide when any workflow exists.
+9. One `_index` map per folder, then the home note.
 
-Test notes come after the others so a repository keeps every name it had before. Folders come from the `ZONE_*` constants of [[Zones Module]].
+Test and CI notes come last among the content notes so existing names stay. Folders come from the `ZONE_*` constants of [[Zones Module]].
 
 `pinned` holds the notes an agent explained. Every limit goes through `cut`, which keeps pinned notes past the limit.
 
-`startup_messages` walks calls breadth-first from an entry point, to depth 4, keeping only calls that cross between note owners. It stops at 14 messages and drops a flow with fewer than 2.
+`startup_messages` walks calls breadth-first from an entry point, to depth 4, keeping calls that cross between note owners. It stops at 14 messages; a flow with fewer than 2 is dropped.
 
 ## Items
 
@@ -42,7 +43,7 @@ Test notes come after the others so a repository keeps every name it had before.
 - `const MIN_MODULE_ITEMS: usize` — outside Rust every file is a module, so only those that hold this many items, or this many symbols counting nested ones, get a note.
 - `pub struct FlowMessage` — one step of a startup flow: `from` note calls into `to` note.
 - `pub enum Subject` — public enum; used by `Planned`.
-- `pub struct Planned` — public struct; used by `Doc::new`, `Plan`, `RenderCtx::render`, `RenderCtx::render_crate` and 16 more.
+- `pub struct Planned` — public struct; used by `Doc::new`, `Plan`, `RenderCtx::render`, `RenderCtx::render_crate` and 18 more.
 - `pub struct Plan` — public struct; used by `RenderCtx`, `RenderCtx::new`, `generate_with`, `plan` and 1 more.
 - [[Repo]] — lookup tables over the scanned facts.
 - `fn is_dotnet_build_file(path: &str) -> bool` — A file that builds or configures a .NET solution: the solution itself, the files every project below a folder takes, the SDK pin.
@@ -63,15 +64,15 @@ And 7 more private items with no comment.
 - [[Suites Module]] — uses `Suite`, `runner_configs`, `scripted_tests`, `suites`
 - [[Language]] — uses `from_path`, `has_symbol_support`, `is_c_family`
 - [[Filemap Module]] — uses `FileMap`, `build`
+- [[Words Module]] — uses `title_case`, `title_safe`
 - [[Unit]] — uses `Unit`, `is_rust`
 - [[Units]] — uses `all_rust`, `index_of`
-- [[C Module]] — uses `IMPL_ATTR`
 
 ## Used by
 
 - [[RenderCtx]] — from `RenderCtx`, `new`, `render`, `render_crate`
+- [[cw-wiki]] — from `render_push_to_release`, `render_suite`, `render_testing`, `render_workflow`
 - [[Generate Module]] — from `carry_moves`, `follow_units`, `generate_with`, `planned_path`
-- [[cw-wiki]] — from `render_suite`, `render_testing`
 - [[Render Module]] — from `new`
 - [[Test Notes Module]] — from `tested`
 - [[Repo]] — from `is_test`
@@ -96,7 +97,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline test pins `is_test_path`: whole path segments such as `tests` and `benches` mark a test, a similar name does not.
 
-The other tests reach `plan` only through a full generation of fixture repositories. They hold what a reader sees of it: which crates, modules, types, flows, integrations and patterns get notes, that suite and Testing notes appear for a repository with tests, that notes an agent explained stay in the plan, and that a second run of an unchanged repository plans the same notes under the same names.
+The other tests reach `plan` only through a full generation of fixture repositories. They hold what a reader sees of it: which crates, modules, types, flows, integrations and patterns get notes for several languages, that suite and Testing notes appear for a repository with tests, that workflow notes and the push-to-release guide appear only when workflow files exist, that notes an agent explained keep their place when the ranking would drop them, and that a second run of an unchanged repository plans the same notes under the same names.
 
 Left unprotected: no test aims at the numeric caps (300 modules, 12 types per crate, 15 integrations, 10 patterns) or at the cut rule that drops the rest, and the depth and message limits of startup flows are checked only on small fixtures. The rules for C and C++ header files and .NET build files are exercised only where a fixture happens to use them.
 
@@ -111,6 +112,7 @@ Left unprotected: no test aims at the numeric caps (300 modules, 12 types per cr
 - A startup flow beyond the three per unit is drawn only if it is pinned.
 - A C or C++ note also cites the files that implement what a header declares.
 - A repository read from facts alone (`Repo::new`) has no test map, so it plans no suite notes.
+- A suite note cites at most 10 files, those with the most tests.
 
 ## See also
 

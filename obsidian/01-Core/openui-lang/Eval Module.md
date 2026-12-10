@@ -67,7 +67,7 @@ cargo test -p cw-wiki --test explanations
 
 The inline tests hold the language rules of the evaluator. A statement may refer forward to one defined later, starting from `root`. The ternary example of the specification gives its value. The specification's error codes are reported. A missing root is handled with the warning first and the error when nothing fits. Expressions are computed and a field of a list is plucked as a column. Static documents refuse actions and cycles. Signatures print for prompts.
 
-Outside tests use the evaluator as a client. The plugin test checks that the picture reference given to agents follows the library: its limits are those of the code and its examples are programs that the evaluator accepts. The explanation tests submit notes with pictures and show that a bad picture is refused with its faults named, while a good one is woven into the note.
+Outside tests use the evaluator as a client, through `cw_illustrate`. The plugin test reads the picture reference that the plugins give to agents (`pictures.md`) and checks that it follows the library: its limits are those of the code, and each program in its `openui` examples passes the review. The explanation tests submit notes with pictures and show that a bad picture is refused with its faults named, while a good one is woven into the note and keeps following the section that is sent.
 
 Left unprotected: the built-in list functions beyond what the expression test touches, short-circuit `&&` and `||` returning an operand, division by zero giving null, the depth limit of 64 for references, and the once-per-statement error report. A change there passes unless a case happens to use it.
 

@@ -77,8 +77,9 @@ fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
         .filter(|path| is_workflow_path(path))
         .map(|path| {
             let full = root.join(path);
-            // A file over twice the limit stays over it whatever its line
-            // endings; a smaller one is measured by `parse_workflow`.
+            // A file over twice the limit is over it even with every line
+            // ending counted as one byte, so it is not read; a smaller one is
+            // read and measured on its bytes below.
             let too_big = std::fs::metadata(&full)
                 .is_ok_and(|meta| meta.len() > 2 * MAX_WORKFLOW_BYTES as u64);
             let workflow = if too_big {

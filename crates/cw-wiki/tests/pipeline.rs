@@ -5929,6 +5929,29 @@ fn a_folder_named_with_marks_gets_a_note_the_lint_and_its_links_accept() {
 }
 
 #[test]
+fn a_workflow_with_a_long_working_folder_and_many_commands_renders() {
+    let dir = fixture();
+    let folder = format!("{}a", "a/".repeat(499));
+    assert_eq!(folder.len(), 999);
+    let commands = vec!["x"; 5_000].join("; ");
+    write(
+        dir.path(),
+        ".github/workflows/long.yml",
+        &format!(
+            "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: {folder}\n    steps:\n      - run: {commands}\n"
+        ),
+    );
+    let started = std::time::Instant::now();
+    run_settled(dir.path());
+    let note = read(
+        &dir.path().join("obsidian"),
+        "05-Operations/CI Workflow (long.yml).md",
+    );
+    assert!(note.contains("1 job, started by `push`"), "{note}");
+    assert!(started.elapsed().as_secs() < 60);
+}
+
+#[test]
 fn a_workflow_with_an_empty_name_is_not_called_empty() {
     let dir = fixture();
     write(

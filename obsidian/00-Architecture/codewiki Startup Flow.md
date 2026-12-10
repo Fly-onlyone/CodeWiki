@@ -22,7 +22,7 @@ sequenceDiagram
     participant p4 as Proposal Review Module
     participant p5 as Briefing Module
     participant p6 as Hook Head Module
-    participant p7 as Agents Off Module
+    participant p7 as Hook Log Module
     p0->>p1: init()
     p0->>p2: init_console()
     p0->>p3: load()
@@ -36,7 +36,7 @@ sequenceDiagram
     p0->>p5: stop()
     p0->>p5: tool_place()
     p0->>p5: other_project()
-    p0->>p7: blocking()
+    p0->>p7: stats_text()
 ```
 
 `main` parses the command line with clap, then takes one of four paths, in this order.
@@ -60,7 +60,7 @@ sequenceDiagram
 - [[Proposal Review Module]]
 - [[Briefing Module]]
 - [[Hook Head Module]]
-- [[Agents Off Module]]
+- [[Hook Log Module]]
 
 ## Gotchas
 

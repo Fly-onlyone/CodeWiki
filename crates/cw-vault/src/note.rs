@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize};
 pub const TESTED_BY_SECTION: &str = "Tested by";
 /// The section of a code note where a coding agent says what its tests protect.
 pub const TESTS_SECTION: &str = "What the tests protect";
+/// The section of a code note where a coding agent says what the thing is for.
+pub const WHAT_IT_DOES_SECTION: &str = "What it does";
+/// The section of a note where a coding agent lists what can go wrong.
+pub const GOTCHAS_SECTION: &str = "Gotchas";
 
 /// What a note documents. Decides its section template and its zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -39,7 +43,7 @@ impl NoteKind {
             // What the thing is for comes before where it is and how it
             // runs: a reader new to the code starts at the purpose.
             Self::Concept => &[
-                "What it does",
+                WHAT_IT_DOES_SECTION,
                 "Source",
                 "How it works",
                 "Items",
@@ -47,7 +51,7 @@ impl NoteKind {
                 "Used by",
                 TESTED_BY_SECTION,
                 TESTS_SECTION,
-                "Gotchas",
+                GOTCHAS_SECTION,
                 "See also",
             ],
             Self::Suite => &[
@@ -98,7 +102,12 @@ impl NoteKind {
     /// rules write it. Empty for a kind no agent explains.
     pub fn agent_sections(self) -> &'static [&'static str] {
         match self {
-            Self::Concept => &["What it does", "How it works", TESTS_SECTION, "Gotchas"],
+            Self::Concept => &[
+                WHAT_IT_DOES_SECTION,
+                "How it works",
+                TESTS_SECTION,
+                GOTCHAS_SECTION,
+            ],
             Self::Suite => &["What it protects", "How it works", "Gotchas"],
             Self::Workflow => &["What it checks", "When it fails", "Run it locally"],
             Self::Flow | Self::Operations => &["How it works", "Gotchas"],

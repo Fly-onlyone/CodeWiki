@@ -45,8 +45,8 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[OpenAiEmbedder]]
 - [[Paths Module]]
 - [[Pending Module]]
-- [[Platform Module]]
-- and 18 more
+- [[Prefix Module]]
+- and 16 more
 
 ## Gotchas
 

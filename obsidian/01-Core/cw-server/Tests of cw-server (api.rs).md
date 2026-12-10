@@ -48,9 +48,9 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[NoteEntry]]
 - [[Paths Module]]
 - [[Pending Module]]
-- [[Platform Module]]
 - [[Proposal Module]]
-- and 20 more
+- [[Proposal Review Module]]
+- and 18 more
 
 ## Gotchas
 

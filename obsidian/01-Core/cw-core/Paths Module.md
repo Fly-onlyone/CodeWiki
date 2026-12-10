@@ -40,8 +40,8 @@ Says where CodeWiki keeps per-user files and which file holds a repository's ind
 
 - [[codewiki-app]] — from `keep_agents_out`, `let_agents_in`, `read_auto_explain`, `reload_agent_projects`
 - [[cw-client]] — from `check_remote`, `forget_remote`, `save_remote`, `saved_remote`
+- [[codewiki]] — from `agents`, `at`, `run`, `sentry_test`
 - [[codewiki-mcp]] — from `call`, `close_project`, `listed_folders`, `open_project`
-- [[codewiki]] — from `agents`, `of`, `run`, `sentry_test`
 - [[Service Module]] — from `open_existing_index_in`, `open_index`, `open_index_in`, `update`
 - [[Settings View Module]] — from `new`, `read_agents_off`
 - [[Proposal Review Module]] — from `load`, `save`

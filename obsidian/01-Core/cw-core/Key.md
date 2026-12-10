@@ -33,19 +33,20 @@ Members:
 ## Used by
 
 - [[cw-wiki]] — from `a_batch_decision_by_a_reviewer_records_who_decided`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `a_brief_says_which_sections_are_the_agents`, `a_change_the_rules_do_not_show_still_marks_the_explanation_behind`
-- [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `a_broken_list_silences_the_hook`, `a_failed_write_says_what_failed`, `a_file_in_another_project_with_a_wiki_briefs_once`
+- [[codewiki]] — from `a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called`, `a_backend_that_does_not_answer_costs_its_budget_and_the_card_still_comes`, `a_backend_that_runs_adds_who_imports_the_file`, `a_broken_list_is_reported_and_left_alone`
 - [[cw-server]] — from `a_backend_that_starts_behind_tries_once`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_listed_note_is_lent_to_one_agent`
 - [[Settings Module (cw-core)]] — from `ALL`, `EMBED_MODEL`, `EMBED_PROVIDER`, `LEMONADE_KEY`
 - [[Scan Module]] — from `a_workflow_file_has_one_size_whatever_its_line_endings`, `a_workflow_file_over_the_limit_gets_a_problem`, `a_workflow_file_that_is_not_text_and_too_large_is_too_large_in_both_line_endings`, `fixture`
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
 - [[Settings Module (cw-server)]] — from `ADDRESS_KEYS`, `EMBEDDER_KEYS`, `apply`, `change`
-- [[Manifests Module]] — from `a_description_found_once_is_kept_in_the_vault`, `a_nuget_description_comes_from_the_unpacked_package`, `reads_a_description_from_the_cargo_cache_and_node_modules`, `reads_node_modules_of_a_workspace_package_and_of_pnpms_store`
+- [[Own Project Tests Module]] — from `a_file_is_read_against_the_call_and_never_on_another_machine`, `a_file_that_changed_since_its_note_was_written_is_stale`, `a_vault_without_notes_or_a_note_text_is_no_wiki`, `the_wiki_of_a_project_answers_for_a_file_from_the_vault_alone`
 
 ## Tested by
 
 14 tests inline in `crates/cw-core/src/settings.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/proposals_cli.rs`, `crates/codewiki/tests/tests_command.rs`
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/proposals_cli.rs`, `crates/codewiki/tests/tests_command.rs`
+- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`

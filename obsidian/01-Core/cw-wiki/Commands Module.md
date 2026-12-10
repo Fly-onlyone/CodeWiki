@@ -66,12 +66,14 @@ And 7 more items.
 
 4 tests inline in `crates/cw-wiki/src/commands.rs`.
 
+- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-wiki --lib commands::
+cargo test -p codewiki --test hook
 cargo test -p codewiki --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations

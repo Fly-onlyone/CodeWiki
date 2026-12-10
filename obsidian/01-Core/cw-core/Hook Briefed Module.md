@@ -33,30 +33,40 @@ If not, the hook judges the root, speaks or not, and calls `mark`. `mark` adds t
 - `pub fn folder_key(path: &Path) -> String` — A folder as text that two spellings of one folder share: separators as `/`, no `\\?\` prefix, no trailing separator, and lower case on Windows, where case does not tell two folders apart. The path should be canonical.
 - `pub fn within(path: &Path, folder: &Path) -> bool` — whether `path` is `folder` or lies below it, by whole names.
 - `pub fn file(data_dir: &Path, session: &str) -> PathBuf` — path of the file for `session`. A session id that is not a plain name is hashed, so it can never name another folder.
-- `type Roots = BTreeMap<String, Vec<String>>` — what a session's file holds: the roots judged, for each agent.
-- `fn read(data_dir: &Path, session: &str) -> Roots` — private function, returns `Roots`; called by `mark`, `seen`.
+- `pub const CARD: &str` — prefix of a file that was given a full card.
+- `pub const LINE: &str` — prefix of a file that was given one line.
+- `pub const SEARCH: &str` — the value kept once the agent was reminded of the search tools.
+- `pub const NONE: &str` — prefix of a file of the session's project that no note describes: the hook said nothing about it, and says nothing at its next edits either. Never counted as a card.
+- `pub const LOCK_TRIES: u32` — how many times a hook tries to take a session's lock, `LOCK_WAIT` apart: well under 200 ms in all.
+- `pub const LOCK_WAIT: std::time::Duration` — the pause between two tries to take the lock.
+- `pub const LOCK_STALE: std::time::Duration` — how old a lock must be to be taken for one left by a hook that was killed. A hook holds it for a few milliseconds, and the host kills one after 5 s.
+- `pub fn value(prefix: &str, file: &Path) -> String` — the value kept for `file` with `prefix` (`CARD`, `LINE`, `NONE`).
+- [[Kept]] — what one agent of a session was given, read once.
+- `pub fn kept(data_dir: &Path, session: &str, agent: &str) -> Kept` — what `agent` of `session` was given, with one read and no lock. A missing or unreadable file says nothing was.
 - `pub fn seen(data_dir: &Path, session: &str, agent: &str, root: &Path) -> bool` — whether `agent` of `session` was judged for `root` before. A missing or unreadable file says no.
-- `pub fn mark(data_dir: &Path, session: &str, agent: &str, root: &Path) -> Result<()>` — keep `root` as judged for `agent` of `session`. Creates the folder when it is missing, writes through a draft so a reader never sees half a file, and deletes the oldest sessions when a new one takes the number past `MAX_SESSIONS`.
-- `const DRAFT_AGE: std::time::Duration` — how old a draft must be before it is taken for left over: a hook killed between its write and its rename leaves one, and no one reads it.
-- `fn prune(dir: &Path, keep: &Path)` — delete the drafts left over for a day, then the oldest session files beyond `MAX_SESSIONS`, never `keep`.
-- `fn prune_drafts(dir: &Path, age: std::time::Duration)` — delete the `*.tmp` drafts in `dir` that are older than `age`.
+- `pub fn mark(data_dir: &Path, session: &str, agent: &str, root: &Path) -> Result<bool>` — keep `root` as judged for `agent` of `session`, through `update`. `true` when this call kept it, `false` when it was kept already (by a hook of a parallel call).
+- `update` — change what `agent` of `session` was given, under the session's lock: read the file, let `decide` choose from what the agent has now the values to add and the answer, and write them in one write when any is new. Nothing is written when nothing is new. Creates the folder when it is missing, writes through a draft so a reader never sees half a file, and deletes the oldest sessions when a new one takes the number past `MAX_SESSIONS`. An error, a lock that cannot be taken included, keeps nothing.
+
+And 7 more items.
 
 ## Depends on
 
-- [[Error]] — uses `external`, `io`
+- [[Error]] — uses `external`, `invalid`, `io`
+- [[Kept]] — uses `Kept`, `has`, `root_seen`
 - [[Error Module]] — uses `Result`
 - [[Hash Module]] — uses `sha256_hex`
 - [[Key]] — uses `path`
 
 ## Used by
 
-- [[codewiki]] — from `stop_hook`, `tool_use_hook`
+- [[codewiki]] — from `edit_facts`, `listed_id`, `other_project_hook`, `own_project_hook`
+- [[Kept]] — from `cards`, `file_seen`, `has`, `root_seen`
 - [[Guard Module]] — from `same_folder`
 - [[Briefing Module]] — from `other_project`
 
 ## Tested by
 
-8 tests inline in `crates/cw-core/src/hook_briefed.rs`.
+14 tests inline in `crates/cw-core/src/hook_briefed.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
 

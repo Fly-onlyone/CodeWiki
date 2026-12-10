@@ -117,6 +117,8 @@ pub struct Model<'a> {
     pub agents_open: bool,
     /// Whether coding agents may remove projects from the list.
     pub agents_close: bool,
+    /// Whether the hook gives coding agents a file's wiki facts before an edit.
+    pub agents_facts: bool,
     /// The level of the app's log, by its name, and whether `CODEWIKI_LOG`
     /// fixes it.
     pub log_level: &'a str,
@@ -960,6 +962,7 @@ fn repositories(model: &Model) -> Vec<Block> {
     blocks.push(auto_explain_card(model));
     blocks.push(proposal_review_card(model));
     blocks.push(agent_projects_card(model));
+    blocks.push(agent_facts_card(model));
     blocks.push(agents_card(model));
     blocks
 }
@@ -1071,6 +1074,20 @@ fn agent_projects_card(model: &Model) -> Block {
                 locked: None,
             },
         ],
+    )
+}
+
+/// The switch for the wiki facts the hook gives an agent before an edit.
+fn agent_facts_card(model: &Model) -> Block {
+    card(
+        "Agents and edits",
+        vec![Block::Switch {
+            label: "Give agents a file's wiki facts before an edit".into(),
+            help: Some("Right before an agent's first edit of a file, CodeWiki gives it a short card with what the wiki note says about that file. It also reminds each agent once of CodeWiki's search tools.".into()),
+            on: model.agents_facts,
+            action: Action::AgentsFacts(!model.agents_facts),
+            locked: None,
+        }],
     )
 }
 
@@ -1373,6 +1390,7 @@ mod tests {
         review_danger_armed: bool,
         agents_open: bool,
         agents_close: bool,
+        agents_facts: bool,
         log_level_locked: bool,
         error_reports: Reporting,
         error_reports_on: bool,
@@ -1411,6 +1429,7 @@ mod tests {
                 review_danger_armed: false,
                 agents_open: cw_core::agent_projects::OPEN_DEFAULT,
                 agents_close: cw_core::agent_projects::CLOSE_DEFAULT,
+                agents_facts: cw_core::agent_facts::DEFAULT,
                 log_level_locked: false,
                 error_reports: Reporting::Switch,
                 error_reports_on: false,
@@ -1455,6 +1474,7 @@ mod tests {
                     review_danger_armed: self.review_danger_armed,
                     agents_open: self.agents_open,
                     agents_close: self.agents_close,
+                    agents_facts: self.agents_facts,
                     log_level: "info",
                     log_level_locked: self.log_level_locked,
                     logs_dir: "C:/data/logs",
@@ -1866,9 +1886,19 @@ mod tests {
         let actions = doc.actions();
         assert!(actions.contains(&Action::AgentsOpen(false)));
         assert!(actions.contains(&Action::AgentsClose(true)));
+        assert!(
+            words.contains("Give agents a file's wiki facts before an edit: on"),
+            "{words}"
+        );
+        assert!(
+            words.contains("what the wiki note says about that file"),
+            "{words}"
+        );
+        assert!(actions.contains(&Action::AgentsFacts(false)));
 
         fixture.agents_open = false;
         fixture.agents_close = true;
+        fixture.agents_facts = false;
         let doc = fixture.page(Category::Repositories);
         let words = doc.words();
         assert!(
@@ -1879,6 +1909,11 @@ mod tests {
         let actions = doc.actions();
         assert!(actions.contains(&Action::AgentsOpen(true)));
         assert!(actions.contains(&Action::AgentsClose(false)));
+        assert!(
+            words.contains("Give agents a file's wiki facts before an edit: off"),
+            "{words}"
+        );
+        assert!(actions.contains(&Action::AgentsFacts(true)));
     }
 
     #[test]
@@ -2606,6 +2641,7 @@ mod tests {
                 Action::ProposalReview(Mode::ApproveAll),
                 Action::AgentsOpen(false),
                 Action::AgentsClose(true),
+                Action::AgentsFacts(false),
                 Action::PickAgentsFolder
             ]
         );

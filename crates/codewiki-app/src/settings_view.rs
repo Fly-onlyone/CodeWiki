@@ -18,6 +18,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use cw_client::{Backend, Origin};
+use cw_core::agent_facts;
 use cw_core::agent_projects;
 use cw_core::agents_off::{self, Added, Removed};
 use cw_core::auto_explain::{self, Count};
@@ -120,6 +121,8 @@ pub struct State {
     agents_open: bool,
     /// Whether coding agents may remove projects from the list.
     agents_close: bool,
+    /// Whether the hook gives coding agents a file's wiki facts before an edit.
+    agents_facts: bool,
     menu: Option<OpenMenu>,
     /// Holds the focus while the list of a select is open.
     menu_focus: FocusHandle,
@@ -188,6 +191,7 @@ impl State {
             review_danger_armed: false,
             agents_open: agent_projects::open_allowed(&cw_core::paths::data_dir()),
             agents_close: agent_projects::close_allowed(&cw_core::paths::data_dir()),
+            agents_facts: agent_facts::allowed(&cw_core::paths::data_dir()),
             menu: None,
             menu_focus,
         };
@@ -1063,6 +1067,23 @@ impl AppView {
                 }
                 cx.notify();
             }
+            Action::AgentsFacts(on) => {
+                match agent_facts::save(&cw_core::paths::data_dir(), *on) {
+                    Ok(()) => {
+                        log::info!(
+                            "agents {} get a file's wiki facts before an edit",
+                            if *on { "now" } else { "no longer" }
+                        );
+                        self.settings.agents_facts = *on;
+                    }
+                    Err(error) => {
+                        log::warn!("the switch for wiki facts could not be saved: {error}");
+                        self.settings.error =
+                            Some("Could not save the switch for wiki facts.".into());
+                    }
+                }
+                cx.notify();
+            }
             Action::KeepAgentsOut(folder) => self.keep_agents_out(folder, cx),
             Action::LetAgentsIn(folder) => self.let_agents_in(folder, cx),
             Action::PickAgentsFolder => self.pick_agents_folder(cx),
@@ -1102,6 +1123,7 @@ impl AppView {
         let data = cw_core::paths::data_dir();
         self.settings.agents_open = agent_projects::open_allowed(&data);
         self.settings.agents_close = agent_projects::close_allowed(&data);
+        self.settings.agents_facts = agent_facts::allowed(&data);
     }
 
     /// Read the list of folders kept from coding agents again.
@@ -1399,6 +1421,7 @@ impl AppView {
                     review_danger_armed: self.settings.review_danger_armed,
                     agents_open: self.settings.agents_open,
                     agents_close: self.settings.agents_close,
+                    agents_facts: self.settings.agents_facts,
                     log_level: level,
                     log_level_locked: cw_core::logs::level_in_env().is_some(),
                     logs_dir: &logs_dir,

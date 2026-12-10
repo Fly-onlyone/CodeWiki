@@ -1058,6 +1058,7 @@ name = "codewiki"
 version = "0.8.1"
 dependencies = [
  "clap",
+ "cw-client",
  "cw-core",
  "cw-illustrate",
  "cw-index",

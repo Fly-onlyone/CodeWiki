@@ -44,21 +44,21 @@ Defined at the crate root:
 - `pub fn env_remote() -> Option<String>` — the address `CODEWIKI_URL` names, when it is set. It wins over a saved backend.
 - `pub fn uses_remote() -> bool` — whether clients use a backend in Docker or on another machine, named by `CODEWIKI_URL` or saved in the app's settings, rather than one on this machine. Such a backend is not this user's to stop.
 - `pub fn saved_remote() -> Option<Remote>` — the backend saved in the app's settings, without its token.
+- `pub fn named_url() -> Option<String>` — the address of the backend that is named, by `CODEWIKI_URL` or else by the app's settings when they use it, read without a network call. `None` when the backend on this machine is the one to use.
+- `pub fn is_loopback_url(url: &str) -> bool` — whether `url` names this machine by a loopback host: `localhost`, an address in `127.0.0.0/8`, or `[::1]`. Nothing is looked up.
 - `pub fn check_remote(url: &str, token: Option<&str>) -> Result<String, String>` — check that a CodeWiki backend answers at `url` and accepts `token`, and return its version. `token: None` checks with the saved token. Nothing is saved.
 - `pub fn save_remote(url: &str, token: Option<&str>) -> Result<(), String>` — save a backend's address and token and make every client on this machine use it: the app and an agent's MCP bridge alike. `token: None` keeps the token saved for the same address. Check it with `check_remote` first.
 - `pub fn use_local() -> Result<(), String>` — go back to the backend on this machine. The saved address and token are kept for the next time.
 - `pub fn forget_remote() -> Result<(), String>` — forget the saved backend and its token.
 - `pub fn encode(value: &str) -> String` — Percent-encode a query-string value.
-- `fn read_backend_file(data_dir: &Path) -> Option<(String, String)>` — private function, returns `Option<(String, String)>`; called by `Backend::running_in`.
 - `fn health_version(url: &str) -> Option<String>` — the version a backend reports, when it answers `/v1/health`. A backend that answers without a version reports an empty string.
-- `fn is_older(theirs: &str, ours: &str) -> bool` — whether a backend reporting `theirs` is older than this program. One that cannot be compared counts as not older, so it is kept.
 - `fn lock(starts: &Mutex<Starts>) -> MutexGuard<'_, Starts>` — private function, returns `MutexGuard<'_, Starts>`; called by `Backend::start_in`, `spawn_claimed`, `starts`.
 - `pub fn hold_starts(held: bool)` — keep this process from starting a backend, or let it again. The app holds starts while an update replaces the programs: a backend started then would run the program being replaced.
 - `fn spawn_backend(data_dir: &Path) -> Result<Child, String>` — start `codewiki serve` in the background.
 - `noted` — note a request in the log at Debug: its method, its route and how it ended. Never the query string, the token or a body. The HTTP client's own lines hold all three, and the logger keeps none of them (`cw_core::logs`).
 - `pub struct DecideResult` — what the backend did with one proposal of a batch.
 
-And 17 more items.
+And 19 more items.
 
 ## Depends on
 
@@ -72,6 +72,7 @@ And 17 more items.
 - [[Backend]] — from `Backend`, `answers`, `connect`, `decide_proposals`
 - [[codewiki-mcp]] — from `decide_proposal`, `get_architecture`, `get_blast_radius`, `get_context`
 - [[codewiki-app]] — from `backend_to_stop`, `connect`, `connect_remote`, `install_update`
+- [[codewiki]] — from `backend_skipped`, `backend_worker`
 - [[Review Module]] — from `decided_notices`, `written`
 - [[Markdown Module]] — from `encode`
 - [[Review View Module]] — from `decide`
@@ -79,7 +80,7 @@ And 17 more items.
 
 ## Tested by
 
-24 tests inline in the crate's source files.
+25 tests inline in the crate's source files.
 
 - [[Tests of cw-client]]
 

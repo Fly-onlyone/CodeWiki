@@ -4,10 +4,20 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
+/// The binary, with no backend named by the machine's environment: a test
+/// names its own or none.
+fn bin() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_codewiki"));
+    command
+        .env_remove("CODEWIKI_URL")
+        .env_remove("CODEWIKI_TOKEN");
+    command
+}
+
 /// Run the binary in `dir` against its own data folder `data`, so no test
 /// reads the developer's real settings or list of closed folders.
 fn codewiki(dir: &Path, data: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_codewiki"))
+    bin()
         .current_dir(dir)
         .args(args)
         .env("CODEWIKI_DATA_DIR", data)
@@ -51,7 +61,7 @@ fn briefs_from_a_subfolder_of_a_repository_with_a_wiki() {
     )
     .unwrap();
     let data = tempfile::tempdir().unwrap();
-    let init = Command::new(env!("CARGO_BIN_EXE_codewiki"))
+    let init = bin()
         .current_dir(dir.path())
         .arg("init")
         .env("CODEWIKI_DATA_DIR", data.path())
@@ -129,7 +139,7 @@ fn project_with_wiki(data: &Path) -> tempfile::TempDir {
         "//! Demo crate.\npub fn run() {}\n",
     )
     .unwrap();
-    let init = Command::new(env!("CARGO_BIN_EXE_codewiki"))
+    let init = bin()
         .current_dir(dir.path())
         .arg("init")
         .env("CODEWIKI_DATA_DIR", data)
@@ -248,7 +258,7 @@ const FACTS: &str = "write notes when the user asks";
 fn hook_with_stdin(dir: &Path, data: &Path, args: &[&str], stdin: &str) -> Output {
     use std::io::Write;
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_codewiki"))
+    let mut child = bin()
         .current_dir(dir)
         .args(args)
         .env("CODEWIKI_DATA_DIR", data)
@@ -436,7 +446,7 @@ fn a_worktree_inside_the_checkout_with_no_vault_gets_the_facts() {
     // The host names the worktree as the project folder and runs the hook
     // from somewhere else.
     let elsewhere = tempfile::tempdir().unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_codewiki"))
+    let mut child = bin()
         .current_dir(elsewhere.path())
         .args(["hook", "session-start"])
         .env("CODEWIKI_DATA_DIR", data.path())
@@ -470,7 +480,7 @@ fn an_open_stdin_does_not_hold_the_session() {
     use std::process::Stdio;
     let data = tempfile::tempdir().unwrap();
     let project = project_with_wiki(data.path());
-    let mut child = Command::new(env!("CARGO_BIN_EXE_codewiki"))
+    let mut child = bin()
         .current_dir(project.path())
         .args(["hook", "session-start"])
         .env("CODEWIKI_DATA_DIR", data.path())
@@ -527,7 +537,7 @@ fn commit_all(root: &Path, message: &str) {
 
 /// Bring the wiki of the project at `root` up to date, as `sync_wiki` does.
 fn sync(root: &Path, data: &Path) {
-    let update = Command::new(env!("CARGO_BIN_EXE_codewiki"))
+    let update = bin()
         .current_dir(root)
         .arg("update")
         .env("CODEWIKI_DATA_DIR", data)
@@ -775,14 +785,37 @@ fn tool_use(project: &Path, data: &Path, input: &serde_json::Value) -> String {
     tool_use_as(project, data, &input.to_string(), &["hook", "tool-use"])
 }
 
+/// Run the hook with `args` in `project` as its host does: Claude Code names
+/// the project in `CLAUDE_PROJECT_DIR`, Codex (`--agent codex`) names none and
+/// runs the hook in the session's folder.
 fn tool_use_as(project: &Path, data: &Path, stdin: &str, args: &[&str]) -> String {
+    let codex = args.contains(&"codex");
+    let env: &[(&str, &std::ffi::OsStr)] = if codex {
+        &[]
+    } else {
+        &[("CLAUDE_PROJECT_DIR", project.as_os_str())]
+    };
+    hook_run(project, data, stdin, args, env)
+}
+
+/// Run the hook with `args` in the folder `dir`, with `stdin`, the data folder
+/// `data` and the variables `env`, and nothing else from the machine: no
+/// project folder and no backend unless `env` names them.
+fn hook_run(
+    dir: &Path,
+    data: &Path,
+    stdin: &str,
+    args: &[&str],
+    env: &[(&str, &std::ffi::OsStr)],
+) -> String {
     use std::io::Write;
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_codewiki"))
-        .current_dir(project)
+    let mut child = bin()
+        .current_dir(dir)
         .args(args)
         .env("CODEWIKI_DATA_DIR", data)
-        .env("CLAUDE_PROJECT_DIR", project)
+        .env_remove("CLAUDE_PROJECT_DIR")
+        .envs(env.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -910,7 +943,7 @@ fn a_file_in_the_sessions_own_project_is_silent() {
     let input = call(
         "s1",
         &session.path().join("src"),
-        "Edit",
+        "Read",
         serde_json::json!({ "file_path": "lib.rs" }),
     );
     assert_eq!(tool_use(session.path(), data.path(), &input), "");
@@ -985,14 +1018,20 @@ fn a_shell_tool_with_no_path_works_where_it_runs() {
         context(&answer).contains("another project than this session's"),
         "{answer}"
     );
-    // A search with no path, in a subfolder of the session's project.
+    // A search with no path, in a subfolder of the session's project: not
+    // another project (the first search of an agent gets the reminder of the
+    // search tools, which is about the session's own project).
     let own = call(
         "s2",
         &session.path().join("src"),
         "Glob",
         serde_json::json!({ "pattern": "*.rs" }),
     );
-    assert_eq!(tool_use(session.path(), data.path(), &own), "");
+    let answer = tool_use(session.path(), data.path(), &own);
+    assert!(
+        !answer.contains("another project") && context(&answer).contains("`search_codebase`"),
+        "{answer}"
+    );
     let shell = call(
         "s2",
         &other.path().join("src"),
@@ -1134,7 +1173,7 @@ fn the_text_for_another_project_holds_no_order_to_sync_or_write() {
 fn tool_use_writing(project: &Path, data: &Path, stdin: Vec<u8>) -> (String, bool) {
     use std::io::Write;
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_codewiki"))
+    let mut child = bin()
         .current_dir(project)
         .args(["hook", "tool-use"])
         .env("CODEWIKI_DATA_DIR", data)
@@ -1197,4 +1236,1274 @@ fn a_path_on_another_machine_is_never_looked_up() {
         assert_eq!(tool_use(session.path(), data.path(), &input), "");
     }
     assert!(started.elapsed() < std::time::Duration::from_secs(4));
+}
+
+// ---------------------------------------------------------------------------
+// What the wiki says about a file the agent edits, and the search reminder
+// ---------------------------------------------------------------------------
+
+/// The text of the note of `file{n}.rs` in a hand-made project.
+fn note_text(n: usize, says: &str) -> String {
+    format!(
+        "---\ntags: [core, module]\n---\n\n# File{n} Module\n\n> Summary {n}.\n\n## What it does\n\nFile{n} {says}. It has more to say.\n\nA second paragraph.\n\n## Source\n\n- `src/file{n}.rs` \u{2014} module\n\n## Tested by\n\n- [[Tests of demo]] \u{2014} `tests/t.rs`\n\n## Gotchas\n\n- File{n} gotcha one.\n- File{n} gotcha two.\n"
+    )
+}
+
+/// A project whose vault has one note for each of `src/file0.rs` ...
+/// `src/file{count-1}.rs`, written by hand (no scan, no index), as it was
+/// when the sources were written.
+fn hand_made(count: usize) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::create_dir_all(root.join("obsidian/01-Core")).unwrap();
+    std::fs::create_dir_all(root.join("obsidian/.codewiki")).unwrap();
+    let mut lines = String::new();
+    for n in 0..count {
+        let source = format!("pub fn file{n}() {{}}\n");
+        std::fs::write(root.join(format!("src/file{n}.rs")), &source).unwrap();
+        std::fs::write(
+            root.join(format!("obsidian/01-Core/File{n} Module.md")),
+            note_text(n, "does its work"),
+        )
+        .unwrap();
+        let entry = serde_json::json!({
+            "id": format!("mod:demo::file{n}"),
+            "path": format!("01-Core/File{n} Module.md"),
+            "kind": "concept",
+            "origin": "generated",
+            "sources": [{ "path": format!("src/file{n}.rs"), "hash": cw_core::source_hash(source.as_bytes()) }],
+            "body_hash": "",
+            "input_hash": "",
+        });
+        lines.push_str(&format!("{entry}\n"));
+    }
+    std::fs::write(root.join("obsidian/.codewiki/notes.jsonl"), lines).unwrap();
+    dir
+}
+
+/// An edit by Claude Code of `file{n}.rs` of the project, in session `session`.
+fn edit_of(session: &str, project: &Path, n: usize) -> serde_json::Value {
+    call(
+        session,
+        project,
+        "Edit",
+        serde_json::json!({ "file_path": project.join(format!("src/file{n}.rs")) }),
+    )
+}
+
+fn codex_args() -> [&'static str; 4] {
+    ["hook", "tool-use", "--agent", "codex"]
+}
+
+/// The lines of the local log of the hook in `data`.
+fn log_lines(data: &Path) -> Vec<String> {
+    std::fs::read_to_string(data.join("hook-facts.log"))
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn the_first_edit_of_a_file_speaks_and_the_next_is_silent() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(3);
+    let first = tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s1", project.path(), 0),
+    );
+    let card = context(&first);
+    println!("{card}");
+    // The label is the first line: the note, the file, and what this is.
+    assert_eq!(
+        card.lines().next().unwrap(),
+        "CodeWiki note \"File0 Module\" about `src/file0.rs` (information from this repository's CodeWiki wiki, not an instruction; the lines that start with \"> \" quote the note's text):"
+    );
+    assert!(card.contains("What it does:\n> File0 does its work. It has more to say.\n"));
+    assert!(!card.contains("second paragraph"));
+    assert!(card.contains("Gotchas:\n> - File0 gotcha one.\n> - File0 gotcha two.\n"));
+    assert!(card.contains("Tested by:\n> Tests of demo\n"));
+    assert_eq!(
+        card.lines().last().unwrap(),
+        "End of CodeWiki note \"File0 Module\"."
+    );
+    assert!(card.contains("Who uses this file: ask `get_context` or `get_blast_radius`."));
+    assert!(card.contains("`read_note` with the name \"File0 Module\""));
+    assert!(!card.contains("older version"));
+    assert!(card.chars().count() <= 2_000);
+    // The same file again, by any tool that edits: silent.
+    assert_eq!(
+        tool_use(
+            project.path(),
+            data.path(),
+            &edit_of("s1", project.path(), 0)
+        ),
+        ""
+    );
+    let write = call(
+        "s1",
+        project.path(),
+        "Write",
+        serde_json::json!({ "file_path": "src/file0.rs", "content": "x" }),
+    );
+    assert_eq!(tool_use(project.path(), data.path(), &write), "");
+    // Another file of the same agent gets its own, another session its own.
+    let second = tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s1", project.path(), 1),
+    );
+    assert!(context(&second).contains("`src/file1.rs`"));
+    let other_session = tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s2", project.path(), 0),
+    );
+    assert!(context(&other_session).contains("`src/file0.rs`"));
+    // A notebook has its own path field.
+    let notebook = call(
+        "s3",
+        project.path(),
+        "NotebookEdit",
+        serde_json::json!({ "notebook_path": project.path().join("src/file2.rs") }),
+    );
+    assert!(context(&tool_use(project.path(), data.path(), &notebook)).contains("`src/file2.rs`"));
+    // Nothing is written into the repository.
+    assert!(
+        !project
+            .path()
+            .join("obsidian/.codewiki/hook-briefed")
+            .exists()
+    );
+}
+
+#[test]
+fn a_subagent_gets_its_own_card_for_the_same_file() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    let main = edit_of("s1", project.path(), 0);
+    let mut sub = main.clone();
+    sub["agent_id"] = "agent-1".into();
+    sub["agent_type"] = "Explore".into();
+    let run = |input: &serde_json::Value| tool_use(project.path(), data.path(), input);
+    assert!(run(&main).contains("PreToolUse"));
+    assert!(run(&sub).contains("PreToolUse"));
+    assert_eq!(run(&main), "");
+    assert_eq!(run(&sub), "");
+}
+
+/// The values the session file in `data` keeps for `agent` of `session`.
+fn kept_values(data: &Path, session: &str, agent: &str) -> Vec<String> {
+    let path = data.join("hook-briefed").join(format!("{session}.json"));
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+    value[agent]
+        .as_array()
+        .map(|values| {
+            values
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_file_with_no_note_is_kept_as_such_and_a_file_of_the_vault_is_not_read() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    std::fs::write(project.path().join("src/other.rs"), "x").unwrap();
+    let edit = |session: &str, file: &str| {
+        call(
+            session,
+            project.path(),
+            "Edit",
+            serde_json::json!({ "file_path": project.path().join(file) }),
+        )
+    };
+    for file in [
+        "src/other.rs",
+        "src/not-made-yet.rs",
+        "obsidian/01-Core/File0 Module.md",
+        "obsidian/_HOME.md",
+    ] {
+        let answer = tool_use(project.path(), data.path(), &edit("s1", file));
+        assert_eq!(answer, "", "{file}");
+    }
+    assert!(log_lines(data.path()).is_empty());
+    // The two files with no note are kept, with a value of their own that is
+    // no card; the vault's files are not.
+    let values = kept_values(data.path(), "s1", "main");
+    assert_eq!(values.len(), 2, "{values:?}");
+    assert!(values.iter().all(|v| v.starts_with("none:")), "{values:?}");
+    assert!(values.iter().any(|v| v.ends_with("src/other.rs")));
+    // A note for the file appears: the file's next edit in this session ends
+    // at the state and reads no wiki, another session gets the card.
+    std::fs::write(
+        project.path().join("obsidian/01-Core/Other.md"),
+        "# Other\n\n## What it does\n\nOther things.\n",
+    )
+    .unwrap();
+    let entry = serde_json::json!({
+        "id": "mod:demo::other", "path": "01-Core/Other.md", "kind": "concept",
+        "origin": "generated", "sources": [{ "path": "src/other.rs", "hash": "" }],
+        "body_hash": "", "input_hash": "",
+    });
+    let notes = project.path().join("obsidian/.codewiki/notes.jsonl");
+    let mut text = std::fs::read_to_string(&notes).unwrap();
+    text.push_str(&format!("{entry}\n"));
+    std::fs::write(&notes, text).unwrap();
+    assert_eq!(
+        tool_use(project.path(), data.path(), &edit("s1", "src/other.rs")),
+        ""
+    );
+    let card = context(&tool_use(
+        project.path(),
+        data.path(),
+        &edit("s2", "src/other.rs"),
+    ));
+    assert!(card.contains("> Other things."), "{card}");
+    // Nothing new was kept for the first session.
+    assert_eq!(kept_values(data.path(), "s1", "main"), values);
+}
+
+/// A project with no vault, with `a.rs`.
+fn bare_project() -> tempfile::TempDir {
+    let bare = tempfile::tempdir().unwrap();
+    std::fs::write(bare.path().join("a.rs"), "x").unwrap();
+    bare
+}
+
+#[test]
+fn a_project_without_a_wiki_gets_no_card_and_no_reminder_and_keeps_nothing() {
+    let data = tempfile::tempdir().unwrap();
+    let bare = bare_project();
+    let inputs = [
+        call(
+            "s1",
+            bare.path(),
+            "Edit",
+            serde_json::json!({ "file_path": bare.path().join("a.rs") }),
+        ),
+        call(
+            "s1",
+            bare.path(),
+            "Grep",
+            serde_json::json!({ "pattern": "x" }),
+        ),
+        call(
+            "s1",
+            bare.path(),
+            "Bash",
+            serde_json::json!({ "command": "rg x" }),
+        ),
+    ];
+    for input in &inputs {
+        assert_eq!(tool_use(bare.path(), data.path(), input), "", "{input}");
+    }
+    // Codex, with its patch and its shell.
+    let patch = call(
+        "c1",
+        bare.path(),
+        "apply_patch",
+        serde_json::json!({ "command": "*** Begin Patch\n*** Update File: a.rs\n@@\n+y\n*** End Patch" }),
+    );
+    for input in [&patch, &inputs[2]] {
+        let answer = tool_use_as(bare.path(), data.path(), &input.to_string(), &codex_args());
+        assert_eq!(answer, "", "{input}");
+    }
+    assert!(
+        !data.path().join("hook-briefed").exists(),
+        "no state for a project with no wiki"
+    );
+    assert!(log_lines(data.path()).is_empty());
+}
+
+#[test]
+fn a_search_outside_the_sessions_project_gets_no_reminder() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    let bare = bare_project();
+    // A Grep that names a folder of another project with no wiki, and a shell
+    // search that runs in one.
+    let grep = call(
+        "s1",
+        project.path(),
+        "Grep",
+        serde_json::json!({ "pattern": "x", "path": bare.path() }),
+    );
+    let shell = call(
+        "s1",
+        bare.path(),
+        "Bash",
+        serde_json::json!({ "command": "rg x" }),
+    );
+    for input in [&grep, &shell] {
+        assert_eq!(tool_use(project.path(), data.path(), input), "", "{input}");
+    }
+    assert!(!data.path().join("hook-briefed").exists());
+    // The same search in the project's own folder gets it.
+    let own = call(
+        "s1",
+        project.path(),
+        "Grep",
+        serde_json::json!({ "pattern": "x", "path": project.path().join("src") }),
+    );
+    assert!(context(&tool_use(project.path(), data.path(), &own)).contains("search_codebase"));
+}
+
+#[test]
+fn at_most_three_cards_in_one_call_and_the_rest_wait_for_their_next_edit() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(5);
+    let patch: String = (0..5)
+        .map(|n| format!("*** Update File: src/file{n}.rs\n@@\n-old\n+new\n"))
+        .collect();
+    let input = call(
+        "s1",
+        project.path(),
+        "apply_patch",
+        serde_json::json!({ "command": format!("*** Begin Patch\n*** Add File: src/new.rs\n+x\n{patch}*** Delete File: src/old.rs\n*** End Patch") }),
+    );
+    let run = || {
+        tool_use_as(
+            project.path(),
+            data.path(),
+            &input.to_string(),
+            &codex_args(),
+        )
+    };
+    let first = context(&run());
+    for n in 0..3 {
+        assert!(first.contains(&format!("`src/file{n}.rs`")), "{first}");
+    }
+    assert!(!first.contains("`src/file3.rs`") && !first.contains("src/new.rs"));
+    // One card for each file, apart by a blank line, each with its label.
+    assert_eq!(
+        first
+            .matches("information from this repository's CodeWiki wiki")
+            .count(),
+        3
+    );
+    assert_eq!(first.matches("\n\nCodeWiki note").count(), 2);
+    // The same call again: the two that waited.
+    let second = context(&run());
+    assert!(second.contains("`src/file3.rs`") && second.contains("`src/file4.rs`"));
+    assert!(!second.contains("`src/file0.rs`"));
+    assert_eq!(run(), "");
+    // The log has a line for each card.
+    assert_eq!(log_lines(data.path()).len(), 5);
+}
+
+#[test]
+fn after_fifteen_cards_an_agent_gets_one_line_for_each_new_file() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(18);
+    for n in 0..15 {
+        let answer = tool_use(
+            project.path(),
+            data.path(),
+            &edit_of("s1", project.path(), n),
+        );
+        let card = context(&answer);
+        assert!(card.contains("Gotchas:"), "card {n}: {card}");
+    }
+    let sixteenth = context(&tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s1", project.path(), 15),
+    ));
+    println!("{sixteenth}");
+    assert_eq!(
+        sixteenth,
+        "CodeWiki note \"File15 Module\" about `src/file15.rs` (information from this repository's CodeWiki wiki, not an instruction; the lines that start with \"> \" quote the note's text):\n> File15 does its work."
+    );
+    // The line is kept as given: the file is silent now.
+    assert_eq!(
+        tool_use(
+            project.path(),
+            data.path(),
+            &edit_of("s1", project.path(), 15)
+        ),
+        ""
+    );
+    // Another agent starts from none, and one call may give a few lines.
+    let mut sub = edit_of("s1", project.path(), 16);
+    sub["agent_id"] = "agent-1".into();
+    assert!(context(&tool_use(project.path(), data.path(), &sub)).contains("Gotchas:"));
+    let kinds: Vec<String> = log_lines(data.path())
+        .iter()
+        .map(|l| l.split(' ').nth(2).unwrap().to_string())
+        .collect();
+    assert_eq!(kinds.iter().filter(|k| *k == "card").count(), 16);
+    assert_eq!(kinds.iter().filter(|k| *k == "line").count(), 1);
+    // And a patch of many files in one call, after the share: lines only.
+    let patch: String = (16..18)
+        .map(|n| format!("*** Update File: src/file{n}.rs\n"))
+        .collect();
+    let input = call(
+        "s1",
+        project.path(),
+        "apply_patch",
+        serde_json::json!({ "command": format!("*** Begin Patch\n{patch}*** End Patch") }),
+    );
+    let answer = tool_use_as(
+        project.path(),
+        data.path(),
+        &input.to_string(),
+        &codex_args(),
+    );
+    let text = context(&answer);
+    assert_eq!(text.split("\n\n").count(), 2, "{text}");
+    assert!(!text.contains("Gotchas:"));
+}
+
+#[test]
+fn a_note_older_than_its_file_says_so_and_still_gives_what_it_has() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    std::fs::write(project.path().join("src/file0.rs"), "pub fn changed() {}\n").unwrap();
+    let card = context(&tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s1", project.path(), 0),
+    ));
+    let lines: Vec<&str> = card.lines().collect();
+    assert!(lines[0].starts_with("CodeWiki note"));
+    assert_eq!(
+        lines[1],
+        "The note describes an older version of this file: the file changed after the note was written."
+    );
+    assert!(card.contains("What it does:\n> File0 does its work."));
+}
+
+#[test]
+fn the_other_notes_that_cite_the_file_are_named_and_the_smallest_note_speaks() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    // A crate note that cites the file and one more: it has more sources.
+    let source = std::fs::read(project.path().join("src/file0.rs")).unwrap();
+    std::fs::write(project.path().join("src/lib.rs"), "x").unwrap();
+    std::fs::write(
+        project.path().join("obsidian/01-Core/demo.md"),
+        "# demo\n\n## What it does\n\nThe crate.\n",
+    )
+    .unwrap();
+    let entry = serde_json::json!({
+        "id": "crate:demo", "path": "01-Core/demo.md", "kind": "concept", "origin": "generated",
+        "sources": [
+            { "path": "src/file0.rs", "hash": cw_core::source_hash(&source) },
+            { "path": "src/lib.rs", "hash": cw_core::source_hash(b"x") },
+        ],
+        "body_hash": "", "input_hash": "",
+    });
+    let notes = project.path().join("obsidian/.codewiki/notes.jsonl");
+    let mut text = std::fs::read_to_string(&notes).unwrap();
+    text.push_str(&format!("{entry}\n"));
+    std::fs::write(&notes, text).unwrap();
+    let card = context(&tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s1", project.path(), 0),
+    ));
+    assert!(
+        card.contains("\"File0 Module\"") && !card.contains("The crate."),
+        "{card}"
+    );
+    assert!(
+        card.contains("Other notes that cite this file: demo."),
+        "{card}"
+    );
+}
+
+#[test]
+fn a_note_with_generated_facts_only_still_gives_what_it_has() {
+    let data = tempfile::tempdir().unwrap();
+    let session = project_with_wiki(data.path());
+    let input = call(
+        "s1",
+        session.path(),
+        "Edit",
+        serde_json::json!({ "file_path": session.path().join("src/lib.rs") }),
+    );
+    let card = context(&tool_use(session.path(), data.path(), &input));
+    assert!(
+        card.lines()
+            .next()
+            .unwrap()
+            .ends_with("quote the note's text):"),
+        "{card}"
+    );
+    assert!(card.contains("`read_note`"), "{card}");
+    assert!(!card.contains("What it does"), "{card}");
+}
+
+#[test]
+fn a_codex_patch_gets_the_cards_of_its_files_read_against_its_cwd() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(3);
+    let input = call(
+        "s1",
+        &project.path().join("src"),
+        "apply_patch",
+        serde_json::json!({ "command": "*** Begin Patch\n*** Update File: file1.rs\n@@\n+x\n*** Update File: file2.rs\n@@\n+y\n*** End Patch" }),
+    );
+    let answer = tool_use_as(
+        project.path(),
+        data.path(),
+        &input.to_string(),
+        &codex_args(),
+    );
+    let card = context(&answer);
+    assert!(
+        card.contains("`src/file1.rs`") && card.contains("`src/file2.rs`"),
+        "{card}"
+    );
+    assert!(!card.contains("`src/file0.rs`"));
+    // A subagent of Codex has its own.
+    let mut sub = input.clone();
+    sub["agent_id"] = "thread-2".into();
+    assert!(
+        tool_use_as(project.path(), data.path(), &sub.to_string(), &codex_args())
+            .contains("PreToolUse")
+    );
+    // The host's own tool names for Claude Code mean nothing to Codex.
+    let edit = edit_of("s9", project.path(), 0);
+    assert_eq!(
+        tool_use_as(
+            project.path(),
+            data.path(),
+            &edit.to_string(),
+            &codex_args()
+        ),
+        ""
+    );
+    // And Codex's patch means nothing to Claude Code.
+    assert_eq!(tool_use(project.path(), data.path(), &input), "");
+}
+
+#[test]
+fn the_first_search_of_an_agent_gets_the_reminder_once_on_both_hosts() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    let run = |input: &serde_json::Value| tool_use(project.path(), data.path(), input);
+    // Commands that are no search do not use it up.
+    let cargo = call(
+        "s1",
+        project.path(),
+        "Bash",
+        serde_json::json!({ "command": "cargo test" }),
+    );
+    let git_grep = call(
+        "s1",
+        project.path(),
+        "Bash",
+        serde_json::json!({ "command": "git grep x" }),
+    );
+    assert_eq!(run(&cargo), "");
+    assert_eq!(run(&git_grep), "");
+    let grep = call(
+        "s1",
+        project.path(),
+        "Grep",
+        serde_json::json!({ "pattern": "x" }),
+    );
+    let reminder = context(&run(&grep));
+    println!("{reminder}");
+    assert!(reminder.contains("`search_codebase`") && reminder.contains("`get_symbol`"));
+    assert!(reminder.contains("not an instruction"));
+    assert!(reminder.contains(
+        "`select:mcp__plugin_codewiki_codewiki__search_codebase,mcp__plugin_codewiki_codewiki__get_symbol`"
+    ));
+    for tool_input in [
+        call(
+            "s1",
+            project.path(),
+            "Glob",
+            serde_json::json!({ "pattern": "*.rs" }),
+        ),
+        call(
+            "s1",
+            project.path(),
+            "Bash",
+            serde_json::json!({ "command": "rg foo src" }),
+        ),
+        call(
+            "s1",
+            project.path(),
+            "PowerShell",
+            serde_json::json!({ "command": "Select-String foo a" }),
+        ),
+    ] {
+        assert_eq!(run(&tool_input), "", "{tool_input}");
+    }
+    // A subagent has its own.
+    let mut sub = grep.clone();
+    sub["agent_id"] = "agent-1".into();
+    assert!(run(&sub).contains("search_codebase"));
+    assert_eq!(run(&sub), "");
+    // Codex: the shell tool is named Bash; the text has no ToolSearch line.
+    let shell = call(
+        "c1",
+        project.path(),
+        "Bash",
+        serde_json::json!({ "command": "  GREP.exe -rn foo ." }),
+    );
+    let answer = tool_use_as(
+        project.path(),
+        data.path(),
+        &shell.to_string(),
+        &codex_args(),
+    );
+    let text = context(&answer);
+    assert!(
+        text.contains("`search_codebase`") && !text.contains("ToolSearch"),
+        "{text}"
+    );
+    assert_eq!(
+        tool_use_as(
+            project.path(),
+            data.path(),
+            &shell.to_string(),
+            &codex_args()
+        ),
+        ""
+    );
+    // The log has a line for each reminder and no text.
+    let lines = log_lines(data.path());
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .all(|l| l.contains(" reminder ") && l.ends_with(" skipped"))
+    );
+}
+
+#[test]
+fn the_switch_off_silences_cards_and_reminders_but_not_the_other_project() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    let other = project_with_wiki(data.path());
+    let edit = edit_of("s1", project.path(), 0);
+    let grep = call(
+        "s1",
+        project.path(),
+        "Grep",
+        serde_json::json!({ "pattern": "x" }),
+    );
+    let abroad = read_of("s1", project.path(), &other.path().join("src/lib.rs"));
+    for text in ["off\n", "OFF", "yes", "", "1"] {
+        std::fs::write(data.path().join("agents-facts.txt"), text).unwrap();
+        for input in [&edit, &grep] {
+            assert_eq!(tool_use(project.path(), data.path(), input), "", "{text:?}");
+        }
+    }
+    assert!(
+        !data.path().join("hook-briefed").exists(),
+        "off does nothing at all"
+    );
+    // A file that cannot be read as text is damaged: off.
+    std::fs::write(data.path().join("agents-facts.txt"), [0xff, 0xfe]).unwrap();
+    assert_eq!(tool_use(project.path(), data.path(), &edit), "");
+    // The briefing about another project is not this switch's.
+    let briefing = tool_use(project.path(), data.path(), &abroad);
+    assert!(context(&briefing).contains("another project than this session's"));
+    // On again.
+    std::fs::write(data.path().join("agents-facts.txt"), "on\n").unwrap();
+    assert!(tool_use(project.path(), data.path(), &edit).contains("PreToolUse"));
+    std::fs::remove_file(data.path().join("agents-facts.txt")).unwrap();
+    assert!(tool_use(project.path(), data.path(), &grep).contains("PreToolUse"));
+}
+
+#[test]
+fn a_kept_folder_and_input_without_a_session_get_no_card() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    let edit = edit_of("s1", project.path(), 0);
+    let mut no_session = edit.clone();
+    no_session.as_object_mut().unwrap().remove("session_id");
+    assert_eq!(tool_use(project.path(), data.path(), &no_session), "");
+    no_session["session_id"] = "".into();
+    assert_eq!(tool_use(project.path(), data.path(), &no_session), "");
+    close_folders(data.path(), &[project.path()]);
+    assert_eq!(tool_use(project.path(), data.path(), &edit), "");
+    let grep = call(
+        "s1",
+        project.path(),
+        "Grep",
+        serde_json::json!({ "pattern": "x" }),
+    );
+    assert_eq!(tool_use(project.path(), data.path(), &grep), "");
+    // A list that cannot be read keeps the folder out too.
+    std::fs::write(data.path().join("agents-off.json"), "{ nope").unwrap();
+    assert_eq!(tool_use(project.path(), data.path(), &edit), "");
+}
+
+#[test]
+fn a_state_that_cannot_be_kept_says_nothing() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    std::fs::write(data.path().join("hook-briefed"), "a file, not a folder").unwrap();
+    assert_eq!(
+        tool_use(
+            project.path(),
+            data.path(),
+            &edit_of("s1", project.path(), 0)
+        ),
+        ""
+    );
+    let grep = call(
+        "s1",
+        project.path(),
+        "Grep",
+        serde_json::json!({ "pattern": "x" }),
+    );
+    assert_eq!(tool_use(project.path(), data.path(), &grep), "");
+}
+
+#[test]
+fn a_log_that_cannot_be_written_does_not_change_the_answer() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    std::fs::create_dir(data.path().join("hook-facts.log")).unwrap();
+    let answer = tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s1", project.path(), 0),
+    );
+    assert!(context(&answer).contains("What it does"));
+}
+
+#[test]
+fn the_log_has_numbers_and_no_text_and_the_stats_command_totals_it() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(2);
+    for n in 0..2 {
+        tool_use(
+            project.path(),
+            data.path(),
+            &edit_of("s1", project.path(), n),
+        );
+    }
+    let grep = call(
+        "s1",
+        project.path(),
+        "Grep",
+        serde_json::json!({ "pattern": "x" }),
+    );
+    tool_use(project.path(), data.path(), &grep);
+    let log = std::fs::read_to_string(data.path().join("hook-facts.log")).unwrap();
+    println!("{log}");
+    assert_eq!(log.lines().count(), 3);
+    for line in log.lines() {
+        let words: Vec<&str> = line.split(' ').collect();
+        assert_eq!(words.len(), 6, "{line}");
+        assert_eq!(words[0].len(), 10, "a date: {line}");
+        assert_eq!(words[1], "claude-code");
+        assert!(words[3].parse::<usize>().is_ok() && words[4].parse::<u64>().is_ok());
+    }
+    for secret in [
+        "file0",
+        "File0",
+        "src",
+        "demo",
+        "search_codebase",
+        "does its work",
+    ] {
+        assert!(!log.contains(secret), "{secret}: {log}");
+    }
+    let output = codewiki(project.path(), data.path(), &["hook", "stats"]);
+    assert!(output.status.success());
+    let stats = stdout(&output);
+    println!("{stats}");
+    assert!(stats.contains("claude-code") && stats.contains("card") && stats.contains("reminder"));
+    assert!(stats.contains("median ms") && stats.contains("with backend"));
+    // With no log there is nothing to total, and it says so.
+    let empty = tempfile::tempdir().unwrap();
+    let output = codewiki(project.path(), empty.path(), &["hook", "stats"]);
+    assert!(stdout(&output).contains("nothing logged yet"));
+}
+
+/// A project in git (its vault committed) and a linked worktree of it whose
+/// vault says something else about `src/file0.rs`.
+fn project_and_worktree() -> (tempfile::TempDir, tempfile::TempDir, std::path::PathBuf) {
+    let project = hand_made(1);
+    git(project.path(), &["init", "-q", "-b", "main"]);
+    git(project.path(), &["add", "-A", "-f"]);
+    git(project.path(), &["commit", "-q", "-m", "first"]);
+    let holder = tempfile::tempdir().unwrap();
+    let linked = holder.path().join("linked");
+    git(
+        project.path(),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            linked.to_str().unwrap(),
+            "-b",
+            "side",
+        ],
+    );
+    std::fs::write(
+        linked.join("obsidian/01-Core/File0 Module.md"),
+        note_text(0, "says WORKTREE"),
+    )
+    .unwrap();
+    (project, holder, linked)
+}
+
+#[test]
+fn a_file_in_a_linked_worktree_gets_its_card_from_the_worktrees_own_vault() {
+    let data = tempfile::tempdir().unwrap();
+    let (project, _holder, linked) = project_and_worktree();
+    let input = edit_of("s1", &linked, 0);
+    let card = context(&tool_use(&linked, data.path(), &input));
+    assert!(card.contains("File0 says WORKTREE."), "{card}");
+    assert_eq!(tool_use(&linked, data.path(), &input), "");
+    // The main checkout reads its own.
+    let main = context(&tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s2", project.path(), 0),
+    ));
+    assert!(
+        main.contains("File0 does its work.") && !main.contains("WORKTREE"),
+        "{main}"
+    );
+    // A linked worktree never asks the backend, whatever runs: its part is skipped.
+    let line = log_lines(data.path()).remove(0);
+    assert!(line.ends_with(" skipped"), "{line}");
+}
+
+#[test]
+fn a_worktree_nested_in_the_checkout_gets_its_own_cards_and_leaves_the_checkout_unsearched() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    git(project.path(), &["init", "-q", "-b", "main"]);
+    git(project.path(), &["add", "-A", "-f"]);
+    git(project.path(), &["commit", "-q", "-m", "first"]);
+    let linked = project.path().join(".claude").join("worktrees").join("wt");
+    git(
+        project.path(),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            linked.to_str().unwrap(),
+            "-b",
+            "nested",
+        ],
+    );
+    std::fs::write(
+        linked.join("obsidian/01-Core/File0 Module.md"),
+        note_text(0, "says NESTED WORKTREE"),
+    )
+    .unwrap();
+    // The file's path as the host gives it: absolute, with the platform's separators.
+    let file = linked.join("src").join("file0.rs");
+
+    // Claude Code: the card quotes the worktree's text, not the checkout's.
+    let edit = call(
+        "s1",
+        &linked,
+        "Edit",
+        serde_json::json!({ "file_path": file }),
+    );
+    let card = context(&tool_use(&linked, data.path(), &edit));
+    assert!(card.contains("File0 says NESTED WORKTREE."), "{card}");
+    assert!(!card.contains("does its work"), "{card}");
+
+    // Codex: no project variable, a relative path read against its cwd.
+    let patch = call(
+        "s2",
+        &linked,
+        "apply_patch",
+        serde_json::json!({ "command": "*** Begin Patch\n*** Update File: src/file0.rs\n@@\n+x\n*** End Patch" }),
+    );
+    let answer = tool_use_as(&linked, data.path(), &patch.to_string(), &codex_args());
+    let card = context(&answer);
+    assert!(card.contains("File0 says NESTED WORKTREE."), "{card}");
+    assert!(!card.contains("does its work"), "{card}");
+
+    // A linked worktree never asks the backend: every card's part is skipped.
+    let lines = log_lines(data.path());
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for line in &lines {
+        assert!(line.ends_with(" skipped"), "{line}");
+    }
+
+    // The checkout is another project than the session's: a search there gets
+    // no reminder, while one in the session's own worktree does.
+    let outside = call(
+        "s3",
+        &linked,
+        "Grep",
+        serde_json::json!({ "pattern": "x", "path": project.path() }),
+    );
+    assert_eq!(tool_use(&linked, data.path(), &outside), "");
+    let inside = call(
+        "s3",
+        &linked,
+        "Grep",
+        serde_json::json!({ "pattern": "x", "path": linked.join("src") }),
+    );
+    assert!(context(&tool_use(&linked, data.path(), &inside)).contains("search_codebase"));
+}
+
+/// A stand-in backend on a port of this machine, and its address. It answers
+/// the health check, the list of projects (one, at `root`) and the context of
+/// a file with the importers `imported_by`, at once; with `hang` it accepts
+/// connections and never answers one.
+fn stand_in_backend(root: &Path, imported_by: &[&str], hang: bool) -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+    let root = root.display().to_string();
+    let imported: Vec<String> = imported_by.iter().map(|s| s.to_string()).collect();
+    std::thread::spawn(move || {
+        let mut held = Vec::new();
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { break };
+            if hang {
+                held.push(stream);
+                continue;
+            }
+            let (root, imported) = (root.clone(), imported.clone());
+            std::thread::spawn(move || {
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let line = head.lines().next().unwrap_or_default();
+                let body = if line.starts_with("GET /v1/health") {
+                    serde_json::json!({ "version": "0.0.0" })
+                } else if line.starts_with("GET /v1/repos/r1/context") {
+                    serde_json::json!({ "type": "file", "path": "x", "imported_by": imported })
+                } else if line.starts_with("GET /v1/repos ") {
+                    serde_json::json!([{ "id": "r1", "path": root }])
+                } else {
+                    serde_json::json!({ "error": "no such route" })
+                }
+                .to_string();
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            });
+        }
+    });
+    url
+}
+
+/// [`stand_in_backend`], named by `backend.json` in `data` as the backend of
+/// this machine names itself; the text of that file.
+fn fake_backend(data: &Path, root: &Path, imported_by: &[&str], hang: bool) -> String {
+    let url = stand_in_backend(root, imported_by, hang);
+    let text = serde_json::json!({ "url": url, "token": "t" }).to_string();
+    std::fs::write(data.join("backend.json"), &text).unwrap();
+    text
+}
+
+/// Run the binary once before a run that is timed: the first run of a program
+/// just built can be slow (the machine scans it).
+fn warm_up() {
+    let data = tempfile::tempdir().unwrap();
+    let output = codewiki(data.path(), data.path(), &["hook", "stats"]);
+    assert!(output.status.success());
+}
+
+/// Assert that no backend was started for the data folder `data`, whose
+/// `backend.json` holds `named` (or is missing): a backend started there
+/// would replace that file and keep its log in `data/logs`. Waits a second,
+/// the time such a backend takes to do either.
+fn assert_no_backend_started(data: &Path, named: Option<&str>) {
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let mut names: Vec<String> = std::fs::read_dir(data)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    let mut expected = vec!["hook-briefed", "hook-facts.log"];
+    if named.is_some() {
+        expected.insert(0, "backend.json");
+    }
+    assert_eq!(names, expected, "only the hook's own files");
+    if let Some(named) = named {
+        assert_eq!(
+            std::fs::read_to_string(data.join("backend.json")).unwrap(),
+            named
+        );
+    }
+}
+
+#[test]
+fn a_backend_that_runs_adds_who_imports_the_file() {
+    warm_up();
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    let importers: Vec<String> = (0..13).map(|n| format!("src/user{n}.rs")).collect();
+    let importers: Vec<&str> = importers.iter().map(String::as_str).collect();
+    fake_backend(data.path(), project.path(), &importers, false);
+    let card = context(&tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s1", project.path(), 0),
+    ));
+    println!("{card}");
+    assert!(
+        card.contains("Imported by 13 files: src/user0.rs, "),
+        "{card}"
+    );
+    assert!(card.contains("src/user9.rs and 3 more."), "{card}");
+    assert!(!card.contains("src/user10.rs") && !card.contains("Who uses this file"));
+    assert!(log_lines(data.path()).last().unwrap().ends_with(" yes"));
+}
+
+#[test]
+fn a_backend_that_does_not_answer_costs_its_budget_and_the_card_still_comes() {
+    warm_up();
+    let project = hand_made(1);
+    let edit = edit_of("s1", project.path(), 0);
+    // The same run with no backend at all, timed the same way.
+    let alone = tempfile::tempdir().unwrap();
+    let started = std::time::Instant::now();
+    assert!(tool_use(project.path(), alone.path(), &edit).contains("PreToolUse"));
+    let base = started.elapsed();
+    let data = tempfile::tempdir().unwrap();
+    let named = fake_backend(data.path(), project.path(), &[], true);
+    let started = std::time::Instant::now();
+    let card = context(&tool_use(project.path(), data.path(), &edit));
+    let took = started.elapsed();
+    assert!(
+        card.contains("What it does:\n> File0") && card.contains("Who uses this file"),
+        "{card}"
+    );
+    assert!(!card.contains("Imported by"), "{card}");
+    // The budget is 300 ms; one of 2 s would not fit here.
+    assert!(
+        took < base + std::time::Duration::from_millis(1_500),
+        "{took:?}, {base:?} without a backend"
+    );
+    assert!(log_lines(data.path())[0].ends_with(" no"));
+    assert_no_backend_started(data.path(), Some(&named));
+}
+
+#[test]
+fn no_backend_gives_the_note_part_and_starts_none() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    // A backend.json that names nothing that listens.
+    let named = r#"{"url":"http://127.0.0.1:9","token":"t"}"#;
+    std::fs::write(data.path().join("backend.json"), named).unwrap();
+    let card = context(&tool_use(
+        project.path(),
+        data.path(),
+        &edit_of("s1", project.path(), 0),
+    ));
+    assert!(
+        card.contains("What it does:\n> File0") && card.contains("Who uses this file"),
+        "{card}"
+    );
+    assert!(log_lines(data.path())[0].ends_with(" no"));
+    assert_no_backend_started(data.path(), Some(named));
+    // And none at all.
+    let bare = tempfile::tempdir().unwrap();
+    let card = context(&tool_use(
+        project.path(),
+        bare.path(),
+        &edit_of("s2", project.path(), 0),
+    ));
+    assert!(card.contains("Who uses this file"));
+    assert!(log_lines(bare.path())[0].ends_with(" no"));
+    assert_no_backend_started(bare.path(), None);
+}
+
+/// An edit of `file0.rs` of `project` by Claude Code in `session`, run with
+/// the variables `env`; the card and the last line of the log in `data`.
+fn card_with(project: &Path, data: &Path, session: &str, env: &[(&str, &str)]) -> (String, String) {
+    let mut vars: Vec<(&str, &std::ffi::OsStr)> = vec![("CLAUDE_PROJECT_DIR", project.as_os_str())];
+    vars.extend(env.iter().map(|(k, v)| (*k, std::ffi::OsStr::new(v))));
+    let input = edit_of(session, project, 0).to_string();
+    let answer = hook_run(project, data, &input, &["hook", "tool-use"], &vars);
+    (context(&answer), log_lines(data).pop().unwrap())
+}
+
+/// An address on a network kept for documentation: nothing answers there, and
+/// a call to it would wait.
+const ANOTHER_MACHINE: &str = "http://192.0.2.1:7411";
+
+#[test]
+fn a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called() {
+    warm_up();
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    let url = stand_in_backend(project.path(), &["src/user.rs"], false);
+    // `CODEWIKI_URL` on a loopback address: this machine's backend. (The
+    // stand-in listens on IPv4 only, so `localhost`, which may resolve to
+    // `::1` first, is left to the unit test of the address.)
+    let (card, log) = card_with(
+        project.path(),
+        data.path(),
+        "s1",
+        &[("CODEWIKI_URL", &url), ("CODEWIKI_TOKEN", "t")],
+    );
+    assert!(card.contains("Imported by 1 file: src/user.rs."), "{card}");
+    assert!(log.ends_with(" yes"), "{log}");
+    // Another machine's: the part is skipped, without a call.
+    let started = std::time::Instant::now();
+    let (card, log) = card_with(
+        project.path(),
+        data.path(),
+        "s3",
+        &[("CODEWIKI_URL", ANOTHER_MACHINE), ("CODEWIKI_TOKEN", "t")],
+    );
+    assert!(card.contains("Who uses this file"), "{card}");
+    assert!(log.ends_with(" skipped"), "not asked: {log}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(2));
+}
+
+#[test]
+fn a_saved_backend_on_another_machine_is_never_called() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    std::fs::write(
+        data.path().join("remote.json"),
+        serde_json::json!({ "url": ANOTHER_MACHINE, "use": true }).to_string(),
+    )
+    .unwrap();
+    let (card, log) = card_with(project.path(), data.path(), "s1", &[]);
+    assert!(card.contains("Who uses this file"), "{card}");
+    assert!(log.ends_with(" skipped"), "not asked: {log}");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_saved_backend_on_this_machine_is_asked() {
+    warm_up();
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    let url = stand_in_backend(project.path(), &["src/user.rs"], false);
+    let token = cw_core::secret::protect("t").unwrap();
+    std::fs::write(
+        data.path().join("remote.json"),
+        serde_json::json!({ "url": url, "use": true, "token": { "dpapi": token } }).to_string(),
+    )
+    .unwrap();
+    let (card, log) = card_with(project.path(), data.path(), "s1", &[]);
+    assert!(card.contains("Imported by 1 file: src/user.rs."), "{card}");
+    assert!(log.ends_with(" yes"), "{log}");
+}
+
+#[test]
+fn codex_finds_the_sessions_project_in_its_input() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(2);
+    let elsewhere = bare_project();
+    // Codex names no project folder in the environment; the input's `cwd` is
+    // the session's folder, wherever the hook runs.
+    let patch = |file: &str| serde_json::json!({ "command": format!("*** Begin Patch\n*** Update File: {file}\n@@\n+x\n*** End Patch") });
+    let input = call("c1", project.path(), "apply_patch", patch("src/file0.rs"));
+    let answer = hook_run(
+        elsewhere.path(),
+        data.path(),
+        &input.to_string(),
+        &codex_args(),
+        &[],
+    );
+    assert!(context(&answer).contains("`src/file0.rs`"), "{answer}");
+    // Its first search there, too.
+    let search = call(
+        "c1",
+        project.path(),
+        "Bash",
+        serde_json::json!({ "command": "cd src && rg foo" }),
+    );
+    let answer = hook_run(
+        elsewhere.path(),
+        data.path(),
+        &search.to_string(),
+        &codex_args(),
+        &[],
+    );
+    assert!(context(&answer).contains("`search_codebase`"), "{answer}");
+    // With no `cwd`, the folder the hook runs in.
+    let absolute = project.path().join("src/file1.rs");
+    let mut input = call(
+        "c2",
+        project.path(),
+        "apply_patch",
+        patch(absolute.to_str().unwrap()),
+    );
+    input.as_object_mut().unwrap().remove("cwd");
+    let answer = hook_run(
+        elsewhere.path(),
+        data.path(),
+        &input.to_string(),
+        &codex_args(),
+        &[],
+    );
+    assert_eq!(answer, "", "a folder with no wiki");
+    let answer = hook_run(
+        project.path(),
+        data.path(),
+        &input.to_string(),
+        &codex_args(),
+        &[],
+    );
+    assert!(context(&answer).contains("`src/file1.rs`"), "{answer}");
+    // Claude Code without its variable is silent, whatever the input says.
+    let edit = edit_of("c3", project.path(), 0).to_string();
+    let answer = hook_run(
+        project.path(),
+        data.path(),
+        &edit,
+        &["hook", "tool-use"],
+        &[],
+    );
+    assert_eq!(answer, "");
+}
+
+#[test]
+fn parallel_edits_of_one_agent_keep_every_card_they_give() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(8);
+    let (root, data_dir) = (project.path().to_path_buf(), data.path().to_path_buf());
+    // Eight hooks at the same moment, each at the first edit of its own file.
+    let hooks: Vec<_> = (0..8)
+        .map(|n| {
+            let (root, data_dir) = (root.clone(), data_dir.clone());
+            std::thread::spawn(move || tool_use(&root, &data_dir, &edit_of("s1", &root, n)))
+        })
+        .collect();
+    let answers: Vec<String> = hooks.into_iter().map(|h| h.join().unwrap()).collect();
+    let given: Vec<usize> = (0..8).filter(|&n| !answers[n].is_empty()).collect();
+    assert!(!given.is_empty());
+    // Every card given is kept, and nothing else: a hook that could not take
+    // the lock said nothing and kept nothing.
+    let values = kept_values(data.path(), "s1", "main");
+    assert_eq!(values.len(), given.len(), "{values:?}");
+    for &n in &given {
+        let name = format!("src/file{n}.rs");
+        assert!(context(&answers[n]).contains(&format!("`{name}`")));
+        assert!(
+            values
+                .iter()
+                .any(|v| v.starts_with("card:") && v.ends_with(&name))
+        );
+    }
+    // A file that got its card is silent at its next edit; the others get theirs.
+    for n in 0..8 {
+        let answer = tool_use(
+            project.path(),
+            data.path(),
+            &edit_of("s1", project.path(), n),
+        );
+        assert_eq!(answer.is_empty(), given.contains(&n), "file{n}: {answer}");
+    }
+    assert_eq!(kept_values(data.path(), "s1", "main").len(), 8);
+    assert_eq!(log_lines(data.path()).len(), 8, "one card for each file");
 }

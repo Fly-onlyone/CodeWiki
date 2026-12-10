@@ -93,28 +93,30 @@ fn both_plugins_start_the_same_server_and_hook() {
         } else {
             assert!(stops.is_empty(), "{plugin}: {stops:?}");
         }
-        // Before a tool call only Claude Code asks, for the same reason: the
-        // input and the answer are the ones its hooks reference describes.
-        // The matcher is a list of exact tool names: the file tools, the
-        // search tools and the two shells.
-        let uses = hooks["hooks"]["PreToolUse"].as_array();
-        if plugin == CLAUDE {
-            let uses = uses.expect(plugin);
-            assert_eq!(uses.len(), 1, "{plugin}");
-            assert_eq!(
-                uses[0]["matcher"],
-                "Read|Edit|Write|NotebookEdit|Grep|Glob|Bash|PowerShell"
-            );
-            let commands: Vec<&str> = uses[0]["hooks"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|hook| hook["command"].as_str())
-                .collect();
-            assert_eq!(commands, ["codewiki hook tool-use"]);
+        // Before a tool call both plugins ask, each with its host's tool
+        // names. The matcher is a list of exact names. Claude Code: the file
+        // tools, the search tools and the two shells. Codex: `apply_patch`,
+        // the tool that edits files (its matcher also accepts `Edit` and
+        // `Write` as aliases), and `Bash`, the name Codex gives its shell
+        // tools; Codex has no tool for search.
+        let uses = hooks["hooks"]["PreToolUse"].as_array().expect(plugin);
+        assert_eq!(uses.len(), 1, "{plugin}");
+        let (matcher, command) = if plugin == CLAUDE {
+            (
+                "Read|Edit|Write|NotebookEdit|Grep|Glob|Bash|PowerShell",
+                "codewiki hook tool-use",
+            )
         } else {
-            assert!(uses.is_none(), "{plugin}");
-        }
+            ("apply_patch|Bash", "codewiki hook tool-use --agent codex")
+        };
+        assert_eq!(uses[0]["matcher"], matcher, "{plugin}");
+        let commands: Vec<&str> = uses[0]["hooks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|hook| hook["command"].as_str())
+            .collect();
+        assert_eq!(commands, [command], "{plugin}");
         // No other event has a hook; one added here needs a test of its own.
         let mut events: Vec<&str> = hooks["hooks"]
             .as_object()
@@ -126,16 +128,23 @@ fn both_plugins_start_the_same_server_and_hook() {
         let expected: &[&str] = if plugin == CLAUDE {
             &["PreToolUse", "SessionStart", "Stop"]
         } else {
-            &["SessionStart"]
+            &["PreToolUse", "SessionStart"]
         };
         assert_eq!(events, expected, "{plugin}");
     }
 }
 
-/// A hook that hangs would hold every turn of the agent.
+/// A hook that hangs would hold every turn of the agent. Codex waits 600
+/// seconds for a hook that sets no `timeout`, so each of its hooks sets one.
 #[test]
-fn every_hook_of_the_claude_plugin_has_a_short_timeout() {
-    let hooks = json(&format!("{CLAUDE}/hooks/hooks.json"));
+fn every_hook_of_the_plugins_has_a_short_timeout() {
+    for (plugin, count) in [(CLAUDE, 3), (CODEX, 2)] {
+        every_hook_has_a_short_timeout(plugin, count);
+    }
+}
+
+fn every_hook_has_a_short_timeout(plugin: &str, count: usize) {
+    let hooks = json(&format!("{plugin}/hooks/hooks.json"));
     let mut seen = 0;
     for (event, groups) in hooks["hooks"].as_object().unwrap() {
         for hook in groups
@@ -152,7 +161,7 @@ fn every_hook_of_the_claude_plugin_has_a_short_timeout() {
             seen += 1;
         }
     }
-    assert_eq!(seen, 3);
+    assert_eq!(seen, count, "{plugin}");
 }
 
 /// The order at the end of a turn tells the agent to launch note-writers
@@ -467,7 +476,8 @@ fn claude_skills_are_named_after_their_folders() {
     }
     // Claude Code makes a skill a slash command by its folder's name:
     // `/codewiki:write-notes`.
-    assert_eq!(names, ["write-notes"]);
+    names.sort();
+    assert_eq!(names, ["using-codewiki", "write-notes"]);
 }
 
 #[test]
@@ -690,6 +700,99 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
     );
 }
 
+/// The tools the skill `using-codewiki` and the bridge's instructions name
+/// are tools the bridge has, the skill names every lookup tool, and the
+/// Claude Code copy says how to load deferred tools.
+#[test]
+fn using_codewiki_skills_name_the_tools_the_bridge_has() {
+    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let tools = [
+        "get_overview",
+        "get_architecture",
+        "search_codebase",
+        "get_answer",
+        "read_note",
+        "get_context",
+        "get_symbol",
+        "get_why",
+        "list_decisions",
+        "get_risk",
+        "get_blast_radius",
+        "get_dependency_path",
+        "get_change_risk",
+        "get_impacted_tests",
+        "get_hotspots",
+        "get_health",
+        "get_dead_code",
+        "get_coverage",
+        "get_security_findings",
+        "get_refactoring_plan",
+        "get_contracts",
+        "list_repos",
+        "get_workspace",
+        "sync_wiki",
+        "open_project",
+        "close_project",
+    ];
+    for plugin in [CLAUDE, CODEX] {
+        let skill = read(&format!("{plugin}/skills/using-codewiki/SKILL.md"));
+        assert_eq!(
+            frontmatter(&skill, "name").as_deref(),
+            Some("using-codewiki"),
+            "{plugin}"
+        );
+        assert!(
+            frontmatter(&skill, "description").is_some_and(|d| !d.is_empty()),
+            "{plugin}: no description"
+        );
+        for tool in tools {
+            assert!(skill.contains(&format!("`{tool}`")), "{plugin}: {tool}");
+            assert!(
+                bridge.contains(&format!("async fn {tool}(")),
+                "the bridge has no tool {tool}"
+            );
+        }
+    }
+    // Claude Code defers MCP tools; the skill says how to load them, with the
+    // prefix the plugin's other texts use.
+    let claude = read(&format!("{CLAUDE}/skills/using-codewiki/SKILL.md"));
+    assert!(claude.contains("`ToolSearch`") && claude.contains("`select:`"));
+    assert!(claude.contains("mcp__plugin_codewiki_codewiki__"));
+    assert!(claude.contains("`write-notes` skill"));
+
+    // The server's instructions name the groups they left out and point to
+    // the skill; each tool they name exists.
+    let start = bridge.find("instructions = \"").expect("the instructions");
+    let end = bridge[start..].find("\"\n)").expect("their end");
+    let instructions = &bridge[start..start + end];
+    for tool in [
+        "get_blast_radius",
+        "get_change_risk",
+        "get_risk",
+        "get_why",
+        "list_decisions",
+        "get_answer",
+        "get_architecture",
+        "get_dependency_path",
+        "get_contracts",
+        "get_workspace",
+        "get_health",
+        "get_hotspots",
+        "get_dead_code",
+        "get_coverage",
+        "get_security_findings",
+        "get_refactoring_plan",
+        "get_symbol",
+    ] {
+        assert!(instructions.contains(tool), "the instructions lack {tool}");
+        assert!(
+            bridge.contains(&format!("async fn {tool}(")),
+            "the bridge has no tool {tool}"
+        );
+    }
+    assert!(instructions.contains("the using-codewiki skill"));
+}
+
 #[test]
 fn skills_stop_at_the_agents_refusal() {
     // The bridge's refusal and the skills use one phrase, so an agent that
@@ -713,6 +816,7 @@ fn skills_stop_at_the_agents_refusal() {
         format!("{CLAUDE}/skills/write-notes/SKILL.md"),
         format!("{CLAUDE}/agents/note-writer.md"),
         format!("{CLAUDE}/agents/proposal-reviewer.md"),
+        format!("{CLAUDE}/skills/using-codewiki/SKILL.md"),
         format!("{CODEX}/skills/write-notes/SKILL.md"),
         format!("{CODEX}/skills/using-codewiki/SKILL.md"),
         format!("{CODEX}/skills/wiki-note-style/SKILL.md"),

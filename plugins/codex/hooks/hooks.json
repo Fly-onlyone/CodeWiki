@@ -11,6 +11,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "apply_patch|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "codewiki hook tool-use --agent codex",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

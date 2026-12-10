@@ -112,6 +112,8 @@ pub fn prepare_note_with(
             }
             continue;
         }
+        let line = neutralized(line);
+        let line = line.as_ref();
         if !in_fence && line.trim_start().starts_with("```mermaid") {
             mermaid = Some((line.to_string(), String::new()));
             continue;
@@ -144,6 +146,23 @@ pub fn prepare_note_with(
         }
     }
     out
+}
+
+/// A line of the note's own text with the names of the app's fence kinds
+/// ([`DIAGRAM_BLOCK`], [`FIGURE_BLOCK`]) broken by a non-breaking hyphen, when
+/// it opens a fence. The note is untrusted: only the fences the app writes
+/// itself may reach the renderers of those kinds, or a note could show any
+/// of the page's pictures where it likes.
+fn neutralized(line: &str) -> std::borrow::Cow<'_, str> {
+    let fenced = line.contains("```") || line.contains("~~~");
+    if !fenced || !(line.contains(DIAGRAM_BLOCK) || line.contains(FIGURE_BLOCK)) {
+        return line.into();
+    }
+    let mut out = line.to_string();
+    for name in [DIAGRAM_BLOCK, FIGURE_BLOCK] {
+        out = out.replace(name, &name.replace('-', "\u{2011}"));
+    }
+    out.into()
 }
 
 /// Replace wikilinks in one line of prose.
@@ -211,6 +230,25 @@ mod tests {
         assert!(out.contains(
             "```md\n## Gotchas\n```\n\n## Gotchas\n\n```codewiki-figure\n0\n```\n\nA.\n"
         ));
+    }
+
+    #[test]
+    fn a_note_cannot_write_the_apps_own_fences() {
+        for kind in [DIAGRAM_BLOCK, FIGURE_BLOCK] {
+            for fence in ["```", "~~~", "  ```", "> ```", "````"] {
+                let note = format!("# T\n\n{fence}{kind}\n0\n```\n");
+                let out = prepare_note_with(&note, &[], |_| Diagram::Image(0));
+                assert!(
+                    !out.contains(&format!("{fence}{kind}")),
+                    "{fence}{kind}: {out}"
+                );
+            }
+        }
+        // The fences the app writes stay.
+        let note = "# T\n\n```mermaid\nflowchart LR\n    A --> B\n```\n\n## S\n\ntext\n";
+        let out = prepare_note_with(note, &["S"], |_| Diagram::Image(0));
+        assert!(out.contains("```codewiki-diagram\n0\n```\n"));
+        assert!(out.contains("```codewiki-figure\n0\n```\n"));
     }
 
     #[test]

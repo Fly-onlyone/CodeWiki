@@ -12,7 +12,7 @@ This is the main gate for the repository's own code. When it is green, the Rust 
 
 It runs on every push to `main` and on every pull request. A new push to a pull request cancels the run it replaces. A run on `main` is never cancelled, so each commit there keeps a result.
 
-The release and Docker workflows are separate. `From Push to Release` shows how they follow from this one.
+The release and Docker workflows are separate. [[From Push to Release]] shows how they follow from this one.
 
 ## Source
 

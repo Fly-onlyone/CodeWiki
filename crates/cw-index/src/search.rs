@@ -60,28 +60,46 @@ fn normalized(text: &str) -> String {
 /// Bonus added to the score of a hit per rank step above the plain text match.
 const TIER_BONUS: f64 = 1000.0;
 
-/// How well a hit's title answers the query: 0 for a note titled like the
-/// query, 1 for a symbol or file whose name or path equals it, 2 for a note
-/// whose title starts with it or holds every word of it, 3 for the rest.
-fn tier(hit: &Hit, query: &str, query_words: &[String]) -> u8 {
-    let title = normalized(&hit.title);
-    if hit.kind == "note" {
-        if title == query {
-            return 0;
+/// The tiers below this one (0 and 1) answer a query by name; a merge with
+/// other matches keeps them on top.
+pub const PINNED_TIERS: u8 = 2;
+
+/// The query as the tiers read it.
+struct Probe<'a> {
+    /// Lower case, trimmed, without a trailing `.md`.
+    wanted: &'a str,
+    /// Lower case and trimmed, as typed.
+    typed: &'a str,
+    words: &'a [String],
+}
+
+impl Probe<'_> {
+    /// How well a hit's title answers the query: 0 for a note titled like
+    /// the query, 1 for a symbol or file whose name or path equals it, 2 for a
+    /// note whose title starts with it or holds every word of it, 3 for the
+    /// rest.
+    fn tier(&self, hit: &Hit) -> u8 {
+        let title = normalized(&hit.title);
+        if hit.kind == "note" {
+            if title == self.wanted {
+                return 0;
+            }
+            let title_words = words(&title);
+            let holds_every_word = self
+                .words
+                .iter()
+                .all(|w| title_words.iter().any(|t| t.starts_with(w.as_str())));
+            if title.starts_with(self.wanted) || holds_every_word {
+                return 2;
+            }
+            return 3;
         }
-        let title_words = words(&title);
-        let holds_every_word = query_words
-            .iter()
-            .all(|w| title_words.iter().any(|t| t.starts_with(w.as_str())));
-        if title.starts_with(query) || holds_every_word {
-            return 2;
+        let key = hit.key.to_lowercase();
+        if title == self.wanted || key == self.wanted || key == self.typed {
+            1
+        } else {
+            3
         }
-        return 3;
-    }
-    if title == query || hit.key.to_lowercase() == query {
-        1
-    } else {
-        3
     }
 }
 
@@ -144,8 +162,28 @@ impl Index {
         let Some(query) = fts_query(text) else {
             return Ok(Vec::new());
         };
+        Ok(self
+            .search_tiered(text, kind, limit)?
+            .into_iter()
+            .map(|(_, hit)| hit)
+            .collect())
+    }
+
+    /// [`Index::search`] with the tier of each hit (see [`PINNED_TIERS`]).
+    /// The hits of tier 0 and 1 answer the query by name; a caller that merges
+    /// other matches in keeps them above the merged list.
+    pub fn search_tiered(
+        &self,
+        text: &str,
+        kind: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<(u8, Hit)>> {
+        let Some(query) = fts_query(text) else {
+            return Ok(Vec::new());
+        };
         let query_words = words(text);
         let wanted = normalized(text);
+        let typed = text.trim().to_lowercase();
         let in_title = format!(
             "title : ({})",
             query_words
@@ -154,32 +192,99 @@ impl Index {
                 .collect::<Vec<_>>()
                 .join(" AND ")
         );
-        let mut hits = self.matches(&query, kind, limit, &wanted)?;
-        for hit in self.matches(&in_title, kind, limit, &wanted)? {
+        let probe = Probe {
+            wanted: &wanted,
+            typed: &typed,
+            words: &query_words,
+        };
+        let mut hits = self.matches(&query, kind, limit, &probe)?;
+        for hit in self.title_matches(&in_title, kind, limit, &probe)? {
             if !hits.iter().any(|h| h.kind == hit.kind && h.key == hit.key) {
                 hits.push(hit);
             }
         }
         let mut ranked: Vec<(u8, Hit)> = hits
             .into_iter()
-            .map(|hit| (tier(&hit, &wanted, &query_words), hit))
+            .map(|hit| (probe.tier(&hit), hit))
             .collect();
         for (rank, hit) in &mut ranked {
             hit.score += f64::from(3 - *rank) * TIER_BONUS;
         }
         ranked.sort_by(|(_, a), (_, b)| b.score.total_cmp(&a.score).then(a.key.cmp(&b.key)));
         ranked.truncate(limit);
-        Ok(ranked.into_iter().map(|(_, hit)| hit).collect())
+        Ok(ranked)
+    }
+
+    /// Every document whose title matches the full-text query, best `limit` by
+    /// tier and score. The tier is decided here, not by SQLite, which folds
+    /// the case of ASCII letters only; the snippets are read for the kept
+    /// ones alone.
+    fn title_matches(
+        &self,
+        query: &str,
+        kind: Option<&str>,
+        limit: usize,
+        probe: &Probe,
+    ) -> Result<Vec<Hit>> {
+        let err = db("searching titles");
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT rowid, kind, key, title, -bm25(documents, 0.0, 0.0, 5.0, 1.0) \
+                 FROM documents \
+                 WHERE documents MATCH ?1 AND (?2 IS NULL OR kind = ?2)",
+            )
+            .map_err(&err)?;
+        let rows = stmt
+            .query_map(params![query, kind], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    Hit {
+                        kind: r.get(1)?,
+                        key: r.get(2)?,
+                        title: r.get(3)?,
+                        snippet: String::new(),
+                        score: r.get(4)?,
+                    },
+                ))
+            })
+            .map_err(&err)?;
+        let mut found: Vec<(u8, i64, Hit)> = Vec::new();
+        for row in rows {
+            let (rowid, hit) = row.map_err(&err)?;
+            found.push((probe.tier(&hit), rowid, hit));
+        }
+        found.sort_by(|(ta, _, a), (tb, _, b)| {
+            ta.cmp(tb)
+                .then(b.score.total_cmp(&a.score))
+                .then(a.key.cmp(&b.key))
+        });
+        found.truncate(limit);
+        let mut snippet = self
+            .conn
+            .prepare(
+                "SELECT snippet(documents, 3, '', '', ' … ', 24) \
+                 FROM documents WHERE documents MATCH ?1 AND rowid = ?2",
+            )
+            .map_err(&err)?;
+        let mut out = Vec::with_capacity(found.len());
+        for (_, rowid, mut hit) in found {
+            hit.snippet = snippet
+                .query_row(params![query, rowid], |r| r.get(0))
+                .map_err(&err)?;
+            out.push(hit);
+        }
+        Ok(out)
     }
 
     /// The best `limit` documents for one full-text query, those titled or
-    /// named exactly `wanted` first.
+    /// named exactly like the text first.
     fn matches(
         &self,
         query: &str,
         kind: Option<&str>,
         limit: usize,
-        wanted: &str,
+        probe: &Probe,
     ) -> Result<Vec<Hit>> {
         let err = db("searching");
         let mut stmt = self
@@ -190,21 +295,24 @@ impl Index {
                         -bm25(documents, 0.0, 0.0, 5.0, 1.0) AS score \
                  FROM documents \
                  WHERE documents MATCH ?1 AND (?2 IS NULL OR kind = ?2) \
-                 ORDER BY (lower(trim(title)) IN (?4, ?4 || '.md') OR lower(key) = ?4) DESC, \
+                 ORDER BY (lower(trim(title)) IN (?4, ?4 || '.md') OR lower(key) = ?5) DESC, \
                           score DESC, key \
                  LIMIT ?3",
             )
             .map_err(&err)?;
         let rows = stmt
-            .query_map(params![query, kind, limit as i64, wanted], |r| {
-                Ok(Hit {
-                    kind: r.get(0)?,
-                    key: r.get(1)?,
-                    title: r.get(2)?,
-                    snippet: r.get(3)?,
-                    score: r.get(4)?,
-                })
-            })
+            .query_map(
+                params![query, kind, limit as i64, probe.wanted, probe.typed],
+                |r| {
+                    Ok(Hit {
+                        kind: r.get(0)?,
+                        key: r.get(1)?,
+                        title: r.get(2)?,
+                        snippet: r.get(3)?,
+                        score: r.get(4)?,
+                    })
+                },
+            )
             .map_err(&err)?;
         rows.collect::<rusqlite::Result<Vec<Hit>>>().map_err(&err)
     }
@@ -387,6 +495,46 @@ mod tests {
         assert_eq!(hits[0].key, ".github/workflows/ci.yml");
         let hits = index.search("ci::run", None, 10).unwrap();
         assert_eq!(hits[0].key, "ci::run");
+    }
+
+    #[test]
+    fn a_file_path_typed_with_its_extension_is_an_exact_match() {
+        let mut index = Index::open_in_memory().unwrap();
+        index
+            .replace_documents(
+                &["file", "note"],
+                &[
+                    doc("file", "docs/guide.md", "guide.md", "docs guide md"),
+                    doc(
+                        "note",
+                        "Guide Notes.md",
+                        "Docs Guide Notes",
+                        "docs/guide.md docs guide md",
+                    ),
+                ],
+            )
+            .unwrap();
+        let hits = index.search_tiered("Docs/Guide.md", None, 10).unwrap();
+        assert_eq!((hits[0].0, hits[0].1.key.as_str()), (1, "docs/guide.md"));
+    }
+
+    #[test]
+    fn a_title_with_non_ascii_letters_is_found_among_many_title_matches() {
+        let mut index = Index::open_in_memory().unwrap();
+        let mut docs: Vec<Document> = (0..30)
+            .map(|n| {
+                doc(
+                    "note",
+                    &format!("a{n:02}.md"),
+                    &format!("Über Weg {n}"),
+                    "über weg ".repeat(5).as_str(),
+                )
+            })
+            .collect();
+        docs.push(doc("note", "z.md", "Über Weg", &"x ".repeat(500)));
+        index.replace_documents(&["note"], &docs).unwrap();
+        let hits = index.search_tiered("über weg", None, 5).unwrap();
+        assert_eq!((hits[0].0, hits[0].1.key.as_str()), (0, "z.md"));
     }
 
     #[test]

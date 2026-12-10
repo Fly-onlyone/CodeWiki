@@ -6,7 +6,7 @@
     "description": "GPUI Kit: one dependency for building desktop applications with GPUI, GPUI Base, GPUI Component and default assets."
   },
   "gpui_mui": {
-    "description": "Unofficial port of Material UI components and Motion springs to GPUI"
+    "description": "Unofficial port of Material UI components to GPUI, with motion from GPUI Kinetic"
   },
   "rusqlite": {
     "description": "Ergonomic wrapper for SQLite"

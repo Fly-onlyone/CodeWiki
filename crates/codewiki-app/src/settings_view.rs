@@ -38,7 +38,7 @@ use crate::mui::button::{Button, IconButton};
 use crate::mui::feedback::{self, Tone};
 use crate::mui::list::ListItemButton;
 use crate::mui::menu::{Menu, MenuItem, MenuSection};
-use crate::mui::motion::{NOTE_HOLD, scaled};
+use crate::mui::motion::scaled;
 use crate::mui::tokens::Variant;
 use crate::mui::{select, surfaces};
 use crate::settings::{Category, FieldId, Note};
@@ -51,6 +51,8 @@ use crate::{AppView, Page, glass, icons, motion, prefs, themes, update, zoom};
 pub const LOG_LEVEL_PREF: &str = "log_level";
 /// How long the app waits before it asks again how far the embedding job is.
 const JOB_PAUSE: std::time::Duration = std::time::Duration::from_secs(1);
+/// How long "Saved" stays beside a setting.
+const NOTE_HOLD: std::time::Duration = std::time::Duration::from_millis(2500);
 
 /// The list of a select that is open.
 struct OpenMenu {

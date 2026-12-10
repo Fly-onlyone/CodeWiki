@@ -20,7 +20,7 @@ Imported by 3 source files. Main users:
 
 ## Configuration
 
-- `crates/codewiki-app/Cargo.toml`, `crates/cw-update/Cargo.toml` — declare the dependency: version `0.100`, locked `0.100.0`
+- `crates/codewiki-app/Cargo.toml`, `crates/cw-update/Cargo.toml` — declare the dependency: version `0.101`, locked `0.101.0`
 
 ## Wire-up
 

@@ -18,17 +18,17 @@ The page is its own view, `DocPage`, drawn cached, so a ripple or hover in the w
 
 ## How it works
 
-`strips` cuts a page into strips: the title, one strip for each block, and for a table of more than 12 rows (`SPLIT_ROWS`) a head strip plus one strip for each row. `DocPage` hands them to a GPUI `list`, which builds only the strips on screen plus 400 px beyond (`OVERDRAW`). `draw_strip` adds the side gutter, spacing, and a staggered entrance for the first strips.
+`strips` cuts a page into strips: the title, one strip for each block, and for a table of more than 12 rows (`SPLIT_ROWS`) a head strip plus one strip for each row. `DocPage` hands them to a GPUI `list`, which builds only the strips on screen plus 400 px beyond (`OVERDRAW`). The whole page rises into place with `Enter::page()`. `draw_strip` adds the side gutter and spacing. The first strips (fewer than `STAGGER_CAP`, from [[Entrances Module]]) arrive one after another with `Enter::card(index)`; table rows use the quicker `Enter::row`.
 
 `draw` turns one block into elements. Controls report through `on_action`. `draw_row` draws a [[Row]] as a list item button: its `selected` and `highlighted` marks become the button's own states. `show` swaps the page: a new page starts at the top, the same page with new content keeps its scroll place (`kept_top` clamps it). A zoom change re-measures the list.
 
 `column` draws a short page whole with live controls, such as a settings category. Only it has `Controls` for text inputs and selects. Settings blocks share one row layout: name and help on the left, control on the right, and under it the lock reason or the last change's news.
 
-`select_control` draws the closed control of a select. A click asks the owner to open the list. With `typeahead` set, typing finds a choice, and the view runs its action through `on_action`.
+`select_control` draws the closed control of a select. A click asks the owner to open the list. With `typeahead` set, typing finds a choice and runs its action through `on_action`.
 
 `line` turns spans into one wrapping run of text. A line with links becomes a `LinkedLine`, which keeps the index of the hovered link.
 
-`Search` draws Home's search field from a `SearchSlot`, which `DocPage::set_search` takes from the app. The app owns the input. As the text changes it draws the page again, so the list shows only the matches, and it moves the highlight. The field sends Escape, Up and Down to the app through `on_key`, since the app's own key handlers never see keys typed beside it.
+`Search` draws Home's search field from a `SearchSlot`, which `DocPage::set_search` takes from the app. The app owns the input and draws the page again as the text changes, so the list shows only the matches. The field sends Escape, Up and Down to the app through `on_key`.
 
 ## Items
 
@@ -64,7 +64,7 @@ And 32 more items.
 - [[Row]] — uses `Row`, `code`, `selected`
 - [[Themes Module]] — uses `entries`, `glyph_tint`
 - [[Connection Module]] — uses `reset`
-- [[Settings Module]] — uses `Note`
+- [[Entrances Module]] — uses `STAGGER_CAP`
 
 ## Used by
 

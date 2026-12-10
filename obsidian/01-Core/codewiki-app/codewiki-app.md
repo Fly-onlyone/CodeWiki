@@ -48,6 +48,7 @@ Modules:
 - [[Doc Module]] — what a generated page says, apart from how it is drawn.
 - [[Doc View Module]] — draws a `Doc` with the `mui` components.
 - [[Editor Module]] — text logic for the note editor: wikilink completion and line endings.
+- [[Entrances Module]] — how the app's pages and their parts come in: the rise of a page, the staggered cascade of its cards and the slide of the rows of a list.
 - [[Find Module]] — finding text: where a query occurs in a string, ignoring case.
 - [[Fonts Module]] — fonts bundled in the binary.
 - [[Glass Module]] — glass: how see-through each surface is.
@@ -117,9 +118,9 @@ And 64 more items.
 
 - [[Review Module]] — uses `Click`, `Item`, `State`, `Targets`
 - [[Live Module]] — uses `HitTarget`, `HomeInput`, `Kept`, `OPEN`
+- [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
 - [[Sidebar Tree Module]] — uses `Note`, `Row`, `Tree`, `collapse_all`
 - [[Diagrams Module]] — uses `Diagrams`, `Key`, `Picture`, `default`
-- [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `OpenMenu`, `State`
 - [[Doc View Module]] — uses `Controls`, `DocPage`, `OnAction`, `PageSlot`
 - [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
 - [[Pages Module]] — uses `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
@@ -132,7 +133,7 @@ And 64 more items.
 
 ## Tested by
 
-469 tests inline in the crate's source files.
+474 tests inline in the crate's source files.
 
 ```sh
 cargo test -p codewiki-app

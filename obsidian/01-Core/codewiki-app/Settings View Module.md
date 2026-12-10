@@ -30,6 +30,7 @@ The app reads the list of folders kept from coding agents itself (`read_agents_o
 
 - `pub const LOG_LEVEL_PREF: &str` — the name the app's log level is saved under (`prefs.rs`).
 - `const JOB_PAUSE: std::time::Duration` — how long the app waits before it asks again how far the embedding job is.
+- `const NOTE_HOLD: std::time::Duration` — how long "Saved" stays beside a setting.
 - `struct OpenMenu` — the list of a select that is open.
 - `pub struct State` — what the Settings page remembers between frames.
 - `fn shown_value(entry: &Value) -> String` — what a field shows for the setting `entry` describes: the value that is saved or that the environment gives. A default is not typed in; the input's placeholder stands for it.
@@ -54,7 +55,7 @@ The app reads the list of folders kept from coding agents itself (`read_agents_o
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `announce_page`, `commit_settings_field`, `load_embed_job`
+- [[codewiki-app]] — from `AppView`, `announce_page`, `commit_settings_field`, `forget_saved_note`
 
 ## Tested by
 
@@ -85,6 +86,7 @@ Not protected: nearly all of the module. No test drives `open_settings`, `settin
 - The auto explain switch and count are read from files when the page opens, so a change by another program shows only after the page is opened again.
 - The log level can be fixed by the environment. The page then shows it as locked, and `CODEWIKI_LOG` wins for that run.
 - Secret inputs are masked, and a saved secret is never shown again.
+- `NOTE_HOLD` (2.5 s) is how long "Saved" stays beside a setting. The wait goes through `mui::motion::scaled`, so a run with `CODEWIKI_MOTION_SCALE` keeps the note longer for a capture.
 - `State::new` removes an old preference (model hint) left from a removed offer.
 
 ## See also

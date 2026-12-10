@@ -18,6 +18,7 @@ mod diagrams;
 mod doc;
 mod doc_view;
 mod editor;
+mod entrances;
 mod find;
 mod fonts;
 mod glass;
@@ -78,13 +79,14 @@ use gpui_mui::contrast;
 use serde_json::{Value, json};
 
 use doc::{Action, Doc};
+use entrances::AppEntrances as _;
 use markdown::NOTE_SCHEME;
 use mui::autocomplete::{Choice, Group, Listbox};
 use mui::button::{Button, IconButton};
 use mui::feedback::{self, Tone};
 use mui::list::{self, ListFolder, ListItemButton};
 use mui::menu::{AnchorBounds, Menu, MenuItem, MenuSection};
-use mui::motion::{Enter, EnterExt as _};
+use mui::motion::{Enter, EnterExt as _, EnterPresets as _};
 use mui::surfaces;
 use mui::tabs::{Tab as TabItem, Tabs};
 use mui::text_field::TextField;
@@ -1449,7 +1451,9 @@ impl AppView {
             cards.push(
                 div()
                     .opacity(sample.progress)
-                    .child(mui::snackbar::snackbar(id.clone(), content, cx).enter(id, Enter::TOAST))
+                    .child(
+                        mui::snackbar::snackbar(id.clone(), content, cx).enter(id, Enter::toast()),
+                    )
                     .into_any_element(),
             );
         }
@@ -5565,7 +5569,7 @@ impl AppView {
                             )
                             .child(list.pb_2())
                             // Drops into place as it fades in.
-                            .enter("palette-in", Enter::DIALOG),
+                            .enter("palette-in", Enter::dialog()),
                     ),
                 ),
         )
@@ -5815,7 +5819,7 @@ impl AppView {
             .child(header)
             .child(surfaces::divider(cx))
             .child(stage)
-            .enter("diagram-in", Enter::DIALOG);
+            .enter("diagram-in", Enter::dialog());
 
         Some(
             deferred(
@@ -6313,7 +6317,7 @@ impl AppView {
             .flex_1()
             .min_h_0()
             .child(content)
-            .enter(("page-in", self.page_serial), Enter::PAGE)
+            .enter(("page-in", self.page_serial), Enter::page())
             .into_any_element()
     }
 
@@ -7708,7 +7712,7 @@ fn main() {
     // Set `CODEWIKI_MOTION_SCALE` to a number above 1 to stretch every motion
     // by that factor, so that a window capture can catch an animation half
     // way. Read once, before anything moves.
-    mui::motion_scale::set(mui::motion_scale::parse_scale(
+    mui::motion::speed::set(mui::motion::parse_scale(
         std::env::var("CODEWIKI_MOTION_SCALE").ok().as_deref(),
     ));
     // A release build has no console, so nothing the app or GPUI reports

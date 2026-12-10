@@ -21,6 +21,39 @@ fn read(rel: &str) -> String {
         .replace("\r\n", "\n")
 }
 
+/// The folder of the bridge's source files.
+const BRIDGE: &str = "crates/codewiki-mcp/src";
+
+/// The text of the bridge's source files, those of its tests left out: the
+/// bridge is several files, and a sentence only a test says is not one the
+/// bridge says.
+fn bridge_source() -> String {
+    fn collect(dir: &Path, files: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if path.is_dir() {
+                if name != "tests" {
+                    collect(&path, files);
+                }
+            } else if name.ends_with(".rs") && name != "tests.rs" {
+                files.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    collect(&repo().join(BRIDGE), &mut files);
+    files.sort();
+    files
+        .iter()
+        .map(|path| {
+            std::fs::read_to_string(path)
+                .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+                .replace("\r\n", "\n")
+        })
+        .collect()
+}
+
 fn json(rel: &str) -> Value {
     serde_json::from_str(&read(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
 }
@@ -171,7 +204,7 @@ fn every_hook_has_a_short_timeout(plugin: &str, count: usize) {
 #[test]
 fn the_sync_order_follows_what_a_sync_answers() {
     const PHRASE: &str = "notes wait for an explanation";
-    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let bridge = bridge_source();
     assert!(bridge.contains(&format!("{{}} {PHRASE}: ")), "the bridge");
     let briefing = read("crates/cw-wiki/src/briefing.rs");
     assert!(
@@ -537,7 +570,7 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
 /// Every tool, argument and answer of the bridge that the skill names is real.
 fn skill_names_the_bridges_tools(skill: &str) {
     // Every tool it tells an agent to call is one the bridge has.
-    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let bridge = bridge_source();
     for tool in [
         "sync_wiki",
         "list_waiting_notes",
@@ -554,7 +587,8 @@ fn skill_names_the_bridges_tools(skill: &str) {
     for argument in ["folder", "files", "limit", "claim", "base", "read", "model"] {
         assert!(skill.contains(&format!("`{argument}`")), "{argument}");
         assert!(
-            bridge.contains(&format!("    {argument}: ")),
+            bridge.contains(&format!("    {argument}: "))
+                || bridge.contains(&format!("    pub(crate) {argument}: ")),
             "no tool takes {argument}"
         );
     }
@@ -729,7 +763,7 @@ fn skill_explains_the_notes_about_ci(plugin: &str, skill: &str) {
 /// Claude Code copy says how to load deferred tools.
 #[test]
 fn using_codewiki_skills_name_the_tools_the_bridge_has() {
-    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let bridge = bridge_source();
     let tools = [
         "get_overview",
         "get_architecture",
@@ -961,9 +995,13 @@ fn batch_and_claim_texts_follow_the_backend() {
         (format!("{CLAUDE}/skills/write-notes/SKILL.md"), 1),
         (format!("{CODEX}/skills/write-notes/SKILL.md"), 1),
         (format!("{CLAUDE}/agents/note-writer.md"), 0),
-        ("crates/codewiki-mcp/src/main.rs".to_string(), 2),
+        (BRIDGE.to_string(), 2),
     ] {
-        let minutes = kept_minutes(&read(&file));
+        let minutes = kept_minutes(&if file == BRIDGE {
+            bridge_source()
+        } else {
+            read(&file)
+        });
         assert!(minutes.len() >= at_least, "{file}: {minutes:?}");
         assert!(
             minutes.iter().all(|m| *m == CLAIM_MINUTES),
@@ -1012,7 +1050,7 @@ fn proposal_reviewer_agent_decides_through_the_review_tools() {
 
 #[test]
 fn both_plugins_carry_the_review_policy_and_the_bridge_refusals() {
-    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let bridge = bridge_source();
     let off = "The user decides proposals: auto review is off. Leave them for the user.";
     let retire = "Deleting notes always waits for the user: hold this proposal with your reason.";
     for refusal in [off, retire] {

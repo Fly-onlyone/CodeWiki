@@ -59,8 +59,8 @@ And 1 more private item with no comment.
 - [[Error]] — uses `external`, `io`
 - [[Error Module]] — uses `Result`
 - [[Resolve Module]] — uses `ExternalUse`
-- [[Scan Module]] — uses `RepoFacts`
 - [[Language]] — uses `parse`
+- [[Symbol]] — uses `Symbol`
 
 ## Used by
 
@@ -78,7 +78,7 @@ And 1 more private item with no comment.
 5 tests inline in `crates/cw-index/src/store.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
-- and 2 more
+- and 3 more
 
 ```sh
 cargo test -p cw-index --lib store::

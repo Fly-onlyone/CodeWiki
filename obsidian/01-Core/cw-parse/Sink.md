@@ -49,13 +49,14 @@ Members:
 
 ## Used by
 
-- [[Typescript Module]] — from `Extractor`, `class`, `export`, `field`
 - [[Go Module]] — from `Extractor`, `embeds`, `function`, `interface_body`
-- [[C Module]] — from `Extractor`, `bases`, `block_test`, `function_test`
+- [[Typescript Module]] — from `Extractor`, `class`, `field`, `interface`
+- [[cw-parse]] — from `bases`, `block_test`, `export`, `function_test`
 - [[Kotlin Module]] — from `Extractor`, `call_by_name`, `parse_kotlin`, `signature`
 - [[Python Module]] — from `Extractor`, `attribute`, `class`, `parse_python`
 - [[Csharp Module]] — from `Extractor`, `base_list`, `parse_csharp`, `signature`
 - [[Java Module]] — from `Extractor`, `parse_java`, `signature`, `type_decl`
+- [[C Module]] — from `Extractor`, `include`, `names_in_text`, `parse_c`
 
 ## Tested by
 

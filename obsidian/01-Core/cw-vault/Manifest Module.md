@@ -49,12 +49,12 @@ Each entry has an `Origin` (`Generated` or `Adopted`), its [[SourceRef]] list, a
 
 - [[cw-wiki]] — from `a_brief_says_which_sections_are_the_agents`, `a_code_change_refreshes_the_facts_and_keeps_the_explanation`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`, `a_submission_is_woven_into_the_note_and_recorded`
 - [[Proposal Module]] — from `Offer`, `Proposal`, `approve_by`, `create_as`
-- [[Explanations Module]] — from `brief`, `record`, `submit`, `untouched`
-- [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate_with`
+- [[Explanations Module]] — from `brief`, `record`, `untouched`
+- [[Submit Module]] — from `check_base`, `explained`, `submit`
 - [[VaultMeta]] — from `VaultMeta`, `load`, `save`
+- [[Moves Module]] — from `carry_moves`, `follow_units`
+- [[Sync Module]] — from `choose_leaving`, `judge_hand_notes`
 - [[Gone Module]] — from `after_removal`, `retire`
-- [[Lifecycle Module]] — from `state`
-- [[Query Module]] — from `NoteInfo`
 
 ## Tested by
 

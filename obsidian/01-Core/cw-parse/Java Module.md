@@ -43,7 +43,7 @@ Imports are stored as written. A static import also records the class it comes f
 
 ## Used by
 
-- [[Scan Module]] — from `scan_repo`
+- [[Scan Module]] — from `parse_other`
 
 ## Tested by
 

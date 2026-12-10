@@ -38,13 +38,13 @@ Members:
 ## Used by
 
 - [[RenderCtx]] — from `composition`, `entry_label`, `new`, `render_crate`
-- [[Resolver]] — from `by_bare_name`, `lookup_c`, `lookup_from`, `new`
+- [[cw-parse]] — from `by_bare_name`, `lookup_c`, `lookup_from`, `resolve_calls`
+- [[Health Module]] — from `doc_drift`, `file_health`, `is_c_api`, `shared_method_names`
 - [[Explain Module]] — from `facts`, `is_rust`, `items`, `name_in`
 - [[Testmap Module]] — from `commands_of`, `covers`, `gather`, `language`
-- [[Health Module]] — from `dead_code`, `doc_drift`, `file_health`, `is_c_api`
-- [[Doctext Module]] — from `blocks`, `doc_body`, `item_text`
-- [[Manifests Module]] — from `describe`, `describe_in`, `other`
-- [[Render Module]] — from `external_noun`, `language_name`, `unit_noun`
+- [[Scan Module]] — from `file`, `parse_other`, `resolve`, `take_symbols`
+- [[Doctext Module]] — from `blocks`, `doc_body`, `fence_language`, `item_text`
+- [[Discover Module]] — from `Ctx`, `dominant_language`, `lock_of`, `new`
 
 ## Tested by
 

@@ -64,8 +64,9 @@ And 3 more items.
 
 ## Used by
 
+- [[Sync Module]] — from `choose_leaving`, `finish`, `judge_hand_notes`, `remove_leaving`
+- [[cw-wiki]] — from `apply_action`, `update_behind`
 - [[Explanations Module]] — from `approve_keeping_by`, `reject_by`
-- [[Generate Module]] — from `generate_with`
 - [[Git]] — from `nearest_held_folder`
 
 ## Tested by

@@ -4,11 +4,11 @@ tags: [pattern]
 
 # Implementing PackageInfo Pattern
 
-> Add a new `PackageInfo` by implementing the trait; 3 types already follow this shape.
+> Add a new `PackageInfo` by implementing the trait; 4 types already follow this shape.
 
 ## When to apply
 
-When adding a type that must act as a `PackageInfo`. Existing implementations: [[Machine]], `NoPackageInfo`, and `KnowsSerde`.
+When adding a type that must act as a `PackageInfo`. Existing implementations: [[Machine]], `NoPackageInfo`, `OnlyAxum`, and `KnowsSerde`.
 
 ## The pattern
 

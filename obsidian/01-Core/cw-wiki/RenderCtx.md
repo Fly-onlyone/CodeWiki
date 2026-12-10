@@ -55,7 +55,8 @@ And 11 more private items with no comment.
 
 - [[cw-wiki]] — from `file_link`, `job_lines`, `listed_files`, `protects`
 - [[Explain Module]] — from `callers_sentence`, `facts`, `items`, `text`
-- [[Generate Module]] — from `generate_with`
+- [[Generate Module]] — from `Pass`, `generate_with`
+- [[Sync Module]] — from `render_drafts`
 
 ## Tested by
 

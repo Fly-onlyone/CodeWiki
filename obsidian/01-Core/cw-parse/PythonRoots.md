@@ -39,17 +39,16 @@ Members:
 
 ## Used by
 
+- [[Discover Module]] — from `Ctx`, `group_key`, `new`
+- [[Scan Module]] — from `Scan`, `read`
 - [[Testmap Module]] — from `Env`, `gather`
-- [[Lang Module]] — from `python_module`
-- [[Scan Module]] — from `scan_repo`
-- [[Units Module]] — from `discover`
 - [[PythonTests]] — from `project_dir`
 
 ## Tested by
 
 4 tests inline in `crates/cw-parse/src/pyroots.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
@@ -57,6 +56,7 @@ cargo test -p cw-parse --lib pyroots::
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

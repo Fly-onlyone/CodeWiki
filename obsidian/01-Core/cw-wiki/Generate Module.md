@@ -34,42 +34,38 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 
 - `pub const TEMPLATE_VERSION: u32` — bump when rendering changes in a way that should refresh every note.
 - [[Report]] — struct
+- `const LINT_NOTES_SHOWN: usize` — how many notes of a rule's warnings a report names.
 - `pub struct LintRuleCount` — what one lint rule warned about in a run.
+- `fn lint_breakdown(rules: BTreeMap<&'static str, (usize, Vec<String>)>) -> Vec<LintRuleCount>` — the warnings of `rules`, which hold each rule's count and the notes it warned about, one entry for a note however often it warned.
 - `fn some_of(paths: &[String]) -> String` — the first few of `paths`, and how many more there are.
 - `fn notes(count: usize) -> String` — `1 note` or `3 notes`.
 - `pub struct KeptGone` — A note a sync left in the vault although its subject is gone.
 - `pub struct Moved` — A note that a sync moved because its subject moved.
-- `fn list_notes(vault: &Path) -> Result<Vec<String>>` — Vault-relative paths of every Markdown note on disk.
-- `fn adopted_kind(path: &str, note: &Note) -> NoteKind` — kind of a note that CodeWiki did not write, from its name and tags.
-- `fn cited_sources(note: &Note, file_hashes: &HashMap<&str, &str>) -> Vec<SourceRef>` — source files named in a note's `## Source` section that exist in the repo.
-- `adopt_existing` — register notes found on disk that the manifest does not know.
 - `generate` — generate or update the vault of the repository at `root`, reading nothing but the repository: a package from outside it is described only by what an earlier run kept in the vault.
 - `generate_with` — `generate`, with `packages` to say what a package from outside the repository is.
-- `fn file_bytes(root: &Path, path: &str) -> Option<Vec<u8>>` — the bytes of the repository file `path`; nothing for a file that is gone or leaves the repository.
-- `changed_sources` — the files an explanation was written from that read otherwise now, as one line of `NoteEntry::behind` each. `known` holds the hashes a scan just made; a file it lacks is hashed from disk. A sync and a submission both decide by this, so that the queue, the counts and the next sync agree.
-- `pub(crate) const CHANGED: &str` — how a line of `NoteEntry::behind` ends that names a file that reads otherwise.
-- `pub(crate) const GONE: &str` — how a line of `NoteEntry::behind` ends that names a file that is gone.
-- `pub(crate) fn file_hash(root: &Path, path: &str) -> Option<String>` — the hash of the repository file `path` as it is now, made as a scan makes it; nothing for a file that is gone or leaves the repository.
-- `pub(crate) fn hash_holds(root: &Path, path: &str, hash: &str) -> bool` — whether the repository file `path` is as it was when the vault recorded `hash` for it. A hash recorded before a scan read CRLF as LF is of the file's raw bytes: it holds while those bytes stay the same, or every file with CRLF line endings would read as changed.
-- `struct Links<'a>` — which links of a note lead to a note once this run is over.
+- `const MOVED: &str` — how a line of `NoteEntry::behind` starts that says a section of the agent's lost its place.
+- `const CARRIED: &str` — how a line of `NoteEntry::behind` starts that says the note followed its subject to another place in the code.
+- `fn write_note(path: &Path, text: &str) -> Result<()>` — private function, returns `Result<()>`; called by `Run::apply_action`, `Run::judge_hand_notes`, `Run::sync_note`, `keep_placed_pictures`.
+- `fn write_readme(vault: &Path, repo_name: &str) -> Result<()>` — the vault's own README explains how to open it; written once, never updated.
 
-And 15 more items.
+Submodules: [[Adopt Module]], [[Moves Module]], [[Sources Module]], [[Sync Module]].
 
 ## Depends on
 
-- [[Gone Module]] — uses `Left`, `UNLINKED`, `after_removal`, `cited`
-- [[Proposal Module]] — uses `Retired`, `create`, `create_retire`, `list`
-- [[VaultMeta]] — uses `VaultMeta`, `live_notes`, `load_for_change`, `registry`
+- [[Sync Module]] — uses `Run`, `apply_renames`, `carry`, `choose_leaving`
 - [[Explanation Module]] — uses `Woven`, `extract`, `unlink_dead`, `weave`
-- [[Note Module]] — uses `Note`, `TESTS_SECTION`, `parse`, `split`
-- [[NoteKind]] — uses `NoteKind`, `agent_sections`, `explainable`, `from_file_name`
-- [[Git]] — uses `Git`, `holds`, `moves`, `new`
 - [[cw-illustrate]] — uses `file_for`, `parse_pictures`, `serialize_pictures`
+- [[Plan Module]] — uses `Plan`, `Planned`, `plan`
+- [[Note Module]] — uses `TESTS_SECTION`, `split`
+- [[Adopt Module]] — uses `adopt_existing`, `read_optional`
+- [[Sources Module]] — uses `changed_sources`, `file_hash`
+- [[Manifests Module]] — uses `NoPackageInfo`, `PackageInfo`
 
 ## Used by
 
 - [[cw-wiki]] — from `a_moved_note_keeps_a_name_that_is_unique_in_the_vault`, `a_second_sync_of_a_tested_repository_writes_nothing`, `an_explained_python_module_survives_the_change_of_its_module_path`, `an_explanation_follows_its_subject_to_a_new_place`
-- [[Explanations Module]] — from `brief`, `changed_files`, `changed_since_sync`, `gone_files`
+- [[Sync Module]] — from `choose_leaving`, `finish`, `judge_hand_notes`, `render_drafts`
+- [[Moves Module]] — from `carry_moves`, `follow_units`
 - [[Report]] — from `Report`, `summarize`
 - [[Service Module]] — from `run_update`
 
@@ -81,7 +77,7 @@ And 15 more items.
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-wiki --lib generate::
+cargo test -p cw-wiki --lib generate::tests::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations

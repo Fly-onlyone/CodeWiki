@@ -69,14 +69,14 @@ And 4 more items.
 
 ## Used by
 
-- [[Explanations Module]] — from `brief`, `pictures_of`, `record`, `submit`
-- [[Generate Module]] — from `carry_moves`, `follow_units`, `generate_with`, `keep_placed_pictures`
+- [[Explanations Module]] — from `brief`, `pictures_of`, `record`
+- [[Submit Module]] — from `pictures`, `submit`
+- [[Moves Module]] — from `carry_moves`, `follow_units`
+- [[Sync Module]] — from `drop_unexplained_pictures`, `remove_leaving`
 - [[codewiki]] — from `picture_reference_follows_the_library`
 - [[codewiki-app]] — from `open_note_as`
 - [[Api Module]] — from `get_proposal`
-- [[Gone Module]] — from `retire`
-- [[Query Module]] — from `read_note_as`
-- [[Git]] — from `holds`
+- [[Generate Module]] — from `keep_placed_pictures`
 
 ## Tested by
 

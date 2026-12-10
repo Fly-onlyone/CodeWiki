@@ -31,9 +31,11 @@ Declared as `pub enum Gone`.
 
 ## Used by
 
-- [[Generate Module]] — from `KeptGone`, `generate_with`
 - [[Gone Module]] — from `Hand`, `Verdict`
 - [[cw-wiki]] — from `kept_gone`
+- [[Generate Module]] — from `KeptGone`
+- [[Sync Module]] — from `choose_leaving`
+- [[Health Module]] — from `gone_detail`
 - [[Query Module]] — from `NoteInfo`
 - [[NoteEntry]] — from `NoteEntry`
 

@@ -4,7 +4,7 @@ tags: [core, cw-parse]
 
 # Resolver
 
-> `Resolver` struct defined in `cw_parse::resolve` with 28 methods.
+> `Resolver` struct defined in `cw_parse::resolve` with 7 methods.
 
 ## What it does
 
@@ -28,53 +28,40 @@ Declared as `pub struct Resolver<'a>`.
 
 Members:
 
-- `new` — public method, returns `Self`; called by `scan_repo`.
+- `new` — public method, returns `Self`; called by `Scan::resolve`.
 - `pub(crate) fn visit_all_globs(&self, all: bool)` — tests: visit every glob target, or only the ones that can provide a name.
-- `fn see_c_modules(&mut self, symbols: &[Symbol], files: &[(String, ParsedFile)])` — find the modules of C and C++ code, what each includes, and the namespaces that were declared.
-- `fn c_seen(&self, module: &str) -> Rc<HashMap<String, u8>>` — the modules `module` sees, nearest first: itself, what its files include, and what those include. Transitive, as the preprocessor is.
-- `fn c_home<'s>(&self, symbol: &'s Symbol) -> Option<&'s str>` — the module a C or C++ symbol is declared in.
-- `lookup_c` — resolve a name written in a C or C++ module. The enclosing scopes of `from` come first (the class, then the module), then whatever the module sees, the nearest header first. A name that two headers at the same distance both declare names nothing.
 - `fn see_enclosing_namespaces(&mut self)` — C# code sees the types of the namespaces around its own without a `using`: in `A.B.C`, the types of `A.B` and `A`. Each namespace of a C# file opens its ancestors as glob imports, nearest first. These are no import of any file, so they give no import edge.
 - `absolutize` — rewrite `crate`, `self`, `super` and `Self` prefixes to absolute form. Paths with no such prefix are returned unchanged (still relative).
 - `fn resolve_abs(&self, segs: &[String], depth: usize) -> Option<&'a Symbol>` — resolve an absolute path, following re-exports through `use` aliases and glob imports of the modules along the way.
 - `fn is_opaque(&self, module: &str) -> bool` — whether a module is one whose imports and globs a path is never followed through.
-- `fn follows(&self) -> &Follows` — the segments that follow each prefix of the paths the resolver knows.
-- `fn build_glob_index(&self, globs: &[Vec<String>]) -> GlobIndex` — index the glob targets of `module`: which first segments each can provide, itself and through the globs it has in turn. A target that cannot be told is `open`.
-- `fn glob_successors(&self, target: &[String]) -> &[Vec<String>]` — the globs of the module a glob target names, with each target once.
-- `fn provided(&self, target: &[String]) -> Rc<Comp>` — the component of globs that the target `target` is in. The graph below the target is split into components once (Tarjan's algorithm, iterative), and each component is kept for every target in it.
-- `fn finish_component(&self, members: &HashSet<&[String]>)` — record the component of globs that is made of the targets `members`, which lead to components that are recorded already.
-- `fn glob_positions(&self, module: &str, first: &str, globs: &[Vec<String>]) -> Vec<usize>` — the positions, ascending, of the glob targets of `module` that can resolve a path that starts with `first`: every other target gives nothing, so the search skips it.
-- `lookup` — resolve a path as written at a use site inside `module`.
-- `lookup_from` — `Self::lookup`, then the scopes enclosing `from`: an item declared inside a function is visible to the code around it.
 - `pub fn with_crates(mut self, crates: &'a [CrateInfo]) -> Self` — tell the resolver which crates each Cargo package depends on, so that a name never matches a method in a crate the caller cannot reach.
-- `pub fn resolve(&self, files: &[(String, ParsedFile)]) -> Resolved` — build every edge for the repository.
-
-And 8 more items.
 
 ## Depends on
 
-- [[Resolve Module]] — uses `BareKey`, `COMMON_CSHARP_METHODS`, `COMMON_C_METHODS`, `COMMON_GO_METHODS`
-- [[Model Module]] — uses `Edge`, `EdgeKind`, `file_node`
-- [[Language]] — uses `Language`, `from_path`, `is_c_family`
-- [[SymbolKind]] — uses `SymbolKind`, `is_type`
-- [[cw-parse]] — uses `enter`
-- [[C Module]] — uses `NAMESPACE_ATTR`
-- [[Kotlin Module]] — uses `EXTENSION_ATTR`
+- [[Resolve Module]] — uses `BareKey`, `MAX_REEXPORT_DEPTH`, `index_names`
+- [[cw-parse]] — uses `glob_positions`, `see_c_modules`
+- [[Comp Module]] — uses `Follows`, `GlobIndex`
 - [[Confidence]] — uses `Confidence`
+- [[Language]] — uses `from_path`
+- [[Symbol]] — uses `Symbol`
+- [[Comp]] — uses `Comp`
+- [[ParsedFile]] — uses `ParsedFile`
 
 ## Used by
 
-- [[Scan Module]] — from `scan_repo`
+- [[cw-parse]] — from `glob_successors`, `leads_anywhere`, `lookup`, `lookup_from`
+- [[Resolve Module]] — from `assert_same_answers`, `resolver`, `steps`
+- [[Scan Module]] — from `resolve`
 
 ## Tested by
 
 32 tests inline in `crates/cw-parse/src/resolve.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
-- and 4 more
+- and 5 more
 
 ```sh
-cargo test -p cw-parse --lib resolve::
+cargo test -p cw-parse --lib resolve::tests::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test contracts

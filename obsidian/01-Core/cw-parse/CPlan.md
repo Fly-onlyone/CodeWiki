@@ -50,22 +50,23 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Cfamily Module]] — from `home_of`, `includes_of`, `looks_cpp`, `merge`
-- [[Scan Module]] — from `scan_repo`
+- [[Cfamily Module]] — from `fold_declared_elsewhere`, `home_of`, `includes_of`, `looks_cpp`
+- [[Scan Module]] — from `Scan`, `read`
 
 ## Tested by
 
 5 tests inline in `crates/cw-parse/src/cfamily.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib cfamily::
+cargo test -p cw-parse --lib cfamily::tests::
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

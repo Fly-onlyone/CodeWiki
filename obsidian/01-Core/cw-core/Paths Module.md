@@ -57,7 +57,7 @@ Says where CodeWiki keeps per-user files and which file holds a repository's ind
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
-- and 8 more
+- and 9 more
 
 ```sh
 cargo test -p cw-core --lib paths::

@@ -49,9 +49,23 @@ Modules:
 - [[Typescript Module]] — TypeScript and TSX symbol and fact extraction.
 - [[Workspace Module]] — Cargo package discovery and the file-to-module mapping.
 
+## Depends on
+
+- [[C Module]] — uses `BLOCK_TESTS`, `Ctx`, `DECLARATION_ATTR`, `Declared`
+- [[Resolve Module]] — uses `COMMON_CSHARP_METHODS`, `COMMON_C_METHODS`, `COMMON_GO_METHODS`, `COMMON_KOTLIN_METHODS`
+- [[Sink]] — uses `Sink`, `between`, `import_external`, `inherits`
+- [[Lang Module]] — uses `collapse`, `field_all`, `named`, `split_qualified`
+- [[Edges Module]] — uses `Found`, `add`, `callable`
+- [[Typescript Module]] — uses `Ctx`, `string`, `target`
+- [[Language]] — uses `Language`, `from_path`, `is_c_family`
+- [[Resolver]] — uses `absolutize`, `is_opaque`, `resolve_abs`
+
 ## Used by
 
-- [[Resolver]] — from `provided`
+- [[Resolve Module]] — from `a_bare_name_gives_the_same_answer_cached_and_scanned`, `a_method_name_that_repeats_is_scanned_once`, `assert_same_answers`
+- [[Resolver]] — from `new`, `resolve_abs`
+- [[C Module]] — from `parse_c`
+- [[Typescript Module]] — from `item`
 
 ## Tested by
 

@@ -4,7 +4,7 @@ tags: [integration]
 
 # serde_json
 
-> External crate `serde_json`, imported by 31 source files.
+> External crate `serde_json`, imported by 32 source files.
 
 ## What it does
 
@@ -12,7 +12,7 @@ tags: [integration]
 
 ## Used for
 
-Imported by 31 source files. Main users:
+Imported by 32 source files. Main users:
 
 - [[cw-embed]] — imports `Value`, `json`
 - [[cw-server]] — imports `Value`, `json`

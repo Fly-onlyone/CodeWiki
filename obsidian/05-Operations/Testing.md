@@ -17,10 +17,11 @@ cargo test --workspace
 ```
 
 ```text
-Files with tests: 175
-Tests: 1680
-Source files no test reaches: 1
-crates/codewiki-app/build.rs
+Files with tests: 182
+Tests: 1686
+Source files no test reaches: 2
+crates/cw-parse/src/c/references.rs
+crates/cw-parse/src/resolve/edges.rs
 ```
 
 The repository has these kinds of tests:
@@ -39,7 +40,7 @@ The commands, the counts and the list of unreached files above are facts written
 - [[Tests of cw-embed]] — 20 tests
 - [[Tests of cw-server]] — 6 tests
 - [[Tests of cw-server (api.rs)]] — 53 tests
-- [[Tests of cw-wiki]] — 107 tests
+- [[Tests of cw-wiki]] — 113 tests
 - [[Tests of cw-wiki (pipeline.rs)]] — 127 tests
 
 ## Gotchas

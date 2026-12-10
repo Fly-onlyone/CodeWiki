@@ -42,7 +42,6 @@ If the tree has errors, the sink is told, and what could be read still stands.
 - `pub const TEST_FRAMEWORK_ATTR: &str` — public constant; used by `CTests::framework`, `Extractor::test_symbol`.
 - `pub const TEST_NAME_ATTR: &str` — public constant; used by `CTests::name_of`, `Extractor::test_symbol`.
 - `pub const TEST_SUITE_ATTR: &str` — public constant; used by `Extractor::test_symbol`.
-- `const FUNCTION_TESTS: [(&str, &str); 7]` — macros of the test frameworks that the grammar reads as a function definition: `TEST(Suite, Name) { ... }`. The framework and whether the first argument is a group (fixture, suite) or the name itself.
 - `pub const ENTRY_NAMES: [&str; 4]` — the entry points a program starts at.
 - `pub fn parse_c(file: &str, source: &str, input: &CInput) -> Result<ParsedFile>` — parse one C or C++ source file.
 - `fn blank_statement_macros(source: &str) -> Option<String>` — the source with the macros that the grammar cannot read set aside, byte for byte, or `None` when there is none.
@@ -51,18 +50,20 @@ If the tree has errors, the sink is told, and what could be read still stands.
   Only a line that stands between declarations is touched: what comes before it ends a statement, a block or a preprocessor line, and what comes after it does not close or continue a list.
 - `fn file_doc(source: &str) -> String` — A leading `//!` block or a `/*! */` or `/** @file */` comment: the documentation of the file. Other comments at the top are mostly licenses, and a `/** */` comment is the documentation of the declaration below it.
 - `fn clean_block(inner: &str) -> String` — private function, returns `String`; called by `comment_text`, `file_doc`.
-- `struct Declared<'t>` — what a declarator names.
+- `fn is_macro_name(name: &str) -> bool` — private function, returns `bool`; called by `Extractor::function_in`, `Extractor::names_in_text`, `is_constant_name`.
 - `fn is_constant_name(name: &str) -> bool` — A name that by convention is a constant: `MAX_SIZE`, `kDefault`.
 - `pub(crate) fn same_type_name(a: &str, b: &str) -> bool` — `Foo`, `_Foo`, `foo_t`, `FOO` and `foo` are one name for the purpose of `typedef struct _foo { ... } foo_t;`.
+- `fn sanitize_test_name(name: &str) -> String` — A test's name made usable as a name segment.
 - `fn comment_text(raw: &str) -> String` — A comment's text without its markers.
 
 And 8 more items.
 
 ## Depends on
 
-- [[Sink]] — uses `Sink`, `between`, `import_external`, `inherits`
-- [[Lang Module]] — uses `block_doc`, `collapse`, `field_all`, `named`
+- [[Sink]] — uses `Sink`, `import_external`, `new`, `value`
+- [[Lang Module]] — uses `block_doc`, `collapse`, `named`
 - [[Error]] — uses `external`, `invalid`
+- [[cw-parse]] — uses `items`
 - [[Error Module]] — uses `Result`
 - [[Symbol]] — uses `Symbol`
 - [[Visibility]] — uses `Visibility`
@@ -70,14 +71,14 @@ And 8 more items.
 
 ## Used by
 
-- [[Testmap Module]] — from `command`, `framework`, `name_of`, `tests`
-- [[Cfamily Module]] — from `join_parts`, `merge`
-- [[Units Module]] — from `discover`, `is_c_entry`
+- [[cw-parse]] — from `alias`, `bases`, `block_test`, `call`
+- [[Cfamily Module]] — from `fold_declared_elsewhere`, `join_parts`, `list_defining_sources`, `rename_outlines`
+- [[CTests]] — from `command`, `framework`, `name_of`, `tests`
 - [[CPlan]] — from `include`, `library`
-- [[Scan Module]] — from `scan_repo`
+- [[Scan Module]] — from `parse_other`
 - [[Plan Module]] — from `files_of`
 - [[Render Module]] — from `implementation_files`
-- [[Resolver]] — from `see_c_modules`
+- [[Detect Module]] — from `is_c_entry`
 
 ## Tested by
 
@@ -87,7 +88,7 @@ And 8 more items.
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib c::
+cargo test -p cw-parse --lib c::tests::
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline

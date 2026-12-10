@@ -38,7 +38,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Filemap Module]] — from `FileMap`, `FileUnit`, `Folder`, `build`
+- [[Filemap Module]] — from `FileMap`, `FileUnit`, `Folder`, `folder_summary`
 
 ## Tested by
 

@@ -47,7 +47,9 @@ Members:
 ## Used by
 
 - [[Gone Module]] — from `after_removal`, `cited`, `of_adopted`, `of_generated`
-- [[Generate Module]] — from `carry_moves`, `generate_with`
+- [[Sync Module]] — from `Run`, `judge_hand_notes`
+- [[Generate Module]] — from `generate_with`
+- [[Moves Module]] — from `carry_moves`
 
 ## Tested by
 

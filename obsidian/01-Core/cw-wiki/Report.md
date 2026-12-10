@@ -39,10 +39,13 @@ Members:
 ## Used by
 
 - [[cw-wiki]] — from `kept_gone`, `run`, `run_settled`, `sync`
-- [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate`
 - [[codewiki]] — from `print_report`, `report_text`, `run`
 - [[Service Module]] — from `run_update`, `update`, `update_in`
 - [[Api Module]] — from `run_update`, `update_repo`
+- [[Generate Module]] — from `generate`, `generate_with`
+- [[Moves Module]] — from `carry_moves`, `follow_units`
+- [[Sync Module]] — from `Run`, `finish`
+- [[Adopt Module]] — from `adopt_existing`
 
 ## Tested by
 
@@ -52,7 +55,7 @@ Members:
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-wiki --lib generate::
+cargo test -p cw-wiki --lib generate::tests::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations

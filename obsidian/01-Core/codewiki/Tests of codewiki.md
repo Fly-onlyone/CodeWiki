@@ -48,12 +48,15 @@ To run one test alone, add its name to the command, for example `cargo test -p c
 - [[Agents Off Module]]
 - [[Commands Module]]
 - [[Counts]]
+- [[Discover Module]]
 - [[Eval Module]]
 - [[Explanations Module]]
 - [[Git]]
 - [[Gone Module]]
+- [[Job]]
 - [[Key]]
 - [[Kind]]
+- [[Label]]
 - [[Lexer Module]]
 - [[Library]]
 - [[Lint Module]]
@@ -61,10 +64,7 @@ To run one test alone, add its name to the command, for example `cargo test -p c
 - [[Note Module]]
 - [[NoteKind]]
 - [[Parser Module]]
-- [[Paths Module]]
-- [[Picture]]
-- [[Platform Module]]
-- and 15 more
+- and 22 more
 
 ## Gotchas
 

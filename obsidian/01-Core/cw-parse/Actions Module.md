@@ -32,11 +32,12 @@ When the parser fails, `reason` gives the line and column, and `fixed_message` t
 
 - `pub(crate) const MAX_WORKFLOW_BYTES: usize` — A workflow file larger than this is not read. Each `\r\n` counts as one byte, so a file has one size whatever its line endings.
 - [[Workflow]] — one workflow file as facts, every list in the order of the file.
-- `pub struct Trigger` — an event under `on:`.
-- `pub struct Job` — public struct; used by `RenderCtx::job_lines`, `Workflow`, `WorkflowView::job_facts`, `job_of`.
+- [[Trigger]] — an event under `on:`.
+- [[Job]] — struct
 - `pub struct Step` — public struct; used by `Job`, `job_of`, `step_lines`, `step_text`.
 - `pub(crate) fn parse_workflow(text: &str) -> Workflow` — read the text of a workflow file. A text that is not a workflow gives a `Workflow` with a `problem` and nothing else.
 - `const TOO_LARGE: &str` — the problem of a file over `MAX_WORKFLOW_BYTES`.
+- `const EXPANDED_TOO_FAR: &str` — the problem of a file whose aliases expand to more text than it may hold.
 - `pub(crate) fn too_large() -> Workflow` — the workflow of a file that is too large to read.
 - `fn read(text: &str) -> Result<Workflow, String>` — private function, returns `Result<Workflow, String>`; called by `parse_workflow`.
 - `fn reason(error: &serde_saphyr::Error) -> String` — the position and the parser's message, with nothing of the source.
@@ -48,22 +49,22 @@ When the parser fails, `reason` gives the line and column, and `fixed_message` t
 - `struct Shape` — what a node reads as before its position is known.
 - `struct Key` — A mapping key: any scalar, as its text.
 - `fn workflow_of(top: &Node) -> Workflow` — private function, returns `Workflow`; called by `read`.
-- `fn matrix_values(value: &Node) -> String` — the values of one matrix key: scalars as written, a nested value as its keys or its scalars.
 - `struct Names` — distinct names in the order of first appearance.
 
 And 17 more items.
 
 ## Depends on
 
+- [[Job]] — uses `Job`
+- [[Trigger]] — uses `Trigger`
 - [[Workflow]] — uses `Workflow`
 
 ## Used by
 
-- [[Ci Module (render)]] — from `step_text`, `trigger_line`
-- [[Workflows Module]] — from `job_facts`, `step_lines`
-- [[cw-wiki]] — from `job_lines`
-- [[Scan Module]] — from `read_workflows`
-- [[Workflow]] — from `Workflow`
+- [[Scan Module]] — from `a_workflow_file_has_one_size_whatever_its_line_endings`, `a_workflow_file_over_the_limit_gets_a_problem`, `a_workflow_file_that_is_not_text_and_too_large_is_too_large_in_both_line_endings`, `read_workflows`
+- [[Ci Module (render)]] — from `step_text`
+- [[Workflows Module]] — from `step_lines`
+- [[Job]] — from `Job`
 
 ## Tested by
 
@@ -74,7 +75,7 @@ And 17 more items.
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib actions::
+cargo test -p cw-parse --lib actions::tests::
 cargo test -p codewiki --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations

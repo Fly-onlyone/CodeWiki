@@ -47,12 +47,12 @@ And 3 more private items with no comment.
 - [[Error Module]] — uses `Result`
 - [[Gomod Module]] — uses `guess_package_name`
 - [[Ident Module]] — uses `sanitize`
+- [[Symbol]] — uses `Symbol`
 - [[SymbolKind]] — uses `SymbolKind`
-- [[Visibility]] — uses `Visibility`
 
 ## Used by
 
-- [[Scan Module]] — from `scan_repo`
+- [[Scan Module]] — from `parse_other`, `read_go_names`
 - [[Health Module]] — from `dead_code`
 - [[Repo]] — from `is_test`
 
@@ -60,15 +60,16 @@ And 3 more private items with no comment.
 
 16 tests inline in `crates/cw-parse/src/go.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib go::
+cargo test -p cw-parse --lib go::tests::
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

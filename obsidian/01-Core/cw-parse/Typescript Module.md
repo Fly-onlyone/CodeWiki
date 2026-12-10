@@ -35,15 +35,18 @@ And 4 more private items with no comment.
 ## Depends on
 
 - [[Lang Module]] — uses `block_doc`, `collapse`, `dotted`, `field_all`
-- [[Sink]] — uses `Sink`, `between`, `import_external`, `inherits`
+- [[Sink]] — uses `Sink`, `between`, `inherits`, `new`
 - [[Error]] — uses `external`, `invalid`
+- [[cw-parse]] — uses `export`
 - [[Error Module]] — uses `Result`
+- [[Symbol]] — uses `Symbol`
 - [[Visibility]] — uses `Visibility`
 - [[ParsedFile]] — uses `ParsedFile`
 
 ## Used by
 
-- [[Scan Module]] — from `scan_repo`
+- [[cw-parse]] — from `export`, `import`, `reexport`, `specifier_name`
+- [[Scan Module]] — from `parse_other`
 
 ## Tested by
 
@@ -53,7 +56,7 @@ And 4 more private items with no comment.
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib typescript::
+cargo test -p cw-parse --lib typescript::tests::
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline

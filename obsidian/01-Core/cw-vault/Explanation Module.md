@@ -53,7 +53,8 @@ Inside `weave`:
 ## Used by
 
 - [[cw-wiki]] — from `every_explainable_note_splits_and_joins_to_itself`, `explain`
-- [[Explanations Module]] — from `brief`, `submit`
+- [[Submit Module]] — from `explained`, `submit`
+- [[Explanations Module]] — from `brief`
 - [[Generate Module]] — from `weave_kept`
 - [[Gone Module]] — from `after_removal`
 

@@ -57,11 +57,11 @@ The style checker for vault notes. It reads a note's text and returns a list of 
 
 ## Used by
 
+- [[Sync Module]] — from `finish`, `render_drafts`
 - [[Words Module]] — from `path_span`, `span`
 - [[codewiki]] — from `note_style_skill_follows_the_lint`
 - [[Doctext Module]] — from `clean_line`
-- [[Explanations Module]] — from `submit`
-- [[Generate Module]] — from `generate_with`
+- [[Submit Module]] — from `faults`
 - [[Explain Module]] — from `label`
 - [[Test Notes Module]] — from `code`
 

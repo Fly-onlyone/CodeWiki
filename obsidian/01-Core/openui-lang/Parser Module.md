@@ -37,7 +37,8 @@ And 10 more private items with no comment.
 
 ## Depends on
 
-- [[Lexer Module]] — uses `Token`, `tokenize`
+- [[Lexer Module]] — uses `tokenize`
+- [[Token]] — uses `Token`
 
 ## Used by
 

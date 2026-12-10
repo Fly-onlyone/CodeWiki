@@ -4,7 +4,7 @@ tags: [moc, core, openui-lang]
 
 # Core / openui-lang — Map of Content
 
-> Notes for `openui-lang`: 7 concepts.
+> Notes for `openui-lang`: 8 concepts.
 
 ## Notes
 
@@ -15,6 +15,7 @@ tags: [moc, core, openui-lang]
 - [[Node]] — A value of the evaluated tree: a literal, a list, a map or a component call.
 - [[openui-lang]] — parser and static evaluator for OpenUI Lang.
 - [[Parser Module]] — statement splitting and expression parsing.
+- [[Token]] — `Token` enum defined in `openui_lang::lexer`.
 
 ## See also
 

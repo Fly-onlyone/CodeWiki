@@ -37,6 +37,7 @@ Run one test alone by adding its name to the command in `Tests`.
 ## Protects
 
 - [[Actions Module]]
+- [[Adopt Module]]
 - [[Analyze Module]]
 - [[C Module]]
 - [[Cdeps Module]]
@@ -50,13 +51,12 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[Counts]]
 - [[CPlan]]
 - [[Csharp Module]]
+- [[Discover Module]]
 - [[Doctext Module]]
 - [[Explain Module]]
 - [[Explanation Module]]
 - [[Explanations Module]]
-- [[Filemap Module]]
-- [[Generate Module]]
-- and 64 more
+- and 78 more
 
 ## Gotchas
 

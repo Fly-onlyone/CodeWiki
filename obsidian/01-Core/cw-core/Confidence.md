@@ -36,9 +36,12 @@ Members:
 
 ## Used by
 
-- [[Resolver]] — from `Resolver`, `by_bare_name`, `resolve`, `scan_bare_name`
+- [[cw-parse]] — from `by_bare_name`, `scan_bare_name`
+- [[Edges Module]] — from `Found`, `add`
 - [[Model Module]] — from `Edge`
 - [[Store Module]] — from `edge_from_row`
+- [[Scan Module]] — from `edge_of`
+- [[Resolver]] — from `Resolver`
 
 ## Tested by
 

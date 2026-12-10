@@ -41,20 +41,21 @@ Members:
 
 - [[JsRepo]] — from `JsRepo`, `member_at`, `members`, `package_at`
 - [[Js Module]] — from `command`, `package_runner`
-- [[Units Module]] — from `discover`
+- [[cw-wiki]] — from `js_deps`
 
 ## Tested by
 
 10 tests inline in `crates/cw-parse/src/jsbuild.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib jsbuild::
+cargo test -p cw-parse --lib jsbuild::tests::
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

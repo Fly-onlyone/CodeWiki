@@ -33,7 +33,7 @@ Declared as `pub struct Registry`.
 
 Members:
 
-- `pub fn new() -> Self` — public method, returns `Self`; called by `VaultMeta::registry`, `generate_with`.
+- `pub fn new() -> Self` — public method, returns `Self`; called by `VaultMeta::registry`, `reserve_paths`.
 - `pub fn insert(&mut self, entry: RegistryEntry) -> Result<()>` — register a note. Fails when another note already owns the name.
 - `pub fn reserve(&mut self, id: &str, dir: &str, title: &str, kind: NoteKind) -> RegistryEntry` — reserve a unique name for `title` in `folder`, appending the folder's last segment and then a counter when the plain title is taken.
 - `pub fn by_name(&self, name: &str) -> Option<&RegistryEntry>` — public method, returns `Option<&RegistryEntry>`.
@@ -55,8 +55,10 @@ Members:
 
 - [[RenderCtx]] — from `RenderCtx`, `link`, `name`, `new`
 - [[Lint Module]] — from `link_resolution_rate`, `lint`
-- [[Generate Module]] — from `Links`, `generate_with`
+- [[Sync Module]] — from `render_drafts`, `reserve_paths`
 - [[VaultMeta]] — from `registry`, `save`
+- [[Submit Module]] — from `faults`
+- [[Generate Module]] — from `Links`
 - [[Gone Module]] — from `dangling`
 
 ## Tested by
@@ -65,18 +67,16 @@ Members:
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-vault --lib registry::
 cargo test -p codewiki --test plugins
 cargo test -p cw-server --test api
-cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations
-cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```
 

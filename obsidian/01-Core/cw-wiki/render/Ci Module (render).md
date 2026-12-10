@@ -45,8 +45,9 @@ Every list goes through `list_and` or `list_with`, which stop at the name cap an
 
 - [[Words Module]] — uses `join_and`, `one_line`, `span`
 - [[Workflows Module]] — uses `MAX_NAMES_LISTED`, `is_invisible`, `step_lines`
-- [[Actions Module]] — uses `Step`, `Trigger`
-- [[Commands Module]] — uses `Label`, `word`
+- [[Label]] — uses `Label`, `word`
+- [[Actions Module]] — uses `Step`
+- [[Trigger]] — uses `Trigger`
 
 ## Used by
 

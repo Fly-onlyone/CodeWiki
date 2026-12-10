@@ -77,18 +77,19 @@ Defined at the crate root:
 
 - [[Explanations Module]] — uses `Brief`, `DEFAULT_LIMIT`, `MAX_LIMIT`, `MAX_READ`
 - [[Proposal Module]] — uses `Inferred`, `Offer`, `Proposal`, `create`
+- [[Generate Module]] — uses `CARRIED`, `Links`, `MOVED`, `Moved`
 - [[Workflows Module]] — uses `MAX_JOBS_LISTED`, `MAX_NAMES_LISTED`, `MAX_STEPS_LISTED`, `Target`
 - [[Git Module]] — uses `at_head`, `head_commit`, `history_paths`, `is_linked_worktree`
 - [[Ci Module (render)]] — uses `label_words`, `list_and`, `list_with`, `node_label`
 - [[Test Notes Module]] — uses `MAX_PROTECTED`, `MAX_TEST_NAMES`, `MAX_UNREACHED`, `NO_NEAR_TEST`
 - [[Testmap Module]] — uses `Impact`, `NearTests`, `TestFile`, `TestMap`
-- [[Briefing Module]] — uses `brief`, `other_project_briefing`, `review_for`, `session_start`
 
 ## Used by
 
 - [[RenderCtx]] — from `dep_bullets`, `render`, `render_crate`, `render_integration`
 - [[Generate Module]] — from `generate_with`
 - [[Testmap Module]] — from `nearest`
+- [[Discover Module]] — from `discover`
 
 ## Tested by
 

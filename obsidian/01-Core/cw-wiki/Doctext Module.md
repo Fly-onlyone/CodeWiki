@@ -39,6 +39,10 @@ There are three public ways to take text from a comment.
 - `fn doc_tag(line: &str) -> Option<String>` — A Javadoc or JSDoc tag line as a list item, or `None` for a tag that says nothing about what the code does (`@author`, `@since`).
 - `fn inline_tags(line: &str) -> String` — ''X'' and ''X'' become code spans, and ''' tags become backticks.
 - `fn blocks(doc: &str, language: Language) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `doc_body`, `item_text`.
+- `fn fence_language(word: &str, language: Language) -> &str` — the language a code fence of a comment names, `word`, as a note shows it; a fence that names none is in the language of the code around it.
+- `fn underline(out: &mut Vec<Block>, line: &str, open: bool) -> bool` — the underline of a heading written on the line above: that line becomes a label. True when `line` was one.
+- `fn push_tag(out: &mut Vec<Block>, line: &str, skipping: &mut bool, open: &mut bool)` — A line of a comment that starts with `@`: a tag that is kept becomes an item of the list above it, one that is left out takes its following lines with it.
+- `fn push_body(out: &mut Vec<Block>, line: &str, open: &mut bool)` — A line of running text: a table row, a list item, or a line of a paragraph or of the list item above it.
 - `fn clean_line(text: &str) -> String` — A line of comment text, safe in a note: links and tags cleaned, and no code span that the linter would read as a file with a line number.
 - `pub fn doc_body(doc: &str, language: Language, after_first_sentence: bool) -> String` — whole text of a doc comment for a note: its paragraphs, lists and code blocks, in order. With `after_first_sentence`, the first sentence is left out, for a note whose summary already is that sentence.
 - `pub fn item_text(doc: &str, language: Language) -> String` — A doc comment as the text of one list item: its paragraphs run on as one, its own lists follow as nested items, and its code blocks are left out. Lines after the first are indented by two spaces, under the item.

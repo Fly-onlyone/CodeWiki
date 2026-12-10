@@ -39,7 +39,7 @@ Members:
 ## Used by
 
 - [[Lang Module]] — from `GoBuild`
-- [[Scan Module]] — from `scan_repo`
+- [[Scan Module]] — from `go_import_name`
 
 ## Tested by
 

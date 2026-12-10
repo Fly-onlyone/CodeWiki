@@ -34,20 +34,20 @@ Declared as `pub struct ParsedFile`.
 
 ## Used by
 
-- [[Resolver]] — from `new`, `resolve`, `see_c_modules`
-- [[Cfamily Module]] — from `includes_of`, `merge`
-- [[Lang Module]] — from `link_imports`, `modules_of`
-- [[Rust Module]] — from `Extractor`, `parse_rust`
-- [[Typescript Module]] — from `parse_typescript`, `parse_typescript_with`
-- [[Sink]] — from `Sink`, `new`
-- [[C Module]] — from `parse_c`
-- [[Csharp Module]] — from `parse_csharp`
+- [[cw-parse]] — from `resolve`, `resolve_calls`, `resolve_impls`, `resolve_mods`
+- [[C Module]] — from `calls`, `kinds`, `parse`, `parse_c`
+- [[Typescript Module]] — from `call_order`, `parse_typescript`, `parse_typescript_with`, `parsed`
+- [[Csharp Module]] — from `call_order`, `parse_csharp`, `parsed`, `symbol`
+- [[Cfamily Module]] — from `includes_of`, `merge`, `rename_facts`
+- [[Go Module]] — from `parse`, `parse_go`, `symbol`
+- [[Kotlin Module]] — from `parse_kotlin`, `parsed`, `symbol`
+- [[Scan Module]] — from `Scan`, `parse_other`, `take_symbols`
 
 ## Tested by
 
 10 tests inline in `crates/cw-parse/src/rust.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
@@ -56,6 +56,7 @@ cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

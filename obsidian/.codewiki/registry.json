@@ -20,6 +20,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::generate::adopt",
+    "path": "01-Core/cw-wiki/generate/Adopt Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_core::agent_projects",
     "path": "01-Core/cw-core/Agent Projects Module.md",
     "kind": "concept"
@@ -107,6 +112,11 @@
   {
     "id": "mod:cw_parse::c",
     "path": "01-Core/cw-parse/C Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::testmap::c",
+    "path": "01-Core/cw-wiki/testmap/C Module (testmap).md",
     "kind": "concept"
   },
   {
@@ -230,6 +240,16 @@
     "kind": "concept"
   },
   {
+    "id": "type:cw_parse::resolve::comp::Comp",
+    "path": "01-Core/cw-parse/resolve/Comp.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_parse::resolve::comp",
+    "path": "01-Core/cw-parse/resolve/Comp Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_core::model::Confidence",
     "path": "01-Core/cw-core/Confidence.md",
     "kind": "concept"
@@ -282,6 +302,16 @@
   {
     "id": "mod:cw_parse::csharp",
     "path": "01-Core/cw-parse/Csharp Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::testmap::csharp",
+    "path": "01-Core/cw-wiki/testmap/Csharp Module (testmap).md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_wiki::testmap::c::CTests",
+    "path": "01-Core/cw-wiki/testmap/CTests.md",
     "kind": "concept"
   },
   {
@@ -355,6 +385,16 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::units::discover::deps",
+    "path": "01-Core/cw-wiki/units/discover/Deps Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::units::detect",
+    "path": "01-Core/cw-wiki/units/Detect Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::diagram_view",
     "path": "01-Core/codewiki-app/Diagram View Module.md",
     "kind": "concept"
@@ -362,6 +402,11 @@
   {
     "id": "mod:codewiki_app::diagrams",
     "path": "01-Core/codewiki-app/Diagrams Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::units::discover",
+    "path": "01-Core/cw-wiki/units/Discover Module.md",
     "kind": "concept"
   },
   {
@@ -392,6 +437,11 @@
   {
     "id": "mod:cw_update::download",
     "path": "01-Core/cw-update/Download Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_parse::resolve::edges",
+    "path": "01-Core/cw-parse/resolve/Edges Module.md",
     "kind": "concept"
   },
   {
@@ -497,6 +547,11 @@
   {
     "id": "mod:cw_parse::go",
     "path": "01-Core/cw-parse/Go Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::testmap::go",
+    "path": "01-Core/cw-wiki/testmap/Go Module (testmap).md",
     "kind": "concept"
   },
   {
@@ -640,6 +695,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:cw_parse::actions::Job",
+    "path": "01-Core/cw-parse/Job.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_server::embed_job::Jobs",
     "path": "01-Core/cw-server/Jobs (cw-server).md",
     "kind": "concept"
@@ -665,6 +725,16 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::testmap::jvm",
+    "path": "01-Core/cw-wiki/testmap/Jvm Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_wiki::testmap::jvm::JvmTests",
+    "path": "01-Core/cw-wiki/testmap/JvmTests.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_core::settings::Key",
     "path": "01-Core/cw-core/Key.md",
     "kind": "concept"
@@ -677,6 +747,11 @@
   {
     "id": "mod:cw_parse::kotlin",
     "path": "01-Core/cw-parse/Kotlin Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_wiki::commands::Label",
+    "path": "01-Core/cw-wiki/Label.md",
     "kind": "concept"
   },
   {
@@ -745,6 +820,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_parse::jsbuild::lockfile",
+    "path": "01-Core/cw-parse/jsbuild/Lockfile Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_core::logs",
     "path": "01-Core/cw-core/Logs Module.md",
     "kind": "concept"
@@ -757,6 +837,11 @@
   {
     "id": "type:cw_parse::jsbuild::Manager",
     "path": "01-Core/cw-parse/Manager.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_parse::jsbuild::manager_detect",
+    "path": "01-Core/cw-parse/jsbuild/Manager Detect Module.md",
     "kind": "concept"
   },
   {
@@ -792,6 +877,11 @@
   {
     "id": "type:codewiki_app::motion::MotionPref",
     "path": "01-Core/codewiki-app/MotionPref.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::generate::moves",
+    "path": "01-Core/cw-wiki/generate/Moves Module.md",
     "kind": "concept"
   },
   {
@@ -842,6 +932,11 @@
   {
     "id": "mod:codewiki_app::outline",
     "path": "01-Core/codewiki-app/Outline Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::units::package_json",
+    "path": "01-Core/cw-wiki/units/Package Json Module.md",
     "kind": "concept"
   },
   {
@@ -1017,6 +1112,11 @@
   {
     "id": "type:codewiki_mcp::guard::RepoArg",
     "path": "01-Core/codewiki-mcp/RepoArg.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_parse::scan::RepoFacts",
+    "path": "01-Core/cw-parse/RepoFacts.md",
     "kind": "concept"
   },
   {
@@ -1235,6 +1335,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::generate::sources",
+    "path": "01-Core/cw-wiki/generate/Sources Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:codewiki_app::doc::Span",
     "path": "01-Core/codewiki-app/Span.md",
     "kind": "concept"
@@ -1242,6 +1347,11 @@
   {
     "id": "mod:cw_update::stage",
     "path": "01-Core/cw-update/Stage Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::plan::stages",
+    "path": "01-Core/cw-wiki/plan/Stages Module.md",
     "kind": "concept"
   },
   {
@@ -1262,6 +1372,11 @@
   {
     "id": "mod:cw_index::store",
     "path": "01-Core/cw-index/Store Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::explanations::submit",
+    "path": "01-Core/cw-wiki/explanations/Submit Module.md",
     "kind": "concept"
   },
   {
@@ -1297,6 +1412,11 @@
   {
     "id": "type:cw_core::model::SymbolKind",
     "path": "01-Core/cw-core/SymbolKind.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::generate::sync",
+    "path": "01-Core/cw-wiki/generate/Sync Module.md",
     "kind": "concept"
   },
   {
@@ -1390,6 +1510,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:openui_lang::lexer::Token",
+    "path": "01-Core/openui-lang/Token.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::tray",
     "path": "01-Core/codewiki-app/Tray Module.md",
     "kind": "concept"
@@ -1398,6 +1523,11 @@
     "id": "integration:tree_sitter",
     "path": "03-Integrations/tree_sitter.md",
     "kind": "integration"
+  },
+  {
+    "id": "type:cw_parse::actions::Trigger",
+    "path": "01-Core/cw-parse/Trigger.md",
+    "kind": "concept"
   },
   {
     "id": "mod:cw_parse::typescript",
@@ -1487,6 +1617,11 @@
   {
     "id": "mod:cw_server::workspace",
     "path": "01-Core/cw-server/Workspace Module (cw-server).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::units::xml",
+    "path": "01-Core/cw-wiki/units/Xml Module.md",
     "kind": "concept"
   },
   {
@@ -1590,6 +1725,16 @@
     "kind": "index"
   },
   {
+    "id": "index:01-Core/cw-parse/jsbuild",
+    "path": "01-Core/cw-parse/jsbuild/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/cw-parse/resolve",
+    "path": "01-Core/cw-parse/resolve/_index.md",
+    "kind": "index"
+  },
+  {
     "id": "index:01-Core/cw-server",
     "path": "01-Core/cw-server/_index.md",
     "kind": "index"
@@ -1615,6 +1760,21 @@
     "kind": "index"
   },
   {
+    "id": "index:01-Core/cw-wiki/explanations",
+    "path": "01-Core/cw-wiki/explanations/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/cw-wiki/generate",
+    "path": "01-Core/cw-wiki/generate/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/cw-wiki/plan",
+    "path": "01-Core/cw-wiki/plan/_index.md",
+    "kind": "index"
+  },
+  {
     "id": "index:01-Core/cw-wiki/render",
     "path": "01-Core/cw-wiki/render/_index.md",
     "kind": "index"
@@ -1622,6 +1782,16 @@
   {
     "id": "index:01-Core/cw-wiki/testmap",
     "path": "01-Core/cw-wiki/testmap/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/cw-wiki/units",
+    "path": "01-Core/cw-wiki/units/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/cw-wiki/units/discover",
+    "path": "01-Core/cw-wiki/units/discover/_index.md",
     "kind": "index"
   },
   {

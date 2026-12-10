@@ -64,8 +64,9 @@ And 9 more items.
 
 - [[Api Module]] — from `ask`, `context`, `dependency_path`, `list_notes`
 - [[cw-wiki]] — from `a_link_by_folder_path_opens_its_note`, `a_listed_note_whose_file_is_gone_is_not_found`, `a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`
-- [[Explanations Module]] — from `brief`, `row`, `submit`
+- [[Explanations Module]] — from `brief`, `row`
 - [[Workspace Module (cw-server)]] — from `summarize`
+- [[Submit Module]] — from `submit`
 
 ## Tested by
 

@@ -66,13 +66,13 @@ And 14 more items.
 ## Used by
 
 - [[cw-wiki]] — from `a_batch_decision_by_a_reviewer_records_who_decided`, `a_fault_the_owner_wrote_is_not_held_against_the_agent`, `a_note_about_a_placeholder_in_a_folder_that_is_gone_waits_to_be_retired`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`
-- [[Explanations Module]] — from `approve`, `approve_keeping`, `approve_keeping_by`, `approve_waiting`
 - [[Api Module]] — from `ProposalDetail`, `approve_proposal`, `get_proposal`, `list_proposals`
+- [[Explanations Module]] — from `approve`, `approve_keeping`, `approve_keeping_by`, `approve_waiting`
 - [[Gone Module]] — from `Cited`, `cited`, `keep_all`, `pending_retire`
 - [[codewiki]] — from `approve_everything_approves_what_an_update_queues`, `approving_a_retire_proposal_deletes_its_notes_except_those_kept`, `run`
 - [[cw-server]] — from `repo_with_proposals`, `the_status_names_a_proposal_that_replaced_another`
-- [[Briefing Module]] — from `brief_for`
-- [[Generate Module]] — from `generate_with`
+- [[Submit Module]] — from `file_proposal`, `submit`
+- [[Sync Module]] — from `judge_hand_notes`, `supersede_proposals`
 
 ## Tested by
 

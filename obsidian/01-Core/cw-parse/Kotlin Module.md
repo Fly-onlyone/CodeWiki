@@ -42,29 +42,31 @@ And 3 more private items with no comment.
 - [[Error]] — uses `external`, `invalid`
 - [[Error Module]] — uses `Result`
 - [[Ident Module]] — uses `sanitize`
+- [[Symbol]] — uses `Symbol`
 - [[Visibility]] — uses `Visibility`
 - [[ParsedFile]] — uses `ParsedFile`
 
 ## Used by
 
-- [[Health Module]] — from `dead_code`, `is_test_symbol`
-- [[Scan Module]] — from `scan_repo`
-- [[Testmap Module]] — from `is_jvm_test`
-- [[Resolver]] — from `resolve`
+- [[Health Module]] — from `is_test_symbol`, `unused_because`
+- [[cw-parse]] — from `resolve_calls`
+- [[Scan Module]] — from `parse_other`
+- [[Jvm Module]] — from `is_jvm_test`
 
 ## Tested by
 
 9 tests inline in `crates/cw-parse/src/kotlin.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib kotlin::
+cargo test -p cw-parse --lib kotlin::tests::
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

@@ -56,7 +56,7 @@ With no owning crate, the file path itself becomes the module path.
 ## Used by
 
 - [[Manifests Module]] — from `Packages`, `cargo`, `read`
-- [[Scan Module]] — from `scan_repo`
+- [[Scan Module]] — from `read_crates`, `rust_file`
 - [[Testmap Module]] — from `command`
 - [[Machine]] — from `describe`
 
@@ -65,7 +65,7 @@ With no owning crate, the file path itself becomes the module path.
 4 tests inline in `crates/cw-parse/src/workspace.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
-- and 4 more
+- and 5 more
 
 ```sh
 cargo test -p cw-parse --lib workspace::

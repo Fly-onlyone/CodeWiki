@@ -22,12 +22,8 @@ Labelling works on a line, not on a guess. `label_of_line` splits the line into 
 
 ## Items
 
-- `pub(crate) enum Label` — what a command does.
+- [[Label]] — what a command does.
 - `pub(crate) struct Command` — one command line and what it does.
-- `const LABELS: [(&str, Option<&str>, Label); 37]` — programs, the first word after them that is no flag, and what the command does; a word of `None` stands for any. They cover the commands `operations` prints and the commands the test map derives, but for two kinds that `label_of_line` leaves unlabelled: a test program the build made (`./build/tests/geo_tests --gtest_filter=…`) and `node --test`.
-- `const VALUE_FLAGS: [(&str, &[&str]); 9]` — the flags of a program that take the next word as their value, before its first word: `npm --prefix web run build`, `mvn -f java/pom.xml package`, `gradle -p kt build`, `go build -C svc ./...`.
-- `const RUNNERS: [&str; 4]` — programs that run another program's command line after a word of their own: `uv run pytest`, `poetry run python -m unittest`.
-- `const MANAGERS: [&str; 4]` — the package managers, which run a script by `run <script>` and a program of the dependencies by `exec`.
 - `pub(crate) fn label_of(program: &str, first_word: &str) -> Option<Label>` — what a command does, told by its program and the first word after it that is no flag (`cargo test --workspace` is `cargo`, `test`); for a package manager's `run`, the word is the script's name (`npm run build` is `npm`, `build`). `None` for a command `LABELS` does not hold, and for one that installs or runs.
 - `pub(crate) fn label_of_line(line: &str) -> Option<Label>` — what a whole command line does, as `label_of` tells it once the line is taken apart: flags and the values of the flags in `VALUE_FLAGS` are skipped, a package manager's `run <script>` is the script, `exec`, `npx`, `bunx` and the runners of `RUNNERS` give way to the program they run, and leading `cd <folder> &&` steps are dropped. A Gradle task is its last part (`:app:test` is `test`), and the test tasks of a source set (`jvmTest`, `allTests`) are `test`. Any other chaining (`&&` after a step that is no `cd`, `;`, `|`) gives `None`: such a line does more than one thing.
 - `pub(crate) fn words_of(line: &str) -> Vec<String>` — the words of a command line, a quoted part one word without its quotes.
@@ -38,7 +34,16 @@ Labelling works on a line, not on a guess. `label_of_line` splits the line into 
 - `fn is_assignment(word: &str) -> bool` — `NAME=value`.
 - `pub(crate) fn operations(repo: &Repo, sources: &[String]) -> Vec<Command>` — the commands of the operations note, in its order: Cargo's when the repository has a crate, then each other unit's, each line once. `sources` are the note's source files.
 - `pub(crate) fn unit_tests(repo: &Repo, unit: &Unit) -> Vec<String>` — the commands that run the tests of one unit: `cargo test -p` for a crate, the test commands of `unit_commands` for any other unit.
+- `fn rust_commands(sources: &[String]) -> Vec<Command>` — Cargo's commands for the workspace, and `cargo deny` when the note's sources hold its `deny.toml`.
 - `fn unit_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — commands that install, run and test a unit written in another language than Rust, read off its build files and entry points.
+- `fn python_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — pip installs, the program's first entry point, and pytest when the repository has Python tests.
+- `fn js_commands(unit: &Unit) -> Vec<Command>` — the package manager's install, then its `build`, `test`, `lint` and `start` scripts that the package has.
+- `fn dotnet_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — `dotnet build` and `dotnet test` of the solution above the project, or of the project without one, and `dotnet run` of a project with an entry point.
+- `fn go_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — `go build`, `go test` when the module has tests, and `go run` of each entry point, all from the repository root.
+- `fn c_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — CMake's configure and build, and CTest when CMake registers tests.
+- `fn java_commands(repo: &Repo, unit: &Unit) -> Vec<Command>` — Maven's `package` for each `pom.xml`, Gradle's `build` (through the wrapper when there is one) for each other build file.
+
+And 7 more items.
 
 ## Depends on
 
@@ -46,14 +51,14 @@ Labelling works on a line, not on a guess. `label_of_line` splits the line into 
 - [[Unit]] — uses `Unit`, `is_rust`
 - [[Units]] — uses `c_tests`, `of_file`
 - [[Jsbuild Module]] — uses `plain`
-- [[Units Module]] — uses `is_test_file`
+- [[Detect Module]] — uses `is_test_file`
+- [[Label]] — uses `Label`
 - [[Repo]] — uses `Repo`
 
 ## Used by
 
-- [[Workflows Module]] — from `CommandLine`, `JobFacts`, `command_lines_from`, `targets`
-- [[cw-wiki]] — from `job_lines`, `render_testing`
-- [[Ci Module (render)]] — from `label_words`
+- [[Workflows Module]] — from `command_lines_from`, `targets`, `unit_keys`
+- [[cw-wiki]] — from `render_testing`
 - [[Test Notes Module]] — from `tested`
 - [[RenderCtx]] — from `render_operations`
 

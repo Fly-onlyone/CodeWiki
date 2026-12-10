@@ -55,13 +55,13 @@ And 14 more items.
 ## Depends on
 
 - [[Cdeps Module]] — uses `names_library`, `parse_conan_lock`, `parse_conanfile_py`, `parse_conanfile_txt`
-- [[Units Module]] — uses `Manifest`, `xml_attribute`, `xml_element`, `xml_elements`
 - [[Jsbuild Module]] — uses `JsLock`, `read`, `version`
 - [[Workspace Module]] — uses `Locked`, `dependency_specs`, `locked_versions`
+- [[Xml Module]] — uses `xml_attribute`, `xml_element`, `xml_elements`
 - [[Language]] — uses `Language`, `from_path`, `is_c_family`
 - [[Unit]] — uses `Unit`, `declares`, `is_rust`
+- [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
 - [[Gomod Module]] — uses `go_sum_versions`, `parse_go_mod`
-- [[Gradle Module]] — uses `accessor`, `parse_version_catalog`
 
 ## Used by
 
@@ -69,6 +69,7 @@ And 14 more items.
 - [[Generate Module]] — from `generate`, `generate_with`
 - [[Machine]] — from `Machine`, `new`
 - [[cw-wiki]] — from `KnowsSerde`
+- [[Sync Module]] — from `describe_packages`
 - [[RenderCtx]] — from `render_integration`
 
 ## Tested by
@@ -78,7 +79,7 @@ And 14 more items.
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-wiki --lib manifests::
+cargo test -p cw-wiki --lib manifests::tests::
 cargo test -p cw-wiki --test pipeline
 ```
 

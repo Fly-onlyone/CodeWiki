@@ -45,29 +45,33 @@ Members:
 
 ## Depends on
 
-- [[Jsbuild Module]] — uses `LOCK_FILES`, `PmInfo`, `TsConfig`, `ancestors`
+- [[Jsbuild Module]] — uses `PmInfo`, `TsConfig`, `ancestors`, `glob_matches`
 - [[JsPackage]] — uses `JsPackage`, `entry_specs`, `subpath_specs`
+- [[Manager Detect Module]] — uses `LOCK_FILES`, `parse_package_manager`
 - [[Manager]] — uses `Manager`
 
 ## Used by
 
+- [[Jsbuild Module]] — from `a_package_that_two_workspaces_list_belongs_to_the_first`, `a_specifier_names_the_longest_member_and_the_later_of_two_with_one_name`, `a_workspace_lists_its_members_and_names_their_entries`, `the_nearest_config_applies_and_references_change_nothing`
+- [[Scan Module]] — from `Scan`, `parse_other`, `read`
+- [[Discover Module]] — from `Ctx`, `add_group`, `new`
 - [[Testmap Module]] — from `Env`, `gather`
 - [[Js Module]] — from `command`, `package_runner`
-- [[Scan Module]] — from `scan_repo`
-- [[Units Module]] — from `discover`
+- [[cw-wiki]] — from `js_deps`
 
 ## Tested by
 
 10 tests inline in `crates/cw-parse/src/jsbuild.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib jsbuild::
+cargo test -p cw-parse --lib jsbuild::tests::
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

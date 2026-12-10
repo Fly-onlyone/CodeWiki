@@ -41,11 +41,12 @@ CMake is a full language. This reader handles only the part that projects write 
 - `fn arguments(text: &str, mut i: usize) -> (Vec<String>, usize)` — the arguments after an opening parenthesis, and where the command ends.
 - `const ROOT_MARK: char` — marks a path in a variable as named from the repository root, which is how CMake's own folder variables read.
 - `fn locate(dir: &str, item: &str) -> Option<String>` — A path as written in a `CMakeLists.txt` in `dir`, repo-relative.
-- `fn join(dir: &str, path: &str) -> String` — private function, returns `String`; called by `Reader::command`, `Reader::directory`, `locate`.
+- `fn join(dir: &str, path: &str) -> String` — private function, returns `String`; called by `Reader::add_subdirectory`, `Reader::directory`, `locate`.
 - `fn normalize(path: &str) -> Option<String>` — `a/./b/../c` as `a/c`; `None` when the path leaves the repository or is absolute.
 - `pub fn read_cmake(paths: &[String], read: &dyn Fn(&str) -> Option<String>) -> Cmake` — read every `CMakeLists.txt` of the repository. `paths` are all its files, sorted; `read` gives the text of one.
+- `fn project(first: Option<String>, dir: &str, vars: &mut Vars)` — `project(NAME)`: the names and folders it defines.
 - `pub fn declared_packages(text: &str, file: &str) -> Vec<Package>` — the libraries one `CMakeLists.txt` asks for, read from its text alone: no variable is followed, so a name or version written through one is missed. For the build file of a unit, which has no other files at hand.
-- `fn found(words: &[String], file: &str) -> Option<Package>` — private function, returns `Option<Package>`; called by `Reader::command`, `declared_packages`.
+- `fn found(words: &[String], file: &str) -> Option<Package>` — private function, returns `Option<Package>`; called by `Reader::command`, `Reader::file_glob`, `Reader::target_sources`, `declared_packages`.
 - `fn fetched(command: &str, words: &[String], file: &str) -> Option<Package>` — private function, returns `Option<Package>`; called by `Reader::fetch`, `declared_packages`.
 - `fn wildcard(pattern: &str, name: &str) -> bool` — `*` and `?` in a file name.
 
@@ -53,14 +54,15 @@ And 5 more private items with no comment.
 
 ## Depends on
 
-- [[Cmake]] — uses `Cmake`
+- [[Cmake]] — uses `Cmake`, `target_of`
 
 ## Used by
 
-- [[Testmap Module]] — from `gather`, `registration`, `target`
 - [[Cmake]] — from `Cmake`, `include_dirs`, `target_of`
+- [[CTests]] — from `registration`, `target`
 - [[Manifests Module]] — from `cfamily`
-- [[Units Module]] — from `discover`
+- [[Testmap Module]] — from `gather`
+- [[Discover Module]] — from `new`
 - [[CPlan]] — from `build`
 
 ## Tested by
@@ -68,11 +70,12 @@ And 5 more private items with no comment.
 5 tests inline in `crates/cw-parse/src/cmake.rs`.
 
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 
 ```sh
-cargo test -p cw-parse --lib cmake::
+cargo test -p cw-parse --lib cmake::tests::
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

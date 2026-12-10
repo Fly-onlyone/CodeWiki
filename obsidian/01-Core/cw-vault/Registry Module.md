@@ -35,9 +35,10 @@ Keeps the list of note names for a vault. Links between notes use the title only
 ## Used by
 
 - [[Registry]] — from `Registry`, `by_id`, `by_name`, `entries`
-- [[Generate Module]] — from `generate_with`, `planned_path`
+- [[Sync Module]] — from `freeze_names`, `judge_hand_notes`, `reserve_paths`
 - [[VaultMeta]] — from `registry`, `save`
 - [[Decisions Module]] — from `create`
+- [[Adopt Module]] — from `planned_path`
 - [[Gone Module]] — from `dangling`
 
 ## Tested by
@@ -46,18 +47,16 @@ Keeps the list of note names for a vault. Links between notes use the title only
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-vault --lib registry::
 cargo test -p codewiki --test plugins
 cargo test -p cw-server --test api
-cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations
-cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```
 

@@ -65,7 +65,7 @@ Submodules: [[Ci Module (render)]], [[Explain Module]], [[Test Notes Module]].
 
 - [[RenderCtx]] — from `RenderCtx`, `composition`, `dep_bullets`, `link`
 - [[cw-wiki]] — from `render_push_to_release`, `render_suite`, `render_testing`, `render_workflow`
-- [[Generate Module]] — from `generate_with`
+- [[Sync Module]] — from `hand_zones`
 - [[Explain Module]] — from `items`
 
 ## Tested by

@@ -36,10 +36,10 @@ Members:
 - [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `a_broken_list_silences_the_hook`, `a_failed_write_says_what_failed`, `a_file_in_another_project_with_a_wiki_briefs_once`
 - [[cw-server]] — from `a_backend_that_starts_behind_tries_once`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_listed_note_is_lent_to_one_agent`
 - [[Settings Module (cw-core)]] — from `ALL`, `EMBED_MODEL`, `EMBED_PROVIDER`, `LEMONADE_KEY`
+- [[Scan Module]] — from `a_workflow_file_has_one_size_whatever_its_line_endings`, `a_workflow_file_over_the_limit_gets_a_problem`, `a_workflow_file_that_is_not_text_and_too_large_is_too_large_in_both_line_endings`, `fixture`
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
 - [[Settings Module (cw-server)]] — from `ADDRESS_KEYS`, `EMBEDDER_KEYS`, `apply`, `change`
-- [[Resolved]] — from `saved_secret`, `secret_state`, `source`
-- [[Machine]] — from `crate_manifest`, `nuget_description`, `with_cargo_home`
+- [[Manifests Module]] — from `a_description_found_once_is_kept_in_the_vault`, `a_nuget_description_comes_from_the_unpacked_package`, `reads_a_description_from_the_cargo_cache_and_node_modules`, `reads_node_modules_of_a_workspace_package_and_of_pnpms_store`
 
 ## Tested by
 
@@ -49,7 +49,7 @@ Members:
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`
-- and 12 more
+- and 13 more
 
 ```sh
 cargo test -p cw-core --lib settings::

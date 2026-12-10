@@ -32,14 +32,14 @@ Members:
 
 ## Used by
 
-- [[Resolver]] — from `c_callee`, `lookup_c`, `lookup_from`, `resolve`
+- [[cw-parse]] — from `c_callee`, `lookup_c`, `lookup_from`, `resolve_type_refs`
+- [[Cfamily Module]] — from `fold_declared_elsewhere`, `list_defining_sources`, `type_index`
 - [[Rust Module]] — from `push_symbol`, `simple_item`, `type_item`
+- [[Scan Module]] — from `kind_of`, `merge_partial`
 - [[Refactor Module]] — from `extract_types`, `split_files`
-- [[Testmap Module]] — from `classes`, `test_types`
 - [[Store Module]] — from `symbol_from_row`
-- [[Cfamily Module]] — from `merge`
 - [[Go Module]] — from `symbol`
-- [[Scan Module]] — from `merge_partial`
+- [[Resolve Module]] — from `symbol`
 
 ## Tested by
 

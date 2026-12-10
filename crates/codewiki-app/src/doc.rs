@@ -51,6 +51,8 @@ pub enum Action {
     AgentsOpen(bool),
     /// Let coding agents remove projects from the list, or stop them.
     AgentsClose(bool),
+    /// Give coding agents a file's wiki facts before an edit, or stop it.
+    AgentsFacts(bool),
     /// Start the app on the wiki map of the repository it opens, or on Home.
     OpenLast(bool),
     /// Keep which folders of the sidebar are open for the next run, or stop.

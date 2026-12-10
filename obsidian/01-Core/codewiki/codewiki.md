@@ -41,32 +41,43 @@ Defined at the crate root:
 - `fn hook_input_up_to(limit: u64) -> Option<serde_json::Value>` — `hook_input` with room for `limit` bytes. A hook before a tool call receives the whole call, a file's new text included, and text cut short is no JSON.
 - `struct HookPlace` — where a hook runs.
 - `fn stop_hook(repo: &std::path::Path, agent: HookAgent)` — at the end of an agent's turn in the repository at `repo`: hold the agent to a sync when the wiki is behind a commit, once for each commit (`cw_wiki::briefing::stop`). It prints the JSON that makes Claude Code go on with a reason, and nothing in every other case: auto explaining is off, the host piped nothing in, the agent is already held by an order (`stop_hook_active`), plan mode, a linked worktree, a folder closed to agents, no wiki, or a commit that was judged before. Every failure is swallowed, and a commit that cannot be kept is not ordered for, or every turn would end in the same order.
-- `fn tool_use_hook(repo: &std::path::Path, agent: HookAgent)` — before a tool call of an agent in the session that started in `repo`: when the call works in another project that has a wiki, tell the agent what CodeWiki knows of it, once for each agent of the session (`cw_core::hook_briefed`). Everything that is not a plain yes is silence: another host, input that is no JSON object, a call with no place, a place in the session's own project or in a folder with no wiki, a folder kept from coding agents (the session's or the other one), a project that was judged before, a state that cannot be kept (or every call would say it again), a linked worktree, and any error. The checks run cheapest first; nothing opens the index, and no git call is made before the last two.
+- `fn tool_use_hook(repo: &std::path::Path, agent: HookAgent)` — before a tool call of an agent in the session that started in `repo`. Two things, each for each agent of the session (`cw_core::hook_briefed`):
+  1. Claude Code only: when the call works in another project that has a wiki, tell the agent what CodeWiki knows of it (`other_project_hook`).
+  2. Both hosts, in the session's own project when it has a wiki and the owner's switch is on (`cw_core::agent_facts`): at the agent's first edit of a file, a card of what the wiki's note says about it, and at its first search a reminder of the search tools (`own_project_hook`).
+  Everything that is not a plain yes is silence: input that is no JSON object, a call with no session, a folder kept from coding agents, a switch that is off, a state that cannot be kept (or every call would say it again), and any error. It never refuses a call and never opens the index. The cheapest checks come first: a call that neither edits nor searches, on a host with no other-project briefing, ends before any file is read.
+- `fn print_context(text: &str)` — print `text` as the context a `PreToolUse` hook adds to the call: the JSON both Claude Code and Codex read.
+- `other_project_hook` — the call works in `root`, another project than the session's `own`: when it has a wiki and was not judged before for this agent, tell the agent what CodeWiki knows of it. Silent for a folder kept from coding agents, a state that cannot be kept, a root another hook of the same moment kept first, a linked worktree, and any error. No git call is made before the last two checks.
+- `enum OwnCall` — what a tool call is to the own-project part of the hook, told from the input alone, before any file is read.
+- `own_project_hook` — A call that edits or searches in the session's own project, which has a wiki, with the switch of `cw_core::agent_facts` read first and the session's state read once: an edit of a file gets the card of its note (once for each file and agent, three cards at most in one call, then one line each once the agent has had fifteen), and the first search of an agent gets the reminder of the search tools (once for each agent). A project with no wiki gets nothing, and nothing is kept for it.
+- `struct Edited` — A file the call edits, with what the wiki of its project says about it.
+- `edit_facts` — the cards and lines for the files `paths` that the call edits. Files that are outside the session's project, in a folder kept from agents, in the vault, or already dealt with (`kept`) get nothing. A file no note describes gets nothing and is kept as such, so that its next edits end at the state check. Which file gets a card, a line or waits is chosen again under the session's lock, from the state as it is then, and kept in one write.
+- `backend_worker` — the work of `importers_from_backend`: find the backend, find the project in its list, and ask for the context of each file. `backend_skipped` has ruled out a backend on another machine before.
+- `fn listed_id(listing: &serde_json::Value, root: &std::path::Path) -> Option<String>` — the id of the project at `root` in the backend's `GET /v1/repos` answer. Nothing is added to the list.
+- `fn stats_hook()` — what `codewiki hook stats` prints: the totals of the local log (`cw_core::hook_log`).
 - `fn session_start_hook(repo: &std::path::Path, agent: HookAgent)` — print the session-start briefing for the repository at `repo`. Every failure is swallowed: a hook must never break the agent's session.
 - `fn report_text(report: &cw_wiki::Report) -> String` — the lines `codewiki update` prints for a run.
-- `fn approve_everything(root: &std::path::Path) -> Vec<explanations::Decided>` — approve every proposal of the repository at `root` that waits, for the mode "approve everything", and index the notes they wrote. A proposal that cannot be approved stays for a person and is named on stderr. Returns the proposals it approved.
-- `fn print_json(encoded: serde_json::Result<String>) -> Result<()>` — print a result encoded with `serde_json::to_string_pretty`.
 - `fn sentry_test(panic: bool) -> ExitCode` — `codewiki sentry-test`: one report through the same path an error or a panic of the backend takes.
-- `fn main() -> ExitCode` — private function, returns `ExitCode`; called by `tool_use_hook`.
+- `fn main() -> ExitCode` — private function, returns `ExitCode`; called by `other_project_hook`.
 
-And 6 more private items with no comment.
+And 13 more items.
 
 ## Depends on
 
+- [[Briefing Module]] — uses `BACKEND_BUDGET`, `CARDS_PER_CALL`, `Card`, `FULL_CARDS`
+- [[Hook Briefed Module]] — uses `CARD`, `LINE`, `NONE`, `SEARCH`
 - [[cw-illustrate]] — uses `MAX_CALLOUTS`, `MAX_CALLOUT_TEXT`, `MAX_PICTURES`, `MAX_SOURCE`
 - [[Agents Off Module]] — uses `add`, `blocking`, `covering`, `file`
-- [[Briefing Module]] — uses `brief`, `explain_for`, `other_project`, `other_project_briefing`
 - [[Explanations Module]] — uses `DEFAULT_LIMIT`, `Decided`, `MAX_LIMIT`, `MAX_SECTION_WORDS`
+- [[Hook Log Module]] — uses `Entry`, `Kind`, `Part`, `read_all`
 - [[Lint Module]] — uses `CONCEPT_MAX_WORDS`, `INTEGRATION_MAX_WORDS`, `MAX_WORDS`, `MIN_WORDS`
 - [[Ci Module]] — uses `check`, `fails`, `to_junit`, `to_sarif`
-- [[Gitintel Module]] — uses `change_risk`, `file_risk`, `hotspots`, `load`
-- [[Service Module]] — uses `index_notes`, `is_stale`, `open_index`, `reindex`
 
 ## Tested by
 
 3 tests inline in the crate's source files.
 
 - [[Tests of codewiki]]
+- [[Tests of codewiki (hook.rs)]]
 
 ```sh
 cargo test -p codewiki

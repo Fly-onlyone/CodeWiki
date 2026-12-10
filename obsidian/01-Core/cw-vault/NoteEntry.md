@@ -49,8 +49,8 @@ Declared as `pub struct NoteEntry`.
 - [[Generate Module]] — from `fresh_entry`, `keep_placed_pictures`, `weave_kept`
 - [[Query Module]] — from `find_entry`, `info`, `title_of`
 - [[Lifecycle Module]] — from `action`, `state`
-- [[Submit Module]] — from `Review`, `check_base`
-- [[Gone Module]] — from `of_adopted`, `of_generated`
+- [[Briefing Module]] — from `choose_note`, `cites_symbols_only`
+- [[Own Project Tests Module]] — from `ids`, `note`
 
 ## Tested by
 

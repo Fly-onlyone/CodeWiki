@@ -27,6 +27,7 @@ It also defines shared constants. `VAULT_DIR` (`obsidian`) and `MANIFEST_DIR` (`
 
 Modules:
 
+- [[Agent Facts Module]] — the owner's switch for what a coding agent's tool-use hook says about its own project.
 - [[Agent Projects Module]] — what coding agents may do with CodeWiki's project list.
 - [[Agents Off Module]] — the list of folders closed to coding agents.
 - [[Auto Explain Module]] — the switch for auto explaining.
@@ -34,6 +35,7 @@ Modules:
 - [[Hash Module]] — content hashing used for change detection.
 - [[Hook Briefed Module]] — the projects an agent hook has already judged for a session.
 - [[Hook Head Module]] — the commit an agent hook last judged, for each repository.
+- [[Hook Log Module]] — A local log of what the tool-use hook told agents about their own project.
 - [[Logs Module]] — log files of the programs, under `<data dir>/logs`.
 - [[Model Module]] — data model shared between the parser, index, graph and API layers.
 - [[Paths Module]] — locations of per-user data.
@@ -57,16 +59,16 @@ Defined at the crate root:
 
 - [[codewiki-app]] — from `APP_IDENTITY`, `after_hide`, `main`, `note_file`
 - [[Explanations Module]] — from `approve_keeping_by`, `approve_waiting`, `brief`, `fits_all`
+- [[Briefing Module]] — from `brief_for`, `file_note`, `in_vault`, `open`
 - [[Query Module]] — from `answer`, `list_notes`, `notes_citing`, `overview`
 - [[codewiki-mcp]] — from `close_text`, `connected`, `open_text`, `waiting_text`
 - [[Api Module]] — from `health`, `pending_proposals`, `require_token`, `vault`
-- [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`, `vault_root`
 - [[Submit Module]] — from `check_base`, `file_proposal`, `pictures`, `submit`
 - [[Decisions Module]] — from `create`, `list`, `why`
 
 ## Tested by
 
-99 tests inline in the crate's source files.
+115 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-core

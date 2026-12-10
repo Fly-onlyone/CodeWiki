@@ -32,7 +32,7 @@ use gpui_kit::{
     IntoElement, LayoutId, Pixels, ScrollDelta, Window,
 };
 
-use gpui_mui::motion_scale::scaled;
+use gpui_mui::motion::scaled;
 /// The zoom as a factor, 1 at 100%, and `n` design units in GPUI's pixels at
 /// the current zoom. The `gpui-mui` crate keeps the factor, so that its
 /// controls and the app's own sizes zoom as one.

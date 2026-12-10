@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-`gpui_kit` is the user interface toolkit of the desktop app. One dependency brings GPUI (the GPU-drawn UI framework with windows, elements, styling and animation), base helpers such as markdown and motion, ready components (inputs, scroll areas, a title bar, a theme), and default assets. The UI source files of `codewiki-app` import from it. The app also uses the `gpui-mui` crate, its port of Material UI and Motion. That crate lives in its own repository, is published on crates.io (0.1.0), depends only on `gpui_kit`, and is re-exported by the app as `crate::mui`. Buttons, checkboxes, tabs, selects and autocomplete sit in `gpui-mui` on top of the kit.
+GPUI Kit (`gpui_kit`) is the user interface toolkit of the desktop app. One dependency brings GPUI (the GPU-drawn UI framework with windows, elements, styling and animation), base helpers such as markdown and text, ready components (inputs, scroll areas, a title bar, a theme), and default assets. The UI source files of `codewiki-app` import from it. The app also uses the `gpui-mui` crate (GPUI MUI), its port of Material UI. That crate lives in its own repository, is published on crates.io (0.2.0), depends on `gpui_kit` and on the motion crate `gpui-kinetic` (GPUI Kinetic), and is re-exported by the app as `crate::mui`. Buttons, checkboxes, tabs, selects, autocomplete and the app's springs and entrances sit in those two crates on top of the kit.
 
 ## Used for
 
@@ -31,13 +31,13 @@ Imported by 19 source files. Main users:
 
 The version is pinned exactly in the app's manifest (`=0.9.1`), because the API changes between releases. The published `gpui-mui` crate must work with the same kit version. Files import from `gpui_kit`, `gpui_kit::component` (theme, icons, inputs, title bar), `gpui_kit::base` (markdown, text, motion) and `gpui_kit::prelude`.
 
-In `main`, the app is built with `gpui_kit::application().with_assets(icons::AppAssets)`. Before that, `main` passes `CODEWIKI_MOTION_SCALE` to the crate's `motion_scale::set`. In the run closure the order is: `gpui_kit::init`; then a `Host` of `gpui-mui`, filled by `glass::lend` and `themes::lend` and registered with `host.set`; then `motion`, `backdrop` and `tab_prefs` init, `fonts::register`, `themes::init`, and `zoom::init`. Fonts come before any theme. Zoom comes after the themes because it reads their sizes.
+In `main`, the first line passes `CODEWIKI_MOTION_SCALE` to the crate's `mui::motion::speed::set`. The app is then built with `gpui_kit::application().with_assets(icons::AppAssets)`. In the run closure the order is: `gpui_kit::init`; then a `Host` of `gpui-mui`, filled by `glass::lend` and `themes::lend` and registered with `host.set`; then `motion`, `backdrop` and `tab_prefs` init, `fonts::register`, `themes::init`, and `zoom::init`. Fonts come before any theme. Zoom comes after the themes because it reads their sizes.
 
 The window is opened with `gpui_kit::open_window` and the Windows Mica backdrop. The [[Icons Module]] supplies `AppAssets`: the app's own icons first, then the `gpui-mui` assets, which fall back to the kit's defaults.
 
-The app owns three kit `InputState`s that are search fields: Home's search, the sidebar's filter and the find card's field. The sidebar's filter shows after its search icon is pressed. It folds away (`fold_filter`) when the left button is released outside the sidebar's header and the field (`on_mouse_down_out` only notes the press, `on_mouse_up_out` folds), or when the field loses focus; the text stays. It slides through `mui::motion::drawer`. The [[Doc View Module]] draws Home's field and catches `Escape`, `MoveUp` and `MoveDown` first.
+The app owns three kit `InputState`s that are search fields: Home's search, the sidebar's filter and the find card's field. The sidebar's filter folds away (`fold_filter`) when the left button is released outside the header and the field, or when the field loses focus. It slides through `mui::motion::drawer`. The [[Doc View Module]] draws Home's field and catches `Escape`, `MoveUp` and `MoveDown` first.
 
-The note's body is a kit `TextViewState`. The app reads its headings and block positions for the outline (see [[Outline Module]]) and sets `LinkHoverStyle`. While find is open it calls `set_reveal_inset`, so a revealed match stays below the find card, and `set_top_space` (through `space_for_find`), which gives the view room above its first block as tall as the card. The published base crate has none of these, so the workspace patches `gpui-base` with a copy in `vendor`.
+The note's body is a kit `TextViewState`. The app reads its headings and block positions for the outline (see [[Outline Module]]) and sets `LinkHoverStyle`. While find is open it calls `set_reveal_inset` and `set_top_space` (through `space_for_find`). The published base crate has none of these, so the workspace patches `gpui-base` with a copy in `vendor`.
 
 ## Auth mode
 

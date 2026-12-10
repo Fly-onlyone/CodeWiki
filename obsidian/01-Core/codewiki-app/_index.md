@@ -4,7 +4,7 @@ tags: [moc, core, codewiki-app]
 
 # Core / codewiki-app — Map of Content
 
-> Notes for `codewiki-app`: 64 concepts.
+> Notes for `codewiki-app`: 65 concepts.
 
 ## Notes
 
@@ -25,6 +25,7 @@ tags: [moc, core, codewiki-app]
 - [[Doc Module]] — what a generated page says, apart from how it is drawn.
 - [[Doc View Module]] — draws a `Doc` with the `mui` components.
 - [[Editor Module]] — text logic for the note editor: wikilink completion and line endings.
+- [[Entrances Module]] — how the app's pages and their parts come in: the rise of a page, the staggered cascade of its cards and the slide of the rows of a list.
 - [[FieldId]] — A setting the user types: each has one text input, which lives as long as the app does.
 - [[Find Module]] — finding text: where a query occurs in a string, ignoring case.
 - [[Fonts Module]] — fonts bundled in the binary.

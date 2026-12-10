@@ -17,7 +17,7 @@ use crate::filemap;
 use crate::manifests;
 use crate::plan::{Plan, Planned, Repo, Subject};
 use crate::units::{Unit, is_test_file};
-use crate::words::{count, join_and, path_span};
+use crate::words::{count, join_and, path_span, title_safe};
 use crate::zones::{
     ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS,
 };
@@ -178,11 +178,11 @@ impl<'a> RenderCtx<'a> {
                     .or(doc.filter(|d| !d.is_empty()))
                     .unwrap_or_else(|| match unit.filter(|u| !u.is_rust()) {
                         Some(unit) => format!(
-                            "{} {}{} `{}` with {}.",
+                            "{} {}{} {} with {}.",
                             self.unit_language(unit),
                             if unit.tests { "test " } else { "" },
                             unit_noun(unit.language),
-                            note.title,
+                            path_span(&note.title),
                             count(
                                 repo.module_count(unit),
                                 // A Go package is a folder, not a file's module.
@@ -200,8 +200,8 @@ impl<'a> RenderCtx<'a> {
                                 .filter(|s| s.kind == SymbolKind::Module)
                                 .count();
                             format!(
-                                "Rust crate `{}` with {modules} top-level modules.",
-                                note.title
+                                "Rust crate {} with {modules} top-level modules.",
+                                path_span(&note.title)
                             )
                         }
                     })
@@ -263,8 +263,9 @@ impl<'a> RenderCtx<'a> {
                     .flat_map(|m| [m.from.as_str(), m.to.as_str()])
                     .collect();
                 format!(
-                    "Call sequence from the `{}` entry point of `{package}` across {} parts of the codebase.",
+                    "Call sequence from the `{}` entry point of {} across {} parts of the codebase.",
                     self.entry_label(entry),
+                    path_span(package),
                     parts.len()
                 )
             }
@@ -894,7 +895,7 @@ impl<'a> RenderCtx<'a> {
             crates
                 .iter()
                 .filter(|c| pick(&c.name))
-                .map(|c| format!("`{}`", c.package))
+                .map(|c| path_span(&c.package))
                 .collect()
         };
         let foundations = names(&|n| !internal_deps.contains_key(n) && dependents.contains_key(n));
@@ -1579,7 +1580,8 @@ impl<'a> RenderCtx<'a> {
                 if self.registry.by_id(&format!("index:{dir}")).is_some() {
                     let summary = &self.summaries[&id];
                     out.push_str(&format!(
-                        "- [[{dir}/_index|{package}/]] — {}\n",
+                        "- [[{dir}/_index|{}/]] — {}\n",
+                        title_safe(package),
                         lower_first(summary)
                     ));
                     if !reached.contains(&ZONE_CORE) {

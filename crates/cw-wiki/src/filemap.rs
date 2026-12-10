@@ -44,8 +44,7 @@ use cw_core::Language;
 use cw_parse::RepoFacts;
 
 use crate::units::slug;
-use crate::words::{count, join_and, path_span, title_case};
-use crate::workflows::is_invisible;
+use crate::words::{count, join_and, path_span, title_case, title_safe};
 use crate::zones::{ZONE_CORE, cut};
 
 /// Fewer files than this and a unit folds into the repository's own.
@@ -257,35 +256,6 @@ impl FileMap {
             if files == 1 { "is" } else { "are" },
         )
     }
-}
-
-/// A folder or file name as a title holds it. A name that cannot start a
-/// comment, a formula or a code span is left as it is. Else a backtick is an
-/// apostrophe, a control or invisible character is a space, every `%` of a
-/// name with `%%` is a space, every `$` of a name with two or more is a
-/// space, and runs of spaces are one.
-fn title_safe(name: &str) -> String {
-    let marks_percent = name.contains("%%");
-    let marks_dollar = name.matches('$').count() >= 2;
-    let unsafe_char = |c: char| {
-        c == '`'
-            || c.is_control()
-            || is_invisible(c)
-            || (marks_percent && c == '%')
-            || (marks_dollar && c == '$')
-    };
-    if !name.contains(unsafe_char) {
-        return name.to_string();
-    }
-    let replaced: String = name
-        .chars()
-        .map(|c| match c {
-            '`' => '\'',
-            c if unsafe_char(c) => ' ',
-            c => c,
-        })
-        .collect();
-    replaced.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn parent_dir(path: &str) -> &str {
@@ -929,19 +899,6 @@ mod tests {
         let kept = build(&facts, "repo", &none, false, &pinned);
         assert!(kept.folder("d001").is_some() && kept.folder("d002").is_none());
         assert_eq!(kept.folders.len(), MAX_FOLDER_NOTES + 1);
-    }
-
-    #[test]
-    fn a_title_keeps_a_name_as_it_is_unless_it_can_break_the_note() {
-        for name in ["models", "a  b", "50%", "a%b", "$x", "a b.c-d_e", "日本"] {
-            assert_eq!(title_safe(name), name);
-        }
-        assert_eq!(title_safe("a`b"), "a'b");
-        assert_eq!(title_safe("a\nb\u{202e}c"), "a b c");
-        assert_eq!(title_safe("a%%b"), "a b");
-        assert_eq!(title_safe("100%%"), "100");
-        assert_eq!(title_safe("$x$"), "x");
-        assert_eq!(title_safe("a$b$c`d"), "a b c'd");
     }
 
     #[test]

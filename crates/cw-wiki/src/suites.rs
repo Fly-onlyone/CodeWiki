@@ -18,6 +18,7 @@ use cw_vault::VaultMeta;
 
 use crate::testmap::{ImpactedTestFile, TestFile, TestKind, TestMap};
 use crate::units::Units;
+use crate::words::title_safe;
 
 /// Tests in one file that earn it a suite of its own when its folder holds
 /// other test files: the point where a note's list of files is cut.
@@ -164,14 +165,14 @@ pub fn suites(map: &TestMap, units: &Units) -> Vec<Suite> {
         let main = main_suite(&out, index);
         for suite in out.iter_mut().filter(|s| s.unit == index) {
             suite.title = if Some(suite.id.as_str()) == main.as_deref() {
-                format!("Tests of {}", unit.package)
+                format!("Tests of {}", title_safe(&unit.package))
             } else {
                 let suffix = match &suite.place {
-                    Place::File(path) => path.rsplit('/').next().unwrap_or(path).to_string(),
-                    Place::Folder(folder) => relative(folder, &unit.dir).to_string(),
+                    Place::File(path) => title_safe(path.rsplit('/').next().unwrap_or(path)),
+                    Place::Folder(folder) => title_safe(relative(folder, &unit.dir)),
                     Place::Loose(_) => "beside the code".to_string(),
                 };
-                format!("Tests of {} ({suffix})", unit.package)
+                format!("Tests of {} ({suffix})", title_safe(&unit.package))
             };
         }
     }

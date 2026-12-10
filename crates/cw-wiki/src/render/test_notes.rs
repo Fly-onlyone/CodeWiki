@@ -262,7 +262,11 @@ impl RenderCtx<'_> {
             return String::new();
         };
         let unit = &self.repo.units.list[suite.unit];
-        let whose = format!("the `{}` {}", unit.package, unit_noun(unit.language));
+        let whose = format!(
+            "the {} {}",
+            path_span(&unit.package),
+            unit_noun(unit.language)
+        );
         match &suite.place {
             Place::Folder(folder) => format!(
                 "Tests of {whose} in {}: {}, {}.",

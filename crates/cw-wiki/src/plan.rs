@@ -17,7 +17,7 @@ use crate::manifests::Packages;
 use crate::suites::{self, Suite};
 use crate::testmap::{TestMap, test_map_of};
 use crate::units::{self, Unit, Units, is_test_file};
-use crate::words::title_case;
+use crate::words::{title_case, title_safe};
 use crate::workflows::WorkflowView;
 use crate::zones::{
     ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS, cut,
@@ -454,7 +454,7 @@ pub fn plan(repo: &Repo, covered: &HashMap<String, String>, pinned: &HashSet<Str
         notes.push(Planned {
             id: format!("crate:{}", unit.name),
             dir: format!("{ZONE_CORE}/{}", unit.slug),
-            title: unit.package.clone(),
+            title: title_safe(&unit.package),
             kind: NoteKind::Concept,
             tags: vec!["core".into(), unit.slug.clone()],
             subject: Subject::Crate(unit.name.clone()),
@@ -664,9 +664,9 @@ pub fn plan(repo: &Repo, covered: &HashMap<String, String>, pinned: &HashSet<Str
                 id,
                 dir: ZONE_ARCHITECTURE.into(),
                 title: if own {
-                    format!("{} Startup Flow", unit.package)
+                    format!("{} Startup Flow", title_safe(&unit.package))
                 } else {
-                    format!("{} Startup Flow", title_case(label))
+                    format!("{} Startup Flow", title_case(&title_safe(label)))
                 },
                 kind: NoteKind::Flow,
                 tags: vec!["architecture".into(), "flow".into()],
@@ -821,7 +821,7 @@ pub fn plan(repo: &Repo, covered: &HashMap<String, String>, pinned: &HashSet<Str
         notes.push(Planned {
             id: format!("unit:{}", unit.name),
             dir: format!("{ZONE_CORE}/{}", unit.slug),
-            title: unit.package.clone(),
+            title: title_safe(&unit.package),
             kind: NoteKind::Concept,
             tags: vec!["core".into(), unit.slug.clone()],
             subject: Subject::FileUnit(unit.name.clone()),

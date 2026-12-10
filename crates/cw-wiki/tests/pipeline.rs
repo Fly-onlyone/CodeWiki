@@ -5967,7 +5967,11 @@ fn py_files() -> Vec<(&'static str, &'static str)> {
         ("shop/__init__.py", "\"\"\"Order handling.\"\"\"\n"),
         (
             "shop/pricing.py",
-            "\"\"\"Price arithmetic.\"\"\"\n\n\ndef total(items):\n    \"\"\"Sum of all order lines.\"\"\"\n    return sum(items)\n",
+            "\"\"\"Price arithmetic.\"\"\"\n\n\ndef total(items):\n    \"\"\"Sum of all order lines.\"\"\"\n    return sum(items)\n\n\ndef tax(amount):\n    return amount * 0.2\n\n\nclass Price:\n    \"\"\"A price.\"\"\"\n\n    def add(self, other):\n        return other\n",
+        ),
+        (
+            "shop/orders.py",
+            "\"\"\"Orders.\"\"\"\nfrom shop.pricing import total\n\n\nclass OrderBook:\n    \"\"\"Holds orders.\"\"\"\n\n    def add(self, quantity):\n        return total([quantity])\n",
         ),
         (
             "tests/test_pricing.py",
@@ -6000,27 +6004,66 @@ fn source_and_test_files_with_odd_names_do_not_fail_the_lint() {
         "shop/a`b #x`.py",
         "\"\"\"Odd one.\"\"\"\n\n\ndef odd(items):\n    return items\n",
     ));
-    files.push((
-        "tests/test_a`b #x`.py",
-        "from shop.pricing import total\n\n\ndef test_odd():\n    assert total([2]) == 2\n",
-    ));
+    // Enough tests for a suite note of its own, beside another test file.
+    let odd_tests = format!(
+        "from shop.pricing import total\n\n\n{}",
+        (0..40)
+            .map(|n| format!("def test_odd{n}():\n    assert total([2]) == 2\n"))
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    );
+    files.push(("tests/test_a`b #x`.py", odd_tests.as_str()));
     let (_dir, root) = named_repo("pyshop", &files);
     run_settled(&root);
     let vault = root.join("obsidian");
     let meta = VaultMeta::load(&vault).unwrap();
-    let mut seen = 0;
     for entry in meta.notes.values() {
-        let text = read(&vault, &entry.path);
-        for line in text.lines() {
-            if line.contains("`shop/a`b") || line.contains("`tests/test_a`b") {
-                panic!("{}: raw backtick name: {line}", entry.path);
-            }
-            if line.contains("a'b #x'") {
-                seen += 1;
-            }
+        for line in read(&vault, &entry.path).lines() {
+            assert!(
+                !line.contains("`shop/a`b") && !line.contains("`tests/test_a`b"),
+                "{}: raw backtick name: {line}",
+                entry.path
+            );
         }
     }
-    assert!(seen > 0);
+    // The odd test file has a suite note of its own, which lists it, and the
+    // unit's note and a code note's "Tested by" link to that note.
+    let suite = read(&vault, "01-Core/shop/Tests of shop (test_a'b x'.py).md");
+    assert!(
+        suite.contains("- `tests/test_a'b #x'.py` — 40 tests"),
+        "{suite}"
+    );
+    let link = "[[Tests of shop (test_a'b x'.py)]]";
+    let unit = read(&vault, "01-Core/shop/shop.md");
+    assert!(unit.contains(link), "{unit}");
+    let pricing = read(&vault, "01-Core/shop/Pricing Module.md");
+    assert!(
+        pricing.contains(&format!("- {link} — `tests/test_a'b #x'.py`")),
+        "{pricing}"
+    );
+}
+
+#[test]
+fn a_unit_whose_folder_name_holds_a_backtick_syncs_clean() {
+    let (_dir, root) = named_repo(
+        "pyshop",
+        &[
+            (
+                "a`b/pyproject.toml",
+                "[project]\nname = \"a`b\"\ndependencies = []\n",
+            ),
+            ("a`b/shop/__init__.py", "\"\"\"Order handling.\"\"\"\n"),
+            (
+                "a`b/shop/pricing.py",
+                "\"\"\"Price arithmetic.\"\"\"\n\n\ndef total(items):\n    return sum(items)\n",
+            ),
+            (
+                "a`b/tests/test_pricing.py",
+                "from shop.pricing import total\n\n\ndef test_total():\n    assert total([1]) == 1\n",
+            ),
+        ],
+    );
+    run_settled(&root);
 }
 
 fn workflow_with_jobs(jobs: usize, steps: usize) -> String {

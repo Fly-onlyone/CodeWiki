@@ -384,18 +384,22 @@ fn largest(files: &[SourceFile], limit: usize) -> Vec<SourceFile> {
     ranked
 }
 
-/// Build the file-level map of a repository.
-///
-/// `taken_slugs` are the lowercase folders under `01-Core` that parsed units
-/// already use; `has_mapped` says whether the repository has such units;
-/// `pinned` holds the ids of the notes an agent explained.
-pub fn build(
+/// The key of the unit made of the files in `dir`.
+fn key_of(dir: &str) -> String {
+    if dir.is_empty() {
+        ROOT_KEY.to_string()
+    } else {
+        slug(dir)
+    }
+}
+
+/// The source files of a repository grouped by the folder of the unit they
+/// belong to; `None` when it has no file of a language mapped at file level.
+fn group_files(
     facts: &RepoFacts,
-    repo_name: &str,
-    taken_slugs: &HashSet<String>,
     has_mapped: bool,
     pinned: &HashSet<String>,
-) -> FileMap {
+) -> Option<BTreeMap<String, Vec<SourceFile>>> {
     let mut files: Vec<SourceFile> = facts
         .files
         .iter()
@@ -409,7 +413,7 @@ pub fn build(
         })
         .collect();
     if files.is_empty() {
-        return FileMap::default();
+        return None;
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
 
@@ -417,13 +421,6 @@ pub fn build(
     for file in files {
         groups.entry(unit_dir(&file.path)).or_default().push(file);
     }
-    let key_of = |dir: &str| {
-        if dir.is_empty() {
-            ROOT_KEY.to_string()
-        } else {
-            slug(dir)
-        }
-    };
     let is_pinned = |dir: &str| pinned.contains(&format!("unit:{}", key_of(dir)));
     let small: Vec<String> = groups
         .iter()
@@ -443,11 +440,16 @@ pub fn build(
             groups.remove("");
         }
     }
+    Some(groups)
+}
 
-    let pinned_dirs: HashSet<&str> = pinned
-        .iter()
-        .filter_map(|id| id.strip_prefix("dir:"))
-        .collect();
+/// The units the groups make, each with a name and a folder under `01-Core`
+/// that no other unit has, and the files of each.
+fn name_units(
+    groups: BTreeMap<String, Vec<SourceFile>>,
+    repo_name: &str,
+    taken_slugs: &HashSet<String>,
+) -> (Vec<FileUnit>, Vec<Vec<SourceFile>>) {
     let mut names: HashSet<String> = HashSet::new();
     let mut slugs: HashSet<String> = taken_slugs.clone();
     let mut units: Vec<FileUnit> = Vec::new();
@@ -486,21 +488,36 @@ pub fn build(
         });
         unit_files.push(files);
     }
+    (units, unit_files)
+}
 
-    // Which folders want a note, then which of them the limit keeps.
+/// Which folders get a note: those that want one, then those the limit
+/// keeps, each with the index of its unit.
+fn choose_folders(
+    units: &[FileUnit],
+    unit_files: &[Vec<SourceFile>],
+    pinned_dirs: &HashSet<&str>,
+) -> BTreeMap<String, usize> {
     let mut wanted: Vec<Candidate> = Vec::new();
-    for (index, (unit, files)) in units.iter().zip(&unit_files).enumerate() {
-        wanted.extend(candidates(index, &unit.dir, files, &pinned_dirs));
+    for (index, (unit, files)) in units.iter().zip(unit_files).enumerate() {
+        wanted.extend(candidates(index, &unit.dir, files, pinned_dirs));
     }
     wanted.sort_by(|a, b| b.lines.cmp(&a.lines).then(a.dir.cmp(&b.dir)));
     cut(&mut wanted, MAX_FOLDER_NOTES, |c| {
         pinned_dirs.contains(c.dir.as_str())
     });
     let noted: BTreeMap<String, usize> = wanted.into_iter().map(|c| (c.dir, c.unit)).collect();
+    noted
+}
 
+/// A note's folder for each folder in `noted`, and where each is in the list.
+fn make_folders<'a>(
+    units: &[FileUnit],
+    noted: &'a BTreeMap<String, usize>,
+) -> (Vec<Folder>, HashMap<&'a str, usize>) {
     let mut folders: Vec<Folder> = Vec::new();
     let mut index_of: HashMap<&str, usize> = HashMap::new();
-    for (dir, unit) in &noted {
+    for (dir, unit) in noted {
         let unit_dir = units[*unit].dir.as_str();
         let relative = dir
             .strip_prefix(unit_dir)
@@ -524,13 +541,17 @@ pub fn build(
             sources: Vec::new(),
         });
     }
-    // Folders of one name in several places are told apart by their unit,
-    // which the vault would otherwise do by the folder's own name.
+    (folders, index_of)
+}
+
+/// Folders of one name in several places are told apart by their unit,
+/// which the vault would otherwise do by the folder's own name.
+fn tell_folders_apart(units: &[FileUnit], folders: &mut [Folder]) {
     let mut named: HashMap<String, usize> = HashMap::new();
-    for folder in &folders {
+    for folder in folders.iter() {
         *named.entry(folder.title.clone()).or_insert(0) += 1;
     }
-    for folder in &mut folders {
+    for folder in folders.iter_mut() {
         if named[&folder.title] > 1 {
             let unit = &units[folder.unit];
             // The folder it sits in, or the unit when it sits in the unit's.
@@ -544,9 +565,19 @@ pub fn build(
             );
         }
     }
+}
+
+/// Put each folder under the folder with a note that holds it, or under its
+/// unit.
+fn link_folders(
+    units: &mut [FileUnit],
+    folders: &mut [Folder],
+    noted: &BTreeMap<String, usize>,
+    index_of: &HashMap<&str, usize>,
+) {
     for index in 0..folders.len() {
         let unit_dir = units[folders[index].unit].dir.clone();
-        let above = parent_of(&folders[index].dir).and_then(|p| holder(&noted, &unit_dir, p));
+        let above = parent_of(&folders[index].dir).and_then(|p| holder(noted, &unit_dir, p));
         if let Some(parent) = above.and_then(|d| index_of.get(d).copied()) {
             folders[index].parent = Some(parent);
             folders[parent].children.push(index);
@@ -554,14 +585,24 @@ pub fn build(
             units[folders[index].unit].folders.push(index);
         }
     }
+}
 
+/// Put each file in the folder with a note that holds it, or in its unit,
+/// and tally the files. Returns the tally of the whole repository.
+fn place_files(
+    units: &mut [FileUnit],
+    folders: &mut [Folder],
+    unit_files: &[Vec<SourceFile>],
+    noted: &BTreeMap<String, usize>,
+    index_of: &HashMap<&str, usize>,
+) -> Tally {
     let mut total = Tally::default();
     for (unit_index, files) in unit_files.iter().enumerate() {
         for file in files {
             total.add(file);
             units[unit_index].total.add(file);
             let unit_dir = units[unit_index].dir.clone();
-            let mut at = holder(&noted, &unit_dir, parent_dir(&file.path))
+            let mut at = holder(noted, &unit_dir, parent_dir(&file.path))
                 .and_then(|d| index_of.get(d).copied());
             match at {
                 Some(index) => folders[index].files.push(file.clone()),
@@ -579,9 +620,37 @@ pub fn build(
             largest(&own, MAX_SOURCES)
         };
     }
-    for folder in &mut folders {
+    for folder in folders.iter_mut() {
         folder.sources = largest(&folder.files, MAX_SOURCES);
     }
+    total
+}
+
+/// Build the file-level map of a repository.
+///
+/// `taken_slugs` are the lowercase folders under `01-Core` that parsed units
+/// already use; `has_mapped` says whether the repository has such units;
+/// `pinned` holds the ids of the notes an agent explained.
+pub fn build(
+    facts: &RepoFacts,
+    repo_name: &str,
+    taken_slugs: &HashSet<String>,
+    has_mapped: bool,
+    pinned: &HashSet<String>,
+) -> FileMap {
+    let Some(groups) = group_files(facts, has_mapped, pinned) else {
+        return FileMap::default();
+    };
+    let pinned_dirs: HashSet<&str> = pinned
+        .iter()
+        .filter_map(|id| id.strip_prefix("dir:"))
+        .collect();
+    let (mut units, unit_files) = name_units(groups, repo_name, taken_slugs);
+    let noted = choose_folders(&units, &unit_files, &pinned_dirs);
+    let (mut folders, index_of) = make_folders(&units, &noted);
+    tell_folders_apart(&units, &mut folders);
+    link_folders(&mut units, &mut folders, &noted, &index_of);
+    let total = place_files(&mut units, &mut folders, &unit_files, &noted, &index_of);
     FileMap {
         units,
         folders,

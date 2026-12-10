@@ -519,8 +519,23 @@ fn the_claude_readme_names_the_notes_about_ci() {
 }
 
 fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str) {
-    use NoteKind::*;
     let skill = read(&format!("{plugin}/skills/write-notes/SKILL.md"));
+    skill_names_the_bridges_tools(&skill);
+    skill_describes_the_sections_and_the_numbers(plugin, model, &skill);
+    skill_explains_the_notes_about_tests(plugin, &skill);
+    skill_explains_the_notes_about_ci(plugin, &skill);
+    // It sends the agent to the reference beside it, which exists.
+    assert!(skill.contains("`pictures.md`"));
+    assert!(
+        repo()
+            .join(plugin)
+            .join("skills/write-notes/pictures.md")
+            .is_file()
+    );
+}
+
+/// Every tool, argument and answer of the bridge that the skill names is real.
+fn skill_names_the_bridges_tools(skill: &str) {
     // Every tool it tells an agent to call is one the bridge has.
     let bridge = read("crates/codewiki-mcp/src/main.rs");
     for tool in [
@@ -556,7 +571,12 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         assert!(skill.contains(answer), "the skill lacks `{answer}`");
         assert!(bridge.contains(answer), "the bridge never says `{answer}`");
     }
+}
 
+/// Each section an agent writes is described, and the numbers the skill states
+/// are the ones the backend holds an agent to.
+fn skill_describes_the_sections_and_the_numbers(plugin: &str, model: &str, skill: &str) {
+    use NoteKind::*;
     // Each section an agent writes, of every kind of note, is described.
     for kind in [
         Flow,
@@ -592,6 +612,12 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         )),
         "{plugin}"
     );
+}
+
+/// The sections about tests: when to write them, what they hold, what to
+/// leave to the rules, and the note that waits for only one of them.
+fn skill_explains_the_notes_about_tests(plugin: &str, skill: &str) {
+    use NoteKind::*;
     // The sections about tests: when to write them, what they hold, what to
     // leave to the rules, and the note that waits for only one of them.
     assert_eq!(cw_vault::TESTS_SECTION, "What the tests protect");
@@ -636,6 +662,12 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
             "{plugin}: the skill lacks `{needle}`"
         );
     }
+}
+
+/// The notes about CI: the three sections of a workflow note, the rule about
+/// secrets, the file that does not parse, and the guide.
+fn skill_explains_the_notes_about_ci(plugin: &str, skill: &str) {
+    use NoteKind::*;
     // The notes about CI: the three sections of a workflow note, the rule
     // about secrets, the file that does not parse, and the guide.
     assert_eq!(
@@ -690,14 +722,6 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
             "the rules never write `{sentence}`"
         );
     }
-    // It sends the agent to the reference beside it, which exists.
-    assert!(skill.contains("`pictures.md`"));
-    assert!(
-        repo()
-            .join(plugin)
-            .join("skills/write-notes/pictures.md")
-            .is_file()
-    );
 }
 
 /// The tools the skill `using-codewiki` and the bridge's instructions name

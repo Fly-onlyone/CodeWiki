@@ -529,11 +529,34 @@ impl RenderCtx<'_> {
             .enumerate()
             .map(|(i, item)| (item.path, i))
             .collect();
+        // Events that start the same drawn workflows are one node, named by
+        // the events in the order they first appear.
+        let mut groups: Vec<Vec<&str>> = Vec::new();
+        let mut group_starts: Vec<Vec<usize>> = Vec::new();
+        let mut group_of: Vec<usize> = Vec::new();
+        for event in &events {
+            let starts: Vec<usize> = drawn
+                .iter()
+                .enumerate()
+                .filter(|(_, item)| item.events().contains(event))
+                .map(|(i, _)| i)
+                .collect();
+            let at = match group_starts.iter().position(|known| *known == starts) {
+                Some(at) => at,
+                None => {
+                    group_starts.push(starts);
+                    groups.push(Vec::new());
+                    groups.len() - 1
+                }
+            };
+            groups[at].push(event);
+            group_of.push(at);
+        }
         let mut diagram = String::from("```mermaid\nflowchart LR\n");
-        for (i, event) in events.iter().enumerate() {
+        for (i, group) in groups.iter().enumerate() {
             diagram.push_str(&format!(
                 "    e{i}[\"{}\"]\n",
-                node_label(event, &format!("event {}", i + 1))
+                node_label(&group.join(", "), &format!("event {}", i + 1))
             ));
         }
         for (i, item) in drawn.iter().enumerate() {
@@ -543,9 +566,14 @@ impl RenderCtx<'_> {
             ));
         }
         for (i, item) in drawn.iter().enumerate() {
+            let mut arrows: Vec<usize> = Vec::new();
             for event in item.events() {
                 if let Some(&at) = event_at.get(event) {
-                    diagram.push_str(&format!("    e{at} --> w{i}\n"));
+                    let group = group_of[at];
+                    if !arrows.contains(&group) {
+                        arrows.push(group);
+                        diagram.push_str(&format!("    e{group} --> w{i}\n"));
+                    }
                 }
             }
         }

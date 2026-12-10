@@ -46,8 +46,8 @@ After notes leave, `after_removal` turns links to them into plain words in notes
 - `const ATTACHMENTS: &str` — folder of a vault for the files notes show. CodeWiki writes no note there and judges none.
 - `after_removal` — tidy the vault after the notes `left` were deleted from it and from `meta`, which the caller saves. A link to one of them becomes plain words in every note that stays. In a note an agent explained and nobody edited, that is the agent's text changing, so the note is marked behind. A note its owner wrote or edited is changed only when git holds it as it is. Only links to the notes that just left are touched: any other link that leads nowhere is its owner's to mend. An attachment that only removed notes showed is deleted, when git holds it.
 - `pub(crate) fn remove_empty_folders(vault: &Path) -> Result<()>` — remove every folder of the vault that holds nothing, deepest first: a folder whose notes all left is no part of the wiki. Folders that are not for notes are left alone, empty or not.
-- `pub(crate) fn retire(root: &Path, id: &str, keep: &[String]) -> Result<Proposal>` — approve the retire proposal `id` of the repository at `root`: delete the notes it names, except those in `keep` (vault paths), which stay as history. A note is deleted only if it is still the note the proposal saw, still marked as waiting for this decision, and held by git as it is. One that fails any of these stays and is judged again by the next sync.
-- `pub(crate) fn keep_all(root: &Path, id: &str) -> Result<Proposal>` — reject the retire proposal `id`: every note it names stays, as history, and is not proposed again.
+- `pub(crate) fn retire(root: &Path, id: &str, keep: &[String], by: Option<&str>) -> Result<Proposal>` — approve the retire proposal `id` of the repository at `root`: delete the notes it names, except those in `keep` (vault paths), which stay as history. A note is deleted only if it is still the note the proposal saw, still marked as waiting for this decision, and held by git as it is. One that fails any of these stays and is judged again by the next sync. `by` names who decided when it was not a person.
+- `pub(crate) fn keep_all(root: &Path, id: &str, by: Option<&str>) -> Result<Proposal>` — reject the retire proposal `id`: every note it names stays, as history, and is not proposed again. `by` names who decided when it was not a person.
 
 And 3 more items.
 
@@ -64,7 +64,7 @@ And 3 more items.
 
 ## Used by
 
-- [[Explanations Module]] — from `approve_keeping`, `reject`
+- [[Explanations Module]] — from `approve_keeping_by`, `reject_by`
 - [[Generate Module]] — from `generate_with`
 - [[Git]] — from `nearest_held_folder`
 

@@ -67,22 +67,22 @@ And 17 more items.
 
 14 tests inline in `crates/cw-core/src/settings.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/tests_command.rs`
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/proposals_cli.rs`, `crates/codewiki/tests/tests_command.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
-- and 11 more
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`
+- and 12 more
 
 ```sh
 cargo test -p cw-core --lib settings::
 cargo test -p codewiki --test agents
 cargo test -p codewiki --test hook
+cargo test -p codewiki --test proposals_cli
 cargo test -p codewiki --test tests_command
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
-cargo test -p cw-wiki --test contracts
 ```
 
 ## What the tests protect

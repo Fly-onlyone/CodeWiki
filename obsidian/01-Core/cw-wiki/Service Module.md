@@ -55,9 +55,9 @@ And 1 more private item with no comment.
 ## Used by
 
 - [[cw-wiki]] — from `a_healthy_repository_gets_no_suggestions`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `an_index_that_was_never_built_is_not_opened`, `apply_writes_both_files_and_preserves_the_authors_text`
-- [[Api Module]] — from `approve_proposal`, `decide_proposals`, `index`, `reindex_repo`
+- [[Api Module]] — from `approve_everything`, `approve_proposal`, `decide_proposals`, `index`
 - [[Embed Job Module]] — from `after_update`, `embed_repo`, `resume`
-- [[codewiki]] — from `run`
+- [[codewiki]] — from `approve_everything`, `run`
 - [[cw-server]] — from `waits`
 - [[Workspace Module (cw-server)]] — from `open`
 

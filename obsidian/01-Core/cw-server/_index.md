@@ -23,7 +23,7 @@ tags: [moc, core, cw-server]
 - [[Repos Module]] — the list of repositories this backend manages, stored as `repos.json`.
 - [[Settings Module (cw-server)]] — what the settings routes do: describe the settings in effect, and change the saved ones.
 - [[Tests of cw-server]] — tests of the `cw-server` crate in `crates/cw-server/tests`: 1 file, 6 tests.
-- [[Tests of cw-server (api.rs)]] — tests of the `cw-server` crate in `crates/cw-server/tests/api.rs`: 42 tests.
+- [[Tests of cw-server (api.rs)]] — tests of the `cw-server` crate in `crates/cw-server/tests/api.rs`: 52 tests.
 - [[Workspace Module (cw-server)]] — views across every repository the backend manages.
 
 ## See also

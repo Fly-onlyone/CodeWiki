@@ -30,24 +30,24 @@ The search page picks a provider, then `server_rows` shows its address, key, mod
 - `pub struct KeptFolder` — A folder on the list of those kept from coding agents. Whether it still exists is looked up when the list is read, never while a page is drawn: a folder on a share that is offline can take long to answer.
 - `pub struct Model<'a>` — everything the pages read.
 - `pub fn page(category: Category, model: &Model) -> Doc` — the page of `category`.
-- `fn card(title: &str, body: Vec<Block>) -> Block` — private function, returns `Block`; called by `agent_projects_card`, `agents_card`, `appearance`, `auto_explain_card` and 9 more.
+- `fn card(title: &str, body: Vec<Block>) -> Block` — private function, returns `Block`; called by `agent_projects_card`, `agents_card`, `appearance`, `auto_explain_card` and 10 more.
 - `fn appearance(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
 - `fn tabs_card(model: &Model) -> Block` — whether the app has tabs, and where a note the user opens goes.
 - `fn zoom_card(model: &Model) -> Block` — how large the whole app is drawn.
 - `fn without_settings(model: &Model) -> Vec<Block>` — what a page that needs the backend's settings shows without them.
-- `fn lock(model: &Model, settings: &Value, entry: &Value) -> Option<String>` — why the setting `entry` describes cannot be changed here, when it cannot.
 - `provider` — A select over the `options` the backend lists for `section.provider`.
 - `fn in_use(settings: &Value, section: &str, nothing: &str) -> Block` — what the settings of `section` select, or why they select nothing usable.
 - `fn search(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
 - `fn server_rows(model: &Model, settings: &Value, provider: &str) -> Vec<Block>` — the address and key rows of a server, then its model, then how to start it. Nothing for the word-form embedder and for none.
 - `pub(crate) fn server_label(provider: &str) -> &str` — how the page names the server of `provider`, as its address row does.
 - `pub fn job_runs(job: &Value) -> bool` — whether an embedding job is under way.
-- `fn job(job: &Value) -> Vec<Block>` — what the embedding job that runs, or the last that ran, has to say.
 - `fn backend(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
 - `fn repositories(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
+- `pub enum ReviewStep` — what a choice in the proposal review select does, apart from the files and the window: the app applies it.
+- `pub fn review_step(current: Mode, armed: bool, action: &Action) -> Option<ReviewStep>` — what `action` asks of the proposal review setting while `current` is in effect; `None` for an action that is not about it. Approve everything is saved only by its confirmation, and only while its warning is showing (`armed`): a confirmation without the warning saves nothing.
 - `fn updates(model: &Model) -> Vec<Block>` — the version, what the last check found, and whether the app checks by itself.
 
-And 21 more items.
+And 24 more items.
 
 ## Depends on
 
@@ -62,12 +62,12 @@ And 21 more items.
 
 ## Used by
 
+- [[codewiki-app]] — from `probe_embed_models`, `run_settings_action`, `settings_frame`, `take_embed_job`
 - [[Settings View Module]] — from `State`, `job_ended`, `read_agents_off`, `test_line`
-- [[codewiki-app]] — from `probe_embed_models`, `settings_frame`, `take_embed_job`
 
 ## Tested by
 
-43 tests inline in `crates/codewiki-app/src/settings_pages.rs`.
+46 tests inline in `crates/codewiki-app/src/settings_pages.rs`.
 
 ```sh
 cargo test -p codewiki-app settings_pages::

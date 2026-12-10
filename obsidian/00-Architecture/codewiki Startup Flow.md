@@ -19,24 +19,24 @@ sequenceDiagram
     participant p1 as cw-telemetry
     participant p2 as Logs Module
     participant p3 as Auto Explain Module
-    participant p4 as Briefing Module
-    participant p5 as Hook Head Module
-    participant p6 as Agents Off Module
-    participant p7 as Hook Briefed Module
+    participant p4 as Proposal Review Module
+    participant p5 as Briefing Module
+    participant p6 as Hook Head Module
+    participant p7 as Agents Off Module
     p0->>p1: init()
     p0->>p2: init_console()
     p0->>p3: load()
+    p0->>p4: load_in()
     p0->>p3: load_count()
-    p0->>p4: explain_for()
-    p0->>p4: brief()
-    p0->>p5: save()
-    p0->>p5: load()
-    p0->>p4: stop()
-    p0->>p4: tool_place()
-    p0->>p4: other_project()
-    p0->>p6: blocking()
-    p0->>p7: agent_key()
-    p0->>p7: seen()
+    p0->>p5: explain_for()
+    p0->>p5: review_for()
+    p0->>p5: brief()
+    p0->>p6: save()
+    p0->>p6: load()
+    p0->>p5: stop()
+    p0->>p5: tool_place()
+    p0->>p5: other_project()
+    p0->>p7: blocking()
 ```
 
 `main` parses the command line with clap, then takes one of four paths, in this order.
@@ -57,10 +57,10 @@ sequenceDiagram
 - [[cw-telemetry]]
 - [[Logs Module]]
 - [[Auto Explain Module]]
+- [[Proposal Review Module]]
 - [[Briefing Module]]
 - [[Hook Head Module]]
 - [[Agents Off Module]]
-- [[Hook Briefed Module]]
 
 ## Gotchas
 

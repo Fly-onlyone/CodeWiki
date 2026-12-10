@@ -13,7 +13,7 @@ tags: [moc, core]
 - [[01-Core/codewiki-files/_index|codewiki-files]] — 4 notes
 - [[01-Core/codewiki-mcp/_index|codewiki-mcp]] — 3 notes
 - [[01-Core/cw-client/_index|cw-client]] — 4 notes
-- [[01-Core/cw-core/_index|cw-core]] — 24 notes
+- [[01-Core/cw-core/_index|cw-core]] — 25 notes
 - [[01-Core/cw-embed/_index|cw-embed]] — 9 notes
 - [[01-Core/cw-graph/_index|cw-graph]] — 6 notes
 - [[01-Core/cw-illustrate/_index|cw-illustrate]] — 2 notes

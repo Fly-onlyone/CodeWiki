@@ -52,7 +52,7 @@ Members:
 
 ## Tested by
 
-31 tests inline in `crates/codewiki-app/src/review.rs`.
+33 tests inline in `crates/codewiki-app/src/review.rs`.
 
 ```sh
 cargo test -p codewiki-app review::

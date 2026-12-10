@@ -45,7 +45,7 @@ Members:
 ## Used by
 
 - [[cw-wiki]] — from `a_c_project_gets_a_full_vault`, `a_command_block_in_run_it_locally_of_a_workflow_note_is_accepted`, `a_cpp_project_gets_a_full_vault`, `a_csharp_solution_gets_a_full_vault`
-- [[Explanations Module]] — from `all_waiting`, `approve_keeping`, `brief`, `fits_all`
+- [[Explanations Module]] — from `all_waiting`, `approve_keeping_by`, `brief`, `fits_all`
 - [[Query Module]] — from `find_entry`, `list_notes`, `notes_citing`, `read_note_as`
 - [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate_with`
 - [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`

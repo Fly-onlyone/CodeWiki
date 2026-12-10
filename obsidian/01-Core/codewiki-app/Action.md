@@ -34,6 +34,7 @@ Declared as `pub enum Action`.
 
 ## Depends on
 
+- [[Proposal Review Module]] — uses `Mode`
 - [[MotionPref]] — uses `MotionPref`
 - [[Category]] — uses `Category`
 - [[FieldId]] — uses `FieldId`
@@ -47,8 +48,8 @@ Declared as `pub enum Action`.
 - [[Doc]] — from `actions`, `of_line`
 - [[Row]] — from `Row`, `new`
 - [[Live Module]] — from `HitTarget`
+- [[Settings Pages Module]] — from `review_step`
 - [[Toasts Module]] — from `Notice`
-- [[Block]] — from `Block`
 
 ## Tested by
 

@@ -69,6 +69,7 @@ And 10 more items.
 - [[codewiki]] — from `main`
 - [[cw-embed]] — from `answer`
 - [[cw-server]] — from `stand_in`
+- [[Proposal Module]] — from `now`
 - [[Backend]] — from `start_in`
 
 ## Tested by

@@ -4,7 +4,7 @@ tags: [core, cw-client]
 
 # Backend
 
-> `Backend` struct defined in `cw_client` with 26 methods.
+> `Backend` struct defined in `cw_client` with 29 methods.
 
 ## What it does
 
@@ -34,9 +34,7 @@ Declared as `pub struct Backend`.
 
 Members:
 
-- `fn named( data_dir: &Path, env: impl Fn(&str) -> Option<String>, ) -> Option<Result<Self, String>>` — the backend that was named: by `CODEWIKI_URL`, or else by the app's settings. `None` when neither names one, and the backend on this machine is the one to use. A named backend that cannot be used is an error, never a reason to fall back to this machine: the user chose where their wikis are, and a local backend started in its place would show other ones, or none.
 - `pub fn find() -> Result<Option<Self>, String>` — find a backend that runs, and never start one: the one named by `CODEWIKI_URL` or in the app's settings, or else the one on this machine that `backend.json` names, when it answers `/v1/health`. `Ok(None)` when nothing is named and no backend runs here.
-- `fn find_in( data_dir: &Path, env: impl Fn(&str) -> Option<String>, ) -> Result<Option<Self>, String>` — private method, returns `Result<Option<Self>, String>`; called by `Backend::find`.
 - `fn running_in(data_dir: &Path) -> Option<(Self, String)>` — the backend that `backend.json` in `data_dir` names, with the version it reports, when it answers.
 - `pub fn connect() -> Result<Self, String>` — find a backend, starting a local one if needed.
 - `pub fn url(&self) -> &str` — base URL of the backend this client talks to.
@@ -45,17 +43,19 @@ Members:
 - `pub fn shutdown(&self) -> Result<(), String>` — ask the backend to stop once its running requests are done.
 - `pub fn answers(&self) -> bool` — whether the backend still answers `/v1/health`.
 - `pub fn stop(&self) -> bool` — stop the backend and wait until it no longer answers. Returns false when it could not be asked or is still running after `STOP_TIMEOUT`.
-- `fn new(url: String, token: String, origin: Origin) -> Self` — private method, returns `Self`; called by `Backend::named`, `Backend::running_in`, `check_remote_in`.
 - `pub fn with_client(mut self, client: &'static str) -> Self` — the same backend, with every request saying what this client is. The MCP bridge passes `MCP_CLIENT`, so the backend can tell the app when an agent last called. The app itself sends nothing.
 - `pub fn status(&self) -> Result<Option<Value>, String>` — what the backend is doing (`GET /v1/status`): the wiki updates that are running and when a bridge last called. `None` from a backend too old to have the route.
-- `pub fn get(&self, path: &str) -> Result<Value, String>` — public method, returns `Result<Value, String>`; called by `Backend::repo_id`, `Backend::status`.
+- `pub fn get(&self, path: &str) -> Result<Value, String>` — public method, returns `Result<Value, String>`; called by `Backend::proposal`, `Backend::proposals`, `Backend::repo_id`, `Backend::status`.
 - `pub fn put(&self, path: &str, body: &Value) -> Result<Value, String>` — public method, returns `Result<Value, String>`.
-- `pub fn post(&self, path: &str, body: &Value) -> Result<Value, String>` — public method, returns `Result<Value, String>`; called by `Backend::decide_proposals`, `Backend::repo_id`, `Backend::shutdown`.
+- `pub fn post(&self, path: &str, body: &Value) -> Result<Value, String>` — public method, returns `Result<Value, String>`; called by `Backend::decide_proposals`, `Backend::repo_id`, `Backend::review_proposal`, `Backend::shutdown`.
 - `pub fn delete(&self, path: &str) -> Result<Value, String>` — public method, returns `Result<Value, String>`.
 - `pub fn repo_id(&self, path: &str) -> Result<String, String>` — id of the repository at `path`, registering it on first use.
 - `decide_proposals` — approve (`approve` true) or reject several proposals of `repo` in one call. One result per id, in the order given: a proposal that cannot be decided does not stop the others. An older backend has no such route; the error says so, and the proposals can still be decided one by one.
+- `pub fn proposals(&self, repo: &str) -> Result<Value, String>` — the proposals of `repo` that wait, as the backend lists them.
+- `pub fn proposal(&self, repo: &str, id: &str) -> Result<Value, String>` — one proposal of `repo` with its patch, the text it proposes and the pictures it would add.
+- `review_proposal` — A reviewing agent's decision about the pending proposal `id` of `repo`: `decision` is `approve` or `hold`, `by` says who decides and `reason` why a person has to decide (required for `hold`). A hold leaves the proposal pending. The backend refuses to approve a proposal that deletes notes, whatever the client. An older backend has no such route; the error says so.
 
-And 6 more items.
+And 9 more items.
 
 ## Depends on
 
@@ -74,7 +74,7 @@ And 6 more items.
 
 ## Tested by
 
-19 tests inline in `crates/cw-client/src/lib.rs`.
+20 tests inline in `crates/cw-client/src/lib.rs`.
 
 - [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
 

@@ -400,165 +400,174 @@ const CSHARP_MODIFIERS: [&str; 17] = [
 /// the signature names none or cannot be read with confidence.
 fn return_type(signature: &str, language: Language) -> Option<String> {
     let text = match language {
-        Language::Rust | Language::Python => {
-            // The first `->` outside every bracket: one inside is part of a
-            // parameter such as `impl Fn(u8) -> u8`.
-            let bytes = signature.as_bytes();
-            let (mut round, mut angle) = (0usize, 0usize);
-            let mut found = None;
-            let mut i = 0;
-            while i < bytes.len() {
-                match bytes[i] {
-                    b'-' if bytes.get(i + 1) == Some(&b'>') => {
-                        if round == 0 && angle == 0 {
-                            found = Some(i + 2);
-                            break;
-                        }
-                        i += 1;
-                    }
-                    b'(' | b'[' => round += 1,
-                    b')' | b']' => round = round.saturating_sub(1),
-                    b'<' => angle += 1,
-                    b'>' => angle = angle.saturating_sub(1),
-                    _ => {}
-                }
-                i += 1;
-            }
-            let rest = &signature[found?..];
-            rest.split(" where ").next().unwrap_or(rest)
-        }
-        Language::CSharp => {
-            // Before the name, after the modifiers: `public async Task<T> Load<T>(...)`.
-            let head = signature.split('(').next()?;
-            let mut angle = 0usize;
-            let mut cut = None;
-            for (i, c) in head.char_indices() {
-                match c {
-                    '<' => angle += 1,
-                    '>' => angle = angle.saturating_sub(1),
-                    c if c.is_whitespace() && angle == 0 => cut = Some(i),
-                    _ => {}
-                }
-            }
-            let mut rest = head[..cut?].trim();
-            while let Some((word, tail)) = rest.split_once(' ') {
-                if !CSHARP_MODIFIERS.contains(&word) {
-                    break;
-                }
-                rest = tail.trim_start();
-            }
-            if CSHARP_MODIFIERS.contains(&rest) {
-                return None;
-            }
-            rest
-        }
-        Language::Go => {
-            // After the parameter list: `func (s *Store) Get[T any](k T) (Item, error)`.
-            // A method of an interface has no `func`; a method of a type has
-            // a receiver in parentheses before its name.
-            let after = |text: &str| -> Option<usize> {
-                let mut depth = 0usize;
-                for (i, c) in text.char_indices() {
-                    match c {
-                        '(' => depth += 1,
-                        ')' => {
-                            depth = depth.checked_sub(1)?;
-                            if depth == 0 {
-                                return Some(i + 1);
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                None
-            };
-            let mut rest = signature
-                .strip_prefix("func")
-                .map_or(signature, str::trim_start);
-            if rest.starts_with('(') {
-                rest = rest[after(rest)?..].trim_start();
-            }
-            // The first `(` outside the type parameters opens the parameters.
-            let mut brackets = 0usize;
-            let open = rest.char_indices().find_map(|(i, c)| match c {
-                '[' => {
-                    brackets += 1;
-                    None
-                }
-                ']' => {
-                    brackets = brackets.saturating_sub(1);
-                    None
-                }
-                '(' if brackets == 0 => Some(i),
-                _ => None,
-            })?;
-            let rest = &rest[open..];
-            &rest[after(rest)?..]
-        }
-        Language::C | Language::Cpp => {
-            // Before the name, after the modifiers: `static const char *name(void)`.
-            let mut text = signature.trim();
-            // A template's parameters come first: `template <class T> T id(T x)`.
-            if let Some(rest) = text.strip_prefix("template") {
-                let mut depth = 0usize;
-                let end = rest.char_indices().find_map(|(i, c)| {
-                    match c {
-                        '<' => depth += 1,
-                        '>' => depth = depth.saturating_sub(1),
-                        _ => {}
-                    }
-                    (depth == 0 && c == '>').then_some(i + 1)
-                })?;
-                text = rest[end..].trim_start();
-            }
-            let head = text.split('(').next()?;
-            let cut = head.rfind(|c: char| c.is_whitespace() || c == '*' || c == '&')? + 1;
-            let mut rest = head[..cut].trim();
-            while let Some((word, tail)) = rest.split_once(' ') {
-                if !matches!(
-                    word,
-                    "static"
-                        | "inline"
-                        | "extern"
-                        | "virtual"
-                        | "constexpr"
-                        | "explicit"
-                        | "friend"
-                ) {
-                    break;
-                }
-                rest = tail.trim_start();
-            }
-            if matches!(
-                rest,
-                "static" | "inline" | "extern" | "virtual" | "constexpr" | "explicit" | "friend"
-            ) {
-                return None;
-            }
-            rest
-        }
-        Language::TypeScript | Language::JavaScript | Language::Kotlin => {
-            // After the parameter list: `(x: number): string`, and Kotlin's
-            // `fun load(path: String): Item?`.
-            let open = signature.find('(')?;
-            let mut depth = 0usize;
-            let close = signature[open..].char_indices().find_map(|(i, c)| {
-                match c {
-                    '(' => depth += 1,
-                    ')' => depth -= 1,
-                    _ => {}
-                }
-                (depth == 0).then_some(open + i)
-            })?;
-            let rest = signature[close + 1..].trim_start().strip_prefix(':')?;
-            rest.split(" =>").next().unwrap_or(rest)
-        }
+        Language::Rust | Language::Python => arrow_return(signature)?,
+        Language::CSharp => csharp_return(signature)?,
+        Language::Go => go_return(signature)?,
+        Language::C | Language::Cpp => c_return(signature)?,
+        Language::TypeScript | Language::JavaScript | Language::Kotlin => colon_return(signature)?,
         _ => return None,
     };
     let text = text.trim().trim_end_matches([':', '{']).trim();
     let unit = matches!(text, "" | "()" | "None" | "void")
         || (text == "Unit" && language == Language::Kotlin);
     (!unit && !text.contains('`') && text.chars().count() <= 60).then(|| text.to_string())
+}
+
+/// The text after the first `->` outside every bracket, in a Rust or Python signature.
+fn arrow_return(signature: &str) -> Option<&str> {
+    // The first `->` outside every bracket: one inside is part of a
+    // parameter such as `impl Fn(u8) -> u8`.
+    let bytes = signature.as_bytes();
+    let (mut round, mut angle) = (0usize, 0usize);
+    let mut found = None;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'-' if bytes.get(i + 1) == Some(&b'>') => {
+                if round == 0 && angle == 0 {
+                    found = Some(i + 2);
+                    break;
+                }
+                i += 1;
+            }
+            b'(' | b'[' => round += 1,
+            b')' | b']' => round = round.saturating_sub(1),
+            b'<' => angle += 1,
+            b'>' => angle = angle.saturating_sub(1),
+            _ => {}
+        }
+        i += 1;
+    }
+    let rest = &signature[found?..];
+    Some(rest.split(" where ").next().unwrap_or(rest))
+}
+
+/// The text before the name and after the modifiers of a C# signature.
+fn csharp_return(signature: &str) -> Option<&str> {
+    // Before the name, after the modifiers: `public async Task<T> Load<T>(...)`.
+    let head = signature.split('(').next()?;
+    let mut angle = 0usize;
+    let mut cut = None;
+    for (i, c) in head.char_indices() {
+        match c {
+            '<' => angle += 1,
+            '>' => angle = angle.saturating_sub(1),
+            c if c.is_whitespace() && angle == 0 => cut = Some(i),
+            _ => {}
+        }
+    }
+    let mut rest = head[..cut?].trim();
+    while let Some((word, tail)) = rest.split_once(' ') {
+        if !CSHARP_MODIFIERS.contains(&word) {
+            break;
+        }
+        rest = tail.trim_start();
+    }
+    if CSHARP_MODIFIERS.contains(&rest) {
+        return None;
+    }
+    Some(rest)
+}
+
+/// The text after the parameter list of a Go signature.
+fn go_return(signature: &str) -> Option<&str> {
+    // After the parameter list: `func (s *Store) Get[T any](k T) (Item, error)`.
+    // A method of an interface has no `func`; a method of a type has
+    // a receiver in parentheses before its name.
+    let after = |text: &str| -> Option<usize> {
+        let mut depth = 0usize;
+        for (i, c) in text.char_indices() {
+            match c {
+                '(' => depth += 1,
+                ')' => {
+                    depth = depth.checked_sub(1)?;
+                    if depth == 0 {
+                        return Some(i + 1);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    };
+    let mut rest = signature
+        .strip_prefix("func")
+        .map_or(signature, str::trim_start);
+    if rest.starts_with('(') {
+        rest = rest[after(rest)?..].trim_start();
+    }
+    // The first `(` outside the type parameters opens the parameters.
+    let mut brackets = 0usize;
+    let open = rest.char_indices().find_map(|(i, c)| match c {
+        '[' => {
+            brackets += 1;
+            None
+        }
+        ']' => {
+            brackets = brackets.saturating_sub(1);
+            None
+        }
+        '(' if brackets == 0 => Some(i),
+        _ => None,
+    })?;
+    let rest = &rest[open..];
+    Some(&rest[after(rest)?..])
+}
+
+/// The text before the name and after the modifiers of a C or C++ signature.
+fn c_return(signature: &str) -> Option<&str> {
+    // Before the name, after the modifiers: `static const char *name(void)`.
+    let mut text = signature.trim();
+    // A template's parameters come first: `template <class T> T id(T x)`.
+    if let Some(rest) = text.strip_prefix("template") {
+        let mut depth = 0usize;
+        let end = rest.char_indices().find_map(|(i, c)| {
+            match c {
+                '<' => depth += 1,
+                '>' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            (depth == 0 && c == '>').then_some(i + 1)
+        })?;
+        text = rest[end..].trim_start();
+    }
+    let head = text.split('(').next()?;
+    let cut = head.rfind(|c: char| c.is_whitespace() || c == '*' || c == '&')? + 1;
+    let mut rest = head[..cut].trim();
+    while let Some((word, tail)) = rest.split_once(' ') {
+        if !matches!(
+            word,
+            "static" | "inline" | "extern" | "virtual" | "constexpr" | "explicit" | "friend"
+        ) {
+            break;
+        }
+        rest = tail.trim_start();
+    }
+    if matches!(
+        rest,
+        "static" | "inline" | "extern" | "virtual" | "constexpr" | "explicit" | "friend"
+    ) {
+        return None;
+    }
+    Some(rest)
+}
+
+/// The text after the parameter list of a TypeScript, JavaScript or Kotlin signature.
+fn colon_return(signature: &str) -> Option<&str> {
+    // After the parameter list: `(x: number): string`, and Kotlin's
+    // `fun load(path: String): Item?`.
+    let open = signature.find('(')?;
+    let mut depth = 0usize;
+    let close = signature[open..].char_indices().find_map(|(i, c)| {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            _ => {}
+        }
+        (depth == 0).then_some(open + i)
+    })?;
+    let rest = signature[close + 1..].trim_start().strip_prefix(':')?;
+    Some(rest.split(" =>").next().unwrap_or(rest))
 }
 
 /// The code span an item's bullet starts with: its signature, or its name

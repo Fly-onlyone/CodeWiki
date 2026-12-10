@@ -515,203 +515,18 @@ impl Reader<'_> {
             .and_then(|a| self.expand(a, vars))
             .and_then(|v| v.into_iter().next());
         match command.name.as_str() {
-            "project" => {
-                if let Some(name) = first {
-                    let here = here_var(dir);
-                    vars.insert("PROJECT_NAME".into(), vec![name.clone()]);
-                    vars.entry("CMAKE_PROJECT_NAME".into())
-                        .or_insert_with(|| vec![name.clone()]);
-                    vars.insert("PROJECT_SOURCE_DIR".into(), vec![here.clone()]);
-                    vars.insert(format!("{name}_SOURCE_DIR"), vec![here.clone()]);
-                }
-            }
-            "set" => {
-                let Some(name) = first else { return };
-                let rest = &args[1..];
-                let stop = rest
-                    .iter()
-                    .position(|a| matches!(a.as_str(), "CACHE" | "PARENT_SCOPE" | "FORCE"))
-                    .unwrap_or(rest.len());
-                let value = self.expand_all(&rest[..stop], vars);
-                if rest[stop..].iter().any(|a| a == "PARENT_SCOPE") {
-                    parent.push((name, value));
-                } else if !rest[stop..].iter().any(|a| a == "CACHE") || !vars.contains_key(&name) {
-                    vars.insert(name, value);
-                }
-            }
+            "project" => project(first, dir, vars),
+            "set" => self.set(first, args, vars, parent),
             "unset" => {
                 if let Some(name) = first {
                     vars.remove(&name);
                 }
             }
-            "list" => {
-                let words: Vec<String> = args
-                    .iter()
-                    .map(|a| a.trim_start_matches('\u{1}').to_string())
-                    .collect();
-                let (Some(action), Some(name)) = (words.first(), words.get(1)) else {
-                    return;
-                };
-                let items = self.expand_all(&args[2..], vars);
-                match action.as_str() {
-                    "APPEND" => vars.entry(name.clone()).or_default().extend(items),
-                    "PREPEND" => {
-                        let list = vars.entry(name.clone()).or_default();
-                        let mut new = items;
-                        new.append(list);
-                        *list = new;
-                    }
-                    "REMOVE_ITEM" => {
-                        if let Some(list) = vars.get_mut(name) {
-                            list.retain(|v| !items.contains(v));
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            "file" => {
-                let words: Vec<&str> = args.iter().map(|a| a.trim_start_matches('\u{1}')).collect();
-                let recurse = match words.first() {
-                    Some(&"GLOB") => false,
-                    Some(&"GLOB_RECURSE") => true,
-                    _ => return,
-                };
-                let Some(name) = words.get(1) else { return };
-                let mut relative: Option<String> = None;
-                let mut found: Vec<String> = Vec::new();
-                let mut i = 2;
-                let mut patterns: Vec<String> = Vec::new();
-                while i < args.len() {
-                    match words[i] {
-                        "RELATIVE" => {
-                            relative = args
-                                .get(i + 1)
-                                .and_then(|a| self.expand(a, vars))
-                                .and_then(|v| v.into_iter().next());
-                            i += 1;
-                        }
-                        "LIST_DIRECTORIES" => i += 1,
-                        "CONFIGURE_DEPENDS" | "FOLLOW_SYMLINKS" => {}
-                        _ => patterns.extend(self.expand(&args[i], vars).unwrap_or_default()),
-                    }
-                    i += 1;
-                }
-                for pattern in patterns {
-                    found.extend(self.glob(dir, &pattern, recurse));
-                }
-                found.sort();
-                found.dedup();
-                // With RELATIVE the items are named from that folder.
-                if let Some(base) = relative.and_then(|r| locate(dir, &r)) {
-                    found = found
-                        .into_iter()
-                        .filter_map(|f| {
-                            if base.is_empty() {
-                                Some(f)
-                            } else {
-                                f.strip_prefix(&format!("{base}/")).map(str::to_string)
-                            }
-                        })
-                        .collect();
-                    // Later uses name them from the current folder, which
-                    // is the usual base; keep them as repo paths otherwise.
-                    if base != dir {
-                        return;
-                    }
-                } else {
-                    // Absolute-looking items are repo paths already; make
-                    // them usable from the current folder.
-                    found = found.into_iter().map(|f| format!("\u{4}{f}")).collect();
-                }
-                vars.insert((*name).to_string(), found);
-            }
-            "add_library" | "add_executable" => {
-                let words: Vec<String> = args
-                    .iter()
-                    .filter_map(|a| self.expand(a, vars))
-                    .flatten()
-                    .collect();
-                let Some(name) = words.first().cloned() else {
-                    return;
-                };
-                if words.iter().any(|w| w == "IMPORTED") {
-                    return;
-                }
-                if words.get(1).is_some_and(|w| w == "ALIAS") {
-                    if let Some(real) = words.get(2) {
-                        self.aliases.insert(name, real.clone());
-                    }
-                    return;
-                }
-                let kind = if command.name == "add_executable" {
-                    TargetKind::Executable
-                } else {
-                    TargetKind::Library
-                };
-                let mut sources = Vec::new();
-                for item in &words[1..] {
-                    if matches!(
-                        item.as_str(),
-                        "STATIC"
-                            | "SHARED"
-                            | "MODULE"
-                            | "OBJECT"
-                            | "INTERFACE"
-                            | "UNKNOWN"
-                            | "EXCLUDE_FROM_ALL"
-                            | "WIN32"
-                            | "MACOSX_BUNDLE"
-                    ) {
-                        continue;
-                    }
-                    sources.extend(self.source(dir, item));
-                }
-                if let Some(&at) = self.at.get(&name) {
-                    self.out.targets[at].sources.extend(sources);
-                    return;
-                }
-                self.at.insert(name.clone(), self.out.targets.len());
-                self.out.targets.push(Target {
-                    name,
-                    kind,
-                    dir: dir.to_string(),
-                    file: file.to_string(),
-                    sources,
-                    include_dirs: Vec::new(),
-                    links: Vec::new(),
-                });
-            }
-            "target_sources" => {
-                let words = self.expand_all(args, vars);
-                let Some(name) = words.first() else { return };
-                let Some(&at) = self.at.get(name) else { return };
-                let mut found = Vec::new();
-                for item in &words[1..] {
-                    if matches!(
-                        item.as_str(),
-                        "PRIVATE"
-                            | "PUBLIC"
-                            | "INTERFACE"
-                            | "FILE_SET"
-                            | "TYPE"
-                            | "BASE_DIRS"
-                            | "FILES"
-                            | "HEADERS"
-                            | "CXX_MODULES"
-                    ) {
-                        continue;
-                    }
-                    found.extend(self.source(dir, item));
-                }
-                self.out.targets[at].sources.extend(found);
-            }
-            "target_include_directories" => {
-                let words = self.expand_all(args, vars);
-                let Some(name) = words.first() else { return };
-                let Some(&at) = self.at.get(name) else { return };
-                let dirs = self.directories(dir, &words[1..]);
-                self.out.targets[at].include_dirs.extend(dirs);
-            }
+            "list" => self.list(args, vars),
+            "file" => self.file_glob(args, dir, vars),
+            "add_library" | "add_executable" => self.add_target(command, dir, vars, file),
+            "target_sources" => self.target_sources(args, dir, vars),
+            "target_include_directories" => self.target_include_directories(args, dir, vars),
             "include_directories" => {
                 let words = self.expand_all(args, vars);
                 let dirs = self.directories(dir, &words);
@@ -719,52 +534,8 @@ impl Reader<'_> {
                     self.out.dir_includes.push((dir.to_string(), dirs));
                 }
             }
-            "target_link_libraries" | "link_libraries" => {
-                let words = self.expand_all(args, vars);
-                let (name, rest) = if command.name == "link_libraries" {
-                    (None, &words[..])
-                } else {
-                    match words.split_first() {
-                        Some((name, rest)) => (Some(name), rest),
-                        None => return,
-                    }
-                };
-                let items: Vec<String> = rest
-                    .iter()
-                    .filter(|w| {
-                        !matches!(
-                            w.as_str(),
-                            "PUBLIC" | "PRIVATE" | "INTERFACE" | "debug" | "optimized" | "general"
-                        )
-                    })
-                    .cloned()
-                    .collect();
-                if let Some(&at) = name.and_then(|n| self.at.get(n)) {
-                    self.out.targets[at].links.extend(items);
-                }
-            }
-            "add_subdirectory" => {
-                let Some(sub) = first.and_then(|f| locate(dir, &f)) else {
-                    return;
-                };
-                if !self.files.contains(join(&sub, "CMakeLists.txt").as_str()) {
-                    return;
-                }
-                let mut inner = vars.clone();
-                inner.remove("\u{2}parent");
-                self.directory(&sub, &mut inner, root, depth + 1);
-                // What the subfolder exported with PARENT_SCOPE.
-                for entry in inner.remove("\u{2}parent").unwrap_or_default() {
-                    if let Some((name, value)) = entry.split_once('\u{2}') {
-                        let value: Vec<String> = if value.is_empty() {
-                            Vec::new()
-                        } else {
-                            value.split('\u{3}').map(str::to_string).collect()
-                        };
-                        vars.insert(name.to_string(), value);
-                    }
-                }
-            }
+            "target_link_libraries" | "link_libraries" => self.link(command, vars),
+            "add_subdirectory" => self.add_subdirectory(first, dir, vars, root, depth),
             "find_package" => {
                 let words = self.expand_all(args, vars);
                 if let Some(package) = found(&words, file) {
@@ -775,54 +546,316 @@ impl Reader<'_> {
                 let words = self.expand_all(args, vars);
                 self.fetch(&command.name, &words, file);
             }
-            "add_test" => {
-                let words = self.expand_all(args, vars);
-                let (name, command_at) = match words.first().map(String::as_str) {
-                    Some("NAME") => (
-                        words.get(1).cloned(),
-                        words.iter().position(|w| w == "COMMAND"),
-                    ),
-                    Some(_) => (words.first().cloned(), Some(0)),
-                    None => (None, None),
-                };
-                let Some(name) = name else { return };
-                let target = command_at
-                    .and_then(|at| words.get(at + 1))
-                    .filter(|w| self.at.contains_key(w.as_str()))
-                    .cloned();
-                self.out.tests.push(Test {
-                    name,
-                    target,
-                    discovered: None,
-                });
-            }
+            "add_test" => self.add_test(args, vars),
             "gtest_discover_tests"
             | "gtest_add_tests"
             | "catch_discover_tests"
-            | "doctest_discover_tests" => {
-                let words = self.expand_all(args, vars);
-                let target = if command.name == "gtest_add_tests" {
-                    words
-                        .iter()
-                        .position(|w| w == "TARGET")
-                        .and_then(|at| words.get(at + 1))
-                } else {
-                    words.first()
-                };
-                let Some(target) = target else { return };
-                let framework = match command.name.as_str() {
-                    "catch_discover_tests" => "catch",
-                    "doctest_discover_tests" => "doctest",
-                    _ => "gtest",
-                };
-                self.out.tests.push(Test {
-                    name: target.clone(),
-                    target: Some(target.clone()),
-                    discovered: Some(framework),
-                });
+            | "doctest_discover_tests" => self.discover_tests(command, vars),
+            _ => {}
+        }
+    }
+
+    /// `set(NAME value... [CACHE ...] [PARENT_SCOPE])`.
+    fn set(
+        &self,
+        first: Option<String>,
+        args: &[String],
+        vars: &mut Vars,
+        parent: &mut Vec<(String, Vec<String>)>,
+    ) {
+        let Some(name) = first else { return };
+        let rest = &args[1..];
+        let stop = rest
+            .iter()
+            .position(|a| matches!(a.as_str(), "CACHE" | "PARENT_SCOPE" | "FORCE"))
+            .unwrap_or(rest.len());
+        let value = self.expand_all(&rest[..stop], vars);
+        if rest[stop..].iter().any(|a| a == "PARENT_SCOPE") {
+            parent.push((name, value));
+        } else if !rest[stop..].iter().any(|a| a == "CACHE") || !vars.contains_key(&name) {
+            vars.insert(name, value);
+        }
+    }
+
+    /// `list(APPEND|PREPEND|REMOVE_ITEM NAME items...)`.
+    fn list(&self, args: &[String], vars: &mut Vars) {
+        let words: Vec<String> = args
+            .iter()
+            .map(|a| a.trim_start_matches('\u{1}').to_string())
+            .collect();
+        let (Some(action), Some(name)) = (words.first(), words.get(1)) else {
+            return;
+        };
+        let items = self.expand_all(&args[2..], vars);
+        match action.as_str() {
+            "APPEND" => vars.entry(name.clone()).or_default().extend(items),
+            "PREPEND" => {
+                let list = vars.entry(name.clone()).or_default();
+                let mut new = items;
+                new.append(list);
+                *list = new;
+            }
+            "REMOVE_ITEM" => {
+                if let Some(list) = vars.get_mut(name) {
+                    list.retain(|v| !items.contains(v));
+                }
             }
             _ => {}
         }
+    }
+
+    /// `file(GLOB|GLOB_RECURSE NAME [RELATIVE base] patterns...)`.
+    fn file_glob(&self, args: &[String], dir: &str, vars: &mut Vars) {
+        let words: Vec<&str> = args.iter().map(|a| a.trim_start_matches('\u{1}')).collect();
+        let recurse = match words.first() {
+            Some(&"GLOB") => false,
+            Some(&"GLOB_RECURSE") => true,
+            _ => return,
+        };
+        let Some(name) = words.get(1) else { return };
+        let mut relative: Option<String> = None;
+        let mut found: Vec<String> = Vec::new();
+        let mut i = 2;
+        let mut patterns: Vec<String> = Vec::new();
+        while i < args.len() {
+            match words[i] {
+                "RELATIVE" => {
+                    relative = args
+                        .get(i + 1)
+                        .and_then(|a| self.expand(a, vars))
+                        .and_then(|v| v.into_iter().next());
+                    i += 1;
+                }
+                "LIST_DIRECTORIES" => i += 1,
+                "CONFIGURE_DEPENDS" | "FOLLOW_SYMLINKS" => {}
+                _ => patterns.extend(self.expand(&args[i], vars).unwrap_or_default()),
+            }
+            i += 1;
+        }
+        for pattern in patterns {
+            found.extend(self.glob(dir, &pattern, recurse));
+        }
+        found.sort();
+        found.dedup();
+        // With RELATIVE the items are named from that folder.
+        if let Some(base) = relative.and_then(|r| locate(dir, &r)) {
+            found = found
+                .into_iter()
+                .filter_map(|f| {
+                    if base.is_empty() {
+                        Some(f)
+                    } else {
+                        f.strip_prefix(&format!("{base}/")).map(str::to_string)
+                    }
+                })
+                .collect();
+            // Later uses name them from the current folder, which
+            // is the usual base; keep them as repo paths otherwise.
+            if base != dir {
+                return;
+            }
+        } else {
+            // Absolute-looking items are repo paths already; make
+            // them usable from the current folder.
+            found = found.into_iter().map(|f| format!("\u{4}{f}")).collect();
+        }
+        vars.insert((*name).to_string(), found);
+    }
+
+    /// `add_library` and `add_executable`: a new target, or more sources for
+    /// one already seen.
+    fn add_target(&mut self, command: &Command, dir: &str, vars: &Vars, file: &str) {
+        let words: Vec<String> = command
+            .args
+            .iter()
+            .filter_map(|a| self.expand(a, vars))
+            .flatten()
+            .collect();
+        let Some(name) = words.first().cloned() else {
+            return;
+        };
+        if words.iter().any(|w| w == "IMPORTED") {
+            return;
+        }
+        if words.get(1).is_some_and(|w| w == "ALIAS") {
+            if let Some(real) = words.get(2) {
+                self.aliases.insert(name, real.clone());
+            }
+            return;
+        }
+        let kind = if command.name == "add_executable" {
+            TargetKind::Executable
+        } else {
+            TargetKind::Library
+        };
+        let mut sources = Vec::new();
+        for item in &words[1..] {
+            if matches!(
+                item.as_str(),
+                "STATIC"
+                    | "SHARED"
+                    | "MODULE"
+                    | "OBJECT"
+                    | "INTERFACE"
+                    | "UNKNOWN"
+                    | "EXCLUDE_FROM_ALL"
+                    | "WIN32"
+                    | "MACOSX_BUNDLE"
+            ) {
+                continue;
+            }
+            sources.extend(self.source(dir, item));
+        }
+        if let Some(&at) = self.at.get(&name) {
+            self.out.targets[at].sources.extend(sources);
+            return;
+        }
+        self.at.insert(name.clone(), self.out.targets.len());
+        self.out.targets.push(Target {
+            name,
+            kind,
+            dir: dir.to_string(),
+            file: file.to_string(),
+            sources,
+            include_dirs: Vec::new(),
+            links: Vec::new(),
+        });
+    }
+
+    fn target_sources(&mut self, args: &[String], dir: &str, vars: &Vars) {
+        let words = self.expand_all(args, vars);
+        let Some(name) = words.first() else { return };
+        let Some(&at) = self.at.get(name) else { return };
+        let mut found = Vec::new();
+        for item in &words[1..] {
+            if matches!(
+                item.as_str(),
+                "PRIVATE"
+                    | "PUBLIC"
+                    | "INTERFACE"
+                    | "FILE_SET"
+                    | "TYPE"
+                    | "BASE_DIRS"
+                    | "FILES"
+                    | "HEADERS"
+                    | "CXX_MODULES"
+            ) {
+                continue;
+            }
+            found.extend(self.source(dir, item));
+        }
+        self.out.targets[at].sources.extend(found);
+    }
+
+    fn target_include_directories(&mut self, args: &[String], dir: &str, vars: &Vars) {
+        let words = self.expand_all(args, vars);
+        let Some(name) = words.first() else { return };
+        let Some(&at) = self.at.get(name) else { return };
+        let dirs = self.directories(dir, &words[1..]);
+        self.out.targets[at].include_dirs.extend(dirs);
+    }
+
+    /// `target_link_libraries` and `link_libraries`.
+    fn link(&mut self, command: &Command, vars: &Vars) {
+        let words = self.expand_all(&command.args, vars);
+        let (name, rest) = if command.name == "link_libraries" {
+            (None, &words[..])
+        } else {
+            match words.split_first() {
+                Some((name, rest)) => (Some(name), rest),
+                None => return,
+            }
+        };
+        let items: Vec<String> = rest
+            .iter()
+            .filter(|w| {
+                !matches!(
+                    w.as_str(),
+                    "PUBLIC" | "PRIVATE" | "INTERFACE" | "debug" | "optimized" | "general"
+                )
+            })
+            .cloned()
+            .collect();
+        if let Some(&at) = name.and_then(|n| self.at.get(n)) {
+            self.out.targets[at].links.extend(items);
+        }
+    }
+
+    fn add_subdirectory(
+        &mut self,
+        first: Option<String>,
+        dir: &str,
+        vars: &mut Vars,
+        root: &str,
+        depth: usize,
+    ) {
+        let Some(sub) = first.and_then(|f| locate(dir, &f)) else {
+            return;
+        };
+        if !self.files.contains(join(&sub, "CMakeLists.txt").as_str()) {
+            return;
+        }
+        let mut inner = vars.clone();
+        inner.remove("\u{2}parent");
+        self.directory(&sub, &mut inner, root, depth + 1);
+        // What the subfolder exported with PARENT_SCOPE.
+        for entry in inner.remove("\u{2}parent").unwrap_or_default() {
+            if let Some((name, value)) = entry.split_once('\u{2}') {
+                let value: Vec<String> = if value.is_empty() {
+                    Vec::new()
+                } else {
+                    value.split('\u{3}').map(str::to_string).collect()
+                };
+                vars.insert(name.to_string(), value);
+            }
+        }
+    }
+
+    /// `add_test`, in its `NAME ... COMMAND` and its short form.
+    fn add_test(&mut self, args: &[String], vars: &Vars) {
+        let words = self.expand_all(args, vars);
+        let (name, command_at) = match words.first().map(String::as_str) {
+            Some("NAME") => (
+                words.get(1).cloned(),
+                words.iter().position(|w| w == "COMMAND"),
+            ),
+            Some(_) => (words.first().cloned(), Some(0)),
+            None => (None, None),
+        };
+        let Some(name) = name else { return };
+        let target = command_at
+            .and_then(|at| words.get(at + 1))
+            .filter(|w| self.at.contains_key(w.as_str()))
+            .cloned();
+        self.out.tests.push(Test {
+            name,
+            target,
+            discovered: None,
+        });
+    }
+
+    /// The test-discovery commands of the test frameworks.
+    fn discover_tests(&mut self, command: &Command, vars: &Vars) {
+        let words = self.expand_all(&command.args, vars);
+        let target = if command.name == "gtest_add_tests" {
+            words
+                .iter()
+                .position(|w| w == "TARGET")
+                .and_then(|at| words.get(at + 1))
+        } else {
+            words.first()
+        };
+        let Some(target) = target else { return };
+        let framework = match command.name.as_str() {
+            "catch_discover_tests" => "catch",
+            "doctest_discover_tests" => "doctest",
+            _ => "gtest",
+        };
+        self.out.tests.push(Test {
+            name: target.clone(),
+            target: Some(target.clone()),
+            discovered: Some(framework),
+        });
     }
 
     /// A source named in a target: a repo file, or a glob result that is
@@ -851,6 +884,18 @@ impl Reader<'_> {
         if let Some(package) = fetched(command, words, file) {
             self.out.packages.push(package);
         }
+    }
+}
+
+/// `project(NAME)`: the names and folders it defines.
+fn project(first: Option<String>, dir: &str, vars: &mut Vars) {
+    if let Some(name) = first {
+        let here = here_var(dir);
+        vars.insert("PROJECT_NAME".into(), vec![name.clone()]);
+        vars.entry("CMAKE_PROJECT_NAME".into())
+            .or_insert_with(|| vec![name.clone()]);
+        vars.insert("PROJECT_SOURCE_DIR".into(), vec![here.clone()]);
+        vars.insert(format!("{name}_SOURCE_DIR"), vec![here.clone()]);
     }
 }
 
@@ -1042,159 +1087,4 @@ impl Cmake {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn read(files: &[(&str, &str)]) -> Cmake {
-        let mut paths: Vec<String> = files.iter().map(|(p, _)| p.to_string()).collect();
-        paths.sort();
-        let texts: HashMap<String, String> = files
-            .iter()
-            .map(|(p, t)| (p.to_string(), t.to_string()))
-            .collect();
-        read_cmake(&paths, &|p| texts.get(p).cloned())
-    }
-
-    #[test]
-    fn splits_commands_and_skips_comments() {
-        let found = commands(
-            "# a comment\nadd_library(core STATIC # trailing\n  a.c \"b c.c\" [[raw]])\n#[[ block\nadd_library(no) ]]\nIF(X AND (Y OR Z))\nendif()\n",
-        );
-        let names: Vec<&str> = found.iter().map(|c| c.name.as_str()).collect();
-        assert_eq!(names, ["add_library", "if", "endif"]);
-        assert_eq!(
-            found[0].args,
-            ["core", "STATIC", "a.c", "\u{1}b c.c", "\u{1}raw"]
-        );
-    }
-
-    #[test]
-    fn reads_targets_sources_through_variables_and_links() {
-        let cmake = read(&[
-            (
-                "CMakeLists.txt",
-                "cmake_minimum_required(VERSION 3.20)\nproject(demo VERSION 1.2)\nset(CORE_SRC src/core.c src/util.c)\nlist(APPEND CORE_SRC src/extra.c)\nadd_library(core ${CORE_SRC})\ntarget_include_directories(core PUBLIC include ${CMAKE_CURRENT_SOURCE_DIR}/src)\nadd_executable(demo_app main.c)\ntarget_link_libraries(demo_app PRIVATE core m)\n",
-            ),
-            ("main.c", ""),
-            ("src/core.c", ""),
-            ("src/util.c", ""),
-            ("src/extra.c", ""),
-            ("src/ghost.c", ""),
-        ]);
-        let core = cmake.targets.iter().find(|t| t.name == "core").unwrap();
-        assert_eq!(core.kind, TargetKind::Library);
-        assert_eq!(core.sources, ["src/core.c", "src/extra.c", "src/util.c"]);
-        assert_eq!(core.include_dirs, ["include", "src"]);
-        let app = cmake.targets.iter().find(|t| t.name == "demo_app").unwrap();
-        assert_eq!(app.kind, TargetKind::Executable);
-        assert_eq!(app.sources, ["main.c"]);
-        assert_eq!(app.links, ["core", "m"]);
-        // The executable sees the library's include directories.
-        assert_eq!(cmake.include_dirs("main.c"), ["include", "src"]);
-    }
-
-    #[test]
-    fn follows_subdirectories_and_globs() {
-        let cmake = read(&[
-            (
-                "CMakeLists.txt",
-                "project(top)\nadd_subdirectory(lib)\nadd_subdirectory(app)\n",
-            ),
-            (
-                "lib/CMakeLists.txt",
-                "file(GLOB LIB_SRC CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)\nadd_library(net ${LIB_SRC})\ntarget_sources(net PRIVATE extra/more.cpp)\ninclude_directories(${PROJECT_SOURCE_DIR}/lib/inc)\n",
-            ),
-            ("lib/a.cpp", ""),
-            ("lib/b.cpp", ""),
-            ("lib/deep/c.cpp", ""),
-            ("lib/extra/more.cpp", ""),
-            ("lib/a.hpp", ""),
-            (
-                "app/CMakeLists.txt",
-                "add_executable(app main.cpp)\ntarget_link_libraries(app net)\nadd_test(NAME smoke COMMAND app --quick)\nadd_test(plain app)\n",
-            ),
-            ("app/main.cpp", ""),
-        ]);
-        let net = cmake.targets.iter().find(|t| t.name == "net").unwrap();
-        assert_eq!(
-            net.sources,
-            ["lib/a.cpp", "lib/b.cpp", "lib/extra/more.cpp"]
-        );
-        assert_eq!(net.dir, "lib");
-        assert_eq!(net.file, "lib/CMakeLists.txt");
-        assert_eq!(
-            cmake.dir_includes,
-            [("lib".to_string(), vec!["lib/inc".to_string()])]
-        );
-        let names: Vec<(&str, Option<&str>)> = cmake
-            .tests
-            .iter()
-            .map(|t| (t.name.as_str(), t.target.as_deref()))
-            .collect();
-        assert_eq!(names, [("smoke", Some("app")), ("plain", Some("app"))]);
-        // A header with no listing falls to the target of its folder; a
-        // header beside a listed source pairs with it.
-        assert_eq!(cmake.target_of("lib/a.hpp").unwrap().name, "net");
-        assert_eq!(cmake.target_of("lib/deep/x.hpp").unwrap().name, "net");
-        assert!(cmake.target_of("tools/x.c").is_none());
-    }
-
-    #[test]
-    fn exports_with_parent_scope_and_skips_what_it_cannot_read() {
-        let cmake = read(&[
-            (
-                "CMakeLists.txt",
-                "add_subdirectory(src)\nadd_executable(tool ${SRC_LIST} $<TARGET_OBJECTS:x> ${UNKNOWN}/y.c)\nfunction(helper)\nadd_library(hidden a.c)\nendfunction()\nif(WIN32)\nadd_library(win win.c)\nelse()\nadd_library(posix posix.c)\nendif()\n",
-            ),
-            (
-                "src/CMakeLists.txt",
-                "set(SRC_LIST src/a.c src/b.c PARENT_SCOPE)\n",
-            ),
-            ("src/a.c", ""),
-            ("src/b.c", ""),
-            ("win.c", ""),
-            ("posix.c", ""),
-            ("a.c", ""),
-        ]);
-        let names: Vec<&str> = cmake.targets.iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names, ["tool", "win", "posix"]);
-        assert_eq!(cmake.targets[0].sources, ["src/a.c", "src/b.c"]);
-    }
-
-    #[test]
-    fn reads_packages_and_registered_tests() {
-        let cmake = read(&[
-            (
-                "CMakeLists.txt",
-                "find_package(Boost 1.74 REQUIRED COMPONENTS system)\nfind_package(Threads)\nFetchContent_Declare(googletest GIT_REPOSITORY https://x/googletest.git GIT_TAG v1.14.0)\nCPMAddPackage(\"gh:fmtlib/fmt#10.1.1\")\nadd_executable(unit_tests t.cpp)\ngtest_discover_tests(unit_tests)\nadd_library(alias_real r.cpp)\nadd_library(ns::real ALIAS alias_real)\nadd_executable(user u.cpp)\ntarget_link_libraries(user ns::real)\n",
-            ),
-            ("t.cpp", ""),
-            ("r.cpp", ""),
-            ("u.cpp", ""),
-        ]);
-        let packages: Vec<(&str, &str, PackageSource)> = cmake
-            .packages
-            .iter()
-            .map(|p| (p.name.as_str(), p.version.as_str(), p.source))
-            .collect();
-        assert_eq!(
-            packages,
-            [
-                ("Boost", "1.74", PackageSource::FindPackage),
-                ("Threads", "", PackageSource::FindPackage),
-                ("googletest", "v1.14.0", PackageSource::FetchContent),
-                ("fmt", "10.1.1", PackageSource::FetchContent),
-            ]
-        );
-        assert_eq!(
-            cmake.tests,
-            [Test {
-                name: "unit_tests".into(),
-                target: Some("unit_tests".into()),
-                discovered: Some("gtest"),
-            }]
-        );
-        let user = cmake.targets.iter().find(|t| t.name == "user").unwrap();
-        assert_eq!(user.links, ["alias_real"]);
-    }
-}
+mod tests;

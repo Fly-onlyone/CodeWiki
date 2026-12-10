@@ -414,6 +414,8 @@ fn command_lines_from(script: &str, start: Option<String>) -> Vec<CommandLine> {
     let mut here: Option<String> = None;
     // The folder outside each open group in parentheses.
     let mut subshells: Vec<Option<Arc<str>>> = Vec::new();
+    // How many `case` statements the lines are in.
+    let mut cases = 0usize;
     'script: for line in logical {
         // The lines are trimmed already, so `<<-` needs no case of its own.
         let line = line.trim();
@@ -427,8 +429,10 @@ fn command_lines_from(script: &str, start: Option<String>) -> Vec<CommandLine> {
             continue;
         }
         here = here_document(line);
+        // The `$(` of this line that no `)` has closed yet.
+        let mut substitutions = 0usize;
         for segment in split_commands(line) {
-            let (mut text, opens, closes) = group_inner(&segment);
+            let (mut text, opens, closes) = group_inner(&segment, &mut substitutions, cases > 0);
             // A group in parentheses runs in a shell of its own: the folder
             // of the shell outside it comes back at its end.
             if opens {
@@ -441,6 +445,11 @@ fn command_lines_from(script: &str, start: Option<String>) -> Vec<CommandLine> {
                 text = rest.trim_start();
             }
             let first = text.split_whitespace().next().unwrap_or("");
+            match first {
+                "case" => cases += 1,
+                "esac" => cases = cases.saturating_sub(1),
+                _ => {}
+            }
             if first.is_empty() || CONTROL_WORDS.contains(&first) {
                 // Nothing to run, but the group may end here.
             } else if first == "cd" {
@@ -488,9 +497,24 @@ fn here_document(line: &str) -> Option<String> {
             }
         } else if matches!(c, '"' | '\'') {
             quote = Some(c);
-        } else if rest.starts_with("$((") {
+        } else if c == '#'
+            && line[..i]
+                .chars()
+                .next_back()
+                .is_none_or(char::is_whitespace)
+        {
+            // An unquoted ` #` starts a comment: nothing after it runs.
+            return None;
+        } else if rest.starts_with("$((")
+            || (rest.starts_with("((")
+                && line[..i]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|p| p.is_whitespace() || matches!(p, ';' | '&' | '|')))
+        {
+            // `$(( … ))`, and `(( … ))` at the start of a command.
             arithmetic += 1;
-            i += 3;
+            i += if c == '$' { 3 } else { 2 };
             continue;
         } else if arithmetic > 0 && rest.starts_with("))") {
             arithmetic -= 1;
@@ -506,10 +530,14 @@ fn here_document(line: &str) -> Option<String> {
             let word = after.strip_prefix('-').unwrap_or(after).trim_start();
             if word.starts_with(|c: char| c.is_alphabetic() || matches!(c, '_' | '\'' | '"' | '\\'))
             {
+                // The word runs to a blank or one of `;&|<>)`; its quotes
+                // and backslashes only quote it.
                 let delimiter: String = word
-                    .trim_start_matches(['\'', '"', '\\'])
                     .chars()
-                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .take_while(|c| {
+                        !c.is_whitespace() && !matches!(c, ';' | '&' | '|' | '<' | '>' | ')')
+                    })
+                    .filter(|c| !matches!(c, '\'' | '"' | '\\'))
                     .collect();
                 if !delimiter.is_empty() {
                     return Some(delimiter);
@@ -527,23 +555,67 @@ fn here_document(line: &str) -> Option<String> {
 /// the group and the `)` or `}` that closes it, when it has no pair of its
 /// own (`$(date)` and `${HOME}` keep theirs). The flags tell whether the
 /// segment opened and whether it closed a group in parentheses.
-fn group_inner(segment: &str) -> (&str, bool, bool) {
+///
+/// The `)` that closes a group is the first one outside quotes that no `(`
+/// of the segment and no `$(` of an earlier segment of the line
+/// (`substitutions`) pairs; what follows it (a redirection) is dropped. In a
+/// `case` (`in_case`) a word before a `)` is a pattern, which closes nothing.
+fn group_inner<'a>(
+    segment: &'a str,
+    substitutions: &mut usize,
+    in_case: bool,
+) -> (&'a str, bool, bool) {
     let mut text = segment.trim();
-    let mut parens = (false, false);
+    let mut opens = false;
+    let mut closes = false;
     if let Some(rest) = text.strip_prefix('(') {
         text = rest.trim_start();
-        parens.0 = true;
+        opens = true;
     } else if let Some(rest) = text.strip_prefix("{ ") {
         text = rest.trim_start();
     }
-    for (open, close) in [('(', ')'), ('{', '}')] {
-        let closes = text.matches(close).count();
-        if text.ends_with(close) && closes > text.matches(open).count() {
-            text = text[..text.len() - 1].trim_end();
-            parens.1 |= close == ')';
+    let in_case = in_case || text.starts_with("case ");
+    let mut quote: Option<char> = None;
+    let mut depth = 0usize;
+    let mut chars = text.char_indices();
+    while let Some((at, c)) = chars.next() {
+        if let Some(q) = quote {
+            if c == '\\' && q == '"' {
+                chars.next();
+            } else if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        match c {
+            '\\' => {
+                chars.next();
+            }
+            '"' | '\'' => quote = Some(c),
+            '(' => depth += 1,
+            ')' if depth > 0 => depth -= 1,
+            ')' if *substitutions > 0 => *substitutions -= 1,
+            ')' => {
+                let before = text[..at].trim();
+                let pattern =
+                    !before.is_empty() && before != "esac" && !before.contains(char::is_whitespace);
+                if in_case && pattern {
+                    continue;
+                }
+                text = before;
+                closes = true;
+                break;
+            }
+            _ => {}
         }
     }
-    (text, parens.0, parens.1)
+    if !closes {
+        *substitutions += depth;
+    }
+    if text.ends_with('}') && text.matches('}').count() > text.matches('{').count() {
+        text = text[..text.len() - 1].trim_end();
+    }
+    (text, opens, closes)
 }
 
 /// The commands of one line of shell. A quoted part and a `${{ … }}`
@@ -862,6 +934,62 @@ mod tests {
         assert_eq!(cwd, [Some("web"), Some("web")]);
         let found = command_lines("(cd web)\ncargo test\n");
         assert_eq!(found[0].cwd, None);
+    }
+
+    #[test]
+    fn a_group_ends_at_its_own_close_whatever_follows_it() {
+        let cwds = |script: &str| -> Vec<Option<String>> {
+            command_lines(script)
+                .iter()
+                .map(|c| c.cwd.as_deref().map(str::to_string))
+                .collect()
+        };
+        let some = |s: &str| Some(s.to_string());
+        // A redirection after the `)` does not keep the group open.
+        assert_eq!(
+            cwds("(cd web && npm ci) > log\ncargo test\n"),
+            [some("web"), None]
+        );
+        assert_eq!(
+            cwds("(cd docs && make) 2>&1 | tee x\ncargo test\n"),
+            [some("docs"), None]
+        );
+        // The `)` of a `$(` inside an open group closes no group.
+        assert_eq!(
+            cwds("(\ncd web\nx=$(cd a && pwd)\nnpm ci\n)\ncargo test\n"),
+            [some("web"), some("web"), some("web"), None]
+        );
+        // Nor does the `)` that ends a pattern of a `case`.
+        assert_eq!(
+            cwds("(\ncd web\ncase $x in\n  a) npm ci ;;\n  b|c) make ;;\nesac\n)\ncargo test\n"),
+            [some("web"), some("web"), None]
+        );
+        assert_eq!(
+            cwds("(cd web; case $x in a) npm ci;; esac)\ncargo test\n"),
+            [None]
+        );
+    }
+
+    #[test]
+    fn a_here_document_ignores_a_comment_and_arithmetic_and_ends_at_a_delimiter_mark() {
+        expect(
+            "make # see <<EOF\ncargo test\n",
+            &[("make", None), ("cargo test", Some(Label::Test))],
+        );
+        let found = lines("(( a<<b ))\ncargo test\n");
+        assert_eq!(found.last().unwrap().0, "cargo test");
+        expect(
+            "cat <<EOF-1\ncargo test\nEOF-1\ncargo fmt\n",
+            &[("cat <<EOF-1", None), ("cargo fmt", Some(Label::Format))],
+        );
+        expect(
+            "cat <<EOF>out\ncargo test\nEOF\ncargo fmt\n",
+            &[("cat <<EOF>out", None), ("cargo fmt", Some(Label::Format))],
+        );
+        expect(
+            "(cat <<'EOF')\ncargo test\nEOF\ncargo fmt\n",
+            &[("cat <<'EOF'", None), ("cargo fmt", Some(Label::Format))],
+        );
     }
 
     #[test]

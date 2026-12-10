@@ -650,6 +650,8 @@ struct AppView {
     diagram_scale: u32,
     /// What the app's own fences in `rendered` carry (`markdown::nonce`).
     fence_nonce: String,
+    /// Whether a release of the pictures that wait is set for the next frame.
+    release_scheduled: bool,
     /// Device pixels to each of GPUI's pixels, from the last frame.
     display_scale: f32,
     /// The diagram in the viewer. It stays after the viewer has closed, which
@@ -940,6 +942,7 @@ impl AppView {
             diagram_sources: Vec::new(),
             diagram_scale: diagrams::scale_key(1.0),
             fence_nonce: String::new(),
+            release_scheduled: false,
             display_scale: 1.0,
             diagram_viewer: None,
             diagram_open: false,
@@ -3145,7 +3148,10 @@ impl AppView {
         };
         // The diagram in the viewer belongs to the page that was left.
         self.diagram_open = false;
-        self.diagram_viewer = None;
+        self.retire_viewer_pictures();
+        // The fences of the app's own in this page's text carry this value
+        // for as long as the page, whatever prepares its text again.
+        self.fence_nonce = markdown::nonce();
         // The switch is a file another program may change; read it whenever
         // the page opens, by a click, Back or a tab.
         if matches!(self.page, Page::Waiting) {
@@ -3581,8 +3587,9 @@ impl AppView {
         self.diagram_scale = self.wanted_diagram_scale();
         let scale = self.diagram_scale;
         let mut asked: Vec<String> = Vec::new();
-        // The fences of the app's own in this page's text carry this value.
-        self.fence_nonce = markdown::nonce();
+        // The nonce is the page's, made in `show_page`: the same reader keeps
+        // the parser it was given, so a new value here would leave the
+        // app's fences as code.
         let nonce = self.fence_nonce.clone();
         self.rendered = match &self.page {
             Page::Note { text, .. } => {
@@ -3626,6 +3633,39 @@ impl AppView {
         self.diagram_store.drop_other_scales(scale, &asked);
     }
 
+    /// Let go of the viewer's pictures, its note picture and the sharper one:
+    /// the store releases each once nothing else holds it.
+    fn retire_viewer_pictures(&mut self) {
+        if let Some(viewer) = self.diagram_viewer.take() {
+            self.diagram_store.let_go(viewer.image);
+        }
+        if let Some((_, image)) = self.sharp_diagram.take() {
+            self.diagram_store.let_go(image);
+        }
+    }
+
+    /// Release what can be released, once the viewer's fade is over (so
+    /// `viewer_shown` is false) its pictures too, and have what still waits
+    /// released after the next frame. A block renderer of the text view that
+    /// was drawn last holds the page's old pictures until this frame has
+    /// replaced it.
+    fn settle_diagrams(&mut self, viewer_shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !viewer_shown {
+            self.retire_viewer_pictures();
+        }
+        self.release_dropped_diagrams(Some(window), cx);
+        if self.diagram_store.has_waiting() && !self.release_scheduled {
+            self.release_scheduled = true;
+            let view = cx.entity().downgrade();
+            window.on_next_frame(move |window, cx| {
+                _ = view.update(cx, |this, cx| {
+                    this.release_scheduled = false;
+                    this.release_dropped_diagrams(Some(window), cx);
+                });
+            });
+        }
+    }
+
     /// Drop from GPUI's atlas the pictures the store let go of and neither
     /// the page nor the viewer holds: a painted picture keeps its texture, and
     /// its decoded copy (up to 64 MB), until told. `window` is the window
@@ -3652,27 +3692,35 @@ impl AppView {
                     jobs.into_iter()
                         .map(|(palette, source, scale)| {
                             let started = std::time::Instant::now();
-                            let picture = cw_mermaid::render_png_drawn(
+                            // `Ok(None)`: not a diagram that can be drawn, for
+                            // good. `Err`: a picture that would not decode,
+                            // which may pass.
+                            let picture = match cw_mermaid::render_png_drawn(
                                 &source,
                                 palette,
                                 diagrams::key_scale(scale),
-                            )
-                            .ok()
-                            .and_then(|drawn| {
-                                // Decoded once, here: the view shows the
-                                // decoded picture, so that it can be dropped
-                                // from the atlas when it is let go.
-                                let pixels = diagram_view::png_size(&drawn.png)?;
-                                let image = Image::from_bytes(ImageFormat::Png, drawn.png)
-                                    .to_image_data(renderer.clone())
-                                    .ok()?;
-                                Some(diagrams::Picture {
-                                    image,
-                                    pixels,
-                                    asked: scale,
-                                    scale: drawn.scale,
-                                })
-                            });
+                            ) {
+                                Err(_) => Ok(None),
+                                Ok(drawn) => {
+                                    // Decoded once, here: the view shows the
+                                    // decoded picture, so that it can be
+                                    // dropped from the atlas when let go.
+                                    diagram_view::png_size(&drawn.png)
+                                        .ok_or_else(|| "no PNG header".to_string())
+                                        .and_then(|pixels| {
+                                            let image =
+                                                Image::from_bytes(ImageFormat::Png, drawn.png)
+                                                    .to_image_data(renderer.clone())
+                                                    .map_err(|e| e.to_string())?;
+                                            Ok(Some(diagrams::Picture {
+                                                image,
+                                                pixels,
+                                                asked: scale,
+                                                scale: drawn.scale,
+                                            }))
+                                        })
+                                }
+                            };
                             log::debug!("diagram drawn in {} ms", started.elapsed().as_millis());
                             ((palette, source, scale), picture)
                         })
@@ -3681,7 +3729,15 @@ impl AppView {
                 .await;
             _ = this.update(cx, |this, cx| {
                 for (key, picture) in drawn {
-                    this.diagram_store.store(key, picture);
+                    match picture {
+                        Ok(picture) => this.diagram_store.store(key, picture),
+                        Err(error) => {
+                            // Never the diagram's text.
+                            if this.diagram_store.fail(key) {
+                                log::warn!("a diagram's picture would not decode: {error}");
+                            }
+                        }
+                    }
                 }
                 // The page may have changed meanwhile; the store answers for
                 // whichever page is shown now. The page's serial stays, so
@@ -7037,6 +7093,7 @@ impl Render for AppView {
             .should_render()
             .then(|| self.diagram_viewer_view(diagram.progress, cx))
             .flatten();
+        self.settle_diagrams(diagram.should_render(), window, cx);
         let toasts = self.toasts_view(window, cx);
         let root = v_flex()
             .id("root")

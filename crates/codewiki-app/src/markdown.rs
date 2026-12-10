@@ -281,7 +281,13 @@ mod tests {
                 walk(child, nonce, found);
             }
         }
-        let root = to_mdast(text, &ParseOptions::default()).unwrap();
+        // The options of the text view (`parse_options` of its Markdown
+        // extensions, in vendor/gpui-base): GFM, with math.
+        let mut options = ParseOptions::gfm();
+        options.constructs.frontmatter = true;
+        options.constructs.math_text = true;
+        options.constructs.math_flow = true;
+        let root = to_mdast(text, &options).unwrap();
         let mut found = Vec::new();
         walk(&root, nonce, &mut found);
         found
@@ -319,6 +325,22 @@ mod tests {
         );
         // And for another page's nonce they are plain code.
         assert!(app_fences(&out, "nother").is_empty());
+    }
+
+    #[test]
+    fn a_page_prepared_again_is_read_with_the_nonce_of_the_page() {
+        // The text view keeps the parser it was given with the page's first
+        // nonce, so every later text of the page must carry that one.
+        let page = nonce();
+        let note = "# T\n\n```mermaid\nflowchart LR\n    A --> B\n```\n";
+        let first = prepare_note_with(note, &[], &page, |_| Diagram::Drawing);
+        let second = prepare_note_with(note, &[], &page, |_| Diagram::Image(0));
+        assert!(app_fences(&first, &page).is_empty());
+        assert_eq!(app_fences(&second, &page), [(DIAGRAM_BLOCK, 0)]);
+        // A text made with another nonce is not read by the page's parser.
+        let other = prepare_note_with(note, &[], &nonce(), |_| Diagram::Image(0));
+        assert!(app_fences(&other, &page).is_empty());
+        assert_ne!(nonce(), nonce());
     }
 
     #[test]

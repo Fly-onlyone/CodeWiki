@@ -80,11 +80,18 @@ pub struct Diagrams<I> {
     running: HashSet<Key>,
     /// Pictures the store let go of, until nothing else holds them.
     dropped: Vec<Arc<I>>,
+    /// How often drawing a key failed, for [`Diagrams::fail`].
+    failures: HashMap<Key, u8>,
 }
+
+/// Drawing a diagram is tried this often when it fails in a way that may
+/// pass.
+const ATTEMPTS: u8 = 3;
 
 impl<I> Default for Diagrams<I> {
     fn default() -> Self {
         Self {
+            failures: HashMap::new(),
             done: HashMap::new(),
             queued: Vec::new(),
             running: HashSet::new(),
@@ -133,6 +140,35 @@ impl<I> Diagrams<I> {
         if let Some(Some(old)) = self.done.insert(key, picture) {
             self.dropped.push(old.image);
         }
+    }
+
+    /// Drawing `key` failed in a way that may pass, such as a picture that
+    /// would not decode: it is asked for again the next time a page wants it,
+    /// and after [`ATTEMPTS`] failures given up for good, as a diagram that
+    /// cannot be drawn. Returns whether it was given up.
+    pub fn fail(&mut self, key: Key) -> bool {
+        self.running.remove(&key);
+        let failures = self.failures.entry(key.clone()).or_default();
+        *failures += 1;
+        if *failures < ATTEMPTS {
+            return false;
+        }
+        self.failures.remove(&key);
+        self.done.insert(key, None);
+        true
+    }
+
+    /// A picture the caller let go of (the viewer's): released like the
+    /// store's own once nothing else holds it.
+    pub fn let_go(&mut self, image: Arc<I>) {
+        if !self.dropped.iter().any(|held| Arc::ptr_eq(held, &image)) {
+            self.dropped.push(image);
+        }
+    }
+
+    /// Whether pictures wait for their last holder to let go.
+    pub fn has_waiting(&self) -> bool {
+        !self.dropped.is_empty()
     }
 
     /// Let go of the pictures at scales other than `wanted`: those of a
@@ -265,6 +301,41 @@ mod tests {
             store.lookup(SOURCE, Palette::Dark, scale_key(1.5)),
             Lookup::Ready(Some(_))
         ));
+    }
+
+    #[test]
+    fn a_failed_decode_is_asked_for_again_a_few_times_and_then_given_up() {
+        let mut store: Diagrams<u8> = Diagrams::default();
+        for attempt in 1..=ATTEMPTS {
+            assert!(matches!(
+                store.lookup(SOURCE, Palette::Dark, ONE),
+                Lookup::Pending(_)
+            ));
+            let jobs = store.take_queued();
+            assert_eq!(jobs.len(), 1, "attempt {attempt}");
+            let given_up = store.fail(jobs[0].clone());
+            assert_eq!(given_up, attempt == ATTEMPTS);
+        }
+        // Given up: the page shows the source and the store stops asking.
+        assert!(matches!(
+            store.lookup(SOURCE, Palette::Dark, ONE),
+            Lookup::Ready(None)
+        ));
+        assert!(store.take_queued().is_empty());
+    }
+
+    #[test]
+    fn a_picture_the_viewer_lets_go_is_released_once_and_only_when_free() {
+        let mut store: Diagrams<u8> = Diagrams::default();
+        let shown = Arc::new(7u8);
+        store.let_go(shown.clone());
+        store.let_go(shown.clone());
+        assert!(store.has_waiting());
+        // The viewer's own clone is still there.
+        assert!(store.take_released().is_empty());
+        drop(shown);
+        assert_eq!(store.take_released().len(), 1);
+        assert!(!store.has_waiting());
     }
 
     #[test]

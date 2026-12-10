@@ -648,6 +648,8 @@ struct AppView {
     diagram_sources: Vec<String>,
     /// The scale (`diagrams::scale_key`) the page's diagrams were asked for.
     diagram_scale: u32,
+    /// What the app's own fences in `rendered` carry (`markdown::nonce`).
+    fence_nonce: String,
     /// Device pixels to each of GPUI's pixels, from the last frame.
     display_scale: f32,
     /// The diagram in the viewer. It stays after the viewer has closed, which
@@ -937,6 +939,7 @@ impl AppView {
             diagram_store: diagrams::Diagrams::default(),
             diagram_sources: Vec::new(),
             diagram_scale: diagrams::scale_key(1.0),
+            fence_nonce: String::new(),
             display_scale: 1.0,
             diagram_viewer: None,
             diagram_open: false,
@@ -2549,7 +2552,7 @@ impl AppView {
         };
         let (path, original) = (path.clone(), text.clone());
         let value = original.replace("\r\n", "\n");
-        let shown = markdown::prepare_note_with(&value, &[], |_| markdown::Diagram::Source);
+        let shown = markdown::prepare_note_with(&value, &[], "", |_| markdown::Diagram::Source);
         let preview = cx.new(|cx| TextViewState::markdown(&shown, cx));
         let state = cx.new(|cx| {
             EditorState::new(window, cx)
@@ -3578,6 +3581,9 @@ impl AppView {
         self.diagram_scale = self.wanted_diagram_scale();
         let scale = self.diagram_scale;
         let mut asked: Vec<String> = Vec::new();
+        // The fences of the app's own in this page's text carry this value.
+        self.fence_nonce = markdown::nonce();
+        let nonce = self.fence_nonce.clone();
         self.rendered = match &self.page {
             Page::Note { text, .. } => {
                 let diagrams = &mut self.diagrams;
@@ -3589,7 +3595,7 @@ impl AppView {
                     .iter()
                     .map(|(heading, _)| heading.as_str())
                     .collect();
-                markdown::prepare_note_with(text, &headings, |source| {
+                markdown::prepare_note_with(text, &headings, &nonce, |source| {
                     // A picture of another scale stands in while this one is
                     // drawn, so that the page does not jump.
                     asked.push(source.to_string());
@@ -5885,7 +5891,7 @@ impl AppView {
         let closed = value
             .get(cursor..)
             .is_some_and(|rest| rest.starts_with("]]"));
-        let preview = markdown::prepare_note_with(&value, &[], |_| markdown::Diagram::Source);
+        let preview = markdown::prepare_note_with(&value, &[], "", |_| markdown::Diagram::Source);
         editing
             .preview
             .update(cx, |state, cx| state.set_text(&preview, cx));
@@ -6133,14 +6139,22 @@ impl AppView {
                                 _ = view.update(cx, |this, cx| this.follow_link(&url, window, cx));
                             }
                         })
-                        .markdown_block_parser(|node, _| match node {
-                            markdown_ast::Node::Code(code)
-                                if code.lang.as_deref() == Some(markdown::DIAGRAM_BLOCK) =>
-                            {
-                                let index = markdown::figure_index(&code.value)?;
-                                Some(MarkdownNode::new(markdown::DIAGRAM_BLOCK, index))
+                        .markdown_block_parser({
+                            let nonce = self.fence_nonce.clone();
+                            // Only a fence with the page's nonce is the app's;
+                            // any other is the note's own code.
+                            move |node, _| match node {
+                                markdown_ast::Node::Code(code) => {
+                                    let index = markdown::app_block(
+                                        markdown::DIAGRAM_BLOCK,
+                                        code.lang.as_deref(),
+                                        &code.value,
+                                        &nonce,
+                                    )?;
+                                    Some(MarkdownNode::new(markdown::DIAGRAM_BLOCK, index))
+                                }
+                                _ => None,
                             }
-                            _ => None,
                         })
                         .markdown_block_renderer(markdown::DIAGRAM_BLOCK, {
                             let view = view.clone();
@@ -6155,15 +6169,21 @@ impl AppView {
                     if !self.figures.is_empty() {
                         let figures = self.figures.clone();
                         note = note
-                            .markdown_block_parser(|node, _| match node {
-                                markdown_ast::Node::Code(code)
-                                    if code.lang.as_deref() == Some(markdown::FIGURE_BLOCK) =>
-                                {
-                                    // The block holds its picture's number.
-                                    let index = markdown::figure_index(&code.value)?;
-                                    Some(MarkdownNode::new(markdown::FIGURE_BLOCK, index))
+                            .markdown_block_parser({
+                                let nonce = self.fence_nonce.clone();
+                                move |node, _| match node {
+                                    markdown_ast::Node::Code(code) => {
+                                        // The block holds its picture's number.
+                                        let index = markdown::app_block(
+                                            markdown::FIGURE_BLOCK,
+                                            code.lang.as_deref(),
+                                            &code.value,
+                                            &nonce,
+                                        )?;
+                                        Some(MarkdownNode::new(markdown::FIGURE_BLOCK, index))
+                                    }
+                                    _ => None,
                                 }
-                                _ => None,
                             })
                             .markdown_block_renderer(markdown::FIGURE_BLOCK, move |node, _, cx| {
                                 let picture = node

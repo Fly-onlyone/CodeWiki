@@ -282,7 +282,7 @@ pub(super) fn startup_flow_notes(
             let Some(symbol) = repo.symbols.get(entry.symbol.as_str()) else {
                 continue;
             };
-            let messages = startup_messages(repo, &owner, &entry.symbol);
+            let messages = startup_messages(repo, owner, &entry.symbol);
             if messages.len() < 2 {
                 continue;
             }

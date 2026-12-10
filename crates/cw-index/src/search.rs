@@ -38,6 +38,53 @@ fn fts_query(text: &str) -> Option<String> {
     (!terms.is_empty()).then(|| terms.join(" OR "))
 }
 
+/// The words of a text as the full-text index reads them, in lower case.
+fn words(text: &str) -> Vec<String> {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|t| !t.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// A title or query compared without case, surrounding blanks and a trailing
+/// `.md`.
+fn normalized(text: &str) -> String {
+    let lower = text.trim().to_lowercase();
+    lower
+        .strip_suffix(".md")
+        .unwrap_or(&lower)
+        .trim()
+        .to_string()
+}
+
+/// Bonus added to the score of a hit per rank step above the plain text match.
+const TIER_BONUS: f64 = 1000.0;
+
+/// How well a hit's title answers the query: 0 for a note titled like the
+/// query, 1 for a symbol or file whose name or path equals it, 2 for a note
+/// whose title starts with it or holds every word of it, 3 for the rest.
+fn tier(hit: &Hit, query: &str, query_words: &[String]) -> u8 {
+    let title = normalized(&hit.title);
+    if hit.kind == "note" {
+        if title == query {
+            return 0;
+        }
+        let title_words = words(&title);
+        let holds_every_word = query_words
+            .iter()
+            .all(|w| title_words.iter().any(|t| t.starts_with(w.as_str())));
+        if title.starts_with(query) || holds_every_word {
+            return 2;
+        }
+        return 3;
+    }
+    if title == query || hit.key.to_lowercase() == query {
+        1
+    } else {
+        3
+    }
+}
+
 impl Index {
     /// Replace all documents of the given kinds.
     pub fn replace_documents(&mut self, kinds: &[&str], docs: &[Document]) -> Result<()> {
@@ -88,11 +135,52 @@ impl Index {
     }
 
     /// Search documents. `kind` restricts results when given. Title matches
-    /// weigh five times body matches.
+    /// weigh five times body matches. A note titled like the text comes first,
+    /// then a symbol or file named or placed exactly like it, then notes whose
+    /// title starts with the text or holds all its words, then the rest by
+    /// score. The other callers (the server, the bridge) order their results
+    /// from this one.
     pub fn search(&self, text: &str, kind: Option<&str>, limit: usize) -> Result<Vec<Hit>> {
         let Some(query) = fts_query(text) else {
             return Ok(Vec::new());
         };
+        let query_words = words(text);
+        let wanted = normalized(text);
+        let in_title = format!(
+            "title : ({})",
+            query_words
+                .iter()
+                .map(|w| format!("\"{w}\"*"))
+                .collect::<Vec<_>>()
+                .join(" AND ")
+        );
+        let mut hits = self.matches(&query, kind, limit, &wanted)?;
+        for hit in self.matches(&in_title, kind, limit, &wanted)? {
+            if !hits.iter().any(|h| h.kind == hit.kind && h.key == hit.key) {
+                hits.push(hit);
+            }
+        }
+        let mut ranked: Vec<(u8, Hit)> = hits
+            .into_iter()
+            .map(|hit| (tier(&hit, &wanted, &query_words), hit))
+            .collect();
+        for (rank, hit) in &mut ranked {
+            hit.score += f64::from(3 - *rank) * TIER_BONUS;
+        }
+        ranked.sort_by(|(_, a), (_, b)| b.score.total_cmp(&a.score).then(a.key.cmp(&b.key)));
+        ranked.truncate(limit);
+        Ok(ranked.into_iter().map(|(_, hit)| hit).collect())
+    }
+
+    /// The best `limit` documents for one full-text query, those titled or
+    /// named exactly `wanted` first.
+    fn matches(
+        &self,
+        query: &str,
+        kind: Option<&str>,
+        limit: usize,
+        wanted: &str,
+    ) -> Result<Vec<Hit>> {
         let err = db("searching");
         let mut stmt = self
             .conn
@@ -102,12 +190,13 @@ impl Index {
                         -bm25(documents, 0.0, 0.0, 5.0, 1.0) AS score \
                  FROM documents \
                  WHERE documents MATCH ?1 AND (?2 IS NULL OR kind = ?2) \
-                 ORDER BY score DESC, key \
+                 ORDER BY (lower(trim(title)) IN (?4, ?4 || '.md') OR lower(key) = ?4) DESC, \
+                          score DESC, key \
                  LIMIT ?3",
             )
             .map_err(&err)?;
         let rows = stmt
-            .query_map(params![query, kind, limit as i64], |r| {
+            .query_map(params![query, kind, limit as i64, wanted], |r| {
                 Ok(Hit {
                     kind: r.get(0)?,
                     key: r.get(1)?,
@@ -191,6 +280,121 @@ mod tests {
             index.search("vault AND (", None, 10).unwrap()[0].key,
             "01-Core/Vault.md"
         );
+    }
+
+    fn ci_index() -> Index {
+        let mut index = Index::open_in_memory().unwrap();
+        let long = "Runs cargo fmt and clippy on every push. ".repeat(40);
+        index
+            .replace_documents(
+                &["note", "symbol", "file"],
+                &[
+                    doc(
+                        "file",
+                        ".github/workflows/ci.yml",
+                        "ci.yml",
+                        "github workflows ci yml",
+                    ),
+                    doc(
+                        "symbol",
+                        "tests::TITLE",
+                        "TITLE",
+                        "tests::TITLE\nconst TITLE: &str\nCI Workflow (ci.yml)",
+                    ),
+                    doc(
+                        "symbol",
+                        "ci::run",
+                        "run",
+                        "ci::run\nfn run()\nRuns the CI workflow",
+                    ),
+                    doc(
+                        "note",
+                        "05-Operations/_index.md",
+                        "Operations",
+                        "CI Workflow (ci.yml), CI Workflow (docker.yml) and more.",
+                    ),
+                    doc(
+                        "note",
+                        "05-Operations/CI Workflow (security.yml).md",
+                        "CI Workflow (security.yml)",
+                        &long,
+                    ),
+                    doc(
+                        "note",
+                        "05-Operations/CI Workflow (docker.yml).md",
+                        "CI Workflow (docker.yml)",
+                        &long,
+                    ),
+                    doc(
+                        "note",
+                        "05-Operations/CI Workflow (ci.yml).md",
+                        "CI Workflow (ci.yml)",
+                        &long,
+                    ),
+                    doc(
+                        "note",
+                        "05-Operations/From Push to Release.md",
+                        "From Push to Release",
+                        "The CI Workflow (ci.yml) runs first, then the release workflow.",
+                    ),
+                ],
+            )
+            .unwrap();
+        index
+    }
+
+    #[test]
+    fn a_note_titled_like_the_query_comes_first() {
+        let index = ci_index();
+        let note = "05-Operations/CI Workflow (ci.yml).md";
+        for query in [
+            "CI Workflow (ci.yml)",
+            "  ci workflow (CI.YML) ",
+            "CI Workflow (ci.yml).md",
+        ] {
+            let hits = index.search(query, None, 10).unwrap();
+            assert_eq!(hits[0].key, note, "query {query:?}");
+        }
+        assert_eq!(
+            index.search("CI Workflow (ci.yml)", None, 1).unwrap().len(),
+            1
+        );
+    }
+
+    #[test]
+    fn notes_whose_titles_hold_the_words_come_before_text_only_matches() {
+        let hits = ci_index().search("ci workflow", None, 10).unwrap();
+        let notes: Vec<&str> = hits.iter().take(3).map(|h| h.kind.as_str()).collect();
+        assert_eq!(notes, ["note", "note", "note"]);
+        let keys: Vec<&str> = hits.iter().take(3).map(|h| h.key.as_str()).collect();
+        for title_note in [
+            "05-Operations/CI Workflow (ci.yml).md",
+            "05-Operations/CI Workflow (docker.yml).md",
+            "05-Operations/CI Workflow (security.yml).md",
+        ] {
+            assert!(keys.contains(&title_note), "{title_note} in {keys:?}");
+        }
+        let words = ci_index().search("workflow security", None, 10).unwrap();
+        assert_eq!(words[0].key, "05-Operations/CI Workflow (security.yml).md");
+    }
+
+    #[test]
+    fn an_exact_symbol_name_or_file_path_keeps_its_place() {
+        let index = ci_index();
+        let hits = index.search("TITLE", None, 10).unwrap();
+        assert_eq!(hits[0].key, "tests::TITLE");
+        let hits = index.search(".github/workflows/ci.yml", None, 10).unwrap();
+        assert_eq!(hits[0].key, ".github/workflows/ci.yml");
+        let hits = index.search("ci::run", None, 10).unwrap();
+        assert_eq!(hits[0].key, "ci::run");
+    }
+
+    #[test]
+    fn empty_and_punctuation_only_queries_find_nothing() {
+        let index = ci_index();
+        for query in ["", "   ", "()", ". ( ) .", "\"\""] {
+            assert!(index.search(query, None, 10).unwrap().is_empty());
+        }
     }
 
     #[test]

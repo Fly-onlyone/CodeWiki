@@ -33,13 +33,14 @@ use gpui_kit::{
 };
 
 use crate::doc::{Action, Block, Cell, Choice, Doc, Row, SecretState, Span, Stat, Table};
+use crate::entrances::{AppEntrances as _, STAGGER_CAP};
 use crate::icons;
 use crate::mui::base::Hover;
 use crate::mui::button::{Button, IconButton, ToggleButtonGroup};
 use crate::mui::feedback::{self, Tone};
 use crate::mui::list::ListItemButton;
 use crate::mui::menu::AnchorBounds;
-use crate::mui::motion::{self, Enter, EnterExt as _, GENTLE, STAGGER_CAP, scaled};
+use crate::mui::motion::{self, Enter, EnterExt as _, GENTLE, scaled};
 use crate::mui::select::Select;
 use crate::mui::surfaces::{self, Piece, card, card_content, card_piece};
 use crate::mui::switch::{self, Switch};
@@ -349,7 +350,7 @@ impl Render for DocPage {
             .child(items)
             .child(Scrollbar::vertical(&self.list))
             // The page rises into place.
-            .enter(entrance, Enter::PAGE)
+            .enter(entrance, Enter::page())
     }
 }
 

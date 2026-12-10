@@ -42,3 +42,6 @@ strip = true
 # look is asked of gpui-kit in https://github.com/longbridge/gpui-kit/issues/4116.
 [patch.crates-io]
 gpui-base = { path = "vendor/gpui-base" }
+# TEMP until gpui-kinetic 0.1.0 and gpui-mui 0.2.0 are published
+gpui-mui = { path = "D:/gpui-mui" }
+gpui-kinetic = { path = "D:/gpui-kinetic" }

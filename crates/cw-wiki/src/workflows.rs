@@ -4,6 +4,7 @@
 //! commands point at.
 
 use std::collections::{BTreeSet, HashSet};
+use std::sync::Arc;
 
 use cw_parse::{Job, RepoFacts, Step, Workflow};
 
@@ -20,6 +21,12 @@ pub(crate) const MAX_STEPS_LISTED: usize = 20;
 pub(crate) const MAX_NAMES_LISTED: usize = 20;
 /// Workflow files the guide from push to release cites as sources.
 const MAX_GUIDE_WORKFLOWS: usize = 10;
+
+/// The most bytes of a working folder a note follows; a longer one is no
+/// folder (the step is read as at the root).
+const MAX_DIR_BYTES: usize = 1_024;
+/// The most command lines read from one step; what follows is not looked at.
+const MAX_STEP_COMMANDS: usize = 2_000;
 
 /// Words that start a line of shell that runs nothing a note names.
 const CONTROL_WORDS: [&str; 15] = [
@@ -81,7 +88,7 @@ pub(crate) struct CommandLine {
     pub text: String,
     pub label: Option<Label>,
     /// The folder an earlier `cd` of the step moved to.
-    pub cwd: Option<String>,
+    pub cwd: Option<Arc<str>>,
 }
 
 /// The steps of a job, read.
@@ -402,12 +409,12 @@ fn command_lines_from(script: &str, start: Option<String>) -> Vec<CommandLine> {
     }
     logical.push(pending);
     let mut lines: Vec<CommandLine> = Vec::new();
-    let mut cwd: Option<String> = start;
+    let mut cwd: Option<Arc<str>> = start.map(Arc::from);
     // The delimiter of a here-document whose body the lines are in.
     let mut here: Option<String> = None;
     // The folder outside each open group in parentheses.
-    let mut subshells: Vec<Option<String>> = Vec::new();
-    for line in logical {
+    let mut subshells: Vec<Option<Arc<str>>> = Vec::new();
+    'script: for line in logical {
         // The lines are trimmed already, so `<<-` needs no case of its own.
         let line = line.trim();
         if let Some(delimiter) = &here {
@@ -439,13 +446,17 @@ fn command_lines_from(script: &str, start: Option<String>) -> Vec<CommandLine> {
             } else if first == "cd" {
                 cwd = words_of(text)
                     .get(1)
-                    .and_then(|dir| join_dir(cwd.as_deref(), dir));
+                    .and_then(|dir| join_dir(cwd.as_deref(), dir))
+                    .map(Arc::from);
             } else {
                 lines.push(CommandLine {
                     text: text.to_string(),
                     label: label_of_line(text),
                     cwd: cwd.clone(),
                 });
+                if lines.len() >= MAX_STEP_COMMANDS {
+                    break 'script;
+                }
             }
             if closes && let Some(outside) = subshells.pop() {
                 cwd = outside;
@@ -604,6 +615,9 @@ fn split_commands(line: &str) -> Vec<String> {
 /// The folder `dir` names when a script stands in `cwd`; `None` when it
 /// leaves the repository or names a folder only the runner knows.
 fn join_dir(cwd: Option<&str>, dir: &str) -> Option<String> {
+    if dir.len() > MAX_DIR_BYTES {
+        return None;
+    }
     let dir = dir.replace('\\', "/");
     if dir.starts_with(['/', '~', '$', '-']) || dir.contains("${{") || dir.contains(':') {
         return None;
@@ -618,7 +632,8 @@ fn join_dir(cwd: Option<&str>, dir: &str) -> Option<String> {
             part => parts.push(part),
         }
     }
-    (!parts.is_empty()).then(|| parts.join("/"))
+    let joined = parts.join("/");
+    (!parts.is_empty() && joined.len() <= MAX_DIR_BYTES).then_some(joined)
 }
 
 /// What a command line names as a unit: the values of the flags that pick a
@@ -812,6 +827,25 @@ mod tests {
         assert!(
             !is_invisible('\u{e0080}') && !is_invisible('\u{fe10}') && !is_invisible('\u{e01f0}')
         );
+    }
+
+    #[test]
+    fn a_folder_over_the_cap_names_no_unit_and_a_long_one_costs_little() {
+        assert_eq!(MAX_DIR_BYTES, 1_024);
+        assert!(join_dir(None, &"a".repeat(1_024)).is_some());
+        assert_eq!(join_dir(None, &"a".repeat(1_025)), None);
+        let base = join_dir(None, &"a".repeat(1_000)).unwrap();
+        assert_eq!(join_dir(Some(&base), &"b".repeat(24)), None);
+        assert!(join_dir(Some(&base), &"b".repeat(23)).is_some());
+        let huge = "a/".repeat(50_000);
+        let script = "x;".repeat(50_000);
+        let started = std::time::Instant::now();
+        let found = command_lines_from(&script, join_dir(None, &huge));
+        assert_eq!(found.len(), MAX_STEP_COMMANDS);
+        assert!(found.iter().all(|c| c.cwd.is_none()));
+        let cd = format!("cd {huge}\n{script}");
+        assert_eq!(command_lines(&cd).len(), MAX_STEP_COMMANDS);
+        assert!(started.elapsed().as_secs() < 5);
     }
 
     #[test]

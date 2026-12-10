@@ -416,6 +416,8 @@ fn command_lines_from(script: &str, start: Option<String>) -> Vec<CommandLine> {
     let mut subshells: Vec<Option<Arc<str>>> = Vec::new();
     // How many `case` statements the lines are in.
     let mut cases = 0usize;
+    // The `$(` of the step that no `)` has closed yet.
+    let mut substitutions = 0usize;
     'script: for line in logical {
         // The lines are trimmed already, so `<<-` needs no case of its own.
         let line = line.trim();
@@ -429,8 +431,6 @@ fn command_lines_from(script: &str, start: Option<String>) -> Vec<CommandLine> {
             continue;
         }
         here = here_document(line);
-        // The `$(` of this line that no `)` has closed yet.
-        let mut substitutions = 0usize;
         for segment in split_commands(line) {
             let (mut text, opens, closes) = group_inner(&segment, &mut substitutions, cases > 0);
             // A group in parentheses runs in a shell of its own: the folder
@@ -559,7 +559,8 @@ fn here_document(line: &str) -> Option<String> {
 /// The `)` that closes a group is the first one outside quotes that no `(`
 /// of the segment and no `$(` of an earlier segment of the line
 /// (`substitutions`) pairs; what follows it (a redirection) is dropped. In a
-/// `case` (`in_case`) a word before a `)` is a pattern, which closes nothing.
+/// `case` (`in_case`) a word before a `)` that follows `in`, a `|` or the
+/// start of the segment is a pattern, which closes nothing.
 fn group_inner<'a>(
     segment: &'a str,
     substitutions: &mut usize,
@@ -577,6 +578,9 @@ fn group_inner<'a>(
     let in_case = in_case || text.starts_with("case ");
     let mut quote: Option<char> = None;
     let mut depth = 0usize;
+    // The word being read, and the one before it, as byte ranges.
+    let mut word: Option<usize> = None;
+    let mut before_word: Option<(usize, usize)> = None;
     let mut chars = text.char_indices();
     while let Some((at, c)) = chars.next() {
         if let Some(q) = quote {
@@ -587,6 +591,14 @@ fn group_inner<'a>(
             }
             continue;
         }
+        if c.is_whitespace() {
+            if let Some(start) = word.take() {
+                before_word = Some((start, at));
+            }
+            continue;
+        }
+        let directly = word.is_some();
+        let started = *word.get_or_insert(at);
         match c {
             '\\' => {
                 chars.next();
@@ -597,9 +609,15 @@ fn group_inner<'a>(
             ')' if *substitutions > 0 => *substitutions -= 1,
             ')' => {
                 let before = text[..at].trim();
-                let pattern =
-                    !before.is_empty() && before != "esac" && !before.contains(char::is_whitespace);
-                if in_case && pattern {
+                // A pattern is one word right before the `)`, after `in`, a
+                // `|` or the start of the segment.
+                let pattern = in_case
+                    && directly
+                    && &text[started..at] != "esac"
+                    && before_word.is_none_or(|(s, e)| matches!(&text[s..e], "in" | "|"));
+                if pattern {
+                    before_word = Some((started, at));
+                    word = None;
                     continue;
                 }
                 text = before;
@@ -663,7 +681,7 @@ fn split_commands(line: &str) -> Vec<String> {
         } else if matches!(c, '"' | '\'') {
             quote = Some(c);
             current.push(c);
-        } else if c == '#' && current.chars().last().is_none_or(char::is_whitespace) {
+        } else if c == '#' && current.chars().next_back().is_none_or(char::is_whitespace) {
             break;
         } else if (c == '&' && next == Some('&')) || (c == '|' && next == Some('|')) {
             end(&mut current, after_pipe, &mut kept);
@@ -968,6 +986,29 @@ mod tests {
             cwds("(cd web; case $x in a) npm ci;; esac)\ncargo test\n"),
             [None]
         );
+        // A pattern in a one-line `case` ends at its `)`; the group goes on.
+        assert_eq!(
+            cwds("(cd web; case $x in a) npm ci;; esac; make)\ncargo test\n"),
+            [some("web"), None]
+        );
+        // A `$(` that spans lines keeps its `)` from closing the group.
+        assert_eq!(
+            cwds("(\ncd web\nx=$(\npwd\n)\nnpm ci\n)\ncargo test\n"),
+            [some("web"), some("web"), some("web"), some("web"), None]
+        );
+    }
+
+    #[test]
+    fn a_long_run_of_closing_parentheses_in_a_case_is_read_in_one_pass() {
+        // Checks the time: a scan that reread the segment for each `)` would
+        // take seconds on this input.
+        let script = format!("case x in\na{}\ncargo test\n", ")".repeat(200_000));
+        let started = std::time::Instant::now();
+        let found = command_lines(&script);
+        assert!(found.iter().any(|c| c.text == "cargo test"));
+        let spaced = format!("case x in\n{}\n", "a) ".repeat(70_000));
+        assert!(command_lines(&spaced).len() <= MAX_STEP_COMMANDS);
+        assert!(started.elapsed().as_secs() < 3);
     }
 
     #[test]

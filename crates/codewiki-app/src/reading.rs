@@ -15,8 +15,8 @@ use gpui_kit::base::text::LinkHoverStyle;
 use gpui_kit::base::{TextView, TextViewStyle};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{
-    App, FontWeight, HighlightStyle, Overflow, StyleRefinement, Styled as _, UnderlineStyle,
-    relative, rems,
+    App, FontWeight, HighlightStyle, Overflow, Pixels, StyleRefinement, Styled as _,
+    UnderlineStyle, relative, rems,
 };
 
 use crate::icons::Hue;
@@ -44,6 +44,15 @@ const INLINE_CODE_FILL: f32 = 0.14;
 /// Opacity of the tertiary color laid over a quote. The value was chosen by
 /// eye on 2026-11-13, when the fill was the primary color.
 const QUOTE_FILL: f32 = 0.14;
+
+/// Size of the text in a code block as a multiple of the body size: that of
+/// inline code, so that code reads the same wherever it stands.
+const CODE_SCALE: f32 = 0.875;
+
+/// The size of a code block's text, given the body size at the current zoom.
+fn code_size(body: Pixels) -> Pixels {
+    body * CODE_SCALE
+}
 
 /// Heading size as a multiple of the body size, by level.
 fn heading_scale(level: u8) -> f32 {
@@ -88,6 +97,7 @@ fn style(cx: &App) -> TextViewStyle {
     table.overflow.x = Some(Overflow::Scroll);
     let code_block = StyleRefinement::default()
         .p_3()
+        .text_size(code_size(base_size))
         .rounded(theme.radius)
         .border_1()
         .bg(glass::tint(theme.muted, theme.primary, CODE_FILL))
@@ -178,6 +188,18 @@ pub fn frame(view: TextView, pane_width: f32, measure: f32, cx: &App) -> TextVie
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn code_in_a_block_is_as_large_as_inline_code_at_every_zoom() {
+        for level in crate::zoom::LEVELS {
+            crate::zoom::at_factor(f32::from(level) / 100.0, || {
+                let body = px(16.0);
+                let size = code_size(body);
+                assert!(size < body);
+                assert!((size / body - 0.875).abs() < 1e-4, "{level}");
+            });
+        }
+    }
 
     #[test]
     fn the_gutter_centres_the_measure_in_a_wide_pane() {

@@ -5600,8 +5600,9 @@ fn the_guide_draws_at_most_thirty_nodes_and_counts_the_rest() {
     let diagram = &guide[guide.find("```mermaid").unwrap()..];
     let diagram = &diagram[..diagram[3..].find("```").unwrap() + 6];
     let nodes = diagram.lines().filter(|l| l.contains("[\"")).count();
-    // `pull_request` and `schedule` start the same workflow and share a
-    // node, so the 31 events and workflows drawn are 30 nodes less one.
+    // The 14 workflows drawn start 16 events; `pull_request` and `schedule`
+    // start the same workflow (ci.yml) and share a node, so 15 event nodes
+    // and 14 workflow nodes make 29.
     assert_eq!(nodes, 29, "{diagram}");
     // 44 events and 42 workflows exist; a workflow is drawn with its events.
     assert!(

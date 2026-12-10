@@ -784,16 +784,20 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     // What the explanation was written from: the note's sources and the
     // files the agent says it read, each as it reads now.
     let mut sources: Vec<SourceRef> = entry.sources.clone();
+    // Files named as read that are gone: the writer checked the kept
+    // sections against the code without them.
+    let mut gone_read: Vec<String> = Vec::new();
     for path in submission.read.iter().map(|p| tidy(p)).take(MAX_READ) {
         if sources.iter().any(|s| s.path == path) {
             continue;
         }
-        if let Some(hash) = file_hash(root, &path) {
-            sources.push(SourceRef {
+        match file_hash(root, &path) {
+            Some(hash) => sources.push(SourceRef {
                 path,
                 symbols: Vec::new(),
                 hash,
-            });
+            }),
+            None => gone_read.push(path),
         }
     }
     // The sections that hold an agent's text: those of before that the
@@ -806,12 +810,18 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     // A section that is kept was written from what its writer read then.
     // Those files stay in the record, as they read then: one that changed
     // since leaves the note behind at the next sync.
-    let kept = before
+    // Only a section the writer can send now counts: one the note no longer
+    // has a place for (the tests, once no test reaches the code) is not kept.
+    let kept_sections: Vec<String> = before
         .iter()
-        .any(|h| !agent.iter().any(|s| s.heading == *h));
-    if kept && let Some(earlier) = &entry.explained {
+        .filter(|h| owned.contains(&h.as_str()) && !agent.iter().any(|s| s.heading == **h))
+        .cloned()
+        .collect();
+    if !kept_sections.is_empty()
+        && let Some(earlier) = &entry.explained
+    {
         for source in &earlier.sources {
-            if !sources.iter().any(|s| s.path == source.path) {
+            if !sources.iter().any(|s| s.path == source.path) && !gone_read.contains(&source.path) {
                 sources.push(source.clone());
             }
         }
@@ -820,6 +830,7 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
         sections: kind
             .agent_sections()
             .iter()
+            .filter(|h| owned.contains(*h))
             .filter(|h| before.iter().any(|b| b == *h) || woven.written.iter().any(|w| w == *h))
             .map(|h| h.to_string())
             .collect(),
@@ -870,11 +881,7 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     let kept: Vec<String> = if behind.is_empty() {
         Vec::new()
     } else {
-        before
-            .iter()
-            .filter(|h| !agent.iter().any(|s| s.heading == **h))
-            .cloned()
-            .collect()
+        kept_sections
     };
     let message = (!behind.is_empty()).then(|| still_behind(&behind, &kept));
     meta.save(&vault)?;
@@ -889,15 +896,19 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     })
 }
 
-/// The files that a line of [`NoteEntry::behind`] names, for the lines that
-/// say a file changed or is gone.
+/// The files that the lines of [`NoteEntry::behind`] say read otherwise.
 fn changed_files(behind: &[String]) -> Vec<&str> {
     behind
         .iter()
-        .filter_map(|line| {
-            line.strip_suffix(CHANGED)
-                .or_else(|| line.strip_suffix(GONE))
-        })
+        .filter_map(|line| line.strip_suffix(CHANGED))
+        .collect()
+}
+
+/// The files that the lines of [`NoteEntry::behind`] say are gone.
+fn gone_files(behind: &[String]) -> Vec<&str> {
+    behind
+        .iter()
+        .filter_map(|line| line.strip_suffix(GONE))
         .collect()
 }
 
@@ -914,33 +925,45 @@ fn named(items: &[&str]) -> String {
 /// files changed, which sections were kept from before, and the two ways to
 /// clear it.
 fn still_behind(behind: &[String], kept: &[String]) -> String {
-    let files = changed_files(behind);
+    let changed = changed_files(behind);
+    let gone = gone_files(behind);
     let kept: Vec<&str> = kept.iter().map(String::as_str).collect();
-    let others: Vec<&str> = behind
-        .iter()
-        .map(String::as_str)
-        .filter(|line| !line.ends_with(CHANGED) && !line.ends_with(GONE))
-        .collect();
+    let mut what: Vec<String> = Vec::new();
+    if !changed.is_empty() {
+        what.push(format!("{} changed", named(&changed)));
+    }
+    if !gone.is_empty() {
+        what.push(format!("{} is gone", named(&gone)));
+    }
     let mut text = format!(
-        "The note still waits: {} changed since the sections kept from before ({}) were written.",
-        named(&files),
+        "The note still waits: {} since the sections kept from before ({}) were written.",
+        what.join(" and "),
         named(&kept)
     );
-    if !others.is_empty() {
-        text.push_str(&format!(" Also: {}.", others.join("; ")));
+    if changed.len() + gone.len() > MAX_READ {
+        text.push_str(&format!(
+            " That is more files than one submit can name in `read` ({MAX_READ}). Get the brief again, read the files, check the kept sections against the code as it is, and send the kept sections again."
+        ));
+    } else {
+        text.push_str(
+            " Get the brief again, read the changed files, and check the kept sections against the code as it is. Then either send the kept sections again, or, when they still hold, send the submit again with the new base and those files, the gone ones too, named in `read`.",
+        );
     }
-    text.push_str(
-        " Read those files, then either send the kept sections again, or, when they still hold, send the submit again with those files named in `read`.",
-    );
     text
 }
 
 /// What a writer reads in the brief of a note that is behind.
 fn how_to_clear(files: &[&str]) -> String {
-    format!(
+    let mut text = format!(
         "Read each changed file ({}), check every section that is yours, send the corrected ones, and name every changed file you read in `read`, so that the sections you leave as they are stay valid.",
         named(files)
-    )
+    );
+    if files.len() > MAX_READ {
+        text.push_str(&format!(
+            " One submit names at most {MAX_READ} files: send every section that is yours again to clear them all."
+        ));
+    }
+    text
 }
 
 /// Record on `entry` that an agent explained the note, and keep its

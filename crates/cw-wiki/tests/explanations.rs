@@ -1514,6 +1514,157 @@ fn explain_price_from_notes(root: &Path) {
 }
 
 #[test]
+fn a_file_that_is_gone_is_said_so_and_naming_it_in_read_clears_the_note() {
+    let dir = tested_repo();
+    let root = dir.path();
+    explain_price_from_notes(root);
+    std::fs::remove_file(root.join(NOTES)).unwrap();
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+
+    let one = submission(root, PRICE, &[("How it works", WORKS)]);
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &one)
+    else {
+        panic!("expected a saved note");
+    };
+    assert_eq!(behind, [format!("{NOTES} is gone")]);
+    let message = message.unwrap();
+    assert!(message.contains(&format!("`{NOTES}` is gone")), "{message}");
+    assert!(!message.contains("` changed"), "{message}");
+    assert!(message.contains("the gone ones too"), "{message}");
+
+    let mut named = submission(root, PRICE, &[("How it works", WORKS)]);
+    named.read = vec![NOTES.into()];
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &named)
+    else {
+        panic!("expected a saved note");
+    };
+    assert!(behind.is_empty() && message.is_none());
+    assert!(!written_from(root, PRICE).contains(&NOTES.to_string()));
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+}
+
+#[test]
+fn a_tests_section_the_note_lost_does_not_keep_the_carried_files() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let mut all = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            (TESTS, PROTECTS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    all.read = vec![NOTES.into()];
+    assert!(matches!(submit(root, PRICE, &all), Outcome::Saved { .. }));
+    // No test reaches the code any more.
+    std::fs::remove_file(root.join("crates/engine/tests/pricing.rs")).unwrap();
+    sync(root);
+    assert!(!entry(root, PRICE).tested);
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+
+    // Every section the writer can send now: nothing is kept.
+    let full = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    let Outcome::Saved { behind, kept, .. } = submit(root, PRICE, &full) else {
+        panic!("expected a saved note");
+    };
+    assert!(behind.is_empty() && kept.is_empty(), "{behind:?} {kept:?}");
+    let sections = entry(root, PRICE).explained.unwrap().sections;
+    assert!(!sections.contains(&TESTS.to_string()), "{sections:?}");
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+}
+
+#[test]
+fn more_carried_files_than_a_submit_can_name_are_cleared_by_sending_every_section() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let files = |tag: &str| -> Vec<String> {
+        (0..explanations::MAX_READ)
+            .map(|i| format!("docs/{tag}{i}.txt"))
+            .collect()
+    };
+    for path in files("a").iter().chain(files("b").iter()) {
+        write(root, path, "one\n");
+    }
+    let mut first = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    first.read = files("a");
+    assert!(matches!(submit(root, PRICE, &first), Outcome::Saved { .. }));
+    let mut second = submission(root, PRICE, &[("How it works", WORKS)]);
+    second.read = files("b");
+    assert!(matches!(
+        submit(root, PRICE, &second),
+        Outcome::Saved { .. }
+    ));
+    for path in files("a").iter().chain(files("b").iter()) {
+        write(root, path, "two\n");
+    }
+    let third = submission(root, PRICE, &[("Gotchas", GOTCHA)]);
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &third)
+    else {
+        panic!("expected a saved note");
+    };
+    assert_eq!(behind.len(), 2 * explanations::MAX_READ);
+    let message = message.unwrap();
+    assert!(
+        message.contains("more files than one submit can name"),
+        "{message}"
+    );
+    assert!(
+        message.contains("send the kept sections again"),
+        "{message}"
+    );
+
+    let every = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            (TESTS, PROTECTS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &every)
+    else {
+        panic!("expected a saved note");
+    };
+    assert!(behind.is_empty() && message.is_none());
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+}
+
+#[test]
 fn a_section_sent_alone_keeps_what_the_other_sections_were_written_from() {
     let dir = tested_repo();
     let root = dir.path();

@@ -1453,6 +1453,9 @@ pub(crate) fn changed_sources(
             .or_else(|| file_hash(root, &source.path));
         match now {
             Some(hash) if hash == source.hash => {}
+            // A scan records no hash for a file too large to read; such a
+            // file holds as long as it exists.
+            Some(_) if source.hash.is_empty() => {}
             // Recorded from the file's raw bytes, which it still has. Those
             // bytes differ in a checkout with other line endings, where the
             // record would hold no longer: it takes the hash every checkout
@@ -1603,6 +1606,26 @@ fn write_readme(vault: &Path, repo_name: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_source_recorded_without_a_hash_holds_while_the_file_exists() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("big.txt"), vec![b'x'; 2 * 1024 * 1024]).unwrap();
+        let mut sources = vec![
+            SourceRef {
+                path: "big.txt".into(),
+                symbols: Vec::new(),
+                hash: String::new(),
+            },
+            SourceRef {
+                path: "gone.txt".into(),
+                symbols: Vec::new(),
+                hash: String::new(),
+            },
+        ];
+        let behind = changed_sources(dir.path(), &mut sources, &HashMap::new());
+        assert_eq!(behind, ["gone.txt is gone"]);
+    }
 
     #[test]
     fn the_breakdown_names_five_notes_a_rule_and_counts_the_rest() {

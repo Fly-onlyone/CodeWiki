@@ -1460,7 +1460,12 @@ pub(crate) fn changed_sources(
             // bytes differ in a checkout with other line endings, where the
             // record would hold no longer: it takes the hash every checkout
             // makes.
-            Some(hash) if hash_holds(root, &source.path, &source.hash) => source.hash = hash,
+            // A scan that read no hash for a file too large gives none.
+            Some(hash) if hash_holds(root, &source.path, &source.hash) => {
+                if !hash.is_empty() {
+                    source.hash = hash;
+                }
+            }
             Some(_) => behind.push(format!("{}{CHANGED}", source.path)),
             None => behind.push(format!("{}{GONE}", source.path)),
         }
@@ -1606,6 +1611,27 @@ fn write_readme(vault: &Path, repo_name: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scan_without_a_hash_keeps_the_hash_a_writer_recorded() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("big.txt"), vec![b'x'; 2 * 1024 * 1024]).unwrap();
+        let real = file_hash(dir.path(), "big.txt").unwrap();
+        let mut sources = vec![SourceRef {
+            path: "big.txt".into(),
+            symbols: Vec::new(),
+            hash: real.clone(),
+        }];
+        let scan: HashMap<&str, &str> = HashMap::from([("big.txt", "")]);
+        assert!(changed_sources(dir.path(), &mut sources, &scan).is_empty());
+        assert_eq!(sources[0].hash, real);
+        // The file changes: the recorded hash still tells.
+        std::fs::write(dir.path().join("big.txt"), vec![b'y'; 2 * 1024 * 1024]).unwrap();
+        assert_eq!(
+            changed_sources(dir.path(), &mut sources, &scan),
+            ["big.txt changed"]
+        );
+    }
 
     #[test]
     fn a_source_recorded_without_a_hash_holds_while_the_file_exists() {

@@ -369,12 +369,18 @@ fn note_text(vault: &Path, entry: &NoteEntry) -> Result<Option<String>> {
 }
 
 /// The note's sources that read otherwise than at the last sync. A file
-/// too large to hash has no hash on record and never counts.
+/// too large to hash has no hash on record: it counts only once it is gone.
 fn changed_since_sync(root: &Path, entry: &NoteEntry) -> Vec<String> {
     entry
         .sources
         .iter()
-        .filter(|s| !s.hash.is_empty() && !hash_holds(root, &s.path, &s.hash))
+        .filter(|s| {
+            if s.hash.is_empty() {
+                file_hash(root, &s.path).is_none()
+            } else {
+                !hash_holds(root, &s.path, &s.hash)
+            }
+        })
         .map(|s| s.path.clone())
         .collect()
 }
@@ -945,9 +951,16 @@ fn still_behind(behind: &[String], kept: &[String]) -> String {
             " That is more files than one submit can name in `read` ({MAX_READ}). Get the brief again, read the files, check the kept sections against the code as it is, and send the kept sections again."
         ));
     } else {
-        text.push_str(
-            " Get the brief again, read the changed files, and check the kept sections against the code as it is. Then either send the kept sections again, or, when they still hold, send the submit again with the new base and those files, the gone ones too, named in `read`.",
-        );
+        let files = if gone.is_empty() {
+            "those files"
+        } else if changed.is_empty() {
+            "the gone files"
+        } else {
+            "those files, the gone ones too,"
+        };
+        text.push_str(&format!(
+            " Get the brief again, read the changed files, and check the kept sections against the code as it is. Then either send the kept sections again, or, when they still hold, send the submit again with the new base and {files} named in `read`."
+        ));
     }
     text
 }

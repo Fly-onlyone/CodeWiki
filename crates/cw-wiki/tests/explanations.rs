@@ -1533,7 +1533,9 @@ fn a_file_that_is_gone_is_said_so_and_naming_it_in_read_clears_the_note() {
     let message = message.unwrap();
     assert!(message.contains(&format!("`{NOTES}` is gone")), "{message}");
     assert!(!message.contains("` changed"), "{message}");
-    assert!(message.contains("the gone ones too"), "{message}");
+    assert!(message.contains("Get the brief again"), "{message}");
+    assert!(message.contains("and the gone files named"), "{message}");
+    assert!(!message.contains("the gone ones too"), "{message}");
 
     let mut named = submission(root, PRICE, &[("How it works", WORKS)]);
     named.read = vec![NOTES.into()];
@@ -1547,6 +1549,62 @@ fn a_file_that_is_gone_is_said_so_and_naming_it_in_read_clears_the_note() {
     assert!(!written_from(root, PRICE).contains(&NOTES.to_string()));
     let report = sync(root);
     assert!(report.behind.is_empty(), "{report:?}");
+}
+
+#[test]
+fn the_answer_names_changed_and_gone_files_and_tells_the_writer_to_get_the_brief() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let other = "docs/other.txt";
+    write(root, other, "Other notes.\n");
+    let mut first = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    first.read = vec![NOTES.into(), other.into()];
+    assert!(matches!(submit(root, PRICE, &first), Outcome::Saved { .. }));
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    std::fs::remove_file(root.join(other)).unwrap();
+    let one = submission(root, PRICE, &[("How it works", WORKS)]);
+    let Outcome::Saved { message, .. } = submit(root, PRICE, &one) else {
+        panic!("expected a saved note");
+    };
+    let message = message.unwrap();
+    assert!(
+        message.contains(&format!("`{NOTES}` changed and `{other}` is gone")),
+        "{message}"
+    );
+    assert!(message.contains("Get the brief again"), "{message}");
+    assert!(
+        message.contains("with the new base and those files, the gone ones too, named in `read`"),
+        "{message}"
+    );
+}
+
+#[test]
+fn an_over_limit_source_of_the_note_that_is_gone_turns_a_submit_back_to_a_sync() {
+    let dir = tested_repo();
+    let root = dir.path();
+    // The scan recorded no hash for this source: the file was too large.
+    let vault = root.join("obsidian");
+    let mut meta = VaultMeta::load(&vault).unwrap();
+    let id = meta.by_path(PRICE).unwrap().id.clone();
+    let source = meta.notes.get(&id).unwrap().sources[0].path.clone();
+    meta.notes.get_mut(&id).unwrap().sources[0].hash = String::new();
+    meta.save(&vault).unwrap();
+    let ready = submission(root, PRICE, &[("How it works", WORKS)]);
+    assert!(matches!(submit(root, PRICE, &ready), Outcome::Saved { .. }));
+    std::fs::remove_file(root.join(&source)).unwrap();
+    let again = submission(root, PRICE, &[("How it works", WORKS)]);
+    assert!(
+        matches!(submit(root, PRICE, &again), Outcome::SyncFirst { .. }),
+        "a gone source turns the submit back"
+    );
 }
 
 #[test]

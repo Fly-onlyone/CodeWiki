@@ -153,6 +153,7 @@ impl RenderCtx<'_> {
             .workflow
             .name
             .as_deref()
+            .filter(|name| !one_line(name).is_empty())
             .map(|name| format!(", named {}", quoted(name)))
             .unwrap_or_default();
         if events.is_empty() {

@@ -5928,6 +5928,35 @@ fn a_folder_named_with_marks_gets_a_note_the_lint_and_its_links_accept() {
     }
 }
 
+#[test]
+fn a_workflow_with_an_empty_name_is_not_called_empty() {
+    let dir = fixture();
+    write(
+        dir.path(),
+        ".github/workflows/blank.yml",
+        "name: \"\"\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n",
+    );
+    write(
+        dir.path(),
+        ".github/workflows/hidden.yml",
+        "name: \"\\u200b\\u200b\"\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n",
+    );
+    run_settled(dir.path());
+    for file in ["blank.yml", "hidden.yml"] {
+        let note = read(
+            &dir.path().join("obsidian"),
+            &format!("05-Operations/CI Workflow ({file}).md"),
+        );
+        assert!(
+            note.contains(&format!(
+                "> GitHub Actions workflow in `.github/workflows/{file}`: 1 job, started by `push`."
+            )),
+            "{note}"
+        );
+        assert!(!note.contains("(empty)"), "{note}");
+    }
+}
+
 /// A small Python package for the tests about odd file names.
 fn py_files() -> Vec<(&'static str, &'static str)> {
     vec![

@@ -145,6 +145,63 @@ impl AppView {
 
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.start_frame(window, cx);
+        self.sync_frame(window, cx);
+        // The palette stays drawn for a moment after it closes, to fade out.
+        let palette = Presence::new("palette-presence", self.palette_open)
+            .transition(Transition::new(mui::motion::scaled(mui::motion::EXIT)))
+            .sample(window, cx);
+        let theme_menu = Presence::new("theme-menu-presence", self.theme_menu_open)
+            .transition(Transition::new(mui::motion::scaled(mui::motion::EXIT)))
+            .sample(window, cx);
+        let recent_menu = Presence::new("recent-menu-presence", self.recent_menu_open)
+            .transition(Transition::new(mui::motion::scaled(mui::motion::EXIT)))
+            .sample(window, cx);
+        let diagram = Presence::new("diagram-presence", self.diagram_open)
+            .transition(Transition::new(mui::motion::scaled(mui::motion::EXIT)))
+            .sample(window, cx);
+        let diagram_viewer = diagram
+            .should_render()
+            .then(|| self.diagram_viewer_view(diagram.progress, cx))
+            .flatten();
+        self.settle_diagrams(diagram.should_render(), window, cx);
+        let toasts = self.toasts_view(window, cx);
+        let root = v_flex()
+            .id("root")
+            .relative()
+            .track_focus(&self.focus)
+            .map(|root| shortcuts(root, cx.entity().downgrade()));
+        let root = Self::root_keys(root, cx)
+            .size_full()
+            .text_color(cx.theme().foreground)
+            .when(palette.should_render(), |root| {
+                root.child(self.palette_view(palette.progress, cx))
+            })
+            .when(theme_menu.should_render(), |root| {
+                root.children(self.theme_menu_view(theme_menu.progress, window, cx))
+            })
+            .when(recent_menu.should_render(), |root| {
+                root.children(self.recent_menu_view(recent_menu.progress, cx))
+            })
+            // The list of a select of the Settings page, while one is open.
+            .children(self.settings_menu_view(cx))
+            .children(self.context_menu_view(cx))
+            .children(self.suggestions_view(cx))
+            .children(diagram_viewer)
+            .children(toasts)
+            // The place of the title bar, which the shell draws.
+            .child(div().h(TITLE_BAR_HEIGHT).w_full().flex_none())
+            .child(glass::hairline(cx))
+            .child(self.body(window, cx));
+        self.finish_frame(window, cx);
+        root
+    }
+}
+
+impl AppView {
+    /// What a frame does before it draws: the diagrams' palette and scale,
+    /// the focus a closed layer gives back, and the start arguments.
+    fn start_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let palette = if cx.theme().is_dark() {
             cw_mermaid::Palette::Dark
         } else {
@@ -221,6 +278,11 @@ impl Render for AppView {
             // focus included, waited for the next input.
             doc_view::notify_after_draw(cx.entity_id(), cx);
         }
+    }
+
+    /// What the views read before they are drawn: the settings, the note,
+    /// find and the outline, the zoom, the glass and the panes' motion.
+    fn sync_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The inputs of the settings take the values that arrived since the
         // last frame; that needs the window.
         self.sync_settings_fields(window, cx);
@@ -264,30 +326,12 @@ impl Render for AppView {
             self.side_width() + self.review_queue_width()
         };
         self.pane_width = (window.viewport_size().width / px(1.) - chrome).max(0.0);
-        // The palette stays drawn for a moment after it closes, to fade out.
-        let palette = Presence::new("palette-presence", self.palette_open)
-            .transition(Transition::new(mui::motion::scaled(mui::motion::EXIT)))
-            .sample(window, cx);
-        let theme_menu = Presence::new("theme-menu-presence", self.theme_menu_open)
-            .transition(Transition::new(mui::motion::scaled(mui::motion::EXIT)))
-            .sample(window, cx);
-        let recent_menu = Presence::new("recent-menu-presence", self.recent_menu_open)
-            .transition(Transition::new(mui::motion::scaled(mui::motion::EXIT)))
-            .sample(window, cx);
-        let diagram = Presence::new("diagram-presence", self.diagram_open)
-            .transition(Transition::new(mui::motion::scaled(mui::motion::EXIT)))
-            .sample(window, cx);
-        let diagram_viewer = diagram
-            .should_render()
-            .then(|| self.diagram_viewer_view(diagram.progress, cx))
-            .flatten();
-        self.settle_diagrams(diagram.should_render(), window, cx);
-        let toasts = self.toasts_view(window, cx);
-        let root = v_flex()
-            .id("root")
-            .relative()
-            .track_focus(&self.focus)
-            .map(|root| shortcuts(root, cx.entity().downgrade()))
+    }
+
+    /// The root's keys: Escape, Up and Down for the palette, the search
+    /// field's suggestions, find in note and the sidebar's filter.
+    fn root_keys(root: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
+        root
             // The inputs of the palette and of the search field would
             // otherwise use these keys themselves.
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
@@ -358,27 +402,11 @@ impl Render for AppView {
                     cx.notify();
                 }
             }))
-            .size_full()
-            .text_color(cx.theme().foreground)
-            .when(palette.should_render(), |root| {
-                root.child(self.palette_view(palette.progress, cx))
-            })
-            .when(theme_menu.should_render(), |root| {
-                root.children(self.theme_menu_view(theme_menu.progress, window, cx))
-            })
-            .when(recent_menu.should_render(), |root| {
-                root.children(self.recent_menu_view(recent_menu.progress, cx))
-            })
-            // The list of a select of the Settings page, while one is open.
-            .children(self.settings_menu_view(cx))
-            .children(self.context_menu_view(cx))
-            .children(self.suggestions_view(cx))
-            .children(diagram_viewer)
-            .children(toasts)
-            // The place of the title bar, which the shell draws.
-            .child(div().h(TITLE_BAR_HEIGHT).w_full().flex_none())
-            .child(glass::hairline(cx))
-            .child(self.body(window, cx));
+    }
+
+    /// What a frame does after it is built: the note to reveal, and the
+    /// page, sky and panes the shell has none of in this frame.
+    fn finish_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The note to reveal has its folder open in this frame; the list
         // scrolls to its row once the frame has placed it.
         self.follow_reveal(window);
@@ -396,7 +424,6 @@ impl Render for AppView {
                 self.margins.set_pane(pane, None, cx);
             }
         }
-        root
     }
 }
 

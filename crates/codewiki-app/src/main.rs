@@ -819,138 +819,154 @@ fn main() {
     });
     let app = gpui_kit::application().with_assets(icons::AppAssets);
     app.run(move |cx| {
-        gpui_kit::init(cx);
-        // What the `mui` controls draw in the app's own way: its glass, its
-        // brand colors, and the name and logo of a toast's header (the name
-        // Windows shows above the app's notifications).
-        let mut host = mui::Host {
-            name: Some(cw_core::APP_NAME.into()),
-            logo: Some(icons::LOGO.into()),
-            ..mui::Host::DEFAULT
-        };
-        glass::lend(&mut host);
-        themes::lend(&mut host);
-        host.set(cx);
-        motion::init(cx);
-        backdrop::init(cx);
-        tab_prefs::init(cx);
-        fonts::register(cx);
-        themes::init(cx);
-        // After the themes: zoom takes the theme's sizes as they are now as
-        // its sizes at 100%.
-        zoom::init(cx);
-        // Bound to the app, not to a view: the generated page is drawn beside
-        // the app's view, and a focused button in it would not reach the
-        // view's handlers.
-        cx.on_action(|_: &ZoomIn, cx| zoom::step_by(1, cx));
-        cx.on_action(|_: &ZoomOut, cx| zoom::step_by(-1, cx));
-        cx.on_action(|_: &ZoomReset, cx| zoom::reset(cx));
-        cx.bind_keys([
-            KeyBinding::new("ctrl-k", TogglePalette, None),
-            KeyBinding::new("ctrl-t", NewTab, None),
-            KeyBinding::new("ctrl-w", CloseTab, None),
-            KeyBinding::new("ctrl-tab", NextTab, None),
-            KeyBinding::new("alt-left", GoBack, None),
-            KeyBinding::new("ctrl-s", SaveNote, None),
-            KeyBinding::new("ctrl-f", FindInNote, None),
-            KeyBinding::new("ctrl-b", ToggleSidebar, None),
-            KeyBinding::new("ctrl-alt-b", ToggleDetails, None),
-            KeyBinding::new("ctrl-,", OpenSettings, None),
-            KeyBinding::new("ctrl-=", ZoomIn, None),
-            // Ctrl+Shift+= and the keypad's plus arrive as "+".
-            KeyBinding::new("ctrl-+", ZoomIn, None),
-            KeyBinding::new("ctrl--", ZoomOut, None),
-            KeyBinding::new("ctrl-0", ZoomReset, None),
-        ]);
-        let (window, _) = gpui_kit::open_window(window_options(cx), cx, |window, cx| {
-            window.set_window_title(cw_core::APP_NAME);
-            // Windows 11 backdrop; older systems ignore it.
-            window.set_background_appearance(WindowBackgroundAppearance::MicaBackdrop);
-            let slot = Rc::new(doc_view::PageSlot::default());
-            let app = cx.new(|cx| {
-                let view = AppView::new(slot.clone(), (to_app.clone(), inbox), window, cx);
-                // Shortcuts need a focused element to dispatch from.
-                window.focus(&view.focus, cx);
-                view
-            });
-            let page = app.read(cx).doc_page.clone();
-            let margins = app.read(cx).margins.clone();
-            // Closing the window hides it; the app stays in the tray, where
-            // Quit ends it. The window is never really closed, so nothing in
-            // it is lost: not the page, not unsaved edits. Without a tray
-            // icon closing ends the app as it used to, and then unsaved edits
-            // keep the window open, with a word, as leaving the page does.
-            window.on_window_should_close(cx, {
-                let app = app.clone();
-                let to_app = to_app.clone();
-                move |_, cx| {
-                    if app.read(cx).tray.is_some() {
-                        // Not here: GPUI is in the middle of this message.
-                        return to_app.try_send(Event::Hide).is_err();
-                    }
-                    app.update(cx, |app, cx| {
-                        let leave = app.can_leave();
-                        if !leave {
-                            cx.notify();
-                        }
-                        leave
-                    })
-                }
-            });
-            // A click on a Windows notification opens the window, and runs
-            // the notice's action if it has one.
-            cx.on_system_notification_response({
-                let to_app = to_app.clone();
-                move |response, _| {
-                    _ = to_app.try_send(Event::Notification {
-                        tag: response.tag.to_string(),
-                        action_id: response.action_id.map(|id| id.to_string()),
-                    })
-                }
-            });
-            // The backend ends with the app. It finishes what it is doing
-            // first (an update of the wiki, say) and then exits by itself;
-            // the app does not wait for that. GPUI waits 200 ms for the
-            // request itself, so asking a dead backend must fail fast.
-            cx.on_app_quit({
-                let app = app.clone();
-                move |cx| {
-                    // A launch from now on is the app itself.
-                    instance::release();
-                    // GPUI may end the process before `main` drops the
-                    // reports' guard: send what is queued now.
-                    cw_telemetry::flush();
-                    let backend = app.read(cx).backend_to_stop();
-                    cx.background_executor().spawn(async move {
-                        let Some(backend) = backend else {
-                            return;
-                        };
-                        match backend.shutdown() {
-                            Ok(()) => log::info!("asked the backend to stop"),
-                            Err(e) => log::warn!("could not ask the backend to stop: {e}"),
-                        }
-                    })
-                }
-            })
-            .detach();
-            // The shell draws the drifting backdrop and its sky, the app over
-            // them, and the generated page in the place the app leaves for it.
-            let bar = {
-                let app = app.clone();
-                Box::new(move |window: &mut Window, cx: &mut App| title_bar(&app, window, cx))
-            };
-            cx.new(|cx| backdrop::Shell::new(app, bar, page, slot, margins, window, cx))
-        })
-        .expect("failed to open the main window");
-        // gpui-kit paints the theme background over the whole window, which
-        // hides the backdrop. Clear it; the app's own surfaces are the glass.
-        window
-            .update(cx, |_, window, cx| {
-                gpui_kit::base::Root::update(window, cx, |root, _, cx| {
-                    root.style().background = Some(gpui_kit::transparent_black().into());
-                    cx.notify();
-                });
-            })
-            .expect("the main window was just opened");
+        init_app(cx);
+        open_main_window(to_app, inbox, cx);
     });
+}
+
+/// Sets up what the app's window draws with: the `mui` host, the motion,
+/// the themes, the fonts and the zoom, and the keys bound to the app.
+fn init_app(cx: &mut App) {
+    gpui_kit::init(cx);
+    // What the `mui` controls draw in the app's own way: its glass, its
+    // brand colors, and the name and logo of a toast's header (the name
+    // Windows shows above the app's notifications).
+    let mut host = mui::Host {
+        name: Some(cw_core::APP_NAME.into()),
+        logo: Some(icons::LOGO.into()),
+        ..mui::Host::DEFAULT
+    };
+    glass::lend(&mut host);
+    themes::lend(&mut host);
+    host.set(cx);
+    motion::init(cx);
+    backdrop::init(cx);
+    tab_prefs::init(cx);
+    fonts::register(cx);
+    themes::init(cx);
+    // After the themes: zoom takes the theme's sizes as they are now as
+    // its sizes at 100%.
+    zoom::init(cx);
+    // Bound to the app, not to a view: the generated page is drawn beside
+    // the app's view, and a focused button in it would not reach the
+    // view's handlers.
+    cx.on_action(|_: &ZoomIn, cx| zoom::step_by(1, cx));
+    cx.on_action(|_: &ZoomOut, cx| zoom::step_by(-1, cx));
+    cx.on_action(|_: &ZoomReset, cx| zoom::reset(cx));
+    cx.bind_keys([
+        KeyBinding::new("ctrl-k", TogglePalette, None),
+        KeyBinding::new("ctrl-t", NewTab, None),
+        KeyBinding::new("ctrl-w", CloseTab, None),
+        KeyBinding::new("ctrl-tab", NextTab, None),
+        KeyBinding::new("alt-left", GoBack, None),
+        KeyBinding::new("ctrl-s", SaveNote, None),
+        KeyBinding::new("ctrl-f", FindInNote, None),
+        KeyBinding::new("ctrl-b", ToggleSidebar, None),
+        KeyBinding::new("ctrl-alt-b", ToggleDetails, None),
+        KeyBinding::new("ctrl-,", OpenSettings, None),
+        KeyBinding::new("ctrl-=", ZoomIn, None),
+        // Ctrl+Shift+= and the keypad's plus arrive as "+".
+        KeyBinding::new("ctrl-+", ZoomIn, None),
+        KeyBinding::new("ctrl--", ZoomOut, None),
+        KeyBinding::new("ctrl-0", ZoomReset, None),
+    ]);
+}
+
+/// Opens the app's window, with the app's view, the shell that draws it,
+/// and what closing the window, a notification and quitting do.
+fn open_main_window(
+    to_app: async_channel::Sender<Event>,
+    inbox: async_channel::Receiver<Event>,
+    cx: &mut App,
+) {
+    let (window, _) = gpui_kit::open_window(window_options(cx), cx, |window, cx| {
+        window.set_window_title(cw_core::APP_NAME);
+        // Windows 11 backdrop; older systems ignore it.
+        window.set_background_appearance(WindowBackgroundAppearance::MicaBackdrop);
+        let slot = Rc::new(doc_view::PageSlot::default());
+        let app = cx.new(|cx| {
+            let view = AppView::new(slot.clone(), (to_app.clone(), inbox), window, cx);
+            // Shortcuts need a focused element to dispatch from.
+            window.focus(&view.focus, cx);
+            view
+        });
+        let page = app.read(cx).doc_page.clone();
+        let margins = app.read(cx).margins.clone();
+        // Closing the window hides it; the app stays in the tray, where
+        // Quit ends it. The window is never really closed, so nothing in
+        // it is lost: not the page, not unsaved edits. Without a tray
+        // icon closing ends the app as it used to, and then unsaved edits
+        // keep the window open, with a word, as leaving the page does.
+        window.on_window_should_close(cx, {
+            let app = app.clone();
+            let to_app = to_app.clone();
+            move |_, cx| {
+                if app.read(cx).tray.is_some() {
+                    // Not here: GPUI is in the middle of this message.
+                    return to_app.try_send(Event::Hide).is_err();
+                }
+                app.update(cx, |app, cx| {
+                    let leave = app.can_leave();
+                    if !leave {
+                        cx.notify();
+                    }
+                    leave
+                })
+            }
+        });
+        // A click on a Windows notification opens the window, and runs
+        // the notice's action if it has one.
+        cx.on_system_notification_response({
+            let to_app = to_app.clone();
+            move |response, _| {
+                _ = to_app.try_send(Event::Notification {
+                    tag: response.tag.to_string(),
+                    action_id: response.action_id.map(|id| id.to_string()),
+                })
+            }
+        });
+        // The backend ends with the app. It finishes what it is doing
+        // first (an update of the wiki, say) and then exits by itself;
+        // the app does not wait for that. GPUI waits 200 ms for the
+        // request itself, so asking a dead backend must fail fast.
+        cx.on_app_quit({
+            let app = app.clone();
+            move |cx| {
+                // A launch from now on is the app itself.
+                instance::release();
+                // GPUI may end the process before `main` drops the
+                // reports' guard: send what is queued now.
+                cw_telemetry::flush();
+                let backend = app.read(cx).backend_to_stop();
+                cx.background_executor().spawn(async move {
+                    let Some(backend) = backend else {
+                        return;
+                    };
+                    match backend.shutdown() {
+                        Ok(()) => log::info!("asked the backend to stop"),
+                        Err(e) => log::warn!("could not ask the backend to stop: {e}"),
+                    }
+                })
+            }
+        })
+        .detach();
+        // The shell draws the drifting backdrop and its sky, the app over
+        // them, and the generated page in the place the app leaves for it.
+        let bar = {
+            let app = app.clone();
+            Box::new(move |window: &mut Window, cx: &mut App| title_bar(&app, window, cx))
+        };
+        cx.new(|cx| backdrop::Shell::new(app, bar, page, slot, margins, window, cx))
+    })
+    .expect("failed to open the main window");
+    // gpui-kit paints the theme background over the whole window, which
+    // hides the backdrop. Clear it; the app's own surfaces are the glass.
+    window
+        .update(cx, |_, window, cx| {
+            gpui_kit::base::Root::update(window, cx, |root, _, cx| {
+                root.style().background = Some(gpui_kit::transparent_black().into());
+                cx.notify();
+            });
+        })
+        .expect("the main window was just opened");
 }

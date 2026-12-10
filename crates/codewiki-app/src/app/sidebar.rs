@@ -211,6 +211,48 @@ impl AppView {
     }
 
     pub(crate) fn sidebar(&self, cx: &mut Context<Self>) -> Div {
+        let list = self.sidebar_list(cx);
+        let head = self.sidebar_head(cx);
+        let theme = cx.theme();
+        v_flex()
+            .w(px(SIDEBAR_WIDTH))
+            .h_full()
+            .flex_shrink_0()
+            .border_r_1()
+            .border_color(glass::tinted_border(cx))
+            .bg(self.glass.chrome(glass::tinted(theme.sidebar, cx)))
+            .text_color(theme.sidebar_foreground)
+            .child(
+                // The header and the filter field: a click anywhere else
+                // leaves the field. The icon is inside, so it still toggles.
+                head,
+            )
+            // Scrolled through a handle of the view's own, so that a note can
+            // be revealed in it (`reveal_note`).
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .child(
+                        div()
+                            .id("vault")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.sidebar_scroll)
+                            .child(list),
+                    )
+                    .vertical_scrollbar(&self.sidebar_scroll),
+            )
+            // The way into the settings stays in view under the notes,
+            // however long their list is.
+            .child(glass::hairline(cx))
+            .child(self.settings_entry(cx))
+    }
+
+    /// The notes of the sidebar, by zone and folder, as the filter leaves
+    /// them.
+    fn sidebar_list(&self, cx: &mut Context<Self>) -> Div {
         let current = match &self.page {
             Page::Note { path, .. } => path.as_str(),
             _ => "",
@@ -307,7 +349,12 @@ impl AppView {
                 });
             }
         }
+        list
+    }
 
+    /// The sidebar's header, with the repository's name and its buttons,
+    /// and the filter field under it while it is shown.
+    fn sidebar_head(&self, cx: &mut Context<Self>) -> Div {
         // A filter the hidden field still holds keeps the icon switched on,
         // and its tooltip says what the tree is filtered by.
         let filter_text = self.sidebar_filter.read(cx).value().to_string();
@@ -320,122 +367,83 @@ impl AppView {
         let reveal = self.filter_reveal;
         let theme = cx.theme();
         v_flex()
-            .w(px(SIDEBAR_WIDTH))
-            .h_full()
-            .flex_shrink_0()
-            .border_r_1()
-            .border_color(glass::tinted_border(cx))
-            .bg(self.glass.chrome(glass::tinted(theme.sidebar, cx)))
-            .text_color(theme.sidebar_foreground)
+            .when(self.filter_shown, |head| {
+                head.capture_any_mouse_down(
+                    cx.listener(|this, _: &MouseDownEvent, _, _| this.filter_press_out = false),
+                )
+                .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    this.filter_pressed_out(event, window, cx)
+                }))
+                .on_mouse_up_out(
+                    MouseButton::Left,
+                    cx.listener(|this, _: &MouseUpEvent, window, cx| {
+                        this.filter_released_out(window, cx)
+                    }),
+                )
+            })
             .child(
-                // The header and the filter field: a click anywhere else
-                // leaves the field. The icon is inside, so it still toggles.
-                v_flex()
-                    .when(self.filter_shown, |head| {
-                        head.capture_any_mouse_down(cx.listener(
-                            |this, _: &MouseDownEvent, _, _| this.filter_press_out = false,
-                        ))
-                        .on_mouse_down_out(cx.listener(
-                            |this, event: &MouseDownEvent, window, cx| {
-                                this.filter_pressed_out(event, window, cx)
-                            },
-                        ))
-                        .on_mouse_up_out(
-                            MouseButton::Left,
-                            cx.listener(|this, _: &MouseUpEvent, window, cx| {
-                                this.filter_released_out(window, cx)
-                            }),
-                        )
-                    })
+                h_flex()
+                    .pl_4()
+                    .pr_2()
+                    .py_3()
+                    .gap_1()
+                    .items_center()
                     .child(
-                        h_flex()
-                            .pl_4()
-                            .pr_2()
-                            .py_3()
-                            .gap_1()
-                            .items_center()
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().font_bold().child(cw_core::APP_NAME))
                             .child(
-                                v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(div().font_bold().child(cw_core::APP_NAME))
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.muted_foreground)
+                                    .truncate()
                                     .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(theme.muted_foreground)
-                                            .truncate()
-                                            .child(
-                                                self.repo
-                                                    .as_ref()
-                                                    .map(|r| r.name.clone())
-                                                    .unwrap_or_default(),
-                                            ),
-                                    ),
-                            )
-                            .child(
-                                IconButton::new("filter-notes", icons::SEARCH)
-                                    .toggled(filter_on)
-                                    .tooltip(filter_tip)
-                                    .small()
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.toggle_filter(window, cx)
-                                    })),
-                            )
-                            .child(
-                                IconButton::new("collapse-folders", icons::COLLAPSE_ALL)
-                                    .tooltip("Collapse all folders")
-                                    .small()
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.collapse_folders(cx)),
-                                    ),
-                            )
-                            .child(
-                                IconButton::new("expand-folders", icons::EXPAND_ALL)
-                                    .tooltip("Expand all folders")
-                                    .small()
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.expand_folders(cx)),
+                                        self.repo
+                                            .as_ref()
+                                            .map(|r| r.name.clone())
+                                            .unwrap_or_default(),
                                     ),
                             ),
                     )
-                    // The field's row grows and fades in as it opens, and back
-                    // as it hides, so the tree under it slides.
-                    .when(reveal > 0.0, |head| {
-                        head.child(
-                            div()
-                                .h(px(FILTER_ROW_HEIGHT * reveal))
-                                .flex_shrink_0()
-                                .overflow_hidden()
-                                .opacity(reveal)
-                                .child(
-                                    div().px_3().pb(px(FILTER_ROW_GAP)).child(
-                                        TextField::new("sidebar-filter", &self.sidebar_filter)
-                                            .icon(icons::SEARCH),
-                                    ),
-                                ),
-                        )
-                    }),
-            )
-            // Scrolled through a handle of the view's own, so that a note can
-            // be revealed in it (`reveal_note`).
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .relative()
                     .child(
-                        div()
-                            .id("vault")
-                            .size_full()
-                            .overflow_y_scroll()
-                            .track_scroll(&self.sidebar_scroll)
-                            .child(list),
+                        IconButton::new("filter-notes", icons::SEARCH)
+                            .toggled(filter_on)
+                            .tooltip(filter_tip)
+                            .small()
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.toggle_filter(window, cx)),
+                            ),
                     )
-                    .vertical_scrollbar(&self.sidebar_scroll),
+                    .child(
+                        IconButton::new("collapse-folders", icons::COLLAPSE_ALL)
+                            .tooltip("Collapse all folders")
+                            .small()
+                            .on_click(cx.listener(|this, _, _, cx| this.collapse_folders(cx))),
+                    )
+                    .child(
+                        IconButton::new("expand-folders", icons::EXPAND_ALL)
+                            .tooltip("Expand all folders")
+                            .small()
+                            .on_click(cx.listener(|this, _, _, cx| this.expand_folders(cx))),
+                    ),
             )
-            // The way into the settings stays in view under the notes,
-            // however long their list is.
-            .child(glass::hairline(cx))
-            .child(self.settings_entry(cx))
+            // The field's row grows and fades in as it opens, and back
+            // as it hides, so the tree under it slides.
+            .when(reveal > 0.0, |head| {
+                head.child(
+                    div()
+                        .h(px(FILTER_ROW_HEIGHT * reveal))
+                        .flex_shrink_0()
+                        .overflow_hidden()
+                        .opacity(reveal)
+                        .child(
+                            div().px_3().pb(px(FILTER_ROW_GAP)).child(
+                                TextField::new("sidebar-filter", &self.sidebar_filter)
+                                    .icon(icons::SEARCH),
+                            ),
+                        ),
+                )
+            })
     }
 }

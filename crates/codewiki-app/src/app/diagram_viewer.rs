@@ -128,7 +128,7 @@ impl AppView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let open = self.diagram_open;
-        let [bx, by, width, height] = self.diagram_bounds.get();
+        let [_, _, width, height] = self.diagram_bounds.get();
         let measured = width > 0.0 && height > 0.0;
         let sharp = self.sharp_diagram.clone();
         let viewer = self.diagram_viewer.as_mut()?;
@@ -149,10 +149,76 @@ impl AppView {
                 theme.background,
             )
         };
-        let rel =
-            move |position: Point<Pixels>| (position.x / px(1.) - bx, position.y / px(1.) - by);
+        let header = Self::diagram_header(camera, muted, cx);
+        let stage = self.diagram_stage(camera, size, image, stage_color, cx);
 
-        let header = h_flex()
+        let paper = surfaces::paper(24, cx)
+            .id("diagram-viewer")
+            .size_full()
+            .overflow_hidden()
+            .when(open, |paper| {
+                paper
+                    .track_focus(&self.diagram_focus)
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                        if event.keystroke.modifiers.modified() {
+                            return;
+                        }
+                        match event.keystroke.key.as_str() {
+                            "escape" => this.close_diagram(cx),
+                            "+" | "=" => this.zoom_diagram(diagram_view::STEP, cx),
+                            "-" => this.zoom_diagram(1.0 / diagram_view::STEP, cx),
+                            "0" => this.move_diagram(cx, |camera, size, stage| {
+                                *camera = diagram_view::fit(size, stage)
+                            }),
+                            "1" => this.move_diagram(cx, |camera, size, stage| {
+                                *camera = diagram_view::actual(size, stage)
+                            }),
+                            _ => return,
+                        }
+                        cx.stop_propagation();
+                    }))
+                    // A press on the viewer is not a press outside it.
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            })
+            .child(header)
+            .child(surfaces::divider(cx))
+            .child(stage)
+            .enter("diagram-in", Enter::dialog());
+
+        Some(
+            deferred(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .opacity(shown.clamp(0.0, 1.0))
+                    .bg(backdrop)
+                    .when(open, |scrim| {
+                        scrim.occlude().on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| this.close_diagram(cx)),
+                        )
+                    })
+                    .child(
+                        // Below the title bar, which stays in reach.
+                        div()
+                            .size_full()
+                            .pt(TITLE_BAR_HEIGHT + px(DIAGRAM_INSET))
+                            .px(px(DIAGRAM_INSET))
+                            .pb(px(DIAGRAM_INSET))
+                            .child(paper),
+                    ),
+            )
+            .with_priority(1)
+            .into_any_element(),
+        )
+    }
+
+    /// The viewer's header: what the pointer does, the zoom, and the buttons
+    /// that zoom, fit, show the natural size and close.
+    fn diagram_header(camera: Option<graph::Camera>, muted: Hsla, cx: &mut Context<Self>) -> Div {
+        h_flex()
             .flex_none()
             .items_center()
             .gap_1()
@@ -217,11 +283,28 @@ impl AppView {
                     .tooltip("Close (Esc)")
                     .small()
                     .on_click(cx.listener(|this, _, _, cx| this.close_diagram(cx))),
-            );
+            )
+    }
 
+    /// The stage the diagram is shown on: a drag moves it and the wheel
+    /// zooms it. The stage reports where it is, and the diagram is placed
+    /// in it once it has been measured.
+    fn diagram_stage(
+        &self,
+        camera: Option<graph::Camera>,
+        size: (f32, f32),
+        image: std::sync::Arc<RenderImage>,
+        stage_color: Hsla,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let open = self.diagram_open;
+        let [bx, by, width, height] = self.diagram_bounds.get();
+        let measured = width > 0.0 && height > 0.0;
+        let rel =
+            move |position: Point<Pixels>| (position.x / px(1.) - bx, position.y / px(1.) - by);
         let bounds_cell = self.diagram_bounds.clone();
         let view = cx.entity_id();
-        let stage = div()
+        div()
             .id("diagram-stage")
             .relative()
             .flex_1()
@@ -303,68 +386,6 @@ impl AppView {
                         .h(px(h))
                         .object_fit(ObjectFit::Fill),
                 )
-            });
-
-        let paper = surfaces::paper(24, cx)
-            .id("diagram-viewer")
-            .size_full()
-            .overflow_hidden()
-            .when(open, |paper| {
-                paper
-                    .track_focus(&self.diagram_focus)
-                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                        if event.keystroke.modifiers.modified() {
-                            return;
-                        }
-                        match event.keystroke.key.as_str() {
-                            "escape" => this.close_diagram(cx),
-                            "+" | "=" => this.zoom_diagram(diagram_view::STEP, cx),
-                            "-" => this.zoom_diagram(1.0 / diagram_view::STEP, cx),
-                            "0" => this.move_diagram(cx, |camera, size, stage| {
-                                *camera = diagram_view::fit(size, stage)
-                            }),
-                            "1" => this.move_diagram(cx, |camera, size, stage| {
-                                *camera = diagram_view::actual(size, stage)
-                            }),
-                            _ => return,
-                        }
-                        cx.stop_propagation();
-                    }))
-                    // A press on the viewer is not a press outside it.
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             })
-            .child(header)
-            .child(surfaces::divider(cx))
-            .child(stage)
-            .enter("diagram-in", Enter::dialog());
-
-        Some(
-            deferred(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .opacity(shown.clamp(0.0, 1.0))
-                    .bg(backdrop)
-                    .when(open, |scrim| {
-                        scrim.occlude().on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, _, cx| this.close_diagram(cx)),
-                        )
-                    })
-                    .child(
-                        // Below the title bar, which stays in reach.
-                        div()
-                            .size_full()
-                            .pt(TITLE_BAR_HEIGHT + px(DIAGRAM_INSET))
-                            .px(px(DIAGRAM_INSET))
-                            .pb(px(DIAGRAM_INSET))
-                            .child(paper),
-                    ),
-            )
-            .with_priority(1)
-            .into_any_element(),
-        )
     }
 }

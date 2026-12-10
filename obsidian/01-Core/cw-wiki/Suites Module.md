@@ -61,8 +61,9 @@ And 4 more items.
 
 - [[cw-wiki]] — from `file_link`, `protects`, `suite`
 - [[Api Module]] — from `impacted_tests`, `test_map`
-- [[Plan Module]] — from `Plan`, `plan`
+- [[Stages Module]] — from `suite_notes`, `testing_note`
 - [[codewiki]] — from `run`
+- [[Plan Module]] — from `Plan`
 - [[Test Notes Module]] — from `tested`
 
 ## Tested by

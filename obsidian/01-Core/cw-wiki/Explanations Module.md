@@ -44,36 +44,38 @@ If all pass, the text is woven in and `record` stores who explained it and the h
 - `pub struct Written` — the text an agent wrote for one section.
 - `pub struct Submission` — what an agent sends for one note.
 - `pub enum Outcome` — what became of a submission. Each is an answer, not an error: an agent acts on every one of them.
-- `pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Result<Outcome>` — take what an agent wrote for the note at vault path or name `path_or_name`: check it, weave it into the note, save its pictures and record what it was written from. See `Outcome` for what can come of it. The search index is the caller's to refresh after `Saved`.
 - `pub fn approve_keeping(root: &Path, id: &str, keep: &[String]) -> Result<proposal::Proposal>` — `approve`, for a retire proposal with some of its notes left out: `keep` holds the vault paths of the notes that stay, as history. The others are deleted where git holds them (`crate::gone`). Any other proposal is about one note and takes no `keep`.
 - `approve_keeping_by` — `approve_keeping`, recording who decided when it was not a person (`proposal::Proposal::decided_by`), for instance `approve everything`.
 - `pub fn reject(root: &Path, id: &str) -> Result<proposal::Proposal>` — reject the pending proposal `id`. A sync's input is recorded, so the same change is not proposed again. An agent's text is dropped, and an agent may offer another.
 - `pub fn reject_by(root: &Path, id: &str, by: Option<&str>) -> Result<proposal::Proposal>` — `reject`, recording who decided when it was not a person.
+- `pub struct Decided` — the outcome for one proposal of a batch.
 - `pub fn decide_all(root: &Path, decision: Decision, ids: &[String]) -> Vec<Decided>` — apply `decision` to each of the proposals `ids`, in order. A proposal that is missing, superseded or already decided is reported and the rest still run. The caller holds the repository's write lock for the whole batch, and indexes the notes once afterwards when an approval went through.
 - `decide_all_by` — `decide_all`, recording who decided when it was not a person.
 - `pub fn approve_waiting(root: &Path, by: &str) -> Vec<Decided>` — approve every proposal of the repository at `root` that waits, retire proposals included with all their notes (none is left out), and record `by` as who decided. The proposals are taken in the order of `proposal::pending_ids`; one that cannot be approved is reported and the rest still run. When the queue cannot be read, the one result is a failure with an empty id. The caller holds the repository's write lock for the whole batch, and indexes the notes once afterwards when an approval went through.
 - `pub fn hold(root: &Path, id: &str, held: proposal::Held) -> Result<proposal::Proposal>` — record that a reviewer looked at the pending proposal `id` of the repository at `root` and left it for a person (`proposal::hold`).
 
-And 35 more items.
+And 31 more items.
+
+Submodules: [[Submit Module]].
 
 ## Depends on
 
-- [[Proposal Module]] — uses `Held`, `Offer`, `Proposal`, `approve_by`
-- [[cw-illustrate]] — uses `MAX_PICTURES`, `file_for`, `library`, `limits`
-- [[Generate Module]] — uses `CHANGED`, `GONE`, `changed_sources`, `file_hash`
-- [[VaultMeta]] — uses `VaultMeta`, `load`, `load_for_change`, `registry`
-- [[NoteKind]] — uses `NoteKind`, `agent_sections`, `explainable`, `fact_fences`
+- [[Proposal Module]] — uses `Held`, `Proposal`, `approve_by`, `get`
+- [[Sources Module]] — uses `CHANGED`, `GONE`, `changed_sources`, `file_hash`
+- [[cw-illustrate]] — uses `file_for`, `library`, `limits`, `parse_pictures`
 - [[Error]] — uses `Error`, `invalid`, `io`, `not_found`
-- [[Explanation Module]] — uses `extract`, `weave`
+- [[VaultMeta]] — uses `VaultMeta`, `load`, `load_for_change`, `save`
+- [[NoteKind]] — uses `NoteKind`, `agent_sections`, `explainable`, `fact_fences`
 - [[Manifest Module]] — uses `Explained`, `body_hash`
+- [[Note Module]] — uses `TESTS_SECTION`, `split`
 
 ## Used by
 
 - [[cw-wiki]] — from `a_batch_decision_by_a_reviewer_records_who_decided`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `a_brief_says_which_sections_are_the_agents`, `a_file_with_crlf_line_endings_holds_up_no_note`
 - [[Api Module]] — from `approve_everything`, `approve_proposal`, `decide_proposals`, `list_explanations`
+- [[Submit Module]] — from `Review`, `check_base`, `explained`, `file_proposal`
 - [[Briefing Module]] — from `brief_for`, `explain_sentence`, `launch_order`, `stop_launch`
 - [[codewiki]] — from `approve_everything`, `batch_and_claim_texts_follow_the_backend`, `run`, `write_notes_skill_follows_the_tools_and_the_limits`
-- [[Generate Module]] — from `generate_with`
 - [[Counts]] — from `Counts`
 - [[Report]] — from `Report`
 

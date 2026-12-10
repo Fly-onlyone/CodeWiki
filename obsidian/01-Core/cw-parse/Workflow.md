@@ -28,11 +28,12 @@ Declared as `pub struct Workflow`.
 
 ## Depends on
 
-- [[Actions Module]] — uses `Job`, `Trigger`
+- [[Job]] — uses `Job`
+- [[Trigger]] — uses `Trigger`
 
 ## Used by
 
-- [[Actions Module]] — from `parse_workflow`, `read`, `too_large`, `workflow_of`
+- [[Actions Module]] — from `a_typical_pair_of_workflows_reads_as_it_is_written`, `events`, `keys_that_are_sequences_mappings_or_aliases`, `parse_workflow`
 - [[Scan Module]] — from `WorkflowFile`, `problem_of`
 - [[Workflows Module]] — from `WorkflowItem`, `job_facts`
 - [[cw-wiki]] — from `job_lines`
@@ -46,7 +47,7 @@ Declared as `pub struct Workflow`.
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib actions::
+cargo test -p cw-parse --lib actions::tests::
 cargo test -p codewiki --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations

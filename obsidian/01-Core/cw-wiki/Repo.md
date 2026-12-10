@@ -50,21 +50,22 @@ Members:
 - [[Units]] — uses `Units`, `index_of`, `rust_index`
 - [[Manifests Module]] — uses `Packages`, `read`
 - [[Testmap Module]] — uses `TestMap`, `test_map_of`
-- [[Units Module]] — uses `discover`, `is_test_file`
 - [[Workflows Module]] — uses `WorkflowView`, `new`
 - [[Unit]] — uses `Unit`, `is_rust`
 - [[Model Module]] — uses `Edge`
 - [[Store Module]] — uses `NodeMetrics`
+- [[Go Module]] — uses `GENERATED_ATTR`
 
 ## Used by
 
+- [[Stages Module]] — from `build_note`, `crate_flow_note`, `file_notes`, `integration_notes`
+- [[Commands Module]] — from `c_commands`, `dotnet_commands`, `go_commands`, `java_commands`
 - [[RenderCtx]] — from `RenderCtx`, `new`, `render_crate`, `render_home`
-- [[Commands Module]] — from `operations`, `unit_commands`, `unit_tests`
 - [[Plan Module]] — from `enclosing_module`, `plan`, `startup_messages`
 - [[Explain Module]] — from `items`, `walk`
+- [[Workflows Module]] — from `a_command_points_at_units_and_files`, `a_working_directory_is_where_the_commands_of_a_step_start`
 - [[Generate Module]] — from `generate_with`
-- [[Render Module]] — from `top_children`
-- [[Test Notes Module]] — from `tested`
+- [[Sync Module]] — from `describe_packages`
 
 ## Tested by
 

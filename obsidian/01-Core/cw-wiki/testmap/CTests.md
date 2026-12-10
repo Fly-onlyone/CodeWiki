@@ -1,0 +1,67 @@
+---
+tags: [core, cw-wiki]
+---
+
+# CTests
+
+> `CTests` struct defined in `cw_wiki::testmap::c` with 11 methods.
+
+## Source
+
+- `crates/cw-wiki/src/testmap/c.rs` — definition of `CTests`
+
+## How it works
+
+What the functions of this type call:
+
+1. `is_test_file` calls `is_test_file` in [[Detect Module]], then `target`, then `registration`, then `links_a_test_framework` in [[Detect Module]].
+2. `command` calls `target`, then `name_of`, then `registration`, then `ctest_alternative`, then `regex_escape` in [[C Module (testmap)]], then `framework`. `ctest_alternative` calls `regex_escape` in [[C Module (testmap)]].
+3. `commands` calls `split_c_command` in [[C Module (testmap)]].
+
+Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+
+## Items
+
+Declared as `pub(super) struct CTests`.
+
+Members:
+
+- `fn target<'e>(env: &'e Env, path: &str) -> Option<&'e Target>` — the CMake target that lists `path`.
+- `fn registration(env: &Env, target: &Target) -> Registration` — private method, returns `Registration`; called by `CTests::command`, `CTests::is_test_file`.
+- `fn name_of(symbol: &Symbol) -> Option<&str>` — the test frameworks' own names for a test: `Suite.Name` for GoogleTest.
+- `fn framework(symbol: &Symbol) -> Option<&str>` — private method, returns `Option<&str>`; called by `CTests::command`.
+- `fn ctest_alternative(symbol: &Symbol, name: &str) -> String` — A CTest regex for one test.
+- `fn language(&self) -> Language` — C++ stands for the whole C family; see `covers`.
+- `fn covers(&self, language: Language) -> bool` — true for every language of the C family.
+- `fn is_test_file(&self, env: &Env, path: &str) -> bool` — A file in a test folder or named like a test, and the sources of a CMake target that CTest runs or that links a test framework.
+- `fn command(&self, env: &Env, path: &str, _: TestKind, tests: &[TestCase]) -> String` — with CMake: `ctest --test-dir build -R '<tests>'` for what CTest knows by name, else the test executable with its framework's filter (`./build/<folder>/<target> --gtest_filter=A.B`), else every test: `ctest --test-dir build`. The folder `build` is a guess: it is where `cmake -S . -B build` puts a build. Without CMake there is no executable to name, and no command.
+- `fn commands(&self, files: &[&ImpactedTestFile]) -> Vec<String>` — one command for each test executable, over the tests of every impacted file of it; every CTest regex folds into one `ctest` run. Past `MAX_C_TESTS` names the executable or CTest runs whole.
+
+## Depends on
+
+- [[Testmap Module]] — uses `Env`, `ImpactedTestFile`, `TestCase`, `TestLanguage`
+- [[C Module (testmap)]] — uses `CFilter`, `MAX_C_TESTS`, `Registration`, `regex_escape`
+- [[C Module]] — uses `TEST_ATTR`, `TEST_FRAMEWORK_ATTR`, `TEST_NAME_ATTR`
+- [[Detect Module]] — uses `is_test_file`, `links_a_test_framework`
+- [[Language]] — uses `Language`, `is_c_family`
+- [[Cmake Module]] — uses `Target`
+- [[Symbol]] — uses `Symbol`
+- [[TestKind]] — uses `TestKind`
+
+## Used by
+
+- [[Testmap Module]] — from `LANGUAGES`
+
+## Tested by
+
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
+
+```sh
+cargo test -p cw-wiki --test test_files
+cargo test -p cw-wiki --test testmap
+```
+
+## See also
+
+- [[_index]]
+- [[C Module (testmap)]]

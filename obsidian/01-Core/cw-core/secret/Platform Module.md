@@ -47,7 +47,7 @@ The flags forbid any window, so a call never blocks on a dialog.
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`
-- and 12 more
+- and 13 more
 
 ```sh
 cargo test -p cw-core --lib secret::

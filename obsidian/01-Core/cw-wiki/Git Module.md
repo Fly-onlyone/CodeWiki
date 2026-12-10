@@ -60,7 +60,7 @@ The rest serves notes whose subject is gone or moved:
 - [[codewiki]] — from `in_worktree`, `tool_use_hook`
 - [[Briefing Module]] — from `brief_for`, `stop`
 - [[Repos Module]] — from `main_of`
-- [[Explanations Module]] — from `submit`
+- [[Submit Module]] — from `explained`
 - [[Generate Module]] — from `generate_with`
 
 ## Tested by

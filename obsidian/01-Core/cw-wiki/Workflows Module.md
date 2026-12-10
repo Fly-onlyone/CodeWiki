@@ -29,14 +29,13 @@ A step starts in its own working directory, else its job's, else the workflow's,
 - `pub(crate) const MAX_JOBS_LISTED: usize` — jobs a workflow note lists before it counts the rest.
 - `pub(crate) const MAX_STEPS_LISTED: usize` — steps a workflow note lists for one job before it counts the rest.
 - `pub(crate) const MAX_NAMES_LISTED: usize` — names a note lists in one line, or lines of one kind, before it counts the rest: events, filter values, inputs, secrets, environment variables, `needs`, targets, matrix entries and local actions.
-- `const MAX_GUIDE_WORKFLOWS: usize` — workflow files the guide from push to release cites as sources.
 - `const MAX_DIR_BYTES: usize` — the most bytes of a working folder a note follows; a longer one is no folder (the step is read as at the root).
+- `const MAX_STEP_COMMANDS: usize` — the most command lines read from one step; what follows is not looked at.
 - `pub(crate) struct WorkflowItem<'a>` — A workflow file with what the rest of the repository says about it.
 - `pub(crate) enum Target` — what a command line points at.
 - `pub(crate) struct CommandLine` — one command of a step.
 - `pub(crate) struct JobFacts` — the steps of a job, read.
 - `pub(crate) struct WorkflowView<'a>` — internal struct; used by `Repo`.
-- `const TITLE_MARKS: &str` — characters of a file name that the title of a note does not keep: they open a comment, a formula, a table or emphasis in the notes' Markdown.
 - `const MAX_TITLE_NAME_BYTES: usize` — the most bytes of a file name a title keeps, so that the file name of the note stays under the limit of a file system.
 - `pub(crate) fn is_invisible(c: char) -> bool` — whether `c` draws nothing or changes the direction of the text around it.
 - `fn title_name(name: &str) -> String` — the file name of a workflow as its note's title holds it: a backtick is an apostrophe, marks and invisible characters are spaces, runs of spaces are one, and a name over `MAX_TITLE_NAME_BYTES` is cut. Two names may give one title; the vault tells their notes apart.
@@ -45,17 +44,21 @@ A step starts in its own working directory, else its job's, else the workflow's,
 - `pub(crate) fn step_lines(step: &Step) -> Vec<CommandLine>` — the command lines of a step: its script split into commands, each with the label of its line.
 - `fn command_lines(script: &str) -> Vec<CommandLine>` — the commands of a script. It is split on line breaks, `&&`, `||` and `;`, and of a pipe only the first command is kept. A line that ends in `\` or a backtick goes on in the next one. Comments, blank lines and the shell's control words are left out; a `cd` runs no command of its own, but the folder it moves to is that of the lines after it.
 - `fn command_lines_from(script: &str, start: Option<String>) -> Vec<CommandLine>` — the commands of a script that starts in the folder `start`.
+- `group_inner` — A command inside a group: the text without the `(` or `{ ` that opens the group and the `)` or `}` that closes it, when it has no pair of its own (`$(date)` and `${HOME}` keep theirs). The flags tell whether the segment opened and whether it closed a group in parentheses. The `)` that closes a group is the first one outside quotes that no `(` of the segment and no `$(` of an earlier segment of the line (`substitutions`) pairs; what follows it (a redirection) is dropped. In a `case` (`in_case`) a word before a `)` that follows `in`, a `|` or the start of the segment is a pattern, which closes nothing.
 - `fn join_dir(cwd: Option<&str>, dir: &str) -> Option<String>` — the folder `dir` names when a script stands in `cwd`; `None` when it leaves the repository or names a folder only the runner knows.
 
 And 9 more items.
 
 ## Depends on
 
-- [[Commands Module]] — uses `Label`, `label_of_line`, `without_prefixes`, `words_of`
-- [[Actions Module]] — uses `Job`, `Step`
-- [[Scan Module]] — uses `RepoFacts`
+- [[Commands Module]] — uses `label_of_line`, `without_prefixes`, `words_of`
+- [[Actions Module]] — uses `Step`
+- [[Scan Module]] — uses `scan_repo`
+- [[Key]] — uses `path`
+- [[Job]] — uses `Job`
 - [[Workflow]] — uses `Workflow`
-- [[Units]] — uses `Units`
+- [[RepoFacts]] — uses `RepoFacts`
+- [[Label]] — uses `Label`
 
 ## Used by
 
@@ -77,7 +80,7 @@ And 9 more items.
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-wiki --lib workflows::
+cargo test -p cw-wiki --lib workflows::tests::
 cargo test -p codewiki --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations

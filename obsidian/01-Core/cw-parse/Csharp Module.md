@@ -46,12 +46,13 @@ And 5 more private items with no comment.
 - [[Sink]] — uses `Sink`, `between`, `inherits`, `new`
 - [[Error]] — uses `external`, `invalid`
 - [[Error Module]] — uses `Result`
+- [[Symbol]] — uses `Symbol`
 - [[Visibility]] — uses `Visibility`
 - [[ParsedFile]] — uses `ParsedFile`
 
 ## Used by
 
-- [[Scan Module]] — from `scan_repo`
+- [[Scan Module]] — from `parse_other`
 
 ## Tested by
 
@@ -61,7 +62,7 @@ And 5 more private items with no comment.
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib csharp::
+cargo test -p cw-parse --lib csharp::tests::
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline

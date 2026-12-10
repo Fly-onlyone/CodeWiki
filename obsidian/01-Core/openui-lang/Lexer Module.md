@@ -26,15 +26,26 @@ A `-` is part of a number only when a digit follows and the previous token is no
 
 ## Items
 
-- `pub enum Token` — public enum; used by `ExprParser`, `ExprParser::cur`, `ExprParser::eat`, `ExprParser::infix_prec` and 3 more.
-- `fn is_word(c: char) -> bool` — private function, returns `bool`; called by `tokenize`.
-- `fn is_word_start(c: char) -> bool` — private function, returns `bool`; called by `tokenize`.
+- [[Token]] — enum
+- `fn is_word(c: char) -> bool` — private function, returns `bool`; called by `tokenize`, `word`.
 - `fn unescape_json(body: &str) -> Option<String>` — decode a double-quoted string body with JSON escapes. Returns `None` when an escape is malformed, in which case the caller keeps the raw text.
 - `pub fn tokenize(src: &str) -> Vec<Token>` — public function, returns `Vec<Token>`; called by `parse`.
+- `fn punctuation(c: char) -> Token` — the token of a character that is a token by itself.
+- `fn skip_line(chars: &[char], i: &mut usize)` — move `i` to the end of the line, which a comment runs to.
+- `fn double_quoted(chars: &[char], i: &mut usize) -> Token` — A double-quoted string, from its opening quote.
+- `fn single_quoted(chars: &[char], i: &mut usize) -> Token` — A single-quoted string, from its opening quote.
+- `fn number_or_minus(chars: &[char], i: &mut usize, tokens: &mut Vec<Token>)` — A number, or the minus sign when it cannot start one.
+- `fn word(chars: &[char], i: &mut usize) -> Token` — A word: a keyword, a component name or a reference to a statement.
+
+And 1 more private item with no comment.
+
+## Depends on
+
+- [[Token]] — uses `Token`
 
 ## Used by
 
-- [[Parser Module]] — from `ExprParser`, `cur`, `eat`, `infix_prec`
+- [[Parser Module]] — from `parse`
 
 ## Tested by
 

@@ -43,14 +43,14 @@ Every enum has `as_str` and `parse` for the text stored in the index. They seria
 
 ## Used by
 
+- [[Scan Module]] — from `assert_same_edges`, `edge_of`, `file`, `scans_fixture_repository`
 - [[Index]] — from `edges`, `edges_from`, `edges_to`, `files`
+- [[Health Module]] — from `doc_drift`, `folders_of`, `of`
 - [[Testmap Module]] — from `Indexed`, `RepoView`, `gather`
 - [[Repo]] — from `Repo`, `build`, `calls_from`
-- [[Scan Module]] — from `RepoFacts`, `scan_repo`
+- [[cw-parse]] — from `resolve`, `resolve_uses`
+- [[Edges Module]] — from `Found`, `add`
 - [[Query Module]] — from `context`, `related`
-- [[Store Module]] — from `edge_from_row`
-- [[Resolve Module]] — from `Resolved`
-- [[Api Module]] — from `list_files`
 
 ## Tested by
 

@@ -40,22 +40,23 @@ Members:
 
 ## Used by
 
-- [[Cmake Module]] — from `Reader`, `read_cmake`
+- [[Cmake Module]] — from `Reader`, `follows_subdirectories_and_globs`, `read`, `read_cmake`
+- [[Discover Module]] — from `Ctx`, `group_files`, `new`
 - [[CPlan]] — from `CPlan`, `cmake`
 - [[Cfamily Module]] — from `declared_libraries`
 - [[Testmap Module]] — from `Env`
-- [[Units Module]] — from `discover`
 
 ## Tested by
 
 5 tests inline in `crates/cw-parse/src/cmake.rs`.
 
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 
 ```sh
-cargo test -p cw-parse --lib cmake::
+cargo test -p cw-parse --lib cmake::tests::
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

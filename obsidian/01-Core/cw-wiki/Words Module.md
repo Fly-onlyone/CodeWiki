@@ -43,11 +43,12 @@ The safety helpers work like this:
 
 ## Used by
 
-- [[Filemap Module]] — from `build`, `file_lines`, `folder_bullet`, `folder_sections`
+- [[Filemap Module]] — from `file_lines`, `folder_bullet`, `folder_sections`, `folder_summary`
 - [[RenderCtx]] — from `composition`, `render_crate`, `render_crate_flow`, `render_home`
 - [[cw-wiki]] — from `job_lines`, `listed_files`, `render_push_to_release`, `render_suite`
 - [[Ci Module (render)]] — from `cut`, `list_and`, `node_label`, `quoted`
-- [[Plan Module]] — from `module_title`, `plan`
+- [[Stages Module]] — from `file_notes`, `startup_flow_notes`, `unit_notes`
+- [[Plan Module]] — from `module_title`
 - [[Suites Module]] — from `suites`
 - [[Tally]] — from `names_up_to`
 

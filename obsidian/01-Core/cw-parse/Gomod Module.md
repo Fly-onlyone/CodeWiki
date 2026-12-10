@@ -47,10 +47,11 @@ Reads Go's build files as plain text, with no Go tool involved. From `go.mod` it
 
 ## Used by
 
+- [[Discover Module]] — from `manifest_paths`, `part_of`
 - [[Go Module]] — from `import`
-- [[Scan Module]] — from `scan_repo`
+- [[Scan Module]] — from `read_go_modules`
 - [[Manifests Module]] — from `go`
-- [[Units Module]] — from `discover`
+- [[Deps Module]] — from `go_deps`
 
 ## Tested by
 

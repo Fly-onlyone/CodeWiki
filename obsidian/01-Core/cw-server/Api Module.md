@@ -57,8 +57,8 @@ And 92 more items.
 
 ## Depends on
 
-- [[Explanations Module]] — uses `Brief`, `Decided`, `Outcome`, `Queue`
 - [[Query Module]] — uses `Answer`, `Context`, `NoteContent`, `NoteInfo`
+- [[Explanations Module]] — uses `Brief`, `Decided`, `Outcome`, `Queue`
 - [[Gitintel Module]] — uses `BlastRadius`, `ChangeRisk`, `FileRisk`, `GitIntel`
 - [[Proposal Module]] — uses `Proposal`, `get`, `list`, `now`
 - [[Index]] — uses `Index`, `edges`, `files`, `find_symbols`

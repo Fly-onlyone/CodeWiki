@@ -31,14 +31,14 @@ Declared as `pub struct Symbol`.
 
 ## Used by
 
-- [[Resolver]] — from `Resolver`, `by_bare_name`, `c_callee`, `c_home`
-- [[Explain Module]] — from `Callers`, `Step`, `Walk`, `callers_sentence`
-- [[Testmap Module]] — from `Env`, `Indexed`, `RepoView`, `command`
 - [[Health Module]] — from `dead_code`, `file_health`, `is_c_api`, `is_csharp_main`
+- [[Explain Module]] — from `Callers`, `Step`, `Walk`, `callers_sentence`
+- [[cw-parse]] — from `by_bare_name`, `c_callee`, `c_home`, `c_sees`
+- [[Cfamily Module]] — from `fold_declared_elsewhere`, `home_of`, `join_declarations`, `join_parts`
+- [[Discover Module]] — from `Ctx`, `Part`, `add_group`, `entries_of`
+- [[Scan Module]] — from `merge_package`, `merge_partial`, `rust_file`, `scans_csharp_namespaces_symbols`
 - [[Repo]] — from `Repo`, `build`, `children_of`, `is_go_test_package`
-- [[Units Module]] — from `discover`, `is_c_entry`, `is_csharp_entry`, `is_go_entry`
-- [[Scan Module]] — from `RepoFacts`, `merge_package`, `merge_partial`, `scan_repo`
-- [[Plan Module]] — from `enclosing_module`, `files_of`, `module_title`, `plan`
+- [[Resolve Module]] — from `World`, `home_module`, `is_method`, `symbol`
 
 ## Tested by
 

@@ -37,10 +37,10 @@ The wording helpers `count`, `join_and`, `path_span`, `title_case` and `title_sa
 - `pub struct FileUnit` — the unit of a repository that is not mapped by a parser.
 - `pub struct Folder` — A folder with a note.
 - `pub struct FileMap` — every unit and folder with a note, and the totals of the repository.
-- `fn parent_dir(path: &str) -> &str` — private function, returns `&str`; called by `Tally::add`, `build`, `candidates`.
-- `fn parent_of(dir: &str) -> Option<&str>` — the folder above `dir`; `None` for the repository root.
+- `fn parent_dir(path: &str) -> &str` — private function, returns `&str`; called by `Tally::add`, `candidates`, `place_files`.
+- `fn unit_dir(path: &str) -> String` — the unit folder of a file: `src/App` for `src/App/Views/Main.axaml`.
+- `fn key_of(dir: &str) -> String` — the key of the unit made of the files in `dir`.
 - `build` — build the file-level map of a repository. `taken_slugs` are the lowercase folders under `01-Core` that parsed units already use; `has_mapped` says whether the repository has such units; `pinned` holds the ids of the notes an agent explained.
-- `fn file_lines(files: &[SourceFile], base: &str) -> String` — `- `path` — C#, 120 lines`, the paths relative to `base`.
 - `fn holds(total: &Tally) -> String` — what a set of files holds: `Holds 3 source files with 60 lines in 1 folder: 2 in AXAML, 1 in C#.`.
 - `pub type Link<'a> = &'a dyn Fn(&str) -> Option<String>` — links by note id; `None` when the note is not in the vault.
 - `pub fn unit_summary(unit: &FileUnit) -> String` — One-sentence summary of a unit's note.
@@ -49,23 +49,24 @@ The wording helpers `count`, `join_and`, `path_span`, `title_case` and `title_sa
 - `pub fn unit_sections(map: &FileMap, unit: &FileUnit, link: Link) -> Vec<(&'static str, String)>` — the sections rules write for a unit's note, in order.
 - `pub fn folder_sections(map: &FileMap, folder: &Folder, link: Link) -> Vec<(&'static str, String)>` — the sections rules write for a folder's note, in order.
 
-And 15 more items.
+And 23 more items.
 
 ## Depends on
 
 - [[Tally]] — uses `Tally`, `add`, `folders`, `language_names`
 - [[Words Module]] — uses `count`, `join_and`, `path_span`, `title_case`
 - [[Zones Module]] — uses `ZONE_CORE`, `cut`
-- [[Scan Module]] — uses `RepoFacts`
 - [[Units Module]] — uses `slug`
 - [[Language]] — uses `file_level_name`
+- [[RepoFacts]] — uses `RepoFacts`
 
 ## Used by
 
-- [[Plan Module]] — from `Plan`, `plan`
 - [[Tally]] — from `add`, `language_names`
 - [[RenderCtx]] — from `render`, `summary`
 - [[cw-wiki]] — from `render_suite`
+- [[Plan Module]] — from `Plan`
+- [[Stages Module]] — from `file_notes`
 - [[Suites Module]] — from `OWN_NOTE_TESTS`
 
 ## Tested by

@@ -27,6 +27,7 @@ Declared as `pub struct UseImport`.
 ## Used by
 
 - [[Lang Module]] — from `external`, `link_csharp`, `link_go`, `link_jvm`
+- [[Resolve Module]] — from `World`, `use_line`
 - [[Sink]] — from `import`, `import_external`
 - [[Rust Module]] — from `flatten_use`
 - [[ParsedFile]] — from `ParsedFile`
@@ -35,7 +36,7 @@ Declared as `pub struct UseImport`.
 
 10 tests inline in `crates/cw-parse/src/rust.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
@@ -44,6 +45,7 @@ cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

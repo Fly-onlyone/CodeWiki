@@ -8,7 +8,7 @@ tags: [pattern]
 
 ## When to apply
 
-When adding a type that must act as a `TestLanguage`. Existing implementations: `CSharpTests`, `CTests`, `GoTests`, `JvmTests`, `RustTests`, `JsTests`, and [[PythonTests]].
+When adding a type that must act as a `TestLanguage`. Existing implementations: `RustTests`, [[CTests]], `CSharpTests`, `GoTests`, `JsTests`, [[JvmTests]], and [[PythonTests]].
 
 ## The pattern
 

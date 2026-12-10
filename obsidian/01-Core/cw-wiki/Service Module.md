@@ -45,12 +45,12 @@ And 1 more private item with no comment.
 
 - [[Index]] — uses `Index`, `meta`, `metrics`, `open`
 - [[Paths Module]] — uses `data_dir`, `index_path`, `index_path_in`
-- [[Scan Module]] — uses `RepoFacts`, `scan_repo`
 - [[Git Module]] — uses `head_commit`, `vault_is_behind`
 - [[Gitintel Module]] — uses `mine`, `save`
 - [[cw-core]] — uses `VAULT_DIR`
 - [[cw-index]] — uses `replace_documents`
 - [[Error Module]] — uses `Result`
+- [[Scan Module]] — uses `scan_repo`
 
 ## Used by
 
@@ -65,7 +65,7 @@ And 1 more private item with no comment.
 
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
-- and 4 more
+- and 5 more
 
 ```sh
 cargo test -p cw-server --test embed_job

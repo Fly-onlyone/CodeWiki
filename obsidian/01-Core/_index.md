@@ -19,13 +19,13 @@ tags: [moc, core]
 - [[01-Core/cw-illustrate/_index|cw-illustrate]] — 2 notes
 - [[01-Core/cw-index/_index|cw-index]] — 7 notes
 - [[01-Core/cw-mermaid/_index|cw-mermaid]] — 2 notes
-- [[01-Core/cw-parse/_index|cw-parse]] — 35 notes
+- [[01-Core/cw-parse/_index|cw-parse]] — 43 notes
 - [[01-Core/cw-server/_index|cw-server]] — 17 notes
 - [[01-Core/cw-telemetry/_index|cw-telemetry]] — 4 notes
 - [[01-Core/cw-update/_index|cw-update]] — 8 notes
 - [[01-Core/cw-vault/_index|cw-vault]] — 15 notes
-- [[01-Core/cw-wiki/_index|cw-wiki]] — 58 notes
-- [[01-Core/openui-lang/_index|openui-lang]] — 7 notes
+- [[01-Core/cw-wiki/_index|cw-wiki]] — 76 notes
+- [[01-Core/openui-lang/_index|openui-lang]] — 8 notes
 
 ## See also
 

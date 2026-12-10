@@ -34,7 +34,6 @@ Small helpers (`is_header`, `is_source`, `dir_of`, `stem_of`, `is_vendored`) wor
 
 - `pub const VENDORED_DIRS: [&str; 9]` — folders that hold other people's code.
 - `const CONTAINER_DIRS: [&str; 6]` — folders whose name is no part of a module's name.
-- `const PLATFORM_DIRS: &[&str]` — folders of the platform's headers (`sys/types.h`, `netinet/in.h`).
 - `pub fn is_header(path: &str) -> bool` — public function, returns `bool`; called by `CPlan::build`, `c_module_map`, `declares_for_others`, `is_c_api` and 2 more.
 - `pub fn is_source(path: &str) -> bool` — public function, returns `bool`; called by `CPlan::build`, `c_module_map`, `module_names`.
 - `fn extension(path: &str) -> Option<String>` — private function, returns `Option<String>`; called by `is_header`, `is_source`.
@@ -52,15 +51,16 @@ Small helpers (`is_header`, `is_source`, `dir_of`, `stem_of`, `is_vendored`) wor
 - `fn module_name(path: &str, strip: bool) -> String` — the module a file's name makes: its path without the extension and, when `strip`, without the folders that only say where sources and headers go (`src`, `lib`, `include`).
 - `pub fn declares_for_others(file: &str) -> bool` — true for a file of a header's kind, where a name is declared for others.
 - `pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol>` — apply what only all the files together tell: the class an out-of-line definition belongs to, one symbol for a declaration and its definition, and the modules. Returns the symbols of every C and C++ file; the facts that mention a symbol that was renamed are rewritten in `files`.
+- `fn join_parts(base: &mut Symbol, part: &Symbol)` — fold `part`, another declaration or definition of the symbol `base`.
 
-And 7 more items.
+And 16 more items.
 
 ## Depends on
 
 - [[C Module]] — uses `DECLARATION_ATTR`, `ENTRY_NAMES`, `IMPL_ATTR`, `OUTLINE_ATTR`
 - [[Cdeps Module]] — uses `parse_conan_lock`, `parse_conanfile_py`, `parse_conanfile_txt`, `parse_vcpkg`
+- [[CPlan]] — uses `CPlan`, `build`, `find`
 - [[SymbolKind]] — uses `SymbolKind`, `is_type`
-- [[CPlan]] — uses `CPlan`, `find`
 - [[Ident Module]] — uses `sanitize`
 - [[Symbol]] — uses `Symbol`
 - [[Cmake]] — uses `Cmake`
@@ -69,24 +69,26 @@ And 7 more items.
 ## Used by
 
 - [[CPlan]] — from `build`, `find`, `include`, `include_dirs`
-- [[Units Module]] — from `discover`, `is_c_entry`
-- [[Scan Module]] — from `scan_repo`
+- [[Scan Module]] — from `settle_c_family`
 - [[Health Module]] — from `is_c_api`
-- [[Testmap Module]] — from `add_c_pair_dependents`
+- [[C Module (testmap)]] — from `add_c_pair_dependents`
+- [[Detect Module]] — from `is_c_entry`
+- [[Discover Module]] — from `new`
 
 ## Tested by
 
 5 tests inline in `crates/cw-parse/src/cfamily.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib cfamily::
+cargo test -p cw-parse --lib cfamily::tests::
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

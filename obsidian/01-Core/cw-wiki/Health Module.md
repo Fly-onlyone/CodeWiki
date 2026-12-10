@@ -29,36 +29,36 @@ The dead-path check depends on who wrote the note. A generated note no agent exp
 - `pub enum Certainty` — how sure the index is that a symbol is unused.
 - `pub struct DeadSymbol` — A symbol that nothing references, with where it is and why it is listed. `lines` is its length in lines.
 - `pub(crate) const PASSIVE_ATTRS: [&str; 13]` — attributes that only describe an item and never make it reachable.
-- `fn is_kotlin_dispatch(symbol: &Symbol) -> bool` — A Kotlin member the language reaches by itself: one that overrides, which the supertype's callers reach, and an operator, which an expression calls.
-- `fn is_go_entry_point(symbol: &Symbol) -> bool` — the functions the Go runtime calls: `main`, and each `init`.
-- `fn is_go_api(symbol: &Symbol, by_name: &HashMap<&str, &Symbol>) -> bool` — an exported Go name outside `package main` and outside an `internal` folder is the package's API, which code outside the repository may use.
+- `fn is_test_symbol(symbol: &Symbol, build_scripts: &HashSet<String>) -> bool` — test code, and code only the build runs: a symbol of a crate's build script, one of `build_scripts`.
 - `fn is_csharp_main(symbol: &Symbol) -> bool` — A C# program's `Main`, which the runtime calls.
-- `pub fn dead_code(index: &Index) -> Result<Vec<DeadSymbol>>` — symbols nothing refers to. Reported: functions, methods, types, constants and statics with no incoming call, reference or implementation edge. Skipped: entry points, tests, trait items and trait-impl methods (reached by dynamic dispatch), enum and struct members, and anything public in a library crate (it is API).
+- `fn is_local_item(symbol: &Symbol, by_name: &HashMap<&str, &Symbol>) -> bool` — true for an item declared inside a function or method body, at any depth (a struct local to a function, or a method of one): the index does not follow the uses of local items.
+- `fn shared_method_names(symbols: &[Symbol]) -> HashSet<(&str, &str)>` — the Rust method names that two or more methods of one crate share, as `(crate, name)`. A call by such a name on a receiver of unknown type (`env.read(path)`) may mean any of them, and the resolver then records none, so the index cannot say that one of them is never called.
+- `pub fn dead_code(index: &Index) -> Result<Vec<DeadSymbol>>` — symbols nothing refers to. Reported: functions, methods, types, constants and statics with no incoming call, reference or implementation edge. Skipped: entry points, tests and build scripts, items local to a function, trait items and trait-impl methods (reached by dynamic dispatch), enum and struct members, and anything public in a library crate (it is API).
 - `pub enum DriftKind` — what is wrong with the note, as `Drift` reports it.
 - `pub struct Drift` — one way a note has drifted from the repository. `note` is the note, `detail` says what is missing or changed.
 - `pub struct DocReport` — how much of the code the notes cover, and where they have drifted.
 - `fn fenced_out(text: &str) -> impl Iterator<Item = &str>` — the lines of a note's text that stand outside its fenced code blocks.
-- `fn repo_path(span: &str) -> Option<&str>` — the repository path a backticked span names, read from the repository root as `gone::path_in` reads it: a leading `./` goes, and a span that climbs out with `..` names none. An import specifier (`./util/text`) is then no path of the repository unless its folder is one.
-- `fn looks_like_path(span: &str) -> bool` — does a backticked span look like a repo path (`src/a.rs`, `crates/cw-core/`)?
+- `fn folders_of(files: &[cw_core::FileRecord]) -> HashSet<&str>` — every folder that holds one of `files`, at any depth.
+- `fn gone_detail(why: Gone) -> &'static str` — what a note of something gone says about why it is still in the vault.
 - `pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport>` — where the documentation no longer matches the code.
 - `pub struct Finding` — one thing a detector found in a file.
 - `pub struct FileHealth` — the health of one source file: its score and the findings that lowered it.
-- `pub(crate) const MANY_METHODS: usize` — internal constant; used by `extract_types`, `file_health`.
-- `fn parameter_count(signature: &str) -> usize` — number of parameters in a function signature, not counting a receiver. Counts top-level commas of the first parenthesised group, so generic arguments and nested tuples do not inflate it.
+- `pub(crate) const MANY_METHODS: usize` — internal constant; used by `extract_types`, `large_type`.
+- `fn fan_out(path: &str, graph: &FileGraph) -> Vec<Finding>` — `high-fan-out` and `mutual-dependency`: a file that depends on many others, and one that depends on a file that depends back on it.
 - `pub fn file_health(index: &Index) -> Result<Vec<FileHealth>>` — health score for every source file with symbol support, worst first.
 
-And 10 more items.
+And 22 more items.
 
 ## Depends on
 
 - [[Index]] — uses `Index`, `crates`, `edges`, `files`
-- [[Units Module]] — uses `is_csharp_test_attribute`, `is_kotlin_entry`, `is_test_file`
+- [[Detect Module]] — uses `is_csharp_test_attribute`, `is_kotlin_entry`, `is_test_file`
 - [[Language]] — uses `from_path`, `has_symbol_support`, `is_c_family`
+- [[Model Module]] — uses `Edge`, `FileRecord`
 - [[Kotlin Module]] — uses `EXTENSION_ATTR`, `KOTEST_ATTR`
+- [[Rustscan Module]] — uses `build_script`, `is_test_path`
 - [[VaultMeta]] — uses `load`, `registry`
 - [[cw-core]] — uses `VAULT_DIR`
-- [[Error Module]] — uses `Result`
-- [[Model Module]] — uses `FileRecord`
 
 ## Used by
 
@@ -72,12 +72,13 @@ And 10 more items.
 
 4 tests inline in `crates/cw-wiki/src/health.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`
 
 ```sh
 cargo test -p cw-wiki --lib health::
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test test_files
 ```
 
 ## What the tests protect

@@ -41,31 +41,29 @@ Members:
 
 ## Used by
 
+- [[Units Module]] — from `a_csharp_project_is_a_unit`, `a_gradle_module_of_java_and_kotlin_is_one_unit`, `a_project_that_names_no_reference_depends_on_what_it_imports`, `a_unit_may_hold_both_c_and_cpp`
 - [[RenderCtx]] — from `entry_label`, `render_crate`, `render_crate_flow`, `render_home`
+- [[cw-wiki]] — from `c_deps`, `import_deps`, `js_deps`, `link_units`
 - [[Workflows Module]] — from `job_facts`, `targets`, `unit_at_dir`, `unit_named`
 - [[Repo]] — from `Repo`, `build`, `top_modules`, `unit_index`
+- [[Stages Module]] — from `crate_flow_note`, `owners`, `type_notes`
 - [[Suites Module]] — from `suites`, `unit_of_file`, `unit_of_test`
-- [[Manifests Module]] — from `declared`, `describe`
-- [[cw-wiki]] — from `unit_of_crate`
-- [[Commands Module]] — from `unit_commands`
-- [[Plan Module]] — from `plan`
+- [[Discover Module]] — from `Build`, `add_crates`, `discover`
 
 ## Tested by
 
 20 tests inline in `crates/cw-wiki/src/units.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-wiki --lib units::
+cargo test -p cw-wiki --lib units::tests::
 cargo test -p codewiki --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
-cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
-cargo test -p cw-wiki --test testmap
 ```
 
 ## What the tests protect

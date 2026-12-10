@@ -32,7 +32,7 @@ Decides what the updater may do to a note, based on the note's state on disk. Co
 
 ## Items
 
-- `pub enum NoteState` — public enum; used by `NoteInfo`, `action`, `state`.
+- `pub enum NoteState` — public enum; used by `NoteInfo`, `Run::apply_action`, `action`, `state`.
 - `pub enum Action` — what the updater should do with a note.
 - `pub fn state(entry: &NoteEntry, disk: Option<&str>, sources_changed: bool) -> NoteState` — classify a note. `disk` is the current file text, if the file exists. `sources_changed` is true when any cited source hash differs from the manifest.
 - `pub fn action(entry: &NoteEntry, state: NoteState, new_input_hash: &str) -> Action` — decide the action. `new_input_hash` is the hash of the inputs a regeneration would use now.
@@ -44,25 +44,24 @@ Decides what the updater may do to a note, based on the note's state on disk. Co
 
 ## Used by
 
+- [[cw-wiki]] — from `apply_action`, `sync_note`
 - [[Query Module]] — from `NoteInfo`, `info`
-- [[Generate Module]] — from `generate_with`
 - [[Health Module]] — from `doc_drift`
 
 ## Tested by
 
 5 tests inline in `crates/cw-vault/src/lifecycle.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-vault --lib lifecycle::
-cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
-cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 ```
 
 ## What the tests protect

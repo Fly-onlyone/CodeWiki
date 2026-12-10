@@ -44,11 +44,11 @@ Each result array is indexed by node position. The function zips them into one `
 - [[Model Module]] — uses `EdgeKind`
 - [[Community Module]] — uses `louvain`
 - [[Store Module]] — uses `NodeMetrics`
-- [[Scan Module]] — uses `RepoFacts`
+- [[RepoFacts]] — uses `RepoFacts`
 
 ## Used by
 
-- [[Health Module]] — from `dead_code`, `file_health`
+- [[Health Module]] — from `dead_code`, `of`
 - [[Query Module]] — from `dependency_path`, `related`
 - [[Api Module]] — from `graph`
 - [[Refactor Module]] — from `load`

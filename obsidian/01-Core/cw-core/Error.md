@@ -36,11 +36,11 @@ Members:
 - [[Proposal Module]] — from `approve_by`, `check_id`, `close_retire`, `create_as`
 - [[Api Module]] — from `ApiError`, `blocking`, `decide_proposals`, `git_hook`
 - [[cw-embed]] — from `checked`, `finish`, `from_config`, `get_json`
-- [[Generate Module]] — from `adopt_existing`, `generate_with`, `keep_placed_pictures`, `read_optional`
-- [[Explanations Module]] — from `approve_keeping_by`, `brief`, `not_explainable`, `note_text`
 - [[Query Module]] — from `check_vault_path`, `dependency_path`, `find_entry`, `read_note_as`
 - [[Repos Module]] — from `add`, `get`, `load`, `remove`
 - [[Settings Module (cw-server)]] — from `apply`, `change`, `checked`, `message`
+- [[Explanations Module]] — from `approve_keeping_by`, `brief`, `not_explainable`, `note_text`
+- [[Coverage Module]] — from `import`, `parse_cobertura`, `parse_lcov`, `save`
 
 ## Tested by
 

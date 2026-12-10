@@ -30,9 +30,8 @@ Then `link_imports` ([[Lang Module]]) sorts out Python, Java, Kotlin, C# and Go 
 
 ## Items
 
-- `const MAX_SOURCE_BYTES: u64` — files larger than this are recorded but not read as source.
 - `const SKIP_DIRS: [&str; 6]` — directories never worth indexing, on top of what `.gitignore` excludes.
-- `pub struct RepoFacts` — public struct; used by `Index::replace_facts`, `Repo`, `Repo::at`, `Repo::build` and 13 more.
+- [[RepoFacts]] — struct
 - `pub struct WorkflowFile` — A workflow file directly in `.github/workflows`, read.
 - `fn is_workflow_path(path: &str) -> bool` — whether `path` is a `.yml` or `.yaml` file directly in `.github/workflows`.
 - `fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile>` — read the workflow files among `paths`, sorted by path. A file that is not text or cannot be read gets an entry with a problem.
@@ -46,30 +45,35 @@ Then `link_imports` ([[Lang Module]]) sorts out Python, Java, Kotlin, C# and Go 
 - `fn first_seen(seen: &mut HashMap<String, usize>, qualified: &str, at: usize) -> bool` — whether `qualified` is new, and if so, note that its symbol goes at `at`.
 - `fn merge_package(symbols: &mut [Symbol], at: usize, part: &Symbol)` — the parts of a Go package are one module. The file that stands for it is the first one that is not a test file, and its documentation is the first comment any file of the package has above its `package` clause.
 - `pub fn scan_repo(root: &Path) -> Result<RepoFacts>` — scan the whole repository at `root`.
+- `struct Scan<'a>` — what the scan reads about the whole repository before it parses a file, and what it has gathered from the files so far.
+- `fn read_crates(root: &Path, paths: &[String]) -> Result<Vec<CrateInfo>>` — the crates of the repository, from its `Cargo.toml` files.
+- `fn read_go_modules(root: &Path, paths: &[String]) -> GoBuild` — the Go modules of the repository name the packages inside them, and what they require tells which imports leave the repository.
+- `fn read_go_names(root: &Path, paths: &[String]) -> HashMap<String, String>` — the names the Go packages give themselves tell what an import is called.
+- `fn assert_same_edges(reference: &Resolved, resolved: &Resolved)` — tests: the edges of the indexed search are those of the full search.
 
-And 1 more private item with no comment.
+And 2 more items.
 
 ## Depends on
 
-- [[Lang Module]] — uses `link_imports`, `nuget_ids`, `resolve_ts_import`, `ts_module`
-- [[Resolver]] — uses `new`, `resolve`, `visit_all_globs`, `with_crates`
+- [[Lang Module]] — uses `GoBuild`, `link_imports`, `nuget_ids`, `resolve_ts_import`
+- [[Model Module]] — uses `Edge`, `EdgeKind`, `FileRecord`
 - [[Actions Module]] — uses `MAX_WORKFLOW_BYTES`, `parse_workflow`, `too_large`
-- [[Model Module]] — uses `Edge`, `FileRecord`
+- [[Language]] — uses `Language`, `from_path`, `is_c_family`
+- [[JsRepo]] — uses `JsRepo`, `read`, `resolve_import`
+- [[Resolver]] — uses `new`, `visit_all_globs`, `with_crates`
 - [[C Module]] — uses `CInput`, `parse_c`
 - [[Go Module]] — uses `package_name`, `parse_go`
-- [[Workspace Module]] — uses `module_path`, `parse_manifest`
-- [[Error]] — uses `external`, `io`
 
 ## Used by
 
 - [[cw-wiki]] — from `an_integration_note_says_what_is_taken_and_at_which_version`, `checks_only_the_agents_sections_of_an_explained_note`, `reports_documentation_drift_and_coverage`, `run`
-- [[Repo]] — from `Repo`, `at`, `build`, `new`
-- [[Generate Module]] — from `adopt_existing`, `generate`, `generate_with`
-- [[Analyze Module]] — from `analyze`, `dependency_graph`
-- [[Testmap Module]] — from `of`, `test_map_of`
-- [[Filemap Module]] — from `build`
+- [[Workflows Module]] — from `a_command_points_at_units_and_files`, `a_working_directory_is_where_the_commands_of_a_step_start`, `the_view_finds_actions_called_workflows_and_dependabot`
+- [[Resolve Module]] — from `the_indexed_scan_of_this_repository_matches_the_full_one`
 - [[Git Module]] — from `vault_is_behind`
+- [[Manifests Module]] — from `a_description_found_once_is_kept_in_the_vault`
 - [[Service Module]] — from `reindex`
+- [[Units Module]] — from `discovery`
+- [[RepoFacts]] — from `RepoFacts`
 
 ## Tested by
 
@@ -79,7 +83,13 @@ And 1 more private item with no comment.
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib scan::
+cargo test -p cw-parse --lib scan::tests::c_cpp::
+cargo test -p cw-parse --lib scan::tests::csharp::
+cargo test -p cw-parse --lib scan::tests::go::
+cargo test -p cw-parse --lib scan::tests::js_ts::
+cargo test -p cw-parse --lib scan::tests::jvm::
+cargo test -p cw-parse --lib scan::tests::
+cargo test -p cw-parse --lib scan::tests::python::
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline

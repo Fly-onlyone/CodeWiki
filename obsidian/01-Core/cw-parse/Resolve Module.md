@@ -28,11 +28,16 @@ A module with glob imports (`use a::*`, or a barrel file that re-exports others)
 
 - `pub struct ExternalUse` — A `use` of a crate that is not part of the repository.
 - `fn leaves(names: BTreeSet<String>) -> Vec<String>` — `names` without each one that only leads to another: `de` beside `de::Visitor`.
-- `pub struct Resolved` — public struct; used by `Resolver::resolve`.
+- `pub struct Resolved` — public struct; used by `Resolver::resolve`, `assert_same_edges`.
+- `const TOOLCHAIN_CRATES: [&str; 5]` — crates that ship with the toolchain; never reported as integrations.
 - `fn home_module(symbol: &Symbol) -> &str` — the module a Rust symbol is declared in: its qualified name without its own name, and without the type for a method (`module::Type::name`).
 - `fn within(module: &str, outer: &str) -> bool` — `module` is `outer` or nested inside it.
 - `fn is_separate_target(file: &str) -> bool` — A file of an integration test, a bench or an example: a crate of its own, whose items the library cannot name.
 - `fn visible_from(symbol: &Symbol, module: &str) -> bool` — whether Rust code in `module` can name `symbol`: a private item in its own module and the ones inside it, a `pub(crate)` item in its crate, and an item of a test, bench or example only from that file.
+- `const COMMON_CSHARP_METHODS: [&str; 52]` — the same for C#, whose method names are capitalized. The lookup is by exact name, so `Add` and `add` stay apart.
+- `const COMMON_GO_METHODS: [&str; 52]` — the same for Go, whose exported names are capitalized: methods of the standard library that nearly every receiver of unknown type has.
+- `const COMMON_KOTLIN_METHODS: [&str; 81]` — the same for Kotlin: the scope functions, the collection and string extensions and the infix functions of its standard library, which any receiver of unknown type may be given. They are extension functions of the platform, so a repository function of the same name is no answer.
+- `const COMMON_C_METHODS: &[&str]` — the same for C and C++: the calls of the standard library, the C library and the usual containers that a receiver of unknown type nearly always means.
 - `enum Want` — what a name stands for at the place it is written, in C and C++ code.
 - `fn same_language(a: Language, b: Language) -> bool` — private function, returns `bool`; called by `Resolver::scan_bare_name`.
 - [[Resolver]] — struct
@@ -41,26 +46,31 @@ A module with glob imports (`use a::*`, or a barrel file that re-exports others)
 - `const INDEX_NAMES: usize` — the names that the unions of components and the indexes of barrels may hold together. Past it a component may provide any name and a barrel tests each of its targets, which costs time and no memory.
 - `fn index_names() -> usize` — private function, returns `usize`; called by `Resolver::new`.
 - `fn is_ambiguous(path: &str) -> bool` — whether a path's text may split into segments other than its own.
-- `struct Follows` — the segments that follow each prefix of the paths the resolver knows, and the paths whose text cannot be told from other paths (a colon at an end of a segment).
-- `const GLOB_HOPS: usize` — A name is searched for this many globs away from a target at most: a search goes no deeper than `MAX_REEXPORT_DEPTH`.
-- `struct Comp` — A strongly connected component of the graph of glob targets (a target leads to the targets its module globs). What a component provides is its own first segments and what the components it leads to provide, up to `GLOB_HOPS` away. A component with one link holds that link and no copy of its names, so a chain of targets costs a little for each; one with several links holds the union, which is then shared by every target that leads to it.
-- `enum Closure` — what `Comp::closure` found.
-- `enum GlobIndex` — the glob targets of one module that can provide a name, by position in its list of globs (see `Resolver::glob_positions`).
 
-And 7 more items.
+And 2 more items.
+
+Submodules: [[Comp Module]], [[Edges Module]].
 
 ## Depends on
 
+- [[cw-parse]] — uses `by_bare_name`, `lookup_from`, `scan_bare_name`
+- [[Resolver]] — uses `Resolver`, `new`, `resolve_abs`
 - [[Language]] — uses `Language`, `is_c_family`
 - [[Model Module]] — uses `Edge`
+- [[Scan Module]] — uses `scan_repo`
 - [[Symbol]] — uses `Symbol`
+- [[SymbolKind]] — uses `SymbolKind`
+- [[ParsedFile]] — uses `ParsedFile`
 
 ## Used by
 
-- [[Resolver]] — from `Resolver`, `build_glob_index`, `finish_component`, `follows`
-- [[Scan Module]] — from `RepoFacts`
+- [[cw-parse]] — from `build_glob_index`, `follows`, `is_unknown`, `lookup_c`
+- [[Scan Module]] — from `a_vendored_tree_is_not_parsed_beside_the_projects_own_code`, `assert_same_edges`, `scans_a_c_project_with_header_and_source_pairs_edges`, `scans_fixture_repository`
+- [[Resolver]] — from `Resolver`, `new`, `resolve_abs`
+- [[Comp Module]] — from `GLOB_HOPS`
 - [[Manifests Module]] — from `describe`
 - [[Index]] — from `external_uses`
+- [[RepoFacts]] — from `RepoFacts`
 - [[RenderCtx]] — from `render_integration`
 
 ## Tested by
@@ -68,10 +78,10 @@ And 7 more items.
 32 tests inline in `crates/cw-parse/src/resolve.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
-- and 4 more
+- and 5 more
 
 ```sh
-cargo test -p cw-parse --lib resolve::
+cargo test -p cw-parse --lib resolve::tests::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test contracts

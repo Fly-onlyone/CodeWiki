@@ -61,20 +61,19 @@ And 16 more items.
 - [[Jsbuild Module]] — uses `resolve_source`
 - [[Rust Module]] — uses `ModDecl`
 - [[GoModules]] — uses `GoModules`
-- [[PythonRoots]] — uses `module`
 - [[ParsedFile]] — uses `ParsedFile`
 - [[UseImport]] — uses `UseImport`
 
 ## Used by
 
 - [[Kotlin Module]] — from `annotation_name`, `before_lambda`, `call`, `call_by_name`
+- [[cw-parse]] — from `bases`, `block_test`, `declaration_in`, `enumerators`
 - [[Typescript Module]] — from `bindings`, `children`, `class`, `class_body`
-- [[C Module]] — from `bases`, `block_test`, `comment_text`, `declaration_in`
 - [[Csharp Module]] — from `base_list`, `declarators`, `doc`, `field`
 - [[Go Module]] — from `assertion_target`, `collect_locals`, `function`, `imports`
 - [[Java Module]] — from `children`, `doc`, `enum_constant`, `field`
 - [[Python Module]] — from `bindings`, `block`, `class`, `collect_roots`
-- [[Sink]] — from `inherits`, `type_ref`
+- [[C Module]] — from `comment_text`, `declared`, `define`, `has_qualifier`
 
 ## Tested by
 

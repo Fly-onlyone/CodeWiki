@@ -25,7 +25,11 @@ A small scanner for Rust source, not a parser. The main parser skips unit-test m
 - [[Literal]] — one string literal.
 - [[TestFn]] — A `#[test]`-like function found in a file.
 - [[Scanned]] — struct
-- `pub(crate) fn is_test_path(path: &str) -> bool` — true for paths under a `tests`, `benches` or `examples` directory.
+- `pub(crate) fn is_test_path(path: &str) -> bool` — true for paths under a `tests`, `benches` or `examples` directory, and for a Rust unit-test file (`is_unit_test_file`).
+- `pub(crate) fn is_unit_test_file(path: &str) -> bool` — true for a Rust file of unit tests kept apart from the module they test: `src/**/tests.rs`, or any `.rs` file under a `src/**/tests/` folder.
+- `fn tested_module_dir(path: &str) -> Option<&str>` — the folder of the module whose unit tests `path` holds: `src/net` for `src/net/tests.rs` and for `src/net/tests/proxy.rs`.
+- `pub(crate) fn unit_test_parent(path: &str, exists: impl Fn(&str) -> bool) -> Option<String>` — the file of the module a unit-test file (`is_unit_test_file`) tests: `net.rs` for `net/tests.rs` or `net/tests/proxy.rs`, else `net/mod.rs`, and the crate root (`lib.rs`, `main.rs`) for `src/tests.rs`. `exists` says which files there are; `None` when none of them is.
+- `pub(crate) fn build_script(dir: &str) -> String` — the path of the build script of a crate in `dir` (`""` for the repository root).
 - `fn is_ident(byte: u8) -> bool` — private function, returns `bool`; called by `Scanned::find`, `classify`, `fn_name`, `mask`.
 - `fn blank(code: &mut [u8], from: usize, to: usize)` — private function; called by `char_or_lifetime`, `mask`, `raw_string`, `string`.
 - `fn mask(source: &str) -> (String, Vec<Literal>)` — blank comments and literal contents; collect string literals.
@@ -34,9 +38,10 @@ A small scanner for Rust source, not a parser. The main parser skips unit-test m
 - `fn char_or_lifetime(source: &str, code: &mut [u8], open: usize) -> usize` — blank a character literal starting at `open`, or step over a lifetime.
 - `fn matching(code: &[u8], open: usize) -> usize` — offset one past the bracket that closes the one at `open`.
 - `enum Attr` — what an attribute says about the item it is on.
-- `fn classify(attr: &str) -> Attr` — private function, returns `Attr`; called by `find_tests`.
 - `fn find_tests(code: &str, line_of: impl Fn(usize) -> u32) -> (Vec<TestFn>, Vec<(usize, usize)>)` — find test functions and test-only byte ranges in masked code.
 - `fn fn_name(code: &str, from: usize, to: usize) -> Option<(String, usize)>` — name and offset of the function declared in `code[from..to]`.
+
+And 1 more private item with no comment.
 
 ## Depends on
 
@@ -45,25 +50,29 @@ A small scanner for Rust source, not a parser. The main parser skips unit-test m
 
 ## Used by
 
+- [[Testmap Module]] — from `credited_source`, `gather`, `is_test_file`, `map_of`
 - [[Refactor Module]] — from `break_cycles`, `extract_types`, `move_functions`, `split_files`
 - [[Scanned]] — from `find`, `matching`, `new`, `statement_end`
 - [[Contracts Module]] — from `scan`, `scan_source`
+- [[Health Module]] — from `dead_code`, `is_test_symbol`
 - [[Security Module]] — from `scan`, `scan_source`
 - [[Coverage Module]] — from `report`
-- [[Testmap Module]] — from `is_test_file`
 
 ## Tested by
 
-4 tests inline in `crates/cw-wiki/src/rustscan.rs`.
+5 tests inline in `crates/cw-wiki/src/rustscan.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/refactor.rs`, `crates/cw-wiki/tests/security.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`, `crates/cw-wiki/tests/security.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 
 ```sh
 cargo test -p cw-wiki --lib rustscan::
+cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test contracts
 cargo test -p cw-wiki --test coverage
+cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test refactor
 cargo test -p cw-wiki --test security
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

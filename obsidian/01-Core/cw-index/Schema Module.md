@@ -33,7 +33,7 @@ This module holds the SQL that defines the index database: a version number, the
 ## Tested by
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
-- and 2 more
+- and 3 more
 
 ```sh
 cargo test -p cw-wiki --test agentdocs

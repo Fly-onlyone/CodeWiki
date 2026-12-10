@@ -58,10 +58,11 @@ And 3 more private items with no comment.
 
 4 tests inline in `crates/cw-wiki/src/testmap/js.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 
 ```sh
 cargo test -p cw-wiki --lib testmap::js::
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

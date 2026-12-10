@@ -33,7 +33,7 @@ Hits inside test regions are dropped. Offsets become line numbers. Unsafe hits a
 
 - `pub const UNSAFE_BLOCK: &str` — an `unsafe { … }` block with no `// SAFETY:` comment. `unsafe fn`, `impl` and `trait` are declarations and are not reported.
 - `pub const HARDCODED_SECRET: &str` — A recognisable credential, or a high-entropy literal assigned to a name such as `token`, `secret`, `password` or `api_key`.
-- `pub const COMMAND_INJECTION: &str` — `Command::new` on a shell with a `format!`-built command line, or with a `format!`-built program name.
+- `pub const COMMAND_INJECTION: &str` — `Command::new` on a shell with a `format!`-built command line, or with a program name whose first word `format!` fills in. A bare `Command` counts only in a file that imports `process::Command` and defines no `Command` of its own; `process::Command::new` always counts.
 - `pub const SQL_FORMAT: &str` — A SQL statement passed through `format!` with interpolated values.
 - `pub const TLS_DISABLED: &str` — certificate or hostname verification switched off on a TLS client.
 - `pub const ENV_SET_VAR: &str` — `std::env::set_var` or `remove_var`.
@@ -52,7 +52,7 @@ Hits inside test regions are dropped. Offsets become line numbers. Unsafe hits a
 - `pub fn scan_source(path: &str, source: &str) -> Vec<SecurityFinding>` — findings in one Rust source file. `path` is repo-relative.
 - `pub fn scan(root: &Path, index: &Index) -> Result<Vec<SecurityFinding>>` — findings across every indexed Rust file, by file, line and rule.
 
-And 23 more items.
+And 27 more items.
 
 ## Depends on
 
@@ -65,20 +65,21 @@ And 23 more items.
 
 ## Used by
 
+- [[cw-wiki]] — from `a_bare_command_is_the_process_one_only_where_imported`, `a_format_program_name_fires_only_when_its_first_word_is_filled_in`, `commands_built_from_interpolated_shell_strings`, `rules`
 - [[Ci Module]] — from `RULES`, `check`
 - [[codewiki]] — from `run`
-- [[cw-wiki]] — from `scans_source_files_and_skips_tests`
 - [[Api Module]] — from `security`
 
 ## Tested by
 
-12 tests inline in `crates/cw-wiki/src/security.rs`.
+11 tests inline in `crates/cw-wiki/src/security.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/security.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/security.rs`, `crates/cw-wiki/tests/test_files.rs`
 
 ```sh
 cargo test -p cw-wiki --lib security::
 cargo test -p cw-wiki --test security
+cargo test -p cw-wiki --test test_files
 ```
 
 ## What the tests protect

@@ -44,13 +44,13 @@ The kind of a note fixes its template. `sections` lists the headings in order, `
 ## Used by
 
 - [[cw-wiki]] — from `a_change_to_a_listed_test_file_puts_the_explanation_behind`, `a_code_note_lists_the_tests_that_reach_it`, `a_crate_with_no_tests_of_its_own_says_how_near_the_tests_of_others_are`, `a_listed_file_of_examples_that_leaves_the_list_no_longer_makes_the_note_behind`
-- [[Generate Module]] — from `adopt_existing`, `adopted_kind`, `cited_sources`, `generate_with`
 - [[Decisions Module]] — from `build`, `list`, `status_of`, `why`
-- [[Explanations Module]] — from `agent_sections`, `brief`, `lacks_tests_section`, `submit`
+- [[Explanations Module]] — from `agent_sections`, `brief`, `lacks_tests_section`
+- [[Adopt Module]] — from `adopt_existing`, `adopted_kind`, `cited_sources`
 - [[RenderCtx]] — from `render_crate`, `render_module`, `render_type`
 - [[Explanation Module]] — from `extract`, `weave`
 - [[Lint Module]] — from `link_resolution_rate`, `lint`
-- [[Gone Module]] — from `after_removal`, `dangling`
+- [[Submit Module]] — from `sections`, `submit`
 
 ## Tested by
 

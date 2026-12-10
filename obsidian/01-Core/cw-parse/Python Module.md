@@ -44,8 +44,8 @@ And 4 more private items with no comment.
 
 ## Used by
 
-- [[Scan Module]] — from `scan_repo`
-- [[Units Module]] — from `discover`
+- [[Scan Module]] — from `parse_other`
+- [[Discover Module]] — from `entries_of`
 
 ## Tested by
 

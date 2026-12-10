@@ -29,17 +29,21 @@ Declared as `pub enum TestKind`.
 - [[cw-wiki]] — from `maps_cpp_tests_and_the_command_that_runs_them`, `maps_csharp_tests_and_the_command_that_runs_them`, `maps_go_tests_and_the_command_that_runs_them`, `maps_tests_to_the_files_they_reach`
 - [[Testmap Module]] — from `ImpactedTestFile`, `TestFile`, `command`
 - [[Suites Module]] — from `name_notes`
+- [[Csharp Module (testmap)]] — from `command`
+- [[Go Module (testmap)]] — from `command`
 - [[Js Module]] — from `command`
-- [[PythonTests]] — from `command`
+- [[CTests]] — from `command`
+- [[JvmTests]] — from `command`
 
 ## Tested by
 
 3 tests inline in `crates/cw-wiki/src/testmap.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 
 ```sh
 cargo test -p cw-wiki --lib testmap::
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

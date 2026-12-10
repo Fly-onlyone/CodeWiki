@@ -35,31 +35,29 @@ Members:
 
 ## Used by
 
-- [[Manifests Module]] — from `cargo`, `central_version`, `cfamily`, `declared`
+- [[Manifests Module]] — from `c_unit`, `cargo`, `central_version`, `cfamily`
+- [[Commands Module]] — from `c_commands`, `dotnet_commands`, `go_commands`, `java_commands`
 - [[RenderCtx]] — from `render_crate`, `render_crate_flow`, `render_operations`, `render_type`
 - [[Units]] — from `Units`, `all_rust`, `by_name`, `of_file`
-- [[Commands Module]] — from `operations`, `unit_commands`, `unit_tests`
+- [[Stages Module]] — from `build_note`, `module_notes`, `owners`
 - [[Repo]] — from `module_count`, `top_modules`, `unit_of`
-- [[Plan Module]] — from `module_dir`, `plan`
+- [[Discover Module]] — from `add_crates`, `add_group`
 - [[cw-wiki]] — from `unit_of_crate`
-- [[Units Module]] — from `discover`
 
 ## Tested by
 
 20 tests inline in `crates/cw-wiki/src/units.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-wiki --lib units::
+cargo test -p cw-wiki --lib units::tests::
 cargo test -p codewiki --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
-cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
-cargo test -p cw-wiki --test testmap
 ```
 
 ## What the tests protect

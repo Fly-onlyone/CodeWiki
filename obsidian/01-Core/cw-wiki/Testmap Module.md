@@ -36,7 +36,7 @@ Reachability is the same for every language. Two things differ, and a `TestLangu
 - `trait TestLanguage: Sync` — the two things that differ between languages: what a test is, and the command that runs one. Everything else about the map is reachability over the dependency graph.
 - `fn language_of(language: Language) -> Option<&'static dyn TestLanguage>` — private function, returns `Option<&'static dyn TestLanguage>`; called by `gather`.
 - `fn parent_dir(path: &str) -> &str` — private function, returns `&str`; called by `JsTests::command`, `JvmTests::gradle`, `JvmTests::maven`, `JvmTests::module`.
-- `fn join_path(dir: &str, name: &str) -> String` — private function, returns `String`; called by `JvmTests::gradle`, `JvmTests::is_gradle`, `JvmTests::maven`, `JvmTests::module` and 1 more.
+- `fn join_path(dir: &str, name: &str) -> String` — private function, returns `String`; called by `JvmTests::gradle`, `JvmTests::is_gradle`, `JvmTests::maven`, `JvmTests::module` and 2 more.
 - `fn gather(root: &Path, repo: &RepoView) -> Facts` — private function, returns `Facts`; called by `impacted_tests`, `map_of`.
 - `distances` — Breadth-first distances from `start` along `next`, `start` itself at 0.
 - `pub fn test_map(root: &Path, index: &Index) -> Result<TestMap>` — tests per file and the files nothing tests.
@@ -49,40 +49,41 @@ Reachability is the same for every language. Two things differ, and a `TestLangu
 - `pub struct Impact` — the tests that a set of changed files impacts.
 - `pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<Impact>` — tests to run when `changed` files change: tests in the changed files, and tests in every file that depends on them, however many hops away.
 
-And 29 more items.
+And 10 more items.
 
-Submodules: [[Js Module]], [[Python Module (testmap)]].
+Submodules: [[C Module (testmap)]], [[Csharp Module (testmap)]], [[Go Module (testmap)]], [[Js Module]], [[Jvm Module]], [[Python Module (testmap)]].
 
 ## Depends on
 
-- [[Units Module]] — uses `is_csharp_test_attribute`, `is_jvm_test_file`, `is_test_file`, `links_a_test_framework`
 - [[Index]] — uses `Index`, `crates`, `edges`, `files`
-- [[C Module]] — uses `TEST_ATTR`, `TEST_FRAMEWORK_ATTR`, `TEST_NAME_ATTR`
+- [[Rustscan Module]] — uses `build_script`, `is_test_path`, `is_unit_test_file`, `unit_test_parent`
 - [[Language]] — uses `Language`, `from_path`, `is_c_family`
 - [[Model Module]] — uses `Edge`, `FileRecord`
-- [[Cmake Module]] — uses `Target`, `read_cmake`
 - [[Workspace Module]] — uses `module_path`, `owning_crate`
+- [[Go Module (testmap)]] — uses `GoTests`, `add_go_package_dependents`
 - [[JsRepo]] — uses `JsRepo`, `read`
+- [[PythonRoots]] — uses `PythonRoots`, `read`
 
 ## Used by
 
 - [[cw-wiki]] — from `a_python_project_without_pytest_runs_unittest_by_module_name`, `a_test_file_carries_no_suite_note_in_its_json`, `impact_of`, `lists_the_cpp_tests_a_change_can_break`
+- [[JvmTests]] — from `JvmTests`, `classes`, `command`, `commands`
 - [[Js Module]] — from `JsTests`, `command`, `commands`, `find_tests`
+- [[Csharp Module (testmap)]] — from `CSharpTests`, `command`, `commands`, `is_test_file`
+- [[CTests]] — from `CTests`, `command`, `commands`, `is_test_file`
 - [[PythonTests]] — from `PythonTests`, `command`, `commands`, `is_test_file`
+- [[Go Module (testmap)]] — from `GoTests`, `command`, `commands`, `is_test_file`
 - [[Suites Module]] — from `Group`, `name_notes`, `scripted_tests`, `suite`
-- [[Repo]] — from `Repo`, `at`, `build`, `new`
-- [[Api Module]] — from `impacted_tests`, `test_map`
-- [[Test Notes Module]] — from `Tested`, `tested`
-- [[codewiki]] — from `run`
 
 ## Tested by
 
 3 tests inline in `crates/cw-wiki/src/testmap.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 
 ```sh
 cargo test -p cw-wiki --lib testmap::
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

@@ -44,13 +44,13 @@ Declared as `pub struct NoteEntry`.
 ## Used by
 
 - [[Explanations Module]] — from `agent_sections`, `all_waiting`, `changed_since_sync`, `count`
-- [[Generate Module]] — from `adopt_existing`, `generate_with`, `keep_placed_pictures`, `weave_kept`
+- [[cw-wiki]] — from `apply_action`, `entry`, `entry_by_id`, `entry_of`
 - [[VaultMeta]] — from `VaultMeta`, `by_path`, `load`, `notes_for_source`
-- [[cw-wiki]] — from `entry`, `entry_by_id`, `entry_of`
+- [[Generate Module]] — from `fresh_entry`, `keep_placed_pictures`, `weave_kept`
 - [[Query Module]] — from `find_entry`, `info`, `title_of`
 - [[Lifecycle Module]] — from `action`, `state`
+- [[Submit Module]] — from `Review`, `check_base`
 - [[Gone Module]] — from `of_adopted`, `of_generated`
-- [[Git]] — from `holds`
 
 ## Tested by
 

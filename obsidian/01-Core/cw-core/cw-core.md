@@ -55,14 +55,14 @@ Defined at the crate root:
 
 ## Used by
 
-- [[Explanations Module]] — from `approve_keeping_by`, `approve_waiting`, `brief`, `fits_all`
 - [[codewiki-app]] — from `APP_IDENTITY`, `after_hide`, `main`, `note_file`
+- [[Explanations Module]] — from `approve_keeping_by`, `approve_waiting`, `brief`, `fits_all`
 - [[Query Module]] — from `answer`, `list_notes`, `notes_citing`, `overview`
 - [[codewiki-mcp]] — from `close_text`, `connected`, `open_text`, `waiting_text`
 - [[Api Module]] — from `health`, `pending_proposals`, `require_token`, `vault`
 - [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`, `vault_root`
+- [[Submit Module]] — from `check_base`, `file_proposal`, `pictures`, `submit`
 - [[Decisions Module]] — from `create`, `list`, `why`
-- [[Service Module]] — from `built`, `index_notes`, `is_stale`
 
 ## Tested by
 

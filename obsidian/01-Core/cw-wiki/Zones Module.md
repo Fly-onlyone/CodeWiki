@@ -31,9 +31,10 @@ The five `ZONE_*` constants are the folder names: `00-Architecture` for the crat
 
 ## Used by
 
-- [[Plan Module]] — from `module_dir`, `plan`
+- [[Stages Module]] — from `build_note`, `crate_flow_note`, `file_notes`, `index_notes`
+- [[Filemap Module]] — from `choose_folders`, `make_folders`
 - [[RenderCtx]] — from `render_home`, `summary`
-- [[Filemap Module]] — from `build`
+- [[Plan Module]] — from `module_dir`
 
 ## Tested by
 

@@ -26,17 +26,18 @@ Declared as `pub struct CrateInfo`.
 
 - [[Testmap Module]] — from `Env`, `Indexed`, `RepoView`, `command`
 - [[Workspace Module]] — from `module_path`, `owning_crate`, `parse_manifest`
-- [[Scan Module]] — from `RepoFacts`
+- [[Scan Module]] — from `read_crates`
 - [[Query Module]] — from `Overview`
 - [[Index]] — from `crates`
 - [[Resolver]] — from `with_crates`
+- [[RepoFacts]] — from `RepoFacts`
 
 ## Tested by
 
 4 tests inline in `crates/cw-parse/src/workspace.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
-- and 4 more
+- and 5 more
 
 ```sh
 cargo test -p cw-parse --lib workspace::

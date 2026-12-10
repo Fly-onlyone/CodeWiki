@@ -51,10 +51,14 @@ Small path helpers (`parent_dir`, `join`, `ancestors`, `join_norm`) work on repo
 - [[JsRepo]] — everything a repository's JavaScript build files say, read once.
 - `pub enum JsLock` — the versions a lock file pins. A format the reader does not know is `None` from `JsLock::read`, and so no version is claimed.
 
-And 13 more items.
+And 6 more items.
+
+Submodules: [[Lockfile Module]], [[Manager Detect Module]].
 
 ## Depends on
 
+- [[Lockfile Module]] — uses `bun_lock`, `npm_lock`, `pnpm_lock`, `yarn_lock`
+- [[JsRepo]] — uses `config_for`, `manager_of`, `read`, `resolve_member`
 - [[Manager]] — uses `Manager`
 
 ## Used by
@@ -63,23 +67,24 @@ And 13 more items.
 - [[Manifests Module]] — from `Packages`, `js_lock`, `js_locked`
 - [[Pm Module]] — from `exec`, `install`, `run_script`
 - [[PythonRoots]] — from `in_package`, `project_of`, `read`
+- [[Discover Module]] — from `entries_of`, `lock_of`
 - [[JsPackage]] — from `entry_specs`, `subpath_specs`
+- [[Lockfile Module]] — from `bun_lock`
 - [[Lang Module]] — from `resolve_ts_import`
-- [[Pyroots Module]] — from `root`
-- [[Commands Module]] — from `unit_commands`
 
 ## Tested by
 
 10 tests inline in `crates/cw-parse/src/jsbuild.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
-cargo test -p cw-parse --lib jsbuild::
+cargo test -p cw-parse --lib jsbuild::tests::
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
 

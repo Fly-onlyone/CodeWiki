@@ -40,12 +40,12 @@ Members:
 
 - [[cw-wiki]] — from `a_run_counts_the_notes_no_agent_has_explained`, `a_swift_axaml_repository_is_mapped_at_file_level`, `every_explainable_note_splits_and_joins_to_itself`, `explain_all`
 - [[Explanations Module]] — from `Brief`, `Waiting`, `agent_sections`, `brief`
-- [[Generate Module]] — from `adopt_existing`, `adopted_kind`, `generate_with`, `weave_kept`
-- [[codewiki]] — from `has_template`, `note_style_skill_follows_the_lint`, `write_notes_skill_follows_the_tools_and_the_limits`
+- [[Submit Module]] — from `explained`, `review_section`, `sections`, `submit`
 - [[Lint Module]] — from `lint`, `lint_lines`, `max_words`
 - [[Query Module]] — from `NoteInfo`, `agent_view`, `info`
+- [[codewiki]] — from `has_template`, `write_notes_skill_follows_the_tools_and_the_limits`
 - [[Explanation Module]] — from `extract`, `weave`
-- [[Registry Module]] — from `RegistryEntry`
+- [[Adopt Module]] — from `adopt_existing`, `adopted_kind`
 
 ## Tested by
 

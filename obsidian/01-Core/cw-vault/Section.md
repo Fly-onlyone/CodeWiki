@@ -25,10 +25,10 @@ Declared as `pub struct Section`.
 ## Used by
 
 - [[Note Module]] — from `Note`, `join`, `parse`, `push_line`
+- [[Submit Module]] — from `explained`, `pictures`, `sections`
 - [[Explanation Module]] — from `extract`, `weave`
 - [[Render Module]] — from `Doc`, `section`
 - [[cw-wiki]] — from `explain`
-- [[Explanations Module]] — from `submit`
 
 ## Tested by
 

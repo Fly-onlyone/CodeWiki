@@ -43,8 +43,8 @@ Test and CI notes come last among the content notes so existing names stay. Fold
 - `const MIN_MODULE_ITEMS: usize` — outside Rust every file is a module, so only those that hold this many items, or this many symbols counting nested ones, get a note.
 - `pub struct FlowMessage` — one step of a startup flow: `from` note calls into `to` note.
 - `pub enum Subject` — public enum; used by `Planned`.
-- `pub struct Planned` — public struct; used by `Doc::new`, `Plan`, `RenderCtx::render`, `RenderCtx::render_crate` and 18 more.
-- `pub struct Plan` — public struct; used by `RenderCtx`, `RenderCtx::new`, `generate_with`, `plan` and 1 more.
+- `pub struct Planned` — public struct; used by `Doc::new`, `NoteInput`, `Plan`, `RenderCtx::render` and 42 more.
+- `pub struct Plan` — public struct; used by `Pass`, `RenderCtx`, `RenderCtx::new`, `Run::write_notes` and 4 more.
 - [[Repo]] — lookup tables over the scanned facts.
 - `fn is_dotnet_build_file(path: &str) -> bool` — A file that builds or configures a .NET solution: the solution itself, the files every project below a folder takes, the SDK pin.
 - `fn module_title(module: &Symbol) -> String` — title of the note about `module`. A TypeScript `index` file is named after its folder.
@@ -57,25 +57,29 @@ Test and CI notes come last among the content notes so existing names stay. Fold
 
 And 7 more private items with no comment.
 
+Submodules: [[Stages Module]].
+
 ## Depends on
 
-- [[Repo]] — uses `Repo`, `calls_from`, `children_of`, `descendants`
-- [[Zones Module]] — uses `ZONE_ARCHITECTURE`, `ZONE_CORE`, `ZONE_INTEGRATIONS`, `ZONE_OPERATIONS`
-- [[Suites Module]] — uses `Suite`, `runner_configs`, `scripted_tests`, `suites`
-- [[Language]] — uses `from_path`, `has_symbol_support`, `is_c_family`
-- [[Filemap Module]] — uses `FileMap`, `build`
-- [[Words Module]] — uses `title_case`, `title_safe`
-- [[Unit]] — uses `Unit`, `is_rust`
-- [[Units]] — uses `all_rust`, `index_of`
+- [[Stages Module]] — uses `build_note`, `crate_flow_note`, `file_notes`, `home_note`
+- [[Repo]] — uses `Repo`, `calls_from`, `children_of`
+- [[C Module]] — uses `IMPL_ATTR`
+- [[Filemap Module]] — uses `FileMap`
+- [[Suites Module]] — uses `Suite`
+- [[Words Module]] — uses `title_case`
+- [[Zones Module]] — uses `ZONE_CORE`
+- [[Symbol]] — uses `Symbol`
 
 ## Used by
 
+- [[Stages Module]] — from `build_note`, `crate_flow_note`, `file_notes`, `home_note`
 - [[RenderCtx]] — from `RenderCtx`, `new`, `render`, `render_crate`
-- [[cw-wiki]] — from `render_push_to_release`, `render_suite`, `render_testing`, `render_workflow`
-- [[Generate Module]] — from `carry_moves`, `follow_units`, `generate_with`, `planned_path`
+- [[cw-wiki]] — from `input_of`, `render_push_to_release`, `render_suite`, `render_testing`
+- [[Sync Module]] — from `carry`, `describe_packages`, `freeze_names`, `hand_zones`
+- [[Generate Module]] — from `NoteInput`, `Pass`, `generate_with`
+- [[Moves Module]] — from `carry_moves`, `follow_units`
+- [[Adopt Module]] — from `planned_path`
 - [[Render Module]] — from `new`
-- [[Test Notes Module]] — from `tested`
-- [[Repo]] — from `is_test`
 
 ## Tested by
 

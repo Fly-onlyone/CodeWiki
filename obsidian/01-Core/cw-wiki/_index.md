@@ -4,7 +4,7 @@ tags: [moc, core, cw-wiki]
 
 # Core / cw-wiki — Map of Content
 
-> Notes for `cw-wiki`: 52 concepts.
+> Notes for `cw-wiki`: 53 concepts.
 
 ## Notes
 
@@ -27,6 +27,7 @@ tags: [moc, core, cw-wiki]
 - [[Gitintel Module]] — Git intelligence: what history says about each file.
 - [[Gone Module]] — notes whose subject is gone from the repository: which of them leave the vault in a sync, which stay, and why.
 - [[Health Module]] — code health: dead code, documentation drift and per-file health scores.
+- [[Label]] — what a command does.
 - [[Level]] — `Level` enum defined in `cw_wiki::level` with 2 methods.
 - [[Level Module]] — severity of a finding, shared by the analyses and the CI report.
 - [[Literal]] — one string literal.
@@ -52,7 +53,7 @@ tags: [moc, core, cw-wiki]
 - [[TestFn]] — A `#[test]`-like function found in a file.
 - [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
-- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 107 tests.
+- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 14 files, 113 tests.
 - [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs`: 127 tests.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.
@@ -63,8 +64,12 @@ tags: [moc, core, cw-wiki]
 
 ## Folders
 
+- [[01-Core/cw-wiki/explanations/_index|explanations]] — 1 notes
+- [[01-Core/cw-wiki/generate/_index|generate]] — 4 notes
+- [[01-Core/cw-wiki/plan/_index|plan]] — 1 notes
 - [[01-Core/cw-wiki/render/_index|render]] — 3 notes
-- [[01-Core/cw-wiki/testmap/_index|testmap]] — 3 notes
+- [[01-Core/cw-wiki/testmap/_index|testmap]] — 9 notes
+- [[01-Core/cw-wiki/units/_index|units]] — 5 notes
 
 ## See also
 

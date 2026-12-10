@@ -18,7 +18,9 @@ A `Document` is one piece of text that full-text search can find. It has a `kind
 
 `replace_documents` writes documents into the SQLite table `documents`. That table is an FTS5 table (SQLite full-text search) where only `title` and `body` are indexed; `kind` and `key` are stored but not searched.
 
-`search` turns a query into hits. A `Hit` carries the same `kind`, `key` and `title`, plus a snippet cut from the body and a score. Title matches count five times as much as body matches.
+`search` turns a query into hits. A `Hit` carries the same `kind`, `key` and `title`, plus a snippet cut from the body and a score. Title matches count five times as much as body matches. Then the hits are put in tiers: a note whose title equals the query (ignoring case, blanks and a trailing `.md`) comes first, then a symbol or file whose name or path equals the query, then notes whose title starts with the query or holds all its words, then the rest by score. `search_tiered` returns the tier with each hit.
+
+The search runs up to three queries, each bounded by a limit: the words anywhere, the words in the title, and the titles as long as the query. The last one makes sure an exact title is found even when many other titles match the same words.
 
 `documents` reads stored documents back by kind, in the order they were written. Embedding them again needs no scan of the repository.
 
@@ -35,7 +37,7 @@ Declared as `pub struct Document`.
 
 ## Tested by
 
-5 tests inline in `crates/cw-index/src/search.rs`.
+12 tests inline in `crates/cw-index/src/search.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
@@ -56,7 +58,9 @@ cargo test -p cw-wiki --test explanations
 
 ## What the tests protect
 
-The inline tests hold what a stored document promises. Documents come back for the kinds asked for, in the order they were written, whole and equal to what went in. A kind that has none gives an empty list. Replacing documents of one kind leaves the other kinds in place, and replacing with nothing clears that kind. A document is found by its title and body, and by a prefix of a word, including words with underscores.
+The inline tests hold what a stored document promises. Documents come back for the kinds asked for, in the order they were written, whole and equal to what went in. A kind that has none gives an empty list. Replacing documents of one kind leaves the other kinds in place, and replacing with nothing clears that kind. A document is found by its title and body, and by a prefix of a word, including words with underscores. Input that looks like search syntax is read as plain words.
+
+The tests also hold the order of the hits. A note titled like the query comes first, however the query is cased, spaced or ended with `.md`. A symbol name or a file path typed exactly keeps its place at the top. Notes whose titles hold the words come before matches in text only. A title with non-ASCII letters is still found among many other title matches, and a one-letter query reads only a bounded number of rows.
 
 The server and wiki test files build real indexes from small repositories, so they fill and read documents through the same calls. Their checks are about what the API and the notes show, not about the table.
 

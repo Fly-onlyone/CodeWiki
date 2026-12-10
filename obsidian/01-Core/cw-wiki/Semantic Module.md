@@ -22,7 +22,7 @@ Updating vectors is done by [[Run]]. `embed_documents_with` plans a run, embeds 
 
 Two meta keys per document kind record the state. `MADE_BY` names the embedder that made the stored vectors. `WAITING` is set to 1 when documents still need a vector.
 
-`search_with` runs full-text search and, if there is an embedder, `nearest`. `nearest` only looks at kinds whose vectors the current embedder made. Both lists are merged with reciprocal rank fusion: each hit scores 1 divided by 60 plus its rank, and scores add up when a hit is in both lists. So the two score scales never need to match. Vector hits below 0.18 similarity are dropped. A hit with no snippet gets the opening of its document.
+`search_with` asks the index for full-text hits in tiers. Without an embedder, that list is the answer. With one, the hits of the pinned tiers, which answer the query by name (a note with that title, a symbol or file with that name), are set aside and stay on top in their order. The other full-text hits and the vector hits from `nearest` are merged with reciprocal rank fusion: each hit scores 1 divided by 60 plus its rank, and scores add up when a hit is in both lists. So the two score scales never need to match. Vector hits below 0.18 similarity are dropped, and so is a vector hit that is already pinned. The pinned hits go in front of the fused list, then the list is cut to the limit. `nearest` only looks at kinds whose vectors the current embedder made. A hit with no snippet gets the opening of its document.
 
 ## Items
 
@@ -52,11 +52,11 @@ And 6 more items.
 ## Depends on
 
 - [[Run]] — uses `finish`, `is_done`, `plan`, `progress`
+- [[cw-index]] — uses `document_opening`, `search_tiered`, `vector_kinds`
 - [[Slot]] — uses `Slot`, `configure`, `new`
-- [[cw-index]] — uses `document_opening`, `vector_kinds`
+- [[Search Module]] — uses `Hit`, `PINNED_TIERS`
 - [[Index]] — uses `Index`, `meta`
 - [[Error Module]] — uses `Result`
-- [[Search Module]] — uses `Hit`
 - [[Testmap Module]] — uses `nearest`
 - [[Resolved]] — uses `Resolved`
 
@@ -73,7 +73,7 @@ And 6 more items.
 
 ## Tested by
 
-12 tests inline in `crates/cw-wiki/src/semantic.rs`.
+13 tests inline in `crates/cw-wiki/src/semantic.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
@@ -86,11 +86,11 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The inline tests hold the promises of the vector index. Only new and changed documents are embedded again. Vectors find word forms that full-text search misses, and a hit found by both sides ranks first. Vectors made by an earlier embedder are never compared with a query from another one. A run that is stopped, by a callback or by a budget that ran out, leaves the rest waiting and goes on where it stopped. A stopped switch of embedder never counts as current. An update with the same embedder keeps search working meanwhile. A run refuses vectors that do not match its batch. A search embeds its text as a query. An index written before the embedder was recorded still matches. The slot takes another embedder while the old one is in use.
+The inline tests hold the promises of the vector index. Only new and changed documents are embedded again. Vectors find word forms that full-text search misses, and a hit found by both sides ranks first. A note titled like the query stays above vector matches and appears once. Vectors made by an earlier embedder are never compared with a query from another one. A run that is stopped, by a callback or by a budget that ran out, leaves the rest waiting and goes on where it stopped. A stopped switch of embedder never counts as current. An update with the same embedder keeps search working meanwhile. A run refuses vectors that do not match its batch. A search embeds its text as a query. An index written before the embedder was recorded still matches. The slot takes another embedder while the old one is in use.
 
 The server tests drive this through a real backend with stand-in embedders. They show that an update leaves the embedding to a background job that covers every repository, that one job runs at a time and can be cancelled, that a failing embedder says why and can be started again, and that a backend starting behind tries once. The settings tests of the API show the embedder name that results from the saved settings.
 
-Left unprotected: a real neural model, since stand-ins are used. The 0.18 similarity cut-off and the rank fusion constant have no test that pins the number. A bad embedder setting that is reported once and turns search off is not checked here.
+Left unprotected: a real neural model, since stand-ins are used. The 0.18 similarity cut-off and the rank fusion constant have no test that pins the number. A bad embedder setting that is reported once and turns search off is not checked here. The pinning is tested for a title match only; a symbol or file name match in a lower pinned tier has no test here.
 
 ## Gotchas
 
@@ -99,6 +99,7 @@ Left unprotected: a real neural model, since stand-ins are used. The 0.18 simila
 - An index written before the embedder name was recorded counts as current.
 - The inline budget is time, not a count. At least one batch is always embedded, even with a zero budget.
 - A program that never sets a budget embeds everything where it stands.
+- Pinned hits are put in front after the fusion, so a vector match can never rank above a note whose title or name is the query. The pinned hits also count against the limit.
 
 ## See also
 

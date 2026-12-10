@@ -75,7 +75,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of the render module pin its text helpers only. `RenderCtx` itself is held by the suites that run the generator on fixture repositories: each kind of note comes out with the sections the vault linter requires, dependency and used-by bullets link only to notes that exist, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes are rendered, names with odd marks do not break the linter, and a note an agent explained keeps its sections when the rules render it again. The explanation, decision, health and agent-docs suites reach it the same way.
+The inline tests of the render module pin its text helpers only. `RenderCtx` itself is held by the suites that run the generator on fixture repositories: each kind of note comes out with the sections the vault linter requires, dependency and used-by bullets link only to notes that exist, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes are rendered, names with odd marks do not break the linter, a dead link of an agent's is mended into plain words, and a note an agent explained keeps its sections when the rules render it again. The explanation, decision, health and agent-docs suites reach it the same way.
 
 Left unprotected: summaries are checked only where a fixture quotes them. The cap on bullets and symbol names in dependency lists, the warning text of startup flows, and the rule that the home note lists hand-written folders only after `hand_zones` is set have no test aimed at them.
 

@@ -71,7 +71,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests pin the helpers on examples. `title_case` gives `Hash`, `Note Lifecycle` and `Cw Core`, so both separators are treated alike. `title_safe` keeps ordinary names whole (spaces inside, `%`, a lone `$`, Japanese, emoji, the Persian and family-emoji joiners) and changes a name only for a backtick, a line break or direction mark, `%%`, or two dollar signs. `path_span` leaves ordinary paths alone, including the `.github/workflows` path and a path with a colon, and changes the ones that could break a note. `count` and `join_and` have one example each for one, three, two and three items.
 
-The pipeline tests run the helpers through whole notes with folder, file, unit and workflow names that hold backticks or marks, and check that the vault still lints clean. The explanation, health, decisions and agent-docs suites only run them as part of generating a wiki.
+The pipeline tests run the helpers through whole notes with folder, file, unit and workflow names that hold backticks or marks (a source or test file, a workflow file, a folder named with marks), and check that the vault still lints clean. The explanation, health, decisions and agent-docs suites only run them as part of generating a wiki.
 
 Left unprotected: `count(0, ...)`, an empty list and a one-item list in `join_and`, a name with empty pieces such as a double underscore, `one_line` and `span` on their own, and nouns with an irregular plural. Nothing fails if those change.
 

@@ -58,7 +58,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-`Tally` has no test of its own. It is reached through the inline tests of the file map, which build units and folders from small lists of files and check the sentences made from the totals, and through the pipeline tests that generate whole notes for repositories of unparsed languages. There the totals show up as the file, line, folder and language counts in the notes' text, and the language list is checked in its cut form, such as two named languages or a named few and "other languages".
+`Tally` has no test of its own. It is reached through the inline tests of the file map, which build units and folders from small lists of files and check the sentences made from the totals, and through the pipeline tests that generate whole notes for repositories of unparsed languages, such as a Swift and AXAML repository, a flat one with two unmapped languages, and small folders that roll up into their parent. There the totals show up as the file, line, folder and language counts in the notes' text, and the language list is checked in its cut form, such as two named languages or a named few and "other languages".
 
 Through them the tests hold that a language list is ordered by file count and then by name, and that a folder counts once.
 

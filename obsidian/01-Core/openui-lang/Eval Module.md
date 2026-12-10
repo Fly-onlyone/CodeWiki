@@ -69,7 +69,7 @@ The inline tests hold the language rules of the evaluator. A statement may refer
 
 Outside tests use the evaluator as a client, through `cw_illustrate`. The plugin test reads the picture reference that the plugins give to agents (`pictures.md`) and checks that it follows the library: its limits are those of the code, and each program in its `openui` examples passes the review. The explanation tests submit notes with pictures and show that a bad picture is refused with its faults named, while a good one is woven into the note and keeps following the section that is sent.
 
-Left unprotected: the built-in list functions beyond what the expression test touches, short-circuit `&&` and `||` returning an operand, division by zero giving null, the depth limit of 64 for references, and the once-per-statement error report. A change there passes unless a case happens to use it.
+Left unprotected: the built-in list functions beyond what the expression test touches, short-circuit `&&` and `||` returning an operand, division by zero giving null, the depth limit for references, and the once-per-statement error report. A change there passes unless a case happens to use it.
 
 ## Gotchas
 

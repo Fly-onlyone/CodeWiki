@@ -54,8 +54,8 @@ Defined at the crate root:
 ## Used by
 
 - [[codewiki-app]] — from `APP_IDENTITY`, `after_hide`, `main`, `note_file`
+- [[Explanations Module]] — from `approve_keeping`, `brief`, `fits_all`, `record`
 - [[Query Module]] — from `answer`, `list_notes`, `notes_citing`, `overview`
-- [[Explanations Module]] — from `approve_keeping`, `brief`, `fits_all`, `reject`
 - [[codewiki-mcp]] — from `close_text`, `connected`, `open_text`, `waiting_text`
 - [[Api Module]] — from `health`, `pending_proposals`, `require_token`, `vault`
 - [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`, `vault_root`

@@ -92,7 +92,7 @@ Unprotected: a missing `git` program (the tests cannot remove it), git older tha
 ## Gotchas
 
 - Commits that touch only files a sync never reads (the vault, an editor's folder, ignored paths) never make the wiki look behind. Committing the wiki must not make it stale, and an agent ordered to sync would find nothing to change.
-- `Unlisted` knows less than the real walk: it ignores `.gitignore` and nested ignore files. A commit touching only such paths still counts as behind. That errs on the safe side.
+- `Unlisted` knows less than the real walk: it ignores `.gitignore`, a `.codewikiignore` in a folder below the root, and Go's `vendor` folder. A commit touching only such paths still counts as behind. That errs on the safe side.
 - Without a HEAD (no repository, or no commit yet) the answers are `None`, and `vault_is_behind` compares the two optional values directly.
 - `changed` and `recoverable` strip the path prefix of `root` inside a bigger checkout, because `status` names paths from the top of the checkout. Without that, a repository inside a bigger one would read wrong paths.
 - Git before 2.31 does not know `--path-format=absolute`. It echoes the flag as an output line and prints relative paths. The code skips that line and reads relative paths against the root.

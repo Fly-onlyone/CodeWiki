@@ -62,7 +62,7 @@ The tests hold that the counts and the queue agree: what `waiting_counts`, a syn
 
 The briefing and health tests show the numbers reach the session briefing and the health report, and the plugin tests show them in the plugin's output.
 
-Left unprotected: `total` is only tested through these paths, with no test aimed at its sum alone.
+Left unprotected: `total` is only reached through these paths, with no test aimed at its sum alone, and a note kept after its code is gone is not counted, which the tests of the retiring of notes cover only indirectly.
 
 ## Gotchas
 

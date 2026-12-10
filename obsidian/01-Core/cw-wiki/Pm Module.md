@@ -69,7 +69,7 @@ The inline tests hold the spelling of the commands for each manager:
 
 The test-map tests and the pipeline tests check the same strings from the other end. They build pnpm, yarn and bun repositories with lock files and test files, and compare the commands the notes print, for example a pnpm filter with a quoted scoped name and a plain `yarn jest` or `bun test` command for a single file.
 
-The plugin, briefing and explanation tests run this code only as a side effect of generating a wiki. They use no JavaScript fixture that I found, so they check nothing about these commands.
+The plugin, briefing and explanation tests reach this code only as a side effect of generating a wiki, and check no command from it.
 
 Unprotected: the quoting of names is covered only through the scoped-name case. A workspace member without a name, npm with a nested folder together with an exec, and a repository with two lock files have no case I could find. Whether a printed command really runs under the manager is not tested: the tests compare text only.
 

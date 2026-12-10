@@ -42,7 +42,8 @@ Then `link_imports` ([[Lang Module]]) sorts out Python, Java, Kotlin, C# and Go 
 - `pub struct Unlisted` — what `list_files` never lists, told from a repo-relative path alone, without a walk: the vault, a folder of `SKIP_DIRS`, a `.git` link, and what the `.codewikiignore` at the root names. A change to such a path cannot change the wiki. It is not the whole of what the walk leaves out: `.gitignore`, a `.codewikiignore` in a folder below the root and Go's `vendor` are not asked. A path this does not cover may therefore still be left out, so a caller that takes "not covered" for "may matter" errs on the safe side only.
 - `pub fn list_files(root: &Path) -> Result<Vec<String>>` — list indexable files under `root`, sorted, honoring `.gitignore`.
 - `fn inner_doc(source: &str) -> String` — leading `//!` documentation of a file.
-- `fn merge_partial(symbols: &mut [Symbol], part: &Symbol)` — the parts of a C# partial type are one symbol. The part that says most about it stands for it: the one with the documentation comment, then the one that lists the base types. What another part carries, its attributes and a comment the first lacks, is added.
+- `fn merge_partial(first: &mut Symbol, part: &Symbol)` — the parts of a C# partial type are one symbol. The part that says most about it stands for it: the one with the documentation comment, then the one that lists the base types. What another part carries, its attributes and a comment the first lacks, is added.
+- `fn first_seen(seen: &mut HashMap<String, usize>, qualified: &str, at: usize) -> bool` — whether `qualified` is new, and if so, note that its symbol goes at `at`.
 - `fn merge_package(symbols: &mut [Symbol], at: usize, part: &Symbol)` — the parts of a Go package are one module. The file that stands for it is the first one that is not a test file, and its documentation is the first comment any file of the package has above its `package` clause.
 - `pub fn scan_repo(root: &Path) -> Result<RepoFacts>` — scan the whole repository at `root`.
 
@@ -51,8 +52,8 @@ And 1 more private item with no comment.
 ## Depends on
 
 - [[Lang Module]] — uses `link_imports`, `nuget_ids`, `resolve_ts_import`, `ts_module`
+- [[Resolver]] — uses `new`, `resolve`, `visit_all_globs`, `with_crates`
 - [[Actions Module]] — uses `MAX_WORKFLOW_BYTES`, `parse_workflow`, `too_large`
-- [[Resolver]] — uses `new`, `resolve`, `with_crates`
 - [[Model Module]] — uses `Edge`, `FileRecord`
 - [[C Module]] — uses `CInput`, `parse_c`
 - [[Go Module]] — uses `package_name`, `parse_go`
@@ -72,7 +73,7 @@ And 1 more private item with no comment.
 
 ## Tested by
 
-31 tests inline in `crates/cw-parse/src/scan.rs`.
+32 tests inline in `crates/cw-parse/src/scan.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
@@ -89,12 +90,14 @@ cargo test -p cw-wiki --test testmap
 
 The inline tests write fixture repositories into temporary folders and run `scan_repo` or `list_files` on them. They are the broadest tests of the parser crate, because they cross every language and the resolver.
 
+In a test build, `scan_repo` can resolve a second time with the glob search switched to visit every glob target (`COMPARE_WITH_FULL_GLOBS`), and it asserts that both runs give the same edges and outside uses. A fixture that turns this on also proves that the glob index of the [[Resolver]] changes no answer. A normal run has no second pass.
+
 They hold in place:
 
 - What the walk lists: files named by `.codewikiignore`, the vault at the root, `target`, `node_modules` and similar are left out, and a nested folder called `obsidian` or a file called `target` is kept. `Unlisted::covers` never covers a path the walk lists.
 - A Rust fixture with two crates gives the right crates, symbols, doc text, edges with confidence, and the outside use of `serde`.
 - Scanning twice gives the same facts.
-- Per language, a fixture checks that names, packages and imports link: Python, JavaScript, TypeScript with `tsconfig` aliases, a pnpm package, Java, Kotlin with Java, C#, Go, and C and C++ (header and source pairs, a vendored tree, unbound declarations).
+- Per language, a fixture checks that names, packages and imports link: Python, JavaScript, TypeScript, Java, Kotlin, C#, Go, and C and C++.
 - Names do not match across languages, and a call edge keeps its first place.
 - Workflow files are found only directly in `.github/workflows` with a `.yml` or `.yaml` ending, come back in path order, and a non-UTF-8 file gets a problem. A file over the size limit gets the same sentence in LF and CRLF form.
 

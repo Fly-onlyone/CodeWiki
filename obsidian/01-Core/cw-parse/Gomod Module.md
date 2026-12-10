@@ -77,7 +77,7 @@ The inline tests feed literal file text to the readers and compare the parsed va
 - `guess_package_name` turns import paths into the name Go code uses: it drops `/v5`, `.v3`, `go-` and `-go`, and makes other characters safe.
 - `GoModules` maps files to packages and import paths to folders, with the nearest module winning. See [[GoModules]].
 
-The `cw-wiki` tests (explanations, health, pipeline, test map) run Go repositories with a `go.mod`, `go.sum` and a `go.work` through a whole scan. They check the written notes: the Go module build file, dependency versions with the locked version, and the workspace.
+The `pipeline` and test map tests of `cw-wiki` run Go repositories with a `go.mod`, `go.sum` and a `go.work` through a whole scan. They check the written notes: the Go module build file, dependency versions with the locked version, and the workspace. The explanation and health tests do not depend on these readers.
 
 Left unprotected: a malformed line is dropped silently and no test asserts that. A pre-release version such as `v1.0.0-rc1` is not tested in `version_key`, so the tie it makes goes unchecked. `go.work` `replace` lines and a `use` of an absolute path have no test.
 

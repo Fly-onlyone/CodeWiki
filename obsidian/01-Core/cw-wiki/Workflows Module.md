@@ -88,7 +88,7 @@ cargo test -p cw-wiki --test pipeline
 
 The tests inline in the module hold the shell reading: a script is split into the commands a person would run, comments and control words are left out, and a pipe keeps only its first command. They hold the group, `case` and here-document rules, including that a long run of closing parentheses is read in one pass. They hold that a folder over the cap names no unit, that a `cd` moves the lines after it, and that the view finds called workflows, local actions, unused actions and the Dependabot file. Titles are checked against marks, invisible characters and long or wide names.
 
-The pipeline tests send whole workflow files through the wiki and check the notes. The briefing and explanation tests use workflow notes to check what waits for an agent. The plugin tests name workflow notes in the writer instructions.
+The pipeline tests send whole workflow files through the wiki and check the notes: a file that does not parse still gets a note, a name with a backtick passes the linter, a job that calls an unreadable workflow links to its note, a local action is a source of the note that uses it, and the size limits hold for thousands of names, many commands, long folders and an empty workflow name. The briefing and explanation tests use workflow notes to check what waits for an agent and which sections it may write. The plugin tests name workflow notes in the writer instructions.
 
 Left unprotected: shell the reader does not model, such as a command built by a variable, and the caps on listed jobs, steps and names, which this module sets and the renderer applies.
 

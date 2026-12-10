@@ -18,30 +18,36 @@ This module is name resolution without a compiler. It takes the per-file facts o
 
 `Resolved` is the result: a list of edges and a list of `ExternalUse` rows. An `ExternalUse` says that a file uses a package outside the repository, and which names it takes from it. `leaves` trims that list so a module is left out when a name inside it is listed, for example `de` beside `de::Visitor`.
 
-The rest are helpers and word lists. For Rust visibility, `home_module` gives the module a symbol lives in, and for a method it skips the type too. `within` tests nesting. `visible_from` decides whether code in a module can name a symbol: private items only inside their module, `pub(crate)` items only inside their crate. `is_separate_target` marks files under `tests`, `benches` or `examples` outside `src`, which behave as crates of their own.
+For Rust visibility, `home_module` gives the module a symbol lives in. `within` tests nesting. `visible_from` decides whether code in a module can name a symbol: private items only inside their module, `pub(crate)` items only inside their crate. `is_separate_target` marks files under `tests`, `benches` or `examples` outside `src`, which behave as crates of their own.
 
-The `COMMON_*_METHODS` lists (Rust, C#, Go, Kotlin, C and C++) hold method names that the platform library has almost everywhere, such as `len` or `Add`. The resolver uses them to refuse a name-only guess on a receiver of unknown type. `Want` tells the C and C++ lookup whether a name stands for a module, a type, a call or a value.
+The `COMMON_*_METHODS` lists hold method names that the platform library has almost everywhere. The resolver uses them to refuse a name-only guess on a receiver of unknown type. `Want` tells the C and C++ lookup whether a name stands for a module, a type, a call or a value.
+
+A module with glob imports (`use a::*`, or a barrel file that re-exports others) must ask each glob target whether it can give a name. To avoid asking every target for every name, the resolver builds a glob index the first time a module is asked. It splits the graph of glob targets into strongly connected components, so a cycle of barrels is one unit. Each `Comp` knows which first segments it provides within `GLOB_HOPS` links. A module with at most `FEW_GLOBS` targets keeps one component for each target. A bigger one, a barrel, groups targets by shared component and maps each name to its groups. A component that cannot be told is `open` and is always searched. `INDEX_NAMES` bounds the names all indexes may hold; past it each target is tested, with the same answer.
 
 ## Items
 
 - `pub struct ExternalUse` — A `use` of a crate that is not part of the repository.
 - `fn leaves(names: BTreeSet<String>) -> Vec<String>` — `names` without each one that only leads to another: `de` beside `de::Visitor`.
 - `pub struct Resolved` — public struct; used by `Resolver::resolve`.
-- `const TOOLCHAIN_CRATES: [&str; 5]` — crates that ship with the toolchain; never reported as integrations.
 - `fn home_module(symbol: &Symbol) -> &str` — the module a Rust symbol is declared in: its qualified name without its own name, and without the type for a method (`module::Type::name`).
 - `fn within(module: &str, outer: &str) -> bool` — `module` is `outer` or nested inside it.
 - `fn is_separate_target(file: &str) -> bool` — A file of an integration test, a bench or an example: a crate of its own, whose items the library cannot name.
 - `fn visible_from(symbol: &Symbol, module: &str) -> bool` — whether Rust code in `module` can name `symbol`: a private item in its own module and the ones inside it, a `pub(crate)` item in its crate, and an item of a test, bench or example only from that file.
-- `const COMMON_METHODS: [&str; 64]` — method names so common in the standard library that a receiver of unknown type almost never means a repository method of the same name.
-- `const COMMON_CSHARP_METHODS: [&str; 52]` — the same for C#, whose method names are capitalized. The lookup is by exact name, so `Add` and `add` stay apart.
-- `const COMMON_GO_METHODS: [&str; 52]` — the same for Go, whose exported names are capitalized: methods of the standard library that nearly every receiver of unknown type has.
-- `const COMMON_KOTLIN_METHODS: [&str; 81]` — the same for Kotlin: the scope functions, the collection and string extensions and the infix functions of its standard library, which any receiver of unknown type may be given. They are extension functions of the platform, so a repository function of the same name is no answer.
-- `const COMMON_C_METHODS: &[&str]` — the same for C and C++: the calls of the standard library, the C library and the usual containers that a receiver of unknown type nearly always means.
 - `enum Want` — what a name stands for at the place it is written, in C and C++ code.
-- `fn same_language(a: Language, b: Language) -> bool` — private function, returns `bool`; called by `Resolver::by_bare_name`.
+- `fn same_language(a: Language, b: Language) -> bool` — private function, returns `bool`; called by `Resolver::scan_bare_name`.
 - [[Resolver]] — struct
+- `type BareKey = (String, Language, String, bool)` — what `Resolver::by_bare_name` answers for: the name, the language of the caller, the crate of its module, and `private_here`.
+- `const FEW_GLOBS: usize` — A module with at most this many glob targets tests each of them: a test is one probe of a set the targets share, and stores nothing for the module.
+- `const INDEX_NAMES: usize` — the names that the unions of components and the indexes of barrels may hold together. Past it a component may provide any name and a barrel tests each of its targets, which costs time and no memory.
+- `fn index_names() -> usize` — private function, returns `usize`; called by `Resolver::new`.
+- `fn is_ambiguous(path: &str) -> bool` — whether a path's text may split into segments other than its own.
+- `struct Follows` — the segments that follow each prefix of the paths the resolver knows, and the paths whose text cannot be told from other paths (a colon at an end of a segment).
+- `const GLOB_HOPS: usize` — A name is searched for this many globs away from a target at most: a search goes no deeper than `MAX_REEXPORT_DEPTH`.
+- `struct Comp` — A strongly connected component of the graph of glob targets (a target leads to the targets its module globs). What a component provides is its own first segments and what the components it leads to provide, up to `GLOB_HOPS` away. A component with one link holds that link and no copy of its names, so a chain of targets costs a little for each; one with several links holds the union, which is then shared by every target that leads to it.
+- `enum Closure` — what `Comp::closure` found.
+- `enum GlobIndex` — the glob targets of one module that can provide a name, by position in its list of globs (see `Resolver::glob_positions`).
 
-And 1 more private item with no comment.
+And 7 more items.
 
 ## Depends on
 
@@ -51,7 +57,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Resolver]] — from `by_bare_name`, `lookup_c`, `resolve`, `resolve_abs`
+- [[Resolver]] — from `Resolver`, `build_glob_index`, `finish_component`, `follows`
 - [[Scan Module]] — from `RepoFacts`
 - [[Manifests Module]] — from `describe`
 - [[Index]] — from `external_uses`
@@ -59,10 +65,13 @@ And 1 more private item with no comment.
 
 ## Tested by
 
+32 tests inline in `crates/cw-parse/src/resolve.rs`.
+
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
 - and 4 more
 
 ```sh
+cargo test -p cw-parse --lib resolve::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test contracts
@@ -75,25 +84,26 @@ cargo test -p cw-wiki --test health
 
 ## What the tests protect
 
-`crates/cw-parse/src/resolve.rs` has no tests inside it. The code is held by the scan tests in `crates/cw-parse/src/scan.rs`, which write a small repository to a temporary folder, run `scan_repo` and check the edges and outside uses that come out. The `cw-wiki` test files also scan fixtures, but they check the generated wiki, not edges.
+The tests inside `crates/cw-parse/src/resolve.rs` hold the glob index, and the scan tests in `crates/cw-parse/src/scan.rs` hold the edges and outside uses the whole resolver produces from a small repository. The `cw-wiki` test files scan fixtures too, but they check the generated wiki, not edges.
 
-The scan tests hold in place:
+The inline tests promise one thing about the index: it never changes an answer. They build worlds of barrels, chains, diamonds, cycles, aliases, folder modules and opaque Go, Kotlin and C# namespaces, and compare the indexed lookup with a mode that visits every glob target. They also hold in place:
 
-- A call through a re-export reaches its target with High confidence, and trait impls and type mentions become Implements and References edges. File-to-file Imports edges and Declares edges exist.
-- An import of a package outside the repository becomes an `ExternalUse` with its names, and nothing else does.
-- Names never match across languages, though C and C++ may meet.
-- A call edge keeps the place of the first call.
-- A bare method name matches only in a crate the caller depends on.
-- Language specifics: Python roots, TypeScript path aliases, pnpm workspace packages, Java and Kotlin in one package, C# namespaces, Go modules and dot imports, and C and C++ header and source pairs, vendored trees, and a name that two headers both declare, which stays unbound.
-- A scan twice over the same files gives the same result.
+- A search goes six globs deep and no further, and a name the module defines beats its globs.
+- A segment that holds a colon, or one ambiguous path, never hides an answer, and one such path leaves an unrelated barrel indexed.
+- With no room for names, a barrel tests each target and a union may provide any name, and the answers stay the same.
+- Work grows slowly: names read through a barrel cost a few steps each, a target that many modules glob is stored once, and a chain costs a little for each link.
 
-Left unprotected: no test names the `COMMON_*_METHODS` lists, so a name added to or removed from one is not caught unless a scan fixture uses it. `visible_from` for private and `pub(crate)` items, the file-of-its-own rule for tests, benches and examples, and the cut-off for long re-export chains have no test named for them. `leaves` is checked only if a fixture produces nested names.
+The scan tests hold the edge rules: calls through a re-export are High confidence, outside uses carry their names, names never match across languages except C with C++, a bare method name matches only in a crate the caller depends on, and a scan run twice gives the same result.
+
+Left unprotected: no test names the `COMMON_*_METHODS` lists, so a name added to or removed from one passes unless a fixture uses it. `visible_from`, the separate-target rule for tests, benches and examples, and `leaves` are checked only if a fixture reaches them.
 
 ## Gotchas
 
 - Each `COMMON_*_METHODS` list is for one language and is matched by exact name, so `Add` and `add` stay apart. A call on an unknown receiver with a listed name is almost never a repository method, so only a private method of the caller's own module can match.
 - `TOOLCHAIN_CRATES` keeps `std`, `core`, `alloc`, `proc_macro` and `test` out of the outside-package report.
-- `MAX_REEXPORT_DEPTH` caps how far a chain of re-exports is followed. A longer chain is not followed, and the name stays unresolved.
+- `MAX_REEXPORT_DEPTH` caps how far a chain of re-exports is followed, and `GLOB_HOPS` uses the same limit for globs. A longer chain is not followed, and the name stays unresolved.
+- The glob index must give the same answer as visiting every target. When a new import or glob form is added, `leads_anywhere` and `is_unknown` must call the target open, or the index would hide a real match.
+- A component chain is dropped without recursion on purpose, so a very long chain of barrels cannot overflow the stack.
 - `ExternalUse` names are in name order and use the language's own style: `extract::Path` for Rust, `adapters.HTTPAdapter` for Python and Java.
 - `same_language` treats C and C++ as one language, so they can match each other by name. Any other pair of languages never does.
 

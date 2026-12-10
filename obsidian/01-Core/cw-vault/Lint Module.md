@@ -91,7 +91,7 @@ Unprotected: the exact word count at each limit, and the extra section names tha
 - Inline code is stripped before the tag and link checks, so a code span can hold `#word` safely.
 - Length limits differ by kind: the smallest for most kinds, a large one for module, crate, type, suite and workflow notes, a middle one for integrations. Exceeding them is only a warning.
 - Mermaid diagrams outside a flow, workflow or operations note give a warning in strict mode only.
-- The note-writing skill follows these rules by hand. A test in the `codewiki` crate checks that the skill and the lint agree.
+- The note-writing skill follows these rules by hand. Tests in the `codewiki` crate check that the skill and the lint agree on templates and limits.
 
 ## See also
 

@@ -4,7 +4,7 @@ tags: [integration]
 
 # gpui_kit
 
-> External crate `gpui_kit`, imported by 20 source files.
+> External crate `gpui_kit`, imported by 19 source files.
 
 ## What it does
 
@@ -12,16 +12,16 @@ tags: [integration]
 
 ## Used for
 
-Imported by 20 source files. Main users:
+Imported by 19 source files. Main users:
 
 - [[Backdrop Module]] — imports `AnyElement`, `App`, `Bounds`, `ContentMask` and 25 more
-- [[Diagrams Module]] — imports `Image`
 - [[Doc View Module]] — imports `AnimationExt`, `AnyElement`, `App`, `Bounds` and 39 more
 - [[Fonts Module]] — imports `App`
 - [[Glass Module]] — imports `App`, `Div`, `Hsla`, `ParentElement` and 8 more
 - [[Icons Module]] — imports `App`, `AssetSource`, `Hsla`, `Result` and 3 more
 - [[Illustration Module]] — imports `*`, `component::ActiveTheme`, `component::Icon`, `component::Sizable` and 3 more
 - [[Motion Module]] — imports `App`, `Global`
+- [[Outline Module]] — imports `EntityId`, `base::text::DocumentHeading`
 
 ## Configuration
 

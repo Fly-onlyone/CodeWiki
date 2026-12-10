@@ -129,9 +129,10 @@ The app has Windows-only outside dependencies: the tray icon, the autostart regi
 - [[cw-parse]] reads GitHub Actions workflow files with the YAML crate `serde-saphyr`, with its default features off and only `deserialize` on. Keep it that way: it is the only YAML reader in the engine, and `crates/cw-parse/src/actions.rs` sets its own size and alias limits on it.
 - [[openui-lang]] has no dependencies on purpose, and [[cw-illustrate]] builds on it. Do not add a UI dependency to it.
 - A change to the controls is made in the `gpui-mui` repository and released there. The app takes it by raising the version in `crates/codewiki-app/Cargo.toml`. The lock file pins the version the app builds with.
-- A dependency with both a path and a version must keep that version equal to the target crate's own version (0.8.1). Raise them together, or a publish build fails to resolve.
+- A dependency with both a path and a version must keep that version equal to the target crate's own version, which `Cargo.toml` at the root sets for the whole workspace. Raise them together, or a publish build fails to resolve.
 - [[cw-mermaid]] turns merman's default features off on purpose: they pull in the EPL-2.0 ELK layout. A PNG render needs the `system-fonts` feature, or every raster render fails.
 - The app's `windows`, `windows-sys` and `windows-registry` crates are already in the tree through GPUI. Keep their versions and features in line with GPUI, or the build pulls in a second copy.
+- The app's `markdown` parser is a dev-dependency only, used by tests of the notes' text view. It does not appear in the diagram and does not ship.
 
 ## See also
 

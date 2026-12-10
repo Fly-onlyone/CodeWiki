@@ -99,7 +99,7 @@ The unit tests inside `crates/cw-core/src/logs.rs` hold most of the module:
 
 `crates/cw-client/tests/log_secrets.rs` runs a real request against a local fake server at Trace level and checks that the log holds no token, query or body. This is the end to end proof of the secret filter.
 
-`crates/cw-embed/tests/wire.rs` and `crates/cw-server/tests/api.rs` only use the logger to run; I found no check about logs in them.
+`crates/cw-embed/tests/wire.rs` and `crates/cw-server/tests/api.rs` reach the logger only because the programs under test use it. They name no log folder, file or level, and I found no check about logs in them.
 
 Left unprotected: the panic hook, the start line text, `init_with` with a wrapper, and `init_console`.
 

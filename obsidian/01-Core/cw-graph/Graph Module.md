@@ -44,7 +44,7 @@ cargo test -p cw-wiki --test refactor
 
 An inline test holds the construction rules. Node names come out sorted and without duplicates. Two edges between the same pair add their weights. A self loop is dropped. The outgoing and incoming lists agree, the edge count counts the merged edge once, and the symmetric view carries the summed weight.
 
-The wiki test files build graphs through the analysis of small repositories, so they run this code on real edges. Their checks are about notes and reports, not about the graph itself.
+The wiki test files (`crates/cw-wiki/tests/pipeline.rs` and the others listed) build graphs through the analysis of small repositories, so they run this code on real edges. Their checks are about notes and reports, not about the graph itself. The explanation tests in `crates/cw-wiki/tests/explanations.rs` are about saving written notes and reach the graph only as a side effect.
 
 What they leave unprotected: `from_edges` is not tested on its own, so nothing checks that edge kinds are filtered or that a confidence turns into the expected weight. The `id` lookup, `is_empty`, and an edge naming a node that was not listed are also not checked directly.
 

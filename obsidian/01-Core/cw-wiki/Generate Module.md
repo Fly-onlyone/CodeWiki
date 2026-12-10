@@ -34,6 +34,7 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 
 - `pub const TEMPLATE_VERSION: u32` — bump when rendering changes in a way that should refresh every note.
 - [[Report]] — struct
+- `pub struct LintRuleCount` — what one lint rule warned about in a run.
 - `fn some_of(paths: &[String]) -> String` — the first few of `paths`, and how many more there are.
 - `fn notes(count: usize) -> String` — `1 note` or `3 notes`.
 - `pub struct KeptGone` — A note a sync left in the vault although its subject is gone.
@@ -42,18 +43,17 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 - `fn adopted_kind(path: &str, note: &Note) -> NoteKind` — kind of a note that CodeWiki did not write, from its name and tags.
 - `fn cited_sources(note: &Note, file_hashes: &HashMap<&str, &str>) -> Vec<SourceRef>` — source files named in a note's `## Source` section that exist in the repo.
 - `adopt_existing` — register notes found on disk that the manifest does not know.
-- `fn unit_subfolder(path: &str) -> Option<&str>` — the folder a vault path is in, when it is below a unit of `01-Core`.
-- `fn file_stem_lower(path: &str) -> String` — the name of the note at a vault path: its file name without `.md`, lowercased, as the registry compares names.
-- `fn movable(id: &str) -> Option<(&str, &str)>` — what a note describes, for the kinds of subject that can move: the kind and the name alone, without the place. `type:engine::pricing::Price` gives `("type", "Price")`.
 - `generate` — generate or update the vault of the repository at `root`, reading nothing but the repository: a package from outside it is described only by what an earlier run kept in the vault.
 - `generate_with` — `generate`, with `packages` to say what a package from outside the repository is.
-- `const CARRIED: &str` — how a line of `NoteEntry::behind` starts that says the note followed its subject to another place in the code.
 - `fn file_bytes(root: &Path, path: &str) -> Option<Vec<u8>>` — the bytes of the repository file `path`; nothing for a file that is gone or leaves the repository.
+- `changed_sources` — the files an explanation was written from that read otherwise now, as one line of `NoteEntry::behind` each. `known` holds the hashes a scan just made; a file it lacks is hashed from disk. A sync and a submission both decide by this, so that the queue, the counts and the next sync agree.
+- `pub(crate) const CHANGED: &str` — how a line of `NoteEntry::behind` ends that names a file that reads otherwise.
+- `pub(crate) const GONE: &str` — how a line of `NoteEntry::behind` ends that names a file that is gone.
 - `pub(crate) fn file_hash(root: &Path, path: &str) -> Option<String>` — the hash of the repository file `path` as it is now, made as a scan makes it; nothing for a file that is gone or leaves the repository.
 - `pub(crate) fn hash_holds(root: &Path, path: &str, hash: &str) -> bool` — whether the repository file `path` is as it was when the vault recorded `hash` for it. A hash recorded before a scan read CRLF as LF is of the file's raw bytes: it holds while those bytes stay the same, or every file with CRLF line endings would read as changed.
 - `struct Links<'a>` — which links of a note lead to a note once this run is over.
 
-And 9 more items.
+And 15 more items.
 
 ## Depends on
 
@@ -69,16 +69,19 @@ And 9 more items.
 ## Used by
 
 - [[cw-wiki]] — from `a_moved_note_keeps_a_name_that_is_unique_in_the_vault`, `a_second_sync_of_a_tested_repository_writes_nothing`, `an_explained_python_module_survives_the_change_of_its_module_path`, `an_explanation_follows_its_subject_to_a_new_place`
-- [[Explanations Module]] — from `brief`, `changed_since_sync`, `submit`
+- [[Explanations Module]] — from `brief`, `changed_files`, `changed_since_sync`, `gone_files`
 - [[Report]] — from `Report`, `summarize`
 - [[Service Module]] — from `run_update`
 
 ## Tested by
 
+3 tests inline in `crates/cw-wiki/src/generate.rs`.
+
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
+cargo test -p cw-wiki --lib generate::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations
@@ -97,7 +100,7 @@ The suites that list this module run the whole generator against temporary repos
 - CRLF files and raw byte hashes do not cause false changes.
 - The workflow notes of a repository with CI are written and synced like any other note.
 
-Left unprotected: no test aims at the rule that a style error in one draft stops the whole run, and the ways adoption, moves and gone notes interact are checked only for the cases the fixtures build.
+Left unprotected: no test aims at the rule that a style error in one draft stops the whole run, and the ways adoption, moves and gone notes interact are checked only for the cases the fixtures build. The skipping of folders such as `_Templates` when notes are adopted has no test of its own that I found.
 
 ## Gotchas
 

@@ -42,7 +42,7 @@ And 3 more private items with no comment.
 ## Used by
 
 - [[Index]] — from `collect`, `edges`, `edges_from`, `edges_to`
-- [[cw-index]] — from `document_opening`, `documents`, `nearest`, `prune_vectors`
+- [[cw-index]] — from `document_opening`, `documents`, `matches`, `nearest`
 - [[Repo]] — from `at`, `build`, `new`
 - [[Vectors Module]] — from `delete`, `upsert`
 - [[Analyze Module]] — from `analyze`, `metrics_map`

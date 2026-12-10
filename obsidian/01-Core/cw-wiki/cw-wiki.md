@@ -17,7 +17,7 @@ The crate that turns a scanned repository into a wiki, and answers questions abo
 
 ## How it works
 
-The crate root only lists modules and re-exports a few names: `analyze`, `dependency_graph`, `generate`, `generate_with`, `Report`, `KeptGone`, `Moved`, `TEMPLATE_VERSION`, `Plan`, `Planned`, `Repo` and `Subject`. The work falls into groups.
+The crate root only lists modules and re-exports a few names: `analyze`, `dependency_graph`, `generate`, `generate_with`, `Report`, `KeptGone`, `LintRuleCount`, `Moved`, `TEMPLATE_VERSION`, `Plan`, `Planned`, `Repo` and `Subject`. The work falls into groups.
 
 - Generation: [[Plan Module]] picks the notes, [[Units Module]] names the top-level parts, [[Render Module]] writes Markdown, and [[Generate Module]] runs the whole pipeline: scan, plan, freeze names, render, lint, write. `Gone Module` decides what happens to notes whose subject is gone.
 - Shared helpers: [[Words Module]] holds the word helpers and the rules that make names safe in a note. [[Zones Module]] holds the vault folders and the `cut` rule for note limits.
@@ -75,7 +75,7 @@ Defined at the crate root:
 
 ## Depends on
 
-- [[Explanations Module]] — uses `Brief`, `DEFAULT_LIMIT`, `MAX_LIMIT`, `MAX_SECTION_WORDS`
+- [[Explanations Module]] — uses `Brief`, `DEFAULT_LIMIT`, `MAX_LIMIT`, `MAX_READ`
 - [[Workflows Module]] — uses `MAX_JOBS_LISTED`, `MAX_NAMES_LISTED`, `MAX_STEPS_LISTED`, `Target`
 - [[Git Module]] — uses `at_head`, `head_commit`, `history_paths`, `is_linked_worktree`
 - [[Ci Module (render)]] — uses `label_words`, `list_and`, `list_with`, `node_label`
@@ -92,7 +92,7 @@ Defined at the crate root:
 
 ## Tested by
 
-188 tests inline in the crate's source files.
+192 tests inline in the crate's source files.
 
 - [[Tests of cw-wiki]]
 - [[Tests of cw-wiki (pipeline.rs)]]
@@ -105,11 +105,11 @@ cargo test -p cw-wiki
 
 The crate's tests are mostly end to end: each builds a small fixture repository in a temporary folder, often with real git history, and calls one engine function. The suite notes give the full list; in short they hold these promises of the crate.
 
-- The agents' queue and submissions: what waits and in which order, how a submission is woven into a note, which faults refuse it (including the rules for test and CI notes), and that an owner-edited note gets a proposal.
+- The agents' queue and submissions: what waits and in which order, how a submission is woven into a note, which faults refuse it (including the rules for test and CI notes), what a submit remembers about the files it was written from, and that an owner-edited note gets a proposal.
 - The test map: which test files reach which source files, in each supported language, the command that runs them, and the tests a change can break.
 - The session briefing and the end-of-turn order, including when a sync is ordered.
 - Git facts, health, hotspots, blast radius, change risk, coverage import, contracts, decisions, refactoring suggestions, security findings and the agent documents the wiki writes.
-- The whole pipeline: generating a wiki, updating it, moving notes with their subject, keeping explanations, notes for unparsed languages, and the notes about tests and workflows (in the large pipeline file with its own suite note).
+- The whole pipeline: generating a wiki, updating it, the report with its lint breakdown, moving notes with their subject, keeping explanations, notes for unparsed languages, and the notes about tests and workflows (in the large pipeline file with its own suite note).
 
 Left unprotected: no test runs the commands the test map writes, so a command can be well formed and still fail in a real toolchain. The crate root's re-exports and the order of the groups have no test of their own. Server and app behaviour on top of this crate is tested in their own crates.
 
@@ -117,7 +117,7 @@ Left unprotected: no test runs the commands the test map writes, so a command ca
 
 - `commands`, `gone`, `level`, `rustscan`, `words` and `workflows` are private modules. Use them through the public modules that wrap them. `zones` is public. `explain`, `ci` and `test_notes` are not modules of the crate root: they are private children of `render`.
 - `TEMPLATE_VERSION` is exported from `generate`. A change to how notes are laid out is tied to it, so check it when you change a template.
-- `KeptGone` and `Moved` are re-exported so callers can read what a sync did with notes whose code is gone or moved. They are part of `Report`.
+- `KeptGone`, `LintRuleCount` and `Moved` are re-exported so callers can read what a sync did with notes whose code is gone or moved, and which lint rules warned. They are part of `Report`.
 - The manifest gives the two sibling crates `cw-embed` and `cw-illustrate` an explicit version next to their path, while the other workspace crates have a path only. When the workspace version changes, change those two numbers too, or a release build that resolves them by version breaks.
 - `cw-illustrate` is listed twice: once as a normal dependency with a version, and once under `[dev-dependencies]` with a path only. Tests use the second entry, so it needs no version bump.
 

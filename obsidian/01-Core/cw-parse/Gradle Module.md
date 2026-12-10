@@ -48,7 +48,7 @@ An inline test feeds a version catalog to `parse_version_catalog` and checks eac
 - `accessor` turns the alias `kotlinx-coroutines-core` into `libs.kotlinx.coroutines.core`.
 - `[plugins]` entries are not libraries, and text that is not TOML gives an empty list.
 
-The `pipeline` test of `cw-wiki` runs a Kotlin and Java Gradle repository through a whole scan and checks that the written notes name the dependencies with their versions, such as `slf4j` and `coroutines`, and the `build.gradle.kts` file. It shows the catalog reaches the notes through `jvm_requirement`.
+The `pipeline` test of `cw-wiki` runs a Kotlin Gradle repository with a `gradle/libs.versions.toml` through a whole scan. Its build script uses the alias `libs.slf4j.api`, so the test shows the catalog reaches the written notes through `jvm_requirement`.
 
 Left unprotected: the `prefer` version key, an entry that has no readable group and name (skipped), and a catalog with a name other than `libs`, which this reader does not take. No test shows what happens with a BOM-managed entry beyond the empty version.
 

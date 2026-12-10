@@ -86,7 +86,7 @@ The inline tests feed `CMakeLists.txt` text and a list of file paths to `read_cm
 - `PARENT_SCOPE` hands a variable to the parent. Function bodies are skipped, a source behind an unknown variable or a generator expression is dropped, and both branches of an `if` give targets.
 - `find_package`, `FetchContent_Declare` and CPM calls become packages with their versions. `gtest_discover_tests` and `add_test` register tests, and a link to an alias lands on the real target.
 
-The `pipeline` and `testmap` tests of `cw-wiki` use small C and C++ projects with a real `CMakeLists.txt`. They check that the build file shows up in the written notes, that the build commands are right, and that the test executable is not a unit and CTest runs it.
+The `pipeline` and `testmap` tests of `cw-wiki` use small C and C++ projects with a real `CMakeLists.txt`. They check that the build file shows up in the written unit and operations notes as a CMake build file, that the build commands (configure, build, `ctest`) are written, and that the test executable is not a unit and CTest runs it.
 
 Left unprotected: `GLOB_RECURSE`, `list(PREPEND)` and `REMOVE_ITEM`, the depth limit of 16 for subdirectories, and `declared_packages` on its own have no test I found. `normalize` for paths that leave the repository is also untested here.
 

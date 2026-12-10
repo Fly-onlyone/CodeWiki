@@ -85,7 +85,7 @@ The tests inside `crates/cw-core/src/settings.rs` hold the order of lookup and t
 - A secret from the environment is used and not described.
 - On Windows, a saved secret is encrypted in the file and read back; a secret that cannot be decrypted counts as missing.
 
-The larger suites (for example `crates/cw-server/tests/api.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/codewiki/tests/hook.rs`) reach `Resolved` only because the code under test loads settings from a temporary data folder; they check their own behaviour.
+The server tests in `crates/cw-server/tests/api.rs` reach `Resolved` through the settings endpoint. They check that a fresh server reports the defaults with their source as `default`, that a saved provider or model then shows as `saved`, that a blank value falls back to the default, and that an API key is never echoed back in an answer. The other suites (for example `crates/cw-wiki/tests/briefing.rs`, `crates/codewiki/tests/hook.rs`) reach `Resolved` only because the code under test loads settings from a temporary data folder; they check their own behaviour.
 
 Left unprotected: a blank variable counting as not set, the `Unreadable` state shown to a settings page on non-Windows systems, and `get` for a name that is not a setting. The saved-secret test runs on Windows only.
 

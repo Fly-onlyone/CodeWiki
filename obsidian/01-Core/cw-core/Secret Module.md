@@ -83,7 +83,7 @@ On every system:
 - An empty secret and an empty or non-hex stored text are refused.
 - The hint is the last four characters of a long secret, counted in characters not bytes, and empty for a secret shorter than twelve characters.
 
-The larger suites that list this module (settings in `crates/cw-server/tests/api.rs`, `crates/codewiki/tests/hook.rs` and others) reach it only through saving or loading settings; they do not test the encryption.
+The server tests in `crates/cw-server/tests/api.rs` save an API key through the settings endpoint and check that the key never appears in an answer or in a later read, and that the settings file holds no plain key. The other larger suites (`crates/codewiki/tests/hook.rs` and others) reach this module only through saving or loading settings.
 
 Left unprotected: the fixed mix-in text of the Windows call, decryption by another user or machine (not testable in one run), and memory freeing after the system call.
 

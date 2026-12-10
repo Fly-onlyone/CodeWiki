@@ -88,7 +88,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests pin the small text helpers on hand-made strings: the lowercasing of a summary's first letter (code, acronyms and product names keep their capital) and the override stubs for C++, C# and Kotlin members.
 
-The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces: each kind of note has the sections the vault linter requires, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes appear, odd file and folder names do not break the linter, the home note links hand-written top folders, and a note that agents explained keeps its sections when the rules render it again.
+The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces: each kind of note has the sections the vault linter requires, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes appear, odd file and folder names (a backtick, marks) do not break the linter, a workflow with a long working folder or an empty name still renders, the home note links hand-written top folders, and a note that agents explained keeps its sections, and its pictures where the section stays, when the rules render it again. A section the note kind no longer has moves into the agent's words and its picture goes.
 
 Left unprotected: the exact sentences of summaries and bullets are checked only where a fixture quotes them. The cap of eight hand-written names per folder in the home note, the Oxford-comma lists and the language-specific wording have no test of their own, so a small change in wording would pass unless a fixture happens to quote it.
 

@@ -66,7 +66,7 @@ An inline test builds a `GoModules` by hand with a root module and a nested one,
 - A path outside every module gives `None`, and so does a path that only shares letters with a module path (`example.com/application`).
 - With no module at all, a file is named by its folder, and a root file by `""`.
 
-The `cw-wiki` tests (explanations, health, pipeline, test map) scan Go repositories with one `go.mod`, a `go.work` workspace and nested modules, so they show that the same mapping works end to end: imports land on the packages they name, and tests link to the code they cover.
+The `pipeline` and test map tests of `cw-wiki` scan Go repositories with one `go.mod`, a `go.work` workspace and nested modules, so they show that the same mapping works end to end: imports land on the packages they name, and tests link to the code they cover. The explanation and health tests do not depend on Go modules.
 
 Left unprotected: `of` has no direct assertion, and the tie when two modules have equal folders is not tested. Neither is the claim that `package_of` and the name an import turns into stay equal when `sanitize` changes. A change to `sanitize` would pass these tests only if the fixtures hold no odd characters.
 

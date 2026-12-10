@@ -18,9 +18,11 @@ tags: [core, cw-parse]
 
 `JsRepo::read` loops over the file paths and picks files by name. A `package.json` becomes a [[JsPackage]], and its `workspaces` globs are noted (an array, or an object with `packages`). A `pnpm-workspace.yaml` adds globs through `parse_pnpm_workspace`. A `tsconfig.json` is read with `read_tsconfig`. A `jsconfig.json` is used only where its folder has no tsconfig. Then it notes each `yarn.lock` (Berry or not, by its `__metadata:` header) and each `.yarnrc.yml` folder, and calls `find_members`.
 
-`find_members` tests each package against each workspace root with `glob_matches`. Globs run in order. A `!` glob removes a package that an earlier glob added. The workspace root's own package is not a member.
+`find_members` tests each package against each workspace root with `glob_matches`. Globs run in order. A `!` glob removes a package that an earlier glob added. The workspace root's own package is not a member, and a package that one workspace already took is not taken again. It also builds a table from member name to member, so a name is found without a scan of all members.
 
 `manager_of` picks the manager in this order. First the `packageManager` field of the nearest `package.json` that has one. Then the nearest lock file above. Then a `pnpm-workspace.yaml`. Then npm. The install folder is the lock file's folder, else the workspace root, else the package.
+
+`resolve_member` looks up the whole specifier in that table, then cuts it back at each `/` until a member name matches. The longest name wins, and the rest of the specifier is the subpath.
 
 `resolve_import` returns a file and an alias flag. It tries `paths` and `baseUrl` of the nearest config first, then `resolve_member` for a workspace package name. Relative specifiers return `(None, false)`.
 
@@ -56,7 +58,7 @@ Members:
 
 ## Tested by
 
-8 tests inline in `crates/cw-parse/src/jsbuild.rs`.
+10 tests inline in `crates/cw-parse/src/jsbuild.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
@@ -74,21 +76,23 @@ cargo test -p cw-wiki --test testmap
 Inline tests build a `JsRepo` from a list of paths and file texts, with no disk, and check what it answers:
 
 - Config choice: the nearest `tsconfig.json` applies to a file, a root config covers files outside a sub-package, and `references` change nothing.
-- Workspaces: members come from `workspaces` as an array or as an object, from `pnpm-workspace.yaml` in block and flow form, with `!` exclusions. The workspace root's own package is not a member. `resolve_member` finds the source file behind `exports`, a subpath and `main`, and gives `None` for an excluded or unknown name.
+- Workspaces: members come from `workspaces` as an array or as an object, from `pnpm-workspace.yaml` in block and flow form, with `!` exclusions. The workspace root's own package is not a member. A package that two workspaces list belongs to the first, also with hundreds of packages.
+- Names: `resolve_member` finds the source file behind `exports`, a subpath and `main`, gives `None` for an excluded or unknown name, takes the longest member name, takes the later of two members with one name, and ignores empty names.
 - Package manager: the `packageManager` field wins, then the lock file, then npm. The tests cover pnpm, classic Yarn, Yarn Berry (with its install command) and Bun, and a field in a root reaches every folder below it.
-- Lock files: the pinned version is read from npm, pnpm, Yarn and Bun locks. A lock format the reader does not know claims no version.
+- Lock files: the pinned version is read from npm, pnpm, Yarn and Bun locks. A lock format or version the reader does not know claims no version.
 
-The `cw-wiki` tests (explanations, health, pipeline and test map) scan JavaScript and TypeScript workspaces and check the written notes: dependency versions with the locked version, install and run commands, and which tests cover which files.
+The `cw-wiki` tests (health, pipeline and test map) scan JavaScript and TypeScript workspaces and check the written notes: dependency versions with the locked version, install and run commands, and which tests cover which files. The explanation tests deal with workflow notes and do not reach this code.
 
-Left unprotected: `resolve_import` as a whole has no test that I found, so the order of `paths`, `baseUrl` and a workspace name is checked only through pieces. A Berry decision from a `packageManager` major or `.yarnrc.yml` is not pinned. A package with no name, a `jsconfig.json` beside a tsconfig, and a lock file that is binary and unread are left to the scan tests.
+Left unprotected: `resolve_import` as a whole has no test that I found, so the order of `paths`, `baseUrl` and a workspace name is checked only through pieces. A Berry decision from `.yarnrc.yml` is not pinned. A `jsconfig.json` beside a tsconfig is left to the scan tests.
 
 ## Gotchas
 
 - A `packageManager` field wins over a lock file of another manager. A lock file of that manager is then looked for.
-- `bun.lockb` is binary. It names bun but counts as no lock file.
+- `bun.lockb` is binary. It names bun but counts as no lock file, so the install command has no frozen flag.
 - A yarn lock counts as Berry from a `packageManager` major of 2 or more, else from `.yarnrc.yml` or the lock header.
 - The alias flag can be true with no file found. It means the import is the repository's own, not an outside package.
-- A package with no `name` can never be resolved by name.
+- A package with no `name` can never be resolved by name. Of two members with the same name, the later one answers.
+- A package listed by two workspaces belongs to the one that is read first (the shorter root path sorts first).
 
 ## See also
 

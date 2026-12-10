@@ -34,7 +34,7 @@ Members:
 
 ## Tested by
 
-8 tests inline in `crates/cw-parse/src/jsbuild.rs`.
+10 tests inline in `crates/cw-parse/src/jsbuild.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
@@ -49,21 +49,22 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-No test calls `Manager::name` on its own. The enum is reached through the inline test of the package manager in [[Jsbuild Module]], which builds a `JsRepo` and checks which `Manager` it picks:
+No test calls `Manager::name` on its own. The enum is reached through the inline tests of [[Jsbuild Module]], which build a `JsRepo` and check which `Manager` it picks:
 
 - A `packageManager` field such as `pnpm@9.1.0` names pnpm for its folder and every folder below it, even where a lock file of another manager lies.
 - A classic and a Berry `yarn.lock` both give Yarn, and the install command differs.
-- `bun.lockb` and a `bun@` field give Bun.
+- `bun.lockb` and a `bun@` field give Bun, and the binary `bun.lockb` is not read as a lock.
 - A lone `package.json` with nothing else gives npm, with the install command `npm install`.
 
-The `cw-wiki` tests (explanations, health, pipeline and test map) scan JavaScript workspaces and check the written commands and notes, so a wrong manager would show as a wrong install or run command there.
+The `cw-wiki` pipeline tests build a pnpm workspace and check that the written operations note holds the pnpm commands (an install with a frozen lock file and a filtered run per package). A wrong manager would show there as a wrong command. The test map tests do the same for the commands that run tests.
 
-Left unprotected: the order of `LOCK_FILES` when a folder holds several lock files is not pinned by a test. The word `name` returns for each manager is only seen through commands. A `pnpm-workspace.yaml` that names pnpm with no field and no lock file has no test that I found.
+Left unprotected: no test pins the word `name` returns for each manager apart from through those commands. A `pnpm-workspace.yaml` that names pnpm with no field and no lock file is the least covered path; I found no test that checks it alone.
 
 ## Gotchas
 
-- Both `bun.lock` and `bun.lockb` map to Bun, but only the text form `bun.lock` is read; a `bun.lockb` names Bun and counts as no lock.
+- Both `bun.lock` and `bun.lockb` map to Bun, but only the text form `bun.lock` is read. A `bun.lockb` names Bun and is then dropped as a lock, so the folder has no lock file.
 - The order of `LOCK_FILES` decides when a folder holds several lock files: pnpm, then Yarn, then Bun, then npm.
+- A `packageManager` field wins over any lock file. When it is set, only lock files of that manager are looked for.
 
 ## See also
 

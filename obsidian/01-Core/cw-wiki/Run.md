@@ -53,7 +53,7 @@ Members:
 
 ## Tested by
 
-12 tests inline in `crates/cw-wiki/src/semantic.rs`.
+13 tests inline in `crates/cw-wiki/src/semantic.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
@@ -78,7 +78,7 @@ Inline tests in `semantic.rs` hold the promises of a run:
 
 The server tests drive it as a background job: one job runs at a time and cancel stops it, a job whose embedder fails says why and can be started again, an update leaves the embedding to a job for every repository, and a job that starts behind tries once. They use stand-in embedders (a held one, a failing one, one that is down and then up) and no real model.
 
-Unprotected: the full loop against a real neural model, a crash between `store` and `finish`, and `plan` pruning the vectors of removed documents are not asserted on their own in the job tests. The wording of the progress numbers is not checked here.
+Unprotected: the full loop against a real neural model, a crash between `store` and `finish`, and `plan` pruning the vectors of removed documents are not asserted on their own in the job tests. The wording of the progress numbers is not checked here. The search ordering that changed in the same file (a note titled like the query stays on top) belongs to the search function, not to `Run`, and no test of a run touches it.
 
 ## Gotchas
 

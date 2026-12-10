@@ -111,18 +111,18 @@ Defined at the crate root:
 - `fn search_hint(width: f32) -> &'static str` — the placeholder for a search field `width` design units wide (icon and padding included): the whole hint, a short one, or none, where the magnifier says it alone. Never a hint cut in the middle.
 - `fn main()` — private function; called by `listed`.
 
-And 63 more items.
+And 64 more items.
 
 ## Depends on
 
 - [[Review Module]] — uses `Click`, `Item`, `State`, `Targets`
 - [[Live Module]] — uses `HitTarget`, `HomeInput`, `Kept`, `OPEN`
 - [[Sidebar Tree Module]] — uses `Note`, `Row`, `Tree`, `collapse_all`
+- [[Diagrams Module]] — uses `Diagrams`, `Key`, `Picture`, `default`
 - [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `OpenMenu`, `State`
 - [[Doc View Module]] — uses `Controls`, `DocPage`, `OnAction`, `PageSlot`
 - [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
 - [[Supervisor]] — uses `Supervisor`, `default`, `due`, `failed`
-- [[Pages Module]] — uses `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
 
 ## Used by
 
@@ -132,7 +132,7 @@ And 63 more items.
 
 ## Tested by
 
-447 tests inline in the crate's source files.
+462 tests inline in the crate's source files.
 
 ```sh
 cargo test -p codewiki-app

@@ -70,7 +70,7 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-`embed_job.rs` in the test folder is the main guard. It runs the backend in the same process, with stand-in embedders that answer at once, hold at a gate, fail, fail until a switch is flipped, or are off. The API tests only reach the job through the routes.
+The test program `crates/cw-server/tests/embed_job.rs` is the only guard of the job. It runs the backend in the same process, with stand-in embedders that answer at once, hold at a gate, fail, fail until a switch is flipped, or are off. The routes test file `crates/cw-server/tests/api.rs` never starts a job: it only lists the embedder models of a settings route, so it protects nothing here.
 
 They hold in place:
 

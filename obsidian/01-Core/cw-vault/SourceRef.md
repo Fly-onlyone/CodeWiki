@@ -24,7 +24,7 @@ Declared as `pub struct SourceRef`.
 
 ## Used by
 
-- [[Generate Module]] — from `cited_sources`, `generate_with`
+- [[Generate Module]] — from `changed_sources`, `cited_sources`, `generate_with`
 - [[Manifest Module]] — from `Explained`
 - [[Explanations Module]] — from `submit`
 - [[NoteEntry]] — from `NoteEntry`
@@ -49,7 +49,7 @@ cargo test -p cw-wiki --test pipeline
 
 `SourceRef` is plain data. The inline tests of [[Manifest Module]] save and load entries that hold sources, and check that a lookup by source path finds the note that cites it. So the path and the hash survive a save.
 
-The real checks are in [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]]. They change a cited file, or a test file the note lists, and check that the explanation is marked behind, and that a file the note stops listing no longer does that. They also check that a submit records the files the agent says it read, and that a checkout with CRLF line endings does not hold a note up: what the agent read is hashed as a scan hashes it. A hash an older version took from raw bytes counts as unchanged while the bytes are the same, and a sync renews it.
+The real checks are in [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]]. They change a cited file, or a test file the note lists, and check that the explanation is marked behind, and that a file the note stops listing no longer does that. They also check that a submit records the files the agent says it read, and that a checkout with CRLF line endings does not hold a note up: what the agent read is hashed as a scan hashes it. A hash an older version took from raw bytes counts as unchanged while the bytes are the same, and a sync renews it. The API suite reaches the type only through notes it saves and reads.
 
 Unprotected: that an empty symbol list is left out of the saved JSON, and the hash of a file that cannot be read.
 

@@ -80,6 +80,7 @@ What they leave unprotected: the caps on long lists (nothing sends enough rows t
 - Lists are capped: file lists at 60 or 80, solo files at 40, coupling pairs at 80, matched contract calls at 200. A long report is silently cut.
 - Coupling pairs are stored on both files. The page keeps only the direction where the path sorts first, so each pair appears once.
 - The dead code page does not hide anything: entries marked possible stay in the table with a neutral tone. Only likely gets a warning tone.
+- Column widths are set by weights. The test file column of the tests page has the largest weight, because long test paths squeezed there before.
 - Tests check pages through `words()`, `tables()` and `actions()` on the `Doc`, so a changed label breaks a test on purpose.
 
 ## See also

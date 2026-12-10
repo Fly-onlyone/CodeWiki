@@ -89,7 +89,7 @@ The tests inline in the module hold the promise that a workflow is read into the
 
 They also hold the limits. An empty file, a file with no mapping, a broken file, a duplicate key and a file indented with tabs each give one problem sentence that quotes nothing from the source. A file over the size limit, a file of nested aliases, a deeply nested file and a job with tens of thousands of names are read quickly or refused.
 
-The tests of `cw-wiki` read workflows through the whole wiki run: a note appears with its triggers and jobs, an unreadable file still gets a note, and odd names or hostile text do not fail the lint. The plugin tests only name workflow notes in the writer instructions.
+The tests of `cw-wiki` read workflows through the whole wiki run: a note appears with its triggers, jobs and links, an unreadable or empty file still gets a note that says it could not be read and quotes nothing of the file, and odd or hostile file names and contents do not fail the lint. The plugin and explanation tests only check that the writer instructions and the workflow note's section list name the CI sections, and that a command block in `Run it locally` is accepted.
 
 Left unprotected, as far as I could see: the exact values of the parser's budget, the cut of an unknown parser message at 200 characters, and each form of a number written in base 8 or 2.
 

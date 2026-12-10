@@ -107,7 +107,7 @@ The inline tests feed small C and C++ snippets to `parse_c` and check the symbol
 - A comment above a declaration becomes its doc, while a license, a detached comment and a line of slashes do not.
 - Code the grammar cannot read, such as `FT_EXPORT( int )` and lone namespace macros, still gives its symbols with no parse error.
 
-The `cw-wiki` tests (pipeline and test map) build small C and C++ repositories and check the notes written from them. They reach this file only through the scan, so they show that a real repository parses end to end, not that a given construct is read right.
+The `cw-wiki` tests (pipeline and test map) build small C and C++ repositories and check the notes written from them. They reach this file only through the scan, so they show that a real repository parses end to end, not that a given construct is read right. The explanation tests do not touch C code.
 
 Left unprotected: the scan's later steps that fix visibility, resolve the `outline:` attribute and prefer the defining part of a declaration are not checked here, only the raw parser result. Templates and their specializations, and macro positions other than the two blanked forms, have no test of their own that I found.
 

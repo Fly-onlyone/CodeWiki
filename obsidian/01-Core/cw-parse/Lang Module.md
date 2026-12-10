@@ -101,7 +101,7 @@ The inline tests cover the path and text rules of this module:
 - A C# namespace is mapped to its NuGet package, with platform namespaces left out (`System` is not `Systematic`).
 - `collapse` and the other text helpers clean declaration text.
 
-The heavy part, `link_imports`, has no inline test. The `cw-wiki` tests (explanations, health, pipeline and test map) hold it from the outside: they scan repositories in several languages and check the written notes. Repository imports become links, outside packages appear as integrations with versions, and the language's own library is dropped. A failing pipeline test therefore says an import was classified differently, but not which language branch did it.
+The heavy part, `link_imports`, has no inline test. The `cw-wiki` scan tests (health, pipeline and test map) hold it from the outside: they scan repositories in several languages and check the written notes. Repository imports become links, outside packages appear as integrations with versions, and the language's own library is dropped. A failing pipeline test therefore says an import was classified differently, but not which language branch did it. The explanation tests deal with the writer's submit path and do not check import classes.
 
 Left unprotected: the Python standard library list, the Node built-in list, the Java rule that keeps two segments of an outside package, the Go branch (generated code, host guess, `go.mod` requires), `block_doc`, `dedent` and `marker_name` have no direct test I found. A module missing from a fixed list would be treated as an outside package, and nothing would flag it. The registering of Python package modules is not asserted either.
 

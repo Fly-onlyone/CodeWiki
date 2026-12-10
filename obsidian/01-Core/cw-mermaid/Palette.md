@@ -16,11 +16,11 @@ Says which colour theme a diagram is drawn in: `Light` or `Dark`. The caller pic
 
 ## How it works
 
-`render_png` and `render_png_scaled` take a `Palette`. Before drawing, `themed` applies it.
+`render_png`, `render_png_scaled` and `render_png_drawn` take a `Palette`. Before drawing, `render_png_scaled` repairs the source with `lenient` and applies the palette with `themed`.
 
 For `Light`, the source is left as it is, because Mermaid draws light by default. For `Dark`, `themed` puts Mermaid's own `init` directive with the `dark` theme in front of the source.
 
-`render_svg` takes no palette. It always draws the default light theme.
+`render_png_drawn` also passes the palette on to `natural_size`, which measures the diagram from its SVG as it is drawn in that palette, so the size it reports matches the picture. `render_svg` takes no palette. It always draws the default light theme.
 
 ## Items
 
@@ -28,13 +28,13 @@ Declared as `pub enum Palette`.
 
 ## Used by
 
-- [[cw-mermaid]] — from `render_png`, `render_png_scaled`, `themed`
+- [[cw-mermaid]] — from `natural_size`, `render_png`, `render_png_drawn`, `render_png_scaled`
 - [[Diagrams Module]] — from `Key`, `lookup`
 - [[codewiki-app]] — from `AppView`
 
 ## Tested by
 
-4 tests inline in `crates/cw-mermaid/src/lib.rs`.
+8 tests inline in `crates/cw-mermaid/src/lib.rs`.
 
 ```sh
 cargo test -p cw-mermaid --lib
@@ -42,7 +42,7 @@ cargo test -p cw-mermaid --lib
 
 ## What the tests protect
 
-A test holds the promise that matters: for a flowchart, a sequence diagram and a state diagram, the dark PNG differs from the light PNG. So the palette is applied and is not ignored. The light PNG also starts with the PNG signature. The scaling and bad-input tests use the palette only as a required argument.
+A test holds the promise that matters: for a flowchart, a sequence diagram and a state diagram, the dark PNG differs from the light PNG. So the palette is applied and is not ignored. The light PNG also starts with the PNG signature. The tests of scaling and of the limit of the picture size run each large diagram in both palettes and check that the reported scale matches the pixels drawn. The bad-input tests use the palette only as a required argument.
 
 What they leave unprotected: no test looks at the colours, so a dark drawing that is unreadable would pass. The rule that a source with its own directive keeps its own theme is not tested, and nor is the text that `themed` puts in front. `themed` has no direct test.
 

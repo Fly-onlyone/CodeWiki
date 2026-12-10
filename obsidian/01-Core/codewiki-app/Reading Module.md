@@ -33,6 +33,9 @@ Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link colo
 - `const CODE_FILL: f32` — share of the primary color in a code block. A table head takes twice as much of the tertiary color.
 - `const INLINE_CODE_FILL: f32` — opacity of the link color behind inline code.
 - `const QUOTE_FILL: f32` — opacity of the tertiary color laid over a quote. The value was chosen by eye on 2026-11-13, when the fill was the primary color.
+- `const CODE_SCALE: f32` — size of the text in a code block as a multiple of the body size: that of inline code, so that code reads the same wherever it stands.
+- `fn code_size(body: Pixels) -> Pixels` — the size of a code block's text, given the body size at the current zoom.
+- `fn code_block_text(body: Pixels) -> StyleRefinement` — the text of a code block: the size of inline code, which the text view sets to 0.875 of the body (`font_size_scale` of its inline code, in gpui-base's `text` module).
 - `fn heading_scale(level: u8) -> f32` — heading size as a multiple of the body size, by level.
 - `fn heading_hue(level: u8) -> Option<Hue>` — the hue of a heading. The top three levels each take one of the theme's text colors, which the bundled themes hold to AA; deeper levels keep the body color.
 - `pub fn gutter(pane_width: f32, measure: f32) -> f32` — side padding that centres a column of `measure` in a pane `pane_width` wide. It is never less than `MIN_GUTTER`.
@@ -54,7 +57,7 @@ Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link colo
 
 ## Tested by
 
-4 tests inline in `crates/codewiki-app/src/reading.rs`.
+5 tests inline in `crates/codewiki-app/src/reading.rs`.
 
 ```sh
 cargo test -p codewiki-app reading::

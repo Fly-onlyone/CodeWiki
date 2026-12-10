@@ -95,9 +95,9 @@ The inline tests of this module hold how units are found, language by language, 
 
 They also hold what counts as test code: the file patterns for Python, TypeScript, Java, Kotlin, C#, Go, C and C++, and the C# test attributes.
 
-The testmap and pipeline suites use units through a full run. They show that units become crate notes, suite notes and test commands, that test files of other languages are told from code, and that notes follow their unit when its folder changes. The plugin, explanation, briefing and health suites only generate a wiki on a small fixture, so they would fail if a unit were missing, but they check nothing about how units are found.
+The testmap and pipeline suites use units through a full run. They show that units become crate notes, suite notes and test commands, that test files of other languages are told from code, that a Python source layout without init files is one unit whose imports resolve, and that notes follow their unit when its folder changes. The plugin, explanation, briefing and health suites only generate a wiki on a small fixture, so they would fail if a unit were missing, but they check nothing about how units are found.
 
-Left unprotected: families the fixtures do not use (for example Python projects outside a package) are checked less closely. The rule that a name clash adds a family suffix, and the key `root-` plus a suffix for the unit that is the repository itself, have no test aimed at them. No test checks `index_of_file` alone.
+Left unprotected: families the fixtures do not use are checked less closely. The rule that a name clash adds a family suffix, and the key `root-` plus a suffix for the unit that is the repository itself, have no test aimed at them. No test checks `index_of_file` alone.
 
 ## Gotchas
 

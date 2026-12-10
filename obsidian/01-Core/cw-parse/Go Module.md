@@ -83,7 +83,7 @@ The inline tests call `parse_go` on short Go sources and check the symbols and f
 - A generated file is marked, an external `_test` package is a module of its own, and a file with no module gets its name from the `package` clause, which `package_name` reads without a parser.
 - A neighbour's documentation is not taken, and a syntax error is reported.
 
-The `cw-wiki` tests (briefing, explanations, health, pipeline and test map) scan small Go repositories with a `go.mod`, a `go.work` workspace and test files. They check the written notes: units, the entry point, dependency versions from `go.mod` and `go.sum`, and which Go tests cover which files. They show the parser works inside a scan.
+The `pipeline` and test map tests of `cw-wiki` scan small Go repositories with a `go.mod`, a `go.work` workspace and test files. They check the written notes: units, the entry point, dependency versions from `go.mod` and `go.sum`, and which Go tests cover which files. They show the parser works inside a scan. The briefing, explanation and health tests do not depend on Go parsing details.
 
 Left unprotected: the `var _ Iface = (*T)(nil)` idiom, an embedded interface in an interface, the builtin list, `is_exported` and the directive filter have no named test that I found. A change there would pass until a fixture happens to hold the construct.
 

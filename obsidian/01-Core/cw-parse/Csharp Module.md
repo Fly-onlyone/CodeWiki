@@ -79,7 +79,7 @@ The inline tests call `parse_csharp` on short source texts and check the symbols
 - Every branch of `#if` is kept.
 - XML doc comments of every form become plain text, with generic and attribute syntax read.
 
-The `cw-wiki` tests (explanations, health, pipeline, test map) scan small C# repositories with a solution layout: namespaces split over files, a partial class in two files, a program with top-level code and an xUnit-style test project. They check the written notes and the test map. They show the parser works inside a scan, and that tests in `tests/` link to the code they cover.
+The `pipeline` and test map tests of `cw-wiki` scan small C# repositories with a solution layout: namespaces split over files, a partial class in two files, a program with top-level code and an xUnit-style test project. They check the written notes and the test map. They show the parser works inside a scan, and that tests in `tests/` link to the code they cover. The explanation and health tests do not read C# code themselves.
 
 Left unprotected: no test checks the default access level of members in each kind of container, and the mapping of `file`, `protected` and `internal` has no table test. Properties' accessors, events, indexers and operators are left out on purpose, and no test says so. A grammar change that shifts node kinds would show up only where a test text uses that construct.
 

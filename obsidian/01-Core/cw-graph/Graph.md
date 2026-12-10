@@ -65,7 +65,7 @@ cargo test -p cw-wiki --test refactor
 
 A single inline test pins `from_weighted`: nodes sorted by name, parallel edges merged with summed weights, self loops dropped, `out` and `inc` agreeing, and `undirected` carrying the summed weight. Everything that is built on a `Graph` leans on those rules, so a failure there would show up as odd ranks or cycles elsewhere.
 
-The wiki tests run the graph on small repositories through analysis and the refactor planner, which makes them a check that real edges produce a usable graph. They do not look at the graph's lists.
+The wiki tests, such as `crates/cw-wiki/tests/pipeline.rs` and `crates/cw-wiki/tests/refactor.rs`, run the graph on small repositories through analysis and the refactor planner, which makes them a check that real edges produce a usable graph. They do not look at the graph's lists. `crates/cw-wiki/tests/explanations.rs` is about saving written notes and reaches the graph only as a side effect.
 
 What they leave unprotected: `from_edges` (kind filter and confidence weight), `id`, `len` and `is_empty` have no test of their own, and no test builds a graph from a name that was not listed in `nodes`.
 

@@ -8,7 +8,7 @@ tags: [core, cw-wiki]
 
 ## What it does
 
-`Report` is the record of one sync of the wiki. A sync writes, updates, moves and removes notes, and sets some aside for a person to decide. The report lists each of those groups by note path, counts the notes still waiting for an explanation, and holds a few totals such as the lint warnings and the share of links that resolve. The command line, the MCP tool and the app all show it, so that the three tell the same story.
+`Report` is the record of one sync of the wiki. A sync writes, updates, moves and removes notes, and sets some aside for a person to decide. The report lists each of those groups by note path, counts the notes still waiting for an explanation, and holds a few totals: the lint warnings, broken down by rule, and the share of links that resolve. The command line, the MCP tool and the app all show it, so that the three tell the same story.
 
 ## Source
 
@@ -17,6 +17,8 @@ tags: [core, cw-wiki]
 ## How it works
 
 The generate step creates an empty report and fills it as it goes: notes written, proposed, removed, adopted, merged, moved, kept although their subject is gone, and so on. Notes whose explanation may be behind the code go in `behind`; those their owner edited go in `behind_edited`, because an agent's text for them would only be a proposal. At the end `summarize` turns the groups about gone or moved subjects into one sentence each and stores them in `summary`. It names at most five paths in a sentence and says how many more there are. A group with no notes gives no line.
+
+While the style linter checks the drafts, each warning adds to `lint_warnings` and to a count for its rule. `lint_breakdown` then turns those counts into `lint_rules`: one entry for each rule, in the order of the rules' names, with the rule's count, up to five notes it warned about and how many more there are. A note is named once however often the rule warned about it, so the counts add up to `lint_warnings`, but the notes need not.
 
 The report is serialised to JSON so it can travel between the backend, the MCP bridge and the command line. Newer fields have `default`, so an older saved report or an older backend still reads.
 
@@ -30,23 +32,26 @@ Members:
 
 ## Depends on
 
-- [[Generate Module]] — uses `KeptGone`, `Moved`, `notes`, `some_of`
+- [[Generate Module]] — uses `KeptGone`, `LintRuleCount`, `Moved`, `notes`
 - [[Explanations Module]] — uses `is_zero`
 
 ## Used by
 
-- [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate`
 - [[cw-wiki]] — from `kept_gone`, `run`, `run_settled`, `sync`
+- [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate`
 - [[Service Module]] — from `run_update`, `update`, `update_in`
 - [[codewiki]] — from `print_report`, `report_text`
 - [[Api Module]] — from `run_update`, `update_repo`
 
 ## Tested by
 
+3 tests inline in `crates/cw-wiki/src/generate.rs`.
+
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
+cargo test -p cw-wiki --lib generate::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations
@@ -56,15 +61,17 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests that run a whole sync check the report as the user sees it: what a sync wrote, removed, moved or kept, and the summary lines about gone and moved subjects, including that nothing written by a person is deleted. They also check the counts of waiting notes: notes never explained, notes behind the code, and explained notes that lack only the section about their tests (`incomplete`, which is left out when zero). The tests run the full generate path on sample repositories in temporary folders, so a wrong group or a missing line is noticed there.
+The tests that run a whole sync check the report as the user sees it: what a sync wrote, removed, moved or kept, and the summary lines about gone and moved subjects, including that nothing written by a person is deleted. They also check the counts of waiting notes: notes never explained, notes behind the code, and explained notes that lack only the section about their tests (`incomplete`, which is left out when zero).
 
-What they leave open: the exact wording of every summary line, and the cut at five paths, are checked only where a test happens to read them; a sentence for a rare group can change without a failing test. The JSON round trip with older saved reports has no test of its own.
+The lint breakdown has its own test on a generated fixture: the counts of the rules add up to the warning total, each rule names between one and five notes, and a report saved before the breakdown still reads, with no rules. The tests run the full generate path on sample repositories in temporary folders, so a wrong group or a missing line is noticed there.
+
+What they leave open: the exact wording of every summary line, and the cut at five paths of the summary, are checked only where a test happens to read them; a sentence for a rare group can change without a failing test. The `more` count of a lint rule is not checked.
 
 ## Gotchas
 
-- A new field must carry `#[serde(default)]`, or an older backend's answer fails to read.
+- A new field must carry `#[serde(default)]`, or an older backend's answer fails to read. `lint_rules` and `incomplete` are also left out of the JSON when empty or zero.
 - `behind` and `behind_edited` are separate on purpose: only `behind` matches the agents' queue.
-- `incomplete` is left out of the JSON when zero.
+- The notes of a lint rule are capped at five, and `more` says how many were cut. The rule's `count` counts warnings, not notes.
 - `summary` is made once at the end of a run; a line added by hand elsewhere would not match the three places that show it.
 
 ## See also

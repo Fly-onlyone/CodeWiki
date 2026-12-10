@@ -89,7 +89,7 @@ cargo test -p cw-wiki --test pipeline
 
 The tests inside the module pin down how files are grouped: which folder or unit a test file belongs to, which suite covers a file, which suite carries the unit's name, how names are split into words, a path with backslashes finding its suite, and which scripts and runner configurations are found and in what order, including that the repository's own vault is left out and a plain folder named `obsidian` is ordinary content.
 
-The pipeline tests run a whole sync and show that a folder of tests gets a suite note beside its unit, that a note lists at most the file cap of files, that Go tests beside the code and a Python tests folder each get one suite, and that suite and Testing notes wait as never explained. The server tests reach this module through the impacted-tests and test-map answers.
+The pipeline tests run a whole sync and show that a folder of tests gets a suite note beside its unit, that a note lists at most the file cap of files, that Go tests beside the code and a Python tests folder each get one suite, that a test file which becomes listed or stops being listed moves the explanation of a note behind or leaves it be, and that suite and Testing notes wait as never explained. The explanation tests show the same notes in the queue. The server tests reach this module through the impacted-tests and test-map answers.
 
 What they leave open: layouts of other languages than the samples use, and odd nesting of test folders, are checked only where a sample has them. The explanation, decision, health and agent-docs suites only run it as part of generating a wiki.
 

@@ -70,7 +70,7 @@ The inline tests call `parse_java` on short Java sources and check the symbols a
 - Calls and inheritance (`extends` and `implements`) are found.
 - A file with no package is named after its directory.
 
-The `cw-wiki` tests (explanations, health, pipeline and test map) scan small Java and mixed Java and Kotlin Gradle repositories. They check the written notes and that tests link to the code they cover. They show that `link_imports` in [[Lang Module]] keeps imports of repository packages and drops platform ones, since the notes list only the right links. That behaviour belongs to the scan step, not to this parser alone.
+The `pipeline` and test map tests of `cw-wiki` scan small Java and mixed Java and Kotlin Gradle repositories. They check the written notes and that tests link to the code they cover. They show that `link_imports` in [[Lang Module]] keeps imports of repository packages and drops platform ones, since the notes list only the right links. That behaviour belongs to the scan step, not to this parser alone. The explanation and health tests do not read Java code.
 
 Left unprotected: the visibility mapping of `protected` and package-private, interface members as public, the rule that only capitalised names are value references, static imports, annotations and Javadoc tags have no test of their own that I found. A bare call that should find an inherited method is not followed, and no test pins that limit.
 

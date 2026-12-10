@@ -5300,7 +5300,6 @@ impl AppView {
                     .label(if full { name.clone() } else { n.to_string() })
                     .tooltip(name)
                     .small()
-                    .disabled(n == 0)
                     .on_click(cx.listener(|this, _, _, cx| this.open_waiting(cx)))
             })
             .child(

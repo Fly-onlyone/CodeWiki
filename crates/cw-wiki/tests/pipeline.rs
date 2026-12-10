@@ -5888,6 +5888,72 @@ fn a_source_file_whose_name_holds_a_backtick_does_not_fail_the_lint() {
     assert!(map.contains("- `tools/c'd [[x]] '.lua`"), "{map}");
 }
 
+/// A small Python package for the tests about odd file names.
+fn py_files() -> Vec<(&'static str, &'static str)> {
+    vec![
+        (
+            "pyproject.toml",
+            "[project]\nname = \"shop\"\ndependencies = []\n",
+        ),
+        ("shop/__init__.py", "\"\"\"Order handling.\"\"\"\n"),
+        (
+            "shop/pricing.py",
+            "\"\"\"Price arithmetic.\"\"\"\n\n\ndef total(items):\n    \"\"\"Sum of all order lines.\"\"\"\n    return sum(items)\n",
+        ),
+        (
+            "tests/test_pricing.py",
+            "from shop.pricing import total\n\n\ndef test_total():\n    assert total([1]) == 1\n",
+        ),
+    ]
+}
+
+#[test]
+fn a_workflow_file_whose_name_holds_a_backtick_does_not_fail_the_lint_in_build_and_test() {
+    let mut files = py_files();
+    files.push((
+        ".github/workflows/a`b #x`.yml",
+        "on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n",
+    ));
+    let (_dir, root) = named_repo("pyshop", &files);
+    run_settled(&root);
+    let ops = read(&root.join("obsidian"), "05-Operations/Build and Test.md");
+    assert!(ops.contains("- `.github/workflows/a'b #x'.yml`"), "{ops}");
+    assert!(
+        ops.contains("from `.github/workflows/a'b #x'.yml`."),
+        "{ops}"
+    );
+}
+
+#[test]
+fn source_and_test_files_with_odd_names_do_not_fail_the_lint() {
+    let mut files = py_files();
+    files.push((
+        "shop/a`b #x`.py",
+        "\"\"\"Odd one.\"\"\"\n\n\ndef odd(items):\n    return items\n",
+    ));
+    files.push((
+        "tests/test_a`b #x`.py",
+        "from shop.pricing import total\n\n\ndef test_odd():\n    assert total([2]) == 2\n",
+    ));
+    let (_dir, root) = named_repo("pyshop", &files);
+    run_settled(&root);
+    let vault = root.join("obsidian");
+    let meta = VaultMeta::load(&vault).unwrap();
+    let mut seen = 0;
+    for entry in meta.notes.values() {
+        let text = read(&vault, &entry.path);
+        for line in text.lines() {
+            if line.contains("`shop/a`b") || line.contains("`tests/test_a`b") {
+                panic!("{}: raw backtick name: {line}", entry.path);
+            }
+            if line.contains("a'b #x'") {
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 0);
+}
+
 fn workflow_with_jobs(jobs: usize, steps: usize) -> String {
     let mut text = String::from("on: push\njobs:\n");
     for i in 0..jobs {

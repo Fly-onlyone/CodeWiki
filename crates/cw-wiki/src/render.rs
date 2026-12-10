@@ -17,7 +17,7 @@ use crate::filemap;
 use crate::manifests;
 use crate::plan::{Plan, Planned, Repo, Subject};
 use crate::units::{Unit, is_test_file};
-use crate::words::{count, join_and};
+use crate::words::{count, join_and, path_span};
 use crate::zones::{
     ZONE_ARCHITECTURE, ZONE_CORE, ZONE_INTEGRATIONS, ZONE_OPERATIONS, ZONE_PATTERNS,
 };
@@ -624,7 +624,7 @@ impl<'a> RenderCtx<'a> {
             } else {
                 "source module"
             };
-            sources.push(format!("- `{path}` — {role}"));
+            sources.push(format!("- {} — {role}", path_span(path)));
         }
         if let Some(root) = root {
             // The summary is the manifest's description when there is one,
@@ -658,7 +658,7 @@ impl<'a> RenderCtx<'a> {
                 let place = if k.dir.is_empty() {
                     "at the repository root".to_string()
                 } else {
-                    format!("under `{}`", k.dir)
+                    format!("under {}", path_span(&k.dir))
                 };
                 // A Go package is a folder of files, not a module of one.
                 let noun = if k.language == Language::Go {
@@ -732,9 +732,12 @@ impl<'a> RenderCtx<'a> {
         let language = Language::from_path(&symbol.file);
         // The summary is the comment's first sentence; the rest is here.
         doc.section("What it does", doc_body(&symbol.doc, language, true));
-        let mut source = format!("- `{}` — module `{q}`", symbol.file);
+        let mut source = format!("- {} — module `{q}`", path_span(&symbol.file));
         for file in implementation_files(symbol) {
-            source.push_str(&format!("\n- `{file}` — implementation of module `{q}`"));
+            source.push_str(&format!(
+                "\n- {} — implementation of module `{q}`",
+                path_span(file)
+            ));
         }
         doc.section("Source", source);
         let walk = explain::walk(self, &note.id);
@@ -776,10 +779,15 @@ impl<'a> RenderCtx<'a> {
         let symbol = repo.symbols[q];
         let language = Language::from_path(&symbol.file);
         doc.section("What it does", doc_body(&symbol.doc, language, true));
-        let mut source = format!("- `{}` — definition of `{}`", symbol.file, symbol.name);
+        let mut source = format!(
+            "- {} — definition of `{}`",
+            path_span(&symbol.file),
+            symbol.name
+        );
         for file in implementation_files(symbol) {
             source.push_str(&format!(
-                "\n- `{file}` — implementation of `{}`",
+                "\n- {} — implementation of `{}`",
+                path_span(file),
                 symbol.name
             ));
         }
@@ -846,7 +854,7 @@ impl<'a> RenderCtx<'a> {
             "Source",
             note.sources
                 .iter()
-                .map(|s| format!("- `{s}` — declares dependencies"))
+                .map(|s| format!("- {} — declares dependencies", path_span(s)))
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
@@ -961,7 +969,7 @@ impl<'a> RenderCtx<'a> {
             "Source",
             note.sources
                 .iter()
-                .map(|s| format!("- `{s}` — entry point"))
+                .map(|s| format!("- {} — entry point", path_span(s)))
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
@@ -1369,7 +1377,7 @@ impl<'a> RenderCtx<'a> {
             "Source",
             note.sources
                 .iter()
-                .map(|s| format!("- `{s}` — {}", role(s)))
+                .map(|s| format!("- {} — {}", path_span(s), role(s)))
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
@@ -1397,7 +1405,7 @@ impl<'a> RenderCtx<'a> {
             .sources
             .iter()
             .filter(|s| s.starts_with(".github/workflows/"))
-            .map(|s| format!("`{s}`"))
+            .map(|s| path_span(s))
             .collect();
         if !ci.is_empty() {
             body.push_str(&format!(

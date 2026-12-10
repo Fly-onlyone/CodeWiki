@@ -11,7 +11,7 @@ use crate::filemap::MAX_FILES_LISTED;
 use crate::plan::{Plan, Planned, Repo, Subject};
 use crate::suites::{Place, Suite, unit_of_file};
 use crate::testmap::{NearTests, TestFile, TestKind};
-use crate::words::{count, join_and};
+use crate::words::{count, join_and, path_span};
 
 /// What `Tested by` says of code no test reaches at all.
 const NO_TEST: &str = "No test reaches this code.";
@@ -164,8 +164,7 @@ impl RenderCtx<'_> {
                     return if near.reached { NO_NEAR_TEST } else { NO_TEST }.to_string();
                 }
                 if near.inline_tests > 0 {
-                    let files: Vec<String> =
-                        inline_files.iter().map(|f| format!("`{f}`")).collect();
+                    let files: Vec<String> = inline_files.iter().map(|f| path_span(f)).collect();
                     parts.push(format!(
                         "{} inline in {}.",
                         count(near.inline_tests, "test"),
@@ -220,7 +219,7 @@ impl RenderCtx<'_> {
                 .iter()
                 .find(|s| s.files.contains(file))
                 .and_then(|s| self.link(&s.id));
-            let name = format!("`{file}`");
+            let name = path_span(file);
             match by_suite
                 .iter_mut()
                 .find(|(s, _)| suite.is_some() && *s == suite)
@@ -266,12 +265,14 @@ impl RenderCtx<'_> {
         let whose = format!("the `{}` {}", unit.package, unit_noun(unit.language));
         match &suite.place {
             Place::Folder(folder) => format!(
-                "Tests of {whose} in `{folder}`: {}, {}.",
+                "Tests of {whose} in {}: {}, {}.",
+                path_span(folder),
                 count(suite.files.len(), "file"),
                 count(suite.tests, "test")
             ),
             Place::File(path) => format!(
-                "Tests of {whose} in `{path}`: {}.",
+                "Tests of {whose} in {}: {}.",
+                path_span(path),
                 count(suite.tests, "test")
             ),
             Place::Loose(_) => format!(
@@ -292,7 +293,7 @@ impl RenderCtx<'_> {
             "Source",
             note.sources
                 .iter()
-                .map(|path| format!("- `{path}` — test file"))
+                .map(|path| format!("- {} — test file", path_span(path)))
                 .collect::<Vec<_>>()
                 .join("\n"),
         );
@@ -305,7 +306,11 @@ impl RenderCtx<'_> {
             .iter()
             .take(MAX_FILES_LISTED)
             .map(|file| {
-                let mut entry = format!("- `{}` — {}", file.path, count(file.tests.len(), "test"));
+                let mut entry = format!(
+                    "- {} — {}",
+                    path_span(&file.path),
+                    count(file.tests.len(), "test")
+                );
                 let names: Vec<String> = file
                     .tests
                     .iter()
@@ -383,7 +388,7 @@ impl RenderCtx<'_> {
             "Source",
             note.sources
                 .iter()
-                .map(|path| format!("- `{path}` — {}", role(path)))
+                .map(|path| format!("- {} — {}", path_span(path), role(path)))
                 .collect::<Vec<_>>()
                 .join("\n"),
         );

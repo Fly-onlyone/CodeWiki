@@ -492,20 +492,36 @@ impl RenderCtx<'_> {
         }
         doc.section("Source", sources.join("\n"));
         let workflows = &self.repo.workflows.workflows;
+        // The diagram holds at most MAX_JOBS_LISTED nodes. The workflows are
+        // taken in order, each with the events that start it (at most
+        // MAX_NAMES_LISTED of them), until one does not fit.
         let mut events: Vec<&str> = Vec::new();
         let mut event_at: HashMap<&str, usize> = HashMap::new();
-        for item in workflows {
-            for event in item.events() {
+        let mut every_event: HashSet<&str> = HashSet::new();
+        let mut drawn_workflows = 0;
+        for (i, item) in workflows.iter().enumerate() {
+            let of_item = item.events();
+            every_event.extend(of_item.iter().copied());
+            if drawn_workflows < i {
+                continue;
+            }
+            let shown = &of_item[..of_item.len().min(MAX_NAMES_LISTED)];
+            let added = shown
+                .iter()
+                .filter(|event| !event_at.contains_key(**event))
+                .count();
+            if drawn_workflows + 1 + events.len() + added > MAX_JOBS_LISTED {
+                continue;
+            }
+            for event in shown {
                 if !event_at.contains_key(event) {
                     event_at.insert(event, events.len());
                     events.push(event);
                 }
             }
+            drawn_workflows += 1;
         }
-        // The diagram holds at most MAX_JOBS_LISTED nodes: the events first,
-        // then the workflows that fit after them.
-        let drawn_events = events.len().min(MAX_JOBS_LISTED);
-        let drawn_workflows = workflows.len().min(MAX_JOBS_LISTED - drawn_events);
+        let drawn_events = events.len();
         let drawn = &workflows[..drawn_workflows];
         let workflow_at: HashMap<&str, usize> = drawn
             .iter()
@@ -513,7 +529,7 @@ impl RenderCtx<'_> {
             .map(|(i, item)| (item.path, i))
             .collect();
         let mut diagram = String::from("```mermaid\nflowchart LR\n");
-        for (i, event) in events[..drawn_events].iter().enumerate() {
+        for (i, event) in events.iter().enumerate() {
             diagram.push_str(&format!(
                 "    e{i}[\"{}\"]\n",
                 node_label(event, &format!("event {}", i + 1))
@@ -527,9 +543,7 @@ impl RenderCtx<'_> {
         }
         for (i, item) in drawn.iter().enumerate() {
             for event in item.events() {
-                if let Some(&at) = event_at.get(event)
-                    && at < drawn_events
-                {
+                if let Some(&at) = event_at.get(event) {
                     diagram.push_str(&format!("    e{at} --> w{i}\n"));
                 }
             }
@@ -543,7 +557,7 @@ impl RenderCtx<'_> {
         }
         diagram.push_str("```");
         let left_out: Vec<String> = [
-            (events.len() - drawn_events, "event"),
+            (every_event.len() - drawn_events, "event"),
             (workflows.len() - drawn_workflows, "workflow"),
         ]
         .into_iter()

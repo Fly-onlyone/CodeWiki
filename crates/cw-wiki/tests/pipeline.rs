@@ -5578,11 +5578,13 @@ fn the_guide_draws_at_most_thirty_nodes_and_counts_the_rest() {
     let diagram = &diagram[..diagram[3..].find("```").unwrap() + 6];
     let nodes = diagram.lines().filter(|l| l.contains("[\"")).count();
     assert_eq!(nodes, 30, "{diagram}");
-    // 44 events and 42 workflows exist; the events take all 30 nodes.
+    // 44 events and 42 workflows exist; a workflow is drawn with its events.
     assert!(
-        guide.contains("```\n\nThe diagram leaves out 14 events and 42 workflows.\n"),
+        guide.contains("```\n\nThe diagram leaves out 28 events and 28 workflows.\n"),
         "{guide}"
     );
+    assert!(diagram.contains(" --> w13\n"), "{diagram}");
+    assert!(!diagram.contains("    w14["), "{diagram}");
 }
 
 #[test]

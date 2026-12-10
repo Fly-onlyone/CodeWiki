@@ -268,18 +268,7 @@ fn blocks(doc: &str, language: Language) -> Vec<Block> {
         if let Some(lang) = line.strip_prefix("```") {
             let indent = raw.len() - raw.trim_start().len();
             let word = lang.trim().split([',', ' ']).next().unwrap_or("");
-            let rust = language == Language::Rust;
-            let lang = match word {
-                // The app would draw a diagram, which belongs in a flow note.
-                "mermaid" => "text",
-                "" if rust => "rust",
-                "" if language == Language::Go => "go",
-                "" if language == Language::Kotlin => "kotlin",
-                "" if language == Language::C => "c",
-                "" if language == Language::Cpp => "cpp",
-                w if rust && RUSTDOC_FENCE_WORDS.contains(&w) => "rust",
-                w => w,
-            };
+            let lang = fence_language(word, language);
             fence = Some((indent, lang.to_string(), Vec::new()));
             open = false;
             continue;
@@ -297,16 +286,7 @@ fn blocks(doc: &str, language: Language) -> Vec<Block> {
             open = false;
             continue;
         }
-        // The underline of a heading written on the line above.
-        if line.len() >= 3
-            && (line.chars().all(|c| c == '=') || line.chars().all(|c| c == '-'))
-            && open
-            && let Some(Block::Text(lines)) = out.last_mut()
-            && lines.len() == 1
-        {
-            let label = lines.remove(0);
-            out.pop();
-            out.push(Block::Label(label));
+        if underline(&mut out, line, open) {
             open = false;
             continue;
         }
@@ -320,65 +300,13 @@ fn blocks(doc: &str, language: Language) -> Vec<Block> {
             continue;
         }
         if line.starts_with('@') {
-            open = false;
-            match doc_tag(line) {
-                Some(item) => {
-                    skipping = false;
-                    open = true;
-                    match out.last_mut() {
-                        Some(Block::List(items)) => items.push(("-".into(), item)),
-                        _ => out.push(Block::List(vec![("-".into(), item)])),
-                    }
-                }
-                None => skipping = true,
-            }
+            push_tag(&mut out, line, &mut skipping, &mut open);
             continue;
         }
         if skipping {
             continue;
         }
-        if line.starts_with('|') {
-            match out.last_mut() {
-                Some(Block::Table(rows)) if open => rows.push(line.to_string()),
-                _ => out.push(Block::Table(vec![line.to_string()])),
-            }
-            open = true;
-            continue;
-        }
-        if let Some((marker, text)) = list_item(line) {
-            // A checklist box is not used in a note.
-            let text = ["[ ] ", "[x] ", "[X] "]
-                .iter()
-                .find_map(|b| text.strip_prefix(b))
-                .unwrap_or(text);
-            let item = (marker, text.trim().to_string());
-            match out.last_mut() {
-                Some(Block::List(items)) => items.push(item),
-                _ => out.push(Block::List(vec![item])),
-            }
-            open = true;
-            continue;
-        }
-        // A quote or a callout is plain text in a note.
-        let line = line.trim_start_matches(['>', ' ']);
-        let line = match line.strip_prefix("[!") {
-            Some(rest) => rest.split_once(']').map_or(line, |(_, r)| r.trim()),
-            None => line,
-        };
-        if line.is_empty() {
-            continue;
-        }
-        match out.last_mut() {
-            // More of the list item above.
-            Some(Block::List(items)) if open => {
-                let last = items.len() - 1;
-                items[last].1.push(' ');
-                items[last].1.push_str(line);
-            }
-            Some(Block::Text(lines)) if open => lines.push(line.to_string()),
-            _ => out.push(Block::Text(vec![line.to_string()])),
-        }
-        open = true;
+        push_body(&mut out, line, &mut open);
     }
     // A fence or a doctest the comment never closes still ends here, or it
     // would take the rest of the note with it.
@@ -389,6 +317,105 @@ fn blocks(doc: &str, language: Language) -> Vec<Block> {
         out.push(Block::Code("python".into(), lines));
     }
     out
+}
+
+/// The language a code fence of a comment names, `word`, as a note shows it;
+/// a fence that names none is in the language of the code around it.
+fn fence_language(word: &str, language: Language) -> &str {
+    let rust = language == Language::Rust;
+    match word {
+        // The app would draw a diagram, which belongs in a flow note.
+        "mermaid" => "text",
+        "" if rust => "rust",
+        "" if language == Language::Go => "go",
+        "" if language == Language::Kotlin => "kotlin",
+        "" if language == Language::C => "c",
+        "" if language == Language::Cpp => "cpp",
+        w if rust && RUSTDOC_FENCE_WORDS.contains(&w) => "rust",
+        w => w,
+    }
+}
+
+/// The underline of a heading written on the line above: that line becomes
+/// a label. True when `line` was one.
+fn underline(out: &mut Vec<Block>, line: &str, open: bool) -> bool {
+    if line.len() >= 3
+        && (line.chars().all(|c| c == '=') || line.chars().all(|c| c == '-'))
+        && open
+        && let Some(Block::Text(lines)) = out.last_mut()
+        && lines.len() == 1
+    {
+        let label = lines.remove(0);
+        out.pop();
+        out.push(Block::Label(label));
+        return true;
+    }
+    false
+}
+
+/// A line of a comment that starts with `@`: a tag that is kept becomes an
+/// item of the list above it, one that is left out takes its following
+/// lines with it.
+fn push_tag(out: &mut Vec<Block>, line: &str, skipping: &mut bool, open: &mut bool) {
+    *open = false;
+    match doc_tag(line) {
+        Some(item) => {
+            *skipping = false;
+            *open = true;
+            match out.last_mut() {
+                Some(Block::List(items)) => items.push(("-".into(), item)),
+                _ => out.push(Block::List(vec![("-".into(), item)])),
+            }
+        }
+        None => *skipping = true,
+    }
+}
+
+/// A line of running text: a table row, a list item, or a line of a
+/// paragraph or of the list item above it.
+fn push_body(out: &mut Vec<Block>, line: &str, open: &mut bool) {
+    if line.starts_with('|') {
+        match out.last_mut() {
+            Some(Block::Table(rows)) if *open => rows.push(line.to_string()),
+            _ => out.push(Block::Table(vec![line.to_string()])),
+        }
+        *open = true;
+        return;
+    }
+    if let Some((marker, text)) = list_item(line) {
+        // A checklist box is not used in a note.
+        let text = ["[ ] ", "[x] ", "[X] "]
+            .iter()
+            .find_map(|b| text.strip_prefix(b))
+            .unwrap_or(text);
+        let item = (marker, text.trim().to_string());
+        match out.last_mut() {
+            Some(Block::List(items)) => items.push(item),
+            _ => out.push(Block::List(vec![item])),
+        }
+        *open = true;
+        return;
+    }
+    // A quote or a callout is plain text in a note.
+    let line = line.trim_start_matches(['>', ' ']);
+    let line = match line.strip_prefix("[!") {
+        Some(rest) => rest.split_once(']').map_or(line, |(_, r)| r.trim()),
+        None => line,
+    };
+    if line.is_empty() {
+        return;
+    }
+    match out.last_mut() {
+        // More of the list item above.
+        Some(Block::List(items)) if *open => {
+            let last = items.len() - 1;
+            items[last].1.push(' ');
+            items[last].1.push_str(line);
+        }
+        Some(Block::Text(lines)) if *open => lines.push(line.to_string()),
+        _ => out.push(Block::Text(vec![line.to_string()])),
+    }
+    *open = true;
 }
 
 /// A line of comment text, safe in a note: links and tags cleaned, and no

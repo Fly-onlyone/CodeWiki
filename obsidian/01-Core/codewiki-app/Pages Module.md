@@ -28,7 +28,6 @@ Numbers come out through `number`, which prints a dash for a missing value inste
 
 ## Items
 
-- `fn strings<'a>(value: &'a Value, key: &str) -> Vec<&'a str>` — private function, returns `Vec<&'a str>`; called by `coverage_page`, `decisions_page`, `drift_page`, `refactor_page` and 2 more.
 - `fn list<'a>(value: &'a Value, key: &str) -> Vec<&'a Value>` — private function, returns `Vec<&'a Value>`; called by `contracts_page`, `coupling_page`, `coverage_page`, `drift_page` and 3 more.
 - `fn string<'a>(value: &'a Value, key: &str) -> &'a str` — private function, returns `&'a str`; called by `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page` and 8 more.
 - `fn number(value: &Value) -> String` — A number as the backend sent it; a dash when it sent none.
@@ -39,6 +38,7 @@ Numbers come out through `number`, which prints a dash for a missing value inste
 - `pub fn drift_page(report: &Value) -> Doc` — documentation drift and coverage.
 - `pub fn tests_page(map: &Value) -> Doc` — the test map: where the tests are and which files have none.
 - `pub fn coverage_page(report: &Value) -> Doc` — imported line coverage, least covered first.
+- `pub fn no_coverage_page() -> Doc` — the coverage page of a repository with no report: where the backend looks for one, and how to bring one from elsewhere.
 - `pub fn security_page(rows: &Value) -> Doc` — security findings, most severe first.
 - `pub fn refactor_page(rows: &Value) -> Doc` — refactoring suggestions with their evidence and steps.
 - `pub fn ownership_page(history: &Value) -> Doc` — who knows the code: authors by the files they lead, and files only one person has worked on.
@@ -46,21 +46,22 @@ Numbers come out through `number`, which prints a dash for a missing value inste
 - `pub fn workspace_page(workspace: &Value) -> Doc` — every registered repository side by side.
 - `pub fn contracts_page(contracts: &Value) -> Doc` — HTTP endpoints across the workspace: who provides what each repository calls, and what nothing provides or calls.
 
-And 1 more private item with no comment.
+And 2 more private items with no comment.
 
 ## Depends on
 
 - [[Doc Module]] — uses `Line`, `chip`, `code`, `file`
 - [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
+- [[cw-core]] — uses `COVERAGE_REPORTS`
 - [[Block]] — uses `Block`
 
 ## Used by
 
-- [[codewiki-app]] — from `run_command`
+- [[codewiki-app]] — from `open_coverage`, `run_command`
 
 ## Tested by
 
-8 tests inline in `crates/codewiki-app/src/pages.rs`.
+9 tests inline in `crates/codewiki-app/src/pages.rs`.
 
 ```sh
 cargo test -p codewiki-app pages::

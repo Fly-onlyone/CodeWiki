@@ -29,7 +29,7 @@ Per file, `import_text` counts found and hit lines, a percent, and the runs of u
 ## Items
 
 - `pub const META_KEY: &str` — meta key under which imported coverage is cached in the index.
-- `pub const DEFAULT_REPORTS: [&str; 12]` — where a report is looked for when no path is given, relative to the repository root.
+- `pub const DEFAULT_REPORTS: [&str; 12]` — where a report is looked for when no path is given, relative to the repository root. The list is in `cw-core`, so the app can name the places.
 - `pub enum Format` — public enum; used by `CoverageData`, `CoverageReport`, `RawReport`.
 - `fn parse_lcov(text: &str) -> Result<RawReport>` — private function, returns `Result<RawReport>`; called by `parse`.
 - `struct Tag<'a>` — one XML tag: `<name a="b">`, `</name>` or `<name/>`.
@@ -56,6 +56,7 @@ And 6 more items.
 - [[Index]] — uses `Index`, `files`, `meta`, `metrics`
 - [[Error]] — uses `external`, `invalid`, `io`, `not_found`
 - [[Gitintel Module]] — uses `hotspots`, `load`
+- [[cw-core]] — uses `COVERAGE_REPORTS`
 - [[Error Module]] — uses `Result`
 - [[Model Module]] — uses `FileRecord`
 - [[Rustscan Module]] — uses `is_test_path`

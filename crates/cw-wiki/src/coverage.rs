@@ -23,21 +23,8 @@ use crate::rustscan::is_test_path;
 pub const META_KEY: &str = "coverage";
 
 /// Where a report is looked for when no path is given, relative to the
-/// repository root.
-pub const DEFAULT_REPORTS: [&str; 12] = [
-    "lcov.info",
-    "coverage/lcov.info",
-    "target/lcov.info",
-    "target/llvm-cov/lcov.info",
-    "target/coverage/lcov.info",
-    "coverage.xml",
-    "cobertura.xml",
-    "coverage/cobertura.xml",
-    "coverage/cobertura-coverage.xml",
-    "target/cobertura.xml",
-    "target/llvm-cov/cobertura.xml",
-    "target/tarpaulin/cobertura.xml",
-];
+/// repository root. The list is in `cw-core`, so the app can name the places.
+pub const DEFAULT_REPORTS: [&str; 12] = cw_core::COVERAGE_REPORTS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

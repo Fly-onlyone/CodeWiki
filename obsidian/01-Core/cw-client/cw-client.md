@@ -79,7 +79,7 @@ And 17 more items.
 
 ## Tested by
 
-22 tests inline in the crate's source files.
+23 tests inline in the crate's source files.
 
 - [[Tests of cw-client]]
 

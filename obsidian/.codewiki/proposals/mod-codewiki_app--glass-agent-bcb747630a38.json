@@ -1,0 +1,25 @@
+{
+  "id": "mod-codewiki_app--glass-agent-bcb747630a38",
+  "note_id": "mod:codewiki_app::glass",
+  "note_path": "01-Core/codewiki-app/Glass Module.md",
+  "base_hash": "d2dc7caab9e44283e063b5ad48bab7f86becc4a5bf299e1d88c0600f107b2a0a",
+  "input_hash": "bcb747630a381ecadc3f1a9baf7f3a68c74e5034bb936e89b6acbb130e39b22a",
+  "reason": "claude-code explained this note",
+  "status": "approved",
+  "kind": "agent",
+  "explained": {
+    "sections": [
+      "What it does",
+      "How it works",
+      "Gotchas"
+    ],
+    "sources": [
+      {
+        "path": "crates/codewiki-app/src/glass.rs",
+        "hash": "baa209821e77bcd216f21eb3b29d7ee22a784b54a7b42a6ceedbc88e6ff42a2b"
+      }
+    ],
+    "commit": "11ef907402139d6e29ec5e15ab0def18376273c3"
+  },
+  "model": "claude-code"
+}

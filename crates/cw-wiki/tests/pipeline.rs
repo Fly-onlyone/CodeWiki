@@ -1026,6 +1026,130 @@ fn approving_a_retire_proposal_deletes_all_but_the_notes_left_out() {
     assert!(cw_wiki::explanations::approve(r, &id).is_err());
 }
 
+/// A sync's, an agent's and a retire proposal wait; one call approves all
+/// of them and records who decided.
+#[test]
+fn approving_what_waits_decides_a_sync_an_agent_and_a_retire_proposal() {
+    let dir = hand_written();
+    let r = dir.path();
+    let vault = r.join("obsidian");
+    retire_legacy(r);
+    commit_all(r, "retire legacy");
+    run(r);
+    let retire_id = retire_proposals(&vault)[0].id.clone();
+    let sync = proposal::create(
+        &vault,
+        "extra-sync",
+        "01-Core/ExtraSync.md",
+        "",
+        "# Sync\n",
+        "inputhash0001",
+        "code changed",
+    )
+    .unwrap();
+    let agent = proposal::create_agent(
+        &vault,
+        "extra-agent",
+        "01-Core/ExtraAgent.md",
+        "",
+        "# Agent\n",
+        "explained",
+        cw_vault::Offer {
+            explained: cw_vault::Explained {
+                sections: vec!["How it works".into()],
+                sources: Vec::new(),
+                commit: None,
+            },
+            model: Some("a model".into()),
+            pictures: String::new(),
+        },
+    )
+    .unwrap();
+    // A hold does not keep it from the approval of everything.
+    cw_wiki::explanations::hold(
+        r,
+        &sync.id,
+        cw_vault::Held::now("auto review (a model)", "cannot check it"),
+    )
+    .unwrap();
+    let waiting = proposal::pending_ids(&vault).unwrap();
+    for id in [&retire_id, &sync.id, &agent.id] {
+        assert!(waiting.contains(id), "{waiting:?}");
+    }
+
+    let done = cw_wiki::explanations::approve_waiting(r, "approve everything");
+    let mut decided: Vec<&str> = done.iter().map(|d| d.id.as_str()).collect();
+    decided.sort_unstable();
+    assert_eq!(
+        decided,
+        waiting.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+    assert!(done.iter().all(|d| d.ok), "{done:?}");
+    assert!(proposal::pending_ids(&vault).unwrap().is_empty());
+    for id in &waiting {
+        let found = proposal::get(&vault, id).unwrap();
+        assert_eq!(found.status, ProposalStatus::Approved, "{id}");
+        assert_eq!(found.decided_by.as_deref(), Some("approve everything"));
+    }
+    assert!(
+        proposal::get(&vault, &sync.id)
+            .unwrap()
+            .held
+            .is_some_and(|held| held.reason == "cannot check it"),
+        "the hold stays on record"
+    );
+    assert_eq!(read(&vault, "01-Core/ExtraSync.md"), "# Sync\n");
+    assert_eq!(read(&vault, "01-Core/ExtraAgent.md"), "# Agent\n");
+    // The retire proposal went with all its notes: none was left out.
+    assert!(!vault.join(OLD_SERVICE).exists());
+    assert!(!vault.join(TEXT_ONLY).exists());
+    // Nothing waits any more.
+    assert!(cw_wiki::explanations::approve_waiting(r, "approve everything").is_empty());
+}
+
+#[test]
+fn a_batch_decision_by_a_reviewer_records_who_decided() {
+    let dir = hand_written();
+    let r = dir.path();
+    let vault = r.join("obsidian");
+    let first = proposal::create(
+        &vault,
+        "n1",
+        "01-Core/N1.md",
+        "",
+        "# N1\n",
+        "hash000000001",
+        "r",
+    )
+    .unwrap();
+    let second = proposal::create(
+        &vault,
+        "n2",
+        "01-Core/N2.md",
+        "",
+        "# N2\n",
+        "hash000000002",
+        "r",
+    )
+    .unwrap();
+    let by = "auto review (a model)";
+    let ids = [first.id.clone()];
+    let done = cw_wiki::explanations::decide_all_by(
+        r,
+        cw_wiki::explanations::Decision::Reject,
+        &ids,
+        Some(by),
+    );
+    assert!(done[0].ok, "{done:?}");
+    let found = proposal::get(&vault, &first.id).unwrap();
+    assert_eq!(found.status, ProposalStatus::Rejected);
+    assert_eq!(found.decided_by.as_deref(), Some(by));
+    // The plain batch is a person's decision.
+    let ids = [second.id.clone()];
+    cw_wiki::explanations::decide_all(r, cw_wiki::explanations::Decision::Approve, &ids);
+    assert_eq!(proposal::get(&vault, &second.id).unwrap().decided_by, None);
+}
+
 #[test]
 fn rejecting_a_retire_proposal_keeps_every_note_as_history() {
     let dir = hand_written();

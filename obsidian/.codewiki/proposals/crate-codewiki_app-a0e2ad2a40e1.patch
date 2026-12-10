@@ -1,0 +1,49 @@
+--- a/01-Core/codewiki-app/codewiki-app.md
++++ b/01-Core/codewiki-app/codewiki-app.md
+@@ -43,7 +43,6 @@
+ - [[Bundled Themes Module]] — the themes that ship with the app: their files and the order the theme menu lists them in.
+ - [[Connection Module]] — when the app tries to reach its backend again, and how.
+ - [[Constellation Module]] — the constellation behind the glass: a made-up graph of notes and the links between them, which the backdrop (`backdrop.rs`) draws over its soft color.
+-- [[Contrast Module]] — WCAG contrast arithmetic for translucent surfaces.
+ - [[Diagram View Module]] — where an enlarged diagram sits in the diagram viewer.
+ - [[Diagrams Module]] — drawn Mermaid diagrams, kept so that a note opens without waiting.
+ - [[Doc Module]] — what a generated page says, apart from how it is drawn.
+@@ -60,7 +59,7 @@
+ - [[Live Module]] — the live pages: one symbol, one file, search results, hotspots, the theme picker, a proposal, the result of a sync, the notes that wait for a coding agent, and Home, the page the app starts on.
+ - [[Markdown Module]] — text preparation for the note viewer.
+ - [[Motion Module]] — motion: whether things move at all.
+-- [[Mui Module]] — components drawn to Material UI's measurements.
++- [[Mui Module]] — the controls, drawn to Material UI's measurements: the `gpui-mui` crate, under the name the app has always used for them.
+ - [[Notifier Module]] — Windows notifications the app sends itself, from a thread of its own.
+ - [[Outline Module]] — the outline in the details pane: the `##` headings of the note as its body draws them, which of their sections is being read, and the glide of the body to a heading the user clicks.
+ - [[Pages Module]] — the report pages: decisions, dead code, health, drift and the rest.
+@@ -94,7 +93,6 @@
+ - `fn shortcuts<E: InteractiveElement>(el: E, view: WeakEntity<AppView>) -> E` — gives `el` the handlers of the app's shortcuts, which run on the app's view. The app's own root has them, and so does the generated page, which the shell draws beside the app: an input or a button focused there is not under the root, and without them every shortcut stayed dead until a click elsewhere moved the focus.
+ - `const SYNCING: &str` — the busy line while this app syncs a wiki.
+ - `const MIN_WINDOW: (f32, f32)` — the smallest window: the sidebar, the details pane, and a reading pane about as wide as the two together.
+-- `const SCREEN_MARGIN: f32` — kept free around the first window on a screen it would otherwise fill. A window as large as the free area has its unseen frame, and with it a few pixels of the title bar, outside the screen.
+ - `const WIKI_MAP: &str` — the vault's map note, which the app calls "Wiki map".
+ - `enum Landing` — where the app goes once a repository's notes have loaded.
+ - `struct Tab` — A tab that is not on screen. The active tab's page and history live in the view itself; its slot is refreshed when the user leaves it.
+@@ -104,6 +102,7 @@
+ - `const SIDEBAR_WIDTH: f32` — width of the sidebar and of the details pane, in pixels.
+ - `fn parse_repos(value: &Value) -> (Vec<Repo>, Vec<Repo>)` — the registered repositories, split into those whose folders are there and those whose folders are gone. A backend from before the list said so counts every folder as there.
+ - `fn registered_repos(backend: &Backend) -> Result<(Vec<Repo>, Vec<Repo>), String>` — the registered repositories whose folders are there, and those whose folders are not found. Nothing is forgotten here: a folder can be away for a while. Blocks; run it off the UI thread.
++- `type Reached = (Backend, Vec<Repo>, Vec<Repo>, Option<String>)` — A backend just reached, with its registered repositories (those whose folders are there, and those whose folders are not found) and the id of the folder the app was started on.
+ - `fn reach(attempt: connection::Attempt, register: bool) -> Result<Reached, String>` — reach a backend as `attempt` allows and list its repositories. With `register`, also register the folder the app was started on; failure there is not fatal, the user may have other repositories. Blocks; run it off the UI thread.
+ - `fn load_notes(backend: &Backend, id: &str) -> Result<(Value, Value), String>` — the notes of repository `id` and its proposals. Blocks; run it off the UI thread.
+ - `fn read_auto_explain() -> Option<cw_core::auto_explain::Count>` — how many notes auto explaining explains in a session, or `None` while it is off: `auto-explain.txt` and `auto-explain-count.txt` in the data directory, which the app reads itself, as it does the folders kept from agents.
+@@ -119,11 +118,11 @@
+ - [[Review Module]] — uses `Click`, `Item`, `State`, `Targets`
+ - [[Live Module]] — uses `HitTarget`, `HomeInput`, `Kept`, `OPEN`
+ - [[Sidebar Tree Module]] — uses `Note`, `Row`, `Tree`, `collapse_all`
+-- [[Graph Module (codewiki-app)]] — uses `Camera`, `DETAIL_LIMIT`, `GraphData`, `cell_size`
+ - [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `OpenMenu`, `State`
+ - [[Doc View Module]] — uses `Controls`, `DocPage`, `OnAction`, `PageSlot`
+-- [[Menu Module]] — uses `AnchorBounds`, `Menu`, `MenuItem`, `MenuSection`
++- [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
+ - [[Supervisor]] — uses `Supervisor`, `default`, `due`, `failed`
++- [[Pages Module]] — uses `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
+ 
+ ## Used by
+ 

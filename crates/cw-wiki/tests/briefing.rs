@@ -7,9 +7,10 @@ use std::path::Path;
 use std::process::Command;
 
 use cw_core::auto_explain::{Count, DEFAULT};
+use cw_core::proposal_review::Mode;
 use cw_index::Index;
 use cw_vault::proposal;
-use cw_wiki::briefing::{self, Explain};
+use cw_wiki::briefing::{self, Explain, Host, Review, review_for};
 use cw_wiki::service;
 
 fn git(root: &Path, args: &[&str]) {
@@ -71,13 +72,13 @@ fn reports_a_missing_wiki_then_its_state() {
     );
     commit(r, "first");
 
-    let none = briefing::session_start(r, Explain::Facts).unwrap();
+    let none = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(none.contains("no wiki has been generated"), "{none}");
     assert!(none.contains("`sync_wiki`") && none.contains("`get_overview`"));
     assert_eq!(briefing::vault_root(r), None);
 
     update(r);
-    let fresh = briefing::session_start(r, Explain::Facts).unwrap();
+    let fresh = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(
         fresh.contains("Its home note is `obsidian/_HOME.md`."),
         "{fresh}"
@@ -89,7 +90,7 @@ fn reports_a_missing_wiki_then_its_state() {
     // Committing the wiki itself moves HEAD but changes no code, so the wiki
     // is still current.
     commit(r, "add the wiki");
-    let committed = briefing::session_start(r, Explain::Facts).unwrap();
+    let committed = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(
         committed.contains("The wiki is up to date with the code at HEAD."),
         "{committed}"
@@ -135,7 +136,7 @@ fn reports_a_missing_wiki_then_its_state() {
     update(r);
     assert_eq!(proposal::list(&r.join("obsidian")).unwrap().len(), 1);
     commit(r, "second");
-    let stale = briefing::session_start(r, Explain::Facts).unwrap();
+    let stale = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(stale.contains("The wiki is stale"), "{stale}");
     assert!(stale.contains("Pending proposals: 1 ("), "{stale}");
 }
@@ -178,7 +179,7 @@ fn the_waiting_line_names_the_notes_that_lack_the_section_about_their_tests() {
     let waiting = cw_wiki::explanations::waiting_counts(r).unwrap();
     assert_eq!((waiting.behind, waiting.incomplete), (0, 0), "{waiting:?}");
     let n = waiting.unexplained;
-    let text = briefing::session_start(r, Explain::Facts).unwrap();
+    let text = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(
         waiting_line(&text).starts_with(&format!(
             "Notes waiting for an explanation: {n} (0 whose explanation may be behind the code, {n} never explained). CodeWiki writes each note's facts"
@@ -218,7 +219,7 @@ fn the_waiting_line_names_the_notes_that_lack_the_section_about_their_tests() {
     ));
     let u = n - 1;
     let all = u + 1;
-    let text = briefing::session_start(r, Explain::Facts).unwrap();
+    let text = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(
         waiting_line(&text).starts_with(&format!(
             "Notes waiting for an explanation: {all} (0 whose explanation may be behind the code, {u} never explained, 1 without the section about their tests). CodeWiki writes each note's facts"
@@ -244,7 +245,7 @@ fn the_line_about_waiting_notes_goes_when_none_waits() {
     write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
     update(r);
     assert!(
-        briefing::session_start(r, Explain::Facts)
+        briefing::session_start(r, Explain::Facts, Review::Off)
             .unwrap()
             .contains("Notes waiting for an explanation:")
     );
@@ -264,7 +265,7 @@ fn the_line_about_waiting_notes_goes_when_none_waits() {
         Explain::ClaudeCode(DEFAULT),
         Explain::Codex(Count::All),
     ] {
-        let text = briefing::session_start(r, explain).unwrap();
+        let text = briefing::session_start(r, explain, Review::Off).unwrap();
         assert!(
             !text.contains("waiting for an explanation") && !text.contains("auto explaining"),
             "{explain:?}: {text}"
@@ -307,7 +308,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     assert_eq!(cw_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
 
     // Up to date: nothing is ordered, by the briefing or at a turn's end.
-    let fresh = briefing::brief(r, Explain::ClaudeCode(DEFAULT)).unwrap();
+    let fresh = briefing::brief(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
     assert!(fresh.text.contains("up to date"), "{}", fresh.text);
     assert!(!fresh.text.contains("auto explaining"), "{}", fresh.text);
     assert_eq!(fresh.ordered_head, None);
@@ -325,7 +326,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     commit(r, "the guide");
     let guide = cw_wiki::git::head_commit(r).unwrap();
     assert!(
-        briefing::session_start(r, Explain::ClaudeCode(DEFAULT))
+        briefing::session_start(r, Explain::ClaudeCode(DEFAULT), Review::Off)
             .unwrap()
             .contains("up to date")
     );
@@ -344,12 +345,12 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     let head = cw_wiki::git::head_commit(r).unwrap();
     assert_eq!(cw_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
 
-    let facts = briefing::brief(r, Explain::Facts).unwrap();
+    let facts = briefing::brief(r, Explain::Facts, Review::Off).unwrap();
     assert!(facts.text.contains("The wiki is stale"), "{}", facts.text);
     assert!(!facts.text.contains("auto explaining"), "{}", facts.text);
     assert_eq!(facts.ordered_head, None);
 
-    let claude = briefing::brief(r, Explain::ClaudeCode(Count::All)).unwrap();
+    let claude = briefing::brief(r, Explain::ClaudeCode(Count::All), Review::Off).unwrap();
     assert!(
         claude.text.contains("The MCP tool `sync_wiki` brings it up to date. The user turned on auto explaining:")
             && claude.text.contains("launch the `codewiki:note-writer` agent in the background to sync the wiki and explain up to 20 of the notes that wait after it"),
@@ -363,7 +364,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     );
     assert_eq!(claude.ordered_head.as_deref(), Some(head.as_str()));
 
-    let codex = briefing::brief(r, Explain::Codex(DEFAULT)).unwrap();
+    let codex = briefing::brief(r, Explain::Codex(DEFAULT), Review::Off).unwrap();
     assert!(
         codex
             .text
@@ -422,7 +423,7 @@ fn a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order() {
     commit(r, "more code");
     let head = cw_wiki::git::head_commit(r).unwrap();
 
-    let claude = briefing::brief(r, Explain::ClaudeCode(DEFAULT)).unwrap();
+    let claude = briefing::brief(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
     assert!(
         claude
             .text
@@ -482,11 +483,11 @@ fn the_waiting_line_orders_a_batch_for_each_host() {
     );
     let up_to = format!("up to {waiting} waiting notes");
 
-    let facts = briefing::session_start(r, Explain::Facts).unwrap();
+    let facts = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(facts.contains("write notes when the user asks"), "{facts}");
     assert!(!facts.contains("auto explaining"), "{facts}");
 
-    let claude = briefing::session_start(r, Explain::ClaudeCode(Count::All)).unwrap();
+    let claude = briefing::session_start(r, Explain::ClaudeCode(Count::All), Review::Off).unwrap();
     assert!(
         claude.contains("launch the `codewiki:note-writer` agent")
             && claude.contains(&up_to)
@@ -498,7 +499,7 @@ fn the_waiting_line_orders_a_batch_for_each_host() {
         "{claude}"
     );
 
-    let codex = briefing::session_start(r, Explain::Codex(DEFAULT)).unwrap();
+    let codex = briefing::session_start(r, Explain::Codex(DEFAULT), Review::Off).unwrap();
     assert!(
         codex.contains("`write-notes`") && codex.contains(&up_to),
         "{codex}"
@@ -517,7 +518,7 @@ fn a_folder_without_git_is_not_called_stale() {
     write(r, "Cargo.toml", "[package]\nname = \"demo\"\n");
     write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
     update(r);
-    let text = briefing::session_start(r, Explain::Facts).unwrap();
+    let text = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(text.contains("no git HEAD"), "{text}");
     assert!(!text.contains("stale"), "{text}");
 }
@@ -581,7 +582,7 @@ fn a_note_that_waits_to_be_retired_is_no_note_of_the_wiki() {
     assert_eq!(meta.live_notes(), live);
 
     // The briefing and the status count the notes that describe something.
-    let text = briefing::session_start(r, Explain::Facts).unwrap();
+    let text = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(
         text.contains(&format!("a maintained wiki of {live} notes")),
         "{text}"
@@ -602,4 +603,199 @@ fn a_note_that_waits_to_be_retired_is_no_note_of_the_wiki() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].kind, cw_wiki::health::DriftKind::SubjectGone);
     assert!(found[0].detail.contains("retire proposal"), "{found:?}");
+}
+
+/// A synced demo repository with `count` proposals that wait.
+fn repo_with_proposals(count: usize) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    write(r, "Cargo.toml", "[package]\nname = \"demo\"\n");
+    write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
+    update(r);
+    let vault = r.join("obsidian");
+    for n in 0..count {
+        proposal::create(
+            &vault,
+            &format!("extra{n}"),
+            &format!("01-Core/Extra{n}.md"),
+            "",
+            "# Extra\n",
+            &format!("inputhash{n:04}"),
+            "code changed",
+        )
+        .unwrap();
+    }
+    assert_eq!(proposal::pending_count(&vault).unwrap(), count);
+    dir
+}
+
+#[test]
+fn the_proposals_line_orders_a_review_for_each_host() {
+    let dir = repo_with_proposals(3);
+    let r = dir.path();
+
+    let claude = briefing::session_start(r, Explain::Facts, Review::ClaudeCode).unwrap();
+    assert!(
+        claude.contains("The user turned on auto review: when the user sends their first message")
+            && claude.contains("unless you are in plan mode")
+            && claude.contains("launch the `codewiki:proposal-reviewer` agent in the background")
+            && claude.contains("to review the 3 proposals that wait")
+            && claude.contains("it is reviewing wiki proposals")
+            && claude.contains("Do not decide these proposals yourself."),
+        "{claude}"
+    );
+    assert!(!claude.contains("review-proposals"), "{claude}");
+    assert!(claude.contains("Pending proposals: 3 "), "{claude}");
+
+    let codex = briefing::session_start(r, Explain::Facts, Review::Codex).unwrap();
+    assert!(
+        codex.contains("The user turned on auto review: after you finish the user's first request")
+            && codex.contains("unless you are in plan mode")
+            && codex.contains("review the 3 proposals that wait with the `review-proposals` skill")
+            && codex.contains("how many you approved and how many you held for them."),
+        "{codex}"
+    );
+    assert!(!codex.contains("proposal-reviewer"), "{codex}");
+
+    // The briefing is the facts plus the one line.
+    let facts = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
+    assert!(!facts.contains("auto review"), "{facts}");
+    for (text, key) in [(&claude, "proposal-reviewer"), (&codex, "review-proposals")] {
+        let extra: Vec<&str> = text.lines().filter(|l| !facts.contains(l)).collect();
+        assert_eq!(extra.len(), 1, "{extra:?}");
+        assert!(extra[0].contains(key), "{extra:?}");
+    }
+}
+
+#[test]
+fn one_proposal_is_named_in_the_singular() {
+    let dir = repo_with_proposals(1);
+    let r = dir.path();
+    let claude = briefing::session_start(r, Explain::Facts, Review::ClaudeCode).unwrap();
+    assert!(
+        claude.contains("to review the 1 proposal that wait"),
+        "{claude}"
+    );
+    assert!(!claude.contains("1 proposals"), "{claude}");
+    let codex = briefing::session_start(r, Explain::Facts, Review::Codex).unwrap();
+    assert!(codex.contains("review the 1 proposal that wait"), "{codex}");
+    assert!(!codex.contains("1 proposals"), "{codex}");
+}
+
+#[test]
+fn no_review_is_ordered_when_nothing_waits() {
+    let dir = repo_with_proposals(0);
+    let r = dir.path();
+    for review in [Review::ClaudeCode, Review::Codex] {
+        let text = briefing::session_start(r, Explain::Facts, review).unwrap();
+        assert!(!text.contains("auto review"), "{review:?}: {text}");
+        assert!(text.contains("Pending proposals: 0.\n"), "{text}");
+    }
+    // A decided proposal does not wait.
+    let vault = r.join("obsidian");
+    let made = proposal::create(
+        &vault,
+        "n",
+        "01-Core/N.md",
+        "",
+        "# N\n",
+        "inputhash0001",
+        "r",
+    )
+    .unwrap();
+    proposal::reject(&vault, &made.id).unwrap();
+    let text = briefing::session_start(r, Explain::Facts, Review::ClaudeCode).unwrap();
+    assert!(!text.contains("auto review"), "{text}");
+}
+
+#[test]
+fn a_review_is_ordered_only_for_proposals_no_reviewer_held() {
+    let dir = repo_with_proposals(3);
+    let r = dir.path();
+    let vault = r.join("obsidian");
+    let ids = proposal::pending_ids(&vault).unwrap();
+    proposal::hold(
+        &vault,
+        &ids[0],
+        proposal::Held::now("auto review (m)", "why"),
+    )
+    .unwrap();
+
+    // The fact line counts all three; the order names the two left.
+    let claude = briefing::session_start(r, Explain::Facts, Review::ClaudeCode).unwrap();
+    assert!(claude.contains("Pending proposals: 3 "), "{claude}");
+    assert!(
+        claude.contains("to review the 2 proposals that wait"),
+        "{claude}"
+    );
+    let codex = briefing::session_start(r, Explain::Facts, Review::Codex).unwrap();
+    assert!(
+        codex.contains("review the 2 proposals that wait"),
+        "{codex}"
+    );
+
+    // Every one held: still pending, but nothing to order.
+    for id in &ids[1..] {
+        proposal::hold(&vault, id, proposal::Held::now("auto review (m)", "why")).unwrap();
+    }
+    for review in [Review::ClaudeCode, Review::Codex] {
+        let text = briefing::session_start(r, Explain::Facts, review).unwrap();
+        assert!(text.contains("Pending proposals: 3 "), "{text}");
+        assert!(!text.contains("auto review"), "{review:?}: {text}");
+    }
+}
+
+#[test]
+fn off_orders_no_review_and_the_other_project_is_told_none() {
+    let dir = repo_with_proposals(2);
+    let r = dir.path();
+    let off = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
+    assert!(!off.contains("auto review"), "{off}");
+    assert!(off.contains("Pending proposals: 2 "), "{off}");
+    let other = tempfile::tempdir().unwrap();
+    let text = briefing::other_project_briefing(other.path(), r)
+        .unwrap()
+        .expect("a briefing for the other project");
+    assert!(!text.contains("auto review"), "{text}");
+}
+
+#[test]
+fn a_review_is_ordered_only_for_auto_review_in_a_fresh_plain_session() {
+    for (host, review) in [
+        (Host::ClaudeCode, Review::ClaudeCode),
+        (Host::Codex, Review::Codex),
+    ] {
+        for source in ["startup", "resume", "clear"] {
+            assert_eq!(
+                review_for(host, Mode::Auto, Some(source), false, false),
+                review,
+                "{source}"
+            );
+        }
+        // Not the other modes: a person decides, or the backend does.
+        for mode in [Mode::Ask, Mode::ApproveAll] {
+            assert_eq!(
+                review_for(host, mode, Some("startup"), false, false),
+                Review::Off,
+                "{mode:?}"
+            );
+        }
+        // Not in plan mode, not in a linked checkout.
+        assert_eq!(
+            review_for(host, Mode::Auto, Some("startup"), true, false),
+            Review::Off
+        );
+        assert_eq!(
+            review_for(host, Mode::Auto, Some("startup"), false, true),
+            Review::Off
+        );
+        // Not when the session is not a fresh one, or the source is unknown.
+        for source in [Some("compact"), Some("other"), None] {
+            assert_eq!(
+                review_for(host, Mode::Auto, source, false, false),
+                Review::Off,
+                "{source:?}"
+            );
+        }
+    }
 }

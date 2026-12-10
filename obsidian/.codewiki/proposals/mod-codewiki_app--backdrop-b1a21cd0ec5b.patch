@@ -1,0 +1,35 @@
+--- a/01-Core/codewiki-app/Backdrop Module.md
++++ b/01-Core/codewiki-app/Backdrop Module.md
+@@ -42,7 +42,6 @@
+ ## Items
+ 
+ - `const MAX_STEP: f32` — the longest step one frame may take, so that a stalled frame does not show as a jump.
+-- `pub const STRENGTH: f32` — how strongly a shape colors the backdrop at its middle. `glass` allows for this much when it works out how opaque the chrome must be.
+ - `const RINGS: usize` — discs in one shape. With 18 the steps between them showed as faint rings; at 48 each step is smaller than one level of an 8-bit display.
+ - `struct Shown` — whether the backdrop is drawn, as the setting says. A global, so that the shell and the app read it in every frame without a file.
+ - `pub fn init(cx: &mut App)` — read the setting. Call once at start.
+@@ -63,14 +62,14 @@
+ - `struct Sky` — the sky of one frame, in the screen's pixels, ready to paint.
+ - `fn debug_backdrop() -> Option<Hsla>` — an opaque color to paint under every surface instead of the real backdrop, from `CODEWIKI_BACKDROP=#RRGGBB`. A window capture cannot see Mica, so this is how the glass is checked: with a known color behind it, a capture shows exactly what each surface lets through.
+ 
+-And 26 more items.
++And 28 more items.
+ 
+ ## Depends on
+ 
+ - [[Constellation Module]] — uses `CLUSTERS`, `Constellation`, `Pulse`, `Traffic`
+ - [[Zoom Module]] — uses `Indicator`, `Wheel`, `base_rem`, `feed`
+ - [[Doc View Module]] — uses `DocPage`, `PageSlot`, `bounds`, `notify_after_draw`
+-- [[Glass Module]] — uses `debug_backdrop`, `sky_behind_chrome`
++- [[Glass Module]] — uses `BACKDROP_STRENGTH`, `sky_behind_chrome`
+ - [[Prefs Module]] — uses `read`, `write`
+ - [[Contrast Module]] — uses `parse_hex`
+ - [[Themes Module]] — uses `of`
+@@ -79,7 +78,6 @@
+ ## Used by
+ 
+ - [[codewiki-app]] — from `AppView`, `body`, `main`, `reading_side`
+-- [[Glass Module]] — from `matched_backdrop`
+ 
+ ## Gotchas
+ 

@@ -39,7 +39,7 @@ tags: [moc, core, cw-wiki]
 - [[Render Module]] — rendering of planned notes into Markdown in the vault's house style.
 - [[RenderCtx]] — `RenderCtx` struct defined in `cw_wiki::render` with 20 methods.
 - [[Repo]] — lookup tables over the scanned facts.
-- [[Report]] — `Report` struct defined in `cw_wiki::generate` with 1 methods.
+- [[Report]] — `Report` struct defined in `cw_wiki::generate` with 2 methods.
 - [[Run]] — one pass that brings the stored vectors of some kinds in line with their documents, a batch at a time.
 - [[Rustscan Module]] — A light lexical scan of Rust source, shared by the test map and the security rules.
 - [[Scanned]] — `Scanned` struct defined in `cw_wiki::rustscan` with 7 methods.
@@ -52,8 +52,8 @@ tags: [moc, core, cw-wiki]
 - [[TestFn]] — A `#[test]`-like function found in a file.
 - [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
-- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 101 tests.
-- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs`: 125 tests.
+- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 107 tests.
+- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs`: 127 tests.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.
 - [[Units Module]] — units: the top-level parts of a repository, each with its own folder under `01-Core`.

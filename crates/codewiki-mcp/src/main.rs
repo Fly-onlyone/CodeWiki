@@ -263,6 +263,32 @@ struct SubmitParams {
     repo: Option<String>,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct ProposalsParams {
+    /// A proposal's id from the list. Without it, the pending proposals are listed.
+    #[serde(default)]
+    id: Option<String>,
+    /// Repository root path. Defaults to the directory the agent runs in.
+    #[serde(default)]
+    repo: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct DecideParams {
+    /// The proposal's id, from get_proposals.
+    id: String,
+    /// `approve` or `hold`.
+    decision: String,
+    /// Why, in one line the user will read. Required for `hold`; optional for `approve`.
+    #[serde(default)]
+    reason: Option<String>,
+    /// Your own model id, for example `claude-sonnet-5-5`, or the model name Codex runs. Recorded with the decision as `auto review (<model id>)`.
+    model: String,
+    /// Repository root path. Defaults to the directory the agent runs in.
+    #[serde(default)]
+    repo: Option<String>,
+}
+
 fn text(body: impl Into<String>) -> Result<CallToolResult, McpError> {
     Ok(CallToolResult::success(vec![ContentBlock::text(body)]))
 }
@@ -1739,6 +1765,242 @@ impl Bridge {
             outcome => text(outcome_text(&outcome?)),
         }
     }
+
+    #[tool(
+        description = "For auto review of wiki proposals: list the proposals that wait for a decision, or read one. A proposal is a change to a note its owner edited by hand. Without `id`, one line for each pending proposal: its id, its kind (`sync`, `agent` or `retire`), the note, why it was made, and `(held: skip)` with who held it and why when a reviewer already did; those held come last, and you skip them. With `id`, that proposal in full: the notes a `retire` proposal would delete, and the diff between the note as it is and the note as proposed. Read the cited source files and the current note before you decide, then call decide_proposal."
+    )]
+    async fn get_proposals(
+        &self,
+        Parameters(p): Parameters<ProposalsParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let named =
+            p.id.map(|id| id.trim().to_string())
+                .filter(|id| !id.is_empty());
+        let shown = named.clone();
+        let found = self
+            .call(p.repo, move |b, id| match &named {
+                Some(proposal) => b.proposal(id, &encode(proposal)),
+                None => b.proposals(id),
+            })
+            .await?;
+        match shown {
+            Some(id) => text(proposal_text(&id, &found)),
+            None => text(proposals_text(&found)),
+        }
+    }
+
+    #[tool(
+        description = "For auto review of wiki proposals: decide one pending proposal. `decision` is `approve`, which writes the proposed text into the note, or `hold`, which leaves the proposal for the user and gives `reason`, one line the user reads. Never rejects. Approve only a proposal you checked against the code and the current note. Deleting notes (a `retire` proposal) always waits for the user: hold it. Works only while the user has auto review on; otherwise it answers that the user decides. `model` is your own model id (for example `claude-sonnet-5-5`, or the Codex model name); it is recorded with the decision as `auto review (<model id>)`."
+    )]
+    async fn decide_proposal(
+        &self,
+        Parameters(p): Parameters<DecideParams>,
+    ) -> Result<CallToolResult, McpError> {
+        // The switch is read at every call, so a change in the app reaches a
+        // reviewer that is already running.
+        if cw_core::proposal_review::load() != cw_core::proposal_review::Mode::Auto {
+            return text(REVIEW_OFF);
+        }
+        // One line each, as the backend keeps them.
+        let model: String = one_line(&p.model).chars().take(MAX_MODEL_LEN).collect();
+        if model.is_empty() {
+            return text("Not decided: pass your own model id in `model`.");
+        }
+        let by = format!("auto review ({model})");
+        let reason = p
+            .reason
+            .map(|reason| one_line(&reason))
+            .filter(|reason| !reason.is_empty());
+        let proposal = p.id.trim().to_string();
+        match p.decision.trim() {
+            "approve" => {
+                let named = proposal.clone();
+                let done = self
+                    .call(p.repo, move |b, id| {
+                        let detail = b.proposal(id, &encode(&named))?;
+                        if field(&detail["proposal"], "kind") == "retire" {
+                            return Ok(json!({ "retire": true }));
+                        }
+                        b.review_proposal(id, &encode(&named), "approve", &by, None)
+                    })
+                    .await?;
+                if done["retire"] == true {
+                    return text(RETIRE_HELD);
+                }
+                text(format!(
+                    "Approved proposal {proposal}: {} now has the proposed text.",
+                    field(&done, "note_path")
+                ))
+            }
+            "hold" => {
+                let Some(reason) = reason else {
+                    return text(
+                        "Not held: say why in `reason`, one line the user will read when they decide.",
+                    );
+                };
+                let shown = reason.clone();
+                let named = proposal.clone();
+                let done = self
+                    .call(p.repo, move |b, id| {
+                        b.review_proposal(id, &encode(&named), "hold", &by, Some(&reason))
+                    })
+                    .await?;
+                text(format!(
+                    "Held proposal {proposal} for the user ({}): {shown}",
+                    field(&done, "note_path")
+                ))
+            }
+            other => text(format!(
+                "Unknown decision '{other}'. Use `approve` or `hold`; a reviewer never rejects."
+            )),
+        }
+    }
+}
+
+/// What `decide_proposal` answers while auto review is not on.
+const REVIEW_OFF: &str = "The user decides proposals: auto review is off. Leave them for the user.";
+
+/// What `decide_proposal` answers to an approval of a proposal that deletes
+/// notes.
+const RETIRE_HELD: &str =
+    "Deleting notes always waits for the user: hold this proposal with your reason.";
+
+/// The longest model name `decide_proposal` records.
+const MAX_MODEL_LEN: usize = 80;
+
+/// `text` on one line: every run of blanks, newlines included, becomes one
+/// space, and none is left at either end.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The most lines of a diff that `get_proposals` shows.
+const MAX_DIFF_LINES: usize = 400;
+
+/// The pending proposals of a listing, in the order the backend gave.
+fn pending_rows(listing: &Value) -> Vec<&Value> {
+    listing
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| p["status"] == "pending")
+        .collect()
+}
+
+/// What a reviewer needs to know of a hold: who held it and why.
+fn held_text(proposal: &Value) -> Option<String> {
+    let held = proposal.get("held").filter(|held| held.is_object())?;
+    Some(format!(
+        "held by {}: {}",
+        field(held, "by"),
+        field(held, "reason")
+    ))
+}
+
+/// The note a proposal is about, or what a retire proposal deletes.
+fn proposal_subject(proposal: &Value) -> String {
+    match field(proposal, "note_path") {
+        "" => format!("{} notes to delete", rows(proposal, "retire").len()),
+        path => path.to_string(),
+    }
+}
+
+/// One line for each pending proposal: those no reviewer held first, then the
+/// held ones, each marked `(held: skip)` with who held it and why.
+fn proposals_text(listing: &Value) -> String {
+    let (held, open): (Vec<&Value>, Vec<&Value>) = pending_rows(listing)
+        .into_iter()
+        .partition(|p| held_text(p).is_some());
+    let total = open.len() + held.len();
+    if total == 0 {
+        return "No proposal waits.\n".to_string();
+    }
+    let mut body = format!(
+        "{total} {} wait{}:\n",
+        if total == 1 { "proposal" } else { "proposals" },
+        if held.is_empty() {
+            String::new()
+        } else {
+            format!(", {} of them held for the user", held.len())
+        }
+    );
+    for proposal in open.iter().chain(&held) {
+        body.push_str(&format!(
+            "{} [{}] {} - {}",
+            field(proposal, "id"),
+            match field(proposal, "kind") {
+                "" => "sync",
+                kind => kind,
+            },
+            proposal_subject(proposal),
+            field(proposal, "reason"),
+        ));
+        if let Some(held) = held_text(proposal) {
+            body.push_str(&format!(" (held: skip) - {held}"));
+        }
+        body.push('\n');
+    }
+    if held.is_empty() {
+        body.push_str("Read one with get_proposals and its id, then call decide_proposal.\n");
+    } else {
+        body.push_str("Skip the held ones: a reviewer already left them for the user. Read each of the others with get_proposals and its id, then call decide_proposal.\n");
+    }
+    body
+}
+
+/// One proposal in full: what it is, what it would delete, and its diff.
+fn proposal_text(id: &str, found: &Value) -> String {
+    let proposal = &found["proposal"];
+    let kind = match field(proposal, "kind") {
+        "" => "sync",
+        kind => kind,
+    };
+    let mut body = format!(
+        "Proposal {id} ({}), kind {kind}\nNote: {}\nReason: {}\n",
+        field(proposal, "status"),
+        proposal_subject(proposal),
+        field(proposal, "reason"),
+    );
+    if let Some(model) = proposal["model"].as_str() {
+        body.push_str(&format!("Written by the agent {model}.\n"));
+    }
+    if let Some(held) = held_text(proposal) {
+        body.push_str(&format!("This proposal is {held}\n"));
+    }
+    let retire = rows(proposal, "retire");
+    if !retire.is_empty() {
+        body.push_str("It would delete these notes:\n");
+        for note in retire {
+            let cited: Vec<&str> = rows(note, "cited")
+                .into_iter()
+                .filter_map(Value::as_str)
+                .collect();
+            body.push_str(&format!("- {}", field(note, "path")));
+            if !cited.is_empty() {
+                body.push_str(&format!(
+                    " (names files that are gone: {})",
+                    cited.join(", ")
+                ));
+            }
+            body.push('\n');
+        }
+    }
+    let patch = field(found, "patch");
+    if !patch.trim().is_empty() {
+        let lines: Vec<&str> = patch.lines().collect();
+        body.push_str("Diff, the note as it is against the note as proposed:\n");
+        for line in lines.iter().take(MAX_DIFF_LINES) {
+            body.push_str(line);
+            body.push('\n');
+        }
+        if lines.len() > MAX_DIFF_LINES {
+            body.push_str(&format!(
+                "... {} more lines\n",
+                lines.len() - MAX_DIFF_LINES
+            ));
+        }
+    }
+    body
 }
 
 /// The agent ids this bridge lists notes under. Every listing that claims
@@ -1906,6 +2168,14 @@ fn sync_text(report: &Value) -> String {
         .collect();
     if !rules.is_empty() {
         summary.push_str(&format!(" Lint warnings by rule: {}.", rules.join(", ")));
+    }
+    // Proposals approved by the backend are not among those queued. An older
+    // backend sends none.
+    if count("approved") > 0 {
+        summary.push_str(&format!(
+            " {} proposals applied at once, not queued: approve everything is on.",
+            count("approved")
+        ));
     }
     if count("merged") > 0 {
         summary.push_str(&format!(
@@ -2131,6 +2401,11 @@ fn outcome_text(outcome: &Value) -> String {
             }
             body
         }
+        "proposed" if outcome["approved"] == true => format!(
+            "Saved, applied at once: approve everything is on. Proposal {} for {} is approved and the note holds your text; nothing waits.\n",
+            field(outcome, "proposal"),
+            field(outcome, "path")
+        ),
         "proposed" => format!(
             "Not written: {} Proposal {}.\n",
             field(outcome, "message"),
@@ -2186,7 +2461,7 @@ fn note_text(content: &Value) -> String {
 
 #[tool_handler(
     name = "codewiki",
-    instructions = "CodeWiki serves a maintained wiki and a structural index of the repository. Call get_overview first in an unfamiliar codebase. Before editing a file or symbol, call get_context on it. Use search_codebase to locate things and read_note for a note; read_note leaves out the walk-through of calls unless you pass full: true. After editing, call get_impacted_tests to learn which tests to run. Call sync_wiki after substantial code changes. open_project adds a folder to CodeWiki's project list and close_project removes one, which deletes nothing on disk; the user's settings can switch either off. CodeWiki writes each note's facts and you write its explanation: list_waiting_notes shows the notes that wait, get_note_brief gives one note with the sections that are yours, submit_note sends what you wrote."
+    instructions = "CodeWiki serves a maintained wiki and a structural index of the repository. Call get_overview first in an unfamiliar codebase. Before editing a file or symbol, call get_context on it. Use search_codebase to locate things and read_note for a note; read_note leaves out the walk-through of calls unless you pass full: true. After editing, call get_impacted_tests to learn which tests to run. Call sync_wiki after substantial code changes. open_project adds a folder to CodeWiki's project list and close_project removes one, which deletes nothing on disk; the user's settings can switch either off. CodeWiki writes each note's facts and you write its explanation: list_waiting_notes shows the notes that wait, get_note_brief gives one note with the sections that are yours, submit_note sends what you wrote. get_proposals and decide_proposal are for the agent that reviews wiki proposals when the user turned on auto review."
 )]
 impl ServerHandler for Bridge {
     /// Refuse before the router sees the call, so a closed folder starts no
@@ -2330,6 +2605,8 @@ mod tests {
     struct StandIn {
         url: String,
         seen: Arc<Mutex<Vec<String>>>,
+        /// The body of each request in `seen`, in the same order.
+        bodies: Arc<Mutex<Vec<String>>>,
     }
 
     impl StandIn {
@@ -2339,6 +2616,8 @@ mod tests {
             let url = format!("http://{}", listener.local_addr().unwrap());
             let seen = Arc::new(Mutex::new(Vec::new()));
             let kept = seen.clone();
+            let bodies = Arc::new(Mutex::new(Vec::new()));
+            let kept_bodies = bodies.clone();
             std::thread::spawn(move || {
                 let mut counts = std::collections::HashMap::<String, usize>::new();
                 for stream in listener.incoming() {
@@ -2365,7 +2644,8 @@ mod tests {
                         }
                     }
                     // Closing on a body nobody read resets the connection.
-                    let _ = reader.read_exact(&mut vec![0; length]);
+                    let mut sent = vec![0; length];
+                    let _ = reader.read_exact(&mut sent);
                     let request = line
                         .trim_end()
                         .rsplit_once(' ')
@@ -2378,6 +2658,10 @@ mod tests {
                         (200, json!({ "status": "ok", "version": "0.0.1" }))
                     } else {
                         kept.lock().unwrap().push(request.clone());
+                        kept_bodies
+                            .lock()
+                            .unwrap()
+                            .push(String::from_utf8_lossy(&sent).into_owned());
                         answer(&request, count)
                     };
                     let body = body.to_string();
@@ -2390,7 +2674,14 @@ mod tests {
                     let _ = stream.flush();
                 }
             });
-            StandIn { url, seen }
+            StandIn { url, seen, bodies }
+        }
+
+        /// The body of the last request whose line is `request`, as JSON.
+        fn body_of(&self, request: &str) -> Value {
+            let seen = self.seen.lock().unwrap();
+            let at = seen.iter().rposition(|r| r == request).unwrap();
+            serde_json::from_str(&self.bodies.lock().unwrap()[at]).unwrap()
         }
 
         /// The requests it was sent, `/v1/health` left out.
@@ -2799,6 +3090,39 @@ mod tests {
             "written": [], "kept": 4, "proposed": [], "removed": [], "adopted": [], "notes_total": 4
         }));
         assert!(old.ends_with("Total notes: 4."), "{old}");
+    }
+
+    #[test]
+    fn what_approve_everything_applied_is_not_counted_as_waiting() {
+        let sync = sync_text(&json!({
+            "written": [], "kept": 4, "proposed": [], "approved": ["01-Core/a/A.md"],
+            "removed": [], "adopted": [], "notes_total": 4
+        }));
+        assert!(
+            sync.contains("0 proposals queued for human review"),
+            "{sync}"
+        );
+        assert!(
+            sync.contains(" 1 proposals applied at once, not queued: approve everything is on."),
+            "{sync}"
+        );
+        // Nothing applied: nothing said.
+        let plain = sync_text(&json!({
+            "written": [], "kept": 4, "proposed": ["01-Core/a/A.md"], "removed": [],
+            "adopted": [], "notes_total": 4
+        }));
+        assert!(!plain.contains("applied at once"), "{plain}");
+
+        let applied = outcome_text(&json!({
+            "outcome": "proposed", "path": "01-Core/a/A.md", "proposal": "note-agent-abc",
+            "message": "it waits in the review queue.", "approved": true,
+        }));
+        assert!(
+            applied.starts_with("Saved, applied at once: approve everything is on.")
+                && applied.contains("note-agent-abc")
+                && !applied.contains("waits in the review queue"),
+            "{applied}"
+        );
     }
 
     #[test]
@@ -3645,6 +3969,283 @@ mod tests {
         let answer = open_it(&bridge, Some(&gone.to_string_lossy()));
         assert!(answer.contains("is not an existing folder"), "{answer}");
         assert!(backend.seen().is_empty(), "{:?}", backend.seen());
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_bridge_has_the_two_review_tools_and_31_in_all() {
+        let names: Vec<String> = Bridge::tool_router()
+            .list_all()
+            .iter()
+            .map(|tool| tool.name.to_string())
+            .collect();
+        for tool in ["get_proposals", "decide_proposal"] {
+            assert!(names.iter().any(|name| name == tool), "{tool}");
+        }
+        assert_eq!(names.len(), 31, "{names:?}");
+    }
+
+    /// A backend with one pending proposal of each kind in the listing.
+    fn review_backend(root: &Path, closed: &Path, open: &Path) -> StandIn {
+        let listing = repos(root, closed, open);
+        let entry = json!({ "id": "open-1", "name": "open", "path": open });
+        let math = json!({
+            "id": "p1", "status": "pending", "kind": "sync",
+            "note_path": "01-Core/Math.md", "reason": "src/math.rs changed",
+        });
+        let retire = json!({
+            "id": "p2", "status": "pending", "kind": "retire", "note_path": "",
+            "reason": "the code is gone",
+            "retire": [{ "path": "01-Core/Old.md", "cited": ["src/old.rs"] }],
+        });
+        let queue = json!([
+            math,
+            retire,
+            { "id": "p3", "status": "approved", "kind": "sync", "note_path": "x.md", "reason": "r" },
+        ]);
+        StandIn::start(move |request, _| match request {
+            "GET /v1/repos" => (200, listing.clone()),
+            "POST /v1/repos" => (200, entry.clone()),
+            "GET /v1/repos/open-1/proposals" => (200, queue.clone()),
+            "GET /v1/repos/open-1/proposals/p1" => (
+                200,
+                json!({ "proposal": math, "patch": "--- a\n+++ b\n+new line\n" }),
+            ),
+            "GET /v1/repos/open-1/proposals/p2" => {
+                (200, json!({ "proposal": retire, "patch": "" }))
+            }
+            "POST /v1/repos/open-1/proposals/p1/review" => (
+                200,
+                json!({ "id": "p1", "status": "pending", "note_path": "01-Core/Math.md" }),
+            ),
+            _ => (404, json!({ "error": "not here" })),
+        })
+    }
+
+    fn decide_it(bridge: &Bridge, id: &str, decision: &str, reason: Option<&str>) -> String {
+        said(run(bridge.decide_proposal(Parameters(DecideParams {
+            id: id.to_string(),
+            decision: decision.to_string(),
+            reason: reason.map(str::to_string),
+            model: "claude-sonnet-5-5".to_string(),
+            repo: None,
+        }))))
+    }
+
+    /// Whether no request decided or held a proposal.
+    fn decided_nothing(backend: &StandIn) -> bool {
+        backend
+            .seen()
+            .iter()
+            .all(|r| !r.contains("/approve") && !r.contains("/review") && !r.contains("/reject"))
+    }
+
+    #[test]
+    fn a_reviewer_may_decide_only_while_auto_review_is_on() {
+        use cw_core::proposal_review::{Mode, save_in};
+        for mode in [Mode::Ask, Mode::ApproveAll] {
+            let (root, data, closed, open) = scene("review-off");
+            save_in(&data, mode).unwrap();
+            let backend = review_backend(&root, &closed, &open);
+            let session = Session::start_with(&open, &data, None, Some(&backend.url));
+            let bridge = Bridge::default();
+            for (decision, reason) in [("approve", None), ("hold", Some("why"))] {
+                assert_eq!(
+                    decide_it(&bridge, "p1", decision, reason),
+                    "The user decides proposals: auto review is off. Leave them for the user.",
+                    "{mode:?}"
+                );
+            }
+            assert!(backend.seen().is_empty(), "{:?}", backend.seen());
+            drop(session);
+            let _ = std::fs::remove_dir_all(root);
+        }
+        // A missing or damaged file is Ask.
+        let (root, data, closed, open) = scene("review-missing");
+        let backend = review_backend(&root, &closed, &open);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let answer = decide_it(&Bridge::default(), "p1", "approve", None);
+        assert!(answer.starts_with("The user decides proposals"), "{answer}");
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_proposal_that_deletes_notes_is_never_approved_by_a_reviewer() {
+        let (root, data, closed, open) = scene("review-retire");
+        cw_core::proposal_review::save_in(&data, cw_core::proposal_review::Mode::Auto).unwrap();
+        let backend = review_backend(&root, &closed, &open);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let answer = decide_it(&Bridge::default(), "p2", "approve", Some("looks right"));
+        assert_eq!(
+            answer,
+            "Deleting notes always waits for the user: hold this proposal with your reason."
+        );
+        assert!(decided_nothing(&backend), "{:?}", backend.seen());
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn under_auto_review_a_reviewer_approves_or_holds() {
+        let (root, data, closed, open) = scene("review-auto");
+        cw_core::proposal_review::save_in(&data, cw_core::proposal_review::Mode::Auto).unwrap();
+        let backend = review_backend(&root, &closed, &open);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+
+        let answer = decide_it(&bridge, "p1", "approve", None);
+        assert!(
+            answer.starts_with("Approved proposal p1") && answer.contains("01-Core/Math.md"),
+            "{answer}"
+        );
+        let answer = decide_it(&bridge, "p1", "hold", Some("cannot check the claim"));
+        assert!(
+            answer.starts_with("Held proposal p1") && answer.ends_with("cannot check the claim"),
+            "{answer}"
+        );
+        // A hold says why, and a decision is one of two words.
+        let answer = decide_it(&bridge, "p1", "hold", Some("  "));
+        assert!(answer.starts_with("Not held"), "{answer}");
+        let answer = decide_it(&bridge, "p1", "reject", Some("no"));
+        assert!(answer.contains("never rejects"), "{answer}");
+        let seen = backend.seen();
+        // Both decisions go through the one route; none uses the person's.
+        let review = "POST /v1/repos/open-1/proposals/p1/review".to_string();
+        assert_eq!(seen.iter().filter(|r| **r == review).count(), 2, "{seen:?}");
+        assert!(
+            seen.iter()
+                .all(|r| !r.ends_with("/approve") && !r.ends_with("/hold")),
+            "{seen:?}"
+        );
+        assert!(
+            seen.iter().all(|r| !r.contains("reject")),
+            "no request rejects: {seen:?}"
+        );
+        // A backend's error reaches the reviewer.
+        let answer = decide_it(&bridge, "nope", "hold", Some("why"));
+        assert!(answer.contains("not here"), "{answer}");
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_decision_goes_to_the_review_route_on_one_line() {
+        let (root, data, closed, open) = scene("review-one-line");
+        cw_core::proposal_review::save_in(&data, cw_core::proposal_review::Mode::Auto).unwrap();
+        let backend = review_backend(&root, &closed, &open);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let answer = said(run(bridge.decide_proposal(Parameters(DecideParams {
+            id: "p1".to_string(),
+            decision: "hold".to_string(),
+            reason: Some("  first line\n\nsecond\tline \r\n".to_string()),
+            model: " claude-sonnet-5-5\n(extra) ".to_string(),
+            repo: None,
+        }))));
+        assert!(answer.ends_with("first line second line"), "{answer}");
+        let sent = backend.body_of("POST /v1/repos/open-1/proposals/p1/review");
+        assert_eq!(sent["decision"], "hold", "{sent}");
+        assert_eq!(
+            sent["by"], "auto review (claude-sonnet-5-5 (extra))",
+            "{sent}"
+        );
+        assert_eq!(sent["reason"], "first line second line", "{sent}");
+        let _ = decide_it(&bridge, "p1", "approve", None);
+        let sent = backend.body_of("POST /v1/repos/open-1/proposals/p1/review");
+        assert_eq!(sent["decision"], "approve", "{sent}");
+        assert_eq!(sent["by"], "auto review (claude-sonnet-5-5)", "{sent}");
+        assert!(sent["reason"].is_null(), "{sent}");
+        drop(session);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_pending_proposals_are_listed_one_line_each() {
+        let queue = json!([
+            { "id": "a", "status": "pending", "kind": "agent", "note_path": "01/A.md", "reason": "an agent wrote it" },
+            { "id": "b", "status": "approved", "kind": "sync", "note_path": "01/B.md", "reason": "r" },
+            { "id": "c", "status": "pending", "kind": "retire", "note_path": "", "reason": "gone",
+              "retire": [{ "path": "01/C.md", "cited": [] }, { "path": "01/D.md", "cited": [] }],
+              "held": { "by": "auto review (m)", "reason": "deletes notes", "at": "t" } },
+            { "id": "d", "status": "pending", "note_path": "01/E.md", "reason": "old" },
+        ]);
+        let body = proposals_text(&queue);
+        let lines: Vec<&str> = body.lines().collect();
+        assert_eq!(
+            lines[0], "3 proposals wait, 1 of them held for the user:",
+            "{body}"
+        );
+        assert_eq!(lines[1], "a [agent] 01/A.md - an agent wrote it", "{body}");
+        // A proposal from before kinds were recorded is a sync's.
+        assert_eq!(lines[2], "d [sync] 01/E.md - old", "{body}");
+        // The held one comes last and says to skip it.
+        assert_eq!(
+            lines[3],
+            "c [retire] 2 notes to delete - gone (held: skip) - held by auto review (m): deletes notes",
+            "{body}"
+        );
+        assert!(lines[4].starts_with("Skip the held ones"), "{body}");
+        assert_eq!(proposals_text(&json!([])), "No proposal waits.\n");
+    }
+
+    #[test]
+    fn one_proposal_is_read_with_its_diff_cut_at_400_lines() {
+        let patch: String = (0..450).map(|n| format!("+line {n}\n")).collect();
+        let found = json!({
+            "proposal": {
+                "id": "p9", "status": "pending", "kind": "agent", "model": "claude-code",
+                "note_path": "01/A.md", "reason": "claude-code explained this note",
+                "held": { "by": "auto review (m)", "reason": "unsure", "at": "t" },
+            },
+            "patch": patch,
+        });
+        let body = proposal_text("p9", &found);
+        assert!(
+            body.starts_with("Proposal p9 (pending), kind agent\n"),
+            "{body}"
+        );
+        assert!(body.contains("Written by the agent claude-code."), "{body}");
+        assert!(body.contains("held by auto review (m): unsure"), "{body}");
+        assert!(body.contains("+line 399\n") && !body.contains("+line 400\n"));
+        assert!(body.ends_with("... 50 more lines\n"), "{body}");
+
+        let retire = json!({
+            "proposal": {
+                "id": "p2", "status": "pending", "kind": "retire", "note_path": "",
+                "reason": "the code is gone",
+                "retire": [{ "path": "01/Old.md", "cited": ["src/old.rs"] }],
+            },
+            "patch": "",
+        });
+        let body = proposal_text("p2", &retire);
+        assert!(
+            body.contains("It would delete these notes:\n- 01/Old.md"),
+            "{body}"
+        );
+        assert!(body.contains("src/old.rs"), "{body}");
+        assert!(!body.contains("Diff"), "{body}");
+    }
+
+    #[test]
+    fn get_proposals_lists_and_reads_through_the_backend() {
+        let (root, data, closed, open) = scene("review-read");
+        let backend = review_backend(&root, &closed, &open);
+        let session = Session::start_with(&open, &data, None, Some(&backend.url));
+        let bridge = Bridge::default();
+        let read = |id: Option<&str>| {
+            said(run(bridge.get_proposals(Parameters(ProposalsParams {
+                id: id.map(str::to_string),
+                repo: None,
+            }))))
+        };
+        let listed = read(None);
+        assert!(listed.starts_with("2 proposals wait:"), "{listed}");
+        let one = read(Some("p1"));
+        assert!(one.contains("+new line"), "{one}");
+        // Reading changes nothing, also while auto review is off.
+        assert!(decided_nothing(&backend), "{:?}", backend.seen());
         drop(session);
         let _ = std::fs::remove_dir_all(root);
     }

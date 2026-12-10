@@ -55,7 +55,7 @@ Home's search filters that list in place. With a non-blank query the list is `ho
 - `home_matches` — the projects Home lists that `query` matches, ignoring case: those whose name holds it, then those whose folder matches it (`path_matches`), each in the order of the list (`by_recency`). None for a blank query.
 - `pub fn offline_page(log: &str, logs: &str, remote: Option<&str>) -> Doc` — the page shown when no backend could be reached: that the app keeps looking for one, where its log is, and a button that tries again at once. `remote` is the address of the backend saved in the settings, when that is the one that did not answer. The app does not go back to a backend on this machine by itself, which would show other wikis or none; the page offers it.
 
-And 21 more items.
+And 22 more items.
 
 ## Depends on
 
@@ -64,6 +64,7 @@ And 21 more items.
 - [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
 - [[Agents Off Module]] — uses `blocking`, `covering`, `normalize`
 - [[Find Module]] — uses `word_start`
+- [[Review Module]] — uses `held_in`
 - [[Action]] — uses `Action`
 - [[Count]] — uses `Count`
 
@@ -76,7 +77,7 @@ And 21 more items.
 
 ## Tested by
 
-48 tests inline in `crates/codewiki-app/src/live.rs`.
+49 tests inline in `crates/codewiki-app/src/live.rs`.
 
 ```sh
 cargo test -p codewiki-app live::

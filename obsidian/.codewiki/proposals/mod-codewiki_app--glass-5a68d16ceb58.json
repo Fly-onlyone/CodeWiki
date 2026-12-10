@@ -1,0 +1,10 @@
+{
+  "id": "mod-codewiki_app--glass-5a68d16ceb58",
+  "note_id": "mod:codewiki_app::glass",
+  "note_path": "01-Core/codewiki-app/Glass Module.md",
+  "base_hash": "48e1178091ccda48a1c40460494c1fd4f7d0e03e31ca826445a04cd58daee9e3",
+  "input_hash": "5a68d16ceb58b3718945c3ae1fd62a31f6904c2c8a02e97403c40c65ca629c11",
+  "reason": "cited source code changed",
+  "status": "approved",
+  "kind": "sync"
+}

@@ -29,11 +29,11 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 
 ## Used by
 
-- [[Proposal Module]] — from `approve`, `check_id`, `close_retire`, `create`
+- [[Proposal Module]] — from `approve`, `approve_by`, `check_id`, `close_retire`
 - [[Index]] — from `collect`, `crates`, `edges`, `edges_from`
+- [[Explanations Module]] — from `approve`, `approve_keeping`, `approve_keeping_by`, `brief`
 - [[Query Module]] — from `answer`, `check_vault_path`, `context`, `dependency_path`
 - [[cw-index]] — from `document_opening`, `documents`, `matches`, `nearest`
-- [[Explanations Module]] — from `approve`, `approve_keeping`, `brief`, `every`
 - [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate`
 - [[Service Module]] — from `built`, `index_notes`, `is_stale`, `open_existing_index_in`
 - [[cw-embed]] — from `checked`, `finish`, `from_config`, `from_env`

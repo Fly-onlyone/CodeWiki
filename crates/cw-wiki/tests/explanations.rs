@@ -967,7 +967,9 @@ fn a_note_its_owner_edited_gets_a_proposal_and_is_not_written() {
             path,
             proposal,
             message,
+            approved,
         } => {
+            assert!(!approved, "the library never approves");
             assert_eq!(path, PRICE);
             assert!(message.contains("review queue"), "{message}");
             proposal

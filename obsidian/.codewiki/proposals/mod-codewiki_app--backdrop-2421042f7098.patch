@@ -1,0 +1,10 @@
+--- a/01-Core/codewiki-app/Backdrop Module.md
++++ b/01-Core/codewiki-app/Backdrop Module.md
+@@ -73,7 +73,6 @@
+ - [[Prefs Module]] — uses `read`, `write`
+ - [[Themes Module]] — uses `of`
+ - [[Win32 Module]] — uses `wheel_scroll_lines`
+-- Contrast Module — uses `parse_hex`
+ 
+ ## Used by
+ 

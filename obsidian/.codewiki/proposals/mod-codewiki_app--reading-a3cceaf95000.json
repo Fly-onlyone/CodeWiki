@@ -1,0 +1,10 @@
+{
+  "id": "mod-codewiki_app--reading-a3cceaf95000",
+  "note_id": "mod:codewiki_app::reading",
+  "note_path": "01-Core/codewiki-app/Reading Module.md",
+  "base_hash": "aee135c44ef3597496e32d847c89b4a849f61637c535732c7058781ef9038616",
+  "input_hash": "a3cceaf95000420c31bd3b3654add10e5b456ddb9f2976a00a07d42a5cd951c7",
+  "reason": "cited source code changed",
+  "status": "approved",
+  "kind": "sync"
+}

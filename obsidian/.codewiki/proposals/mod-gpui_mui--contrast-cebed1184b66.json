@@ -1,0 +1,10 @@
+{
+  "id": "mod-gpui_mui--contrast-cebed1184b66",
+  "note_id": "mod:gpui_mui::contrast",
+  "note_path": "01-Core/gpui-mui/Contrast Module.md",
+  "base_hash": "5c5862758859245552845e3fc72c5520866d465389babba0188d2e5f7709c084",
+  "input_hash": "cebed1184b662e24a3c85a3c2779ba83f206ab75dcc61e443e8368d8305913ad",
+  "reason": "cited source code changed",
+  "status": "approved",
+  "kind": "sync"
+}

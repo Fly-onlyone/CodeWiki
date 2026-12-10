@@ -26,7 +26,7 @@ Every tool except `list_repos`, `get_workspace` and `close_project` takes an opt
 
 - **No wiki yet.** `get_overview` says so, and the session briefing says "no wiki has been generated". Call `sync_wiki`. It indexes the repository and writes the wiki into `obsidian/`.
 - **Wiki behind the code.** The briefing says "The wiki is stale", or `get_overview` reports it. Call `sync_wiki` after substantial code changes, and before you rely on notes about code that just changed.
-- `sync_wiki` never overwrites a note a person edited. It turns the change it wanted to make into a proposal that waits for review in the CodeWiki app, or through `codewiki proposals`, `codewiki approve <id>` and `codewiki reject <id>`. Do not approve proposals yourself unless the user asks.
+- `sync_wiki` never overwrites a note a person edited. It turns the change it wanted to make into a proposal that waits for review in the CodeWiki app, or through `codewiki proposals`, `codewiki approve <id>` and `codewiki reject <id>`. Do not approve proposals yourself unless the user asks; the exception is auto review, when the session briefing orders the `review-proposals` skill.
 
 ## Rules
 

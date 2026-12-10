@@ -10,6 +10,7 @@ pub mod hook_head;
 pub mod logs;
 pub mod model;
 pub mod paths;
+pub mod proposal_review;
 pub mod secret;
 pub mod settings;
 

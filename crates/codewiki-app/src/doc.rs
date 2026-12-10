@@ -40,6 +40,13 @@ pub enum Action {
     AutoExplain(bool),
     /// Choose how many waiting notes a session explains by itself.
     AutoExplainCount(cw_core::auto_explain::Count),
+    /// Choose who decides the proposals of the wiki. Ask and Auto are saved
+    /// at once; Approve everything only arms the choice
+    /// ([`Action::ProposalReviewConfirmed`] saves it).
+    ProposalReview(cw_core::proposal_review::Mode),
+    /// Turn on Approve everything, after the warning that it needs a second
+    /// click for.
+    ProposalReviewConfirmed,
     /// Let coding agents add projects to the list, or stop them.
     AgentsOpen(bool),
     /// Let coding agents remove projects from the list, or stop them.

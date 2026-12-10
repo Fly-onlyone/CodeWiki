@@ -50,7 +50,7 @@ The app reads the list of folders kept from coding agents itself (`read_agents_o
 - [[codewiki-app]] — uses `AppView`, `settings_field_event`
 - [[Agent Projects Module]] — uses `close_allowed`, `open_allowed`
 - [[Auto Explain Module]] — uses `load`, `load_count`
-- [[Doc Module]] — uses `Choice`
+- [[Proposal Review Module]] — uses `Mode`, `load`
 
 ## Used by
 

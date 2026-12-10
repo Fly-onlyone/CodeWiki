@@ -1,0 +1,12 @@
+--- a/01-Core/codewiki-app/Reading Module.md
++++ b/01-Core/codewiki-app/Reading Module.md
+@@ -45,9 +45,7 @@
+ 
+ - [[Glass Module]] — uses `tint`, `tinted_border`
+ - [[Icons Module]] — uses `Hue`, `color`
+-- Interaction Module — uses `current`, `lift`
+ - [[Themes Module]] — uses `brand`
+-- Scale Module — uses `px`
+ 
+ ## Used by
+ 

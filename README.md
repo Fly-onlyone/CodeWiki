@@ -229,7 +229,7 @@ A developer can point a build at their own Sentry project with `SENTRY_DSN`; the
 
 The plugin in `plugins/claude-code/` connects Claude Code to the wiki and the index, so that Claude reads what CodeWiki knows about the code before it explores the code by hand, and writes the explanations of the notes. It adds three things.
 
-**An MCP server.** The plugin runs `codewiki-mcp`, which starts a local backend on first use, or uses the one at `CODEWIKI_URL`. It gives Claude 29 tools:
+**An MCP server.** The plugin runs `codewiki-mcp`, which starts a local backend on first use, or uses the one at `CODEWIKI_URL`. It gives Claude 31 tools:
 
 | Purpose | Tools |
 |---|---|
@@ -240,8 +240,11 @@ The plugin in `plugins/claude-code/` connects Claude Code to the wiki and the in
 | Upkeep | `sync_wiki` |
 | Project list | `open_project`, `close_project` |
 | Writing notes | `list_waiting_notes`, `get_note_brief`, `submit_note` |
+| Reviewing proposals | `get_proposals`, `decide_proposal` |
 
 `sync_wiki` follows the same rule as `codewiki update`: a note a person edited is never overwritten, and the change waits in the review queue.
+
+**Who decides proposals.** In Settings → Repositories you choose who decides the proposals that wait in the review queue. "Ask" (the default) leaves every decision to you. "Auto review" lets a coding agent in a fresh session approve the proposals it can check against the code and hold the others, with a reason, for you; it never rejects a proposal and never approves one that deletes notes, and the backend refuses such an approval from a reviewer whatever the agent says. A proposal it held is not reviewed again: the next session skips it, and it waits for you with the reason shown. "Approve everything" is dangerous: after each successful sync or agent submission CodeWiki applies every pending proposal without review, deletions included, so the app asks you to confirm with "Turn on anyway". What it applied is reported as applied, not as waiting. Decisions made this way are recorded with who made them. On the command line, `codewiki approve <id>` applies a proposal; for a proposal that deletes notes it deletes every note it lists, except those you name with `--keep <note path>` (repeat it for each note).
 
 **The skill `write-notes`**, which is also the command `/codewiki:write-notes`. With it Claude explains notes (see [How a note is written](#how-a-note-is-written)):
 

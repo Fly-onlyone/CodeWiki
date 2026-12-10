@@ -1,0 +1,10 @@
+{
+  "id": "crate-codewiki_app-ddbf9cd9622f",
+  "note_id": "crate:codewiki_app",
+  "note_path": "01-Core/codewiki-app/codewiki-app.md",
+  "base_hash": "f581054c5c89a836dfcc435c997fda52cd03b5aee1d59b5906763d46106d5fb2",
+  "input_hash": "ddbf9cd9622f4f3b4bf31d53a177a9b95e6430bf870bd062e8c3535502f95e74",
+  "reason": "cited source code changed",
+  "status": "approved",
+  "kind": "sync"
+}

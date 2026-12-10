@@ -9,6 +9,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use cw_client::DecideResult;
+use cw_core::proposal_review::Mode;
 use serde_json::Value;
 
 use crate::doc::Action;
@@ -42,6 +43,41 @@ impl Kind {
 /// What the queue calls a retire proposal, which is about no single note.
 pub const RETIRE_NAME: &str = "Notes about code that is gone";
 
+/// Why a reviewer agent left a proposal for the person: `held` in the
+/// proposal's JSON. A proposal that nobody held has none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    /// Who held it, as the backend names the reviewer.
+    pub by: String,
+    pub reason: String,
+}
+
+impl Held {
+    /// What the held proposal says above its text.
+    pub fn text(&self) -> String {
+        format!("{} held this for you: {}", self.by, self.reason)
+    }
+}
+
+/// The `held` of a proposal's JSON. A proposal without it, and so one from a
+/// backend that knows no review modes, has none. A held without `by` is the
+/// reviewer's, and one without a reason says so.
+pub fn held_in(proposal: &Value) -> Option<Held> {
+    let held = proposal.get("held").filter(|held| held.is_object())?;
+    let word = |key: &str, otherwise: &str| {
+        held[key]
+            .as_str()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .unwrap_or(otherwise)
+            .to_string()
+    };
+    Some(Held {
+        by: word("by", "The reviewer"),
+        reason: word("reason", "no reason was given"),
+    })
+}
+
 /// One pending proposal, as the queue lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
@@ -50,6 +86,8 @@ pub struct Item {
     pub note_path: String,
     pub kind: Kind,
     pub reason: String,
+    /// Set while a reviewer agent holds the proposal for the person.
+    pub held: Option<Held>,
 }
 
 impl Item {
@@ -113,6 +151,7 @@ pub fn pending(proposals: &Value) -> Vec<Item> {
                     _ => Kind::Sync,
                 },
                 reason: proposal["reason"].as_str().unwrap_or("").to_string(),
+                held: held_in(proposal),
             })
         })
         .collect()
@@ -718,6 +757,16 @@ pub struct State {
     /// The notes of [`State::retire`] the user left out: they stay, as
     /// history, when the proposal is approved.
     pub keep: BTreeSet<String>,
+    /// Who decides proposals, read when the page opens: the page is drawn
+    /// every frame and must not read a file each time.
+    pub mode: Mode,
+}
+
+/// The line the review page heads with while every proposal is approved as
+/// it is made; none in any other mode.
+pub fn approve_all_notice(mode: Mode) -> Option<&'static str> {
+    (mode == Mode::ApproveAll)
+        .then_some("Approve everything is on: new proposals are applied without review.")
 }
 
 #[cfg(test)]
@@ -736,6 +785,7 @@ mod tests {
             note_path: format!("01-Core/{note}.md"),
             kind,
             reason: "source changed".into(),
+            held: None,
         }
     }
 
@@ -777,18 +827,21 @@ mod tests {
                     note_path: "01-Core/Parser.md".into(),
                     kind: Kind::Sync,
                     reason: "source changed".into(),
+                    held: None,
                 },
                 Item {
                     id: "lexer-agent-2".into(),
                     note_path: "01-Core/Lexer.md".into(),
                     kind: Kind::Agent,
                     reason: "claude-code explained this note".into(),
+                    held: None,
                 },
                 Item {
                     id: "old-3".into(),
                     note_path: "Old.md".into(),
                     kind: Kind::Sync,
                     reason: String::new(),
+                    held: None,
                 },
             ]
         );
@@ -805,7 +858,46 @@ mod tests {
             note_path: String::new(),
             kind: Kind::Retire,
             reason: "2 notes describe code that is gone".into(),
+            held: None,
         }
+    }
+
+    #[test]
+    fn a_held_proposal_names_who_held_it_and_why() {
+        let queue = pending(&json!([
+            {"id": "a-1", "note_path": "A.md", "status": "pending", "kind": "agent",
+             "reason": "r", "held": {"by": "claude-code", "reason": "the code no longer calls it", "at": "2026-12-10"}},
+            {"id": "b-2", "note_path": "B.md", "status": "pending", "kind": "sync", "reason": "r"},
+            {"id": "c-3", "note_path": "C.md", "status": "pending", "held": null},
+            {"id": "d-4", "note_path": "D.md", "status": "pending", "held": {}},
+        ]));
+        let held = queue[0].held.as_ref().unwrap();
+        assert_eq!(held.by, "claude-code");
+        assert_eq!(held.reason, "the code no longer calls it");
+        assert_eq!(
+            held.text(),
+            "claude-code held this for you: the code no longer calls it"
+        );
+        // A proposal without `held` still parses, as one nobody held.
+        assert_eq!(queue[1].held, None);
+        assert_eq!(queue[2].held, None);
+        assert_eq!(
+            queue[3].held.as_ref().unwrap().text(),
+            "The reviewer held this for you: no reason was given"
+        );
+        let detail = json!({"proposal": {"held": {"by": "codex", "reason": "needs a person"}}});
+        assert_eq!(
+            held_in(&detail["proposal"]).unwrap().text(),
+            "codex held this for you: needs a person"
+        );
+        assert_eq!(held_in(&json!({"id": "x"})), None);
+    }
+
+    #[test]
+    fn approving_everything_is_announced_only_in_that_mode() {
+        assert!(approve_all_notice(Mode::ApproveAll).is_some());
+        assert_eq!(approve_all_notice(Mode::Ask), None);
+        assert_eq!(approve_all_notice(Mode::Auto), None);
     }
 
     #[test]

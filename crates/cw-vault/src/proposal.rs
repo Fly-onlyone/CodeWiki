@@ -112,6 +112,39 @@ pub struct Proposal {
     /// proposal is about no single note: `note_path` is empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub retire: Vec<Retired>,
+    /// Who decided it, when that was not a person in the app or on the
+    /// command line: `auto review (claude-sonnet-5-5)`, or
+    /// `approve everything`. Empty for a person's decision and for a
+    /// proposal that waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_by: Option<String>,
+    /// Set when a reviewer looked at the pending proposal and left the
+    /// decision to a person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<Held>,
+}
+
+/// A reviewer's note on a pending proposal: it did not decide it, and says
+/// why a person should.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Held {
+    /// Who held it, as `decided_by` names a reviewer.
+    pub by: String,
+    /// Why the person has to decide.
+    pub reason: String,
+    /// When, as an RFC 3339 time in UTC.
+    pub at: String,
+}
+
+impl Held {
+    /// A hold made now.
+    pub fn now(by: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self {
+            by: by.into(),
+            reason: reason.into(),
+            at: cw_core::logs::timestamp(std::time::SystemTime::now()),
+        }
+    }
 }
 
 /// The id every retire proposal's `note_id` holds: it stands for the vault.
@@ -207,8 +240,14 @@ fn create_as(
     };
     let dir = proposals_dir(vault);
     std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    let mut held = None;
     for old in list(vault)? {
         if old.note_id == note_id && old.status == ProposalStatus::Pending && old.kind == kind {
+            // The same offer again is the same proposal: a reviewer's hold
+            // on it stands. A different one is not looked at yet.
+            if old.input_hash == input_hash {
+                held = old.held.clone();
+            }
             remove(vault, &old.id)?;
         }
     }
@@ -224,6 +263,8 @@ fn create_as(
             ProposalKind::Agent => format!("{}-agent-{short}", slug(note_id)),
         },
         retire: Vec::new(),
+        decided_by: None,
+        held,
         kind,
         explained: offer.as_ref().map(|o| o.explained.clone()),
         model: offer.and_then(|o| o.model),
@@ -332,6 +373,8 @@ pub fn create_retire(vault: &Path, mut notes: Vec<Retired>) -> Result<Option<Pro
         model: None,
         pictures: false,
         retire: notes,
+        decided_by: None,
+        held: None,
     };
     write_json(vault, &proposal)?;
     let write = |ext: &str, text: &str| {
@@ -345,8 +388,14 @@ pub fn create_retire(vault: &Path, mut notes: Vec<Retired>) -> Result<Option<Pro
 
 /// Record the decision on the pending retire proposal `id`. What the
 /// decision does to the notes is the caller's work: it needs to know what
-/// git holds, which this crate does not.
-pub fn close_retire(vault: &Path, id: &str, status: ProposalStatus) -> Result<Proposal> {
+/// git holds, which this crate does not. `by` names who decided when it was
+/// not a person ([`Proposal::decided_by`]).
+pub fn close_retire(
+    vault: &Path,
+    id: &str,
+    status: ProposalStatus,
+    by: Option<&str>,
+) -> Result<Proposal> {
     let mut proposal = get(vault, id)?;
     if proposal.kind != ProposalKind::Retire {
         return Err(Error::invalid(format!(
@@ -357,6 +406,7 @@ pub fn close_retire(vault: &Path, id: &str, status: ProposalStatus) -> Result<Pr
         return Err(Error::invalid(format!("proposal {id} is not pending")));
     }
     proposal.status = status;
+    proposal.decided_by = by.map(str::to_string);
     write_json(vault, &proposal)?;
     Ok(proposal)
 }
@@ -498,6 +548,12 @@ fn remove(vault: &Path, id: &str) -> Result<()> {
 /// Apply a pending proposal: write the note and record the outcome. Fails
 /// with the proposal marked `Superseded` when the note changed meanwhile.
 pub fn approve(vault: &Path, id: &str) -> Result<Proposal> {
+    approve_by(vault, id, None)
+}
+
+/// [`approve`], recording who decided when it was not a person
+/// ([`Proposal::decided_by`]).
+pub fn approve_by(vault: &Path, id: &str, by: Option<&str>) -> Result<Proposal> {
     let mut proposal = get(vault, id)?;
     if proposal.status != ProposalStatus::Pending {
         return Err(Error::invalid(format!("proposal {id} is not pending")));
@@ -533,6 +589,7 @@ pub fn approve(vault: &Path, id: &str) -> Result<Proposal> {
     }
     std::fs::write(&note_path, &text).map_err(|e| Error::io(&note_path, e))?;
     proposal.status = ProposalStatus::Approved;
+    proposal.decided_by = by.map(str::to_string);
     write_json(vault, &proposal)?;
     Ok(proposal)
 }
@@ -552,6 +609,12 @@ pub fn supersede(vault: &Path, id: &str) -> Result<()> {
 /// Reject a pending proposal. The caller records `input_hash` on the note
 /// entry so the same change is not proposed again.
 pub fn reject(vault: &Path, id: &str) -> Result<Proposal> {
+    reject_by(vault, id, None)
+}
+
+/// [`reject`], recording who decided when it was not a person
+/// ([`Proposal::decided_by`]).
+pub fn reject_by(vault: &Path, id: &str, by: Option<&str>) -> Result<Proposal> {
     let mut proposal = get(vault, id)?;
     if proposal.status != ProposalStatus::Pending {
         return Err(Error::invalid(format!("proposal {id} is not pending")));
@@ -562,6 +625,20 @@ pub fn reject(vault: &Path, id: &str) -> Result<Proposal> {
         )));
     }
     proposal.status = ProposalStatus::Rejected;
+    proposal.decided_by = by.map(str::to_string);
+    write_json(vault, &proposal)?;
+    Ok(proposal)
+}
+
+/// Record that a reviewer looked at the pending proposal `id` and left it
+/// for a person: `held` says who and why. A later hold replaces an earlier
+/// one. The proposal stays pending. Fails when it is not pending.
+pub fn hold(vault: &Path, id: &str, held: Held) -> Result<Proposal> {
+    let mut proposal = get(vault, id)?;
+    if proposal.status != ProposalStatus::Pending {
+        return Err(Error::invalid(format!("proposal {id} is not pending")));
+    }
+    proposal.held = Some(held);
     write_json(vault, &proposal)?;
     Ok(proposal)
 }
@@ -674,15 +751,15 @@ mod tests {
         let made = create_retire(dir.path(), vec![retired("01-Core/Note.md")])
             .unwrap()
             .unwrap();
-        let done = close_retire(dir.path(), &made.id, ProposalStatus::Rejected).unwrap();
+        let done = close_retire(dir.path(), &made.id, ProposalStatus::Rejected, None).unwrap();
         assert_eq!(done.status, ProposalStatus::Rejected);
-        assert!(close_retire(dir.path(), &made.id, ProposalStatus::Approved).is_err());
+        assert!(close_retire(dir.path(), &made.id, ProposalStatus::Approved, None).is_err());
         // A decided one is never replaced or removed by a later sync.
         assert_eq!(create_retire(dir.path(), Vec::new()).unwrap(), None);
         assert_eq!(list(dir.path()).unwrap().len(), 1);
         // Only a retire proposal is closed this way.
         let other = queue(dir.path(), "inputhash0001");
-        assert!(close_retire(dir.path(), &other.id, ProposalStatus::Approved).is_err());
+        assert!(close_retire(dir.path(), &other.id, ProposalStatus::Approved, None).is_err());
     }
 
     #[test]
@@ -912,6 +989,122 @@ mod tests {
         let p: Proposal = serde_json::from_str(old).unwrap();
         assert_eq!(p.kind, ProposalKind::Sync);
         assert!(!p.pictures && p.explained.is_none() && p.model.is_none());
+    }
+
+    #[test]
+    fn a_proposal_without_a_decider_or_a_hold_still_reads() {
+        let old = r#"{"id":"note-abc","note_id":"note","note_path":"01-Core/Note.md","base_hash":"h","input_hash":"abc","reason":"r","status":"approved","kind":"agent"}"#;
+        let p: Proposal = serde_json::from_str(old).unwrap();
+        assert!(p.decided_by.is_none() && p.held.is_none());
+        // Nothing of either shows in what is written back.
+        let text = serde_json::to_string(&p).unwrap();
+        assert!(
+            !text.contains("decided_by") && !text.contains("held"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn an_identical_resubmission_keeps_the_hold_and_a_different_one_does_not() {
+        let dir = vault_with_note();
+        let p = queue(dir.path(), "inputhash0001");
+        let held = Held::now("auto review (m)", "the owner's claim cannot be checked");
+        hold(dir.path(), &p.id, held.clone()).unwrap();
+
+        // The same change again replaces the proposal and keeps the hold.
+        let again = queue(dir.path(), "inputhash0001");
+        assert_eq!(again.id, p.id);
+        assert_eq!(get(dir.path(), &p.id).unwrap().held, Some(held));
+        assert_eq!(pending_count(dir.path()).unwrap(), 1);
+
+        // Another change is not looked at yet.
+        let other = queue(dir.path(), "otherchange01");
+        assert_ne!(other.id, p.id);
+        assert!(other.held.is_none());
+        assert!(get(dir.path(), &other.id).unwrap().held.is_none());
+        assert_eq!(pending_count(dir.path()).unwrap(), 1);
+    }
+
+    #[test]
+    fn a_hold_and_a_decider_round_trip() {
+        let dir = vault_with_note();
+        let p = queue(dir.path(), "inputhash0001");
+        let held = Held {
+            by: "auto review (claude-sonnet-5-5)".into(),
+            reason: "the note's claim cannot be checked from the code".into(),
+            at: "2026-12-10T08:00:00.000Z".into(),
+        };
+        let done = hold(dir.path(), &p.id, held.clone()).unwrap();
+        assert_eq!(done.status, ProposalStatus::Pending);
+        let read = get(dir.path(), &p.id).unwrap();
+        assert_eq!(read.held, Some(held));
+        assert_eq!(read.decided_by, None);
+        assert_eq!(pending_count(dir.path()).unwrap(), 1, "it still waits");
+        // The next hold replaces the first.
+        let again = Held::now("auto review (claude-sonnet-5-5)", "second look");
+        assert_eq!(again.at.len(), 24, "{}", again.at);
+        hold(dir.path(), &p.id, again.clone()).unwrap();
+        assert_eq!(get(dir.path(), &p.id).unwrap().held, Some(again));
+        let done = approve_by(dir.path(), &p.id, Some("approve everything")).unwrap();
+        let read = get(dir.path(), &p.id).unwrap();
+        assert_eq!(read, done);
+        assert_eq!(read.decided_by.as_deref(), Some("approve everything"));
+        assert_eq!(read.status, ProposalStatus::Approved);
+    }
+
+    #[test]
+    fn a_rejection_records_who_decided() {
+        let dir = vault_with_note();
+        let p = queue(dir.path(), "inputhash0001");
+        let done = reject_by(dir.path(), &p.id, Some("a reviewer")).unwrap();
+        assert_eq!(done.decided_by.as_deref(), Some("a reviewer"));
+        assert_eq!(
+            get(dir.path(), &p.id).unwrap().decided_by.as_deref(),
+            Some("a reviewer")
+        );
+        // A person's decision leaves it empty.
+        let q = queue(dir.path(), "inputhash0002");
+        assert_eq!(approve(dir.path(), &q.id).unwrap().decided_by, None);
+    }
+
+    #[test]
+    fn a_retire_decision_records_who_decided() {
+        let dir = vault_with_note();
+        let made = create_retire(dir.path(), vec![retired("01-Core/Note.md")])
+            .unwrap()
+            .unwrap();
+        let done = close_retire(
+            dir.path(),
+            &made.id,
+            ProposalStatus::Approved,
+            Some("approve everything"),
+        )
+        .unwrap();
+        assert_eq!(done.decided_by.as_deref(), Some("approve everything"));
+    }
+
+    #[test]
+    fn only_a_pending_proposal_can_be_held() {
+        let dir = vault_with_note();
+        let held = || Held::now("reviewer", "why");
+        let p = queue(dir.path(), "inputhash0001");
+        approve(dir.path(), &p.id).unwrap();
+        assert!(hold(dir.path(), &p.id, held()).is_err());
+        assert!(get(dir.path(), &p.id).unwrap().held.is_none());
+        let q = create(
+            dir.path(),
+            "other",
+            "01-Core/Other.md",
+            "",
+            NEW,
+            "inputhash0002",
+            "new",
+        )
+        .unwrap();
+        reject(dir.path(), &q.id).unwrap();
+        assert!(hold(dir.path(), &q.id, held()).is_err());
+        assert!(hold(dir.path(), "no-such-proposal", held()).is_err());
+        assert!(hold(dir.path(), "../x", held()).is_err());
     }
 
     #[test]

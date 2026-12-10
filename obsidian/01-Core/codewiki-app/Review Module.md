@@ -32,10 +32,10 @@ News is told by proposal id, not by count. `State::ids` holds which proposals wa
 
 ## Items
 
+- `pub fn held_in(proposal: &Value) -> Option<Held>` — the `held` of a proposal's JSON. A proposal without it, and so one from a backend that knows no review modes, has none. A held without `by` is the reviewer's, and one without a reason says so.
 - `pub fn retire_notes(detail: &Value) -> Vec<String>` — the notes a retire proposal would delete, by vault path, from what `GET /v1/repos/{id}/proposals/{pid}` answered; none for any other proposal.
 - `pub fn retire_label(notes: usize, kept: usize) -> String` — the label of the button that approves a retire proposal of `notes` notes, `kept` of which the user left out.
 - `pub fn pending(proposals: &Value) -> Vec<Item>` — the pending proposals in what `GET /v1/repos/{id}/proposals` answered, in its order. A proposal with no kind is a sync's, as on the backend.
-- `pub fn next_after(order: &[String], decided: &[String], current: Option<&str>) -> Option<String>` — the proposal to open after a decision on `decided`: the first one after `current` in `order` that was not decided, else the nearest one before it, else none. With no `current`, or one not in `order`, the first that was not decided.
 - `after_decision` — the proposal to show once the queue has been loaded again after a decision. `order` is the queue before, `pending` after. The open one stays when it was not decided and still waits; otherwise the next one (`next_after`), and the first of the queue when that finds none. `None` only when nothing waits.
 - `pub fn clash_warning(items: &[Item], selection: &Selection) -> Option<String>` — the warning shown while the selection holds a sync's and an agent's proposal for the same note: approving both writes one, and the other no longer fits the note. `None` when there is no such pair.
 - `pub fn counts(items: &[Item], selected: usize) -> Vec<String>` — the lines of the details pane beside the queue.
@@ -49,11 +49,11 @@ News is told by proposal id, not by count. `State::ids` holds which proposals wa
 - `pub fn own_work(marked: bool, busy: Option<&str>) -> bool` — whether the app itself is busy with work that may add proposals to the open repository: its own sync, and the loading of the open repository's notes. `marked` says that the work running now is such work; a report that loads is not. Counts that rise meanwhile are the app's own doing; once the queue has loaded, it is what later counts are measured from (`loaded`).
 - `news` — the repositories to tell the user about: those whose count rose between `before` and `after` (`crate::status::rises`), less the open one while the app's own work runs, since the app knows of those proposals itself. Each is its id, its new count and by how much it rose.
 - `pub fn loaded<T>(known: &mut Option<HashMap<String, T>>, open: &str, pending: T)` — take the queue the app loaded for the open repository `open` as what its news is measured from: `pending` is how many proposals it holds, for the counts, or which, for the ids. What the app loaded itself is no news, however fast its sync ran. Nothing changes before the first answer that says what waits.
-- `pub fn take_counts<T>(known: &mut Option<HashMap<String, T>>, answer: HashMap<String, T>)` — take an answer of `GET /v1/status` into what the app knows, the counts or the ids: each repository in it gets its new value, and one it leaves out keeps the value known before. On slow storage the backend leaves out what it did not count in time, rather than give a count that may be older than what the app loaded since (`loaded`).
 - `arrivals` — the repositories to tell the user about, by the ids of what waits: those where `after` names a proposal that `before` did not, less the open one while the app's own work runs. Each is its id, how many wait now and how many of them are new. Only a repository in both; with no `before`, which is the first answer that names proposals, there is nothing to compare. Unlike a count that rose (`news`), this also sees a proposal that took the place of a pending one for the same note, and one that came while another left: the count stays, and the user still has something new to review.
 - `stale` — whether the queue the app holds for the open repository must load again: `answer`, the ids the status names for it, is not what the `queue` holds, and no reload was started for this answer yet (`asked_for`). A proposal that left the queue, replaced or decided elsewhere, would otherwise stay in it and fail to open. One reload for each answer: the queue is read from whole proposal files and the status from their first fields, so a file that cannot be read would keep the two apart, and the app would load every 5 s for nothing.
+- `pub fn approve_all_notice(mode: Mode) -> Option<&'static str>` — the line the review page heads with while every proposal is approved as it is made; none in any other mode.
 
-And 11 more items.
+And 14 more items.
 
 ## Depends on
 
@@ -61,17 +61,19 @@ And 11 more items.
 - [[cw-client]] — uses `DecideResult`
 - [[Status Module]] — uses `rises`
 - [[Toasts Module]] — uses `Notice`
+- [[Proposal Review Module]] — uses `Mode`
 
 ## Used by
 
 - [[codewiki-app]] — from `AppView`, `click_review_row`, `decide_review`, `forget_written_notes`
 - [[Selection]] — from `click`, `retain`
 - [[Instance Module]] — from `listen`
+- [[Live Module]] — from `push_held`
 - [[Notifier Module]] — from `start`
 
 ## Tested by
 
-31 tests inline in `crates/codewiki-app/src/review.rs`.
+33 tests inline in `crates/codewiki-app/src/review.rs`.
 
 ```sh
 cargo test -p codewiki-app review::

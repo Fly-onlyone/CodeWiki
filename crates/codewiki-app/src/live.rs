@@ -418,6 +418,18 @@ pub fn file_page(context: &Value, risk: &Value, radius: &Value) -> Doc {
     doc
 }
 
+/// The warning that opens the page of a proposal a reviewer agent held for
+/// the person, with who held it and why.
+fn push_held(doc: &mut Doc, proposal: &Value) {
+    if let Some(held) = crate::review::held_in(proposal) {
+        doc.push(Block::Alert {
+            tone: Tone::Warning,
+            text: held.text(),
+            button: None,
+        });
+    }
+}
+
 /// One proposal for review.
 pub fn proposal_page(detail: &Value) -> Doc {
     let proposal = &detail["proposal"];
@@ -425,6 +437,7 @@ pub fn proposal_page(detail: &Value) -> Doc {
         return retire_page(proposal);
     }
     let mut doc = Doc::new("Proposed change");
+    push_held(&mut doc, proposal);
     doc.push(Block::Text(vec![
         code(string(proposal, "note_path")),
         text(" — "),
@@ -475,6 +488,7 @@ fn push_some(line: &mut Line, names: &[&str], before: &str, after: &str) {
 /// (`review_view.rs`).
 fn retire_page(proposal: &Value) -> Doc {
     let mut doc = Doc::new("Notes about code that is gone");
+    push_held(&mut doc, proposal);
     doc.push(Block::Text(vec![text(string(proposal, "reason"))]));
     doc.push(Block::Alert {
         tone: Tone::Warning,
@@ -2012,6 +2026,35 @@ mod tests {
         });
         assert_eq!(diff, Some("@@ -1 +1 @@\n-old\n+new"));
         assert!(!words.contains("picture"));
+    }
+
+    #[test]
+    fn a_held_proposal_opens_with_who_held_it_and_why() {
+        let held = json!({"by": "claude-code", "reason": "the code changed in a way I cannot check", "at": "2026-12-10"});
+        let page = proposal_page(&json!({
+            "proposal": {"note_path": "01-Core/Parser.md", "reason": "source changed", "held": held},
+            "patch": "@@ -1 +1 @@\n-old\n+new\n"
+        }));
+        assert!(matches!(
+            page.blocks.first(),
+            Some(Block::Alert { tone: Tone::Warning, text, button: None })
+                if text == "claude-code held this for you: the code changed in a way I cannot check"
+        ));
+        let retire = proposal_page(&json!({
+            "proposal": {"kind": "retire", "reason": "1 note", "retire": [],
+                         "held": {"by": "codex", "reason": "notes are deleted by a person"}},
+            "patch": ""
+        }));
+        assert!(
+            retire
+                .words()
+                .contains("codex held this for you: notes are deleted by a person")
+        );
+        // No `held`: the page is as before.
+        let plain = proposal_page(&json!({
+            "proposal": {"note_path": "A.md", "reason": "r"}, "patch": ""
+        }));
+        assert!(!plain.words().contains("held this for you"));
     }
 
     #[test]

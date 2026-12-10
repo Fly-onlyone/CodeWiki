@@ -291,7 +291,7 @@ pub(crate) fn change(state: &AppState, body: &Value) -> Result<Value> {
         Ok(())
     })?;
     if embedder_changed {
-        cw_wiki::semantic::configure(&resolved(state));
+        (config.host.configure_embedder)(&resolved(state));
     }
     Ok(describe(state))
 }

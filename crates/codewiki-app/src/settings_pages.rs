@@ -13,6 +13,7 @@ use std::path::PathBuf;
 
 use cw_client::Origin;
 use cw_core::auto_explain::{self, Count};
+use cw_core::proposal_review::Mode;
 use cw_telemetry::Reporting;
 use serde_json::Value;
 
@@ -108,6 +109,10 @@ pub struct Model<'a> {
     pub auto_explain: bool,
     /// How many notes they explain in a session.
     pub auto_explain_count: Count,
+    /// Who decides the proposals of the wiki, as the file says.
+    pub proposal_review: Mode,
+    /// Whether Approve everything was chosen and waits for its second click.
+    pub review_danger_armed: bool,
     /// Whether coding agents may add projects to the list.
     pub agents_open: bool,
     /// Whether coding agents may remove projects from the list.
@@ -953,6 +958,7 @@ fn repositories(model: &Model) -> Vec<Block> {
         blocks.push(Block::Table(table));
     }
     blocks.push(auto_explain_card(model));
+    blocks.push(proposal_review_card(model));
     blocks.push(agent_projects_card(model));
     blocks.push(agents_card(model));
     blocks
@@ -980,6 +986,69 @@ fn auto_explain_card(model: &Model) -> Block {
         });
     }
     card("Auto explaining", body)
+}
+
+/// What a choice in the proposal review select does, apart from the files
+/// and the window: the app applies it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReviewStep {
+    /// Show the warning of Approve everything and its button; save nothing.
+    Arm,
+    /// Save this mode, and take the warning away.
+    Save(Mode),
+}
+
+/// What `action` asks of the proposal review setting while `current` is in
+/// effect; `None` for an action that is not about it. Approve everything is
+/// saved only by its confirmation, and only while its warning is showing
+/// (`armed`): a confirmation without the warning saves nothing.
+pub fn review_step(current: Mode, armed: bool, action: &Action) -> Option<ReviewStep> {
+    match action {
+        Action::ProposalReview(Mode::ApproveAll) if current == Mode::ApproveAll => None,
+        Action::ProposalReview(Mode::ApproveAll) => Some(ReviewStep::Arm),
+        Action::ProposalReview(mode) => Some(ReviewStep::Save(*mode)),
+        Action::ProposalReviewConfirmed if armed => Some(ReviewStep::Save(Mode::ApproveAll)),
+        _ => None,
+    }
+}
+
+/// Who decides the proposals of the wiki. Approve everything shows its
+/// warning with a second button while it is chosen but not yet saved, and an
+/// alert while it is in effect.
+fn proposal_review_card(model: &Model) -> Block {
+    let choice = |label: &str, mode: Mode| Choice {
+        label: label.into(),
+        action: Action::ProposalReview(mode),
+        selected: mode == model.proposal_review,
+        icon: None,
+    };
+    let mut body = vec![Block::Select {
+        label: "Who decides proposals".into(),
+        help: Some("Proposals are changes to notes you edited. Auto review: when a coding agent with the CodeWiki plugin starts a session, a reviewer agent approves what it can check against the code and holds the rest for you, with its reason. Deleting notes always waits for you. This setting belongs to this machine and its backend.".into()),
+        options: vec![
+            choice("Ask me", Mode::Ask),
+            choice("Auto review", Mode::Auto),
+            choice("Approve everything (dangerous)", Mode::ApproveAll),
+        ],
+        locked: None,
+        note: None,
+        // A dangerous choice is never picked by a key that happens to match.
+        typeahead: false,
+    }];
+    if model.proposal_review == Mode::ApproveAll {
+        body.push(Block::Alert {
+            tone: Tone::Error,
+            text: "Approve everything is on: proposals are applied without review.".into(),
+            button: None,
+        });
+    } else if model.review_danger_armed {
+        body.push(Block::Alert {
+            tone: Tone::Error,
+            text: "Approve everything applies every proposal as it is made, deletions of notes included, with no review by you or an agent. Waiting proposals are approved at the next sync.".into(),
+            button: Some(("Turn on anyway".into(), Action::ProposalReviewConfirmed)),
+        });
+    }
+    card("Proposal review", body)
 }
 
 /// The two switches for what coding agents may do with the project list.
@@ -1300,6 +1369,8 @@ mod tests {
         new_tab: bool,
         auto_explain: bool,
         auto_explain_count: Count,
+        proposal_review: Mode,
+        review_danger_armed: bool,
         agents_open: bool,
         agents_close: bool,
         log_level_locked: bool,
@@ -1336,6 +1407,8 @@ mod tests {
                 new_tab: false,
                 auto_explain: true,
                 auto_explain_count: auto_explain::DEFAULT,
+                proposal_review: Mode::Ask,
+                review_danger_armed: false,
                 agents_open: cw_core::agent_projects::OPEN_DEFAULT,
                 agents_close: cw_core::agent_projects::CLOSE_DEFAULT,
                 log_level_locked: false,
@@ -1378,6 +1451,8 @@ mod tests {
                     new_tab: self.new_tab,
                     auto_explain: self.auto_explain,
                     auto_explain_count: self.auto_explain_count,
+                    proposal_review: self.proposal_review,
+                    review_danger_armed: self.review_danger_armed,
                     agents_open: self.agents_open,
                     agents_close: self.agents_close,
                     log_level: "info",
@@ -1616,6 +1691,156 @@ mod tests {
                 .contains("Explain waiting notes at the start of a session: off")
         );
         assert!(off.actions().contains(&Action::AutoExplain(true)));
+    }
+
+    type Alert = (Tone, String, Option<(String, Action)>);
+
+    fn alert_texts(doc: &Doc) -> Vec<Alert> {
+        doc.blocks
+            .iter()
+            .flat_map(|block| match block {
+                Block::Card { body, .. } => body.iter().collect::<Vec<_>>(),
+                other => vec![other],
+            })
+            .filter_map(|block| match block {
+                Block::Alert { tone, text, button } => Some((*tone, text.clone(), button.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn repositories_offers_the_proposal_review_select() {
+        let mut fixture = Fixture::new();
+        let ask = fixture.page(Category::Repositories);
+        let words = ask.words();
+        assert!(words.contains("Proposal review"), "{words}");
+        assert!(
+            words.contains("Who decides proposals: Ask me (Ask me / Auto review / Approve everything (dangerous))"),
+            "{words}"
+        );
+        assert!(
+            words.contains("Deleting notes always waits for you."),
+            "{words}"
+        );
+        assert!(
+            words.contains("belongs to this machine and its backend"),
+            "{words}"
+        );
+        let actions = ask.actions();
+        for mode in [Mode::Ask, Mode::Auto, Mode::ApproveAll] {
+            assert!(actions.contains(&Action::ProposalReview(mode)), "{mode:?}");
+        }
+        // Nothing to warn about while Ask is in effect.
+        assert!(alert_texts(&ask).is_empty());
+
+        fixture.proposal_review = Mode::Auto;
+        let auto = fixture.page(Category::Repositories);
+        assert!(
+            auto.words()
+                .contains("Who decides proposals: Auto review ("),
+            "{}",
+            auto.words()
+        );
+        assert!(alert_texts(&auto).is_empty());
+    }
+
+    #[test]
+    fn choosing_approve_everything_arms_it_and_only_the_confirmation_saves_it() {
+        // The choice by itself saves nothing.
+        assert_eq!(
+            review_step(Mode::Ask, false, &Action::ProposalReview(Mode::ApproveAll)),
+            Some(ReviewStep::Arm)
+        );
+        assert_eq!(
+            review_step(Mode::Auto, false, &Action::ProposalReview(Mode::ApproveAll)),
+            Some(ReviewStep::Arm)
+        );
+        // The other two are saved at once.
+        assert_eq!(
+            review_step(Mode::Ask, false, &Action::ProposalReview(Mode::Auto)),
+            Some(ReviewStep::Save(Mode::Auto))
+        );
+        assert_eq!(
+            review_step(Mode::Auto, false, &Action::ProposalReview(Mode::Ask)),
+            Some(ReviewStep::Save(Mode::Ask))
+        );
+        assert_eq!(
+            review_step(Mode::Ask, true, &Action::ProposalReviewConfirmed),
+            Some(ReviewStep::Save(Mode::ApproveAll))
+        );
+        // A confirmation without the warning showing saves nothing.
+        for current in [Mode::Ask, Mode::Auto, Mode::ApproveAll] {
+            assert_eq!(
+                review_step(current, false, &Action::ProposalReviewConfirmed),
+                None,
+                "{current:?}"
+            );
+        }
+        // Already in effect: nothing to arm. Another action: not its business.
+        assert_eq!(
+            review_step(
+                Mode::ApproveAll,
+                false,
+                &Action::ProposalReview(Mode::ApproveAll)
+            ),
+            None
+        );
+        assert_eq!(review_step(Mode::Ask, true, &Action::Reconnect), None);
+
+        let mut fixture = Fixture::new();
+        fixture.review_danger_armed = true;
+        let armed = fixture.page(Category::Repositories);
+        let alerts = alert_texts(&armed);
+        assert_eq!(alerts.len(), 1, "{alerts:?}");
+        let (tone, text, button) = &alerts[0];
+        assert_eq!(*tone, Tone::Error);
+        assert!(
+            text.contains("applies every proposal as it is made"),
+            "{text}"
+        );
+        assert!(text.contains("deletions of notes included"), "{text}");
+        assert!(
+            text.contains("Waiting proposals are approved at the next sync."),
+            "{text}"
+        );
+        assert_eq!(
+            button,
+            &Some((
+                "Turn on anyway".to_string(),
+                Action::ProposalReviewConfirmed
+            ))
+        );
+        // The select still shows the mode in effect.
+        assert!(
+            armed.words().contains("Who decides proposals: Ask me ("),
+            "{}",
+            armed.words()
+        );
+    }
+
+    #[test]
+    fn approve_everything_in_effect_shows_the_error_alert_without_a_button() {
+        let mut fixture = Fixture::new();
+        fixture.proposal_review = Mode::ApproveAll;
+        // A stale arming does not add the second warning.
+        fixture.review_danger_armed = true;
+        let doc = fixture.page(Category::Repositories);
+        let alerts = alert_texts(&doc);
+        assert_eq!(
+            alerts,
+            vec![(
+                Tone::Error,
+                "Approve everything is on: proposals are applied without review.".to_string(),
+                None
+            )]
+        );
+        assert!(
+            doc.words()
+                .contains("Who decides proposals: Approve everything (dangerous) ("),
+            "{}",
+            doc.words()
+        );
     }
 
     #[test]
@@ -2376,6 +2601,9 @@ mod tests {
             doc.actions(),
             [
                 Action::AutoExplain(true),
+                Action::ProposalReview(Mode::Ask),
+                Action::ProposalReview(Mode::Auto),
+                Action::ProposalReview(Mode::ApproveAll),
                 Action::AgentsOpen(false),
                 Action::AgentsClose(true),
                 Action::PickAgentsFolder

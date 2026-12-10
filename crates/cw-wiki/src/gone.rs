@@ -575,7 +575,9 @@ fn pending_retire(vault: &Path, id: &str) -> Result<Proposal> {
 /// A note is deleted only if it is still the note the proposal saw, still
 /// marked as waiting for this decision, and held by git as it is. One that
 /// fails any of these stays and is judged again by the next sync.
-pub(crate) fn retire(root: &Path, id: &str, keep: &[String]) -> Result<Proposal> {
+///
+/// `by` names who decided when it was not a person.
+pub(crate) fn retire(root: &Path, id: &str, keep: &[String], by: Option<&str>) -> Result<Proposal> {
     let vault = root.join(VAULT_DIR);
     let pending = pending_retire(&vault, id)?;
     let keep: HashSet<String> = keep.iter().map(|path| tidy(path)).collect();
@@ -611,12 +613,13 @@ pub(crate) fn retire(root: &Path, id: &str, keep: &[String]) -> Result<Proposal>
     after_removal(&vault, &mut meta, &git, &left)?;
     remove_empty_folders(&vault)?;
     meta.save(&vault)?;
-    proposal::close_retire(&vault, id, ProposalStatus::Approved)
+    proposal::close_retire(&vault, id, ProposalStatus::Approved, by)
 }
 
 /// Reject the retire proposal `id`: every note it names stays, as history,
-/// and is not proposed again.
-pub(crate) fn keep_all(root: &Path, id: &str) -> Result<Proposal> {
+/// and is not proposed again. `by` names who decided when it was not a
+/// person.
+pub(crate) fn keep_all(root: &Path, id: &str, by: Option<&str>) -> Result<Proposal> {
     let vault = root.join(VAULT_DIR);
     let pending = pending_retire(&vault, id)?;
     let mut meta = VaultMeta::load(&vault)?;
@@ -628,7 +631,7 @@ pub(crate) fn keep_all(root: &Path, id: &str) -> Result<Proposal> {
         }
     }
     meta.save(&vault)?;
-    proposal::close_retire(&vault, id, ProposalStatus::Rejected)
+    proposal::close_retire(&vault, id, ProposalStatus::Rejected, by)
 }
 
 #[cfg(test)]

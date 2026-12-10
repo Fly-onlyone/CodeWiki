@@ -21,6 +21,7 @@ use cw_client::{Backend, Origin};
 use cw_core::agent_projects;
 use cw_core::agents_off::{self, Added, Removed};
 use cw_core::auto_explain::{self, Count};
+use cw_core::proposal_review::{self, Mode};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
@@ -42,7 +43,7 @@ use crate::mui::tokens::Variant;
 use crate::mui::{select, surfaces};
 use crate::settings::{Category, FieldId, Note};
 use crate::settings_layout as layout;
-use crate::settings_pages::{self, KeptFolder, Model, Tested};
+use crate::settings_pages::{self, KeptFolder, Model, ReviewStep, Tested};
 use crate::zoom::px;
 use crate::{AppView, Page, glass, icons, motion, prefs, themes, update, zoom};
 
@@ -107,6 +108,12 @@ pub struct State {
     auto_explain: bool,
     /// How many notes they explain, kept while the switch is off.
     auto_explain_count: Count,
+    /// Who decides the proposals of the wiki, read when the page opens and
+    /// after each change.
+    proposal_review: Mode,
+    /// Whether Approve everything was chosen and waits for its second click;
+    /// nothing is saved until it comes.
+    review_danger_armed: bool,
     /// Whether coding agents may add projects to the list.
     agents_open: bool,
     /// Whether coding agents may remove projects from the list.
@@ -117,6 +124,11 @@ pub struct State {
 }
 
 impl State {
+    /// Take back a choice of Approve everything that was not confirmed.
+    pub(crate) fn disarm_review(&mut self) {
+        self.review_danger_armed = false;
+    }
+
     /// Whether the backend's settings have arrived, or the reason they did
     /// not: the page then shows what it will show.
     pub(crate) fn loaded(&self) -> bool {
@@ -170,6 +182,8 @@ impl State {
             agents_note: None,
             auto_explain: auto_explain::load(&cw_core::paths::data_dir()),
             auto_explain_count: auto_explain::load_count(&cw_core::paths::data_dir()),
+            proposal_review: proposal_review::load(),
+            review_danger_armed: false,
             agents_open: agent_projects::open_allowed(&cw_core::paths::data_dir()),
             agents_close: agent_projects::close_allowed(&cw_core::paths::data_dir()),
             menu: None,
@@ -305,6 +319,7 @@ impl AppView {
         self.reload_agents_off();
         // The switch and the count are files another program may change.
         self.reload_auto_explain();
+        self.reload_proposal_review();
         self.reload_agent_projects();
         // The address of the saved backend, to see and to change.
         let saved = cw_client::saved_remote().map(|remote| remote.url);
@@ -327,6 +342,9 @@ impl AppView {
     fn show_settings_category(&mut self, category: Category, cx: &mut Context<Self>) {
         self.commit_settings_fields(cx);
         self.settings.menu = None;
+        // Leaving a category, or coming back to it, drops the warning that
+        // waits for its second click.
+        self.settings.disarm_review();
         if category == Category::Search {
             // A Sync may have set a job going since.
             self.load_embed_job(cx);
@@ -335,6 +353,7 @@ impl AppView {
         if category == Category::Repositories {
             self.reload_agents_off();
             self.reload_auto_explain();
+            self.reload_proposal_review();
             self.reload_agent_projects();
         }
         self.settings.last = category;
@@ -985,6 +1004,29 @@ impl AppView {
                 }
                 cx.notify();
             }
+            Action::ProposalReview(_) | Action::ProposalReviewConfirmed => {
+                match settings_pages::review_step(
+                    self.settings.proposal_review,
+                    self.settings.review_danger_armed,
+                    action,
+                ) {
+                    Some(ReviewStep::Arm) => self.settings.review_danger_armed = true,
+                    Some(ReviewStep::Save(mode)) => match proposal_review::save(mode) {
+                        Ok(()) => {
+                            log::info!("proposals are now decided by: {}", mode.as_str());
+                            self.settings.proposal_review = mode;
+                            self.settings.disarm_review();
+                        }
+                        Err(error) => {
+                            log::warn!("who decides proposals could not be saved: {error}");
+                            self.settings.error =
+                                Some("Could not save who decides proposals.".into());
+                        }
+                    },
+                    None => {}
+                }
+                cx.notify();
+            }
             Action::AgentsOpen(on) => {
                 match agent_projects::save_open(&cw_core::paths::data_dir(), *on) {
                     Ok(()) => {
@@ -1043,6 +1085,13 @@ impl AppView {
         let data = cw_core::paths::data_dir();
         self.settings.auto_explain = auto_explain::load(&data);
         self.settings.auto_explain_count = auto_explain::load_count(&data);
+    }
+
+    /// Read who decides proposals again: a file the backend reads too. A
+    /// choice that waits for its confirmation is dropped.
+    fn reload_proposal_review(&mut self) {
+        self.settings.proposal_review = proposal_review::load();
+        self.settings.disarm_review();
     }
 
     /// Read the two switches for the project list again: files another
@@ -1344,6 +1393,8 @@ impl AppView {
                     new_tab: crate::tab_prefs::new_tab_switch(cx),
                     auto_explain: self.settings.auto_explain,
                     auto_explain_count: self.settings.auto_explain_count,
+                    proposal_review: self.settings.proposal_review,
+                    review_danger_armed: self.settings.review_danger_armed,
                     agents_open: self.settings.agents_open,
                     agents_close: self.settings.agents_close,
                     log_level: level,

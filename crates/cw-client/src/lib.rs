@@ -810,6 +810,46 @@ impl Backend {
         }
         parse_decide_results(&Self::judge(status, answer)?)
     }
+
+    /// The proposals of `repo` that wait, as the backend lists them.
+    pub fn proposals(&self, repo: &str) -> Result<Value, String> {
+        self.get(&format!("/v1/repos/{repo}/proposals"))
+    }
+
+    /// One proposal of `repo` with its patch, the text it proposes and the
+    /// pictures it would add.
+    pub fn proposal(&self, repo: &str, id: &str) -> Result<Value, String> {
+        self.get(&format!("/v1/repos/{repo}/proposals/{id}"))
+    }
+
+    /// A reviewing agent's decision about the pending proposal `id` of
+    /// `repo`: `decision` is `approve` or `hold`, `by` says who decides and
+    /// `reason` why a person has to decide (required for `hold`). A hold
+    /// leaves the proposal pending. The backend refuses to approve a proposal
+    /// that deletes notes, whatever the client. An older backend has no such
+    /// route; the error says so.
+    pub fn review_proposal(
+        &self,
+        repo: &str,
+        id: &str,
+        decision: &str,
+        by: &str,
+        reason: Option<&str>,
+    ) -> Result<Value, String> {
+        let url = format!("{}/v1/repos/{repo}/proposals/{id}/review", self.url);
+        let body = serde_json::json!({ "decision": decision, "by": by, "reason": reason });
+        let (status, answer) = Self::read(self.authorized(self.agent.post(&url)).send_json(&body))?;
+        // An older backend's router answers 404, or 405 when the route of one
+        // proposal takes the path, and gives no error of its own.
+        let unknown = matches!(
+            status,
+            ureq::http::StatusCode::NOT_FOUND | ureq::http::StatusCode::METHOD_NOT_ALLOWED
+        );
+        if unknown && answer["error"].is_null() {
+            return Err("this backend cannot take a reviewer's decision; update it".to_string());
+        }
+        Self::judge(status, answer)
+    }
 }
 
 /// What the backend did with one proposal of a batch.
@@ -932,6 +972,36 @@ mod tests {
             backend.decide_proposals("r", true, &ids).unwrap_err(),
             "no repository 404"
         );
+    }
+
+    #[test]
+    fn a_backend_without_the_review_route_says_so_by_its_status() {
+        for status in ["404 Not Found", "405 Method Not Allowed"] {
+            let backend = Backend::new(answering_backend(status, ""), "s".into(), Origin::Local);
+            assert_eq!(
+                backend
+                    .review_proposal("r", "p", "hold", "me", Some("why"))
+                    .unwrap_err(),
+                "this backend cannot take a reviewer's decision; update it",
+                "{status}"
+            );
+        }
+        // A backend that has the route keeps its own reason, and a hold it
+        // took comes back as the proposal.
+        let url = answering_backend("404 Not Found", r#"{"error":"no proposal p"}"#);
+        let backend = Backend::new(url, "s".into(), Origin::Local);
+        assert_eq!(
+            backend
+                .review_proposal("r", "p", "hold", "me", Some("why"))
+                .unwrap_err(),
+            "no proposal p"
+        );
+        let url = answering_backend("200 OK", r#"{"id":"p","status":"pending"}"#);
+        let backend = Backend::new(url, "s".into(), Origin::Local);
+        let held = backend
+            .review_proposal("r", "p", "hold", "me", Some("why"))
+            .unwrap();
+        assert_eq!(held["id"], "p");
     }
 
     #[test]

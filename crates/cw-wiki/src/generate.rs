@@ -31,6 +31,11 @@ pub const TEMPLATE_VERSION: u32 = 3;
 pub struct Report {
     pub written: Vec<String>,
     pub proposed: Vec<String>,
+    /// Notes whose proposal was approved at once because the user turned on
+    /// approve everything ([`Report::mark_approved`]). They are no longer in
+    /// `proposed`: nothing waits for them.
+    #[serde(default)]
+    pub approved: Vec<String>,
     pub removed: Vec<String>,
     pub adopted: Vec<String>,
     /// Notes left unmanaged because another note already has the same name.
@@ -175,6 +180,20 @@ fn notes(count: usize) -> String {
 }
 
 impl Report {
+    /// Record that the proposals for the notes at `paths` were approved at
+    /// once: they leave `proposed`, which lists what waits, and join
+    /// `approved`. A path that no proposal of this run was made for (a
+    /// proposal queued earlier, or a retire proposal) is only added to
+    /// `approved`.
+    pub fn mark_approved(&mut self, paths: impl IntoIterator<Item = String>) {
+        for path in paths {
+            self.proposed.retain(|waiting| *waiting != path);
+            if !self.approved.contains(&path) {
+                self.approved.push(path);
+            }
+        }
+    }
+
     /// The lines of [`Report::summary`], from what the run recorded.
     fn summarize(&self) -> Vec<String> {
         let mut lines: Vec<String> = Vec::new();

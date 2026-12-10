@@ -351,7 +351,15 @@ fn codex_skills_are_named_after_their_folders() {
         names.push(folder);
     }
     names.sort();
-    assert_eq!(names, ["using-codewiki", "wiki-note-style", "write-notes"]);
+    assert_eq!(
+        names,
+        [
+            "review-proposals",
+            "using-codewiki",
+            "wiki-note-style",
+            "write-notes"
+        ]
+    );
 }
 
 /// Whether notes of `kind` follow a section template. A new kind does not
@@ -704,9 +712,11 @@ fn skills_stop_at_the_agents_refusal() {
     for skill in [
         format!("{CLAUDE}/skills/write-notes/SKILL.md"),
         format!("{CLAUDE}/agents/note-writer.md"),
+        format!("{CLAUDE}/agents/proposal-reviewer.md"),
         format!("{CODEX}/skills/write-notes/SKILL.md"),
         format!("{CODEX}/skills/using-codewiki/SKILL.md"),
         format!("{CODEX}/skills/wiki-note-style/SKILL.md"),
+        format!("{CODEX}/skills/review-proposals/SKILL.md"),
     ] {
         let text = read(&skill);
         for (phrase, _, line) in [&session, &repo] {
@@ -831,5 +841,98 @@ fn batch_and_claim_texts_follow_the_backend() {
             minutes.iter().all(|m| *m == CLAIM_MINUTES),
             "{file}: {minutes:?}"
         );
+    }
+}
+
+#[test]
+fn proposal_reviewer_agent_decides_through_the_review_tools() {
+    let agent = read(&format!("{CLAUDE}/agents/proposal-reviewer.md"));
+    assert_eq!(
+        frontmatter(&agent, "name").as_deref(),
+        Some("proposal-reviewer")
+    );
+    assert_eq!(frontmatter(&agent, "model").as_deref(), Some("sonnet"));
+    assert_eq!(frontmatter(&agent, "background").as_deref(), Some("true"));
+    assert!(
+        frontmatter(&agent, "description")
+            .unwrap()
+            .contains("auto review is on")
+    );
+    // It reads and decides, and nothing else: no file is edited, no shell run.
+    let tools = frontmatter(&agent, "tools").expect("tools");
+    let tools: Vec<&str> = tools.split(',').map(str::trim).collect();
+    for tool in ["Read", "Grep", "Glob"] {
+        assert!(tools.contains(&tool), "{tools:?}");
+    }
+    for tool in [
+        "get_proposals",
+        "decide_proposal",
+        "read_note",
+        "get_context",
+    ] {
+        let name = format!("mcp__plugin_codewiki_codewiki__{tool}");
+        assert!(tools.contains(&name.as_str()), "{name}: {tools:?}");
+    }
+    for forbidden in ["Edit", "Write", "Bash", "PowerShell", "NotebookEdit"] {
+        assert!(!tools.contains(&forbidden), "{forbidden}: {tools:?}");
+    }
+    // The briefing names the agent as the plugin namespaces it.
+    let briefing = read("crates/cw-wiki/src/briefing.rs");
+    assert!(briefing.contains("`codewiki:proposal-reviewer`"));
+    assert!(briefing.contains("`review-proposals`"));
+}
+
+#[test]
+fn both_plugins_carry_the_review_policy_and_the_bridge_refusals() {
+    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let off = "The user decides proposals: auto review is off. Leave them for the user.";
+    let retire = "Deleting notes always waits for the user: hold this proposal with your reason.";
+    for refusal in [off, retire] {
+        assert!(
+            bridge.contains(&format!("\"{refusal}\"")),
+            "the bridge never says `{refusal}`"
+        );
+    }
+    // Every tool the policy names is one the bridge has.
+    for tool in ["get_proposals", "decide_proposal"] {
+        assert!(
+            bridge.contains(&format!("async fn {tool}(")),
+            "the bridge has no tool {tool}"
+        );
+    }
+    for file in [
+        format!("{CLAUDE}/agents/proposal-reviewer.md"),
+        format!("{CODEX}/skills/review-proposals/SKILL.md"),
+    ] {
+        let text = read(&file);
+        for phrase in [
+            "Never reject",
+            "Always hold a retire proposal",
+            "`get_proposals`",
+            "`decide_proposal`",
+            "N approved, M held",
+            off,
+            retire,
+            // A held proposal is skipped, and the decision is signed with
+            // the reviewer's own model id.
+            "(held: skip)",
+            "your own model id",
+            "auto review (<model id>)",
+        ] {
+            assert!(text.contains(phrase), "{file} lacks `{phrase}`");
+        }
+        assert!(
+            !text.contains("`claude-code`") && !text.contains("set to `codex`"),
+            "{file} names a fixed model"
+        );
+    }
+    // The agent that writes notes does not decide proposals.
+    let writer = read(&format!("{CLAUDE}/agents/note-writer.md"));
+    assert!(!writer.contains("decide_proposal"));
+    for skill in [
+        format!("{CLAUDE}/skills/write-notes/SKILL.md"),
+        format!("{CODEX}/skills/write-notes/SKILL.md"),
+    ] {
+        assert!(read(&skill).contains("Never approve a proposal"), "{skill}");
     }
 }

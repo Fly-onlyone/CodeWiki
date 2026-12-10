@@ -507,6 +507,10 @@ impl AppView {
             .flex_1()
             .min_w_0()
             .h_full()
+            .children(
+                review::approve_all_notice(self.review.mode)
+                    .map(|notice| div().p_2().child(feedback::alert(Tone::Error, notice, cx))),
+            )
             .children(self.review_actions(cx))
             .children(self.review_clash(cx))
             .children(self.review_retire(cx))
@@ -558,7 +562,17 @@ impl AppView {
                 )
                 .selected(open == Some(item.id.as_str()))
                 .leading(checkbox)
-                .trailing(feedback::chip(item.kind.label(), tone, false, cx))
+                .trailing(
+                    h_flex()
+                        .gap_1()
+                        .items_center()
+                        .child(feedback::chip(item.kind.label(), tone, false, cx))
+                        .children(
+                            item.held
+                                .is_some()
+                                .then(|| feedback::chip("Held", Tone::Warning, false, cx)),
+                        ),
+                )
                 .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                     let keys = event.modifiers();
                     this.click_review_row(&row, Click::with_keys(keys.control, keys.shift), cx);

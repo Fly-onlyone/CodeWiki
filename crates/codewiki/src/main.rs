@@ -6,9 +6,10 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use cw_core::proposal_review::{self, Mode};
 use cw_core::{Result, VAULT_DIR};
 use cw_vault::{VaultMeta, proposal};
-use cw_wiki::service;
+use cw_wiki::{explanations, service};
 
 #[derive(Parser)]
 #[command(
@@ -130,7 +131,16 @@ enum Command {
     /// List proposals waiting for review.
     Proposals,
     /// Apply a proposal to its note.
-    Approve { id: String },
+    ///
+    /// A proposal that retires notes deletes every note it lists, except
+    /// those named with `--keep`; the notes kept stay as history.
+    Approve {
+        id: String,
+        /// Vault path of a note of a retire proposal to keep instead of
+        /// deleting. Repeat it for each note.
+        #[arg(long = "keep", value_name = "NOTE_PATH")]
+        keep: Vec<String>,
+    },
     /// Discard a proposal; the same change is not proposed again.
     Reject { id: String },
     /// Send a test error report to Sentry, or with `--panic` panic, to check
@@ -548,15 +558,16 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
         return;
     };
     let data = &place.data;
-    use cw_wiki::briefing::{Explain, Host, explain_for};
+    use cw_wiki::briefing::{Explain, Host, Review, explain_for, review_for};
     let host = match agent {
         HookAgent::ClaudeCode => Host::ClaudeCode,
         HookAgent::Codex => Host::Codex,
     };
     let auto_on = cw_core::auto_explain::load(data);
-    // What the host pipes in only decides whether to order a batch: with
-    // auto explaining off, stdin is not read at all.
-    let input = if auto_on {
+    let review_mode = cw_core::proposal_review::load_in(data);
+    // What the host pipes in only decides whether to order a batch or a
+    // review: with both off, stdin is not read at all.
+    let input = if auto_on || review_mode == cw_core::proposal_review::Mode::Auto {
         hook_input().unwrap_or(serde_json::Value::Null)
     } else {
         serde_json::Value::Null
@@ -571,7 +582,11 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
     if explain != Explain::Facts && place.in_worktree() {
         explain = Explain::Facts;
     }
-    if let Ok(briefing) = cw_wiki::briefing::brief(&place.root, explain) {
+    let mut review = review_for(host, review_mode, source, plan, false);
+    if review != Review::Off && place.in_worktree() {
+        review = Review::Off;
+    }
+    if let Ok(briefing) = cw_wiki::briefing::brief(&place.root, explain, review) {
         // An order for a wiki behind the code is given once for a commit:
         // the hook at the end of a turn reads this and does not repeat it.
         // The briefing never reads it, so each new session asks again.
@@ -654,6 +669,30 @@ fn print_report(report: &cw_wiki::Report, json: bool) -> Result<()> {
     Ok(())
 }
 
+/// Approve every proposal of the repository at `root` that waits, for the
+/// mode "approve everything", and index the notes they wrote. A proposal that
+/// cannot be approved stays for a person and is named on stderr. Returns the
+/// proposals it approved.
+fn approve_everything(root: &std::path::Path) -> Vec<explanations::Decided> {
+    let results = explanations::approve_waiting(root, proposal_review::APPROVE_ALL_BY);
+    for failed in results.iter().filter(|r| !r.ok) {
+        eprintln!(
+            "warning: proposal {} was left for a person: {}",
+            failed.id,
+            failed.error.as_deref().unwrap_or("it failed")
+        );
+    }
+    let approved: Vec<explanations::Decided> = results.into_iter().filter(|r| r.ok).collect();
+    if !approved.is_empty() {
+        let indexed =
+            service::open_index(root).and_then(|mut index| service::index_notes(root, &mut index));
+        if let Err(e) = indexed {
+            eprintln!("warning: could not index the approved notes: {e}");
+        }
+    }
+    approved
+}
+
 /// Print a result encoded with `serde_json::to_string_pretty`.
 fn print_json(encoded: serde_json::Result<String>) -> Result<()> {
     let text = encoded.map_err(|e| cw_core::Error::external("encoding the result", e))?;
@@ -676,8 +715,23 @@ fn run(cli: Cli) -> Result<()> {
     cw_wiki::semantic::configure(&settings);
     match cli.command {
         Command::Init | Command::Update => {
-            let report = service::update(&root)?;
-            print_report(&report, cli.json)
+            let mut report = service::update(&root)?;
+            // Only after an update that succeeded, as in the backend. The
+            // mode the app set: with approve everything on, a proposal the
+            // update made does not wait here either, and the report does not
+            // count it as waiting.
+            if proposal_review::load() == Mode::ApproveAll {
+                let approved = approve_everything(&root);
+                report.mark_approved(approved.into_iter().filter_map(|done| done.note_path));
+            }
+            print_report(&report, cli.json)?;
+            if !report.approved.is_empty() && !cli.json {
+                println!(
+                    "Approved {} proposals (approve everything is on).",
+                    report.approved.len()
+                );
+            }
+            Ok(())
         }
         Command::Reindex => {
             let mut index = service::open_index(&root)?;
@@ -1205,23 +1259,15 @@ fn run(cli: Cli) -> Result<()> {
             }
             Ok(())
         }
-        Command::Approve { id } => {
-            let p = proposal::approve(&vault, &id)?;
-            let mut meta = VaultMeta::load(&vault)?;
-            if let Some(entry) = meta.notes.get_mut(&p.note_id) {
-                entry.input_hash = p.input_hash.clone();
-                meta.save(&vault)?;
-            }
+        Command::Approve { id, keep } => {
+            // Retire proposals and an agent's text go through the same
+            // steps as in the backend.
+            let p = explanations::approve_keeping(&root, &id, &keep)?;
             println!("applied {} to {}", p.id, p.note_path);
             Ok(())
         }
         Command::Reject { id } => {
-            let p = proposal::reject(&vault, &id)?;
-            let mut meta = VaultMeta::load(&vault)?;
-            if let Some(entry) = meta.notes.get_mut(&p.note_id) {
-                entry.rejected_inputs.push(p.input_hash.clone());
-                meta.save(&vault)?;
-            }
+            let p = explanations::reject(&root, &id)?;
             println!("rejected {}", p.id);
             Ok(())
         }

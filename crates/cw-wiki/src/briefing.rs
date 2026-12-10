@@ -90,6 +90,60 @@ pub fn explain_for(
     }
 }
 
+/// What the line about waiting proposals asks of the agent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Review {
+    /// Nothing: the line says only how many proposals wait.
+    Off,
+    /// Launch the plugin's reviewer agent in the background.
+    ClaudeCode,
+    /// Use the `review-proposals` skill after the first request.
+    Codex,
+}
+
+/// Whether the briefing orders a review of the waiting proposals: only when
+/// the user chose auto review (`mode`, from `cw_core::proposal_review`), the
+/// session starts fresh (`startup`, `resume`, `clear`), it is not in plan mode
+/// and not in a linked worktree, as for [`explain_for`].
+pub fn review_for(
+    host: Host,
+    mode: cw_core::proposal_review::Mode,
+    source: Option<&str>,
+    plan: bool,
+    worktree: bool,
+) -> Review {
+    let fresh = matches!(source, Some("startup" | "resume" | "clear"));
+    if mode != cw_core::proposal_review::Mode::Auto || !fresh || plan || worktree {
+        return Review::Off;
+    }
+    match host {
+        Host::ClaudeCode => Review::ClaudeCode,
+        Host::Codex => Review::Codex,
+    }
+}
+
+/// The order to review the `waiting` proposals that no reviewer held yet, or
+/// `None` when `review` orders nothing or none is left to review.
+fn review_sentence(review: Review, waiting: usize) -> Option<String> {
+    if waiting == 0 {
+        return None;
+    }
+    let proposals = if waiting == 1 {
+        "1 proposal".to_string()
+    } else {
+        format!("{waiting} proposals")
+    };
+    match review {
+        Review::Off => None,
+        Review::ClaudeCode => Some(format!(
+            "The user turned on auto review: when the user sends their first message, unless you are in plan mode, launch the `codewiki:proposal-reviewer` agent in the background to review the {proposals} that wait, tell the user in one line that it is reviewing wiki proposals, then go on with their request. Do not decide these proposals yourself.\n"
+        )),
+        Review::Codex => Some(format!(
+            "The user turned on auto review: after you finish the user's first request, unless you are in plan mode, review the {proposals} that wait with the `review-proposals` skill, and tell the user in one line how many you approved and how many you held for them.\n"
+        )),
+    }
+}
+
 /// How many plugin agents explain `notes` notes, and what each is told: an
 /// agent is lent at most one queue's worth, [`MAX_LIMIT`] notes, so a larger
 /// count takes several agents, all launched at once.
@@ -184,8 +238,8 @@ pub struct Briefing {
 }
 
 /// [`brief`], its text alone.
-pub fn session_start(root: &Path, explain: Explain) -> Result<String> {
-    brief(root, explain).map(|briefing| briefing.text)
+pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<String> {
+    brief(root, explain, review).map(|briefing| briefing.text)
 }
 
 /// Plain-text briefing for an agent starting work in the repository at
@@ -202,15 +256,19 @@ pub fn session_start(root: &Path, explain: Explain) -> Result<String> {
 /// linked worktree; `explain` says which, see [`explain_for`]. The line about
 /// a wiki that is behind the code becomes an order in the same cases, when no
 /// note waits yet ([`sync_sentence`]).
-pub fn brief(root: &Path, explain: Explain) -> Result<Briefing> {
-    brief_for(root, explain, false)
+///
+/// The line about proposals is a fact too, unless the user turned on auto
+/// review: then `review` adds a line that orders a review of those that wait
+/// ([`review_for`]), and nothing when none waits.
+pub fn brief(root: &Path, explain: Explain, review: Review) -> Result<Briefing> {
+    brief_for(root, explain, review, false)
 }
 
 /// [`brief`]. With `other` the lines are facts about the project at `root`
 /// for an agent that works in another one (`other_project_briefing`): none
 /// names a tool without `repo` or tells the agent to write notes, since
 /// nothing of it is the session's to do.
-fn brief_for(root: &Path, explain: Explain, other: bool) -> Result<Briefing> {
+fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Result<Briefing> {
     let vault = root.join(VAULT_DIR);
     let meta = VaultMeta::load(&vault)?;
     let home = vault.join(HOME_NOTE);
@@ -261,9 +319,16 @@ fn brief_for(root: &Path, explain: Explain, other: bool) -> Result<Briefing> {
             }
         }
     }
-    let pending = proposal::list(&vault)?
-        .iter()
+    let waiting_proposals: Vec<proposal::Proposal> = proposal::list(&vault)?
+        .into_iter()
         .filter(|p| p.status == proposal::ProposalStatus::Pending)
+        .collect();
+    let pending = waiting_proposals.len();
+    // A reviewer already looked at a held proposal and left it for the user:
+    // a review is ordered only for the others.
+    let unheld = waiting_proposals
+        .iter()
+        .filter(|p| p.held.is_none())
         .count();
     out.push_str(&format!(
         "Pending proposals: {pending}{}.\n",
@@ -273,6 +338,9 @@ fn brief_for(root: &Path, explain: Explain, other: bool) -> Result<Briefing> {
             " (changes to human-edited notes that wait for review; those notes may lag behind the code)"
         }
     ));
+    if !other && let Some(order) = review_sentence(review, unheld) {
+        out.push_str(&order);
+    }
     if waiting.total() > 0 && other {
         out.push_str(&format!(
             "Notes waiting for an explanation: {} ({}).\n",
@@ -390,7 +458,7 @@ pub fn other_project_briefing(session: &Path, root: &Path) -> Result<Option<Stri
     if meta.notes.is_empty() || !vault.join(HOME_NOTE).is_file() {
         return Ok(None);
     }
-    let briefing = brief_for(root, Explain::Facts, true)?;
+    let briefing = brief_for(root, Explain::Facts, Review::Off, true)?;
     Ok(Some(other_project_text(session, root, &briefing.text)))
 }
 

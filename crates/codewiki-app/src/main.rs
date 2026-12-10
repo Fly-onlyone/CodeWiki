@@ -3157,6 +3157,16 @@ impl AppView {
         if matches!(self.page, Page::Waiting) {
             self.auto_explain = read_auto_explain();
         }
+        // Who decides proposals is a file this app and the backend share; the
+        // review page is drawn every frame, so it is read once, here.
+        if matches!(self.page, Page::Review { .. }) {
+            self.review.mode = cw_core::proposal_review::load();
+        }
+        // A choice that needs a second click does not outlive the settings
+        // page it was asked on.
+        if !matches!(self.page, Page::Settings(_)) {
+            self.settings.disarm_review();
+        }
         // Home opens ready to type in its search, with nothing in it.
         self.home_search_pending = matches!(self.page, Page::Home);
         self.home_highlight = 0;

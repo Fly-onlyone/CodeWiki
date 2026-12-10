@@ -562,6 +562,11 @@ pub enum Outcome {
         path: String,
         proposal: String,
         message: String,
+        /// True when the backend approved the proposal at once, because the
+        /// user turned on approve everything: the note holds the text now.
+        /// The backend sets it after the submission; `submit` never does.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        approved: bool,
     },
 }
 
@@ -866,6 +871,7 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
                 "'{}' was edited by its owner, so it was not written; your text waits in the review queue for the owner to approve",
                 entry.path
             ),
+            approved: false,
         });
     }
 
@@ -1029,9 +1035,20 @@ pub fn approve(root: &Path, id: &str) -> Result<proposal::Proposal> {
 /// others are deleted where git holds them ([`crate::gone`]). Any other
 /// proposal is about one note and takes no `keep`.
 pub fn approve_keeping(root: &Path, id: &str, keep: &[String]) -> Result<proposal::Proposal> {
+    approve_keeping_by(root, id, keep, None)
+}
+
+/// [`approve_keeping`], recording who decided when it was not a person
+/// ([`proposal::Proposal::decided_by`]), for instance `approve everything`.
+pub fn approve_keeping_by(
+    root: &Path,
+    id: &str,
+    keep: &[String],
+    by: Option<&str>,
+) -> Result<proposal::Proposal> {
     let vault = root.join(VAULT_DIR);
     if proposal::get(&vault, id)?.kind == ProposalKind::Retire {
-        return crate::gone::retire(root, id, keep);
+        return crate::gone::retire(root, id, keep, by);
     }
     if !keep.is_empty() {
         return Err(Error::invalid(format!(
@@ -1040,7 +1057,7 @@ pub fn approve_keeping(root: &Path, id: &str, keep: &[String]) -> Result<proposa
     }
     // Read before the approval, which may be refused.
     let pictures = proposal::pictures_text(&vault, id)?;
-    let done = proposal::approve(&vault, id)?;
+    let done = proposal::approve_by(&vault, id, by)?;
     let mut meta = VaultMeta::load(&vault)?;
     let Some(entry) = meta.notes.get_mut(&done.note_id) else {
         return Ok(done);
@@ -1065,12 +1082,17 @@ pub fn approve_keeping(root: &Path, id: &str, keep: &[String]) -> Result<proposa
 /// same change is not proposed again. An agent's text is dropped, and an
 /// agent may offer another.
 pub fn reject(root: &Path, id: &str) -> Result<proposal::Proposal> {
+    reject_by(root, id, None)
+}
+
+/// [`reject`], recording who decided when it was not a person.
+pub fn reject_by(root: &Path, id: &str, by: Option<&str>) -> Result<proposal::Proposal> {
     let vault = root.join(VAULT_DIR);
     // The notes of a rejected retire proposal stay, as history.
     if proposal::get(&vault, id)?.kind == ProposalKind::Retire {
-        return crate::gone::keep_all(root, id);
+        return crate::gone::keep_all(root, id, by);
     }
-    let done = proposal::reject(&vault, id)?;
+    let done = proposal::reject_by(&vault, id, by)?;
     if done.kind == ProposalKind::Sync {
         let mut meta = VaultMeta::load(&vault)?;
         if let Some(entry) = meta.notes.get_mut(&done.note_id) {
@@ -1107,11 +1129,21 @@ pub struct Decided {
 /// batch, and indexes the notes once afterwards when an approval went
 /// through.
 pub fn decide_all(root: &Path, decision: Decision, ids: &[String]) -> Vec<Decided> {
+    decide_all_by(root, decision, ids, None)
+}
+
+/// [`decide_all`], recording who decided when it was not a person.
+pub fn decide_all_by(
+    root: &Path,
+    decision: Decision,
+    ids: &[String],
+    by: Option<&str>,
+) -> Vec<Decided> {
     ids.iter()
         .map(|id| {
             let done = match decision {
-                Decision::Approve => approve(root, id),
-                Decision::Reject => reject(root, id),
+                Decision::Approve => approve_keeping_by(root, id, &[], by),
+                Decision::Reject => reject_by(root, id, by),
             };
             match done {
                 Ok(done) => Decided {
@@ -1129,4 +1161,31 @@ pub fn decide_all(root: &Path, decision: Decision, ids: &[String]) -> Vec<Decide
             }
         })
         .collect()
+}
+
+/// Approve every proposal of the repository at `root` that waits, retire
+/// proposals included with all their notes (none is left out), and record
+/// `by` as who decided. The proposals are taken in the order of
+/// [`proposal::pending_ids`]; one that cannot be approved is reported and
+/// the rest still run. When the queue cannot be read, the one result is a
+/// failure with an empty id.
+///
+/// The caller holds the repository's write lock for the whole batch, and
+/// indexes the notes once afterwards when an approval went through.
+pub fn approve_waiting(root: &Path, by: &str) -> Vec<Decided> {
+    match proposal::pending_ids(&root.join(VAULT_DIR)) {
+        Ok(ids) => decide_all_by(root, Decision::Approve, &ids, Some(by)),
+        Err(e) => vec![Decided {
+            id: String::new(),
+            ok: false,
+            note_path: None,
+            error: Some(e.to_string()),
+        }],
+    }
+}
+
+/// Record that a reviewer looked at the pending proposal `id` of the
+/// repository at `root` and left it for a person ([`proposal::hold`]).
+pub fn hold(root: &Path, id: &str, held: proposal::Held) -> Result<proposal::Proposal> {
+    proposal::hold(&root.join(VAULT_DIR), id, held)
 }

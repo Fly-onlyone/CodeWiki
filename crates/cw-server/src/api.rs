@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use cw_core::hash::{constant_time_eq, hmac_sha256};
+use cw_core::proposal_review::{self, Mode};
 use cw_core::{Error, Result, VAULT_DIR};
 use cw_index::Index;
 use cw_telemetry::sentry::{self, SentryFutureExt as _};
@@ -207,6 +208,7 @@ pub fn routes(state: AppState) -> Router {
             post(approve_proposal),
         )
         .route("/repos/{id}/proposals/{pid}/reject", post(reject_proposal))
+        .route("/repos/{id}/proposals/{pid}/review", post(review_proposal))
         .route("/repos/{id}/proposals/decide", post(decide_proposals))
         .route("/repos/{id}/contracts", get(repo_contracts))
         .route("/workspace", get(workspace_view))
@@ -493,6 +495,38 @@ async fn remove_repo(State(state): State<AppState>, Path(id): Path<String>) -> A
     .await
 }
 
+/// When the review mode is [`Mode::ApproveAll`], approve every proposal of
+/// the repository that waits, retire proposals included, and index the notes
+/// they wrote. The caller holds the write lock. A proposal that cannot be
+/// approved stays for a person, and so does any fault: this only logs, so it
+/// never fails the request that made the proposals. Returns the proposals it
+/// approved, so that the answer to the request can say they are applied and
+/// do not wait.
+fn approve_everything(state: &AppState, repo: &Repo) -> Vec<explanations::Decided> {
+    if proposal_review::load_in(&state.0.config.data_dir) != Mode::ApproveAll {
+        return Vec::new();
+    }
+    let results = explanations::approve_waiting(&repo.root, proposal_review::APPROVE_ALL_BY);
+    for failed in results.iter().filter(|r| !r.ok) {
+        log::warn!(
+            "approve everything left proposal {} to a person: {}",
+            failed.id,
+            failed.error.as_deref().unwrap_or("it failed")
+        );
+    }
+    let approved: Vec<explanations::Decided> = results.into_iter().filter(|r| r.ok).collect();
+    if !approved.is_empty() {
+        log::info!("approve everything approved {} proposals", approved.len());
+        let indexed = repo
+            .index()
+            .and_then(|mut index| service::index_notes(&repo.root, &mut index));
+        if let Err(e) = indexed {
+            log::warn!("could not index the notes the approvals wrote: {e}");
+        }
+    }
+    approved
+}
+
 /// Re-index a repository and bring its wiki up to date, holding the write
 /// lock. Shared by the update route and the git webhook.
 fn run_update(state: &AppState, id: &str) -> Result<cw_wiki::Report> {
@@ -501,7 +535,14 @@ fn run_update(state: &AppState, id: &str) -> Result<cw_wiki::Report> {
     // as far as whoever asked for it can tell.
     let _running = state.0.activity.begin_update(id);
     let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
-    let report = service::update_in(&repo.data_dir, &repo.root);
+    let mut report = service::update_in(&repo.data_dir, &repo.root);
+    // Only after an update that succeeded, as the command line does. When it
+    // failed halfway, what it queued waits for a person.
+    if let Ok(report) = &mut report {
+        let approved = approve_everything(state, &repo);
+        // What was approved at once does not wait: the report says so.
+        report.mark_approved(approved.into_iter().filter_map(|done| done.note_path));
+    }
     // Still under the lock: a background embedding that stores next sees
     // that the documents changed.
     embed_job::after_update(state, &repo.root);
@@ -842,7 +883,7 @@ async fn write_explanation(
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
         let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
-        let outcome = explanations::submit(&repo.root, &q.path, &body)?;
+        let mut outcome = explanations::submit(&repo.root, &q.path, &body)?;
         let indexed = if matches!(outcome, explanations::Outcome::Saved { .. }) {
             repo.index()
                 .and_then(|mut index| service::index_notes(&repo.root, &mut index))
@@ -850,6 +891,15 @@ async fn write_explanation(
         } else {
             Ok(())
         };
+        if let explanations::Outcome::Proposed {
+            proposal, approved, ..
+        } = &mut outcome
+        {
+            // Everything that waits is approved, this one included: say so,
+            // so that the agent does not report a proposal that waits.
+            let done = approve_everything(&state, &repo);
+            *approved = done.iter().any(|done| done.id == *proposal);
+        }
         // The note is written or queued whatever the index makes of it, so
         // its claim goes and `notes_rev` moves even when indexing failed.
         if let explanations::Outcome::Saved { path, .. }
@@ -1109,16 +1159,28 @@ struct ApproveBody {
     keep: Vec<String>,
 }
 
+/// The longest `by` of a reviewer's decision.
+const MAX_BY_LEN: usize = 128;
+
+/// The longest reason a reviewer gives for holding a proposal.
+const MAX_HOLD_REASON_LEN: usize = 500;
+
+/// `text` on one line: every run of blanks, newlines included, becomes one
+/// space, and none is left at either end.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 async fn approve_proposal(
     State(state): State<AppState>,
     Path((id, pid)): Path<(String, String)>,
     body: Option<Json<ApproveBody>>,
 ) -> Api<proposal::Proposal> {
     blocking(move || {
-        let keep = body.map(|body| body.0.keep).unwrap_or_default();
+        let body = body.map(|body| body.0).unwrap_or_default();
         let repo = Repo::open(&state, &id)?;
         let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
-        let done = explanations::approve_keeping(&repo.root, &pid, &keep)?;
+        let done = explanations::approve_keeping(&repo.root, &pid, &body.keep)?;
         service::index_notes(&repo.root, &mut repo.index()?)?;
         state.0.activity.notes_changed();
         Ok(done)
@@ -1133,7 +1195,79 @@ async fn reject_proposal(
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
         let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
-        let done = explanations::reject(&repo.root, &pid)?;
+        let done = explanations::reject_by(&repo.root, &pid, None)?;
+        state.0.activity.notes_changed();
+        Ok(done)
+    })
+    .await
+}
+
+/// What a reviewing agent decides about a pending proposal.
+#[derive(Deserialize)]
+struct ReviewBody {
+    /// `approve` or `hold`. A reviewer never rejects.
+    decision: String,
+    /// Who decides, as `decided_by` names a reviewer.
+    by: String,
+    /// Why a person has to decide. Required for `hold`.
+    #[serde(default)]
+    reason: Option<String>,
+}
+
+/// A reviewer's decision about a pending proposal, the only route it uses.
+/// `approve` writes the proposed text into the note and records `by` as who
+/// decided; it is refused for a proposal that deletes notes, whichever client
+/// asks. `hold` leaves the proposal pending for a person and records `by`
+/// and `reason`; nothing is written to the notes.
+async fn review_proposal(
+    State(state): State<AppState>,
+    Path((id, pid)): Path<(String, String)>,
+    Json(body): Json<ReviewBody>,
+) -> Api<proposal::Proposal> {
+    blocking(move || {
+        // One line each, before the length checks: a newline in either would
+        // break the line of the Review page that shows it.
+        let by = one_line(&body.by);
+        if by.is_empty() || by.chars().count() > MAX_BY_LEN {
+            return Err(Error::invalid(format!(
+                "`by` must be 1 to {MAX_BY_LEN} characters"
+            )));
+        }
+        let hold_reason = match body.decision.as_str() {
+            "approve" => None,
+            "hold" => {
+                let reason = one_line(body.reason.as_deref().unwrap_or(""));
+                if reason.is_empty() || reason.chars().count() > MAX_HOLD_REASON_LEN {
+                    return Err(Error::invalid(format!(
+                        "`reason` must be 1 to {MAX_HOLD_REASON_LEN} characters"
+                    )));
+                }
+                Some(reason)
+            }
+            other => {
+                return Err(Error::invalid(format!(
+                    "unknown decision '{other}'; a reviewer uses 'approve' or 'hold'"
+                )));
+            }
+        };
+        let repo = Repo::open(&state, &id)?;
+        let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
+        let done = match hold_reason {
+            Some(reason) => {
+                explanations::hold(&repo.root, &pid, proposal::Held::now(&by, &reason))?
+            }
+            None => {
+                let pending = proposal::get(&repo.vault(), &pid)?;
+                if pending.kind == proposal::ProposalKind::Retire {
+                    return Err(Error::invalid(
+                        "a reviewer cannot approve a proposal that deletes notes; hold it for a person",
+                    ));
+                }
+                let done = explanations::approve_keeping_by(&repo.root, &pid, &[], Some(&by))?;
+                service::index_notes(&repo.root, &mut repo.index()?)?;
+                done
+            }
+        };
         state.0.activity.notes_changed();
         Ok(done)
     })

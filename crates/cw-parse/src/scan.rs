@@ -84,9 +84,15 @@ fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
             let workflow = if too_big {
                 too_large()
             } else {
-                match std::fs::read(&full).map(String::from_utf8) {
-                    Ok(Ok(text)) => parse_workflow(&text),
-                    Ok(Err(_)) => problem_of("The file is not UTF-8 text."),
+                match std::fs::read(&full) {
+                    // The size, with every `\r\n` as one byte, is judged
+                    // before the text is decoded, so one file gets one
+                    // sentence in every line ending.
+                    Ok(bytes) if counted_size(&bytes) > MAX_WORKFLOW_BYTES => too_large(),
+                    Ok(bytes) => match String::from_utf8(bytes) {
+                        Ok(text) => parse_workflow(&text),
+                        Err(_) => problem_of("The file is not UTF-8 text."),
+                    },
                     Err(_) => problem_of("The file could not be read."),
                 }
             };
@@ -98,6 +104,11 @@ fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
         .collect();
     found.sort_by(|a, b| a.path.cmp(&b.path));
     found
+}
+
+/// The size of `bytes` with every `\r\n` counted as one byte.
+fn counted_size(bytes: &[u8]) -> usize {
+    bytes.len() - bytes.windows(2).filter(|pair| pair == b"\r\n").count()
 }
 
 fn problem_of(reason: &str) -> Workflow {
@@ -806,6 +817,45 @@ mod tests {
                 (".github/workflows/fit-lf.yml", false),
                 (".github/workflows/over-crlf.yml", true),
                 (".github/workflows/over-lf.yml", true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_workflow_file_that_is_not_text_and_too_large_is_too_large_in_both_line_endings() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut lf = vec![0xff_u8];
+        lf.extend(std::iter::repeat_n(b'\n', MAX_WORKFLOW_BYTES + 100));
+        let crlf: Vec<u8> = lf
+            .iter()
+            .flat_map(|&b| {
+                if b == b'\n' {
+                    vec![b'\r', b'\n']
+                } else {
+                    vec![b]
+                }
+            })
+            .collect();
+        assert!(lf.len() < 2 * MAX_WORKFLOW_BYTES && crlf.len() > 2 * MAX_WORKFLOW_BYTES);
+        let small = vec![0xff_u8; 100];
+        for (name, bytes) in [("lf", &lf), ("crlf", &crlf), ("small", &small)] {
+            let path = dir.path().join(format!(".github/workflows/{name}.yml"));
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, bytes).unwrap();
+        }
+        let facts = scan_repo(dir.path()).unwrap();
+        let problems: Vec<(&str, &str)> = facts
+            .workflows
+            .iter()
+            .map(|w| (w.path.as_str(), w.workflow.problem.as_deref().unwrap()))
+            .collect();
+        let large = "The file is larger than 512 KB, so it was not read.";
+        assert_eq!(
+            problems,
+            [
+                (".github/workflows/crlf.yml", large),
+                (".github/workflows/lf.yml", large),
+                (".github/workflows/small.yml", "The file is not UTF-8 text."),
             ]
         );
     }

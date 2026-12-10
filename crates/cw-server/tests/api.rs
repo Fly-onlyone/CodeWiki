@@ -766,6 +766,36 @@ async fn the_repository_list_says_whether_each_folder_is_there() {
 }
 
 #[tokio::test]
+async fn a_line_from_a_newer_version_does_not_hide_the_other_notes() {
+    let h = Harness::new();
+    let path = h.repo.path().to_string_lossy().to_string();
+    let repo = h.post("/v1/repos", Some(json!({ "path": path }))).await;
+    let id = repo["id"].as_str().unwrap().to_string();
+    h.post(&format!("/v1/repos/{id}/update"), None).await;
+
+    // A newer CodeWiki wrote a note of a kind this version does not know.
+    let jsonl = h.repo.path().join("obsidian/.codewiki/notes.jsonl");
+    let text = fs::read_to_string(&jsonl).unwrap();
+    let first = text.lines().next().unwrap();
+    let future = first.replacen(r#""id":""#, r#""id":"future-"#, 1);
+    let future = future.replacen(r#""kind":""#, r#""kind":"future_"#, 1);
+    assert_ne!(future, first);
+    fs::write(&jsonl, format!("{text}{future}\n")).unwrap();
+
+    let (status, notes) = h
+        .call("GET", &format!("/v1/repos/{id}/notes"), Some(TOKEN), None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{notes}");
+    let paths: Vec<&str> = notes
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["path"].as_str().unwrap())
+        .collect();
+    assert!(paths.contains(&"_HOME.md"), "{paths:?}");
+}
+
+#[tokio::test]
 async fn full_repository_flow() {
     let h = Harness::new();
     let path = h.repo.path().to_string_lossy().to_string();

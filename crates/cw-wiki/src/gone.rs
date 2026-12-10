@@ -579,7 +579,7 @@ pub(crate) fn retire(root: &Path, id: &str, keep: &[String]) -> Result<Proposal>
     let vault = root.join(VAULT_DIR);
     let pending = pending_retire(&vault, id)?;
     let keep: HashSet<String> = keep.iter().map(|path| tidy(path)).collect();
-    let mut meta = VaultMeta::load(&vault)?;
+    let mut meta = VaultMeta::load_for_change(&vault)?;
     let git = Git::new(root);
     let mut left: Vec<Left> = Vec::new();
     for note in &pending.retire {
@@ -619,7 +619,7 @@ pub(crate) fn retire(root: &Path, id: &str, keep: &[String]) -> Result<Proposal>
 pub(crate) fn keep_all(root: &Path, id: &str) -> Result<Proposal> {
     let vault = root.join(VAULT_DIR);
     let pending = pending_retire(&vault, id)?;
-    let mut meta = VaultMeta::load(&vault)?;
+    let mut meta = VaultMeta::load_for_change(&vault)?;
     for note in &pending.retire {
         if let Some(entry) = meta.notes.get_mut(&note.note_id)
             && entry.gone == Some(Gone::Pending)

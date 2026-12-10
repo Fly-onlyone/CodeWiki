@@ -144,12 +144,24 @@ pub fn body_hash(text: &str) -> String {
     sha256_hex(normalize_text(text))
 }
 
+/// A line of `notes.jsonl` this version cannot read, likely written by a
+/// newer CodeWiki.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unreadable {
+    /// One-based line number in `notes.jsonl`.
+    pub line: usize,
+    pub reason: String,
+}
+
 /// Everything under `.codewiki/`, loaded.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VaultMeta {
     pub manifest: Manifest,
     /// Keyed by note id.
     pub notes: BTreeMap<String, NoteEntry>,
+    /// Lines of `notes.jsonl` left out of `notes`. Saving would drop them, so
+    /// `save` and `load_for_change` refuse while any is here.
+    pub unreadable: Vec<Unreadable>,
 }
 
 impl VaultMeta {
@@ -157,7 +169,10 @@ impl VaultMeta {
         vault.join(MANIFEST_DIR)
     }
 
-    /// Load metadata; a vault with none yields the default (empty) state.
+    /// Load metadata; a vault with none yields the default (empty) state. A
+    /// line that parses as JSON but not as a note (an unknown kind, a missing
+    /// field) is listed in `unreadable` so a reader still shows the rest; a
+    /// line that is not valid JSON fails the load.
     pub fn load(vault: &Path) -> Result<Self> {
         let dir = Self::dir(vault);
         let manifest_path = dir.join("manifest.json");
@@ -169,27 +184,69 @@ impl VaultMeta {
         };
         let notes_path = dir.join("notes.jsonl");
         let mut notes = BTreeMap::new();
+        let mut unreadable = Vec::new();
         match std::fs::read_to_string(&notes_path) {
             Ok(text) => {
                 for (number, line) in text.lines().enumerate() {
                     if line.trim().is_empty() {
                         continue;
                     }
-                    let entry: NoteEntry = serde_json::from_str(line).map_err(|e| {
-                        Error::external(format!("parsing notes.jsonl line {}", number + 1), e)
-                    })?;
-                    notes.insert(entry.id.clone(), entry);
+                    match serde_json::from_str::<NoteEntry>(line) {
+                        Ok(entry) => {
+                            notes.insert(entry.id.clone(), entry);
+                        }
+                        Err(e) if e.classify() == serde_json::error::Category::Data => {
+                            unreadable.push(Unreadable {
+                                line: number + 1,
+                                reason: e.to_string(),
+                            });
+                        }
+                        Err(e) => {
+                            return Err(Error::external(
+                                format!("parsing notes.jsonl line {}", number + 1),
+                                e,
+                            ));
+                        }
+                    }
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(Error::io(notes_path, e)),
         }
-        Ok(Self { manifest, notes })
+        Ok(Self {
+            manifest,
+            notes,
+            unreadable,
+        })
+    }
+
+    /// Load metadata to change it. Refuses when a line was left out, since
+    /// writing the wiki back would lose that line.
+    pub fn load_for_change(vault: &Path) -> Result<Self> {
+        let meta = Self::load(vault)?;
+        meta.refuse_if_unreadable()?;
+        Ok(meta)
+    }
+
+    fn refuse_if_unreadable(&self) -> Result<()> {
+        let Some(first) = self.unreadable.first() else {
+            return Ok(());
+        };
+        let more = match self.unreadable.len() - 1 {
+            0 => String::new(),
+            n => format!(" and {n} more"),
+        };
+        Err(Error::invalid(format!(
+            "notes.jsonl line {} cannot be read by this version of CodeWiki ({}){more}; \
+             it was likely written by a newer CodeWiki. Update CodeWiki to change this wiki.",
+            first.line, first.reason
+        )))
     }
 
     /// Write metadata. `registry.json` is derived from the note entries so the
     /// two can never disagree.
     pub fn save(&self, vault: &Path) -> Result<()> {
+        self.refuse_if_unreadable()?;
         let dir = Self::dir(vault);
         std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
         let write = |name: &str, text: String| {
@@ -320,6 +377,49 @@ mod tests {
         let loaded: NoteEntry = serde_json::from_str(&old).unwrap();
         assert_eq!(loaded.gone, None);
         assert!(loaded.cited.is_empty());
+    }
+
+    #[test]
+    fn a_line_of_an_unknown_kind_is_left_out_and_blocks_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut meta = VaultMeta::default();
+        let first = entry("a", "01-Core/A.md", "src/a.rs");
+        meta.notes.insert(first.id.clone(), first);
+        meta.save(dir.path()).unwrap();
+        let path = dir.path().join(".codewiki/notes.jsonl");
+        let line = std::fs::read_to_string(&path).unwrap();
+        let future = line
+            .trim_end()
+            .replace(r#""id":"a""#, r#""id":"b""#)
+            .replace(r#""kind":"concept""#, r#""kind":"future_kind""#);
+        assert!(future.contains("future_kind"), "{future}");
+        std::fs::write(&path, format!("{line}{future}\n")).unwrap();
+        let before = std::fs::read(&path).unwrap();
+
+        let loaded = VaultMeta::load(dir.path()).unwrap();
+        assert_eq!(loaded.notes.keys().collect::<Vec<_>>(), ["a"]);
+        assert_eq!(loaded.unreadable.len(), 1);
+        assert_eq!(loaded.unreadable[0].line, 2);
+        assert!(
+            loaded.unreadable[0].reason.contains("future_kind"),
+            "{}",
+            loaded.unreadable[0].reason
+        );
+
+        match VaultMeta::load_for_change(dir.path()) {
+            Err(Error::Invalid(text)) => assert!(text.contains("line 2"), "{text}"),
+            other => panic!("expected Invalid, got {other:?}"),
+        }
+        assert!(loaded.save(dir.path()).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn a_garbled_line_still_fails_the_load() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join(".codewiki")).unwrap();
+        std::fs::write(dir.path().join(".codewiki/notes.jsonl"), "{\"id\":\n").unwrap();
+        assert!(VaultMeta::load(dir.path()).is_err());
     }
 
     #[test]

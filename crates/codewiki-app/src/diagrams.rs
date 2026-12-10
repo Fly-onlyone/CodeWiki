@@ -41,39 +41,61 @@ pub fn drawing_scale(zoom: f32, display: f32) -> f32 {
 /// each, so this covers every note a session is likely to visit.
 const LIMIT: usize = 32;
 
+/// A drawn diagram: its picture, the scale part of the key it was asked for
+/// with, and the pixels per unit the picture really has (the renderer
+/// shrinks a very large one).
+#[derive(Clone)]
+pub struct Picture {
+    pub image: Arc<Image>,
+    pub asked: u32,
+    pub scale: f32,
+}
+
 /// What the store knows about one diagram.
 pub enum Lookup {
     /// Drawn; `None` when the source is not a diagram that can be drawn.
-    Ready(Option<Arc<Image>>),
-    /// Not drawn yet. It has been queued.
-    Pending,
+    Ready(Option<Picture>),
+    /// Not drawn at this scale yet, and queued. The picture is the one drawn
+    /// at another scale, to show until this one is there.
+    Pending(Option<Picture>),
 }
 
 #[derive(Default)]
 pub struct Diagrams {
-    done: HashMap<Key, Option<Arc<Image>>>,
+    done: HashMap<Key, Option<Picture>>,
     /// Asked for, and not yet handed out by [`Diagrams::take_queued`].
     queued: Vec<Key>,
     /// Handed out, and not yet stored.
     running: HashSet<Key>,
+    /// Pictures the store let go of, and the caller has not yet taken.
+    dropped: Vec<Arc<Image>>,
 }
 
 impl Diagrams {
     /// The drawn diagram, or `Pending` after queueing it once.
     pub fn lookup(&mut self, source: &str, palette: Palette, scale: u32) -> Lookup {
         let key = (palette, source.to_string(), scale);
-        if let Some(image) = self.done.get(&key) {
-            return Lookup::Ready(image.clone());
+        if let Some(picture) = self.done.get(&key) {
+            return Lookup::Ready(picture.clone());
         }
         if !self.running.contains(&key) && !self.queued.contains(&key) {
             // Starting over only when something new is asked for means a page
             // whose diagrams are all drawn is never drawn again.
             if self.done.len() >= LIMIT {
-                self.done.clear();
+                self.dropped
+                    .extend(self.done.drain().filter_map(|(_, p)| p).map(|p| p.image));
             }
             self.queued.push(key);
         }
-        Lookup::Pending
+        // The nearest scale of the same diagram stands in meanwhile.
+        let stale = self
+            .done
+            .iter()
+            .filter(|((p, s, k), _)| *p == palette && s == source && *k != scale)
+            .filter_map(|((_, _, k), picture)| picture.as_ref().map(|picture| (*k, picture)))
+            .min_by_key(|(k, _)| k.abs_diff(scale))
+            .map(|(_, picture)| picture.clone());
+        Lookup::Pending(stale)
     }
 
     /// The diagrams to draw now. The caller must [`Diagrams::store`] each.
@@ -84,9 +106,30 @@ impl Diagrams {
     }
 
     /// Keep the result of drawing `key`; `None` when it could not be drawn.
-    pub fn store(&mut self, key: Key, image: Option<Arc<Image>>) {
+    /// The pictures of the same diagram at other scales are let go.
+    pub fn store(&mut self, key: Key, picture: Option<Picture>) {
         self.running.remove(&key);
-        self.done.insert(key, image);
+        let other: Vec<Key> = self
+            .done
+            .keys()
+            .filter(|(p, s, k)| *p == key.0 && *s == key.1 && *k != key.2)
+            .cloned()
+            .collect();
+        for old in other {
+            if let Some(Some(old)) = self.done.remove(&old) {
+                self.dropped.push(old.image);
+            }
+        }
+        if let Some(Some(old)) = self.done.insert(key, picture) {
+            self.dropped.push(old.image);
+        }
+    }
+
+    /// The pictures the store let go of since the last call: the caller
+    /// removes them from GPUI's asset cache, which keeps each decoded picture
+    /// (up to 64 MB) until told.
+    pub fn take_dropped(&mut self) -> Vec<Arc<Image>> {
+        std::mem::take(&mut self.dropped)
     }
 }
 
@@ -107,7 +150,7 @@ mod tests {
         }
         assert!(matches!(
             store.lookup(SOURCE, Palette::Dark, scale_key(1.5)),
-            Lookup::Pending
+            Lookup::Pending(_)
         ));
         assert_eq!(
             store.take_queued(),
@@ -126,8 +169,66 @@ mod tests {
         assert_eq!(drawing_scale(1.0, 1.0), 1.0);
     }
 
-    fn image() -> Option<Arc<Image>> {
-        Some(Arc::new(Image::from_bytes(ImageFormat::Png, Vec::new())))
+    fn image() -> Option<Picture> {
+        Some(Picture {
+            image: Arc::new(Image::from_bytes(ImageFormat::Png, Vec::new())),
+            asked: ONE,
+            scale: 1.0,
+        })
+    }
+
+    #[test]
+    fn the_picture_of_another_scale_stands_in_until_the_new_one_is_stored() {
+        let mut store = Diagrams::default();
+        store.lookup(SOURCE, Palette::Dark, scale_key(1.0));
+        for key in store.take_queued() {
+            store.store(key, image());
+        }
+        let Lookup::Pending(Some(stale)) = store.lookup(SOURCE, Palette::Dark, scale_key(1.5))
+        else {
+            panic!("the picture of scale 1 stands in");
+        };
+        assert_eq!(stale.scale, 1.0);
+        // Another palette has nothing to show.
+        assert!(matches!(
+            store.lookup(SOURCE, Palette::Light, scale_key(1.5)),
+            Lookup::Pending(None)
+        ));
+    }
+
+    #[test]
+    fn the_pictures_of_other_scales_are_handed_back_once_the_new_one_is_stored() {
+        let mut store = Diagrams::default();
+        let old = image().unwrap();
+        store.lookup(SOURCE, Palette::Dark, scale_key(1.0));
+        for key in store.take_queued() {
+            store.store(key, Some(old.clone()));
+        }
+        assert!(store.take_dropped().is_empty());
+        store.lookup(SOURCE, Palette::Dark, scale_key(1.5));
+        // Still waiting for the new one: the old one is in use.
+        assert!(store.take_dropped().is_empty());
+        for key in store.take_queued() {
+            store.store(key, image());
+        }
+        let dropped = store.take_dropped();
+        assert_eq!(dropped.len(), 1);
+        assert!(Arc::ptr_eq(&dropped[0], &old.image));
+        assert!(store.take_dropped().is_empty());
+    }
+
+    #[test]
+    fn a_store_that_starts_over_hands_back_what_it_held() {
+        let mut store = Diagrams::default();
+        for n in 0..LIMIT {
+            store.lookup(&format!("flowchart LR\n    A{n}\n"), Palette::Dark, ONE);
+        }
+        for key in store.take_queued() {
+            store.store(key, image());
+        }
+        assert!(store.take_dropped().is_empty());
+        store.lookup(SOURCE, Palette::Dark, ONE);
+        assert_eq!(store.take_dropped().len(), LIMIT);
     }
 
     #[test]
@@ -135,19 +236,19 @@ mod tests {
         let mut store = Diagrams::default();
         assert!(matches!(
             store.lookup(SOURCE, Palette::Dark, ONE),
-            Lookup::Pending
+            Lookup::Pending(_)
         ));
         // Asked again before the job starts: still one job.
         assert!(matches!(
             store.lookup(SOURCE, Palette::Dark, ONE),
-            Lookup::Pending
+            Lookup::Pending(_)
         ));
         let jobs = store.take_queued();
         assert_eq!(jobs, [(Palette::Dark, SOURCE.to_string(), ONE)]);
         // Asked again while the job runs: no second job.
         assert!(matches!(
             store.lookup(SOURCE, Palette::Dark, ONE),
-            Lookup::Pending
+            Lookup::Pending(_)
         ));
         assert!(store.take_queued().is_empty());
 
@@ -182,7 +283,7 @@ mod tests {
         }
         assert!(matches!(
             store.lookup(SOURCE, Palette::Light, ONE),
-            Lookup::Pending
+            Lookup::Pending(_)
         ));
         assert_eq!(
             store.take_queued(),

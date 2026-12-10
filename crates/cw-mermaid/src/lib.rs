@@ -101,9 +101,71 @@ pub fn render_png_scaled(source: &str, palette: Palette, scale: f32) -> Result<V
     }
 }
 
+/// Longest side, and most pixels, a picture of the renderer has.
+pub const MAX_SIDE: u32 = 4096;
+pub const MAX_PIXELS: u64 = MAX_SIDE as u64 * MAX_SIDE as u64;
+
+/// The pixels per unit a picture really has when `asked` is the scale it was
+/// drawn with: the renderer shrinks a picture that would pass [`MAX_SIDE`] or
+/// [`MAX_PIXELS`]. `natural` is the diagram's size at one pixel per unit.
+pub fn used_scale(natural: (u32, u32), asked: f32) -> f32 {
+    let (width, height) = (f64::from(natural.0.max(1)), f64::from(natural.1.max(1)));
+    let by_side = f64::from(MAX_SIDE) / width.max(height);
+    let by_area = (MAX_PIXELS as f64 / (width * height)).sqrt();
+    asked.min(by_side as f32).min(by_area as f32)
+}
+
+/// A drawn diagram and the pixels per unit it has.
+pub struct Drawn {
+    pub png: Vec<u8>,
+    pub scale: f32,
+}
+
+/// Width and height of a PNG, from its header.
+fn png_size(png: &[u8]) -> Option<(u32, u32)> {
+    let field = |at: usize| Some(u32::from_be_bytes(png.get(at..at + 4)?.try_into().ok()?));
+    Some((field(16)?, field(20)?))
+}
+
+/// [`render_png_scaled`] with the scale the picture really has. A picture
+/// the renderer shrank costs a second drawing, at one pixel per unit, to
+/// learn the diagram's natural size.
+pub fn render_png_drawn(source: &str, palette: Palette, asked: f32) -> Result<Drawn, String> {
+    let png = render_png_scaled(source, palette, asked)?;
+    let scale = match png_size(&png) {
+        Some((width, height))
+            if width.max(height) >= MAX_SIDE
+                || u64::from(width) * u64::from(height) * 100 >= MAX_PIXELS * 98 =>
+        {
+            let natural = png_size(&render_png_scaled(source, palette, 1.0)?);
+            natural.map_or(asked, |natural| used_scale(natural, asked))
+        }
+        _ => asked,
+    };
+    Ok(Drawn { png, scale })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_past_the_limits_has_less_than_the_scale_asked_for() {
+        assert_eq!(used_scale((300, 100), 2.0), 2.0);
+        // 2000 units tall, at 2.5 the picture would be 5000 pixels.
+        let used = used_scale((300, 2000), 2.5);
+        assert!((used - 2.048).abs() < 1e-3, "{used}");
+        // A square one is held by the pixel count: 4096 pixels a side.
+        assert!(used_scale((3000, 3000), 2.0) <= 4096.0 / 3000.0 + 1e-3);
+        assert_eq!(used_scale((0, 0), 1.0), 1.0);
+    }
+
+    #[test]
+    fn a_small_diagram_is_drawn_at_the_scale_asked_for() {
+        let drawn = render_png_drawn("flowchart LR\n    A --> B\n", Palette::Light, 1.5).unwrap();
+        assert_eq!(drawn.scale, 1.5);
+        assert_eq!(&drawn.png[..8], b"\x89PNG\r\n\x1a\n");
+    }
 
     #[test]
     fn quotes_path_labels_and_keeps_real_shapes() {

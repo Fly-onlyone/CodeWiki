@@ -4,7 +4,7 @@ tags: [moc, core, cw-wiki]
 
 # Core / cw-wiki — Map of Content
 
-> Notes for `cw-wiki`: 51 concepts.
+> Notes for `cw-wiki`: 52 concepts.
 
 ## Notes
 
@@ -52,17 +52,18 @@ tags: [moc, core, cw-wiki]
 - [[TestFn]] — A `#[test]`-like function found in a file.
 - [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
-- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 93 tests.
-- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs`: 97 tests.
+- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 95 tests.
+- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs`: 122 tests.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.
 - [[Units Module]] — units: the top-level parts of a repository, each with its own folder under `01-Core`.
 - [[Words Module]] — the small words a note is written with: names in title case, counts with their noun, lists joined with "and".
+- [[Workflows Module]] — the GitHub Actions workflows of a repository as the planner and the renderer share them: which local actions and reusable workflows each one uses, the command lines of its steps, and the units and files those commands point at.
 - [[Zones Module]] — the folders of the vault, one for each kind of note, and the rule that limits how many notes of a kind the planner keeps.
 
 ## Folders
 
-- [[01-Core/cw-wiki/render/_index|render]] — 2 notes
+- [[01-Core/cw-wiki/render/_index|render]] — 3 notes
 - [[01-Core/cw-wiki/testmap/_index|testmap]] — 3 notes
 
 ## See also

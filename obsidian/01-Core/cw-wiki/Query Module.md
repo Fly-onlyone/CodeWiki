@@ -52,7 +52,7 @@ And 9 more items.
 ## Depends on
 
 - [[Index]] — uses `Index`, `crates`, `edges`, `edges_from`
-- [[VaultMeta]] — uses `VaultMeta`, `by_path`, `live_notes`, `load`
+- [[VaultMeta]] — uses `VaultMeta`, `live_notes`, `load`, `notes_for_source`
 - [[Error]] — uses `invalid`, `io`, `not_found`
 - [[cw-illustrate]] — uses `file_for`, `parse_pictures`
 - [[Model Module]] — uses `Edge`, `file_node`
@@ -85,9 +85,9 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests hold two small rules: unsafe vault paths are refused (empty, backslash, colon, leading slash, dot segments, hidden folders, a name without `.md`), and an agent gets a note without its rule-made walk-through while a whole view keeps it.
 
-The pipeline tests pin the reading of notes in a generated vault: a link by folder path opens its note, and a listed note whose file is gone gives a not-found error. The explanation tests reach `list_notes` and the note states: a note that is behind comes first and is cleared by writing again, and a note that waits to be retired is no note of the wiki. The briefing tests reach `status` and the comparison with HEAD through the briefing an agent gets.
+The pipeline tests pin the reading of notes in a generated vault: a note opens by vault path, with or without `.md`, and by bare name; an unknown path is an error; a link by folder path opens its note; and a listed note whose file is gone gives a not-found error. The explanation tests read a note through `read_note` and check its state: `Explained` after an agent wrote it, `Waiting` for a note no agent has written, and `Behind` once its sources changed, and that a note behind the code comes first in the list until it is written again. The briefing tests check that the `status` count of live notes matches the vault and that a note reads back after a sync.
 
-Unprotected: `write_note` and the rule that it leaves the manifest alone are not checked here, nor are `symbol_detail` (its relations, with the methods' edges and the removal of self-relations), `context`, `dependency_path` with its empty result for an unknown path, and `answer` with its fixed hint text. The server tests may call them through the API, but no test in this crate pins their results.
+Unprotected: `write_note` and the rule that it leaves the manifest alone, `symbol_detail` (its relations, with the methods' edges and the removal of self-relations), `context`, `dependency_path` with its empty result for an unknown path, and `answer` with its fixed hint text. The server tests may call them through the API, but no test in this crate pins their results.
 
 ## Gotchas
 

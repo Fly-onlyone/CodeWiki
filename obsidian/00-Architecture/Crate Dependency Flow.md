@@ -126,6 +126,7 @@ The app has Windows-only outside dependencies: the tray icon, the autostart regi
 
 - Keep the arrows pointing down. The app must not depend on the engine crates. It goes through [[cw-client]] over HTTP. The app takes [[cw-core]] only for paths and log files.
 - [[cw-core]] is the base of most crates. A change to it rebuilds nearly the whole workspace.
+- [[cw-parse]] reads GitHub Actions workflow files with the YAML crate `serde-saphyr`, with its default features off and only `deserialize` on. Keep it that way: it is the only YAML reader in the engine, and `crates/cw-parse/src/actions.rs` sets its own size and alias limits on it.
 - [[openui-lang]] has no dependencies on purpose, and [[cw-illustrate]] builds on it. Do not add a UI dependency to it.
 - A change to the controls is made in the `gpui-mui` repository and released there. The app takes it by raising the version in `crates/codewiki-app/Cargo.toml`. The lock file pins the version the app builds with.
 - A dependency with both a path and a version must keep that version equal to the target crate's own version (0.8.1). Raise them together, or a publish build fails to resolve.

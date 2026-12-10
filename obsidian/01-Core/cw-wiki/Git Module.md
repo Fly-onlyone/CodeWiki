@@ -50,6 +50,7 @@ The rest serves notes whose subject is gone or moved:
 
 - [[cw-core]] — uses `VAULT_DIR`
 - [[Scan Module]] — uses `read`
+- [[Workflows Module]] — uses `file_name`
 
 ## Used by
 

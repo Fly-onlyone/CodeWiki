@@ -67,11 +67,10 @@ They hold in place:
 - Each supported build-file form gives the right root: setuptools `where` and `package-dir`, a `setup.cfg` `package_dir` and `[options.packages.find]`, Poetry `packages` with `from`, Hatch wheel `packages`, and a literal `package_dir` in `setup.py`. A prefixed root such as `shop = "lib/impl"` names its files under `shop`.
 - A `setup.py` whose path is computed in code is not followed, and the file falls back to the folder-based name.
 - With no build file, the older rule stands: the outermost folder with an `__init__.py` starts the name.
-- `in_package` tells a regular package from a namespace folder.
 
 The `cw-wiki` tests run a whole scan over fixtures and assert on the wiki, not on roots.
 
-Left unprotected: `project_name` has no direct test. An invalid `pyproject.toml` that must give no roots, a path that climbs out of the repository, PDM and maturin settings, and a continued-line `setup.cfg` with unusual spacing are not checked. A scan test in `scan.rs` covers a Python project without init files end to end, but only for one layout.
+Left unprotected: `project_name` has no direct test that I found. An invalid `pyproject.toml` that must give no roots, a path that climbs out of the repository, PDM and maturin settings, and a continued-line `setup.cfg` with unusual spacing are not checked.
 
 ## Gotchas
 

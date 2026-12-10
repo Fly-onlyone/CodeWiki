@@ -39,6 +39,7 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries that were regi
 - [[Error Module]] — uses `Result`
 - [[Paths Module]] — uses `repo_id`
 - [[Git Module]] — uses `main_checkout`
+- [[Workflows Module]] — uses `file_name`
 
 ## Used by
 

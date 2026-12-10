@@ -18,8 +18,8 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 
 `generate_with` does these steps in order.
 
-- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags (a `test-suite` tag gives a suite note).
-- Ask the plan module which notes should exist, now including suite notes and the Testing note. Files covered by adopted notes get no new notes.
+- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags (a `test-suite` tag gives a suite note, a `ci-workflow` tag a workflow note).
+- Ask the plan module which notes should exist. Files covered by adopted notes get no new notes.
 - Follow subjects. `carry_moves` gives a note whose type, module or pattern moved to the new planned note. It takes the new file name only if no other note has that name, compared without case; otherwise it keeps its own name. `follow_units` moves notes into the folder of a renamed unit.
 - Freeze names: existing notes keep their paths, new notes get a free name from the registry.
 - Judge hand-written notes with `gone::cited` and `gone::dangling`. Gone notes are queued in one retire proposal. A run deletes none.
@@ -95,6 +95,7 @@ The suites that list this module run the whole generator against temporary repos
 - An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A moved note keeps a name that is unique in the vault.
 - Notes that tests reach get their tests recorded, a tested repository's second sync writes nothing, and a note that lacks only the tests section is counted as incomplete rather than behind.
 - CRLF files and raw byte hashes do not cause false changes.
+- The workflow notes of a repository with CI are written and synced like any other note.
 
 Left unprotected: no test aims at the rule that a style error in one draft stops the whole run, and the ways adoption, moves and gone notes interact are checked only for the cases the fixtures build.
 

@@ -16,9 +16,13 @@ This module writes the facts about tests into the wiki. Three places use it: the
 
 ## How it works
 
-`tested` runs once when the render context is made. For each module and type note it takes the nearest test files from the test map, plus the files with inline tests, and records them. For a crate it uses the tests of the crate's own unit: suite notes and inline tests, with the commands from the commands module (`cargo test -p` for a crate). The result is a map from note id to what reaches it.
+`tested` runs once when the render context is made. For each module and type note it takes the nearest test files from the test map, plus the files with inline tests, and records them. For a crate it uses the tests of the crate's own unit: suite notes and inline tests, with the commands from the commands module (`cargo test -p` for a crate). A crate with no test of its own reads like a module note. The result is a map from note id to what reaches it.
 
-The `Tested by` text then depends on that record. With tests it lists them, links the suite notes and gives the commands. With none within the near distance it says either that no test reaches the code at all, or that no test file reaches it within three steps, when a test reaches it only from farther away. The suite note renderer lists test names for a file up to a cap, links the notes of the code it protects up to a cap, and counts the rest. `code` puts a text in a code span only when a span can hold it as written; it refuses empty text, a backtick, a line break, or text that reads like a file with a line number.
+The `Tested by` text then depends on that record. With tests it lists them, links the suite notes and gives the commands. With none within the near distance it says either that no test reaches the code at all, or that no test file reaches it within three steps, when a test reaches it only from farther away.
+
+The suite note renderer lists the first files of the suite with their test names up to a cap, adds the command that runs each file, links the notes of the code it protects up to a cap, and counts the rest. The Testing guide holds the test commands of the operations note, the counts, and the files no test reaches up to a cap, and it links every suite.
+
+Every file path and unit name that goes into a note passes through `path_span`, so an odd name cannot break the text. `code` serves test names and commands: it puts text in a code span only when a span can hold it as written, and refuses empty text, a backtick, a line break, or text that reads like a file with a line number.
 
 ## Items
 
@@ -60,9 +64,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests of the crate run whole syncs on sample repositories and read the generated notes. They hold in place that a code note with tests carries a `Tested by` section with the right suite links and commands, that code no test reaches says so in the exact words, that the agents' queue notices the section about tests, and that the guide to the tests lists the right files.
+The tests of the crate run whole syncs on sample repositories and read the generated notes. They hold in place that a code note with tests carries a `Tested by` section with the right suite links and commands, that code no test reaches says so in the exact words, that a crate with no tests of its own says how near the tests of others are, that suite notes list at most the cap of files and say how many more, that the guide to the tests tells how to run them and what they miss, and that odd names in test files and folders leave the vault lint clean. The explanation tests also hold that the agents' queue notices the section about tests.
 
-What they leave open: the caps on listed names and notes are checked only where a sample is large enough to reach them, and the line between near and far tests is checked on a few shapes of dependency.
+What they leave open: the caps on listed test names and protected notes are checked only where a sample is large enough to reach them, and the line between near and far tests is checked on a few shapes of dependency.
 
 ## Gotchas
 

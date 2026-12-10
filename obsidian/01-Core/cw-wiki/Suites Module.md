@@ -18,7 +18,7 @@ Everything here is pure: the test map and the units go in, the suites come out. 
 
 ## How it works
 
-`suites` goes through the test files of the map. `unit_of_test` picks the unit of each: the unit that holds the file, else the unit whose folder is the deepest one holding it, else the unit that holds most of the files the test depends on. `test_folder` then finds the outermost folder named for tests below the unit's own folder (the unit's folder itself never counts, whatever its name). Files in one such folder make a folder suite; a large file in a folder of other test files makes a suite of one file; the rest form the unit's tests beside the code. `main_suite` marks which suite of a unit carries the unit's name.
+`suites` goes through the test files of the map. `unit_of_test` picks the unit of each: the unit that holds the file, else the unit whose folder is the deepest one holding it, else the unit that holds most of the files the test depends on. `test_folder` then finds the outermost folder named for tests below the unit's own folder (the unit's folder itself never counts, whatever its name). Files in one such folder make a folder suite; a large file in a folder of other test files makes a suite of one file; the rest form the unit's tests beside the code. `main_suite` marks which suite of a unit carries the unit's name. Each suite gets a title, which goes through `title_safe` so a folder or file name with odd marks cannot break the note's heading.
 
 `name_notes` fills in the note path of the suite that covers each test file, using `suite_for`, which prefers the suite of the file itself, then the deepest folder suite, then the deepest suite beside the code. Besides suites, `scripted_tests` finds scripts and notes whose name holds a whole word like a test word, and `runner_configs` finds configuration files of test runners. Each list is cut at `MAX_SCRIPTED`.
 
@@ -53,12 +53,13 @@ And 4 more items.
 - [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
 - [[Units]] — uses `Units`, `index_of_file`
 - [[Filemap Module]] — uses `MAX_FILES_LISTED`
+- [[Words Module]] — uses `title_safe`
 - [[VaultMeta]] — uses `VaultMeta`
 - [[TestKind]] — uses `TestKind`
 
 ## Used by
 
-- [[cw-wiki]] — from `protects`, `suite`
+- [[cw-wiki]] — from `file_link`, `protects`, `suite`
 - [[Api Module]] — from `impacted_tests`, `test_map`
 - [[Plan Module]] — from `Plan`, `plan`
 - [[codewiki]] — from `run`
@@ -86,9 +87,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests inside the module pin down how files are grouped: which folder or unit a test file belongs to, which suite covers a file, which suite carries the unit's name, how names are split into words, and which scripts and runner configurations are found and in what order. The wider tests of the crate and the server run a whole sync and the impacted tests route, so they show that the suite notes appear and are named in the answers.
+The tests inside the module pin down how files are grouped: which folder or unit a test file belongs to, which suite covers a file, which suite carries the unit's name, how names are split into words, a path with backslashes finding its suite, and which scripts and runner configurations are found and in what order, including that the repository's own vault is left out and a plain folder named `obsidian` is ordinary content.
 
-What they leave open: layouts of other languages than the samples use, and odd nesting of test folders, are checked only where a sample has them.
+The pipeline tests run a whole sync and show that a folder of tests gets a suite note beside its unit, that a note lists at most the file cap of files, that Go tests beside the code and a Python tests folder each get one suite, and that suite and Testing notes wait as never explained. The server tests reach this module through the impacted-tests and test-map answers.
+
+What they leave open: layouts of other languages than the samples use, and odd nesting of test folders, are checked only where a sample has them. The explanation, decision, health and agent-docs suites only run it as part of generating a wiki.
 
 ## Gotchas
 

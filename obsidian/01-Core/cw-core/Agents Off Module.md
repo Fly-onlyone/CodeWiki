@@ -86,7 +86,9 @@ The inline tests use temporary folders and check the matching rules:
 - A missing file is an empty list. A broken file is an error and is not overwritten, and a relative entry is named in the error.
 - Adding, loading and removing round trip, and the fixed refusal texts are exact.
 
-The end to end tests run the real `codewiki agents` command against a temporary data folder. They check that `off` lists a folder and status sees it, that a second `off` names the entry, that `on` removes it, that `on` for a child of a listed parent exits with 1 and says the parent still covers it, that a failed write says what failed, and that a broken list is reported and left alone. One plugin test checks that the skills stop at the same refusal phrase the bridge gives.
+The end to end tests run the real `codewiki agents` command against a temporary data folder. They check that `off` lists a folder and status sees it, that a second `off` names the entry, that `on` removes it, that `on` for a child of a listed parent exits with 1 and says the parent still covers it, that a failed write says what failed, and that a broken list is reported and left alone.
+
+One plugin test ties the two refusal texts, for a whole session and for one repository, to the skills and the agent text. Each refusal must start with its fixed phrase, and the write-notes skills, the note-writer agent and the Codex skills must carry the matching sentence that tells an agent to stop. Reword a refusal and that test fails until the plugin texts follow.
 
 What they leave unprotected: the hook, MCP bridge and app that read the list. No test here proves that each of them treats an unreadable list as closed.
 

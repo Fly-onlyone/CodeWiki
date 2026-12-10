@@ -18,20 +18,20 @@ The agent never sends a whole note, only its own sections, so it cannot change a
 
 ## How it works
 
-`waits` is the one rule of the queue. A note waits when its kind can be explained, it has not been kept after its subject went, and nobody edited it. It then waits for one of three reasons (`Why`): never explained (`Unexplained`), explained but possibly behind the code (`Behind`), or explained and current but lacking the tests section that a test-reached note needs (`Incomplete`). A sync counts by the same rule. `all_waiting` lists them: behind first, then never explained, then incomplete, each by path. `queue` filters by folder and source files, drops notes that another agent holds, and cuts to the limit (1 through `MAX_LIMIT`).
+`waits` is the one rule of the queue. A note waits when its kind can be explained, it has not been kept after its subject went, and nobody edited it. It then waits for one of three reasons (`Why`): never explained, explained but possibly behind the code, or explained and current but lacking the tests section that a test-reached note needs. A sync counts by the same rule. `all_waiting` lists them: behind first, then never explained, then incomplete, each by path. `queue` filters by folder and source files, drops notes that another agent holds, and cuts to the limit (1 through `MAX_LIMIT`).
 
-`brief` returns the note text, the agent's sections, the files to read, the limits, and a `base`: the body hash of the note as it is now. The tests section is the agent's only for a note that a test reaches.
+`brief` returns the note text, the agent's sections, the files to read, the limits, and a `base`: the body hash of the note as it is now.
 
 `submit` goes through gates in order:
 
 - The note file must exist, else `SyncFirst`.
 - `base` must equal the hash of the current text, else `Changed`.
 - No source file may have changed since the last sync, else `SyncFirst`.
-- Each section must be one the agent owns for this note, sent once, non-empty, within the word limit, with no `#` or `##` heading, and no code block where code is a fact.
+- Each section must be one the agent owns, sent once, non-empty, within the word limit, with no `#` or `##` heading. A fenced code block is refused only where the kind says code is a fact (`fact_fences`): `How it works` of a flow or operations note. Elsewhere it is allowed.
 - The woven note must pass the strict linter. A fault the note already had is ignored.
 - Pictures must name an owned section, at most one per section, and pass `cw_illustrate::review`.
 
-If all pass, the text is woven in, and `record` stores who explained it, from which source hashes and at which commit, and clears the behind reasons. Sections not sent are kept. A note edited by its owner is not written: `create_agent` files a proposal, and the outcome is `Proposed`.
+If all pass, the text is woven in, `record` stores who explained it and from which source hashes, and the behind reasons are cleared. Sections not sent are kept. A note edited by its owner is not written: `create_agent` files a proposal, and the outcome is `Proposed`.
 
 `approve_keeping` and `decide_all` settle proposals.
 
@@ -102,6 +102,7 @@ The tests in `crates/cw-wiki/tests/explanations.rs` run the whole queue-and-subm
 - The queue lists what waits, in the order behind, never explained, incomplete, and counts the whole vault whatever the filter, limit or claims.
 - A brief gives the tests section only for a note a test reaches, and a submit with that section for any other note is refused.
 - A submission is woven into the note and recorded. A section sent alone completes an incomplete note and keeps what the other sections were written from. A faulty submission writes nothing and names each fault. A submission against an older note or older facts is turned back.
+- A command block is accepted in `Run it locally` of a workflow note and refused in `How it works` of the guide from push to release.
 - A note its owner edited gets a proposal and is not written.
 - Pictures follow the sections that are sent.
 - CRLF line endings and raw byte hashes do not make a note look behind.

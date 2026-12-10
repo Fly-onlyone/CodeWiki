@@ -75,12 +75,15 @@ And 22 more items.
 
 20 tests inline in `crates/cw-wiki/src/units.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-wiki --lib units::
+cargo test -p codewiki --test plugins
 cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 cargo test -p cw-wiki --test testmap
@@ -92,7 +95,7 @@ The inline tests of this module hold how units are found, language by language, 
 
 They also hold what counts as test code: the file patterns for Python, TypeScript, Java, Kotlin, C#, Go, C and C++, and the C# test attributes.
 
-The testmap, pipeline, health and briefing suites use units only through a full run. They show that units become crate notes and test commands, and that test files of other languages are told from code.
+The testmap and pipeline suites use units through a full run. They show that units become crate notes, suite notes and test commands, that test files of other languages are told from code, and that notes follow their unit when its folder changes. The plugin, explanation, briefing and health suites only generate a wiki on a small fixture, so they would fail if a unit were missing, but they check nothing about how units are found.
 
 Left unprotected: families the fixtures do not use (for example Python projects outside a package) are checked less closely. The rule that a name clash adds a family suffix, and the key `root-` plus a suffix for the unit that is the repository itself, have no test aimed at them. No test checks `index_of_file` alone.
 

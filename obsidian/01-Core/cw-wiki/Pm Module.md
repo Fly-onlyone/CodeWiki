@@ -46,24 +46,32 @@ Writes the shell commands for a JavaScript or TypeScript package the way its own
 
 3 tests inline in `crates/cw-wiki/src/pm.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-wiki --lib pm::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test pipeline
 cargo test -p cw-wiki --test testmap
 ```
 
 ## What the tests protect
 
-Inline tests hold the spelling of the commands for each manager:
+The inline tests hold the spelling of the commands for each manager:
 
 - a script runs the way each of npm, pnpm, yarn and bun runs one, for the root package, for a workspace member (the filter form) and for a package in a folder (`--prefix` or a change of folder);
 - an install follows the lock file, in the folder that holds the lock file;
-- a program runs through the manager's own exec form, and the result is nothing for a manager that has none for a workspace member.
+- a program runs through the manager's own exec form, and the result is nothing for a bun workspace member.
 
-The test-map tests check the same strings from the other end: they build pnpm, yarn and bun repositories with lock files and test files, and compare the commands the notes print, for example a pnpm filter with a quoted scoped name and a plain `yarn jest` or `bun test` command for a single file.
+The test-map tests and the pipeline tests check the same strings from the other end. They build pnpm, yarn and bun repositories with lock files and test files, and compare the commands the notes print, for example a pnpm filter with a quoted scoped name and a plain `yarn jest` or `bun test` command for a single file.
 
-Unprotected: the quoting of names with characters other than letters, digits and a few signs is covered only through the scoped-name case. A workspace member without a name, npm with a nested folder together with an exec, and a repository with two lock files have no case I could find. Whether a printed command really runs under the manager is not tested: the tests compare text only.
+The plugin, briefing and explanation tests run this code only as a side effect of generating a wiki. They use no JavaScript fixture that I found, so they check nothing about these commands.
+
+Unprotected: the quoting of names is covered only through the scoped-name case. A workspace member without a name, npm with a nested folder together with an exec, and a repository with two lock files have no case I could find. Whether a printed command really runs under the manager is not tested: the tests compare text only.
 
 ## Gotchas
 

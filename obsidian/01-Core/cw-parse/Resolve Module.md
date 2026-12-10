@@ -75,7 +75,7 @@ cargo test -p cw-wiki --test health
 
 ## What the tests protect
 
-`resolve.rs` has no tests inside it. The code is held by the scan tests in `scan.rs`, which write a small repository to a temporary folder, run `scan_repo` and check the edges and outside uses that come out. The `cw-wiki` test files also scan fixtures, but they check the generated wiki, not edges.
+`crates/cw-parse/src/resolve.rs` has no tests inside it. The code is held by the scan tests in `crates/cw-parse/src/scan.rs`, which write a small repository to a temporary folder, run `scan_repo` and check the edges and outside uses that come out. The `cw-wiki` test files also scan fixtures, but they check the generated wiki, not edges.
 
 The scan tests hold in place:
 
@@ -93,7 +93,7 @@ Left unprotected: no test names the `COMMON_*_METHODS` lists, so a name added to
 
 - Each `COMMON_*_METHODS` list is for one language and is matched by exact name, so `Add` and `add` stay apart. A call on an unknown receiver with a listed name is almost never a repository method, so only a private method of the caller's own module can match.
 - `TOOLCHAIN_CRATES` keeps `std`, `core`, `alloc`, `proc_macro` and `test` out of the outside-package report.
-- `MAX_REEXPORT_DEPTH` is 6. A chain of re-exports longer than that is not followed, and the name stays unresolved.
+- `MAX_REEXPORT_DEPTH` caps how far a chain of re-exports is followed. A longer chain is not followed, and the name stays unresolved.
 - `ExternalUse` names are in name order and use the language's own style: `extract::Path` for Rust, `adapters.HTTPAdapter` for Python and Java.
 - `same_language` treats C and C++ as one language, so they can match each other by name. Any other pair of languages never does.
 

@@ -1,0 +1,74 @@
+---
+tags: [core, cw-parse]
+---
+
+# Workflow
+
+> One workflow file as facts, every list in the order of the file.
+
+## What it does
+
+`Workflow` is the result of reading one GitHub Actions workflow file. It holds the workflow's name, its triggers, its jobs with their steps, the names of the variables set at the top level, a default working directory, and a `problem` when the file could not be read. The CI notes of the wiki are written from it, and the [[Scan Module]] stores one for each file under `.github/workflows`.
+
+It holds names and text as written, never the value of a secret or a variable. Every list keeps the order of the file.
+
+## Source
+
+- `crates/cw-parse/src/actions.rs` — definition of `Workflow`
+
+## How it works
+
+`parse_workflow` in the [[Actions Module]] builds a `Workflow` from the text of a file. When the file is empty, too large, not YAML or not a mapping, the result is a `Workflow` with only `problem` set and every other field empty. A reader can therefore test `problem` first and trust the other fields only when it is `None`.
+
+When the file reads, `workflow_of` fills the fields: `name`, `triggers` from `on:`, `jobs` from `jobs:`, `env` as the names of the top-level variables, and `working_directory` from `defaults.run.working-directory`. A `Job` and a `Step` carry the same kind of facts one level down.
+
+## Items
+
+Declared as `pub struct Workflow`.
+
+## Depends on
+
+- [[Actions Module]] — uses `Job`, `Trigger`
+
+## Used by
+
+- [[Actions Module]] — from `parse_workflow`, `read`, `too_large`, `workflow_of`
+- [[Scan Module]] — from `WorkflowFile`, `problem_of`
+- [[Workflows Module]] — from `WorkflowItem`, `job_facts`
+- [[cw-wiki]] — from `job_lines`
+
+## Tested by
+
+40 tests inline in `crates/cw-parse/src/actions.rs`.
+
+- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+
+```sh
+cargo test -p cw-parse --lib actions::
+cargo test -p codewiki --test plugins
+cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
+cargo test -p cw-wiki --test testmap
+```
+
+## What the tests protect
+
+The tests inline in `crates/cw-parse/src/actions.rs` build a `Workflow` from small YAML texts and compare its fields. They hold that the order of triggers and jobs follows the file, that a problem leaves every other field empty, and that no value of `env`, `with` or `secrets` appears in the serialized result. The tests of `cw-wiki` run real workflow files through the wiki and check the notes written from them, including a file that cannot be read.
+
+Left unprotected: how another crate uses a `Workflow` field it does not render, and any new field a later change adds, until a test names it.
+
+## Gotchas
+
+- A `Workflow` with a `problem` is the whole result for that file. Do not read its empty lists as "this workflow has no jobs".
+- An alias copies a scalar to every place that uses it. A value of `env:` aliased into `name:` shows in the name.
+- `working_directory` is the default of the workflow only. A job and a step have their own, each as written.
+- The type is serialized into the index, so a field added to it needs a default for an index written by an older build.
+
+## See also
+
+- [[_index]]
+- [[Actions Module]]

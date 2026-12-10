@@ -110,6 +110,7 @@ What no test protects: the wipe when `SCHEMA_VERSION` differs, the WAL setting, 
 
 - A changed schema version wipes the whole index, search documents and vectors too. It is rebuilt, not migrated.
 - `replace_facts` inserts symbols with `INSERT OR IGNORE`. If two symbols share a qualified name, the first one wins and the rest vanish silently.
+- A symbol's attributes are stored as a JSON array in one column, so an attribute may hold a comma. A row whose attributes do not read as JSON, such as one written by an older version that joined them with commas, comes back as a symbol without attributes, not as an error.
 - `find_symbols` strips `%` from the needle and escapes `_`, so both act as plain characters. Exact bare-name matches come first, then shorter qualified names.
 - A stored external-use row whose names do not decode becomes a row with no names, not an error.
 - A symbol row with an unknown kind reads back as a function. An unknown edge kind reads back as a reference.

@@ -20,11 +20,12 @@ The style checker for vault notes. It reads a note's text and returns a list of 
 
 1. Frontmatter holds only `tags`, and the tags are not empty.
 2. A `# Title` and a one-line `>` summary exist. The home note may have its summary after an introduction.
-3. Sections follow the template of the note's [[NoteKind]]: known names, right order, none empty. Tolerant mode accepts seven extra section names that hand-written vaults use.
+3. Sections follow the template of the note's [[NoteKind]]: known names, right order, none empty. Tolerant mode accepts a few extra section names that hand-written vaults use.
 4. A `See also` section exists and its first link is `_index` (or `_HOME` for top-level maps).
-5. Length: fewer than 50 words, or more than the kind's maximum (`max_words`), is a warning.
+5. Length: too few words, or more than the kind's maximum (`max_words`), is a warning. Concept, suite and workflow notes get the largest limit, integration notes a middle one, every other kind the smallest.
 6. Every link must resolve in the [[Registry]]; embeds are banned.
-7. `lint_lines` scans line by line, skipping frontmatter and fenced code. It bans callouts, checklists, inline `#tags`, Markdown links and code spans that read as a file with a line number.
+7. In strict mode a Mermaid diagram outside a flow, workflow or operations note is a warning.
+8. `lint_lines` scans line by line, skipping frontmatter and fenced code. It bans callouts, checklists, inline `#tags`, Markdown links and code spans that read as a file with a line number.
 
 `link_resolution_rate` reports the share of links across many notes that resolve.
 
@@ -56,6 +57,7 @@ The style checker for vault notes. It reads a note's text and returns a list of 
 
 ## Used by
 
+- [[Words Module]] — from `path_span`, `span`
 - [[codewiki]] — from `note_style_skill_follows_the_lint`
 - [[Doctext Module]] — from `clean_line`
 - [[Explanations Module]] — from `submit`
@@ -65,7 +67,7 @@ The style checker for vault notes. It reads a note's text and returns a list of 
 
 ## Tested by
 
-10 tests inline in `crates/cw-vault/src/lint.rs`.
+11 tests inline in `crates/cw-vault/src/lint.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
 
@@ -76,19 +78,19 @@ cargo test -p codewiki --test plugins
 
 ## What the tests protect
 
-The inline tests lint small notes held in the test file. They hold in place that a well formed note passes with no issue, and that structure problems are flagged. A concept note must explain before it lists, and its test sections come after `Used by`. A longer note is accepted when it explains. Banned constructs (callouts, checklists, inline tags, Markdown links, line numbers in code) are flagged outside code and left alone inside it. Tolerant mode lowers structure issues to warnings, but a broken link stays an error. An index note must link up first. The link resolution rate is counted, and `is_line_ref` tells a file with a line number from other code spans.
+The inline tests lint small notes held in the test file. They hold in place that a well formed note passes with no issue, and that structure problems are flagged. A concept note must explain before it lists, and its test sections come after `Used by`. A longer note is accepted when it explains. The word limit of each kind is checked, with suite and workflow notes sharing the concept limit. Banned constructs (callouts, checklists, inline tags, Markdown links, line numbers in code) are flagged outside code and left alone inside it. Tolerant mode lowers structure issues to warnings, but a broken link stays an error. An index note must link up first. The Mermaid placement warning is checked for flow, workflow, operations and concept notes. The link resolution rate is counted, and `is_line_ref` tells a file with a line number from other code spans.
 
-A test in the `codewiki` crate, listed in [[Tests of codewiki]], reads the note style skill and checks that its templates, its word limits and the limits of the kinds with their own match this module, so a change here that is not copied there fails that test.
+Tests in the `codewiki` crate, listed in [[Tests of codewiki]], read the note style skill and check that its templates, its word limits and the limits of the kinds with their own match this module, so a change here that is not copied there fails those tests.
 
-Unprotected: the Mermaid warning that only strict mode gives, the exact word count at each limit, and the seven extra section names that tolerant mode accepts.
+Unprotected: the exact word count at each limit, and the extra section names that tolerant mode accepts.
 
 ## Gotchas
 
 - An unresolved link is always an `Error`, even in tolerant mode.
 - `is_line_ref` also matches an address such as a host and port. Text copied from a comment must pass this check before it goes in backticks, or the note fails the lint.
 - Inline code is stripped before the tag and link checks, so a code span can hold `#word` safely.
-- Length limits differ: 200 words for most kinds, 1200 for module, crate and type notes, 400 for integrations. Exceeding them is only a warning.
-- Mermaid diagrams outside a flow note give a warning in strict mode only.
+- Length limits differ by kind: the smallest for most kinds, a large one for module, crate, type, suite and workflow notes, a middle one for integrations. Exceeding them is only a warning.
+- Mermaid diagrams outside a flow, workflow or operations note give a warning in strict mode only.
 - The note-writing skill follows these rules by hand. A test in the `codewiki` crate checks that the skill and the lint agree.
 
 ## See also

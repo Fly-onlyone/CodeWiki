@@ -10,7 +10,7 @@ tags: [moc, core, codewiki]
 
 - [[codewiki]] — CodeWiki command line and backend server.
 - [[Serve Module]] — `codewiki serve`: run the backend HTTP server.
-- [[Tests of codewiki]] — tests of the `codewiki` crate in `crates/codewiki/tests`: 5 files, 63 tests.
+- [[Tests of codewiki]] — tests of the `codewiki` crate in `crates/codewiki/tests`: 5 files, 64 tests.
 
 ## See also
 

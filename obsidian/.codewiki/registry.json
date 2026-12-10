@@ -5,6 +5,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_parse::actions",
+    "path": "01-Core/cw-parse/Actions Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_server::activity::Activity",
     "path": "01-Core/cw-server/Activity.md",
     "kind": "concept"
@@ -128,6 +133,36 @@
     "id": "mod:cw_wiki::ci",
     "path": "01-Core/cw-wiki/Ci Module.md",
     "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::render::ci",
+    "path": "01-Core/cw-wiki/render/Ci Module (render).md",
+    "kind": "concept"
+  },
+  {
+    "id": "workflow:.github/workflows/action-test.yml",
+    "path": "05-Operations/CI Workflow (action-test.yml).md",
+    "kind": "workflow"
+  },
+  {
+    "id": "workflow:.github/workflows/ci.yml",
+    "path": "05-Operations/CI Workflow (ci.yml).md",
+    "kind": "workflow"
+  },
+  {
+    "id": "workflow:.github/workflows/docker.yml",
+    "path": "05-Operations/CI Workflow (docker.yml).md",
+    "kind": "workflow"
+  },
+  {
+    "id": "workflow:.github/workflows/release.yml",
+    "path": "05-Operations/CI Workflow (release.yml).md",
+    "kind": "workflow"
+  },
+  {
+    "id": "workflow:.github/workflows/security.yml",
+    "path": "05-Operations/CI Workflow (security.yml).md",
+    "kind": "workflow"
   },
   {
     "id": "type:cw_server::claims::Claims",
@@ -423,6 +458,11 @@
     "id": "mod:codewiki_app::fonts",
     "path": "01-Core/codewiki-app/Fonts Module.md",
     "kind": "concept"
+  },
+  {
+    "id": "ops:push-to-release",
+    "path": "05-Operations/From Push to Release.md",
+    "kind": "operations"
   },
   {
     "id": "mod:cw_wiki::generate",
@@ -1412,6 +1452,16 @@
   {
     "id": "mod:cw_wiki::words",
     "path": "01-Core/cw-wiki/Words Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_parse::actions::Workflow",
+    "path": "01-Core/cw-parse/Workflow.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::workflows",
+    "path": "01-Core/cw-wiki/Workflows Module.md",
     "kind": "concept"
   },
   {

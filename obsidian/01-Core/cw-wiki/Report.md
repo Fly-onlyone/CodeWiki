@@ -56,9 +56,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests that run a whole sync check the report as the user sees it: what a sync wrote, removed, moved or kept, and the summary lines about gone and moved subjects, including that nothing written by a person is deleted. They also check the counts of waiting notes. The tests run the full generate path on sample repositories in temporary folders, so a wrong group or a missing line is noticed there.
+The tests that run a whole sync check the report as the user sees it: what a sync wrote, removed, moved or kept, and the summary lines about gone and moved subjects, including that nothing written by a person is deleted. They also check the counts of waiting notes: notes never explained, notes behind the code, and explained notes that lack only the section about their tests (`incomplete`, which is left out when zero). The tests run the full generate path on sample repositories in temporary folders, so a wrong group or a missing line is noticed there.
 
-What they leave open: the exact wording of every summary line, and the cut at five paths, are checked only where a test happens to read them; a sentence for a rare group can change without a failing test.
+What they leave open: the exact wording of every summary line, and the cut at five paths, are checked only where a test happens to read them; a sentence for a rare group can change without a failing test. The JSON round trip with older saved reports has no test of its own.
 
 ## Gotchas
 

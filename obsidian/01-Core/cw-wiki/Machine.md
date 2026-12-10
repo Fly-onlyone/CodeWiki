@@ -26,7 +26,7 @@ The `describe` and `describe_in` methods depend on the language:
 
 Other languages give nothing.
 
-The free function `describe` in [[Manifests Module]] calls `describe_in`. It now gets the repository's units, lock data and imports as arguments, not a `Repo`, and passes the folders of the JavaScript units as `dirs`.
+The free function `describe` in [[Manifests Module]] calls `describe_in`. It gets the repository's units, lock data and imports as arguments, not a `Repo`, and passes the folders of the JavaScript units as `dirs`.
 
 ## Items
 
@@ -49,6 +49,7 @@ And 1 more private item with no comment.
 - [[Manifests Module]] — uses `PackageInfo`, `nuget`
 - [[Workspace Module]] — uses `package_description`
 - [[Units Module]] — uses `xml_element`
+- [[Workflows Module]] — uses `file_name`
 - [[Language]] — uses `Language`
 - [[Key]] — uses `path`
 

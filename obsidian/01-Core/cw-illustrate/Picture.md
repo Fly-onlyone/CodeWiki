@@ -49,7 +49,7 @@ An inline test holds the file format of a note's pictures. Writing and reading g
 
 The explanation tests send pictures with a submission and read them back: pictures stand in the order of the note's sections, a note reports how many pictures it has, a picture for a section the note does not own or for a section written twice is refused, and too many pictures are refused.
 
-The plugin tests use the picture type only to check that the writer's reference text matches the real component library.
+The plugin tests use the picture library to check that the writer's pictures reference matches it: the component names, the tones, every limit it states, and that both of its examples pass the same review a submitted picture gets. A limit changed in the library without the reference fails there.
 
 What they leave unprotected: a section name with odd characters, a source whose last line has no newline, and files edited by hand outside the tools.
 

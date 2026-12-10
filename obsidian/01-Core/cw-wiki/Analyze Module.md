@@ -74,7 +74,7 @@ Nothing in this file has a test of its own, and no test asserts a metric value. 
 
 So the tests protect one thing in practice: `analyze` runs on small fixture repositories without a panic and returns metrics that the generator and the health code can use. If it failed or returned nothing for a node the generator needs, many of those tests would fail with a message about the notes, not about this module.
 
-Unprotected: which edge kinds count as dependencies, the PageRank damping, the sampling of betweenness, the grouping into communities, the layout positions, the sorting of the result by name and the finding of loops. A change to any of these would pass every test unless it changed a visible note. Only the loop test in the health tests reaches a result of the loop search, and it checks the file-level health logic, not this function.
+Unprotected: which edge kinds count as dependencies, the PageRank damping, the sampling of betweenness, the grouping into communities, the layout positions, the sorting of the result by name and the finding of loops. A change to any of these would pass every test unless it changed a visible note.
 
 ## Gotchas
 

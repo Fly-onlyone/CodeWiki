@@ -18,7 +18,7 @@ The `Resolver` turns the loose facts of all files into the edges of the code gra
 
 `new` indexes every symbol by qualified name and by bare name. It collects the Go, Kotlin, C and C++ modules, calls `see_c_modules` and `see_enclosing_namespaces`, then reads every import and stores it as module, alias, absolute path. Globs are stored apart. `with_crates` adds the dependency list of each Cargo package.
 
-`lookup` resolves a path written inside a module. A C or C++ module goes to `lookup_c` and a C# namespace to `lookup_csharp`. Otherwise it builds candidates in order: through an import, relative to the module, as a crate name, then through glob imports. `resolve_abs` tries each, following re-exports through imports and globs up to six hops (`MAX_REEXPORT_DEPTH`). It does not follow imports out of C#, Go or Kotlin modules, because there an import binds a name in one file and re-exports nothing. `lookup_from` also checks the scopes around the caller, so an item declared inside a function is found. A class body is not such a scope: a bare name in a method never means a sibling member, except in C# partial types.
+`lookup` resolves a path written inside a module. A C or C++ module goes to `lookup_c` and a C# namespace to `lookup_csharp`. Otherwise it builds candidates in order: through an import, relative to the module, as a crate name, then through glob imports. `resolve_abs` tries each, following re-exports through imports and globs up to a fixed depth (`MAX_REEXPORT_DEPTH`). It does not follow imports out of C#, Go or Kotlin modules, because there an import binds a name in one file and re-exports nothing. `lookup_from` also checks the scopes around the caller, so an item declared inside a function is found. A class body is not such a scope: a bare name in a method never means a sibling member, except in C# partial types.
 
 `resolve` goes file by file. An import that resolves gives a file-to-file Imports edge. One that does not, and names no local module, crate or toolchain crate, becomes an outside use. Module declarations give Declares edges, and impls of a trait give Implements. A plain call that resolves to a function or method gives a High confidence edge. A method call on a known `self` type is Medium. When the type is unknown, `by_bare_name` matches by name alone and gives Low. Value and type mentions give References.
 
@@ -79,7 +79,7 @@ cargo test -p cw-wiki --test health
 
 ## What the tests protect
 
-The `Resolver` has no tests inside its own file. It is held by the scan tests in `scan.rs`, which write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce.
+The `Resolver` has no tests inside its own file. It is held by the scan tests in `crates/cw-parse/src/scan.rs`, which write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce.
 
 The scan tests hold in place:
 
@@ -90,7 +90,7 @@ The scan tests hold in place:
 - Per language: Python packages and roots, JavaScript and TypeScript modules with path aliases and pnpm packages, Java and Kotlin sharing a package, C# namespaces, Go modules and dot imports, and C and C++ with header and source pairs, a vendored tree left alone, a function defined in another module joining its declaration, and two headers declaring one name leaving it unbound.
 - Scanning the same files twice gives equal symbols, edges and files.
 
-Left unprotected: the confidence ladder (Medium for a method call on a known `self` type, Low for a name-only match) is checked only where a fixture happens to hit it. The six-hop limit on re-exports, the drop of a self-calling edge, Rust visibility in `by_bare_name` for private and `pub(crate)` methods, and the rule that tests, benches and examples are separate crates have no named test. A failing scan test tells you an edge moved, not which lookup step moved it.
+Left unprotected: the confidence ladder (Medium for a method call on a known `self` type, Low for a name-only match) is checked only where a fixture happens to hit it. The limit on re-export hops, the drop of a self-calling edge, Rust visibility in `by_bare_name` for private and `pub(crate)` methods, and the rule that tests, benches and examples are separate crates have no named test. A failing scan test tells you an edge moved, not which lookup step moved it.
 
 ## Gotchas
 

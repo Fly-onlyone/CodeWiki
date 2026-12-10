@@ -4,7 +4,7 @@ tags: [integration]
 
 # serde
 
-> External crate `serde`, imported by 34 source files.
+> External crate `serde`, imported by 35 source files.
 
 ## What it does
 
@@ -12,8 +12,9 @@ serde turns Rust structs and enums into data formats and back. In CodeWiki the f
 
 ## Used for
 
-Imported by 34 source files. Main users:
+Imported by 35 source files. Main users:
 
+- [[Actions Module]] — imports `Deserialize`, `Deserializer`, `Serialize`, `de::MapAccess` and 2 more
 - [[Agents Off Module]] — imports `Deserialize`, `Serialize`
 - [[Api Module]] — imports `Deserialize`, `Serialize`
 - [[Cdeps Module]] — imports `Deserialize`
@@ -21,7 +22,6 @@ Imported by 34 source files. Main users:
 - [[Contracts Module]] — imports `Deserialize`, `Serialize`
 - [[Coverage Module]] — imports `Deserialize`, `Serialize`
 - [[Decisions Module]] — imports `Deserialize`, `Serialize`
-- [[Embed Job Module]] — imports `Serialize`
 
 ## Configuration
 
@@ -53,7 +53,7 @@ No sign-in. serde holds no secret and talks to no service.
 - Files with a `version` field, such as the agents-off list, refuse a version they do not know instead of guessing.
 - On the MCP side, a doc comment on a parameter field is the text an agent reads, and every optional parameter needs `default`. Editing a comment changes the tool's description. This holds for the parameter structs of `open_project` and `close_project` as for the others.
 - An unknown field in a request body is ignored unless the type says otherwise, so a misspelled option fails silently.
-- A stored column that fails to decode is an error for crates, but a dependency name list falls back to empty.
+- In the index store, a crate that fails to decode is an error, but the column of symbol `attrs` and a dependency name list fall back to empty.
 
 ## See also
 

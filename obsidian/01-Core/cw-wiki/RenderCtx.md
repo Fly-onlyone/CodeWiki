@@ -20,7 +20,7 @@ Holds everything needed to write the rule-made part of every planned note: the r
 
 `link` turns a note id into a wikilink. It returns `None` unless the note is planned in this run (or adopted). The registry may still hold notes from older runs that are about to be deleted, and linking to those would leave dead links.
 
-`render` builds a `Doc` and calls the renderer for the note's subject. Crate, module and type notes share one shape: What it does from the doc comment, Source, How it works from the explain walk (see [[Explain Module]]), Items, Depends on, Used by, Tested by, See also. Flow notes carry a Mermaid diagram. Integration notes list who imports the package and what build files ask of it. Pattern notes show a code skeleton in the language of the trait. The operations note lists commands read from the repository's build files. Suite notes and the Testing guide come from the test notes module (see [[Test Notes Module]]). Notes for unmapped source take their sections from the file map. `render_index` and `render_home` write the maps and the reading path by hand, with folder names from [[Zones Module]].
+`render` builds a `Doc` and calls the renderer for the note's subject. Crate, module and type notes share one shape: What it does from the doc comment, Source, How it works from the explain walk (see [[Explain Module]]), Items, Depends on, Used by, Tested by, See also. Flow notes carry a Mermaid diagram. Integration notes list who imports the package and what build files ask of it. Pattern notes show a code skeleton in the language of the trait. The operations note lists commands read from the repository's build files. Suite notes and the Testing guide come from the test notes module (see [[Test Notes Module]]). Workflow notes and the push-to-release guide are rendered from the workflow view of the repository's `.github/workflows` files. Notes for unmapped source take their sections from the file map. `render_index` and `render_home` write the maps and the reading path by hand, with folder names from [[Zones Module]].
 
 ## Items
 
@@ -30,7 +30,7 @@ Members:
 
 - `new` — public method, returns `Self`; called by `generate_with`.
 - `pub fn link(&self, id: &str) -> Option<String>` — wikilink to the note with `id`, or `None` when it is not in the vault.
-- `fn name(&self, id: &str) -> String` — private method, returns `String`; called by `RenderCtx::listed_files`, `RenderCtx::new`, `RenderCtx::render`, `RenderCtx::render_crate` and 7 more.
+- `fn name(&self, id: &str) -> String` — private method, returns `String`; called by `RenderCtx::job_lines`, `RenderCtx::listed_files`, `RenderCtx::new`, `RenderCtx::render` and 9 more.
 - `fn summary(&self, note: &Planned) -> String` — private method, returns `String`; called by `RenderCtx::new`, `RenderCtx::render_crate`, `RenderCtx::render_home`.
 - `fn unit_language(&self, unit: &Unit) -> String` — the language a unit is called after: the one with more files. A Gradle or Maven module that holds both Java and Kotlin is named for both, the larger first (`Kotlin and Java`, and Kotlin on a tie).
 - `fn composition(&self) -> (Vec<String>, Vec<String>)` — the languages of the repository and how many units each has, the language with the most source files first.
@@ -43,17 +43,17 @@ And 11 more private items with no comment.
 ## Depends on
 
 - [[Render Module]] — uses `Doc`, `HandZone`, `MAX_HAND_NOTES`, `MAX_MANIFESTS`
+- [[cw-wiki]] — uses `MAX_LISTED`, `render_push_to_release`, `render_suite`, `render_testing`
 - [[Filemap Module]] — uses `folder`, `folder_sections`, `folder_summary`, `home_summary`
 - [[Repo]] — uses `Repo`, `children_of`, `module_count`, `subtree_rank`
-- [[cw-wiki]] — uses `MAX_LISTED`, `render_suite`, `render_testing`, `suite_summary`
 - [[Zones Module]] — uses `ZONE_ARCHITECTURE`, `ZONE_CORE`, `ZONE_INTEGRATIONS`, `ZONE_OPERATIONS`
 - [[Doctext Module]] — uses `clean_inline`, `doc_body`, `ensure_period`, `first_sentence`
+- [[Words Module]] — uses `count`, `join_and`, `path_span`, `title_safe`
 - [[Plan Module]] — uses `FlowMessage`, `Plan`, `Planned`
-- [[Explain Module]] — uses `items`, `text`, `walk`
 
 ## Used by
 
-- [[cw-wiki]] — from `listed_files`, `protects`, `render_suite`, `render_testing`
+- [[cw-wiki]] — from `file_link`, `job_lines`, `listed_files`, `protects`
 - [[Explain Module]] — from `callers_sentence`, `facts`, `items`, `text`
 - [[Generate Module]] — from `generate_with`
 
@@ -75,7 +75,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of the render module pin its text helpers only. `RenderCtx` itself is held by the suites that run the generator on fixture repositories: each kind of note comes out with the sections the vault linter requires, dependency and used-by bullets link only to notes that exist, notes of tested code carry a `Tested by` section, suite and Testing notes are rendered, and a note an agent explained keeps its sections when the rules render it again. The explanation, decision, health and agent-docs suites reach it the same way.
+The inline tests of the render module pin its text helpers only. `RenderCtx` itself is held by the suites that run the generator on fixture repositories: each kind of note comes out with the sections the vault linter requires, dependency and used-by bullets link only to notes that exist, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes are rendered, names with odd marks do not break the linter, and a note an agent explained keeps its sections when the rules render it again. The explanation, decision, health and agent-docs suites reach it the same way.
 
 Left unprotected: summaries are checked only where a fixture quotes them. The cap on bullets and symbol names in dependency lists, the warning text of startup flows, and the rule that the home note lists hand-written folders only after `hand_zones` is set have no test aimed at them.
 

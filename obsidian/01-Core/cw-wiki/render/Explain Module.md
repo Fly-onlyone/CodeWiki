@@ -81,7 +81,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests cover the signature reading and the call list. A test reads the type a function returns, from Rust and other signatures. Another test does the same for C functions. A further test checks that the calls of a step come out in source order. A wrong return type would show in the facts line of an item that has no comment.
 
-The pipeline tests write whole vaults and read the module notes, so they show that a module note explains before it lists, with its walk-through and its items, in the languages the fixtures use. They do not pin the caps on steps, calls and items, or the order of entry points.
+The pipeline tests write whole vaults and read the module notes, so they show that a module note explains before it lists, with its walk-through and its items, in the languages the fixtures use, and that a note an agent explained keeps its agent-written sections beside these rule-made ones. They do not pin the caps on steps, calls and items, or the order of entry points. The explanation tests submit text into notes of a small fixture; they do not check the walk-through or the item list.
 
 Left unprotected: the choice of entry points, the fallback when nothing calls in, the sharing of links between neighbours in one note, the cut at 20 items, and the signature replaced by the name when it is long, holds a backtick or reads as a line reference. A change there would pass these tests.
 

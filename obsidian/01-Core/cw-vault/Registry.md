@@ -82,7 +82,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-Small unit tests in the same file hold the promises of the registry in place on a four-note sample vault (home map, two folder maps, one ordinary note).
+Small unit tests in the same file hold the promises of the registry in place on a sample vault (home map, two folder maps, one ordinary note).
 
 - Resolution: a name resolves case-insensitively from any note; `_index` means the note's own folder map, and from a map note the parent's map; `_HOME` means the root map; a path target with a slash resolves by path; an unknown name and a bare `_index` from a note outside any folder give nothing.
 - Uniqueness: a second ordinary note with the same name in another folder is refused. `reserve` hands out the title, then the title with the folder's last segment, then a counter, and records each choice so the next call sees it.

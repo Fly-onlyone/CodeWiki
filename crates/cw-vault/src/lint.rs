@@ -79,6 +79,41 @@ pub fn lint(text: &str, path: &str, kind: NoteKind, registry: &Registry, mode: M
         });
     };
 
+    lint_header(&note, kind, structural, &mut push);
+
+    lint_sections(&note, kind, mode, structural, &mut push);
+
+    lint_see_also(&note, kind, path, structural, &mut push);
+
+    lint_length(&note, kind, &mut push);
+
+    lint_links(&note, path, registry, structural, &mut push);
+
+    if mode == Mode::Strict
+        && note.code_languages.iter().any(|l| l == "mermaid")
+        && !matches!(
+            kind,
+            NoteKind::Flow | NoteKind::Workflow | NoteKind::Operations
+        )
+    {
+        push(
+            "mermaid-placement",
+            Severity::Warning,
+            "Mermaid diagrams belong in architecture notes".into(),
+        );
+    }
+
+    lint_lines(text, kind, structural, &mut push);
+    issues
+}
+
+/// The frontmatter, the title and the summary under it.
+fn lint_header(
+    note: &Note,
+    kind: NoteKind,
+    structural: Severity,
+    push: &mut impl FnMut(&'static str, Severity, String),
+) {
     match &note.frontmatter {
         None => push("frontmatter", structural, "missing frontmatter".into()),
         Some(lines) => {
@@ -115,7 +150,16 @@ pub fn lint(text: &str, path: &str, kind: NoteKind, registry: &Registry, mode: M
             "missing one-sentence `>` summary under the title".into(),
         );
     }
+}
 
+/// The sections: their order, their names and whether each holds anything.
+fn lint_sections(
+    note: &Note,
+    kind: NoteKind,
+    mode: Mode,
+    structural: Severity,
+    push: &mut impl FnMut(&'static str, Severity, String),
+) {
     let template = kind.sections();
     if !template.is_empty() {
         let mut last_position = 0usize;
@@ -152,7 +196,16 @@ pub fn lint(text: &str, path: &str, kind: NoteKind, registry: &Registry, mode: M
             }
         }
     }
+}
 
+/// The `See also` section and the link it opens with.
+fn lint_see_also(
+    note: &Note,
+    kind: NoteKind,
+    path: &str,
+    structural: Severity,
+    push: &mut impl FnMut(&'static str, Severity, String),
+) {
     let expected_first = match kind {
         NoteKind::Home => None,
         // Zone maps link up to the home note; nested maps to their parent map.
@@ -189,7 +242,10 @@ pub fn lint(text: &str, path: &str, kind: NoteKind, registry: &Registry, mode: M
             }
         }
     }
+}
 
+/// The length of the note, which only a warning asks to keep in bounds.
+fn lint_length(note: &Note, kind: NoteKind, push: &mut impl FnMut(&'static str, Severity, String)) {
     if !matches!(kind, NoteKind::Home | NoteKind::Index) {
         if note.word_count < MIN_WORDS {
             push(
@@ -209,7 +265,16 @@ pub fn lint(text: &str, path: &str, kind: NoteKind, registry: &Registry, mode: M
             );
         }
     }
+}
 
+/// The links: no embeds, and each one resolves.
+fn lint_links(
+    note: &Note,
+    path: &str,
+    registry: &Registry,
+    structural: Severity,
+    push: &mut impl FnMut(&'static str, Severity, String),
+) {
     for link in &note.links {
         if link.embed {
             push(
@@ -226,23 +291,6 @@ pub fn lint(text: &str, path: &str, kind: NoteKind, registry: &Registry, mode: M
             );
         }
     }
-
-    if mode == Mode::Strict
-        && note.code_languages.iter().any(|l| l == "mermaid")
-        && !matches!(
-            kind,
-            NoteKind::Flow | NoteKind::Workflow | NoteKind::Operations
-        )
-    {
-        push(
-            "mermaid-placement",
-            Severity::Warning,
-            "Mermaid diagrams belong in architecture notes".into(),
-        );
-    }
-
-    lint_lines(text, kind, structural, &mut push);
-    issues
 }
 
 /// Line-level bans: callouts, checklists, inline tags, Markdown links, line

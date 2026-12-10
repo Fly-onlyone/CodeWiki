@@ -428,11 +428,11 @@ For `wiki: check`:
 
 ## The gpui-mui crate
 
-The desktop app's controls are the `gpui-mui` crate: an unofficial port of Material UI's components and Motion's springs to [GPUI](https://www.gpui.rs/), drawn through [gpui-kit](https://crates.io/crates/gpui-kit). It follows Material UI 9.6.0 and Motion 15.0.1, depends on gpui-kit alone, and is not affiliated with either project. It has its own repository, [Fly-onlyone/gpui-mui](https://github.com/Fly-onlyone/gpui-mui), and is on [crates.io](https://crates.io/crates/gpui-mui). Another GPUI program can depend on it:
+The desktop app's controls are the `gpui-mui` crate: an unofficial port of Material UI's components and Motion's springs to [GPUI](https://www.gpui.rs/), drawn through [gpui-kit](https://crates.io/crates/gpui-kit), with the springs and entrances from [GPUI Kinetic](https://crates.io/crates/gpui-kinetic). It follows Material UI 9.6.0 and Motion 15.0.1, depends on gpui-kit alone, and is not affiliated with either project. It has its own repository, [Fly-onlyone/gpui-mui](https://github.com/Fly-onlyone/gpui-mui), and is on [crates.io](https://crates.io/crates/gpui-mui). Another GPUI program can depend on it:
 
 ```toml
 [dependencies]
-gpui-mui = "0.1"
+gpui-mui = "0.2"
 ```
 
 The repository's README says what is in it, what is not ported, and how a program sets it up. CodeWiki depends on a released version.

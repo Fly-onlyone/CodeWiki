@@ -2,11 +2,10 @@
 
 /// URL scheme the viewer uses for links between notes.
 pub const NOTE_SCHEME: &str = "codewiki://note/";
-/// URL scheme for diagrams rendered from Mermaid blocks, followed by an index.
-pub const DIAGRAM_SCHEME: &str = "codewiki-diagram://";
-/// URL scheme of the link around a drawn diagram, followed by the same index.
-/// Following it opens the diagram in the viewer, where it can be enlarged.
-pub const OPEN_DIAGRAM_SCHEME: &str = "codewiki://diagram/";
+/// Language of the code block that stands where a drawn diagram is shown.
+/// The block holds the diagram's index among the page's diagrams, and the
+/// viewer draws that diagram in its place, at the size its scale gives it.
+pub const DIAGRAM_BLOCK: &str = "codewiki-diagram";
 
 pub(crate) fn encode(value: &str) -> String {
     cw_client::encode(value)
@@ -100,12 +99,9 @@ pub fn prepare_note_with(
         if let Some((fence, source)) = &mut mermaid {
             if line.trim_start().starts_with("```") {
                 match diagram(source) {
-                    // A link, so that a click on the diagram opens the viewer:
-                    // a wide diagram is narrowed to the column and is too
-                    // small to read there.
-                    Diagram::Image(index) => out.push_str(&format!(
-                        "[![diagram]({DIAGRAM_SCHEME}{index})]({OPEN_DIAGRAM_SCHEME}{index})\n"
-                    )),
+                    Diagram::Image(index) => {
+                        out.push_str(&format!("```{DIAGRAM_BLOCK}\n{index}\n```\n"))
+                    }
                     Diagram::Drawing => out.push_str(&format!("{DRAWING}\n")),
                     Diagram::Source => out.push_str(&format!("{fence}\n{source}{line}\n")),
                 }
@@ -242,7 +238,7 @@ mod tests {
             }
         });
         assert_eq!(seen, ["flowchart LR\n    A --> B\n", "broken\n"]);
-        assert!(out.contains("[![diagram](codewiki-diagram://0)](codewiki://diagram/0)\n"));
+        assert!(out.contains("```codewiki-diagram\n0\n```\n"));
         assert!(!out.contains("flowchart LR"));
         assert!(out.contains("```mermaid\nbroken\n```"));
         assert!(out.contains("```rust\nlet x = 1;\n```"));

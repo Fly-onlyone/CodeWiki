@@ -99,6 +99,13 @@ pub fn percent(camera: &Camera) -> u32 {
     (camera.zoom * 100.0).round() as u32
 }
 
+/// The size of a diagram in design units, from the pixels of its picture and
+/// the pixels per unit it was drawn with.
+pub fn units(pixels: (u32, u32), scale: f32) -> (f32, f32) {
+    let scale = scale.max(f32::EPSILON);
+    (pixels.0 as f32 / scale, pixels.1 as f32 / scale)
+}
+
 /// Width and height of a PNG in pixels, read from its header. `None` for
 /// anything that is not a PNG with a size.
 pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
@@ -114,7 +121,8 @@ pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Camera, MARGIN, MAX_ZOOM, MIN_ZOOM, actual, clamp, fit, frame, percent, png_size, zoom_by,
+        Camera, MARGIN, MAX_ZOOM, MIN_ZOOM, actual, clamp, fit, frame, percent, png_size, units,
+        zoom_by,
     };
 
     const STAGE: (f32, f32) = (1000.0, 600.0);
@@ -198,6 +206,13 @@ mod tests {
         };
         clamp(&mut camera, (100.0, 100.0), (10.0, 10.0));
         assert_eq!((camera.cx, camera.cy), (5.0, 5.0));
+    }
+
+    #[test]
+    fn a_picture_drawn_larger_has_the_same_size_in_units() {
+        assert_eq!(units((300, 150), 1.0), (300.0, 150.0));
+        assert_eq!(units((450, 225), 1.5), (300.0, 150.0));
+        assert_eq!(units((600, 300), 2.0), (300.0, 150.0));
     }
 
     #[test]

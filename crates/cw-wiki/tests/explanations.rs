@@ -317,6 +317,9 @@ fn a_submission_is_woven_into_the_note_and_recorded() {
                 unexplained: waiting.unexplained - 1,
                 incomplete: 0
             },
+            behind: Vec::new(),
+            kept: Vec::new(),
+            message: None,
         }
     );
     let note = read(&vault, PRICE);
@@ -1216,6 +1219,9 @@ fn an_explained_tested_note_without_the_section_about_its_tests_waits_as_incompl
                 unexplained: before.unexplained - 1,
                 incomplete: 1,
             },
+            behind: Vec::new(),
+            kept: Vec::new(),
+            message: None,
         }
     );
     let waiting = every_why(root);
@@ -1450,6 +1456,9 @@ fn the_section_about_tests_alone_completes_an_incomplete_note() {
                 incomplete: 0,
                 ..before
             },
+            behind: Vec::new(),
+            kept: Vec::new(),
+            message: None,
         }
     );
     let note = read(&vault, PRICE);
@@ -1527,9 +1536,82 @@ fn a_section_sent_alone_keeps_what_the_other_sections_were_written_from() {
     // read: the note is behind until they are written again.
     let alone = submission(root, PRICE, &[(TESTS, PROTECTS)]);
     assert!(matches!(submit(root, PRICE, &alone), Outcome::Saved { .. }));
-    assert!(entry(root, PRICE).behind.is_empty());
+    assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
     sync(root);
     assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
+}
+
+#[test]
+fn a_partial_submit_that_leaves_the_note_behind_says_so_and_the_queue_agrees() {
+    let dir = tested_repo();
+    let root = dir.path();
+    explain_price_from_notes(root);
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+
+    // One section, without the file its writer read: the others are kept.
+    let one = submission(root, PRICE, &[("How it works", WORKS)]);
+    let Outcome::Saved {
+        behind,
+        kept,
+        message,
+        waiting,
+        ..
+    } = submit(root, PRICE, &one)
+    else {
+        panic!("expected a saved note");
+    };
+    assert_eq!(behind, [format!("{NOTES} changed")]);
+    assert_eq!(kept, ["What it does", "Gotchas"]);
+    assert_eq!(waiting.behind, 1);
+    let message = message.expect("the answer says the note still waits");
+    assert!(message.contains(NOTES), "{message}");
+    assert!(message.contains("What it does"), "{message}");
+    assert!(message.contains("`read`"), "{message}");
+    assert!(
+        message.contains("send the kept sections again"),
+        "{message}"
+    );
+    let queue = explanations::queue(root, &Scope::default()).unwrap();
+    assert_eq!(queue.waiting.behind, 1);
+    assert_eq!(queue.notes[0].path, PRICE);
+    assert_eq!(queue.notes[0].behind, [format!("{NOTES} changed")]);
+
+    // A sync after the submit says the same and writes nothing.
+    let vault = root.join("obsidian");
+    let before = read(&vault, PRICE);
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+    assert!(report.written.is_empty(), "{report:?}");
+    assert_eq!(read(&vault, PRICE), before);
+    assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
+    let brief = explanations::brief(root, PRICE).unwrap();
+    assert_eq!(brief.behind, [format!("{NOTES} changed")]);
+    let to_clear = brief.to_clear.clone().expect("the brief says what to do");
+    assert!(to_clear.contains(NOTES), "{to_clear}");
+    assert!(to_clear.contains("name every changed file"), "{to_clear}");
+    assert!(
+        brief.sources.iter().any(|s| s.path == NOTES && s.changed),
+        "{brief:?}"
+    );
+
+    // The file named among those read: the kept sections hold, and stay so.
+    let mut named = submission(root, PRICE, &[("How it works", WORKS)]);
+    named.read = vec![NOTES.into()];
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &named)
+    else {
+        panic!("expected a saved note");
+    };
+    assert!(behind.is_empty());
+    assert_eq!(message, None);
+    assert!(entry(root, PRICE).behind.is_empty());
+    assert_eq!(explanations::waiting_counts(root).unwrap().behind, 0);
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+    assert!(entry(root, PRICE).behind.is_empty());
 }
 
 #[test]

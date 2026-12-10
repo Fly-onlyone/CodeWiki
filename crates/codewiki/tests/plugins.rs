@@ -588,6 +588,8 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         "`why` is `incomplete`",
         // The reason `behind` gives when a test file starts to reach the code.
         "now tests this code",
+        // A note behind for a changed file: read it, check, send, name it.
+        "Read each changed file the brief names, check every section that is yours, and send the corrected ones. Name every changed file you read in `read` in the submit, so that the sections you leave as they are stay valid.",
         // What the rules write, which the agent must not repeat.
         "`Tested by`",
         "`Tests of <unit>`",

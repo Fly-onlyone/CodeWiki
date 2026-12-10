@@ -101,6 +101,10 @@ pub struct Report {
     pub kept: usize,
     pub notes_total: usize,
     pub lint_warnings: usize,
+    /// The warnings by rule, in the order of the rules' names. A report
+    /// from before the breakdown has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lint_rules: Vec<LintRuleCount>,
     /// Share of wikilinks in CodeWiki-written notes that resolve.
     pub link_rate: f64,
     pub commit: Option<String>,
@@ -110,6 +114,41 @@ pub struct Report {
     /// the same. Empty for a run that met no such note.
     #[serde(default)]
     pub summary: Vec<String>,
+}
+
+/// How many notes of a rule's warnings a report names.
+const LINT_NOTES_SHOWN: usize = 5;
+
+/// What one lint rule warned about in a run.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LintRuleCount {
+    /// The rule's name.
+    pub rule: String,
+    /// How many warnings the rule gave.
+    pub count: usize,
+    /// The vault paths of the first notes it warned about.
+    pub notes: Vec<String>,
+    /// How many more notes it warned about.
+    #[serde(default)]
+    pub more: usize,
+}
+
+/// The warnings of `rules`, which hold each rule's count and the notes it
+/// warned about, one entry for a note however often it warned.
+fn lint_breakdown(rules: BTreeMap<&'static str, (usize, Vec<String>)>) -> Vec<LintRuleCount> {
+    rules
+        .into_iter()
+        .map(|(rule, (count, mut notes))| {
+            let more = notes.len().saturating_sub(LINT_NOTES_SHOWN);
+            notes.truncate(LINT_NOTES_SHOWN);
+            LintRuleCount {
+                rule: rule.to_string(),
+                count,
+                notes,
+                more,
+            }
+        })
+        .collect()
 }
 
 /// The first few of `paths`, and how many more there are.
@@ -951,6 +990,7 @@ pub fn generate_with(
     // an agent's explanation is later woven into.
     let mut drafts: BTreeMap<String, String> = BTreeMap::new();
     let mut errors: Vec<String> = Vec::new();
+    let mut warned: BTreeMap<&'static str, (usize, Vec<String>)> = BTreeMap::new();
     for note in &plan.notes {
         let path = &paths[&note.id];
         let draft = ctx.render(note);
@@ -959,11 +999,19 @@ pub fn generate_with(
                 Severity::Error => {
                     errors.push(format!("{path}: [{}] {}", issue.rule, issue.message))
                 }
-                Severity::Warning => report.lint_warnings += 1,
+                Severity::Warning => {
+                    report.lint_warnings += 1;
+                    let (count, notes) = warned.entry(issue.rule).or_default();
+                    *count += 1;
+                    if notes.last() != Some(path) {
+                        notes.push(path.clone());
+                    }
+                }
             }
         }
         drafts.insert(note.id.clone(), draft);
     }
+    report.lint_rules = lint_breakdown(warned);
     if !errors.is_empty() {
         errors.truncate(20);
         return Err(Error::invalid(format!(
@@ -1233,23 +1281,7 @@ pub fn generate_with(
         }
         // The explanation was written from files. One that reads otherwise
         // now may have made it wrong; only an agent can tell.
-        let mut behind: Vec<String> = Vec::new();
-        for source in &mut explained.sources {
-            let now = file_hashes
-                .get(source.path.as_str())
-                .map(|hash| hash.to_string())
-                .or_else(|| file_hash(root, &source.path));
-            match now {
-                Some(hash) if hash == source.hash => {}
-                // Recorded from the file's raw bytes, which it still has.
-                // Those bytes differ in a checkout with other line endings,
-                // where the record would hold no longer: it takes the hash
-                // every checkout makes.
-                Some(hash) if hash_holds(root, &source.path, &source.hash) => source.hash = hash,
-                Some(_) => behind.push(format!("{} changed", source.path)),
-                None => behind.push(format!("{} is gone", source.path)),
-            }
-        }
+        let mut behind = changed_sources(root, &mut explained.sources, &file_hashes);
         // What an agent wrote of the note's tests may miss what a test file
         // listed since covers. An explanation that says nothing of its tests
         // is not behind for one: the note waits for that section instead.
@@ -1403,6 +1435,42 @@ fn file_bytes(root: &Path, path: &str) -> Option<Vec<u8>> {
     std::fs::read(root.join(path)).ok()
 }
 
+/// The files an explanation was written from that read otherwise now, as
+/// one line of [`NoteEntry::behind`] each. `known` holds the hashes a scan
+/// just made; a file it lacks is hashed from disk. A sync and a submission
+/// both decide by this, so that the queue, the counts and the next sync
+/// agree.
+pub(crate) fn changed_sources(
+    root: &Path,
+    sources: &mut [SourceRef],
+    known: &HashMap<&str, &str>,
+) -> Vec<String> {
+    let mut behind: Vec<String> = Vec::new();
+    for source in sources {
+        let now = known
+            .get(source.path.as_str())
+            .map(|hash| hash.to_string())
+            .or_else(|| file_hash(root, &source.path));
+        match now {
+            Some(hash) if hash == source.hash => {}
+            // Recorded from the file's raw bytes, which it still has. Those
+            // bytes differ in a checkout with other line endings, where the
+            // record would hold no longer: it takes the hash every checkout
+            // makes.
+            Some(hash) if hash_holds(root, &source.path, &source.hash) => source.hash = hash,
+            Some(_) => behind.push(format!("{}{CHANGED}", source.path)),
+            None => behind.push(format!("{}{GONE}", source.path)),
+        }
+    }
+    behind
+}
+
+/// How a line of [`NoteEntry::behind`] ends that names a file that reads
+/// otherwise.
+pub(crate) const CHANGED: &str = " changed";
+/// How a line of [`NoteEntry::behind`] ends that names a file that is gone.
+pub(crate) const GONE: &str = " is gone";
+
 /// The hash of the repository file `path` as it is now, made as a scan
 /// makes it; nothing for a file that is gone or leaves the repository.
 pub(crate) fn file_hash(root: &Path, path: &str) -> Option<String> {
@@ -1530,4 +1598,29 @@ fn write_readme(vault: &Path, repo_name: &str) -> Result<()> {
         "# {repo_name} — Obsidian vault\n\nThis folder is an Obsidian vault maintained by CodeWiki.\n\n1. In Obsidian choose **Open folder as vault** and select this folder.\n2. Start at `_HOME.md`.\n\nNotes you edit are never overwritten: CodeWiki queues a proposal for your review instead. Machine metadata lives in `.codewiki/` and should be committed with the notes.\n"
     );
     std::fs::write(&path, text).map_err(|e| Error::io(path, e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_breakdown_names_five_notes_a_rule_and_counts_the_rest() {
+        let mut warned: BTreeMap<&'static str, (usize, Vec<String>)> = BTreeMap::new();
+        warned.insert(
+            "length",
+            (9, (1..=7).map(|n| format!("01-Core/n{n}.md")).collect()),
+        );
+        warned.insert("mermaid-placement", (1, vec!["01-Core/m.md".to_string()]));
+        let rules = lint_breakdown(warned);
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0].rule, "length");
+        assert_eq!(rules[0].count, 9);
+        assert_eq!(rules[0].notes.len(), 5);
+        assert_eq!(rules[0].notes[0], "01-Core/n1.md");
+        assert_eq!(rules[0].more, 2);
+        assert_eq!(rules[1].rule, "mermaid-placement");
+        assert_eq!(rules[1].notes, ["01-Core/m.md"]);
+        assert_eq!(rules[1].more, 0);
+    }
 }

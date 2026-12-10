@@ -1689,7 +1689,10 @@ async fn an_agent_explains_a_note_through_the_routes() {
     let text = after["text"].as_str().unwrap();
     assert!(text.contains("It holds the arithmetic") && text.contains("wraps around in"));
     assert_eq!(after["pictures"].as_array().unwrap().len(), 2);
-    assert_eq!(after["info"]["explanation"], "explained");
+    // The proposal sent one section and named no file it read: the other
+    // sections were written from src/lib.rs, which changed since, so the
+    // note is behind at once, as the next sync says too.
+    assert_eq!(after["info"]["explanation"], "behind");
     assert_eq!(after["info"]["state"], "human_edited");
 }
 

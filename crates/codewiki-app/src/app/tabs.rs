@@ -1,0 +1,320 @@
+use crate::*;
+
+impl AppView {
+    /// Say in the log, once for each page, that it was drawn with its data,
+    /// and what arrived for it afterwards (`ready.rs`). Called while a frame
+    /// is built; the lines are written once that frame is drawn and shown.
+    pub(crate) fn announce_page(&mut self, cx: &mut Context<Self>) {
+        if let Some(fill) = self.page_filled.take() {
+            let line = ready::filled(fill);
+            cx.defer(move |_| log::info!(target: ready::TARGET, "{line}"));
+        }
+        if self.page_announced == Some(self.page_serial) {
+            return;
+        }
+        // Work that is running, or a start argument still to be carried out,
+        // is about to change the page.
+        let holds = ready::Holds {
+            busy: self.busy.is_some(),
+            command: self.pending_command.is_some(),
+            edit: self.pending_edit,
+            palette: self.pending_palette.is_some(),
+            settling: self.start_settling,
+        };
+        if holds.any() {
+            return;
+        }
+        let facts = ready::Facts {
+            connected: self.backend.is_some(),
+            repo_open: self.repo.is_some(),
+            notes_loaded: self.notes_loaded,
+            waiting_loaded: self.waiting.is_some(),
+            settings_loaded: self.settings.loaded(),
+        };
+        let Some(kind) = ready::kind(&self.page, facts) else {
+            return;
+        };
+        self.page_announced = Some(self.page_serial);
+        let line = ready::drawn(&kind, self.asked.take().as_deref());
+        cx.defer(move |_| log::info!(target: ready::TARGET, "{line}"));
+    }
+
+    pub(crate) fn set_page(&mut self, page: Page, remember: bool) {
+        if !self.can_leave() {
+            return;
+        }
+        let previous = std::mem::replace(&mut self.page, page);
+        if remember && !matches!(previous, Page::Message(_) | Page::Notice(_)) {
+            self.history.push(previous);
+            if self.history.len() > 50 {
+                self.history.remove(0);
+            }
+        }
+        self.show_page();
+    }
+
+    /// Rebuild the viewer for `self.page` after it changed.
+    pub(crate) fn show_page(&mut self) {
+        // An error is about the page it was met on: the next page, Back or
+        // another tab does not carry it along.
+        self.error = None;
+        self.page_serial += 1;
+        // A glide belongs to the page it was asked on, and the details of
+        // the next page start at their top.
+        self.outline_jump = None;
+        self.details_scroll.set_offset(point(px(0.), px(0.)));
+        self.figures = match &self.page {
+            Page::Note { figures, .. } => figures.clone(),
+            _ => Vec::new(),
+        };
+        // The diagram in the viewer belongs to the page that was left.
+        self.diagram_open = false;
+        self.retire_viewer_pictures();
+        // The fences of the app's own in this page's text carry this value
+        // for as long as the page, whatever prepares its text again.
+        self.fence_nonce = markdown::nonce();
+        // The switch is a file another program may change; read it whenever
+        // the page opens, by a click, Back or a tab.
+        if matches!(self.page, Page::Waiting) {
+            self.auto_explain = read_auto_explain();
+        }
+        // Who decides proposals is a file this app and the backend share; the
+        // review page is drawn every frame, so it is read once, here.
+        if matches!(self.page, Page::Review { .. }) {
+            self.review.mode = cw_core::proposal_review::load();
+        }
+        // A choice that needs a second click does not outlive the settings
+        // page it was asked on.
+        if !matches!(self.page, Page::Settings(_)) {
+            self.settings.disarm_review();
+        }
+        // Home opens ready to type in its search, with nothing in it.
+        self.home_search_pending = matches!(self.page, Page::Home);
+        self.home_highlight = 0;
+        // The menu hangs from the toolbar of the page that was left.
+        self.recent_menu_open = false;
+        // The note on show, when it changed, has its folder open in the
+        // sidebar.
+        if let Page::Note { path, .. } = &self.page
+            && sidebar_tree::opens_folder(self.shown_note.as_deref(), path)
+        {
+            self.shown_note = Some(path.clone());
+            if self.folders.reveal(path) {
+                self.save_folders();
+            }
+        }
+        self.prepare_page();
+    }
+
+    pub(crate) fn stash_tab(&mut self) {
+        let tab = &mut self.tabs[self.active_tab];
+        tab.page = self.page.clone();
+        tab.history = std::mem::take(&mut self.history);
+        tab.reload = false;
+    }
+
+    /// Show the active tab's page. Returns whether its note must load again
+    /// (`Tab::reload`).
+    pub(crate) fn load_tab(&mut self) -> bool {
+        let tab = &mut self.tabs[self.active_tab];
+        self.page = tab.page.clone();
+        self.history = std::mem::take(&mut tab.history);
+        let reload = std::mem::take(&mut tab.reload);
+        self.show_page();
+        reload
+    }
+
+    pub(crate) fn activate_tab(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index == self.active_tab || index >= self.tabs.len() {
+            return;
+        }
+        if !self.can_leave() {
+            cx.notify();
+            return;
+        }
+        self.stash_tab();
+        self.active_tab = index;
+        if self.load_tab() {
+            self.reload_note(cx);
+        }
+        cx.notify();
+    }
+
+    /// Open a new tab on the current page, so one copy can stay put while
+    /// the other navigates.
+    pub(crate) fn new_tab(&mut self, cx: &mut Context<Self>) {
+        // With tabs turned off there is one view.
+        if !tab_prefs::tabs(cx) {
+            return;
+        }
+        self.push_tab(self.page.clone(), cx);
+    }
+
+    /// Show `page` in a new tab after the others.
+    pub(crate) fn push_tab(&mut self, page: Page, cx: &mut Context<Self>) {
+        if !self.can_leave() {
+            cx.notify();
+            return;
+        }
+        self.stash_tab();
+        self.tabs.push(Tab::new(page));
+        self.active_tab = self.tabs.len() - 1;
+        self.load_tab();
+        cx.notify();
+    }
+
+    /// The page of the tab at `index`. The active tab's lives in the view.
+    pub(crate) fn tab_page(&self, index: usize) -> Option<&Page> {
+        if index == self.active_tab {
+            Some(&self.page)
+        } else {
+            self.tabs.get(index).map(|tab| &tab.page)
+        }
+    }
+
+    /// The tab that shows the note at `path`, if one does.
+    pub(crate) fn tab_with_note(&self, path: &str) -> Option<usize> {
+        (0..self.tabs.len()).find(|&index| {
+            matches!(self.tab_page(index), Some(Page::Note { path: shown, .. }) if shown == path)
+        })
+    }
+
+    /// Show a note that loaded for a tab of its own. A tab that already
+    /// shows it, such as one opened by a second click while the first
+    /// loaded, is shown instead.
+    pub(crate) fn show_in_new_tab(&mut self, page: Page, cx: &mut Context<Self>) {
+        if let Page::Note { path, .. } = &page
+            && let Some(index) = self.tab_with_note(path)
+        {
+            self.activate_tab(index, cx);
+            return;
+        }
+        self.push_tab(page, cx);
+    }
+
+    /// Close the tabs `close` names. Closing them all leaves one tab, on
+    /// the wiki map.
+    pub(crate) fn close_tabs(&mut self, close: tab_ops::Close, cx: &mut Context<Self>) {
+        let Some(outcome) = tab_ops::plan(self.tabs.len(), self.active_tab, close) else {
+            return;
+        };
+        if outcome.active_closed && !self.can_leave() {
+            cx.notify();
+            return;
+        }
+        let mut slots: Vec<Option<Tab>> = std::mem::take(&mut self.tabs)
+            .into_iter()
+            .map(Some)
+            .collect();
+        self.tabs = outcome
+            .keep
+            .iter()
+            .filter_map(|&index| slots.get_mut(index).and_then(Option::take))
+            .collect();
+        self.active_tab = outcome.active;
+        if self.tabs.is_empty() {
+            self.tabs.push(Tab::new(Page::Message(String::new())));
+            self.active_tab = 0;
+            self.load_tab();
+            self.open_note(WIKI_MAP.into(), false, cx);
+        } else if outcome.active_closed && self.load_tab() {
+            self.reload_note(cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn next_tab(&mut self, cx: &mut Context<Self>) {
+        self.activate_tab((self.active_tab + 1) % self.tabs.len(), cx);
+    }
+
+    /// The row of tabs under the toolbar.
+    pub(crate) fn tab_bar(&self, cx: &mut Context<Self>) -> Div {
+        let closable = self.tabs.len() > 1;
+        let tabs = (0..self.tabs.len()).map(|index| {
+            let title = page_title(if index == self.active_tab {
+                &self.page
+            } else {
+                &self.tabs[index].page
+            });
+            TabItem::new(title)
+                .key(self.tabs[index].key)
+                .when(closable, |tab| {
+                    tab.suffix(
+                        // The row of tabs is one tab stop; Ctrl+W closes from
+                        // the keyboard.
+                        IconButton::new(("close-tab", index), icons::CLOSE)
+                            .tab_stop(false)
+                            .tooltip("Close tab (Ctrl+W)")
+                            .small()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.close_tabs(tab_ops::Close::One(index), cx);
+                            })),
+                    )
+                })
+        });
+        let tabs: Vec<TabItem> = tabs.collect();
+        let (view, pressed) = (cx.entity().downgrade(), cx.entity().downgrade());
+        h_flex()
+            .w_full()
+            .px_3()
+            .items_center()
+            .justify_between()
+            .border_b_1()
+            .border_color(glass::tinted_border(cx))
+            .bg(self.glass.chrome(glass::tinted(cx.theme().background, cx)))
+            .child(
+                div().flex_1().min_w_0().overflow_hidden().child(
+                    Tabs::new("tabs")
+                        .tabs(tabs)
+                        .selected(self.active_tab)
+                        .on_select(move |index, _, cx| {
+                            _ = view.update(cx, |this, cx| this.activate_tab(index, cx));
+                        })
+                        .on_secondary(move |index, button, at, window, cx| {
+                            _ = pressed.update(cx, |this, cx| {
+                                this.tab_secondary(index, button, at, window, cx)
+                            });
+                        }),
+                ),
+            )
+            .child(
+                IconButton::new("new-tab", icons::NEW_TAB)
+                    .tint(icons::tint(icons::NEW_TAB, cx))
+                    .tooltip("New tab (Ctrl+T)")
+                    .small()
+                    .on_click(cx.listener(|this, _, _, cx| this.new_tab(cx))),
+            )
+    }
+}
+
+/// Short name for a tab.
+pub(crate) fn page_title(page: &Page) -> String {
+    match page {
+        Page::Message(_) | Page::Notice(_) => "CodeWiki".into(),
+        Page::Home => "Home".into(),
+        Page::Waiting => "Waiting notes".into(),
+        Page::Note { path, .. } => {
+            let name = path.rsplit('/').next().unwrap_or(path);
+            match name.trim_end_matches(".md") {
+                WIKI_MAP => "Wiki map".into(),
+                "_index" => "Overview".into(),
+                title => title.to_string(),
+            }
+        }
+        Page::Generated { title, .. } => title.clone(),
+        Page::Review { .. } => "Review".into(),
+        Page::Graph => "Graph".into(),
+        Page::Settings(_) => "Settings".into(),
+    }
+}
+
+/// `01-Core` -> `Core`.
+pub(crate) fn zone_label(zone: &str) -> String {
+    match zone.split_once('-') {
+        Some((number, rest)) if number.len() == 2 && number.chars().all(|c| c.is_ascii_digit()) => {
+            rest.to_string()
+        }
+        _ => zone.to_string(),
+    }
+}

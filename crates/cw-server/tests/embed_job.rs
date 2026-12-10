@@ -327,7 +327,10 @@ fn config(
         webhook_secret: None,
         settings_writable,
         env: no_env,
-        host: Host { embedder },
+        host: Host {
+            embedder,
+            ..Host::default()
+        },
     }
 }
 

@@ -60,6 +60,16 @@ fn normalized(text: &str) -> String {
 /// Bonus added to the score of a hit per rank step above the plain text match.
 const TIER_BONUS: f64 = 1000.0;
 
+/// How many titles of the query's length one search reads to find the exact
+/// one; a handful of notes at most share a title.
+const EXACT_TITLES: usize = 20;
+
+#[cfg(test)]
+thread_local! {
+    /// Rows the queries of a search handed over, for the tests.
+    static ROWS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The tiers below this one (0 and 1) answer a query by name; a merge with
 /// other matches keeps them on top.
 pub const PINNED_TIERS: u8 = 2;
@@ -194,8 +204,20 @@ impl Index {
             typed: &typed,
             words: &query_words,
         };
-        let mut hits = self.matches(&query, kind, limit, &probe)?;
-        for hit in self.title_matches(&in_title, kind, limit, &probe)? {
+        // Each query below reads at most its LIMIT rows: `limit` for the words
+        // anywhere, `limit` for the words in the title, EXACT_TITLES for the
+        // titles as long as the text.
+        let length = wanted.chars().count() as i64;
+        let mut hits = self.matches(&query, kind, limit, &probe, None)?;
+        let by_title = self.matches(&in_title, kind, limit, &probe, None)?;
+        let exact = self.matches(
+            &in_title,
+            kind,
+            EXACT_TITLES,
+            &probe,
+            Some((length, length + 3)),
+        )?;
+        for hit in by_title.into_iter().chain(exact) {
             if !hits.iter().any(|h| h.kind == hit.kind && h.key == hit.key) {
                 hits.push(hit);
             }
@@ -212,76 +234,18 @@ impl Index {
         Ok(ranked)
     }
 
-    /// Every document whose title matches the full-text query, best `limit` by
-    /// tier and score. The tier is decided here, not by SQLite, which folds
-    /// the case of ASCII letters only; the snippets are read for the kept
-    /// ones alone.
-    fn title_matches(
-        &self,
-        query: &str,
-        kind: Option<&str>,
-        limit: usize,
-        probe: &Probe,
-    ) -> Result<Vec<Hit>> {
-        let err = db("searching titles");
-        let mut stmt = self
-            .conn
-            .prepare(
-                "SELECT rowid, kind, key, title, -bm25(documents, 0.0, 0.0, 5.0, 1.0) \
-                 FROM documents \
-                 WHERE documents MATCH ?1 AND (?2 IS NULL OR kind = ?2)",
-            )
-            .map_err(&err)?;
-        let rows = stmt
-            .query_map(params![query, kind], |r| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    Hit {
-                        kind: r.get(1)?,
-                        key: r.get(2)?,
-                        title: r.get(3)?,
-                        snippet: String::new(),
-                        score: r.get(4)?,
-                    },
-                ))
-            })
-            .map_err(&err)?;
-        let mut found: Vec<(u8, i64, Hit)> = Vec::new();
-        for row in rows {
-            let (rowid, hit) = row.map_err(&err)?;
-            found.push((probe.tier(&hit), rowid, hit));
-        }
-        found.sort_by(|(ta, _, a), (tb, _, b)| {
-            ta.cmp(tb)
-                .then(b.score.total_cmp(&a.score))
-                .then(a.key.cmp(&b.key))
-        });
-        found.truncate(limit);
-        let mut snippet = self
-            .conn
-            .prepare(
-                "SELECT snippet(documents, 3, '', '', ' … ', 24) \
-                 FROM documents WHERE documents MATCH ?1 AND rowid = ?2",
-            )
-            .map_err(&err)?;
-        let mut out = Vec::with_capacity(found.len());
-        for (_, rowid, mut hit) in found {
-            hit.snippet = snippet
-                .query_row(params![query, rowid], |r| r.get(0))
-                .map_err(&err)?;
-            out.push(hit);
-        }
-        Ok(out)
-    }
-
     /// The best `limit` documents for one full-text query, those titled or
-    /// named exactly like the text first.
+    /// named exactly like the text first. `lengths` keeps the titles as long
+    /// as the text, or that long with a trailing `.md`, so that a title with letters SQLite
+    /// does not fold is still read when other titles match the words as well;
+    /// the caller decides in Rust which of them are exact.
     fn matches(
         &self,
         query: &str,
         kind: Option<&str>,
         limit: usize,
         probe: &Probe,
+        lengths: Option<(i64, i64)>,
     ) -> Result<Vec<Hit>> {
         let err = db("searching");
         let mut stmt = self
@@ -292,6 +256,8 @@ impl Index {
                         -bm25(documents, 0.0, 0.0, 5.0, 1.0) AS score \
                  FROM documents \
                  WHERE documents MATCH ?1 AND (?2 IS NULL OR kind = ?2) \
+                   AND (?6 IS NULL OR length(trim(title)) = ?6 \
+                        OR (length(trim(title)) = ?7 AND lower(trim(title)) LIKE '%.md')) \
                  ORDER BY (lower(trim(title)) IN (?4, ?4 || '.md') OR lower(key) = ?5) DESC, \
                           score DESC, key \
                  LIMIT ?3",
@@ -299,8 +265,18 @@ impl Index {
             .map_err(&err)?;
         let rows = stmt
             .query_map(
-                params![query, kind, limit as i64, probe.wanted, probe.typed],
+                params![
+                    query,
+                    kind,
+                    limit as i64,
+                    probe.wanted,
+                    probe.typed,
+                    lengths.map(|l| l.0),
+                    lengths.map(|l| l.1)
+                ],
                 |r| {
+                    #[cfg(test)]
+                    ROWS_READ.with(|n| n.set(n.get() + 1));
                     Ok(Hit {
                         kind: r.get(0)?,
                         key: r.get(1)?,
@@ -532,6 +508,22 @@ mod tests {
         index.replace_documents(&["note"], &docs).unwrap();
         let hits = index.search_tiered("über weg", None, 5).unwrap();
         assert_eq!((hits[0].0, hits[0].1.key.as_str()), (0, "z.md"));
+    }
+
+    #[test]
+    fn a_one_letter_query_reads_no_more_rows_than_the_limits_allow() {
+        let mut index = Index::open_in_memory().unwrap();
+        let docs: Vec<Document> = (0..500)
+            .map(|n| doc("note", &format!("n{n}.md"), &format!("Weg {n}"), "weg weg"))
+            .collect();
+        index.replace_documents(&["note"], &docs).unwrap();
+        for query in ["w", "W", "we"] {
+            ROWS_READ.with(|n| n.set(0));
+            let hits = index.search(query, None, 5).unwrap();
+            assert_eq!(hits.len(), 5);
+            let read = ROWS_READ.with(|n| n.get());
+            assert!(read <= 5 + 5 + EXACT_TITLES, "{query:?} read {read} rows");
+        }
     }
 
     #[test]

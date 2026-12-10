@@ -526,16 +526,21 @@ pub struct Resolver<'a> {
     /// Path prefix -> the segments that follow it in some symbol, in some
     /// module that has imports or globs, or as an import alias. Worked out
     /// when first asked.
-    follows: OnceCell<HashMap<String, HashSet<String>>>,
+    follows: OnceCell<(HashMap<String, HashSet<String>>, bool)>,
     /// module -> which of its glob targets can provide which name. Worked out
     /// when first asked.
     glob_index: RefCell<HashMap<String, Rc<GlobIndex>>>,
+    /// Glob target -> what it can provide, worked out once for each.
+    provided: RefCell<HashMap<String, Rc<Provided>>>,
     /// [`Self::by_bare_name`] results that do not depend on the caller's
     /// module beyond its crate.
     bare_names: RefCell<HashMap<BareKey, Option<(&'a Symbol, Confidence)>>>,
-    /// Tests: visit every glob target, as the search did before the index.
+    /// Tests: visit every glob target.
     #[cfg(test)]
     all_globs: Cell<bool>,
+    /// Tests: the names stored in the indexes of glob targets.
+    #[cfg(test)]
+    index_entries: Cell<usize>,
     /// Tests: the glob targets visited.
     #[cfg(test)]
     glob_steps: Cell<usize>,
@@ -548,14 +553,33 @@ pub struct Resolver<'a> {
 /// caller, the crate of its module, and `private_here`.
 type BareKey = (String, Language, String, bool);
 
+/// A module with at most this many glob targets tests each of them.
+const FEW_GLOBS: usize = 8;
+
+/// Whether a path's text may split into segments other than its own.
+fn is_ambiguous(path: &str) -> bool {
+    path.contains(":::") || path.starts_with(':') || path.ends_with(':')
+}
+
+/// The first segments a glob target can provide; `open` when it may provide
+/// any.
+struct Provided {
+    names: HashSet<String>,
+    open: bool,
+}
+
 /// The glob targets of one module that can provide a name, by position in
 /// its list of globs (see [`Resolver::glob_positions`]).
-struct GlobIndex {
-    /// The first segment of a name -> the positions of the targets that can
-    /// provide it, ascending.
-    by_name: HashMap<String, Vec<usize>>,
-    /// The positions of the targets that may provide any name, ascending.
-    open: Vec<usize>,
+enum GlobIndex {
+    /// What each target provides, in order.
+    Few(Vec<Rc<Provided>>),
+    /// A barrel: the first segment of a name -> the positions of the targets
+    /// that can provide it, ascending; and the positions of the targets that
+    /// may provide any name, ascending.
+    Many {
+        by_name: HashMap<String, Vec<usize>>,
+        open: Vec<usize>,
+    },
 }
 
 impl<'a> Resolver<'a> {
@@ -600,11 +624,14 @@ impl<'a> Resolver<'a> {
             c_seen: RefCell::new(HashMap::new()),
             follows: OnceCell::new(),
             glob_index: RefCell::new(HashMap::new()),
+            provided: RefCell::new(HashMap::new()),
             bare_names: RefCell::new(HashMap::new()),
             #[cfg(test)]
             all_globs: Cell::new(tests::ALL_GLOBS.with(Cell::get)),
             #[cfg(test)]
             glob_steps: Cell::new(0),
+            #[cfg(test)]
+            index_entries: Cell::new(0),
             #[cfg(test)]
             bare_scanned: Cell::new(0),
         };
@@ -938,7 +965,10 @@ impl<'a> Resolver<'a> {
     }
 
     /// The segments that follow each prefix of the paths the resolver knows.
-    fn follows(&self) -> &HashMap<String, HashSet<String>> {
+    /// The flag says that some path has a segment that the text cannot tell
+    /// from its neighbours (a colon at an end of it), so no target can be
+    /// ruled out.
+    fn follows(&self) -> &(HashMap<String, HashSet<String>>, bool) {
         self.follows.get_or_init(|| {
             let mut map: HashMap<String, HashSet<String>> = HashMap::new();
             let paths = self
@@ -947,7 +977,9 @@ impl<'a> Resolver<'a> {
                 .copied()
                 .chain(self.imports.keys().map(String::as_str))
                 .chain(self.globs.keys().map(String::as_str));
+            let mut ambiguous = false;
             for path in paths {
+                ambiguous |= is_ambiguous(path);
                 for (end, _) in path.match_indices("::") {
                     let rest = &path[end + 2..];
                     let next = rest.split("::").next().unwrap_or("");
@@ -960,7 +992,7 @@ impl<'a> Resolver<'a> {
                 let next = map.entry(module.clone()).or_default();
                 next.extend(aliases.keys().cloned());
             }
-            map
+            (map, ambiguous)
         })
     }
 
@@ -994,43 +1026,65 @@ impl<'a> Resolver<'a> {
     /// provide, itself and through the globs it has in turn. A target that
     /// cannot be told is `open`.
     fn build_glob_index(&self, globs: &[Vec<String>]) -> GlobIndex {
-        let follows = self.follows();
+        let provided: Vec<Rc<Provided>> = globs.iter().map(|g| self.provided(g)).collect();
+        if provided.len() <= FEW_GLOBS {
+            return GlobIndex::Few(provided);
+        }
         let mut by_name: HashMap<String, Vec<usize>> = HashMap::new();
         let mut open = Vec::new();
-        for (position, target) in globs.iter().enumerate() {
-            if target.is_empty() {
+        for (position, target) in provided.iter().enumerate() {
+            if target.open {
                 open.push(position);
                 continue;
             }
-            let mut names: HashSet<&str> = HashSet::new();
-            let mut seen: HashSet<String> = HashSet::new();
-            let mut is_open = false;
-            let mut pending = vec![target.clone()];
-            while let Some(path) = pending.pop() {
-                let key = path.join("::");
-                if !seen.insert(key.clone()) {
-                    continue;
-                }
-                if path.is_empty() || self.leads_anywhere(&path) {
-                    is_open = true;
-                    break;
-                }
-                if let Some(next) = follows.get(&key) {
-                    names.extend(next.iter().map(String::as_str));
-                }
-                if !self.is_opaque(&key) {
-                    pending.extend(self.globs.get(&key).into_iter().flatten().cloned());
-                }
-            }
-            if is_open {
-                open.push(position);
-            } else {
-                for name in names {
-                    by_name.entry(name.to_string()).or_default().push(position);
-                }
+            for name in &target.names {
+                #[cfg(test)]
+                self.index_entries.set(self.index_entries.get() + 1);
+                by_name.entry(name.clone()).or_default().push(position);
             }
         }
-        GlobIndex { by_name, open }
+        GlobIndex::Many { by_name, open }
+    }
+
+    /// What the glob target `target` can provide: the first segments that
+    /// follow it, and those of the globs it has in turn. It is worked out
+    /// once for each target, from a closure that is complete, so cycles of
+    /// globs do not make an answer partial.
+    fn provided(&self, target: &[String]) -> Rc<Provided> {
+        let start = target.join("::");
+        if let Some(found) = self.provided.borrow().get(&start) {
+            return Rc::clone(found);
+        }
+        let (follows, ambiguous) = self.follows();
+        let mut names: HashSet<String> = HashSet::new();
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut open = false;
+        let mut pending = vec![target.to_vec()];
+        while let Some(path) = pending.pop() {
+            let key = path.join("::");
+            if !seen.insert(key.clone()) {
+                continue;
+            }
+            if *ambiguous || is_ambiguous(&key) || path.is_empty() || self.leads_anywhere(&path) {
+                open = true;
+                break;
+            }
+            if let Some(next) = follows.get(&key) {
+                names.extend(next.iter().cloned());
+            }
+            if !self.is_opaque(&key) {
+                pending.extend(self.globs.get(&key).into_iter().flatten().cloned());
+            }
+        }
+        if open {
+            names.clear();
+        }
+        #[cfg(test)]
+        self.index_entries
+            .set(self.index_entries.get() + names.len());
+        let found = Rc::new(Provided { names, open });
+        self.provided.borrow_mut().insert(start, Rc::clone(&found));
+        found
     }
 
     /// The positions, ascending, of the glob targets of `module` that can
@@ -1049,16 +1103,30 @@ impl<'a> Resolver<'a> {
                 .insert(module.to_string(), Rc::clone(&built));
             built
         });
-        let first = first.split("::").next().unwrap_or("");
-        let named = index.by_name.get(first).map_or(&[][..], Vec::as_slice);
-        let mut merged = Vec::with_capacity(named.len() + index.open.len());
+        // A name with a colon in it cannot be told from a path.
+        if first.contains(':') {
+            return (0..globs.len()).collect();
+        }
+        let (by_name, open) = match &*index {
+            GlobIndex::Few(provided) => {
+                return provided
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| p.open || p.names.contains(first))
+                    .map(|(position, _)| position)
+                    .collect();
+            }
+            GlobIndex::Many { by_name, open } => (by_name, open),
+        };
+        let named = by_name.get(first).map_or(&[][..], Vec::as_slice);
+        let mut merged = Vec::with_capacity(named.len() + open.len());
         let (mut a, mut b) = (0, 0);
-        while a < named.len() || b < index.open.len() {
-            if b == index.open.len() || (a < named.len() && named[a] < index.open[b]) {
+        while a < named.len() || b < open.len() {
+            if b == open.len() || (a < named.len() && named[a] < open[b]) {
                 merged.push(named[a]);
                 a += 1;
             } else {
-                merged.push(index.open[b]);
+                merged.push(open[b]);
                 b += 1;
             }
         }
@@ -1637,7 +1705,12 @@ mod tests {
     fn assert_same_answers(world: &World, extra: &[&str]) -> usize {
         let r = world.resolver();
         let mut modules: BTreeSet<String> = world.uses.iter().map(|u| u.scope.clone()).collect();
-        let mut names: BTreeSet<String> = extra.iter().map(|s| s.to_string()).collect();
+        // An extra with `::` is a path to try; any other is a name.
+        let mut names: BTreeSet<String> = extra
+            .iter()
+            .filter(|s| !s.contains("::"))
+            .map(|s| s.to_string())
+            .collect();
         names.insert("nothing_is_named_this".to_string());
         for s in &world.symbols {
             names.insert(s.name.clone());
@@ -1656,6 +1729,7 @@ mod tests {
         let mut paths: Vec<Vec<String>> = names.iter().map(|n| vec![n.clone()]).collect();
         paths.extend(world.symbols.iter().map(|s| path(&s.qualified)));
         paths.extend(world.uses.iter().map(|u| u.path.clone()));
+        paths.extend(extra.iter().filter(|s| s.contains("::")).map(|s| path(s)));
         for module in &modules {
             for p in &paths {
                 let (all, indexed) =
@@ -1862,6 +1936,106 @@ mod tests {
     }
 
     #[test]
+    fn a_name_reached_through_a_submodule_of_a_target_gives_the_same_answers() {
+        let mut w = World::default();
+        w.module("lib::index", &[]);
+        w.module("lib::real", &["x"]);
+        w.module("lib::real2", &["y"]);
+        w.module("lib::t::sub", &[]);
+        w.module("lib::t::sub2", &[]);
+        // An import and a glob inside a submodule of the target `lib::t`.
+        w.import("lib::t::sub", "x", "lib::real::x");
+        w.glob("lib::t::sub2", "lib::real2");
+        w.glob("lib::index", "lib::other");
+        w.glob("lib::index", "lib::t");
+        w.module("lib::other", &["z"]);
+        let extra = ["sub::x", "sub2::y", "sub", "sub2"];
+        assert!(assert_same_answers(&w, &extra) > 3);
+        let r = w.resolver();
+        let path = |p: &[&str]| p.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let hit = r.lookup(&path(&["sub", "x"]), "lib::index", None);
+        assert_eq!(hit.map(|s| s.qualified.as_str()), Some("lib::real::x"));
+        let hit = r.lookup(&path(&["sub2", "y"]), "lib::index", None);
+        assert_eq!(hit.map(|s| s.qualified.as_str()), Some("lib::real2::y"));
+    }
+
+    #[test]
+    fn an_opaque_go_or_kotlin_target_gives_the_same_answers() {
+        for file in ["lib/x.go", "lib/x.kt"] {
+            let mut w = World::default();
+            w.module("lib::index", &[]);
+            w.symbols.push(symbol("lib::pkg", SymbolKind::Module, file));
+            w.symbols
+                .push(symbol("lib::pkg::own", SymbolKind::Function, file));
+            w.module("lib::real", &["x", "y"]);
+            // Nothing is followed through the package.
+            w.import("lib::pkg", "x", "lib::real::x");
+            w.glob("lib::pkg", "lib::real");
+            w.glob("lib::index", "lib::pkg");
+            w.glob("lib::index", "lib::real");
+            assert!(assert_same_answers(&w, &[]) > 3);
+            let r = w.resolver();
+            let at = |name: &str| {
+                r.lookup(&[name.to_string()], "lib::index", None)
+                    .map(|s| s.qualified.clone())
+            };
+            assert_eq!(at("own").as_deref(), Some("lib::pkg::own"));
+            assert_eq!(at("y").as_deref(), Some("lib::real::y"));
+        }
+    }
+
+    #[test]
+    fn a_module_with_many_targets_gives_the_same_answers() {
+        let mut w = World::default();
+        w.module("lib::index", &[]);
+        w.module("lib::app", &[]);
+        for i in 0..12 {
+            let m = format!("lib::m{i}");
+            w.module(&m, &[&format!("f{i}"), "shared"]);
+            w.glob("lib::index", &m);
+            w.import("lib::app", &format!("f{i}"), &format!("lib::index::f{i}"));
+        }
+        // A target that only imports, one behind an alias of a parent, one
+        // that globs back (a cycle), and one that leads to a folder barrel.
+        w.module("lib::imp", &[]);
+        w.import("lib::imp", "viaimp", "lib::m3::f3");
+        w.glob("lib::index", "lib::imp");
+        w.import("lib", "pkg", "lib::real");
+        w.module("lib::real::inner", &["deep"]);
+        w.glob("lib::index", "lib::pkg::inner");
+        w.glob("lib::m5", "lib::index");
+        w.module("lib::folder", &[]);
+        w.module("lib::folder::leaf", &["leafy"]);
+        w.glob("lib::folder", "lib::folder::leaf");
+        w.glob("lib::index", "lib::folder");
+        w.import("lib::app", "shared", "lib::index::shared");
+        w.import("lib::app", "viaimp", "lib::index::viaimp");
+        w.import("lib::app", "deep", "lib::index::deep");
+        w.import("lib::app", "leafy", "lib::index::leafy");
+        assert!(assert_same_answers(&w, &["missing"]) > 20);
+        for (name, wanted) in [
+            ("shared", "lib::m0::shared"),
+            ("viaimp", "lib::m3::f3"),
+            ("deep", "lib::real::inner::deep"),
+            ("leafy", "lib::folder::leaf::leafy"),
+        ] {
+            assert_eq!(found(&w, "lib::app", name).as_deref(), Some(wanted));
+        }
+    }
+
+    #[test]
+    fn a_segment_with_a_colon_keeps_its_answers() {
+        let mut w = World::default();
+        w.module("lib::index", &[]);
+        w.module("lib::a:", &["f"]);
+        w.module("lib::b", &["g"]);
+        w.glob("lib::index", "lib::a:");
+        w.glob("lib::index", "lib::b");
+        assert_same_answers(&w, &["f", "g"]);
+        assert_eq!(found(&w, "lib::index", "g").as_deref(), Some("lib::b::g"));
+    }
+
+    #[test]
     fn a_namespace_that_is_opaque_keeps_its_answers() {
         let mut w = World::default();
         w.symbols
@@ -1953,6 +2127,36 @@ mod tests {
             let steps = r.glob_steps.get();
             assert!(steps <= 10 * BIG, "{steps} steps, folders: {folders}");
         }
+    }
+
+    #[test]
+    fn modules_that_glob_one_prelude_store_each_name_a_few_times() {
+        let modules = 2_000;
+        let mut w = World::default();
+        w.module("lib::prelude", &[]);
+        for i in 0..modules {
+            let child = format!("lib::a{i}");
+            w.module(
+                &child,
+                &[&format!("f{i}"), &format!("g{i}"), &format!("h{i}")],
+            );
+            w.glob("lib::prelude", &child);
+            let user = format!("lib::m{i}");
+            w.module(&user, &[]);
+            w.glob(&user, "lib::prelude");
+        }
+        let r = w.resolver();
+        r.glob_steps.set(0);
+        for i in 0..modules {
+            let name = format!("g{}", (i + 1) % modules);
+            let hit = r.lookup(&[name], &format!("lib::m{i}"), None);
+            assert!(hit.is_some());
+        }
+        let symbols = 3 * modules;
+        let entries = r.index_entries.get();
+        assert!(entries <= 4 * (modules + symbols), "{entries} entries");
+        let steps = r.glob_steps.get();
+        assert!(steps <= 10 * modules, "{steps} steps");
     }
 
     #[test]
@@ -2059,9 +2263,29 @@ mod tests {
     fn the_indexed_scan_of_this_repository_matches_the_full_one() {
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         ALL_GLOBS.with(|c| c.set(true));
-        let all = format!("{:?}", crate::scan::scan_repo(crates).unwrap());
+        let all_facts = crate::scan::scan_repo(crates).unwrap();
         ALL_GLOBS.with(|c| c.set(false));
-        let indexed = format!("{:?}", crate::scan::scan_repo(crates).unwrap());
+        let indexed_facts = crate::scan::scan_repo(crates).unwrap();
+        let only_in = |a: &[Edge], b: &[Edge]| -> Vec<String> {
+            let b: HashSet<&Edge> = b.iter().collect();
+            a.iter()
+                .filter(|e| !b.contains(e))
+                .take(5)
+                .map(|e| format!("{} -> {} ({:?})", e.src, e.dst, e.kind))
+                .collect()
+        };
+        assert_eq!(
+            only_in(&all_facts.edges, &indexed_facts.edges),
+            Vec::<String>::new(),
+            "edges only the full scan has"
+        );
+        assert_eq!(
+            only_in(&indexed_facts.edges, &all_facts.edges),
+            Vec::<String>::new(),
+            "edges only the indexed scan has"
+        );
+        let all = format!("{all_facts:?}");
+        let indexed = format!("{indexed_facts:?}");
         assert!(all.len() > 100_000);
         assert!(all == indexed, "the scans differ");
     }

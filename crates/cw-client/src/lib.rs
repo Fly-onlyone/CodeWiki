@@ -90,6 +90,32 @@ pub fn saved_remote() -> Option<Remote> {
     remote::saved_in(&cw_core::paths::data_dir())
 }
 
+/// The address of the backend that is named, by `CODEWIKI_URL` or else by
+/// the app's settings when they use it, read without a network call. `None`
+/// when the backend on this machine is the one to use.
+pub fn named_url() -> Option<String> {
+    env_remote().or_else(|| saved_remote().filter(|r| r.in_use).map(|r| r.url))
+}
+
+/// Whether `url` names this machine by a loopback host: `localhost`, an
+/// address in `127.0.0.0/8`, or `[::1]`. Nothing is looked up.
+pub fn is_loopback_url(url: &str) -> bool {
+    let rest = url.trim();
+    let rest = rest.split_once("://").map_or(rest, |(_, rest)| rest);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    let host = match host.strip_prefix('[') {
+        Some(inner) => inner.split(']').next().unwrap_or_default(),
+        None => host.split(':').next().unwrap_or_default(),
+    };
+    match host.parse::<std::net::IpAddr>() {
+        Ok(ip) => ip.is_loopback(),
+        Err(_) => host.eq_ignore_ascii_case("localhost"),
+    }
+}
+
 /// Check that a CodeWiki backend answers at `url` and accepts `token`, and
 /// return its version. `token: None` checks with the saved token. Nothing is
 /// saved.
@@ -1260,6 +1286,35 @@ mod tests {
         let error = Backend::named(&dir, env).unwrap().unwrap_err();
         assert!(error.contains("CODEWIKI_TOKEN"), "{error}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_loopback_address_is_told_from_another_machine_by_its_text() {
+        for url in [
+            "http://127.0.0.1:7411",
+            "http://127.0.0.1:7411/",
+            "https://127.8.9.10",
+            "http://localhost:7411/v1",
+            "http://LOCALHOST",
+            "http://[::1]:7411",
+            "http://user:pw@127.0.0.1:1",
+            " http://127.0.0.1:7411?x=1 ",
+            "127.0.0.1:7411",
+        ] {
+            assert!(is_loopback_url(url), "{url}");
+        }
+        for url in [
+            "http://docker:7411",
+            "http://192.168.1.4:7411",
+            "http://[fe80::1]:7411",
+            "http://localhost.example.com",
+            "http://127.0.0.1.example.com",
+            "http://evil@nas:7411/127.0.0.1",
+            "",
+            "http://",
+        ] {
+            assert!(!is_loopback_url(url), "{url}");
+        }
     }
 
     #[cfg(windows)]

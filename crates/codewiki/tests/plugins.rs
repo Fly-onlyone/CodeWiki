@@ -663,7 +663,7 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
             "{plugin}: the skill lacks `{needle}`"
         );
     }
-    let generator = read("crates/cw-wiki/src/generate.rs");
+    let generator = read("crates/cw-wiki/src/generate/notes.rs");
     assert_eq!(
         ci_part(&read(&format!("{CLAUDE}/skills/write-notes/SKILL.md"))),
         ci_part(&read(&format!("{CODEX}/skills/write-notes/SKILL.md"))),

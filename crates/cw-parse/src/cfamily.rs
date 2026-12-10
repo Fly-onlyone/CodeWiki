@@ -701,10 +701,38 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
         .filter(|(path, _)| is_c(path))
         .flat_map(|(_, parsed)| parsed.symbols.iter().cloned())
         .collect();
-    // Types by module and name, and by name alone.
+    let (by_module, by_name) = type_index(&all, plan);
+    let mut renames = rename_outlines(&mut all, plan, &by_module, &by_name);
+    let merged = join_declarations(&all);
+    // A definition in a module of its own, of a function another module's
+    // header declares, is that function.
+    let includes = includes_of(files, plan);
+    let mut merged = fold_declared_elsewhere(merged, &includes, plan, &mut renames);
+    list_defining_sources(&mut merged);
+    settle_visibility(&mut merged, plan);
+    // The facts that name a renamed symbol.
+    if !renames.is_empty() {
+        rename_facts(files, plan, &renames);
+    }
+    for (path, parsed) in files.iter_mut() {
+        if is_c(path) {
+            parsed.symbols.clear();
+        }
+    }
+    merged
+}
+
+/// Types by module and name, and by name alone.
+fn type_index(
+    all: &[Symbol],
+    plan: &CPlan,
+) -> (
+    HashMap<(String, String), Vec<String>>,
+    HashMap<String, Vec<String>>,
+) {
     let mut by_module: HashMap<(String, String), Vec<String>> = HashMap::new();
     let mut by_name: HashMap<String, Vec<String>> = HashMap::new();
-    for symbol in &all {
+    for symbol in all {
         if symbol.kind.is_type()
             && !symbol.attrs.iter().any(|a| a.starts_with(OUTLINE_ATTR))
             && let Some(home) = home_of(symbol, plan)
@@ -723,9 +751,19 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
         list.sort();
         list.dedup();
     }
-    // An out-of-line definition names its class.
+    (by_module, by_name)
+}
+
+/// An out-of-line definition names its class. Returns the symbols that
+/// were renamed, by their old qualified name.
+fn rename_outlines(
+    all: &mut [Symbol],
+    plan: &CPlan,
+    by_module: &HashMap<(String, String), Vec<String>>,
+    by_name: &HashMap<String, Vec<String>>,
+) -> HashMap<String, String> {
     let mut renames: HashMap<String, String> = HashMap::new();
-    for symbol in &mut all {
+    for symbol in all {
         let Some(at) = symbol
             .attrs
             .iter()
@@ -768,8 +806,12 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
             renames.insert(old, symbol.qualified.clone());
         }
     }
-    // One symbol for every part: headers first, so that the symbol stands
-    // where the declaration is.
+    renames
+}
+
+/// One symbol for every part: headers first, so that the symbol stands
+/// where the declaration is.
+fn join_declarations(all: &[Symbol]) -> Vec<Symbol> {
     let mut order: Vec<usize> = (0..all.len()).collect();
     order.sort_by_key(|&i| (!declares_for_others(&all[i].file), all[i].file.as_str(), i));
     let mut at: HashMap<String, usize> = HashMap::new();
@@ -784,9 +826,18 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
             Some(&first) => join_parts(&mut merged[first], &part),
         }
     }
-    // A definition in a module of its own, of a function another module's
-    // header declares, is that function.
-    let includes = includes_of(files, plan);
+    merged
+}
+
+/// Fold a definition into the declaration another module's header makes
+/// of the same function, when that is the only one the defining module
+/// can see.
+fn fold_declared_elsewhere(
+    mut merged: Vec<Symbol>,
+    includes: &HashMap<String, HashSet<String>>,
+    plan: &CPlan,
+    renames: &mut HashMap<String, String>,
+) -> Vec<Symbol> {
     let declared: HashMap<(String, SymbolKind), Vec<usize>> = {
         let mut map: HashMap<(String, SymbolKind), Vec<usize>> = HashMap::new();
         for (i, s) in merged.iter().enumerate() {
@@ -815,7 +866,7 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
         let Some(home) = home_of(symbol, plan) else {
             continue;
         };
-        let seen = reach(&includes, home);
+        let seen = reach(includes, home);
         let matching: Vec<usize> = candidates
             .iter()
             .copied()
@@ -832,15 +883,18 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
             gone.insert(i);
         }
     }
-    let mut merged: Vec<Symbol> = merged
+    merged
         .into_iter()
         .enumerate()
         .filter(|(i, _)| !gone.contains(i))
         .map(|(_, s)| s)
-        .collect();
-    // A class whose methods are defined in a source lists that source too.
+        .collect()
+}
+
+/// A class whose methods are defined in a source lists that source too.
+fn list_defining_sources(merged: &mut [Symbol]) {
     let mut defined_in: HashMap<String, Vec<String>> = HashMap::new();
-    for symbol in &merged {
+    for symbol in merged.iter() {
         let Some(parent) = &symbol.parent else {
             continue;
         };
@@ -853,7 +907,7 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
             }
         }
     }
-    for symbol in &mut merged {
+    for symbol in merged.iter_mut() {
         if symbol.kind.is_type()
             && let Some(attrs) = defined_in.get(&symbol.qualified)
         {
@@ -864,9 +918,12 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
             }
         }
     }
-    // What is left in a source and declared nowhere is internal; a macro in
-    // a source is private to it.
-    for symbol in &mut merged {
+}
+
+/// What is left in a source and declared nowhere is internal; a macro in
+/// a source is private to it.
+fn settle_visibility(merged: &mut [Symbol], plan: &CPlan) {
+    for symbol in merged.iter_mut() {
         let in_header = declares_for_others(&symbol.file);
         let is_entry = crate::c::ENTRY_NAMES.contains(&symbol.name.as_str());
         if !in_header && symbol.visibility == Visibility::Public {
@@ -885,35 +942,35 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
         }
         symbol.attrs.retain(|a| a != DECLARATION_ATTR);
     }
-    // The facts that name a renamed symbol.
-    if !renames.is_empty() {
-        for (path, parsed) in files.iter_mut() {
-            if !is_c(path) {
-                continue;
-            }
-            for call in &mut parsed.calls {
-                if let Some(new) = renames.get(&call.caller) {
-                    call.caller.clone_from(new);
-                }
-            }
-            for r in &mut parsed.type_refs {
-                if let Some(new) = renames.get(&r.from) {
-                    r.from.clone_from(new);
-                }
-            }
-            for v in &mut parsed.value_refs {
-                if let Some(new) = renames.get(&v.from) {
-                    v.from.clone_from(new);
-                }
-            }
-        }
-    }
+}
+
+/// Point the facts of the C and C++ files at the new names of the symbols
+/// that were renamed.
+fn rename_facts(
+    files: &mut [(String, ParsedFile)],
+    plan: &CPlan,
+    renames: &HashMap<String, String>,
+) {
     for (path, parsed) in files.iter_mut() {
-        if is_c(path) {
-            parsed.symbols.clear();
+        if !plan.language.contains_key(path.as_str()) {
+            continue;
+        }
+        for call in &mut parsed.calls {
+            if let Some(new) = renames.get(&call.caller) {
+                call.caller.clone_from(new);
+            }
+        }
+        for r in &mut parsed.type_refs {
+            if let Some(new) = renames.get(&r.from) {
+                r.from.clone_from(new);
+            }
+        }
+        for v in &mut parsed.value_refs {
+            if let Some(new) = renames.get(&v.from) {
+                v.from.clone_from(new);
+            }
         }
     }
-    merged
 }
 
 /// Fold `part`, another declaration or definition of the symbol `base`.
@@ -1013,168 +1070,4 @@ fn reach(includes: &HashMap<String, HashSet<String>>, from: &str) -> HashSet<Str
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tells_cpp_headers_by_what_only_cpp_has() {
-        for text in [
-            "class Foo {};\n",
-            "namespace a { int f(); }\n",
-            "template <typename T> T id(T x);\n",
-            "#include <vector>\nint x;\n",
-            "struct S {\npublic:\n  int a;\n};\n",
-            "auto f() noexcept -> int;\n",
-            "std::string name();\n",
-        ] {
-            assert!(looks_cpp(text), "{text}");
-        }
-        for text in [
-            "#ifndef X_H\n#define X_H\n#include <stdio.h>\n#include <sys/types.h>\nint f(int class_id);\n#endif\n",
-            // The block C++ callers see is not C++ in a C header.
-            "#ifdef __cplusplus\nextern \"C\" {\nnamespace n { class A; }\n#endif\nint f(void);\n#ifdef __cplusplus\n}\n#endif\n",
-            "/* a class of its own, a namespace of names */\nint f(void); // template\n",
-            "const char *s = \"std::vector class\";\n",
-        ] {
-            assert!(!looks_cpp(text), "{text}");
-        }
-        // Outside the guard it is C++ again.
-        assert!(looks_cpp(
-            "#ifdef __cplusplus\nnamespace a {}\n#endif\nclass B {};\n"
-        ));
-    }
-
-    fn plan(files: &[(&str, &str)]) -> CPlan {
-        let mut paths: Vec<String> = files.iter().map(|(p, _)| p.to_string()).collect();
-        paths.sort();
-        let texts: HashMap<String, String> = files
-            .iter()
-            .map(|(p, t)| (p.to_string(), t.to_string()))
-            .collect();
-        CPlan::build(&paths, &|p| texts.get(p).cloned()).unwrap()
-    }
-
-    #[test]
-    fn decides_the_language_of_a_dot_h() {
-        let p = plan(&[
-            ("c/a.h", "int a(void);\n"),
-            ("c/a.c", ""),
-            ("c/lonely.h", "int l(void);\n"),
-            ("cpp/b.h", "int b(void);\n"),
-            ("cpp/b.cpp", ""),
-            ("cpp/other.h", "int o(void);\n"),
-            ("cpp/other2.cpp", ""),
-            ("mixed/m.h", "int m(void);\n"),
-            ("mixed/m.c", ""),
-            ("mixed/m2.cpp", ""),
-            ("mixed/own.h", "class X {};\n"),
-            ("x/up.hpp", ""),
-        ]);
-        let language = |path: &str| p.language[path];
-        assert_eq!(language("c/a.h"), Language::C);
-        assert_eq!(language("c/lonely.h"), Language::C);
-        // The source of its name is C++.
-        assert_eq!(language("cpp/b.h"), Language::Cpp);
-        // A folder with C++ sources and no C.
-        assert_eq!(language("cpp/other.h"), Language::Cpp);
-        // A folder of both: the source of its name decides, else C.
-        assert_eq!(language("mixed/m.h"), Language::C);
-        // Its own text decides first.
-        assert_eq!(language("mixed/own.h"), Language::Cpp);
-        assert_eq!(language("x/up.hpp"), Language::Cpp);
-    }
-
-    #[test]
-    fn pairs_a_header_with_its_source_into_one_module() {
-        let p = plan(&[
-            ("src/net/socket.h", ""),
-            ("src/net/socket.c", ""),
-            ("src/net/other.c", ""),
-            ("include/proj/util.h", ""),
-            ("src/util.cpp", ""),
-            ("src/dup.c", ""),
-            ("tools/dup.c", ""),
-            ("lib/a/x.h", ""),
-            ("lib/b/x.h", ""),
-        ]);
-        let m = |path: &str| p.module[path].as_str();
-        assert_eq!(m("src/net/socket.h"), "net::socket");
-        assert_eq!(m("src/net/socket.c"), "net::socket");
-        assert_eq!(m("src/net/other.c"), "net::other");
-        // Each the only one of its name, in different folders.
-        assert_eq!(m("include/proj/util.h"), "proj::util");
-        assert_eq!(m("src/util.cpp"), "proj::util");
-        // Two sources of one name with no header: modules of their own,
-        // named in full.
-        assert_ne!(m("src/dup.c"), m("tools/dup.c"));
-        assert_eq!(m("lib/a/x.h"), "a::x");
-        assert_eq!(m("lib/b/x.h"), "b::x");
-    }
-
-    #[test]
-    fn resolves_includes_to_files_libraries_and_the_platform() {
-        let p = plan(&[
-            (
-                "CMakeLists.txt",
-                "find_package(fmt REQUIRED)\nfind_package(Boost 1.80)\nadd_library(core src/core.c)\ntarget_include_directories(core PUBLIC include)\n",
-            ),
-            ("vcpkg.json", "{\"dependencies\": [\"zlib\"]}"),
-            ("include/core/api.h", ""),
-            ("src/core.c", ""),
-            ("src/local.h", ""),
-            ("third_party/png/png.h", ""),
-            ("third_party/png/png.c", ""),
-        ]);
-        let dirs = p.include_dirs("src/core.c");
-        let inc = |spec: &str, quoted: bool| p.include("src/core.c", &dirs, spec, quoted);
-        assert_eq!(inc("local.h", true), Include::Repo(vec!["local".into()]));
-        assert_eq!(
-            inc("core/api.h", false),
-            Include::Repo(vec!["core".into(), "api".into()])
-        );
-        assert_eq!(
-            inc("fmt/core.h", false),
-            Include::Library {
-                package: "fmt".into(),
-                name: "core.h".into()
-            }
-        );
-        assert_eq!(
-            inc("boost/asio.hpp", false),
-            Include::Library {
-                package: "Boost".into(),
-                name: "asio.hpp".into()
-            }
-        );
-        assert_eq!(
-            inc("zlib.h", false),
-            Include::Library {
-                package: "zlib".into(),
-                name: String::new()
-            }
-        );
-        // Into a vendored tree: the folder names the library.
-        assert_eq!(
-            inc("png/png.h", false),
-            Include::Library {
-                package: "png".into(),
-                name: "png/png.h".into()
-            }
-        );
-        // The platform and what nothing declares are not named.
-        assert_eq!(inc("stdio.h", false), Include::Unknown);
-        assert_eq!(inc("vector", false), Include::Unknown);
-        assert_eq!(inc("sys/types.h", false), Include::Unknown);
-        assert_eq!(inc("curl/curl.h", false), Include::Unknown);
-        assert_eq!(inc("missing.h", true), Include::Unknown);
-        assert!(p.vendored.contains("third_party/png/png.h"));
-        assert!(!p.module.contains_key("third_party/png/png.h"));
-    }
-
-    #[test]
-    fn a_repository_of_only_vendored_code_is_parsed() {
-        let p = plan(&[("third_party/x/a.c", ""), ("third_party/x/a.h", "")]);
-        assert!(p.vendored.is_empty());
-        assert!(p.module.contains_key("third_party/x/a.c"));
-    }
-}
+mod tests;

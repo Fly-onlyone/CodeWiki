@@ -33,9 +33,9 @@ Test-only helpers on `Doc` read a page back: `flat`, `tables`, `headings`, `word
 - [[Action]] — what following a link or pressing a row does.
 - [[Span]] — A stretch of text within a line.
 - `pub type Line = Vec<Span>` — A line of text made of spans.
-- `pub fn text(text: impl Into<String>) -> Span` — public function, returns `Span`; called by `Cell::text`, `Doc::text`, `Doc::words`, `agents_card` and 29 more.
+- `pub fn text(text: impl Into<String>) -> Span` — public function, returns `Span`; called by `Cell::text`, `Doc::text`, `Doc::words`, `agents_card` and 30 more.
 - `pub fn strong(text: impl Into<String>) -> Span` — public function, returns `Span`; called by `message_page`, `retire_page`, `review_empty_page`, `workspace_page`.
-- `pub fn code(text: impl Into<String>) -> Span` — public function, returns `Span`; called by `agents_card`, `appearance`, `backend`, `contracts_page` and 15 more.
+- `pub fn code(text: impl Into<String>) -> Span` — public function, returns `Span`; called by `agents_card`, `appearance`, `backend`, `contracts_page` and 16 more.
 - `pub fn rich(source: &str) -> Line` — text from the backend, in which backticks mark code: `like this`.
 - `pub fn file(path: &str) -> Span` — A link to a source file, labelled with its path.
 - `pub fn symbol(qualified: &str) -> Span` — A link to a symbol, labelled with the last part of its name.
@@ -63,8 +63,8 @@ And 3 more items.
 
 - [[Settings Pages Module]] — from `agents_card`, `appearance`, `backend`, `count_choices`
 - [[Live Module]] — from `file_page`, `hit_target`, `home_page`, `hotspots_page`
-- [[Doc View Module]] — from `SelectRequest`, `choice_tint`, `choices_row`, `draw`
 - [[Pages Module]] — from `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
+- [[Doc View Module]] — from `SelectRequest`, `choice_tint`, `choices_row`, `draw`
 - [[codewiki-app]] — from `find_bar`, `review_actions`, `toolbar`
 - [[Doc]] — from `tables`, `text`, `words`
 - [[Settings View Module]] — from `OpenMenu`, `lists_themes`

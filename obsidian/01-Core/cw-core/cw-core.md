@@ -50,6 +50,7 @@ Defined at the crate root:
 - `pub const CLAIM_MINUTES: u64` — how many minutes a note listed for a coding agent stays reserved for it. Other agents are not offered the note until this time has passed.
 - `pub const CLIENT_HEADER: &str` — request header in which a client of the backend says what it is. Only the MCP bridge sends it; the backend reports when a bridge last called.
 - `pub const MCP_CLIENT: &str` — what the MCP bridge sends in `CLIENT_HEADER`.
+- `pub const COVERAGE_REPORTS: [&str; 12]` — where a coverage report is looked for when no path is given, relative to the repository root. The backend reads the first that exists; the app lists them when there is none.
 
 ## Used by
 

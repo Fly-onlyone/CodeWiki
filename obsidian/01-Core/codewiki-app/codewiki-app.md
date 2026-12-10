@@ -122,7 +122,7 @@ And 64 more items.
 - [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `OpenMenu`, `State`
 - [[Doc View Module]] — uses `Controls`, `DocPage`, `OnAction`, `PageSlot`
 - [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
-- [[Supervisor]] — uses `Supervisor`, `default`, `due`, `failed`
+- [[Pages Module]] — uses `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
 
 ## Used by
 
@@ -132,7 +132,7 @@ And 64 more items.
 
 ## Tested by
 
-462 tests inline in the crate's source files.
+463 tests inline in the crate's source files.
 
 ```sh
 cargo test -p codewiki-app

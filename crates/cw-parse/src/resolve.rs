@@ -526,12 +526,13 @@ pub struct Resolver<'a> {
     /// Path prefix -> the segments that follow it in some symbol, in some
     /// module that has imports or globs, or as an import alias. Worked out
     /// when first asked.
-    follows: OnceCell<(HashMap<String, HashSet<String>>, bool)>,
+    follows: OnceCell<Follows>,
     /// module -> which of its glob targets can provide which name. Worked out
     /// when first asked.
     glob_index: RefCell<HashMap<String, Rc<GlobIndex>>>,
-    /// Glob target -> what it can provide, worked out once for each.
-    provided: RefCell<HashMap<String, Rc<Provided>>>,
+    /// Glob target -> the component of globs it is in, worked out when first
+    /// asked.
+    provided: RefCell<HashMap<Vec<String>, Rc<Comp>>>,
     /// [`Self::by_bare_name`] results that do not depend on the caller's
     /// module beyond its crate.
     bare_names: RefCell<HashMap<BareKey, Option<(&'a Symbol, Confidence)>>>,
@@ -561,23 +562,108 @@ fn is_ambiguous(path: &str) -> bool {
     path.contains(":::") || path.starts_with(':') || path.ends_with(':')
 }
 
-/// The first segments a glob target can provide; `open` when it may provide
-/// any.
-struct Provided {
-    names: HashSet<String>,
+/// The segments that follow each prefix of the paths the resolver knows, and
+/// the paths whose text cannot be told from other paths (a colon at an end
+/// of a segment).
+struct Follows {
+    next: HashMap<String, HashSet<String>>,
+    ambiguous: Vec<String>,
+}
+
+/// A name is searched for this many globs away from a target at most: a
+/// search goes no deeper than [`MAX_REEXPORT_DEPTH`].
+const GLOB_HOPS: usize = MAX_REEXPORT_DEPTH;
+
+/// A strongly connected component of the graph of glob targets (a target
+/// leads to the targets its module globs). What a component provides is its
+/// own first segments and what the components it leads to provide, up to
+/// [`GLOB_HOPS`] away. A component with one link holds that link and no copy
+/// of its names, so a chain of targets costs a little for each; one with
+/// several links holds the union, which is then shared by every target that
+/// leads to it.
+struct Comp {
+    /// The first segments that follow the targets of the component.
+    own: HashSet<String>,
+    /// A target of the component, or one close to it, may provide any name.
     open: bool,
+    /// The components it leads to.
+    links: Vec<Rc<Comp>>,
+    /// Everything provided within [`GLOB_HOPS`], for a component that has
+    /// several links.
+    all: Option<HashSet<String>>,
+}
+
+impl Drop for Comp {
+    /// A long chain of components is dropped one by one, not by recursion.
+    fn drop(&mut self) {
+        let mut pending = std::mem::take(&mut self.links);
+        while let Some(link) = pending.pop() {
+            if let Ok(mut comp) = Rc::try_unwrap(link) {
+                pending.append(&mut comp.links);
+            }
+        }
+    }
+}
+
+impl Comp {
+    fn names(&self) -> &HashSet<String> {
+        self.all.as_ref().unwrap_or(&self.own)
+    }
+
+    /// Visit this component and those it leads to, nearest first, until
+    /// `visit` says stop; whether it did.
+    fn walk(&self, mut visit: impl FnMut(&Comp) -> bool) -> bool {
+        let mut seen: HashSet<*const Comp> = HashSet::new();
+        seen.insert(self);
+        let mut level: Vec<&Comp> = vec![self];
+        for _ in 0..=GLOB_HOPS {
+            let mut next: Vec<&Comp> = Vec::new();
+            for comp in level {
+                if visit(comp) {
+                    return true;
+                }
+                if comp.all.is_none() {
+                    for link in &comp.links {
+                        if seen.insert(Rc::as_ptr(link)) {
+                            next.push(link);
+                        }
+                    }
+                }
+            }
+            level = next;
+        }
+        false
+    }
+
+    /// Whether the component may provide a name that starts with `first`.
+    fn provides(&self, first: &str) -> bool {
+        self.walk(|c| c.open || c.names().contains(first))
+    }
+
+    /// Everything the component provides, or `None` when it may provide any
+    /// name.
+    fn closure(&self) -> Option<HashSet<String>> {
+        let mut names: HashSet<String> = HashSet::new();
+        let open = self.walk(|c| {
+            names.extend(c.names().iter().cloned());
+            c.open
+        });
+        (!open).then_some(names)
+    }
 }
 
 /// The glob targets of one module that can provide a name, by position in
 /// its list of globs (see [`Resolver::glob_positions`]).
 enum GlobIndex {
-    /// What each target provides, in order.
-    Few(Vec<Rc<Provided>>),
-    /// A barrel: the first segment of a name -> the positions of the targets
-    /// that can provide it, ascending; and the positions of the targets that
-    /// may provide any name, ascending.
+    /// The component of each target, in order.
+    Few(Vec<Rc<Comp>>),
+    /// A barrel. The targets with the same component are a group.
     Many {
+        /// The first segment of a name -> the groups that can provide it.
         by_name: HashMap<String, Vec<usize>>,
+        /// The positions of the targets of each group, ascending.
+        groups: Vec<Vec<usize>>,
+        /// The positions of the targets that may provide any name, ascending.
         open: Vec<usize>,
     },
 }
@@ -627,7 +713,7 @@ impl<'a> Resolver<'a> {
             provided: RefCell::new(HashMap::new()),
             bare_names: RefCell::new(HashMap::new()),
             #[cfg(test)]
-            all_globs: Cell::new(tests::ALL_GLOBS.with(Cell::get)),
+            all_globs: Cell::new(false),
             #[cfg(test)]
             glob_steps: Cell::new(0),
             #[cfg(test)]
@@ -662,7 +748,20 @@ impl<'a> Resolver<'a> {
                 }
             }
         }
+        // A target globbed twice answers nothing the first copy did not: the
+        // search for a name is the same at both.
+        for list in this.globs.values_mut() {
+            let mut seen: HashSet<Vec<String>> = HashSet::new();
+            list.retain(|target| seen.insert(target.clone()));
+        }
         this
+    }
+
+    /// Tests: visit every glob target, or only the ones that can provide a
+    /// name.
+    #[cfg(test)]
+    pub(crate) fn visit_all_globs(&self, all: bool) {
+        self.all_globs.set(all);
     }
 
     /// Find the modules of C and C++ code, what each includes, and the
@@ -965,10 +1064,7 @@ impl<'a> Resolver<'a> {
     }
 
     /// The segments that follow each prefix of the paths the resolver knows.
-    /// The flag says that some path has a segment that the text cannot tell
-    /// from its neighbours (a colon at an end of it), so no target can be
-    /// ruled out.
-    fn follows(&self) -> &(HashMap<String, HashSet<String>>, bool) {
+    fn follows(&self) -> &Follows {
         self.follows.get_or_init(|| {
             let mut map: HashMap<String, HashSet<String>> = HashMap::new();
             let paths = self
@@ -977,9 +1073,11 @@ impl<'a> Resolver<'a> {
                 .copied()
                 .chain(self.imports.keys().map(String::as_str))
                 .chain(self.globs.keys().map(String::as_str));
-            let mut ambiguous = false;
+            let mut ambiguous = Vec::new();
             for path in paths {
-                ambiguous |= is_ambiguous(path);
+                if is_ambiguous(path) {
+                    ambiguous.push(path.to_string());
+                }
                 for (end, _) in path.match_indices("::") {
                     let rest = &path[end + 2..];
                     let next = rest.split("::").next().unwrap_or("");
@@ -992,7 +1090,10 @@ impl<'a> Resolver<'a> {
                 let next = map.entry(module.clone()).or_default();
                 next.extend(aliases.keys().cloned());
             }
-            (map, ambiguous)
+            Follows {
+                next: map,
+                ambiguous,
+            }
         })
     }
 
@@ -1026,65 +1127,198 @@ impl<'a> Resolver<'a> {
     /// provide, itself and through the globs it has in turn. A target that
     /// cannot be told is `open`.
     fn build_glob_index(&self, globs: &[Vec<String>]) -> GlobIndex {
-        let provided: Vec<Rc<Provided>> = globs.iter().map(|g| self.provided(g)).collect();
-        if provided.len() <= FEW_GLOBS {
-            return GlobIndex::Few(provided);
+        let comps: Vec<Rc<Comp>> = globs.iter().map(|g| self.provided(g)).collect();
+        if comps.len() <= FEW_GLOBS {
+            return GlobIndex::Few(comps);
         }
         let mut by_name: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        // The group of each component; none for a component that may provide
+        // any name.
+        let mut group_of: HashMap<*const Comp, Option<usize>> = HashMap::new();
         let mut open = Vec::new();
-        for (position, target) in provided.iter().enumerate() {
-            if target.open {
+        for (position, comp) in comps.iter().enumerate() {
+            if let Some(found) = group_of.get(&Rc::as_ptr(comp)) {
+                match found {
+                    Some(group) => groups[*group].push(position),
+                    None => open.push(position),
+                }
+                continue;
+            }
+            let Some(names) = comp.closure() else {
+                group_of.insert(Rc::as_ptr(comp), None);
                 open.push(position);
                 continue;
-            }
-            for name in &target.names {
-                #[cfg(test)]
-                self.index_entries.set(self.index_entries.get() + 1);
-                by_name.entry(name.clone()).or_default().push(position);
+            };
+            let group = groups.len();
+            group_of.insert(Rc::as_ptr(comp), Some(group));
+            groups.push(vec![position]);
+            #[cfg(test)]
+            self.index_entries
+                .set(self.index_entries.get() + names.len());
+            for name in names {
+                by_name.entry(name).or_default().push(group);
             }
         }
-        GlobIndex::Many { by_name, open }
+        GlobIndex::Many {
+            by_name,
+            groups,
+            open,
+        }
     }
 
-    /// What the glob target `target` can provide: the first segments that
-    /// follow it, and those of the globs it has in turn. It is worked out
-    /// once for each target, from a closure that is complete, so cycles of
-    /// globs do not make an answer partial.
-    fn provided(&self, target: &[String]) -> Rc<Provided> {
-        let start = target.join("::");
-        if let Some(found) = self.provided.borrow().get(&start) {
+    /// The globs of the module a glob target names, with each target once.
+    fn glob_successors(&self, target: &[String]) -> &[Vec<String>] {
+        let key = target.join("::");
+        if self.is_opaque(&key) {
+            return &[];
+        }
+        self.globs.get(&key).map_or(&[][..], Vec::as_slice)
+    }
+
+    /// Whether nothing can be said about what the glob target `target`
+    /// provides: it is no real path, its own text or the text of a path
+    /// below it is ambiguous, or a module on the way to it imports or globs.
+    fn is_unknown(&self, target: &[String]) -> bool {
+        let key = target.join("::");
+        target.is_empty()
+            || is_ambiguous(&key)
+            || self
+                .follows()
+                .ambiguous
+                .iter()
+                .any(|path| path.starts_with(&key))
+            || self.leads_anywhere(target)
+    }
+
+    /// The component of globs that the target `target` is in. The graph
+    /// below the target is split into components once (Tarjan's algorithm,
+    /// iterative), and each component is kept for every target in it.
+    fn provided(&self, target: &[String]) -> Rc<Comp> {
+        if let Some(found) = self.provided.borrow().get(target) {
             return Rc::clone(found);
         }
-        let (follows, ambiguous) = self.follows();
-        let mut names: HashSet<String> = HashSet::new();
-        let mut seen: HashSet<String> = HashSet::new();
-        let mut open = false;
-        let mut pending = vec![target.to_vec()];
-        while let Some(path) = pending.pop() {
-            let key = path.join("::");
-            if !seen.insert(key.clone()) {
+        struct Node {
+            path: Vec<String>,
+            next: usize,
+            index: usize,
+            low: usize,
+            on_stack: bool,
+        }
+        #[derive(Default)]
+        struct Walk {
+            nodes: Vec<Node>,
+            ids: HashMap<Vec<String>, usize>,
+            stack: Vec<usize>,
+            calls: Vec<usize>,
+        }
+        impl Walk {
+            fn enter(&mut self, path: &[String]) {
+                let id = self.nodes.len();
+                self.nodes.push(Node {
+                    path: path.to_vec(),
+                    next: 0,
+                    index: id,
+                    low: id,
+                    on_stack: true,
+                });
+                self.ids.insert(path.to_vec(), id);
+                self.stack.push(id);
+                self.calls.push(id);
+            }
+        }
+        let mut walk = Walk::default();
+        walk.enter(target);
+        while let Some(&v) = walk.calls.last() {
+            let successors = self.glob_successors(&walk.nodes[v].path);
+            if let Some(w_path) = successors.get(walk.nodes[v].next) {
+                walk.nodes[v].next += 1;
+                if self.provided.borrow().contains_key(w_path.as_slice()) {
+                    continue;
+                }
+                match walk.ids.get(w_path.as_slice()).copied() {
+                    Some(w) if walk.nodes[w].on_stack => {
+                        walk.nodes[v].low = walk.nodes[v].low.min(walk.nodes[w].index);
+                    }
+                    Some(_) => {}
+                    None => walk.enter(w_path),
+                }
                 continue;
             }
-            if *ambiguous || is_ambiguous(&key) || path.is_empty() || self.leads_anywhere(&path) {
-                open = true;
-                break;
+            walk.calls.pop();
+            if let Some(&parent) = walk.calls.last() {
+                walk.nodes[parent].low = walk.nodes[parent].low.min(walk.nodes[v].low);
             }
-            if let Some(next) = follows.get(&key) {
-                names.extend(next.iter().cloned());
+            if walk.nodes[v].low != walk.nodes[v].index {
+                continue;
             }
-            if !self.is_opaque(&key) {
-                pending.extend(self.globs.get(&key).into_iter().flatten().cloned());
+            let mut members: Vec<usize> = Vec::new();
+            while let Some(m) = walk.stack.pop() {
+                walk.nodes[m].on_stack = false;
+                members.push(m);
+                if m == v {
+                    break;
+                }
+            }
+            let paths: HashSet<&[String]> = members
+                .iter()
+                .map(|&m| walk.nodes[m].path.as_slice())
+                .collect();
+            self.finish_component(&paths);
+        }
+        Rc::clone(&self.provided.borrow()[target])
+    }
+
+    /// Record the component of globs that is made of the targets `members`,
+    /// which lead to components that are recorded already.
+    fn finish_component(&self, members: &HashSet<&[String]>) {
+        let follows = self.follows();
+        let mut own: HashSet<String> = HashSet::new();
+        let mut open = false;
+        let mut links: Vec<Rc<Comp>> = Vec::new();
+        for path in members {
+            if let Some(next) = follows.next.get(&path.join("::")) {
+                own.extend(next.iter().cloned());
+            }
+            open |= self.is_unknown(path);
+            for successor in self.glob_successors(path) {
+                if members.contains(successor.as_slice()) {
+                    continue;
+                }
+                let comp = Rc::clone(&self.provided.borrow()[successor.as_slice()]);
+                if !links.iter().any(|l| Rc::ptr_eq(l, &comp)) {
+                    links.push(comp);
+                }
             }
         }
-        if open {
-            names.clear();
+        let mut comp = Comp {
+            own,
+            open,
+            links,
+            all: None,
+        };
+        if comp.open {
+            comp.own.clear();
+            comp.links.clear();
+        } else if comp.links.len() > 1 {
+            match comp.closure() {
+                Some(all) => comp.all = Some(all),
+                None => {
+                    comp.open = true;
+                    comp.own.clear();
+                    comp.links.clear();
+                }
+            }
         }
         #[cfg(test)]
-        self.index_entries
-            .set(self.index_entries.get() + names.len());
-        let found = Rc::new(Provided { names, open });
-        self.provided.borrow_mut().insert(start, Rc::clone(&found));
-        found
+        self.index_entries.set(
+            self.index_entries.get() + comp.own.len() + comp.all.as_ref().map_or(0, |a| a.len()),
+        );
+        let comp = Rc::new(comp);
+        let mut memo = self.provided.borrow_mut();
+        for path in members {
+            memo.insert(path.to_vec(), Rc::clone(&comp));
+        }
     }
 
     /// The positions, ascending, of the glob targets of `module` that can
@@ -1107,30 +1341,27 @@ impl<'a> Resolver<'a> {
         if first.contains(':') {
             return (0..globs.len()).collect();
         }
-        let (by_name, open) = match &*index {
-            GlobIndex::Few(provided) => {
-                return provided
+        let (by_name, groups, open) = match &*index {
+            GlobIndex::Few(comps) => {
+                return comps
                     .iter()
                     .enumerate()
-                    .filter(|(_, p)| p.open || p.names.contains(first))
+                    .filter(|(_, comp)| comp.provides(first))
                     .map(|(position, _)| position)
                     .collect();
             }
-            GlobIndex::Many { by_name, open } => (by_name, open),
+            GlobIndex::Many {
+                by_name,
+                groups,
+                open,
+            } => (by_name, groups, open),
         };
-        let named = by_name.get(first).map_or(&[][..], Vec::as_slice);
-        let mut merged = Vec::with_capacity(named.len() + open.len());
-        let (mut a, mut b) = (0, 0);
-        while a < named.len() || b < open.len() {
-            if b == open.len() || (a < named.len() && named[a] < open[b]) {
-                merged.push(named[a]);
-                a += 1;
-            } else {
-                merged.push(open[b]);
-                b += 1;
-            }
+        let mut positions: Vec<usize> = open.clone();
+        for &group in by_name.get(first).map_or(&[][..], Vec::as_slice) {
+            positions.extend(&groups[group]);
         }
-        merged
+        positions.sort_unstable();
+        positions
     }
 
     /// Resolve a path as written at a use site inside `module`.
@@ -1620,11 +1851,6 @@ mod tests {
     use super::*;
     use crate::rust::UseImport;
     use std::path::Path;
-
-    thread_local! {
-        /// Makes every resolver of the thread visit every glob target.
-        pub(super) static ALL_GLOBS: Cell<bool> = const { Cell::new(false) };
-    }
 
     fn symbol(qualified: &str, kind: SymbolKind, file: &str) -> Symbol {
         Symbol {
@@ -2160,6 +2386,159 @@ mod tests {
     }
 
     #[test]
+    fn a_package_and_its_submodules_that_glob_each_other_store_each_name_once() {
+        let subs = 500;
+        let per_sub = 20;
+        let mut w = World::default();
+        w.module("lib::pkg", &[]);
+        w.module("lib::app", &[]);
+        w.glob("lib::app", "lib::pkg");
+        for i in 0..subs {
+            let sub = format!("lib::pkg::s{i}");
+            let names: Vec<String> = (0..per_sub).map(|k| format!("n{i}_{k}")).collect();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            w.module(&sub, &names);
+            w.glob("lib::pkg", &sub);
+            w.glob(&sub, "lib::pkg");
+        }
+        let r = w.resolver();
+        r.glob_steps.set(0);
+        // A name of one of the first submodules: the search goes through the
+        // cycle, as the full search does, and ends at the first target
+        // that defines the name.
+        for i in 0..3 {
+            let hit = r.lookup(&[format!("n{i}_7")], "lib::app", None);
+            assert_eq!(
+                hit.map(|s| s.qualified.clone()),
+                Some(format!("lib::pkg::s{i}::n{i}_7"))
+            );
+        }
+        let names = subs * per_sub;
+        let entries = r.index_entries.get();
+        assert!(entries <= 4 * (subs + names), "{entries} entries");
+        let steps = r.glob_steps.get();
+        assert!(steps <= 10 * (subs + names), "{steps} steps");
+    }
+
+    #[test]
+    fn a_chain_of_globs_costs_a_little_for_each_link() {
+        let links = 10_000;
+        let mut w = World::default();
+        for i in 0..links {
+            w.module(&format!("lib::m{i}"), &[&format!("f{i}")]);
+            if i + 1 < links {
+                w.glob(&format!("lib::m{i}"), &format!("lib::m{}", i + 1));
+            }
+        }
+        let r = w.resolver();
+        r.glob_steps.set(0);
+        for i in 0..links - 3 {
+            let hit = r.lookup(&[format!("f{}", i + 3)], &format!("lib::m{i}"), None);
+            assert_eq!(
+                hit.map(|s| s.qualified.clone()),
+                Some(format!("lib::m{}::f{}", i + 3, i + 3))
+            );
+        }
+        let entries = r.index_entries.get();
+        assert!(entries <= 4 * (2 * links), "{entries} entries");
+        let steps = r.glob_steps.get();
+        assert!(steps <= 10 * links, "{steps} steps");
+    }
+
+    #[test]
+    fn a_target_that_many_modules_glob_is_stored_once() {
+        let modules = 2_000;
+        let names: Vec<String> = (0..1_000).map(|k| format!("n{k}")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut w = World::default();
+        w.module("lib::shared", &names);
+        for i in 0..modules {
+            w.module(&format!("lib::m{i}"), &[]);
+            w.glob(&format!("lib::m{i}"), "lib::shared");
+            // Each module globs it twice.
+            w.glob(&format!("lib::m{i}"), "lib::shared");
+        }
+        let r = w.resolver();
+        r.glob_steps.set(0);
+        for i in 0..modules {
+            let hit = r.lookup(&[format!("n{}", i % 1_000)], &format!("lib::m{i}"), None);
+            assert!(hit.is_some());
+        }
+        let entries = r.index_entries.get();
+        assert!(entries <= 4 * (modules + names.len()), "{entries} entries");
+        let steps = r.glob_steps.get();
+        assert!(steps <= modules, "{steps} steps: the copy is not visited");
+    }
+
+    #[test]
+    fn one_ambiguous_path_leaves_an_unrelated_barrel_indexed() {
+        let mut w = barrel_world(2_000, false, true);
+        // A symbol whose text cannot be split into segments.
+        w.symbols
+            .push(symbol("other::a:::b", SymbolKind::Function, "lib/x.ts"));
+        let r = w.resolver();
+        let asks = (0..2_000).map(|i| (module_of(i, false), format!("f{}", (i + 1) % 2_000)));
+        let steps = steps(&r, asks);
+        assert!(steps <= 10 * 2_000, "{steps} steps");
+    }
+
+    #[test]
+    fn cycles_diamonds_and_chains_give_the_same_answers() {
+        let mut w = World::default();
+        // A package whose submodules glob it back, with more than a few.
+        w.module("lib::pkg", &[]);
+        for i in 0..9 {
+            let sub = format!("lib::s{i}");
+            w.module(&sub, &[&format!("n{i}"), "dup"]);
+            w.glob("lib::pkg", &sub);
+        }
+        // Two of them lead back to it and to each other.
+        w.glob("lib::s0", "lib::pkg");
+        w.glob("lib::s1", "lib::s2");
+        w.glob("lib::s2", "lib::s1");
+        // A module that globs itself, and a glob that is listed twice.
+        w.module("lib::selfish", &["me"]);
+        w.glob("lib::selfish", "lib::selfish");
+        w.glob("lib::selfish", "lib::pkg");
+        w.glob("lib::selfish", "lib::pkg");
+        assert!(assert_same_answers(&w, &["missing"]) > 20);
+        assert_eq!(
+            found(&w, "lib::selfish", "n4").as_deref(),
+            Some("lib::s4::n4")
+        );
+        assert_eq!(
+            found(&w, "lib::selfish", "dup").as_deref(),
+            Some("lib::s0::dup")
+        );
+        let mut w = World::default();
+        // A diamond.
+        w.module("lib::top", &["t"]);
+        w.module("lib::left", &["l"]);
+        w.module("lib::right", &["r"]);
+        w.module("lib::bottom", &["b"]);
+        w.glob("lib::top", "lib::left");
+        w.glob("lib::top", "lib::right");
+        w.glob("lib::left", "lib::bottom");
+        w.glob("lib::right", "lib::bottom");
+        // A chain that is longer than the search goes.
+        for i in 0..9 {
+            w.module(&format!("lib::c{i}"), &[&format!("c{i}f")]);
+            if i < 8 {
+                w.glob(&format!("lib::c{i}"), &format!("lib::c{}", i + 1));
+            }
+        }
+        // A glob of a name that is empty.
+        w.glob("lib::top", "");
+        assert!(assert_same_answers(&w, &["missing"]) > 20);
+        assert_eq!(
+            found(&w, "lib::top", "b").as_deref(),
+            Some("lib::bottom::b")
+        );
+        assert_eq!(found(&w, "lib::c0", "c4f").as_deref(), Some("lib::c4::c4f"));
+        assert_eq!(found(&w, "lib::c0", "c8f"), None);
+    }
+
+    #[test]
     fn a_world_with_folder_barrels_gives_the_same_answers() {
         let w = barrel_world(150, true, true);
         assert!(assert_same_answers(&w, &[]) > 150);
@@ -2256,37 +2635,16 @@ mod tests {
         }
     }
 
-    /// The facts of the repository's own `crates/` folder, with the index and
-    /// without it.
+    /// The edges of the repository's own `crates/` folder, resolved with the
+    /// index and, from the same parsed files, without it (`scan_repo` checks
+    /// that they are the same).
     #[test]
-    #[ignore = "scans the crates of this repository twice; run with --ignored"]
+    #[ignore = "scans the crates of this repository; run with --ignored"]
     fn the_indexed_scan_of_this_repository_matches_the_full_one() {
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        ALL_GLOBS.with(|c| c.set(true));
-        let all_facts = crate::scan::scan_repo(crates).unwrap();
-        ALL_GLOBS.with(|c| c.set(false));
-        let indexed_facts = crate::scan::scan_repo(crates).unwrap();
-        let only_in = |a: &[Edge], b: &[Edge]| -> Vec<String> {
-            let b: HashSet<&Edge> = b.iter().collect();
-            a.iter()
-                .filter(|e| !b.contains(e))
-                .take(5)
-                .map(|e| format!("{} -> {} ({:?})", e.src, e.dst, e.kind))
-                .collect()
-        };
-        assert_eq!(
-            only_in(&all_facts.edges, &indexed_facts.edges),
-            Vec::<String>::new(),
-            "edges only the full scan has"
-        );
-        assert_eq!(
-            only_in(&indexed_facts.edges, &all_facts.edges),
-            Vec::<String>::new(),
-            "edges only the indexed scan has"
-        );
-        let all = format!("{all_facts:?}");
-        let indexed = format!("{indexed_facts:?}");
-        assert!(all.len() > 100_000);
-        assert!(all == indexed, "the scans differ");
+        crate::scan::COMPARE_WITH_FULL_GLOBS.with(|c| c.set(true));
+        let facts = crate::scan::scan_repo(crates).unwrap();
+        crate::scan::COMPARE_WITH_FULL_GLOBS.with(|c| c.set(false));
+        assert!(facts.edges.len() > 1_000);
     }
 }

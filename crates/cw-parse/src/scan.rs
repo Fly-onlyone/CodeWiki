@@ -41,6 +41,14 @@ const SKIP_DIRS: [&str; 6] = [
     ".venv",
 ];
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: `scan_repo` resolves a second time, visiting every glob target,
+    /// and says where the edges differ.
+    pub(crate) static COMPARE_WITH_FULL_GLOBS: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
 #[derive(Debug, Default)]
 pub struct RepoFacts {
     pub crates: Vec<CrateInfo>,
@@ -543,9 +551,39 @@ pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
             })
             .filter_map(|s| s.qualified.split("::").next()),
     );
+    #[cfg(test)]
+    let reference = COMPARE_WITH_FULL_GLOBS.with(std::cell::Cell::get).then(|| {
+        let resolver =
+            Resolver::new(&facts.symbols, &parsed, roots.clone()).with_crates(&facts.crates);
+        resolver.visit_all_globs(true);
+        resolver.resolve(&parsed)
+    });
     let resolved = Resolver::new(&facts.symbols, &parsed, roots)
         .with_crates(&facts.crates)
         .resolve(&parsed);
+    #[cfg(test)]
+    if let Some(reference) = reference {
+        let only_in = |a: &[Edge], b: &[Edge]| -> Vec<String> {
+            let b: HashSet<&Edge> = b.iter().collect();
+            a.iter()
+                .filter(|e| !b.contains(e))
+                .take(5)
+                .map(|e| format!("{} -> {} ({:?})", e.src, e.dst, e.kind))
+                .collect()
+        };
+        assert_eq!(
+            only_in(&reference.edges, &resolved.edges),
+            Vec::<String>::new(),
+            "edges only the full search has"
+        );
+        assert_eq!(
+            only_in(&resolved.edges, &reference.edges),
+            Vec::<String>::new(),
+            "edges only the indexed search has"
+        );
+        assert!(reference.edges == resolved.edges);
+        assert!(reference.external_uses == resolved.external_uses);
+    }
     facts.edges = resolved.edges;
     facts.external_uses = resolved.external_uses;
     facts.symbols.sort_by(|a, b| a.qualified.cmp(&b.qualified));

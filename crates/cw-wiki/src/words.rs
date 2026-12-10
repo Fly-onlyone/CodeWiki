@@ -53,11 +53,12 @@ pub(crate) fn span(text: &str) -> String {
     format!("`{flat}`")
 }
 
-/// A path in a code span. A path without a backtick stands as it is; one
-/// with a backtick goes through [`span`], so that the rest of its name
-/// cannot read as a tag or a link.
+/// A path in a code span. A path stands as it is; one with a backtick, a
+/// control or invisible character, or one that reads as a file with a line
+/// number, goes through [`span`], so that the rest of its name cannot read as
+/// a tag or a link.
 pub(crate) fn path_span(path: &str) -> String {
-    if path.contains('`') {
+    if path.contains(|c: char| c == '`' || c.is_control() || is_invisible(c)) || is_line_ref(path) {
         span(path)
     } else {
         format!("`{path}`")
@@ -92,6 +93,23 @@ mod tests {
         assert_eq!(title_case("hash"), "Hash");
         assert_eq!(title_case("note_lifecycle"), "Note Lifecycle");
         assert_eq!(title_case("cw-core"), "Cw Core");
+    }
+
+    #[test]
+    fn a_path_span_changes_only_a_path_that_can_break_a_note() {
+        for path in [
+            "src/a b.rs",
+            "a.b/c-d_e+f@g.rs",
+            "src/ünï/日本.rs",
+            ".github/workflows/ci.yml",
+            "src/v1.2/x:y",
+        ] {
+            assert_eq!(path_span(path), format!("`{path}`"), "{path}");
+        }
+        assert_eq!(path_span("a`b #x.yml"), "`a'b #x.yml`");
+        assert_eq!(path_span("a\nb.rs"), "`a b.rs`");
+        assert_eq!(path_span("a\u{202e}b.rs"), "`a b.rs`");
+        assert_eq!(path_span("src/v1.2:3"), "`src/v1.2:3 `");
     }
 
     #[test]

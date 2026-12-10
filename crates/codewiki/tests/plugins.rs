@@ -21,6 +21,34 @@ fn read(rel: &str) -> String {
         .replace("\r\n", "\n")
 }
 
+/// The folder of the bridge's source files.
+const BRIDGE: &str = "crates/codewiki-mcp/src";
+
+/// The text of the bridge's source files, those of its tests left out: the
+/// bridge is several files, and a sentence only a test says is not one the
+/// bridge says.
+fn bridge_source() -> String {
+    fn collect(dir: &Path, text: &mut String) {
+        let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        paths.sort();
+        for path in paths {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if path.is_dir() && name != "tests" {
+                collect(&path, text);
+            } else if path.is_file() && name.ends_with(".rs") && name != "tests.rs" {
+                let source = std::fs::read_to_string(&path).unwrap();
+                text.push_str(&source.replace("\r\n", "\n"));
+            }
+        }
+    }
+    let mut text = String::new();
+    collect(&repo().join(BRIDGE), &mut text);
+    text
+}
+
 fn json(rel: &str) -> Value {
     serde_json::from_str(&read(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
 }
@@ -171,7 +199,7 @@ fn every_hook_has_a_short_timeout(plugin: &str, count: usize) {
 #[test]
 fn the_sync_order_follows_what_a_sync_answers() {
     const PHRASE: &str = "notes wait for an explanation";
-    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let bridge = bridge_source();
     assert!(bridge.contains(&format!("{{}} {PHRASE}: ")), "the bridge");
     let briefing = read("crates/cw-wiki/src/briefing.rs");
     assert!(
@@ -519,10 +547,25 @@ fn the_claude_readme_names_the_notes_about_ci() {
 }
 
 fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str) {
-    use NoteKind::*;
     let skill = read(&format!("{plugin}/skills/write-notes/SKILL.md"));
+    skill_names_the_bridges_tools(&skill);
+    skill_describes_the_sections_and_the_numbers(plugin, model, &skill);
+    skill_explains_the_notes_about_tests(plugin, &skill);
+    skill_explains_the_notes_about_ci(plugin, &skill);
+    // It sends the agent to the reference beside it, which exists.
+    assert!(skill.contains("`pictures.md`"));
+    assert!(
+        repo()
+            .join(plugin)
+            .join("skills/write-notes/pictures.md")
+            .is_file()
+    );
+}
+
+/// Every tool, argument and answer of the bridge that the skill names is real.
+fn skill_names_the_bridges_tools(skill: &str) {
     // Every tool it tells an agent to call is one the bridge has.
-    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let bridge = bridge_source();
     for tool in [
         "sync_wiki",
         "list_waiting_notes",
@@ -539,7 +582,8 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
     for argument in ["folder", "files", "limit", "claim", "base", "read", "model"] {
         assert!(skill.contains(&format!("`{argument}`")), "{argument}");
         assert!(
-            bridge.contains(&format!("    {argument}: ")),
+            bridge.contains(&format!("    {argument}: "))
+                || bridge.contains(&format!("    pub(crate) {argument}: ")),
             "no tool takes {argument}"
         );
     }
@@ -556,7 +600,12 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         assert!(skill.contains(answer), "the skill lacks `{answer}`");
         assert!(bridge.contains(answer), "the bridge never says `{answer}`");
     }
+}
 
+/// Each section an agent writes is described, and the numbers the skill states
+/// are the ones the backend holds an agent to.
+fn skill_describes_the_sections_and_the_numbers(plugin: &str, model: &str, skill: &str) {
+    use NoteKind::*;
     // Each section an agent writes, of every kind of note, is described.
     for kind in [
         Flow,
@@ -592,6 +641,12 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
         )),
         "{plugin}"
     );
+}
+
+/// The sections about tests: when to write them, what they hold, what to
+/// leave to the rules, and the note that waits for only one of them.
+fn skill_explains_the_notes_about_tests(plugin: &str, skill: &str) {
+    use NoteKind::*;
     // The sections about tests: when to write them, what they hold, what to
     // leave to the rules, and the note that waits for only one of them.
     assert_eq!(cw_vault::TESTS_SECTION, "What the tests protect");
@@ -636,6 +691,12 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
             "{plugin}: the skill lacks `{needle}`"
         );
     }
+}
+
+/// The notes about CI: the three sections of a workflow note, the rule about
+/// secrets, the file that does not parse, and the guide.
+fn skill_explains_the_notes_about_ci(plugin: &str, skill: &str) {
+    use NoteKind::*;
     // The notes about CI: the three sections of a workflow note, the rule
     // about secrets, the file that does not parse, and the guide.
     assert_eq!(
@@ -690,14 +751,6 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
             "the rules never write `{sentence}`"
         );
     }
-    // It sends the agent to the reference beside it, which exists.
-    assert!(skill.contains("`pictures.md`"));
-    assert!(
-        repo()
-            .join(plugin)
-            .join("skills/write-notes/pictures.md")
-            .is_file()
-    );
 }
 
 /// The tools the skill `using-codewiki` and the bridge's instructions name
@@ -705,7 +758,7 @@ fn write_notes_skill_follows_the_tools_and_the_limits(plugin: &str, model: &str)
 /// Claude Code copy says how to load deferred tools.
 #[test]
 fn using_codewiki_skills_name_the_tools_the_bridge_has() {
-    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let bridge = bridge_source();
     let tools = [
         "get_overview",
         "get_architecture",
@@ -937,9 +990,13 @@ fn batch_and_claim_texts_follow_the_backend() {
         (format!("{CLAUDE}/skills/write-notes/SKILL.md"), 1),
         (format!("{CODEX}/skills/write-notes/SKILL.md"), 1),
         (format!("{CLAUDE}/agents/note-writer.md"), 0),
-        ("crates/codewiki-mcp/src/main.rs".to_string(), 2),
+        (BRIDGE.to_string(), 2),
     ] {
-        let minutes = kept_minutes(&read(&file));
+        let minutes = kept_minutes(&if file == BRIDGE {
+            bridge_source()
+        } else {
+            read(&file)
+        });
         assert!(minutes.len() >= at_least, "{file}: {minutes:?}");
         assert!(
             minutes.iter().all(|m| *m == CLAIM_MINUTES),
@@ -988,7 +1045,7 @@ fn proposal_reviewer_agent_decides_through_the_review_tools() {
 
 #[test]
 fn both_plugins_carry_the_review_policy_and_the_bridge_refusals() {
-    let bridge = read("crates/codewiki-mcp/src/main.rs");
+    let bridge = bridge_source();
     let off = "The user decides proposals: auto review is off. Leave them for the user.";
     let retire = "Deleting notes always waits for the user: hold this proposal with your reason.";
     for refusal in [off, retire] {

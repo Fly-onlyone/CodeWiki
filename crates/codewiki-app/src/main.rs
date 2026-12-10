@@ -338,11 +338,13 @@ enum ContextCommand {
 /// A note being edited.
 /// A diagram of the page, opened over the window to be enlarged.
 struct DiagramViewer {
-    /// What the diagram is known by: its palette and its Mermaid source.
+    /// What the note's picture of the diagram is known by: its palette, its
+    /// Mermaid source and the scale it was asked for.
     key: diagrams::Key,
-    /// The diagram as the note shows it, one pixel per unit.
-    image: std::sync::Arc<Image>,
-    /// Its natural size, in design units.
+    /// The diagram as the note shows it.
+    image: std::sync::Arc<RenderImage>,
+    /// Its natural size, in design units: its picture's size over the scale
+    /// the picture was drawn at.
     size: (f32, f32),
     /// Where the diagram sits in the stage; `None` until the stage has been
     /// measured, which the first paint does.
@@ -638,12 +640,20 @@ struct AppView {
     /// Markdown of the current page, ready for the viewer.
     rendered: String,
     /// Diagrams of the current page, addressed by index from `rendered`.
-    diagrams: Vec<std::sync::Arc<Image>>,
+    diagrams: Vec<diagrams::Picture<RenderImage>>,
     /// Every diagram drawn so far, and those still to draw.
-    diagram_store: diagrams::Diagrams,
+    diagram_store: diagrams::Diagrams<RenderImage>,
     /// The Mermaid source of each of `diagrams`, for the viewer to draw one
     /// again with more pixels.
     diagram_sources: Vec<String>,
+    /// The scale (`diagrams::scale_key`) the page's diagrams were asked for.
+    diagram_scale: u32,
+    /// What the app's own fences in `rendered` carry (`markdown::nonce`).
+    fence_nonce: String,
+    /// Whether a release of the pictures that wait is set for the next frame.
+    release_scheduled: bool,
+    /// Device pixels to each of GPUI's pixels, from the last frame.
+    display_scale: f32,
     /// The diagram in the viewer. It stays after the viewer has closed, which
     /// is what fades out.
     diagram_viewer: Option<DiagramViewer>,
@@ -655,7 +665,7 @@ struct AppView {
     diagram_bounds: Rc<std::cell::Cell<[f32; 4]>>,
     /// The diagram the viewer last showed, drawn with more pixels so that it
     /// stays sharp when enlarged. One is kept: each is tens of megabytes.
-    sharp_diagram: Option<(diagrams::Key, std::sync::Arc<Image>)>,
+    sharp_diagram: Option<(diagrams::Key, std::sync::Arc<RenderImage>)>,
     graph: Option<std::rc::Rc<graph::GraphData>>,
     /// Graph camera; `None` until the view has been fitted once.
     camera: Option<graph::Camera>,
@@ -930,6 +940,10 @@ impl AppView {
             diagrams: Vec::new(),
             diagram_store: diagrams::Diagrams::default(),
             diagram_sources: Vec::new(),
+            diagram_scale: diagrams::scale_key(1.0),
+            fence_nonce: String::new(),
+            release_scheduled: false,
+            display_scale: 1.0,
             diagram_viewer: None,
             diagram_open: false,
             diagram_focus: cx.focus_handle(),
@@ -2541,7 +2555,7 @@ impl AppView {
         };
         let (path, original) = (path.clone(), text.clone());
         let value = original.replace("\r\n", "\n");
-        let shown = markdown::prepare_note_with(&value, &[], |_| markdown::Diagram::Source);
+        let shown = markdown::prepare_note_with(&value, &[], "", |_| markdown::Diagram::Source);
         let preview = cx.new(|cx| TextViewState::markdown(&shown, cx));
         let state = cx.new(|cx| {
             EditorState::new(window, cx)
@@ -3134,7 +3148,10 @@ impl AppView {
         };
         // The diagram in the viewer belongs to the page that was left.
         self.diagram_open = false;
-        self.diagram_viewer = None;
+        self.retire_viewer_pictures();
+        // The fences of the app's own in this page's text carry this value
+        // for as long as the page, whatever prepares its text again.
+        self.fence_nonce = markdown::nonce();
         // The switch is a file another program may change; read it whenever
         // the page opens, by a click, Back or a tab.
         if matches!(self.page, Page::Waiting) {
@@ -3555,6 +3572,11 @@ impl AppView {
         file.is_file().then_some(file)
     }
 
+    /// The scale the note's diagrams are drawn at now, as a store key.
+    fn wanted_diagram_scale(&self) -> u32 {
+        diagrams::scale_key(diagrams::drawing_scale(zoom::factor(), self.display_scale))
+    }
+
     /// Build the viewer's Markdown for the current page. Nothing is drawn
     /// here: a diagram comes from the store, and one the store does not have
     /// yet leaves a line in its place until `draw_queued_diagrams` has it.
@@ -3562,25 +3584,37 @@ impl AppView {
         self.diagrams.clear();
         self.diagram_sources.clear();
         let palette = self.palette;
+        self.diagram_scale = self.wanted_diagram_scale();
+        let scale = self.diagram_scale;
+        let mut asked: Vec<String> = Vec::new();
+        // The nonce is the page's, made in `show_page`: the same reader keeps
+        // the parser it was given, so a new value here would leave the
+        // app's fences as code.
+        let nonce = self.fence_nonce.clone();
         self.rendered = match &self.page {
             Page::Note { text, .. } => {
                 let diagrams = &mut self.diagrams;
                 let sources = &mut self.diagram_sources;
                 let store = &mut self.diagram_store;
+                let asked = &mut asked;
                 let headings: Vec<&str> = self
                     .figures
                     .iter()
                     .map(|(heading, _)| heading.as_str())
                     .collect();
-                markdown::prepare_note_with(text, &headings, |source| {
-                    match store.lookup(source, palette) {
-                        diagrams::Lookup::Ready(Some(image)) => {
-                            diagrams.push(image);
+                markdown::prepare_note_with(text, &headings, &nonce, |source| {
+                    // A picture of another scale stands in while this one is
+                    // drawn, so that the page does not jump.
+                    asked.push(source.to_string());
+                    match store.lookup(source, palette, scale) {
+                        diagrams::Lookup::Ready(Some(picture))
+                        | diagrams::Lookup::Pending(Some(picture)) => {
+                            diagrams.push(picture);
                             sources.push(source.to_string());
                             markdown::Diagram::Image(diagrams.len() - 1)
                         }
                         diagrams::Lookup::Ready(None) => markdown::Diagram::Source,
-                        diagrams::Lookup::Pending => markdown::Diagram::Drawing,
+                        diagrams::Lookup::Pending(None) => markdown::Diagram::Drawing,
                     }
                 })
             }
@@ -3594,6 +3628,52 @@ impl AppView {
             | Page::Waiting
             | Page::Settings(_) => String::new(),
         };
+        // The pictures at other scales go, except those that stand in for one
+        // still being drawn.
+        self.diagram_store.drop_other_scales(scale, &asked);
+    }
+
+    /// Let go of the viewer's pictures, its note picture and the sharper one:
+    /// the store releases each once nothing else holds it.
+    fn retire_viewer_pictures(&mut self) {
+        if let Some(viewer) = self.diagram_viewer.take() {
+            self.diagram_store.let_go(viewer.image);
+        }
+        if let Some((_, image)) = self.sharp_diagram.take() {
+            self.diagram_store.let_go(image);
+        }
+    }
+
+    /// Release what can be released, once the viewer's fade is over (so
+    /// `viewer_shown` is false) its pictures too, and have what still waits
+    /// released after the next frame. A block renderer of the text view that
+    /// was drawn last holds the page's old pictures until this frame has
+    /// replaced it.
+    fn settle_diagrams(&mut self, viewer_shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !viewer_shown {
+            self.retire_viewer_pictures();
+        }
+        self.release_dropped_diagrams(Some(window), cx);
+        if self.diagram_store.has_waiting() && !self.release_scheduled {
+            self.release_scheduled = true;
+            let view = cx.entity().downgrade();
+            window.on_next_frame(move |window, cx| {
+                _ = view.update(cx, |this, cx| {
+                    this.release_scheduled = false;
+                    this.release_dropped_diagrams(Some(window), cx);
+                });
+            });
+        }
+    }
+
+    /// Drop from GPUI's atlas the pictures the store let go of and neither
+    /// the page nor the viewer holds: a painted picture keeps its texture, and
+    /// its decoded copy (up to 64 MB), until told. `window` is the window
+    /// that is being drawn, when there is one.
+    fn release_dropped_diagrams(&mut self, mut window: Option<&mut Window>, cx: &mut App) {
+        for image in self.diagram_store.take_released() {
+            cx.drop_image(image, window.as_deref_mut());
+        }
     }
 
     /// Draw the diagrams `prepare_page` found missing, off the UI thread, then
@@ -3604,30 +3684,66 @@ impl AppView {
         if jobs.is_empty() {
             return;
         }
+        let renderer = cx.svg_renderer();
         cx.spawn(async move |this, cx| {
             let drawn = cx
                 .background_executor()
                 .spawn(async move {
                     jobs.into_iter()
-                        .map(|(palette, source)| {
+                        .map(|(palette, source, scale)| {
                             let started = std::time::Instant::now();
-                            let image = cw_mermaid::render_png(&source, palette).ok().map(|png| {
-                                std::sync::Arc::new(Image::from_bytes(ImageFormat::Png, png))
-                            });
+                            // `Ok(None)`: not a diagram that can be drawn, for
+                            // good. `Err`: a picture that would not decode,
+                            // which may pass.
+                            let picture = match cw_mermaid::render_png_drawn(
+                                &source,
+                                palette,
+                                diagrams::key_scale(scale),
+                            ) {
+                                Err(_) => Ok(None),
+                                Ok(drawn) => {
+                                    // Decoded once, here: the view shows the
+                                    // decoded picture, so that it can be
+                                    // dropped from the atlas when let go.
+                                    diagram_view::png_size(&drawn.png)
+                                        .ok_or_else(|| "no PNG header".to_string())
+                                        .and_then(|pixels| {
+                                            let image =
+                                                Image::from_bytes(ImageFormat::Png, drawn.png)
+                                                    .to_image_data(renderer.clone())
+                                                    .map_err(|e| e.to_string())?;
+                                            Ok(Some(diagrams::Picture {
+                                                image,
+                                                pixels,
+                                                asked: scale,
+                                                scale: drawn.scale,
+                                            }))
+                                        })
+                                }
+                            };
                             log::debug!("diagram drawn in {} ms", started.elapsed().as_millis());
-                            ((palette, source), image)
+                            ((palette, source, scale), picture)
                         })
                         .collect::<Vec<_>>()
                 })
                 .await;
             _ = this.update(cx, |this, cx| {
-                for (key, image) in drawn {
-                    this.diagram_store.store(key, image);
+                for (key, picture) in drawn {
+                    match picture {
+                        Ok(picture) => this.diagram_store.store(key, picture),
+                        Err(error) => {
+                            // Never the diagram's text.
+                            if this.diagram_store.fail(key) {
+                                log::warn!("a diagram's picture would not decode: {error}");
+                            }
+                        }
+                    }
                 }
                 // The page may have changed meanwhile; the store answers for
                 // whichever page is shown now. The page's serial stays, so
                 // its scroll position and selection do too.
                 this.prepare_page();
+                this.release_dropped_diagrams(None, cx);
                 this.page_filled = Some(ready::Fill::Diagrams);
                 cx.notify();
             });
@@ -4332,10 +4448,6 @@ impl AppView {
         if let Some(target) = url.strip_prefix(NOTE_SCHEME) {
             let new_tab = window.modifiers().control;
             self.run_action_with(&Action::Note(markdown::decode(target)), new_tab, cx);
-        } else if let Some(index) = url.strip_prefix(markdown::OPEN_DIAGRAM_SCHEME) {
-            if let Ok(index) = index.parse() {
-                self.open_diagram(index, window, cx);
-            }
         } else if url.starts_with("https://") || url.starts_with("http://") {
             cx.open_url(url);
         }
@@ -4344,24 +4456,22 @@ impl AppView {
     /// Open a diagram of the page in the viewer, fitted into the window. A
     /// note narrows a wide diagram to its column; here it can be enlarged.
     fn open_diagram(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(image), Some(source)) = (
+        let (Some(picture), Some(source)) = (
             self.diagrams.get(index).cloned(),
             self.diagram_sources.get(index).cloned(),
         ) else {
             return;
         };
-        let Some((width, height)) = diagram_view::png_size(image.bytes()) else {
-            return;
-        };
+        let pixels = picture.pixels;
         self.close_theme_menu(false, window, cx);
         if self.palette_open {
             self.toggle_palette(window, cx);
         }
-        let key = (self.palette, source);
+        let key = (self.palette, source, picture.asked);
         self.diagram_viewer = Some(DiagramViewer {
             key: key.clone(),
-            image,
-            size: (width as f32, height as f32),
+            image: picture.image,
+            size: diagram_view::units(pixels, picture.scale),
             camera: None,
             drag_last: None,
         });
@@ -4370,7 +4480,7 @@ impl AppView {
         // when a diagram was last open.
         self.diagram_bounds.set([0.0; 4]);
         window.focus(&self.diagram_focus, cx);
-        self.sharpen_diagram(key, cx);
+        self.sharpen_diagram(key, diagram_view::sharp_scale(picture.scale), cx);
         cx.notify();
     }
 
@@ -4384,9 +4494,10 @@ impl AppView {
     }
 
     /// Draw the viewer's diagram again with more pixels, off the UI thread,
-    /// and show that once it is there. The note's picture has one pixel per
-    /// unit, which blurs as soon as the viewer enlarges it.
-    fn sharpen_diagram(&mut self, key: diagrams::Key, cx: &mut Context<Self>) {
+    /// at `scale` pixels per unit, and show that once it is there. The note's
+    /// picture has the pixels its zoom needs, which blur as soon as the viewer
+    /// enlarges it.
+    fn sharpen_diagram(&mut self, key: diagrams::Key, scale: f32, cx: &mut Context<Self>) {
         if self
             .sharp_diagram
             .as_ref()
@@ -4394,14 +4505,16 @@ impl AppView {
         {
             return;
         }
+        let renderer = cx.svg_renderer();
         cx.spawn(async move |this, cx| {
-            let (palette, source) = key.clone();
+            let (palette, source, _) = key.clone();
             let image = cx
                 .background_executor()
                 .spawn(async move {
-                    cw_mermaid::render_png_scaled(&source, palette, diagram_view::SHARP_SCALE)
+                    let png = cw_mermaid::render_png_scaled(&source, palette, scale).ok()?;
+                    Image::from_bytes(ImageFormat::Png, png)
+                        .to_image_data(renderer)
                         .ok()
-                        .map(|png| std::sync::Arc::new(Image::from_bytes(ImageFormat::Png, png)))
                 })
                 .await;
             _ = this.update(cx, |this, cx| {
@@ -4411,8 +4524,8 @@ impl AppView {
                     this.diagram_open && this.diagram_viewer.as_ref().is_some_and(|v| v.key == key);
                 if let (true, Some(image)) = (wanted, image) {
                     if let Some((_, old)) = this.sharp_diagram.replace((key, image)) {
-                        // GPUI keeps the decoded picture until it is told.
-                        old.remove_asset(cx);
+                        // GPUI keeps the texture until it is told.
+                        cx.drop_image(old, None);
                     }
                     cx.notify();
                 }
@@ -5283,7 +5396,6 @@ impl AppView {
                     .label(if full { name.clone() } else { n.to_string() })
                     .tooltip(name)
                     .small()
-                    .disabled(n == 0)
                     .on_click(cx.listener(|this, _, _, cx| this.open_waiting(cx)))
             })
             .child(
@@ -5626,7 +5738,7 @@ impl AppView {
             .when_some(camera.filter(|_| measured), |stage, camera| {
                 let [x, y, w, h] = diagram_view::frame(&camera, size, (width, height));
                 stage.child(
-                    img(ImageSource::Image(image))
+                    img(ImageSource::Render(image))
                         .absolute()
                         .left(px(x))
                         .top(px(y))
@@ -5835,7 +5947,7 @@ impl AppView {
         let closed = value
             .get(cursor..)
             .is_some_and(|rest| rest.starts_with("]]"));
-        let preview = markdown::prepare_note_with(&value, &[], |_| markdown::Diagram::Source);
+        let preview = markdown::prepare_note_with(&value, &[], "", |_| markdown::Diagram::Source);
         editing
             .preview
             .update(cx, |state, cx| state.set_text(&preview, cx));
@@ -6076,16 +6188,36 @@ impl AppView {
                     };
                     let mut note = TextView::new(&reader.state)
                         .scrollable(true)
-                        .image_source(move |uri| {
-                            uri.strip_prefix(markdown::DIAGRAM_SCHEME)
-                                .and_then(|index| index.parse::<usize>().ok())
-                                .and_then(|index| diagrams.get(index).cloned())
-                                .map(ImageSource::Image)
-                                .unwrap_or_else(|| uri.clone().into())
+                        .on_link_click({
+                            let view = view.clone();
+                            move |url, _, window, cx| {
+                                let url = url.to_string();
+                                _ = view.update(cx, |this, cx| this.follow_link(&url, window, cx));
+                            }
                         })
-                        .on_link_click(move |url, _, window, cx| {
-                            let url = url.to_string();
-                            _ = view.update(cx, |this, cx| this.follow_link(&url, window, cx));
+                        .markdown_block_parser({
+                            let nonce = self.fence_nonce.clone();
+                            // Only a fence with the page's nonce is the app's;
+                            // any other is the note's own code.
+                            move |node, _| match node {
+                                markdown_ast::Node::Code(code) => {
+                                    let index = markdown::app_block(
+                                        markdown::DIAGRAM_BLOCK,
+                                        code.lang.as_deref(),
+                                        &code.value,
+                                        &nonce,
+                                    )?;
+                                    Some(MarkdownNode::new(markdown::DIAGRAM_BLOCK, index))
+                                }
+                                _ => None,
+                            }
+                        })
+                        .markdown_block_renderer(markdown::DIAGRAM_BLOCK, {
+                            let view = view.clone();
+                            move |node, _, _| {
+                                let index = node.data::<usize>().copied().unwrap_or_default();
+                                diagram_block(&diagrams, index, &view)
+                            }
                         });
                     // The illustration is a block of the note itself: it
                     // keeps the note's column and scrolls with its text.
@@ -6093,15 +6225,21 @@ impl AppView {
                     if !self.figures.is_empty() {
                         let figures = self.figures.clone();
                         note = note
-                            .markdown_block_parser(|node, _| match node {
-                                markdown_ast::Node::Code(code)
-                                    if code.lang.as_deref() == Some(markdown::FIGURE_BLOCK) =>
-                                {
-                                    // The block holds its picture's number.
-                                    let index = markdown::figure_index(&code.value)?;
-                                    Some(MarkdownNode::new(markdown::FIGURE_BLOCK, index))
+                            .markdown_block_parser({
+                                let nonce = self.fence_nonce.clone();
+                                move |node, _| match node {
+                                    markdown_ast::Node::Code(code) => {
+                                        // The block holds its picture's number.
+                                        let index = markdown::app_block(
+                                            markdown::FIGURE_BLOCK,
+                                            code.lang.as_deref(),
+                                            &code.value,
+                                            &nonce,
+                                        )?;
+                                        Some(MarkdownNode::new(markdown::FIGURE_BLOCK, index))
+                                    }
+                                    _ => None,
                                 }
-                                _ => None,
                             })
                             .markdown_block_renderer(markdown::FIGURE_BLOCK, move |node, _, cx| {
                                 let picture = node
@@ -6779,6 +6917,44 @@ fn zone_label(zone: &str) -> String {
     }
 }
 
+/// A drawn diagram of a note, as wide as its labels need to read like the
+/// text around it and no wider than the column. GPUI shows a picture pixel
+/// for pixel, so the picture is shown at its size in diagram units (its
+/// pixels over the pixels per unit it has), times the zoom. A click opens it
+/// in the viewer.
+fn diagram_block(
+    diagrams: &[diagrams::Picture<RenderImage>],
+    index: usize,
+    view: &WeakEntity<AppView>,
+) -> AnyElement {
+    let Some(picture) = diagrams.get(index) else {
+        return div().into_any_element();
+    };
+    let image = &picture.image;
+    let (width, height) = diagram_view::units(picture.pixels, picture.scale);
+    let view = view.clone();
+    div()
+        .w_full()
+        .py_2()
+        .child(
+            div()
+                .id(("diagram", index))
+                .w(px(width))
+                .max_w(relative(1.))
+                .aspect_ratio(width / height)
+                .cursor_pointer()
+                .on_click(move |_, window, cx| {
+                    _ = view.update(cx, |this, cx| this.open_diagram(index, window, cx));
+                })
+                .child(
+                    img(ImageSource::Render(image.clone()))
+                        .size_full()
+                        .object_fit(ObjectFit::Contain),
+                ),
+        )
+        .into_any_element()
+}
+
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = if cx.theme().is_dark() {
@@ -6786,12 +6962,18 @@ impl Render for AppView {
         } else {
             cw_mermaid::Palette::Light
         };
+        self.display_scale = window.scale_factor();
         if palette != self.palette {
             self.palette = palette;
             // The viewer's diagram is drawn in the palette that was left.
             self.close_diagram(cx);
             self.prepare_page();
+        } else if self.diagram_scale != self.wanted_diagram_scale() {
+            // A new zoom level or display: the page asks for its diagrams at
+            // the new scale.
+            self.prepare_page();
         }
+        self.release_dropped_diagrams(Some(window), cx);
         // The viewer closed, in whichever way: the keys are the app's again.
         if !self.diagram_open && self.diagram_focus.is_focused(window) {
             window.focus(&self.focus, cx);
@@ -6911,6 +7093,7 @@ impl Render for AppView {
             .should_render()
             .then(|| self.diagram_viewer_view(diagram.progress, cx))
             .flatten();
+        self.settle_diagrams(diagram.should_render(), window, cx);
         let toasts = self.toasts_view(window, cx);
         let root = v_flex()
             .id("root")

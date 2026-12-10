@@ -49,9 +49,13 @@ Modules:
 - [[Typescript Module]] — TypeScript and TSX symbol and fact extraction.
 - [[Workspace Module]] — Cargo package discovery and the file-to-module mapping.
 
+## Used by
+
+- [[Resolver]] — from `provided`
+
 ## Tested by
 
-184 tests inline in the crate's source files.
+219 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-parse

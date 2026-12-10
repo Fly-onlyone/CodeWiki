@@ -15,8 +15,8 @@ use gpui_kit::base::text::LinkHoverStyle;
 use gpui_kit::base::{TextView, TextViewStyle};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{
-    App, FontWeight, HighlightStyle, Overflow, StyleRefinement, Styled as _, UnderlineStyle,
-    relative, rems,
+    App, FontWeight, HighlightStyle, Overflow, Pixels, StyleRefinement, Styled as _,
+    UnderlineStyle, relative, rems,
 };
 
 use crate::icons::Hue;
@@ -44,6 +44,22 @@ const INLINE_CODE_FILL: f32 = 0.14;
 /// Opacity of the tertiary color laid over a quote. The value was chosen by
 /// eye on 2026-11-13, when the fill was the primary color.
 const QUOTE_FILL: f32 = 0.14;
+
+/// Size of the text in a code block as a multiple of the body size: that of
+/// inline code, so that code reads the same wherever it stands.
+const CODE_SCALE: f32 = 0.875;
+
+/// The size of a code block's text, given the body size at the current zoom.
+fn code_size(body: Pixels) -> Pixels {
+    body * CODE_SCALE
+}
+
+/// The text of a code block: the size of inline code, which the text view
+/// sets to 0.875 of the body (`font_size_scale` of its inline code, in
+/// gpui-base's `text` module).
+fn code_block_text(body: Pixels) -> StyleRefinement {
+    StyleRefinement::default().text_size(code_size(body))
+}
 
 /// Heading size as a multiple of the body size, by level.
 fn heading_scale(level: u8) -> f32 {
@@ -86,7 +102,7 @@ fn style(cx: &App) -> TextViewStyle {
     let mut table = StyleRefinement::default().rounded(theme.radius);
     // Let a wide table scroll sideways once its columns cannot shrink more.
     table.overflow.x = Some(Overflow::Scroll);
-    let code_block = StyleRefinement::default()
+    let code_block = code_block_text(base_size)
         .p_3()
         .rounded(theme.radius)
         .border_1()
@@ -178,6 +194,27 @@ pub fn frame(view: TextView, pane_width: f32, measure: f32, cx: &App) -> TextVie
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui_kit::AbsoluteLength;
+
+    #[test]
+    fn code_in_a_block_is_as_large_as_inline_code_at_every_zoom() {
+        for level in crate::zoom::LEVELS {
+            crate::zoom::at_factor(f32::from(level) / 100.0, || {
+                // Inline code is 0.875 of the body: 14 of 16 design units.
+                let Some(AbsoluteLength::Pixels(size)) = code_block_text(px(16.0)).text.font_size
+                else {
+                    panic!("the code block sets its text size");
+                };
+                assert!((size / px(14.0) - 1.0).abs() < 1e-4, "{level}");
+                // It follows the body size, not a fixed one.
+                let Some(AbsoluteLength::Pixels(larger)) = code_block_text(px(32.0)).text.font_size
+                else {
+                    panic!("the code block sets its text size");
+                };
+                assert!((larger / px(28.0) - 1.0).abs() < 1e-4, "{level}");
+            });
+        }
+    }
 
     #[test]
     fn the_gutter_centres_the_measure_in_a_wide_pane() {

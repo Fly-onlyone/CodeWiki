@@ -19,13 +19,13 @@ The index is a cache. Everything in it can be rebuilt from the repository and th
 
 ## How it works
 
-The crate root only declares four modules and re-exports their public types: `Index`, `NodeMetrics`, `Document`, `Hit` and `VectorRow`. The work is in the modules.
+The crate root only declares four modules and re-exports their public types: `Index`, `NodeMetrics`, `Document`, `Hit`, `VectorRow` and the constant `PINNED_TIERS`. The work is in the modules.
 
 The [[Store Module]] holds `Index`. `Index::open` creates the folders and the file, turns on WAL mode and opens the database. `Index::open_in_memory` makes one for tests. Both go through the same start-up step, which reads the schema version from the SQLite `user_version` setting. If it differs from `SCHEMA_VERSION`, every table is dropped. Then the tables are created and the version is written.
 
 `replace_facts` clears the fact tables and writes files, symbols, edges, crates and external uses in one transaction. Symbol attributes and imported names are stored as JSON text. `replace_metrics` does the same for graph scores. Reads such as `symbols`, `edges_from` and `find_symbols` return rows in a fixed order.
 
-The [[Search Module]] owns the full-text table. `Index::replace_documents` replaces the documents of the kinds named. `Index::documents` reads them back, so embedding needs no new scan. `Index::search` turns the user's words into a safe query with `fts_query` and returns ranked hits, with titles weighing five times the body.
+The [[Search Module]] owns the full-text table. `Index::replace_documents` replaces the documents of the kinds named. `Index::documents` reads them back, so embedding needs no new scan. `Index::search` turns the user's words into a safe query with `fts_query` and returns ranked hits, with titles weighing five times the body. A note titled like the query comes first, then a symbol or file named exactly like it, then notes whose title starts with the query or holds all its words. `Index::search_tiered` gives the tier of each hit, and `PINNED_TIERS` marks the tiers that a caller merging other matches keeps on top.
 
 The [[Vectors Module]] stores embedding vectors as little-endian float blobs. `store_vectors` and `upsert_vectors` write them, `prune_vectors` removes old ones, and `nearest` ranks the stored vectors by dot product. `vector_hashes` and `vector_kinds` show what is already embedded. `document_opening` gives the start of a document body for hits that have no snippet.
 
@@ -42,8 +42,8 @@ Modules:
 
 ## Depends on
 
+- [[Search Module]] — uses `EXACT_TITLES`, `Hit`, `Probe`, `TIER_BONUS`
 - [[Vectors Module]] — uses `VectorRow`, `delete`, `from_blob`, `upsert`
-- [[Search Module]] — uses `Hit`, `fts_query`
 - [[Error Module]] — uses `Result`
 - [[Store Module]] — uses `db`
 - [[Document]] — uses `Document`
@@ -57,7 +57,7 @@ Modules:
 
 ## Tested by
 
-15 tests inline in the crate's source files.
+22 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-index
@@ -69,11 +69,11 @@ The tests sit inside the crate's modules and use an in-memory index or one tempo
 
 Store: facts written come back equal, including crates and external uses. A second write replaces the first instead of adding to it. A file reopened keeps its data, also when its folder did not exist. `find_symbols` puts exact names first and treats `_` as plain text. A symbol attribute with a comma round-trips. Metadata and metrics are replaced by key.
 
-Search: a title match ranks above a body match. A kind filter, prefixes and names with underscores all match. Hostile input is never read as query syntax, so a stray quote or operator cannot fail a search. `documents` returns only the kinds asked for, in write order. Replacing the documents of one kind keeps the others.
+Search: a title match ranks above a body match. A note titled like the query comes first, however it is cased or spaced, and an exact symbol name or file path keeps its place. A kind filter, prefixes and names with underscores all match. Hostile input is never read as query syntax, so a stray quote or operator cannot fail a search. A one-letter query reads only a bounded number of rows. `documents` returns only the kinds asked for, in write order. Replacing the documents of one kind keeps the others.
 
 Vectors: stored vectors are ranked by closeness, a query of another length matches nothing, a batch leaves other vectors alone, pruning deletes only what is not kept of the kinds named, and a vector with the same key is replaced. The text used to open a document has its whitespace flattened.
 
-Unprotected: the schema version wipe (no test opens a database written with another version), the tables that exist after a version change, search ranking on a large body of text, and any failure halfway through a write.
+Unprotected: the schema version wipe (no test opens a database written with another version), the tables that exist after a version change, and any failure halfway through a write.
 
 ## Gotchas
 

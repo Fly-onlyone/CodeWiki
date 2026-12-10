@@ -317,6 +317,9 @@ fn a_submission_is_woven_into_the_note_and_recorded() {
                 unexplained: waiting.unexplained - 1,
                 incomplete: 0
             },
+            behind: Vec::new(),
+            kept: Vec::new(),
+            message: None,
         }
     );
     let note = read(&vault, PRICE);
@@ -1216,6 +1219,9 @@ fn an_explained_tested_note_without_the_section_about_its_tests_waits_as_incompl
                 unexplained: before.unexplained - 1,
                 incomplete: 1,
             },
+            behind: Vec::new(),
+            kept: Vec::new(),
+            message: None,
         }
     );
     let waiting = every_why(root);
@@ -1450,6 +1456,9 @@ fn the_section_about_tests_alone_completes_an_incomplete_note() {
                 incomplete: 0,
                 ..before
             },
+            behind: Vec::new(),
+            kept: Vec::new(),
+            message: None,
         }
     );
     let note = read(&vault, PRICE);
@@ -1505,6 +1514,215 @@ fn explain_price_from_notes(root: &Path) {
 }
 
 #[test]
+fn a_file_that_is_gone_is_said_so_and_naming_it_in_read_clears_the_note() {
+    let dir = tested_repo();
+    let root = dir.path();
+    explain_price_from_notes(root);
+    std::fs::remove_file(root.join(NOTES)).unwrap();
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+
+    let one = submission(root, PRICE, &[("How it works", WORKS)]);
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &one)
+    else {
+        panic!("expected a saved note");
+    };
+    assert_eq!(behind, [format!("{NOTES} is gone")]);
+    let message = message.unwrap();
+    assert!(message.contains(&format!("`{NOTES}` is gone")), "{message}");
+    assert!(!message.contains("` changed"), "{message}");
+    assert!(message.contains("Get the brief again"), "{message}");
+    assert!(message.contains("and the gone files named"), "{message}");
+    assert!(!message.contains("the gone ones too"), "{message}");
+
+    let mut named = submission(root, PRICE, &[("How it works", WORKS)]);
+    named.read = vec![NOTES.into()];
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &named)
+    else {
+        panic!("expected a saved note");
+    };
+    assert!(behind.is_empty() && message.is_none());
+    assert!(!written_from(root, PRICE).contains(&NOTES.to_string()));
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+}
+
+#[test]
+fn the_answer_names_changed_and_gone_files_and_tells_the_writer_to_get_the_brief() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let other = "docs/other.txt";
+    write(root, other, "Other notes.\n");
+    let mut first = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    first.read = vec![NOTES.into(), other.into()];
+    assert!(matches!(submit(root, PRICE, &first), Outcome::Saved { .. }));
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    std::fs::remove_file(root.join(other)).unwrap();
+    let one = submission(root, PRICE, &[("How it works", WORKS)]);
+    let Outcome::Saved { message, .. } = submit(root, PRICE, &one) else {
+        panic!("expected a saved note");
+    };
+    let message = message.unwrap();
+    assert!(
+        message.contains(&format!("`{NOTES}` changed and `{other}` is gone")),
+        "{message}"
+    );
+    assert!(message.contains("Get the brief again"), "{message}");
+    assert!(
+        message.contains("with the new base and those files, the gone ones too, named in `read`"),
+        "{message}"
+    );
+}
+
+#[test]
+fn an_over_limit_source_of_the_note_that_is_gone_turns_a_submit_back_to_a_sync() {
+    let dir = tested_repo();
+    let root = dir.path();
+    // The scan recorded no hash for this source: the file was too large.
+    let vault = root.join("obsidian");
+    let mut meta = VaultMeta::load(&vault).unwrap();
+    let id = meta.by_path(PRICE).unwrap().id.clone();
+    let source = meta.notes.get(&id).unwrap().sources[0].path.clone();
+    meta.notes.get_mut(&id).unwrap().sources[0].hash = String::new();
+    meta.save(&vault).unwrap();
+    let ready = submission(root, PRICE, &[("How it works", WORKS)]);
+    assert!(matches!(submit(root, PRICE, &ready), Outcome::Saved { .. }));
+    std::fs::remove_file(root.join(&source)).unwrap();
+    let again = submission(root, PRICE, &[("How it works", WORKS)]);
+    assert!(
+        matches!(submit(root, PRICE, &again), Outcome::SyncFirst { .. }),
+        "a gone source turns the submit back"
+    );
+}
+
+#[test]
+fn a_tests_section_the_note_lost_does_not_keep_the_carried_files() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let mut all = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            (TESTS, PROTECTS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    all.read = vec![NOTES.into()];
+    assert!(matches!(submit(root, PRICE, &all), Outcome::Saved { .. }));
+    // No test reaches the code any more.
+    std::fs::remove_file(root.join("crates/engine/tests/pricing.rs")).unwrap();
+    sync(root);
+    assert!(!entry(root, PRICE).tested);
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+
+    // Every section the writer can send now: nothing is kept.
+    let full = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    let Outcome::Saved { behind, kept, .. } = submit(root, PRICE, &full) else {
+        panic!("expected a saved note");
+    };
+    assert!(behind.is_empty() && kept.is_empty(), "{behind:?} {kept:?}");
+    let sections = entry(root, PRICE).explained.unwrap().sections;
+    assert!(!sections.contains(&TESTS.to_string()), "{sections:?}");
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+}
+
+#[test]
+fn more_carried_files_than_a_submit_can_name_are_cleared_by_sending_every_section() {
+    let dir = tested_repo();
+    let root = dir.path();
+    let files = |tag: &str| -> Vec<String> {
+        (0..explanations::MAX_READ)
+            .map(|i| format!("docs/{tag}{i}.txt"))
+            .collect()
+    };
+    for path in files("a").iter().chain(files("b").iter()) {
+        write(root, path, "one\n");
+    }
+    let mut first = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    first.read = files("a");
+    assert!(matches!(submit(root, PRICE, &first), Outcome::Saved { .. }));
+    let mut second = submission(root, PRICE, &[("How it works", WORKS)]);
+    second.read = files("b");
+    assert!(matches!(
+        submit(root, PRICE, &second),
+        Outcome::Saved { .. }
+    ));
+    for path in files("a").iter().chain(files("b").iter()) {
+        write(root, path, "two\n");
+    }
+    let third = submission(root, PRICE, &[("Gotchas", GOTCHA)]);
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &third)
+    else {
+        panic!("expected a saved note");
+    };
+    assert_eq!(behind.len(), 2 * explanations::MAX_READ);
+    let message = message.unwrap();
+    assert!(
+        message.contains("more files than one submit can name"),
+        "{message}"
+    );
+    assert!(
+        message.contains("send the kept sections again"),
+        "{message}"
+    );
+
+    let every = submission(
+        root,
+        PRICE,
+        &[
+            ("What it does", DOES),
+            ("How it works", WORKS),
+            (TESTS, PROTECTS),
+            ("Gotchas", GOTCHA),
+        ],
+    );
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &every)
+    else {
+        panic!("expected a saved note");
+    };
+    assert!(behind.is_empty() && message.is_none());
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+}
+
+#[test]
 fn a_section_sent_alone_keeps_what_the_other_sections_were_written_from() {
     let dir = tested_repo();
     let root = dir.path();
@@ -1527,9 +1745,82 @@ fn a_section_sent_alone_keeps_what_the_other_sections_were_written_from() {
     // read: the note is behind until they are written again.
     let alone = submission(root, PRICE, &[(TESTS, PROTECTS)]);
     assert!(matches!(submit(root, PRICE, &alone), Outcome::Saved { .. }));
-    assert!(entry(root, PRICE).behind.is_empty());
+    assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
     sync(root);
     assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
+}
+
+#[test]
+fn a_partial_submit_that_leaves_the_note_behind_says_so_and_the_queue_agrees() {
+    let dir = tested_repo();
+    let root = dir.path();
+    explain_price_from_notes(root);
+    write(root, NOTES, "Notes on the engine, and on prices.\n");
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+
+    // One section, without the file its writer read: the others are kept.
+    let one = submission(root, PRICE, &[("How it works", WORKS)]);
+    let Outcome::Saved {
+        behind,
+        kept,
+        message,
+        waiting,
+        ..
+    } = submit(root, PRICE, &one)
+    else {
+        panic!("expected a saved note");
+    };
+    assert_eq!(behind, [format!("{NOTES} changed")]);
+    assert_eq!(kept, ["What it does", "Gotchas"]);
+    assert_eq!(waiting.behind, 1);
+    let message = message.expect("the answer says the note still waits");
+    assert!(message.contains(NOTES), "{message}");
+    assert!(message.contains("What it does"), "{message}");
+    assert!(message.contains("`read`"), "{message}");
+    assert!(
+        message.contains("send the kept sections again"),
+        "{message}"
+    );
+    let queue = explanations::queue(root, &Scope::default()).unwrap();
+    assert_eq!(queue.waiting.behind, 1);
+    assert_eq!(queue.notes[0].path, PRICE);
+    assert_eq!(queue.notes[0].behind, [format!("{NOTES} changed")]);
+
+    // A sync after the submit says the same and writes nothing.
+    let vault = root.join("obsidian");
+    let before = read(&vault, PRICE);
+    let report = sync(root);
+    assert_eq!(report.behind, [PRICE], "{report:?}");
+    assert!(report.written.is_empty(), "{report:?}");
+    assert_eq!(read(&vault, PRICE), before);
+    assert_eq!(entry(root, PRICE).behind, [format!("{NOTES} changed")]);
+    let brief = explanations::brief(root, PRICE).unwrap();
+    assert_eq!(brief.behind, [format!("{NOTES} changed")]);
+    let to_clear = brief.to_clear.clone().expect("the brief says what to do");
+    assert!(to_clear.contains(NOTES), "{to_clear}");
+    assert!(to_clear.contains("name every changed file"), "{to_clear}");
+    assert!(
+        brief.sources.iter().any(|s| s.path == NOTES && s.changed),
+        "{brief:?}"
+    );
+
+    // The file named among those read: the kept sections hold, and stay so.
+    let mut named = submission(root, PRICE, &[("How it works", WORKS)]);
+    named.read = vec![NOTES.into()];
+    let Outcome::Saved {
+        behind, message, ..
+    } = submit(root, PRICE, &named)
+    else {
+        panic!("expected a saved note");
+    };
+    assert!(behind.is_empty());
+    assert_eq!(message, None);
+    assert!(entry(root, PRICE).behind.is_empty());
+    assert_eq!(explanations::waiting_counts(root).unwrap().behind, 0);
+    let report = sync(root);
+    assert!(report.behind.is_empty(), "{report:?}");
+    assert!(entry(root, PRICE).behind.is_empty());
 }
 
 #[test]

@@ -45,7 +45,7 @@ Members:
 
 ## Tested by
 
-8 tests inline in `crates/cw-parse/src/jsbuild.rs`.
+10 tests inline in `crates/cw-parse/src/jsbuild.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
@@ -62,13 +62,14 @@ cargo test -p cw-wiki --test testmap
 
 No test builds a `JsPackage` alone. The inline tests reach it through `JsRepo::read`:
 
-- A workspace test reads a root `package.json` with `workspaces`, with an exclusion, and as an object. The packages in the members list are named, and `resolve_member` finds the source file behind `exports` for `.`, behind the subpath `./button`, and behind `main`. It returns `None` for an excluded or unknown package, so a name that only shares a prefix does not match.
-- A package manager test reads the `packageManager` field of a package, which is how `json` is used.
-- Lock file tests read the versions that `dependencies` names are pinned to.
+- A workspace test reads a root `package.json` with `workspaces`, with an exclusion, and as an object. The members are named, and `resolve_member` finds the source file behind `exports` for `.`, behind the subpath `./button`, and behind `main`. It returns `None` for an excluded or unknown package, and for a name that only shares a prefix with a member.
+- A second test holds that a specifier names the longest member name, and that of two members with one name the later one wins. Empty names never match.
+- A package manager test reads the `packageManager` field of a package through `json`, and checks that the field wins over a lock file.
+- The lock file tests do not go through `dependencies`: they hand a name and a requirement straight to the lock reader.
 
-The `cw-wiki` tests (explanations, health, pipeline and test map) scan JavaScript and TypeScript workspaces. They check that the package notes name the dependency with its declared and locked version, in `package.json` of a member.
+The `pipeline`, test map, health and explanation tests of `cw-wiki` scan JavaScript and TypeScript workspaces. They check that the written notes name a dependency with its declared and locked version, and that the units follow the workspace. They check notes, not the order of the tables.
 
-Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main` and `types`, and a `*` pattern in `exports` have no direct test that I found. A string `exports` giving no subpaths is not pinned either.
+Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main`, `types` and `typings`, and a `*` pattern in `exports` have no direct test that I found. A string `exports` giving no subpaths is not pinned either.
 
 ## Gotchas
 

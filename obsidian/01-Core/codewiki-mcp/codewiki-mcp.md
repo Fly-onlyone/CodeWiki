@@ -27,7 +27,7 @@ Before any tool runs, `call_tool` runs `screen` on a blocking task. `screen` rea
 
 Each tool is a method on `Bridge`. It runs on a blocking task through `call`, which reads the list again, finds the repository (by id, name or path, defaulting to the agent's working folder), checks that its folder is not kept, calls the backend, and returns JSON. Tools that span repositories use `call_global` and hide the listed projects through the [[Guard Module]].
 
-Two owner switches, read at every call, govern the project list. With "Agents may open new projects" off, `call` registers nothing: a folder not in the list is refused. `open_project` adds a folder or finds it. `close_project` removes an entry from the list only, and answers with a fixed text unless "Agents may close projects" is on.
+Two owner switches, read at every call, govern the project list. With "Agents may open new projects" off, `call` registers nothing: a folder not in the list is refused, and a linked git worktree of a listed project gets a refusal that says so. `open_project` adds a folder or finds it. `close_project` removes an entry from the list only, and answers with a fixed text unless "Agents may close projects" is on.
 
 ## Items
 

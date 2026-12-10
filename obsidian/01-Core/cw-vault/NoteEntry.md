@@ -21,14 +21,14 @@ One record in the vault's bookkeeping: everything CodeWiki remembers about a sin
 - `body_hash` is the hash of the text as CodeWiki last wrote or adopted it. A file whose hash differs was edited by a person.
 - `input_hash` is the hash of everything that fed the last generation. If new inputs hash the same, nothing is rewritten.
 - `sources` lists the cited files as [[SourceRef]] items with the hash seen at that time. A different hash now means the note is stale.
-- `explained` is set once an agent explained the note. After that, rules write only their own sections.
-- `behind` holds one line per reason the explanation may be behind the code. It is rewritten at each sync and cleared when an agent explains the note again.
+- `explained` is set once an agent explained the note. After that, rules write only their own sections. It records the files the explanation was written from, with their hashes.
+- `behind` holds one line per reason the explanation may be behind the code. A sync rewrites it, and so does a submit, by the same rule. Sections a submit leaves alone stay tied to the files their writer read, so a partial submit can leave lines in `behind` until those sections are sent again or the changed files are named in `read`.
 - `model` names the agent that explained the note, and `illustration` points to the file that keeps its pictures.
 - `rejected_inputs` lists inputs for which a person rejected a proposal.
-- `cited` lists the repository paths a note that CodeWiki did not write names in its text. It is read again at each sync.
+- `cited` lists the repository paths a note that CodeWiki did not write names.
 - `gone` is set while the note stays although what it describes is gone from the repository, see [[Gone]].
-- `tested` is set at every sync: whether a test reaches the note's code. It decides whether the note has the section `What the tests protect`.
-- `test_sources` lists the test files the `Tested by` section named at the last sync. They are among `sources`, and a file that leaves this list no longer makes the explanation behind.
+- `tested` is set at every sync: whether a test reaches the note's code. It decides whether the note has `What the tests protect`.
+- `test_sources` lists the test files that `Tested by` named at the last sync.
 
 ## Items
 

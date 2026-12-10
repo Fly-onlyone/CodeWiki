@@ -70,7 +70,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-Nothing in this file has a test of its own, and no test asserts a metric value. The test files named here call `analyze` as one step of building a vault: they scan a fixture repository, run `analyze`, hand the result to `generate`, and then check the notes, health scores or briefings that come out.
+Nothing in this file has a test of its own, and no test asserts a metric value. No test calls `analyze` by name. The test files named here reach it through a sync: they scan a fixture repository, the sync computes the metrics, and the tests then check the notes, health scores or briefings that come out.
 
 So the tests protect one thing in practice: `analyze` runs on small fixture repositories without a panic and returns metrics that the generator and the health code can use. If it failed or returned nothing for a node the generator needs, many of those tests would fail with a message about the notes, not about this module.
 

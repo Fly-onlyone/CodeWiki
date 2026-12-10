@@ -65,7 +65,7 @@ cargo test -p cw-wiki --test contracts
 
 The tests that reach this module are the unit tests in `crates/cw-core/src/secret.rs`, which call it through `protect` and `unprotect` of the [[Secret Module]]. On Windows they check that a secret goes through the system call and reads back, that the stored hex does not hold the secret in clear, that text beyond ASCII survives, and that hex the system did not encrypt, or a stored secret with one byte changed, does not read back. On other systems they check that both calls fail.
 
-The other suites that list this note (settings in `crates/cw-server/tests/api.rs`, `crates/codewiki/tests/hook.rs` and others) reach it only by saving or loading settings; they do not test the encryption.
+The server tests in `crates/cw-server/tests/api.rs` save an API key through the settings endpoint and check that no answer and no file shows it in clear. That reaches this module only on Windows and does not test the encryption itself. The other suites that list this note (`crates/codewiki/tests/hook.rs` and others) reach it only by saving or loading settings.
 
 Left unprotected: the fixed `ENTROPY` value (changing it would break old secrets and no test notices), the refusal of input over 4 GiB, the freeing of the system buffer, and decryption by another user or machine.
 

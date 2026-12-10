@@ -36,7 +36,7 @@ Members:
 
 ## Used by
 
-- [[Resolver]] — from `by_bare_name`, `resolve`
+- [[Resolver]] — from `Resolver`, `by_bare_name`, `resolve`, `scan_bare_name`
 - [[Model Module]] — from `Edge`
 - [[Store Module]] — from `edge_from_row`
 

@@ -8,6 +8,6 @@ mod search;
 mod store;
 mod vectors;
 
-pub use search::{Document, Hit};
+pub use search::{Document, Hit, PINNED_TIERS};
 pub use store::{Index, NodeMetrics};
 pub use vectors::VectorRow;

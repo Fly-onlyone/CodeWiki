@@ -100,7 +100,7 @@ What they leave unprotected: the hook, MCP bridge and app that read the list. No
 - `normalize` does not touch the disk, but `covering` does call `canonicalize` for existing paths. A symlink to a closed folder is closed too.
 - `covering` and `blocking` need an absolute path.
 - Removing a subfolder of a closed parent does not open it. Remove the parent entry.
-- `refusal` and `repo_refusal` texts are asserted exactly in tests. Change them with care: agents read them.
+- `refusal` and `repo_refusal` texts are asserted exactly in tests, and the plugin texts must carry a matching sentence. Change them with care: agents read them.
 
 ## See also
 

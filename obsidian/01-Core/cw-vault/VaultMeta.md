@@ -73,7 +73,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests of [[Manifest Module]] use a temporary folder as the vault. They hold in place that `save` then `load` returns an equal `VaultMeta`, that a vault with no metadata loads as empty, that `by_path` and `notes_for_source` find the right entries, and that a gone note and an older line without newer fields both load.
 
-Every sync, brief, submit, proposal and API test of [[Tests of cw-wiki (pipeline.rs)]], [[Tests of cw-wiki]] and [[Tests of cw-server (api.rs)]] loads and saves this state, so a broken save shows up as a wrong note state in many places at once.
+Every sync, brief, submit, proposal and API test of [[Tests of cw-wiki (pipeline.rs)]], [[Tests of cw-wiki]] and [[Tests of cw-server (api.rs)]] loads and saves this state, so a broken save shows up as a wrong note state in many places at once. The pipeline and explanation tests also hold that a changed source marks the notes that cite it, which depends on `notes_for_source`.
 
 Unprotected: the error for a broken line of `notes.jsonl`, the failure of `save` when two entries clash in name (and the files already written before it), two writers at once, and that `live_notes` leaves out gone notes in the numbers the app shows.
 

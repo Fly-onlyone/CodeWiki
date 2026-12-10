@@ -64,9 +64,9 @@ The inline tests call the parsers on literal text and compare the `Library` list
 - The Conan readers return names and versions with the user, channel and revision cut off. They cover `[requires]` of a `conanfile.txt` while skipping `[tool_requires]`, a `conanfile.py` with a class attribute, a tuple or a `requirements()` call, and a `conan.lock` with both `requires` and `build_requires`. A commented-out requirement and a version range are not taken.
 - `names_library` accepts the evident pairs (`boost` and `Boost`, `nlohmann` and `nlohmann_json`, `Eigen` and `Eigen3`) and refuses the weak ones (`gmock` for `GTest`, a one-letter name, `lib` for `libpng`).
 
-The `pipeline` tests of `cw-wiki` run a C++ repository with a `vcpkg.json` through a whole scan, so the parsers are also used end to end. Those tests check the written notes, not the parsed lists.
+The `pipeline` tests of `cw-wiki` run a C++ repository with a `vcpkg.json` through a whole scan, so the manifest is also read end to end. Those tests check that the written build note lists the `vcpkg.json` file, not the parsed lists.
 
-Left unprotected: a `conanfile.py` that builds a requirement from a variable, a `conanfile.txt` with an option section after `[requires]`, a vcpkg object with both `version>=` and `version`, and the plural family rule for names beyond the listed pairs. Nothing tests how a read failure of a file is handled; that sits with the caller.
+Left unprotected: a `conanfile.py` that builds a requirement from a variable, a `conanfile.txt` with an option section after `[requires]`, a vcpkg object with both `version>=` and `version`, and the family rule for names beyond the listed pairs. Nothing tests how a read failure of a file is handled; that sits with the caller.
 
 ## Gotchas
 

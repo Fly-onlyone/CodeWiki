@@ -39,17 +39,17 @@ sequenceDiagram
     p0->>p7: seen()
 ```
 
-`main` first parses the command line with clap. Then it picks one of four paths, in this order.
+`main` parses the command line with clap, then takes one of four paths, in this order.
 
-1. **Hooks.** `codewiki hook session-start`, `hook stop` and `hook tool-use` run inside `catch_unwind`, with the panic hook silenced. Each starts from `HookPlace::of`: it finds the project folder and the vault root, and reads the list of folders kept from agents. If a folder is blocked or the list cannot be read, the hook prints nothing. The exit status is always success.
-   - `session_start_hook` asks `explain_for` whether to order a batch of notes and prints the briefing. It saves the commit it ordered for.
+1. **Hooks.** `hook session-start`, `hook stop` and `hook tool-use` run inside `catch_unwind` with the panic hook silenced. Each starts from `HookPlace::of`: it finds the project folder and the vault root, and reads the folders kept from agents. If a folder is blocked or the list cannot be read, the hook prints nothing. The exit status is always success.
+   - `session_start_hook` asks `explain_for` whether to order a batch of notes, prints the briefing and saves the commit it ordered for.
    - `stop_hook` runs at the end of a turn, for Claude Code only. If auto explaining is on and the wiki is behind a commit not yet judged, `briefing::stop` returns an order, printed as JSON. The commit is saved first, so each commit is ordered for once.
    - `tool_use_hook` is the `PreToolUse` hook. `briefing::tool_place` finds where the call works and `briefing::other_project` says whether that is another project. If it has a wiki, the hook prints one `additionalContext` text, once for each agent, as `hook_briefed` remembers.
 2. **`sentry-test`.** Sends one test report, or panics on request.
 3. **`agents`.** Edits or lists the folders kept from coding agents.
-4. **Everything else, through `run`.** Only `serve` calls `cw_telemetry::init`, so only it sends error reports. Every other command calls `init_console` at warning level. `run` resolves the repository root, loads the saved settings, and dispatches to the matching `cw_wiki` function.
+4. **Everything else, through `run`.** Only `serve` calls `cw_telemetry::init`, so only it sends error reports. Other commands call `init_console` at warning level. `run` resolves the repository root, loads the saved settings, configures semantic search and calls the matching `cw_wiki` function.
 
-The `update` command ends in `print_report`. It counts notes written, kept, proposed and removed, and lists the notes that may be behind the code: those an agent can explain, and, apart, those edited by hand. It also counts notes never explained and notes that lack only the section about their tests, and then points to `/codewiki:write-notes`.
+`update` ends in `print_report`. It counts notes written, kept, proposed, removed and adopted, then gives the lint warning count with one line for each rule and the notes it hit. It lists notes that may be behind the code, counts notes never explained or lacking only the tests section, and points to `/codewiki:write-notes`.
 
 ## Depends on
 

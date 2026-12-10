@@ -96,6 +96,29 @@ fn first_run_writes_a_linked_vault() {
 }
 
 #[test]
+fn the_report_breaks_the_lint_warnings_down_by_rule() {
+    let dir = fixture();
+    let report = run(dir.path());
+    assert!(report.lint_warnings > 0, "{report:?}");
+    let total: usize = report.lint_rules.iter().map(|r| r.count).sum();
+    assert_eq!(total, report.lint_warnings, "{report:?}");
+    for rule in &report.lint_rules {
+        assert!(!rule.rule.is_empty());
+        assert!(!rule.notes.is_empty() && rule.notes.len() <= 5, "{rule:?}");
+        assert!(
+            rule.notes.iter().all(|n| n.ends_with(".md")),
+            "paths of notes: {rule:?}"
+        );
+    }
+    // A report written before the breakdown still reads.
+    let mut old = serde_json::to_value(&report).unwrap();
+    old.as_object_mut().unwrap().remove("lint_rules");
+    let old: Report = serde_json::from_value(old).unwrap();
+    assert!(old.lint_rules.is_empty());
+    assert_eq!(old.lint_warnings, report.lint_warnings);
+}
+
+#[test]
 fn a_link_by_folder_path_opens_its_note() {
     let dir = fixture();
     run(dir.path());
@@ -5577,7 +5600,10 @@ fn the_guide_draws_at_most_thirty_nodes_and_counts_the_rest() {
     let diagram = &guide[guide.find("```mermaid").unwrap()..];
     let diagram = &diagram[..diagram[3..].find("```").unwrap() + 6];
     let nodes = diagram.lines().filter(|l| l.contains("[\"")).count();
-    assert_eq!(nodes, 30, "{diagram}");
+    // The 14 workflows drawn start 16 events; `pull_request` and `schedule`
+    // start the same workflow (ci.yml) and share a node, so 15 event nodes
+    // and 14 workflow nodes make 29.
+    assert_eq!(nodes, 29, "{diagram}");
     // 44 events and 42 workflows exist; a workflow is drawn with its events.
     assert!(
         guide.contains("```\n\nThe diagram leaves out 28 events and 28 workflows.\n"),
@@ -5585,6 +5611,49 @@ fn the_guide_draws_at_most_thirty_nodes_and_counts_the_rest() {
     );
     assert!(diagram.contains(" --> w13\n"), "{diagram}");
     assert!(!diagram.contains("    w14["), "{diagram}");
+}
+
+/// The diagram of the guide of the repository under `root`.
+fn guide_diagram(root: &Path) -> String {
+    let guide = read(&root.join("obsidian"), PUSH_TO_RELEASE);
+    let diagram = &guide[guide.find("```mermaid").unwrap()..];
+    diagram[..diagram[3..].find("```").unwrap() + 6].to_string()
+}
+
+#[test]
+fn events_that_start_the_same_workflows_are_one_node_of_the_guide() {
+    let dir = tested_fixture();
+    for name in ["a", "b", "c", "d", "e"] {
+        write(
+            dir.path(),
+            &format!(".github/workflows/{name}.yml"),
+            "on: [push, pull_request]\njobs:\n  x:\n    runs-on: x\n",
+        );
+    }
+    run_settled(dir.path());
+    // Two events and five workflows: one node for the events, five arrows.
+    assert_eq!(
+        guide_diagram(dir.path()),
+        "```mermaid\nflowchart LR\n    e0[\"push, pull_request\"]\n    w0[\"a.yml\"]\n    w1[\"b.yml\"]\n    w2[\"c.yml\"]\n    w3[\"d.yml\"]\n    w4[\"e.yml\"]\n    e0 --> w0\n    e0 --> w1\n    e0 --> w2\n    e0 --> w3\n    e0 --> w4\n```"
+    );
+}
+
+#[test]
+fn events_with_different_sets_stay_nodes_of_their_own_in_the_guide() {
+    let dir = tested_fixture();
+    for (name, event) in [("a", "push"), ("b", "pull_request"), ("c", "schedule")] {
+        write(
+            dir.path(),
+            &format!(".github/workflows/{name}.yml"),
+            &format!("on: {event}\njobs:\n  x:\n    runs-on: x\n"),
+        );
+    }
+    run_settled(dir.path());
+    // No two events share their workflows: one node for each, as before.
+    assert_eq!(
+        guide_diagram(dir.path()),
+        "```mermaid\nflowchart LR\n    e0[\"push\"]\n    e1[\"pull_request\"]\n    e2[\"schedule\"]\n    w0[\"a.yml\"]\n    w1[\"b.yml\"]\n    w2[\"c.yml\"]\n    e0 --> w0\n    e1 --> w1\n    e2 --> w2\n```"
+    );
 }
 
 #[test]
@@ -5662,7 +5731,7 @@ fn the_guide_cites_dependabot_and_the_actions_no_workflow_uses() {
     );
     assert!(
         guide.contains(
-            "```mermaid\nflowchart LR\n    e0[\"push\"]\n    e1[\"pull_request\"]\n    e2[\"schedule\"]\n    e3[\"workflow_call\"]\n    w0[\"ci.yml\"]\n    w1[\"release.yml\"]\n    e0 --> w0\n    e1 --> w0\n    e2 --> w0\n    e3 --> w1\n    e0 --> w1\n    w0 --> w1\n```\n"
+            "```mermaid\nflowchart LR\n    e0[\"push\"]\n    e1[\"pull_request, schedule\"]\n    e2[\"workflow_call\"]\n    w0[\"ci.yml\"]\n    w1[\"release.yml\"]\n    e0 --> w0\n    e1 --> w0\n    e2 --> w1\n    e0 --> w1\n    w0 --> w1\n```\n"
         ),
         "{guide}"
     );

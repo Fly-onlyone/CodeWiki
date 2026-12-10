@@ -54,7 +54,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests hold the plain promises. Two groups of fully linked nodes joined by one bridge come out as two communities, numbered from 0 in order of their lowest node. Isolated nodes stay alone, and an empty graph gives an empty answer.
 
-The wiki test files run the whole analysis on small repositories, and communities are only one part of what they build. They show that the step runs, not that the groups are good.
+The wiki test files (`crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/explanations.rs` and the others listed) run the whole analysis on small repositories, and communities are only one part of what they build. The explanation tests are about the queue and the saving of written notes, not about graph grouping. They show that the step runs, not that the groups are good.
 
 What they leave unprotected: the second level of the method (collapsing communities and moving again), the sweep cap, weighted edges, and the tie rule. The inline cases are small enough that one level settles them. A change that breaks the collapse step would pass.
 

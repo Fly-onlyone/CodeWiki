@@ -62,7 +62,7 @@ The inline tests, one for each function, hold the main promises on tiny graphs.
 - Betweenness peaks at the node every route passes through, and is zero elsewhere.
 - The shortest path picks the route with fewer edges, and returns `None` when no route exists in that direction.
 
-The wiki tests, mainly the refactor and health ones, run these metrics on small repositories, for example to break cycles and rank hotspots.
+The wiki tests, mainly `crates/cw-wiki/tests/refactor.rs`, `crates/cw-wiki/tests/health.rs` and `crates/cw-wiki/tests/pipeline.rs`, run these metrics on small repositories, for example to break cycles and rank hotspots. `crates/cw-wiki/tests/explanations.rs` is about saving written notes and does not test metrics.
 
 What they leave unprotected: the sampling used for graphs over `max_pivots` nodes, weights in PageRank, the damping and tolerance values, and an out-of-range node number in `shortest_path`. Deep graphs are not tried, so the claim that Tarjan runs without recursion is not checked by a test.
 

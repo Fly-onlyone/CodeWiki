@@ -72,7 +72,7 @@ cargo test -p cw-wiki --test testmap
 
 `Units` has no test of its own. It is filled by `discover`, and the inline tests of the units module check the result on small repositories: a C# project, a Go module, a Gradle module, CMake targets and files with no build file each land in the right unit, a vendored tree has none, and test files are told from code. Those checks use the lookups, so they hold the answers to "which unit holds this file" and "is this file a test".
 
-The testmap and pipeline suites run the whole generator and rely on the lookups to place symbols and test files, so a wrong unit would show as a wrong note, suite or command. The plugin, explanation, briefing and health suites only generate a wiki on a small fixture and check nothing about the lookups themselves.
+The testmap and pipeline suites run the whole generator and rely on the lookups to place symbols and test files, so a wrong unit would show as a wrong note, suite or command. The pipeline suite also checks that notes follow their unit when its folder changes. The plugin, explanation, briefing and health suites only generate a wiki on a small fixture and check nothing about the lookups themselves.
 
 Left unprotected: `rust_index` for a crate name that clashes, `by_name` for an unknown key, and `all_rust` for an empty repository are not tested directly. `index_of_file` is reached only through the suite notes.
 

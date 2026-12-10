@@ -16,28 +16,36 @@ This module is keyword search over everything CodeWiki indexes: wiki notes, symb
 
 ## How it works
 
-`search` first runs `fts_query` on the user's text. That function splits the text on anything that is not a letter, digit or underscore. It wraps each word in quotes, adds a star so it matches as a prefix, and joins the words with OR. If no word is left it returns nothing, and `search` returns an empty list at once.
+`search_tiered` first runs `fts_query` on the user's text. That function splits the text on anything that is not a letter, digit or underscore. It wraps each word in quotes, adds a star so it matches as a prefix, and joins the words with OR. If no word is left it returns nothing, and the search returns an empty list at once.
 
-The SQL query then matches the FTS table, optionally filters by `kind`, and sorts by score and then key. The score is the negated BM25 value, so higher is better. The weights give a title match five times the weight of a body match. The snippet comes from the body column, about 24 tokens long.
+Then it runs up to three SQL queries through `matches`, each with its own limit: the words anywhere in a document, all the words in the title, and the titles whose length equals the query's (or that length plus `.md`). The last one, bounded by `EXACT_TITLES`, makes sure a note titled exactly like the query is read even when many other titles match the same words. Results are merged without duplicates. The score is the negated BM25 value, so higher is better; a title match weighs five times a body match. The snippet comes from the body column, about 24 tokens long.
+
+A `Probe` then puts each hit in a tier. Tier 0 is a note titled like the query (case, blanks and a trailing `.md` ignored). Tier 1 is a symbol or file whose name or path equals the query. Tier 2 is a note whose title starts with the query or holds all its words. Everything else is tier 3. Each tier adds `TIER_BONUS` to the score, so the final sort is by tier, then score, then key. `search` is `search_tiered` without the tier numbers. A caller that merges other matches in keeps tiers below `PINNED_TIERS` on top.
 
 `replace_documents` and `documents` write and read the rows. See [[Document]].
 
 ## Items
 
 - [[Document]] — one searchable unit.
-- `pub struct Hit` — public struct; used by `Answer`, `Index::nearest`, `Index::search`, `nearest` and 2 more.
+- `pub struct Hit` — public struct; used by `Answer`, `Index::matches`, `Index::nearest`, `Index::search` and 5 more.
 - `fn fts_query(text: &str) -> Option<String>` — turn free text into an FTS5 query: each word becomes a quoted prefix term, joined with OR so partial matches still rank. Quoting keeps user input from being read as FTS5 syntax.
+- `fn words(text: &str) -> Vec<String>` — the words of a text as the full-text index reads them, in lower case.
+- `fn normalized(text: &str) -> String` — A title or query compared without case, surrounding blanks and a trailing `.md`.
+- `const TIER_BONUS: f64` — bonus added to the score of a hit per rank step above the plain text match.
+- `const EXACT_TITLES: usize` — how many titles of the query's length one search reads to find the exact one; a handful of notes at most share a title.
+- `pub const PINNED_TIERS: u8` — the tiers below this one (0 and 1) answer a query by name; a merge with other matches keeps them on top.
+- `struct Probe<'a>` — the query as the tiers read it.
 
 ## Used by
 
+- [[cw-index]] — from `matches`, `nearest`, `search`, `search_tiered`
 - [[Semantic Module]] — from `nearest`, `search`, `search_with`
-- [[cw-index]] — from `nearest`, `search`
 - [[Api Module]] — from `search`
 - [[Query Module]] — from `Answer`
 
 ## Tested by
 
-5 tests inline in `crates/cw-index/src/search.rs`.
+12 tests inline in `crates/cw-index/src/search.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
@@ -62,12 +70,17 @@ Inline tests run real searches on an in-memory index. They hold these promises:
 
 - A title match ranks above a body match, with a higher score.
 - The `kind` filter works, a word prefix matches, and `sha256` finds `sha256_hex`.
-- Hostile input is safe: a lone quote and an empty text give no hits, and `vault AND (` is read as words, not as syntax.
+- Hostile input is safe: a lone quote and an empty text give no hits, and `vault AND (` is read as words, not as syntax. Queries with only punctuation find nothing.
+- A note titled like the query comes first, whatever the case or spacing of the query and with or without `.md`, even with a limit of one.
+- Notes whose titles hold the query's words come before matches in text only.
+- An exact symbol name or file path keeps its place at the top, and a path typed with its extension counts as exact.
+- A title with non-ASCII letters is still found among many other title matches.
+- A one-letter query reads only as many rows as the limits allow.
 - Replacing one kind leaves the others searchable.
 
-The server and wiki tests use search from above. The API tests call the search route and the wiki tests build the documents that it reads, so a break in the table or the query would show there as wrong or missing hits.
+The server tests in `crates/cw-server/tests/api.rs` call the search route, and the wiki tests build the documents it reads, so a break in the table or the query would show there as wrong or missing hits.
 
-What they leave unprotected: the snippet text, the limit, the tie-break by key, and the exact weight of five. Only the order is checked, not the numbers. Non-English words and very long queries are not tried.
+What they leave unprotected: the snippet text, the exact weight of five and of `TIER_BONUS` (only the order is checked), and very long queries.
 
 ## Gotchas
 

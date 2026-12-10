@@ -94,7 +94,7 @@ cargo test -p cw-wiki --test testmap
 
 The inline tests of this file cover the path-and-text decisions that come before the parse: `looks_cpp`, the language of a `.h`, the module a file belongs to, and the meaning of an `#include`. They build a `CPlan` from in-memory files and assert on its result. Read the note [[CPlan]] for the exact promises.
 
-The second phase, `merge`, has no inline test. It is held by the `cw-wiki` tests (briefing, explanations, health, pipeline and test map), which scan small C and C++ repositories and read the written notes. The ones that matter here:
+The second phase, `merge`, has no inline test. It is held by the `cw-wiki` tests (briefing, health, pipeline and test map), which scan small C and C++ repositories and read the written notes. The explanation tests only deal with workflow notes and do not reach this code. The ones that matter here:
 
 - A header and its source become one module, and a class declared in a header and defined in a source becomes one type with the methods of both and both files listed.
 - A class of pure virtual members is an interface that its subclass implements.

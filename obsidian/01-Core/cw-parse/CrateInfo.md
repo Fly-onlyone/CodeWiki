@@ -58,7 +58,7 @@ cargo test -p cw-wiki --test health
 - `module_path` maps a file to its Rust path for `lib.rs`, `mod.rs`, `main.rs`, `tests/`, `src/bin/` and `build.rs`, for a crate in a folder and for one at the repository root.
 - Dependency specs, lock files and descriptions are read in neighbouring tests. They cover the `CrateInfo` neighbours, not the struct itself.
 
-The `cw-wiki` tests (agent docs, briefing, contracts, coverage, decisions, explanations, git intelligence, health and others) scan small Rust repositories, so a crate with the wrong name, folder or dependencies shows up as a wrong note, a missing link or a wrong test command there.
+The `cw-wiki` tests (agent docs, briefing, contracts, coverage, decisions, explanations, git intelligence, health and others) scan small Rust repositories, so a crate with the wrong name, folder or dependencies shows up as a wrong note, a missing link or a wrong test command there. They check those notes, not the struct's fields.
 
 Left unprotected: `has_bin` and `has_lib` are only checked once each, and `description` only through the neighbouring test. The serde default that lets old saved data load with an empty `code_deps` has no test. No test checks that `deps` and `code_deps` stay apart in a caller: a caller that picks the wrong one is caught only if a scan test happens to cover the case.
 

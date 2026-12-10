@@ -52,8 +52,8 @@ tags: [moc, core, cw-wiki]
 - [[TestFn]] — A `#[test]`-like function found in a file.
 - [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
-- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 95 tests.
-- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs`: 122 tests.
+- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 13 files, 101 tests.
+- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs`: 125 tests.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.
 - [[Units Module]] — units: the top-level parts of a repository, each with its own folder under `01-Core`.

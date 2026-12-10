@@ -47,9 +47,9 @@ cargo test -p cw-wiki --test explanations
 
 An inline test holds the file format of a note's pictures. Writing and reading gives back the same pictures, each under a `# section: ` line, with a blank line between. Each picture of the file passes the check on its own. Text before the first mark, a mark with no name and a mark with no source are dropped, and no pictures give an empty file.
 
-The explanation tests send pictures with a submission and read them back: pictures stand in the order of the note's sections, a note reports how many pictures it has, a picture for a section the note does not own or for a section written twice is refused, and too many pictures are refused.
+The explanation tests in `crates/cw-wiki/tests/explanations.rs` follow pictures through a submission. A section sent again without a picture loses the picture it had, while the pictures of sections that were not sent stay. When the last picture is gone, no picture file is kept and the note's record shows none. A picture sent for a note that its owner edited by hand is queued as a proposal and written nowhere.
 
-The plugin tests use the picture library to check that the writer's pictures reference matches it: the component names, the tones, every limit it states, and that both of its examples pass the same review a submitted picture gets. A limit changed in the library without the reference fails there.
+The plugin tests in `crates/codewiki/tests/plugins.rs` use the picture library to check that the writer's pictures reference matches it: the component names, the tones, every limit it states, and that its examples pass the same review a submitted picture gets. A limit changed in the library without the reference fails there.
 
 What they leave unprotected: a section name with odd characters, a source whose last line has no newline, and files edited by hand outside the tools.
 

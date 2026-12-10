@@ -671,6 +671,9 @@ pub struct JsRepo {
     /// The packages some workspace lists: index into `packages`, and the
     /// folder of the workspace.
     members: Vec<(usize, String)>,
+    /// A package name -> the last of `members` that has it. Empty names are
+    /// left out.
+    member_names: HashMap<String, usize>,
 }
 
 impl JsRepo {
@@ -785,9 +788,10 @@ impl JsRepo {
 
     fn find_members(&mut self) {
         let mut out: Vec<(usize, String)> = Vec::new();
+        let mut taken: HashSet<usize> = HashSet::new();
         for (root, globs) in &self.workspaces {
             for (at, package) in self.packages.iter().enumerate() {
-                if package.dir == *root || out.iter().any(|(i, _)| *i == at) {
+                if package.dir == *root || taken.contains(&at) {
                     continue;
                 }
                 let Some(below) = (if root.is_empty() {
@@ -816,8 +820,16 @@ impl JsRepo {
                     }
                 }
                 if listed {
+                    taken.insert(at);
                     out.push((at, root.clone()));
                 }
+            }
+        }
+        self.member_names = HashMap::new();
+        for (k, (at, _)) in out.iter().enumerate() {
+            let name = &self.packages[*at].name;
+            if !name.is_empty() {
+                self.member_names.insert(name.clone(), k);
             }
         }
         self.members = out;
@@ -913,16 +925,16 @@ impl JsRepo {
 
     /// The file a workspace package's name or subpath names.
     pub fn resolve_member(&self, files: &HashSet<&str>, spec: &str) -> Option<String> {
-        let members = self.members();
-        let (package, sub) = members
-            .iter()
-            .filter(|(p, _)| !p.name.is_empty())
-            .filter_map(|(p, _)| {
-                let rest = spec.strip_prefix(p.name.as_str())?;
-                (rest.is_empty() || rest.starts_with('/'))
-                    .then_some((*p, rest.trim_start_matches('/')))
-            })
-            .max_by_key(|(p, _)| p.name.len())?;
+        // The longest member name that is the specifier or ends where one of
+        // its folders does; of two members with the name, the later one.
+        let mut end = spec.len();
+        let (package, sub) = loop {
+            if let Some(&k) = self.member_names.get(&spec[..end]) {
+                let package = &self.packages[self.members[k].0];
+                break (package, spec[end..].trim_start_matches('/'));
+            }
+            end = spec[..end].rfind('/')?;
+        };
         let dir = package.dir.as_str();
         if sub.is_empty() {
             for entry in package.entry_specs() {
@@ -1427,6 +1439,76 @@ mod tests {
         let paths: Vec<String> = object.iter().map(|(p, _)| p.to_string()).collect();
         let repo = JsRepo::read(&paths, &reader(&object));
         assert_eq!(repo.members().len(), 1);
+    }
+
+    #[test]
+    fn a_package_that_two_workspaces_list_belongs_to_the_first() {
+        let mut files: Vec<(String, String)> = vec![
+            (
+                "package.json".to_string(),
+                r#"{ "workspaces": ["packages/*"] }"#.to_string(),
+            ),
+            (
+                "packages/package.json".to_string(),
+                r#"{ "name": "group", "workspaces": ["*"] }"#.to_string(),
+            ),
+        ];
+        for i in 0..400 {
+            files.push((
+                format!("packages/p{i:03}/package.json"),
+                format!(r#"{{ "name": "p{i:03}" }}"#),
+            ));
+        }
+        let files: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(p, t)| (p.as_str(), t.as_str()))
+            .collect();
+        let paths: Vec<String> = files.iter().map(|(p, _)| p.to_string()).collect();
+        let repo = JsRepo::read(&paths, &reader(&files));
+        let members = repo.members();
+        // The root workspace lists every package first; the other workspace
+        // lists nothing that is not taken, and not its own package.
+        assert_eq!(members.len(), 400);
+        assert!(members.iter().all(|(_, root)| root.is_empty()));
+        assert_eq!(members[0].0.name, "p000");
+        assert_eq!(members[399].0.name, "p399");
+    }
+
+    #[test]
+    fn a_specifier_names_the_longest_member_and_the_later_of_two_with_one_name() {
+        let files = [
+            ("package.json", r#"{ "workspaces": ["packages/*"] }"#),
+            ("packages/a/package.json", r#"{ "name": "@acme" }"#),
+            ("packages/a/src/index.ts", ""),
+            ("packages/ui/package.json", r#"{ "name": "@acme/ui" }"#),
+            ("packages/ui/src/index.ts", ""),
+            ("packages/ui/src/button.ts", ""),
+            ("packages/x/package.json", r#"{ "name": "dup" }"#),
+            ("packages/x/src/index.ts", ""),
+            ("packages/y/package.json", r#"{ "name": "dup" }"#),
+            ("packages/y/src/index.ts", ""),
+            ("packages/z/package.json", r#"{ "name": "" }"#),
+            ("packages/z/src/index.ts", ""),
+        ];
+        let paths: Vec<String> = files.iter().map(|(p, _)| p.to_string()).collect();
+        let repo = JsRepo::read(&paths, &reader(&files));
+        let set: HashSet<&str> = paths.iter().map(String::as_str).collect();
+        let named = |spec: &str| repo.resolve_member(&set, spec);
+        assert_eq!(named("@acme").as_deref(), Some("packages/a/src/index.ts"));
+        assert_eq!(
+            named("@acme/ui").as_deref(),
+            Some("packages/ui/src/index.ts")
+        );
+        assert_eq!(
+            named("@acme/ui/button").as_deref(),
+            Some("packages/ui/src/button.ts")
+        );
+        assert_eq!(named("dup").as_deref(), Some("packages/y/src/index.ts"));
+        assert_eq!(named("dup/").as_deref(), Some("packages/y/src/index.ts"));
+        assert_eq!(named("dupe"), None);
+        assert_eq!(named("@acme/other"), None);
+        assert_eq!(named(""), None);
+        assert_eq!(named("/src"), None);
     }
 
     #[test]

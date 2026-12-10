@@ -85,6 +85,8 @@ Unprotected: a line of `notes.jsonl` that does not parse (the error that names t
 - `body_hash` ignores CRLF versus LF. A note saved with Windows line endings is not seen as edited.
 - `rejected_inputs` is permanent memory: an input a person rejected is never proposed again.
 - Setting `explained` changes how the note is rewritten later. Rules then write only the sections the agent did not write.
+- `Explained` keeps, for each file a writer read, the hash it had then. A submit of only some sections keeps the files of the sections it leaves alone, as they read then, so `behind` can list a file even straight after a submit.
+- A file too large to hash is recorded without a hash. It counts as changed only once it is gone.
 - A broken line in `notes.jsonl` stops the whole load, so a bad merge in git must be fixed by hand.
 - Newer fields such as `gone` and `cited` are optional on load, so an older line still reads. A line written by a newer version has no such guarantee in reverse.
 - A gone note stays in the vault but is not counted by `live_notes`.

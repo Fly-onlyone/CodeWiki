@@ -80,9 +80,9 @@ The unit tests inside `crates/cw-core/src/settings.rs` reach `Settings` through 
 - A secret from the environment is not described, and on Windows a saved secret is stored encrypted and read back; one that cannot be decrypted counts as missing.
 - The writer settings CodeWiki once had are removed from the file.
 
-The larger suites (`crates/cw-server/tests/api.rs`, `crates/codewiki/tests/hook.rs` and others) use settings from a temporary folder as a side effect and check their own behaviour.
+The server tests in `crates/cw-server/tests/api.rs` add a view from outside, through the settings endpoint: a saved value reads back as saved, a null or blank value clears it so the default shows again, and a saved API key is not returned and not written in plain text. The other larger suites (`crates/codewiki/tests/hook.rs` and others) use settings from a temporary folder as a side effect.
 
-Left unprotected: that a blank value clears the setting, that an empty section is removed after `clear`, that `put` replaces a section that is not an object, and the rule that `value` gives `None` for a secret.
+Left unprotected: that an empty section is removed after `clear`, that `put` replaces a section that is not an object, and the rule that `value` gives `None` for a secret.
 
 ## Gotchas
 

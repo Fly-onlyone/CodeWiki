@@ -83,7 +83,7 @@ Inline tests in the module hold its promise that cleaned text always obeys the n
 - Javadoc and JSDoc tags become list items;
 - a comment as one list item runs its paragraphs on and nests its lists.
 
-The larger tests (pipeline, explanations, health, briefing and decisions) reach this module only because they generate whole vaults from fixture repositories, and then lint them. They would fail if a doc comment put a forbidden heading or link into a note, but they name no doctext rule.
+The larger tests (pipeline, explanations, health, agent docs and decisions) reach this module only because they generate whole vaults from fixture repositories, and then lint them. They would fail if a doc comment put a forbidden heading or link into a note, but they name no doctext rule.
 
 Unprotected: the Python doctest block that runs to the next blank line, the dropped `@author` and `@since` tags with their following lines, the `mermaid` fence turned into `text`, the rustdoc fence words for Rust, the abbreviation list in the sentence cut (a sentence ending in another abbreviation is cut early), and tables are only lightly covered, if at all.
 

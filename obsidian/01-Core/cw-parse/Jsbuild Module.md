@@ -24,7 +24,9 @@ Small path helpers (`parent_dir`, `join`, `ancestors`, `join_norm`) work on repo
 
 `resolve_source` finds a file for a base path: the file itself, with each TS or JS extension, or an `index` file in a folder. `resolve_js_entry` does this for a `package.json` entry and also tries `src` when the entry points into `dist`, `build`, `lib` or `out`.
 
-`PmInfo` and `Manager` describe the package manager. `PmInfo::install` gives the strict command for a lock file, such as `npm ci`. [[JsRepo]] ties it together. `JsLock::read` picks a reader by file name and `JsLock::version` finds the pinned version of a package.
+[[JsRepo]] ties it together. It finds the workspace members once, keeps a table from member name to member, and answers an import of a workspace package by cutting the specifier back at each `/` until a name matches.
+
+`PmInfo` and `Manager` describe the package manager. `PmInfo::install` gives the strict command for a lock file, such as `npm ci`. A `bun.lockb` is binary: it is not read and counts as no lock. `JsLock::read` picks a reader by file name and `JsLock::version` finds the pinned version of a package.
 
 ## Items
 
@@ -68,7 +70,7 @@ And 13 more items.
 
 ## Tested by
 
-8 tests inline in `crates/cw-parse/src/jsbuild.rs`.
+10 tests inline in `crates/cw-parse/src/jsbuild.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
@@ -89,21 +91,24 @@ The inline tests hold the readers of build files, each on literal text:
 - `TsConfig::lookup` picks the `paths` pattern with the longest prefix, tries every target in order, honours `baseUrl` for bare names, and gives no candidate for a relative specifier.
 - `read_tsconfig` follows `extends` through a file, a package in `node_modules` and a missing parent that is skipped. The file's own `paths` replace inherited ones, and targets are relative to the right config.
 - The nearest config applies to a file, and `references` change nothing.
-- Workspace members, `exports` entries, `main`, and `parse_pnpm_workspace` with `glob_matches` for `*` and `**`.
-- The package manager comes from the field, then the lock, then npm, with the strict install command of each.
+- Workspace members come from arrays, objects and exclusions. A package that two workspaces list belongs to the first. A specifier names the longest member name, and of two members with one name the later one. Entries come from `exports`, a subpath and `main`, with a build-output path (`dist`) mapped to its file under `src`.
+- `parse_pnpm_workspace` with `glob_matches` for `*` and `**`.
+- The package manager comes from the field, then the lock, then npm, with the strict install command of each. A `bun.lockb` names bun and is not read.
 - `JsLock` reads the pinned version from npm, pnpm, Yarn (classic and Berry) and Bun locks, and gives `None` for a format version it does not know.
 
-The `cw-wiki` tests (explanations, health, pipeline and test map) run JavaScript and TypeScript repositories through a scan. They check the notes show declared and locked versions, workspace packages and commands.
+The `cw-wiki` tests (health, pipeline and test map) run JavaScript and TypeScript repositories through a scan. They check the notes show declared and locked versions, workspace packages and commands. The explanation tests do not reach this code.
 
-Left unprotected: `resolve_source` and `resolve_js_entry` (the `dist` to `src` fallback) have no direct test I found. The Yarn rule that falls back to the only version present, the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, and `strip_jsonc` on odd quotes are not pinned either.
+Left unprotected: `resolve_source` alone, the Yarn rule that falls back to the only version present, the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, and `strip_jsonc` on odd quotes have no direct test I found.
 
 ## Gotchas
 
 - Bundler aliases in `vite.config.ts` or webpack are code and are not read.
 - `paths` of a file replace inherited ones, as TypeScript does. Without `baseUrl`, targets are relative to the config that wrote `paths`.
 - A lock file of an unknown format version gives `None`, so no version is claimed. Known: npm 1 to 3, pnpm 6.0 and 9.0, Yarn Berry metadata 4 to 9, bun 0 and 1.
+- `bun.lockb` is binary and never read; the manager is bun but the install command has no frozen flag.
 - `parse_pnpm_workspace` reads only the block and flow list forms of `packages:`.
 - For Yarn, a requirement missing from the lock falls back to the only version present, and only when exactly one exists.
+- A workspace package with no name cannot be found by an import.
 
 ## See also
 

@@ -8,7 +8,11 @@ tags: [core, cw-server, test-suite]
 
 ## What it protects
 
-This suite guards the HTTP API of the backend as a client sees it. It checks that every route except the health check needs the bearer token, and that settings, repositories, notes, analysis, proposals, claims on waiting notes, the git webhook and the repository status behave as documented. It also guards secrets (a saved key is never shown), refusals that change nothing (a setting the environment sets cannot be changed; a server open beyond this machine takes no changes), and the model lists and probe of the embedder. These are in-process tests of the whole router with real files in temporary folders, plus a few with a real listening socket.
+This suite guards the HTTP API of the backend as a client sees it. It checks that every route except the health check needs the bearer token, and that settings, repositories, notes, analysis, proposals, the git webhook and the repository status behave as documented.
+
+It also guards the lending of waiting notes to agents: a note listed for one agent is held back from another, the same agent asking again keeps its notes, a bad agent name is refused, a saved note frees its claim and moves the notes revision shown in the status, and a submission with faults keeps its claim.
+
+It guards secrets (a saved key is never shown) and refusals that change nothing (a setting the environment sets cannot be changed; a server open beyond this machine takes no changes), and the model lists and probe of the embedder. These are in-process tests of the whole router with real files in temporary folders, plus a few with a real listening socket. The background embedding job is not tested here; `crates/cw-server/tests/embed_job.rs` does that.
 
 ## Source
 
@@ -16,7 +20,7 @@ This suite guards the HTTP API of the backend as a client sees it. It checks tha
 
 ## How it works
 
-A `Harness` makes a temporary data folder and a temporary repository, builds the `cw_server::router` with a fixed token and a stub environment, and sends requests straight to the router with `tower::ServiceExt::oneshot`, no network involved. Helpers write files into the repository and read the JSON answer. A stand-in TCP server on a free port plays an embedding server for the model list and probe tests. The shutdown test starts `cw_server::serve` for real and calls it over a socket. The worktree tests run real `git` commands in a temporary folder.
+A `Harness` makes a temporary data folder and a temporary repository with a small Rust crate in it, builds the `cw_server::router` with a fixed token, a stub environment and the default host hooks, and sends requests straight to the router with `tower::ServiceExt::oneshot`, no network involved. Helpers (`get`, `post`, `put`, `call`, `call_as`, `hook`) add the token or the webhook headers and read the JSON answer. `with_config` builds a server whose settings may not be changed, or whose environment names a provider. A stand-in TCP server on a free port plays an embedding server for the model list and probe tests. The shutdown test starts `cw_server::serve` for real and calls it over a socket. The worktree tests run real `git` commands in a temporary folder. The claim tests register the repository, run an update so that notes wait, and then list and submit notes through the explanation routes.
 
 Run one test alone by adding its name to the command in `Tests`.
 
@@ -51,10 +55,11 @@ Run one test alone by adding its name to the command in `Tests`.
 ## Gotchas
 
 - The worktree and webhook tests need `git` on the path.
-- Settings tests pass a fake environment function, so the real process environment is not read; a test that wants an env value must say so through that function.
+- Settings tests pass a fake environment function, so the real process environment is not read. A test that wants an env value must say so through that function. Each harness also calls `no_model_server` first, so an update never calls an embedding server named by the machine's environment.
 - The full flow test is long and covers many routes in one function, so a failure there may come from an earlier step.
 - The stand-in embedding server serves a fixed reply, so the tests do not show how a real server behaves.
 - Tests that write the repository must wait for the index to be ready through the routes; a route that answers before indexing ends may make a test flaky.
+- The claim tests lean on an update leaving notes waiting. If the wiki rules change so that none wait, they fail for that reason, not a bug in claims.
 
 ## See also
 

@@ -84,14 +84,14 @@ cargo test -p cw-wiki --test pipeline
 
 Small unit tests in the same file hold the promises of the registry in place on a sample vault (home map, two folder maps, one ordinary note).
 
-- Resolution: a name resolves case-insensitively from any note; `_index` means the note's own folder map, and from a map note the parent's map; `_HOME` means the root map; a path target with a slash resolves by path; an unknown name and a bare `_index` from a note outside any folder give nothing.
-- Uniqueness: a second ordinary note with the same name in another folder is refused. `reserve` hands out the title, then the title with the folder's last segment, then a counter, and records each choice so the next call sees it.
+- Resolution: a name resolves from any note; `_index` means the note's own folder map, and from a map note the parent's map; `_HOME` means the root map; a path target with a slash resolves by path; an unknown name and a bare `_index` from a note outside any folder give nothing.
+- Uniqueness: a second ordinary note with the same name in another folder is refused. `reserve` hands out the title, then the title with the folder's last segment, then a counter, and records each choice so the next call sees it. `by_id` finds a reserved entry.
 - Name cleaning: `sanitize_name` strips characters that are unsafe in file names and collapses spaces.
 - Saving: a registry written as JSON reads back equal.
 
-The larger tests in `crates/cw-wiki/tests/` and `crates/cw-server/tests/api.rs` only reach the registry by building and linting whole vaults. They would notice a registry that breaks links in a generated vault, but they check no registry rule by itself.
+The larger tests in `crates/cw-wiki/tests/` only reach the registry by building and linting whole vaults. They would notice a registry that breaks links in a generated vault, but they check no registry rule by itself. The plugin and API suites do not exercise the registry's rules.
 
-Unprotected: the lookups `by_name`, `by_id` and `contains_name` are used by the tests but never asserted on their own. The order of `entries` is not checked, and neither is the reading of a registry file that is damaged or from an older version.
+Unprotected: lookups that differ only in letter case, `by_name` and `contains_name` on their own, the order of `entries`, and the reading of a registry file that is damaged or from an older version.
 
 ## Gotchas
 

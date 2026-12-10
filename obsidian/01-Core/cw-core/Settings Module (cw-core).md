@@ -97,7 +97,7 @@ The unit tests inside `crates/cw-core/src/settings.rs` hold these promises:
 - The settings of the note writer that CodeWiki once had leave the file.
 - A built-in embedder choice becomes the word forms once, only what the model store wrote is deleted, and other choices are left alone.
 
-The larger suites (`crates/cw-server/tests/api.rs`, `crates/codewiki/tests/hook.rs`, `crates/cw-wiki/tests/briefing.rs` and others) only use settings from a temporary data folder as a side effect and check their own behaviour.
+The server tests in `crates/cw-server/tests/api.rs` check the same settings from the outside, through the settings endpoint: a fresh data folder shows the defaults and writes no file, a saved provider and model show as saved, a cleared or blank value falls back to the default, no retired writer settings are reported, and an API key is never returned. The other larger suites (`crates/codewiki/tests/hook.rs`, `crates/cw-wiki/tests/briefing.rs` and others) only use settings from a temporary data folder as a side effect.
 
 Left unprotected: moving a damaged file to `settings.broken.json`, the stamped version, `drop_retired` for the old `llm`, `anthropic` and `cliproxy` sections beyond the writer test, and the warning for retired environment variables.
 

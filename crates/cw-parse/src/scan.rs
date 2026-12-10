@@ -41,6 +41,14 @@ const SKIP_DIRS: [&str; 6] = [
     ".venv",
 ];
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: `scan_repo` resolves a second time, visiting every glob target,
+    /// and says where the edges differ.
+    pub(crate) static COMPARE_WITH_FULL_GLOBS: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
 #[derive(Debug, Default)]
 pub struct RepoFacts {
     pub crates: Vec<CrateInfo>,
@@ -231,17 +239,10 @@ fn inner_doc(source: &str) -> String {
 /// about it stands for it: the one with the documentation comment, then the
 /// one that lists the base types. What another part carries, its attributes
 /// and a comment the first lacks, is added.
-fn merge_partial(symbols: &mut [Symbol], part: &Symbol) {
+fn merge_partial(first: &mut Symbol, part: &Symbol) {
     if !part.kind.is_type() {
         return;
     }
-    let Some(first) = symbols
-        .iter_mut()
-        .rev()
-        .find(|s| s.qualified == part.qualified)
-    else {
-        return;
-    };
     let says = |s: &Symbol| (!s.doc.is_empty(), s.signature.len());
     let mut attrs = first.attrs.clone();
     for attr in &part.attrs {
@@ -261,6 +262,17 @@ fn merge_partial(symbols: &mut [Symbol], part: &Symbol) {
         first.doc.clone_from(&part.doc);
     }
     first.attrs = attrs;
+}
+
+/// Whether `qualified` is new, and if so, note that its symbol goes at `at`.
+fn first_seen(seen: &mut HashMap<String, usize>, qualified: &str, at: usize) -> bool {
+    match seen.entry(qualified.to_string()) {
+        std::collections::hash_map::Entry::Occupied(_) => false,
+        std::collections::hash_map::Entry::Vacant(slot) => {
+            slot.insert(at);
+            true
+        }
+    }
 }
 
 /// The parts of a Go package are one module. The file that stands for it is
@@ -304,7 +316,9 @@ pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
         ..RepoFacts::default()
     };
     let mut parsed: Vec<(String, ParsedFile)> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
+    // Each qualified name met so far, with where its symbol stands in
+    // `facts.symbols`.
+    let mut seen: HashMap<String, usize> = HashMap::new();
     let file_set: HashSet<&str> = paths.iter().map(String::as_str).collect();
 
     // The tsconfig files and workspaces that say what a specifier names.
@@ -455,13 +469,13 @@ pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
             for symbol in &file_parsed.symbols {
                 // Overloads, stubs, the files of one Java package and the
                 // parts of a C# partial type share a name; keep the first.
-                if seen.insert(symbol.qualified.clone()) {
+                if first_seen(&mut seen, &symbol.qualified, facts.symbols.len()) {
                     if language == Language::Go && symbol.kind == SymbolKind::Module {
                         go_module_at.insert(symbol.qualified.clone(), facts.symbols.len());
                     }
                     facts.symbols.push(symbol.clone());
                 } else if language == Language::CSharp {
-                    merge_partial(&mut facts.symbols, symbol);
+                    merge_partial(&mut facts.symbols[seen[&symbol.qualified]], symbol);
                 } else if language == Language::Go
                     && symbol.kind == SymbolKind::Module
                     && let Some(at) = go_module_at.get(&symbol.qualified)
@@ -477,7 +491,7 @@ pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
         if file_parsed.has_errors {
             facts.files_with_errors.push(path.clone());
         }
-        if seen.insert(module.clone()) {
+        if first_seen(&mut seen, &module, facts.symbols.len()) {
             let name = module.rsplit("::").next().unwrap_or(&module).to_string();
             let parent = module.rsplit_once("::").map(|(p, _)| p.to_string());
             facts.symbols.push(Symbol {
@@ -496,7 +510,7 @@ pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
         }
         for symbol in &file_parsed.symbols {
             // `#[cfg]` twins and inline/file module pairs share a name; keep the first.
-            if seen.insert(symbol.qualified.clone()) {
+            if first_seen(&mut seen, &symbol.qualified, facts.symbols.len()) {
                 facts.symbols.push(symbol.clone());
             }
         }
@@ -505,7 +519,7 @@ pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
 
     if let Some(plan) = &c_plan {
         for symbol in merge_c_family(&mut parsed, plan) {
-            if seen.insert(symbol.qualified.clone()) {
+            if first_seen(&mut seen, &symbol.qualified, facts.symbols.len()) {
                 facts.symbols.push(symbol);
             }
         }
@@ -537,9 +551,39 @@ pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
             })
             .filter_map(|s| s.qualified.split("::").next()),
     );
+    #[cfg(test)]
+    let reference = COMPARE_WITH_FULL_GLOBS.with(std::cell::Cell::get).then(|| {
+        let resolver =
+            Resolver::new(&facts.symbols, &parsed, roots.clone()).with_crates(&facts.crates);
+        resolver.visit_all_globs(true);
+        resolver.resolve(&parsed)
+    });
     let resolved = Resolver::new(&facts.symbols, &parsed, roots)
         .with_crates(&facts.crates)
         .resolve(&parsed);
+    #[cfg(test)]
+    if let Some(reference) = reference {
+        let only_in = |a: &[Edge], b: &[Edge]| -> Vec<String> {
+            let b: HashSet<&Edge> = b.iter().collect();
+            a.iter()
+                .filter(|e| !b.contains(e))
+                .take(5)
+                .map(|e| format!("{} -> {} ({:?})", e.src, e.dst, e.kind))
+                .collect()
+        };
+        assert_eq!(
+            only_in(&reference.edges, &resolved.edges),
+            Vec::<String>::new(),
+            "edges only the full search has"
+        );
+        assert_eq!(
+            only_in(&resolved.edges, &reference.edges),
+            Vec::<String>::new(),
+            "edges only the indexed search has"
+        );
+        assert!(reference.edges == resolved.edges);
+        assert!(reference.external_uses == resolved.external_uses);
+    }
     facts.edges = resolved.edges;
     facts.external_uses = resolved.external_uses;
     facts.symbols.sort_by(|a, b| a.qualified.cmp(&b.qualified));
@@ -1043,6 +1087,48 @@ mod tests {
             ),
             Some(Confidence::High)
         );
+    }
+
+    #[test]
+    fn the_parts_of_many_partial_types_are_one_symbol_each() {
+        let mut files: Vec<(String, String)> = Vec::new();
+        for i in 0..60 {
+            files.push((
+                format!("src/T{i:02}.a.cs"),
+                format!("namespace Acme;\n\npublic partial class T{i:02} : IBase\n{{\n    public int A() => 1;\n}}\n"),
+            ));
+            files.push((
+                format!("src/T{i:02}.b.cs"),
+                format!("namespace Acme;\n\n/// <summary>Type {i}.</summary>\n[Serializable]\npublic partial class T{i:02}\n{{\n    public int B() => 2;\n}}\n"),
+            ));
+            files.push((
+                format!("src/T{i:02}.c.cs"),
+                format!("namespace Acme;\n\n[Obsolete]\npublic partial class T{i:02}\n{{\n    public int C() => 3;\n}}\n"),
+            ));
+        }
+        let files: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(path, text)| (path.as_str(), text.as_str()))
+            .collect();
+        let facts = scan_files(&files);
+        for i in 0..60 {
+            let name = format!("Acme::T{i:02}");
+            let parts: Vec<&Symbol> = facts
+                .symbols
+                .iter()
+                .filter(|s| s.qualified == name)
+                .collect();
+            assert_eq!(parts.len(), 1, "{name}");
+            assert_eq!(parts[0].file, format!("src/T{i:02}.b.cs"));
+            assert_eq!(parts[0].doc, format!("Type {i}."));
+            assert_eq!(parts[0].attrs, ["Serializable", "Obsolete"]);
+            for method in ["A", "B", "C"] {
+                assert_eq!(
+                    kind_of(&facts, &format!("{name}::{method}")),
+                    Some(SymbolKind::Method)
+                );
+            }
+        }
     }
 
     #[test]

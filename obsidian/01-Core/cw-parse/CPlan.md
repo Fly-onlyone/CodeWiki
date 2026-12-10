@@ -79,7 +79,7 @@ The inline tests build a `CPlan` from a list of paths and file texts, with no di
 - `include` resolves an include to a repository file, a library the build files declare (CMake `find_package`, vcpkg), a vendored library named by its folder, or `Include::Unknown`. Platform headers and unknown names are never guessed.
 - A repository of only vendored code is still parsed.
 
-The `cw-wiki` tests (briefing, explanations, health, pipeline and test map) run whole scans over small C and C++ repositories. They show the plan works through the scan: modules, units and build files appear in the written notes. They check the notes, not the plan's choices one by one.
+The `cw-wiki` tests (briefing, health, pipeline and test map) run whole scans over small C and C++ repositories. They show the plan works through the scan: modules, units and build files appear in the written notes. They check the notes, not the plan's choices one by one. The explanation tests do not touch C code.
 
 Left unprotected: the Conan files in the plan are not exercised here, and neither is the order of `include_dirs` across several CMake levels, or the walk up through `include`, `src` and `lib`. The unit test gives one include directory. A header shared by two folders of different languages has no test.
 

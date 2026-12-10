@@ -14,6 +14,7 @@
 //! A note its owner edited is never written: what the agent sends for it
 //! is filed as a proposal for the owner to review.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use cw_core::{Error, Result, VAULT_DIR};
@@ -25,7 +26,7 @@ use cw_vault::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::generate::{file_hash, hash_holds};
+use crate::generate::{CHANGED, GONE, changed_sources, file_hash, hash_holds};
 use crate::query::{find_entry, title_of};
 
 /// Notes a queue lists when the caller names no number.
@@ -337,6 +338,10 @@ pub struct Brief {
     /// Why the explanation may be behind, when it is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub behind: Vec<String>,
+    /// What to do about a file that changed, in a sentence; present when a
+    /// source reads otherwise than when the note was explained.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_clear: Option<String>,
     /// The note's pictures now.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pictures: Vec<Picture>,
@@ -364,12 +369,18 @@ fn note_text(vault: &Path, entry: &NoteEntry) -> Result<Option<String>> {
 }
 
 /// The note's sources that read otherwise than at the last sync. A file
-/// too large to hash has no hash on record and never counts.
+/// too large to hash has no hash on record: it counts only once it is gone.
 fn changed_since_sync(root: &Path, entry: &NoteEntry) -> Vec<String> {
     entry
         .sources
         .iter()
-        .filter(|s| !s.hash.is_empty() && !hash_holds(root, &s.path, &s.hash))
+        .filter(|s| {
+            if s.hash.is_empty() {
+                file_hash(root, &s.path).is_none()
+            } else {
+                !hash_holds(root, &s.path, &s.hash)
+            }
+        })
         .map(|s| s.path.clone())
         .collect()
 }
@@ -449,6 +460,12 @@ pub fn brief(root: &Path, path_or_name: &str) -> Result<Brief> {
                 .is_some_and(|then| !then.is_empty() && !hash_holds(root, &source.path, then)),
         });
     }
+    let changed: Vec<&str> = sources
+        .iter()
+        .filter(|s| s.changed)
+        .map(|s| s.path.as_str())
+        .collect();
+    let to_clear = (!changed.is_empty()).then(|| how_to_clear(&changed));
     Ok(Brief {
         path: entry.path.clone(),
         title: title_of(entry),
@@ -464,6 +481,7 @@ pub fn brief(root: &Path, path_or_name: &str) -> Result<Brief> {
             .collect(),
         sources,
         behind: entry.behind.clone(),
+        to_clear,
         pictures: pictures_of(&vault, entry),
         explained_by: entry.explained.as_ref().and(entry.model.clone()),
         edited_by_hand: entry.origin == Origin::Adopted || body_hash(&text) != entry.body_hash,
@@ -520,6 +538,16 @@ pub enum Outcome {
         pictures: usize,
         /// How many notes still wait.
         waiting: Counts,
+        /// Why the note still waits, when the sections kept from before
+        /// stand on files that read otherwise now: one line each.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        behind: Vec<String>,
+        /// The sections kept from before, when the note is behind.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        kept: Vec<String>,
+        /// What to do about it, in a sentence, when the note is behind.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
     },
     /// Nothing was written. Fix what each line names and send again.
     Issues { issues: Vec<String> },
@@ -762,16 +790,20 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     // What the explanation was written from: the note's sources and the
     // files the agent says it read, each as it reads now.
     let mut sources: Vec<SourceRef> = entry.sources.clone();
+    // Files named as read that are gone: the writer checked the kept
+    // sections against the code without them.
+    let mut gone_read: Vec<String> = Vec::new();
     for path in submission.read.iter().map(|p| tidy(p)).take(MAX_READ) {
         if sources.iter().any(|s| s.path == path) {
             continue;
         }
-        if let Some(hash) = file_hash(root, &path) {
-            sources.push(SourceRef {
+        match file_hash(root, &path) {
+            Some(hash) => sources.push(SourceRef {
                 path,
                 symbols: Vec::new(),
                 hash,
-            });
+            }),
+            None => gone_read.push(path),
         }
     }
     // The sections that hold an agent's text: those of before that the
@@ -784,12 +816,18 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
     // A section that is kept was written from what its writer read then.
     // Those files stay in the record, as they read then: one that changed
     // since leaves the note behind at the next sync.
-    let kept = before
+    // Only a section the writer can send now counts: one the note no longer
+    // has a place for (the tests, once no test reaches the code) is not kept.
+    let kept_sections: Vec<String> = before
         .iter()
-        .any(|h| !agent.iter().any(|s| s.heading == *h));
-    if kept && let Some(earlier) = &entry.explained {
+        .filter(|h| owned.contains(&h.as_str()) && !agent.iter().any(|s| s.heading == **h))
+        .cloned()
+        .collect();
+    if !kept_sections.is_empty()
+        && let Some(earlier) = &entry.explained
+    {
         for source in &earlier.sources {
-            if !sources.iter().any(|s| s.path == source.path) {
+            if !sources.iter().any(|s| s.path == source.path) && !gone_read.contains(&source.path) {
                 sources.push(source.clone());
             }
         }
@@ -798,6 +836,7 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
         sections: kind
             .agent_sections()
             .iter()
+            .filter(|h| owned.contains(*h))
             .filter(|h| before.iter().any(|b| b == *h) || woven.written.iter().any(|w| w == *h))
             .map(|h| h.to_string())
             .collect(),
@@ -836,31 +875,124 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
         .notes
         .get_mut(&entry.id)
         .ok_or_else(|| Error::not_found(format!("note '{}'", entry.path)))?;
-    record(&vault, saved, &woven.text, explained, model, &pictures_file)?;
+    record(root, saved, &woven.text, explained, model, &pictures_file)?;
     let sections = saved
         .explained
         .as_ref()
         .map(|e| e.sections.clone())
         .unwrap_or_default();
+    let behind = saved.behind.clone();
+    // Only a section kept from before stands on files that may read
+    // otherwise now: a section just written stands on files just hashed.
+    let kept: Vec<String> = if behind.is_empty() {
+        Vec::new()
+    } else {
+        kept_sections
+    };
+    let message = (!behind.is_empty()).then(|| still_behind(&behind, &kept));
     meta.save(&vault)?;
     Ok(Outcome::Saved {
         path: entry.path,
         sections,
         pictures: pictures.len(),
         waiting: count(&all_waiting(&vault, &meta)),
+        behind,
+        kept,
+        message,
     })
+}
+
+/// The files that the lines of [`NoteEntry::behind`] say read otherwise.
+fn changed_files(behind: &[String]) -> Vec<&str> {
+    behind
+        .iter()
+        .filter_map(|line| line.strip_suffix(CHANGED))
+        .collect()
+}
+
+/// The files that the lines of [`NoteEntry::behind`] say are gone.
+fn gone_files(behind: &[String]) -> Vec<&str> {
+    behind
+        .iter()
+        .filter_map(|line| line.strip_suffix(GONE))
+        .collect()
+}
+
+/// `a`, `b` and `c` as one list of names in code style.
+fn named(items: &[&str]) -> String {
+    items
+        .iter()
+        .map(|item| format!("`{item}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// What a writer reads when a submission leaves the note behind: which
+/// files changed, which sections were kept from before, and the two ways to
+/// clear it.
+fn still_behind(behind: &[String], kept: &[String]) -> String {
+    let changed = changed_files(behind);
+    let gone = gone_files(behind);
+    let kept: Vec<&str> = kept.iter().map(String::as_str).collect();
+    let mut what: Vec<String> = Vec::new();
+    if !changed.is_empty() {
+        what.push(format!("{} changed", named(&changed)));
+    }
+    if !gone.is_empty() {
+        what.push(format!("{} is gone", named(&gone)));
+    }
+    let mut text = format!(
+        "The note still waits: {} since the sections kept from before ({}) were written.",
+        what.join(" and "),
+        named(&kept)
+    );
+    if changed.len() + gone.len() > MAX_READ {
+        text.push_str(&format!(
+            " That is more files than one submit can name in `read` ({MAX_READ}). Get the brief again, read the files, check the kept sections against the code as it is, and send the kept sections again."
+        ));
+    } else {
+        let files = if gone.is_empty() {
+            "those files"
+        } else if changed.is_empty() {
+            "the gone files"
+        } else {
+            "those files, the gone ones too,"
+        };
+        text.push_str(&format!(
+            " Get the brief again, read the changed files, and check the kept sections against the code as it is. Then either send the kept sections again, or, when they still hold, send the submit again with the new base and {files} named in `read`."
+        ));
+    }
+    text
+}
+
+/// What a writer reads in the brief of a note that is behind.
+fn how_to_clear(files: &[&str]) -> String {
+    let mut text = format!(
+        "Read each changed file ({}), check every section that is yours, send the corrected ones, and name every changed file you read in `read`, so that the sections you leave as they are stay valid.",
+        named(files)
+    );
+    if files.len() > MAX_READ {
+        text.push_str(&format!(
+            " One submit names at most {MAX_READ} files: send every section that is yours again to clear them all."
+        ));
+    }
+    text
 }
 
 /// Record on `entry` that an agent explained the note, and keep its
 /// pictures beside it. `text` is the note as it now is on disk.
+///
+/// The note is behind at once when a file its kept sections were written
+/// from reads otherwise now, by the rule a sync uses.
 fn record(
-    vault: &Path,
+    root: &Path,
     entry: &mut NoteEntry,
     text: &str,
-    explained: Explained,
+    mut explained: Explained,
     model: String,
     pictures_file: &str,
 ) -> Result<()> {
+    let vault = root.join(VAULT_DIR);
     let relative = cw_illustrate::file_for(&entry.path);
     let full = vault.join(&relative);
     if pictures_file.trim().is_empty() {
@@ -875,9 +1007,9 @@ fn record(
         entry.illustration = Some(relative);
     }
     entry.body_hash = body_hash(text);
+    entry.behind = changed_sources(root, &mut explained.sources, &HashMap::new());
     entry.explained = Some(explained);
     entry.model = Some(model);
-    entry.behind.clear();
     Ok(())
 }
 
@@ -920,7 +1052,7 @@ pub fn approve_keeping(root: &Path, id: &str, keep: &[String]) -> Result<proposa
             let owner_hash = entry.body_hash.clone();
             let text = proposal::proposed_text(&vault, id)?;
             let model = agent_name(done.model.as_deref());
-            record(&vault, entry, &text, explained.clone(), model, &pictures)?;
+            record(root, entry, &text, explained.clone(), model, &pictures)?;
             entry.body_hash = owner_hash;
         }
         _ => entry.input_hash = done.input_hash.clone(),

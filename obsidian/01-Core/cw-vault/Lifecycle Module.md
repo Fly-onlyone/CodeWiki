@@ -86,6 +86,7 @@ Unprotected: that `Merge` really leaves the agent's text alone (that is the weav
 - `rejected_inputs` remembers inputs whose proposals a person turned down, so the same proposal does not come back.
 - A note whose subject is gone is left alone: `Gone` is `Keep` for any input. But if its file is missing too, the state is `Missing`, and the note is regenerated.
 - `Merge` applies only to notes that were not touched by hand after an agent explained them. A hand edit after that turns the case into `Propose`.
+- `sources_changed` is only about sources the note cites. Whether a kept agent section is still valid is decided apart, in the note's `behind` lines, not here.
 
 ## See also
 

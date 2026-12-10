@@ -19,13 +19,13 @@ tags: [core, codewiki]
 
 `main` parses the command line with clap. Four kinds of command are handled before a repository is resolved.
 
-`hook session-start`, `hook stop` and `hook tool-use` are run by an agent host. The first prints a short briefing at the start of a session. The second, `stop_hook`, runs at the end of a turn and may hold the agent to a sync when the wiki is behind a commit, once for each commit. The third, `tool_use_hook`, is the `PreToolUse` hook of the Claude Code plugin. When a tool call works in another project that has a wiki, it tells the agent once what CodeWiki knows of it (the text comes from `cw_wiki::briefing`, the memory from `cw_core::hook_briefed`). Any error or panic is swallowed and the program exits with success, so a hook never breaks a session. `sentry-test` sends one test error report. `agents` edits the list of folders closed to agents. `serve` hands over to the [[Serve Module]], which runs the HTTP backend.
+`hook session-start`, `hook stop` and `hook tool-use` are run by an agent host. The first prints a short briefing at the start of a session. The second, `stop_hook`, runs at the end of a turn and may hold the agent to a sync when the wiki is behind a commit, once for each commit. The third, `tool_use_hook`, is the `PreToolUse` hook of the Claude Code plugin. When a tool call works in another project that has a wiki, it tells the agent once what CodeWiki knows of it. Any error or panic is swallowed and the program exits with success, so a hook never breaks a session. `sentry-test` sends one test error report. `agents` edits the list of folders closed to agents. `serve` hands over to the [[Serve Module]], which runs the HTTP backend.
 
-All other commands go through `run`. It resolves the repository root, loads the saved settings so the embedder chosen in the app is the one used here, then calls the wiki service or the index and prints the result as text or, with `--json`, as pretty JSON. `print_report` shows what an update did: notes written, kept, proposed, removed, and how many explanations are behind or missing. A behind note edited by hand gets its own line, marked as its owner's to update.
+All other commands go through `run`. It resolves the repository root, loads the saved settings so the embedder chosen in the app is the one used here, then calls the wiki service or the index and prints the result as text or, with `--json`, as pretty JSON. `report_text` writes what an update did: notes written, kept, proposed, removed and adopted, and the lint warnings with one line for each rule that names the notes it hit. It then counts the explanations that are behind or missing. A behind note edited by hand gets its own line.
 
 `check` runs every analysis for CI. It prints text, SARIF or JUnit, can write to a file, and exits with status 1 when a finding reaches `--fail-on`. `approve` and `reject` apply or discard a proposal.
 
-Only `serve` sends error reports. Other commands log warnings and errors to the console.
+Only `serve` sends error reports.
 
 ## Items
 
@@ -63,7 +63,7 @@ And 6 more private items with no comment.
 
 ## Tested by
 
-2 tests inline in the crate's source files.
+3 tests inline in the crate's source files.
 
 - [[Tests of codewiki]]
 

@@ -67,7 +67,7 @@ No test builds a `Cmake` by hand. Its three methods are reached through `read_cm
 - `target_of` is checked for a header that has no listing (it falls to the target of its folder, also from a deeper folder), and for a file in a folder with no target, which gives `None`.
 - The `Cmake` fields `targets`, `packages` and `tests` are checked as the data `read_cmake` fills.
 
-The `pipeline` and `testmap` tests of `cw-wiki` reach the type through the scan, where the units and the test map ask it for targets.
+The `pipeline` and `testmap` tests of `cw-wiki` reach the type through the scan, where the units and the test map ask it for targets. The pipeline tests check the notes that result (the unit's build file and the build commands), not the answers of `Cmake` itself.
 
 Left unprotected: the 200-step cap on following links, a cycle between targets, the rule that a library wins over an executable at the same depth, and the gotcha that a root target answers for every file. `has_targets` has no test of its own. A change to these rules would pass the inline tests.
 

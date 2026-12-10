@@ -247,10 +247,10 @@ pub fn tests_page(map: &Value) -> Doc {
     ]));
     if !files.is_empty() {
         let mut table = Table::new([
-            Column::new("Test file").weight(1.4),
+            Column::new("Test file").weight(2.0),
             Column::new("Kind").weight(0.6),
             Column::numeric("Tests"),
-            Column::new("Run with").weight(1.6),
+            Column::new("Run with").weight(1.4),
         ]);
         for file_row in files {
             let path = string(file_row, "path");

@@ -19,10 +19,9 @@ tags: [operations]
 
 ```mermaid
 flowchart LR
-    e0["push"]
-    e1["pull_request"]
-    e2["workflow_dispatch"]
-    e3["schedule"]
+    e0["push, pull_request"]
+    e1["workflow_dispatch"]
+    e2["schedule"]
     w0["action-test.yml"]
     w1["ci.yml"]
     w2["docker.yml"]
@@ -30,19 +29,14 @@ flowchart LR
     w4["security.yml"]
     e0 --> w0
     e1 --> w0
-    e2 --> w0
     e0 --> w1
-    e1 --> w1
     e0 --> w2
     e1 --> w2
-    e2 --> w2
     e0 --> w3
     e1 --> w3
-    e2 --> w3
     e0 --> w4
-    e1 --> w4
-    e3 --> w4
     e2 --> w4
+    e1 --> w4
 ```
 
 The diagram shows which events start which workflow. No workflow calls another, so each one starts on its own from its events, and none waits for another.

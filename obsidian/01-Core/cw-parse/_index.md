@@ -35,7 +35,7 @@ tags: [moc, core, cw-parse]
 - [[Python Module]] — Python symbol and fact extraction.
 - [[PythonRoots]] — the Python projects of a repository and their import roots.
 - [[Resolve Module]] — name resolution without a compiler.
-- [[Resolver]] — `Resolver` struct defined in `cw_parse::resolve` with 17 methods.
+- [[Resolver]] — `Resolver` struct defined in `cw_parse::resolve` with 28 methods.
 - [[Rust Module]] — Rust symbol and fact extraction.
 - [[Scan Module]] — walk a repository and produce every fact the index needs.
 - [[Sink]] — collects the facts of one file.

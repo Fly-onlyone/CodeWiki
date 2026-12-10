@@ -91,7 +91,7 @@ The integration tests run against a real temporary git repository and a generate
 
 The inline unit tests pin the wording of the orders, the split over several agents, and how `tool_place`, `other_project` and remote paths are read.
 
-Left unprotected: the hook handlers in `crates/codewiki/src/main.rs` that decide whether an order may be given (plan mode, worktrees, kept folders), and the 10,000-character cut against a real host.
+Left unprotected: the hook handlers `session_start_hook`, `stop_hook` and `tool_use_hook` in `crates/codewiki/src/main.rs`, which decide whether an order may be given (auto explaining, plan mode, linked worktrees, folders closed to agents), and the 10,000-character cut against a real host.
 
 ## Gotchas
 

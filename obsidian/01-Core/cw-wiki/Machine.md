@@ -71,14 +71,14 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-Inline tests in `manifests.rs` build fake cargo caches, `node_modules` folders and NuGet folders in temporary folders, so they never read the real machine. They pin that:
+Inline tests in `crates/cw-wiki/src/manifests.rs` build fake cargo caches, `node_modules` folders and NuGet folders in temporary folders, so they never read the real machine. They pin that:
 
 - a description is read from the cargo registry cache and from `node_modules`;
 - the `node_modules` of a workspace package and pnpm's hoisted store are read;
 - a NuGet description comes from the `.nuspec` of the unpacked package;
 - a description found once is kept in the vault and used when the machine no longer has it (the fall-back that [[Manifests Module]] gives).
 
-The pipeline tests reach `Machine` only in one case: the installed description of a package that reads through `node_modules` in a generated vault.
+The pipeline tests build a `Machine` in one case only: the installed description of a package that reads through `node_modules`, with the cargo home left out so the test does not read the real one.
 
 Unprotected: the choice of the newest copy when no version is locked, the lower-casing of NuGet folder names, the environment lookup for `CARGO_HOME`, `NUGET_PACKAGES`, `USERPROFILE` and `HOME`, more than one registry folder, and an unreadable file are not covered by a case you can name. Languages other than Rust, TypeScript, JavaScript and C# giving nothing is not asserted either.
 

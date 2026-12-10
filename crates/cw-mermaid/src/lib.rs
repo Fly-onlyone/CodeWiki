@@ -63,7 +63,11 @@ pub fn lenient(source: &str) -> String {
 
 /// Render Mermaid source to an SVG document.
 pub fn render_svg(source: &str) -> Result<String, String> {
-    let source = &lenient(source);
+    svg_of(&lenient(source))
+}
+
+/// The SVG of Mermaid source that is ready to render.
+fn svg_of(source: &str) -> Result<String, String> {
     let output = Renderer::new()
         .render(RenderRequest::svg(
             source,
@@ -101,9 +105,140 @@ pub fn render_png_scaled(source: &str, palette: Palette, scale: f32) -> Result<V
     }
 }
 
+/// Longest side, and most pixels, a picture of the renderer has.
+pub const MAX_SIDE: u32 = 4096;
+pub const MAX_PIXELS: u64 = MAX_SIDE as u64 * MAX_SIDE as u64;
+
+/// The pixels per unit a picture really has when `asked` is the scale it was
+/// drawn with: the renderer shrinks a picture that would pass [`MAX_SIDE`] or
+/// [`MAX_PIXELS`]. `natural` is the diagram's size at one pixel per unit.
+pub fn used_scale(natural: (u32, u32), asked: f32) -> f32 {
+    let (width, height) = (f64::from(natural.0.max(1)), f64::from(natural.1.max(1)));
+    let by_side = f64::from(MAX_SIDE) / width.max(height);
+    let by_area = (MAX_PIXELS as f64 / (width * height)).sqrt();
+    asked.min(by_side as f32).min(by_area as f32)
+}
+
+/// A drawn diagram and the pixels per unit it has.
+pub struct Drawn {
+    pub png: Vec<u8>,
+    pub scale: f32,
+}
+
+/// Width and height of a PNG, from its header.
+fn png_size(png: &[u8]) -> Option<(u32, u32)> {
+    let field = |at: usize| Some(u32::from_be_bytes(png.get(at..at + 4)?.try_into().ok()?));
+    Some((field(16)?, field(20)?))
+}
+
+/// The size of a diagram in units, whole units rounded up as the renderer
+/// does, from the `viewBox` of the SVG of the source as it is drawn in
+/// `palette`.
+fn natural_size(source: &str, palette: Palette) -> Option<(u32, u32)> {
+    let svg = svg_of(&themed(&lenient(source), palette)).ok()?;
+    let root = &svg[svg.find("<svg")?..];
+    let root = &root[..root.find('>')?];
+    let view_box = root.split("viewBox=\"").nth(1)?.split('"').next()?;
+    let numbers: Vec<f64> = view_box
+        .split([' ', ','])
+        .filter(|part| !part.is_empty())
+        .filter_map(|part| part.parse().ok())
+        .collect();
+    let [_, _, width, height] = numbers[..] else {
+        return None;
+    };
+    Some((width.ceil().max(1.0) as u32, height.ceil().max(1.0) as u32))
+}
+
+/// [`render_png_scaled`] with the scale the picture really has. For a picture
+/// the renderer held to its limits, the diagram's natural size comes from its
+/// SVG, or, when that has none, from drawing it at one pixel per unit.
+pub fn render_png_drawn(source: &str, palette: Palette, asked: f32) -> Result<Drawn, String> {
+    let png = render_png_scaled(source, palette, asked)?;
+    let scale = match png_size(&png) {
+        Some((width, height))
+            if width.max(height) >= MAX_SIDE
+                || u64::from(width) * u64::from(height) * 100 >= MAX_PIXELS * 98 =>
+        {
+            let natural = natural_size(source, palette)
+                .or_else(|| png_size(&render_png_scaled(source, palette, 1.0).ok()?));
+            natural.map_or(asked, |natural| used_scale(natural, asked))
+        }
+        _ => asked,
+    };
+    Ok(Drawn { png, scale })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_past_the_limits_has_less_than_the_scale_asked_for() {
+        assert_eq!(used_scale((300, 100), 2.0), 2.0);
+        // 2000 units tall, at 2.5 the picture would be 5000 pixels.
+        let used = used_scale((300, 2000), 2.5);
+        assert!((used - 2.048).abs() < 1e-3, "{used}");
+        // A square one is held by the pixel count: 4096 pixels a side.
+        assert!(used_scale((3000, 3000), 2.0) <= 4096.0 / 3000.0 + 1e-3);
+        assert_eq!(used_scale((0, 0), 1.0), 1.0);
+    }
+
+    #[test]
+    fn the_pixel_count_never_holds_a_picture_back_before_its_side_does() {
+        // Both sides are at most 4096, so the area limit is never the first.
+        let used = used_scale((4000, 4090), 2.0);
+        assert!((used - 4096.0 / 4090.0).abs() < 1e-4, "{used}");
+    }
+
+    /// A chain of 70 nodes, which passes 4096 units along its direction.
+    fn chain(direction: &str) -> String {
+        let nodes: Vec<String> = (0..70).map(|n| format!("N{n}[Node {n}]")).collect();
+        format!("flowchart {direction}\n    {}\n", nodes.join(" --> "))
+    }
+
+    #[test]
+    fn a_diagram_past_the_limit_reports_the_scale_it_really_has() {
+        // Wide, held back by its width, and tall, held back by its height;
+        // in both palettes, at scale 1 and 2.
+        for (direction, by_width) in [("LR", true), ("TD", false)] {
+            let source = chain(direction);
+            for palette in [Palette::Light, Palette::Dark] {
+                let (natural_width, natural_height) = natural_size(&source, palette).unwrap();
+                let side = if by_width {
+                    natural_width
+                } else {
+                    natural_height
+                };
+                assert!(side > MAX_SIDE, "{direction}: {side}");
+                for asked in [1.0, 2.0] {
+                    let drawn = render_png_drawn(&source, palette, asked).unwrap();
+                    let (width, height) = png_size(&drawn.png).unwrap();
+                    assert!(width.max(height) <= MAX_SIDE);
+                    assert!(drawn.scale < 1.0, "{}", drawn.scale);
+                    // Its pixels are the diagram's units times the scale it
+                    // reports.
+                    let (pixels, units) = if by_width {
+                        (width, natural_width)
+                    } else {
+                        (height, natural_height)
+                    };
+                    let expected = f64::from(units) * f64::from(drawn.scale);
+                    assert!(
+                        (expected - f64::from(pixels)).abs() <= 2.0,
+                        "{direction} {asked}: {expected} {pixels}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_small_diagram_is_drawn_at_the_scale_asked_for() {
+        let drawn = render_png_drawn("flowchart LR\n    A --> B\n", Palette::Light, 1.5).unwrap();
+        assert_eq!(drawn.scale, 1.5);
+        assert_eq!(&drawn.png[..8], b"\x89PNG\r\n\x1a\n");
+    }
 
     #[test]
     fn quotes_path_labels_and_keeps_real_shapes() {

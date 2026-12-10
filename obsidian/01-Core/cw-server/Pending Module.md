@@ -63,9 +63,9 @@ The inline tests hold the promises of the count itself, with stand-in counting c
 - A slow count answers with what it found while the question waited. A question asked meanwhile joins the running count and its own closure never runs. After the count ends, the next question counts anew.
 - A count that panics still shows what it found before, and the next question can start a new count.
 
-The API suite checks the same through `GET /v1/status`: the proposal count per repository, the ids in queue order, the count falling after a reject, and a replacing proposal changing the ids while the number stays the same.
+The API suite checks the same through `GET /v1/status`: the proposal count per repository, the ids in queue order, the count falling after a reject, a replacing proposal changing the ids while the number stays the same, and a repository whose folder is gone being left out of the status.
 
-What they leave unprotected: the `WAIT` value of one second against the app's 3 second limit (tests pass their own waits), a count that runs long on a real slow disk, and the case where the status route gets a repository left out because its vault cannot be read. The job tests in the other suite do not reach this code in a meaningful way.
+What they leave unprotected: the `WAIT` value of one second against the app's 3 second limit (tests pass their own waits), a count that runs long on a real slow disk, and a repository left out because its vault cannot be read, as against one whose folder is gone. The embedding job tests do not reach this code.
 
 ## Gotchas
 

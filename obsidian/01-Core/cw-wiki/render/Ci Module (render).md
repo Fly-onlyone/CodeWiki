@@ -22,7 +22,7 @@ A workflow file is text that anyone who can open a pull request may change, and 
 
 `jobs` draws a Mermaid diagram of the `needs` between jobs when any job has a `needs`, and then a bullet for each job from `job_lines`. A job bullet says where it runs, what it needs, its matrix, a reusable workflow it calls (a link when that workflow has a note), the labels of its steps, the units and files its commands point at, and secret and variable names. Each step is named by `step_text`: its name, else the action it uses, else its first command. A step shows the labels of its commands, such as test or lint.
 
-`render_push_to_release` draws events on the left and workflows on the right, with an arrow from an event to each workflow it starts and from a workflow to each workflow it calls. The diagram stays within the job cap, so a large repository gets a note that says how many events and workflows it leaves out.
+`render_push_to_release` draws events on the left and workflows on the right, with an arrow from an event to each workflow it starts and from a workflow to each workflow it calls. Events that start exactly the same drawn workflows are joined into one node, named by those events in the order they first appear, and a workflow gets one arrow from such a node. Events whose sets differ keep nodes of their own. The diagram stays within the job cap, so a large repository gets a note that says how many events and workflows it leaves out.
 
 Every list goes through `list_and` or `list_with`, which stop at the name cap and say `and N more`. `quoted` and `cut` limit the length of each text.
 
@@ -72,13 +72,14 @@ cargo test -p cw-wiki --test pipeline
 
 The tests inline in the module hold the two safety promises of the file: a list stops at the name cap and counts the rest, and invisible and direction-changing characters become spaces in a code span and in a diagram label, with a long text cut to the span's limit.
 
-The pipeline tests carry the rest. They run real workflow files through the wiki and check the note text: triggers, jobs and links, an unreadable file that still gets a note, hostile names that do not break the lint, a workflow with thousands of names, many workflows in the guide, and a diagram that leaves out what does not fit. The health and explanation tests use these notes to check what waits for an agent and what a submit may hold. The agent-docs and decisions tests only meet the module through the wiki's whole run.
+The pipeline tests carry the rest. They run real workflow files through the wiki and check the note text: triggers, jobs and links, an unreadable file that still gets a note, hostile names that do not break the lint, a workflow with thousands of names, many workflows in the guide, and a diagram that leaves out what does not fit. They also check that events which start the same workflows are one node of the guide, while events with different sets keep their own. The health and explanation tests use these notes to check what waits for an agent and what a submit may hold. The agent-docs and decisions tests only meet the module through the wiki's whole run.
 
 Left unprotected: the exact wording of a job bullet when several facts combine, and the choice of the note a target links to when a file has several candidates.
 
 ## Gotchas
 
 - The diagram of the guide is limited by the job cap. Events and workflows that do not fit are named in a sentence under it, not drawn.
+- Events with the same set of drawn workflows share one node, so a diagram can show fewer event nodes than the workflow files name events. The node's label lists the events it stands for.
 - A list stops at the name cap. The rest is only counted.
 - `node_label` replaces quotes, brackets, `|`, `;`, `#`, `%`, `&` and a backslash with spaces. A label that is empty after cleaning becomes `job N`, `event N` or `workflow N`.
 - A step with no name and no `uses:` is shown by its first command, cut short. A step with neither is `an unnamed step`.

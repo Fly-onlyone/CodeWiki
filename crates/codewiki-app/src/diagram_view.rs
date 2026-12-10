@@ -23,6 +23,12 @@ pub const WHEEL: f32 = 1.003;
 /// Pixels of the picture drawn for each unit of the diagram when the viewer
 /// draws it again, so that it stays sharp when enlarged.
 pub const SHARP_SCALE: f32 = 2.0;
+/// The scale the viewer draws a diagram again at, given the scale of the
+/// note's picture: never less, or the viewer would show a blurrier picture.
+pub fn sharp_scale(note: f32) -> f32 {
+    SHARP_SCALE.max(note)
+}
+
 /// Left free around a diagram that is fitted into the stage.
 const MARGIN: f32 = 24.0;
 /// How much of a diagram stays in view however far it is dragged.
@@ -99,6 +105,13 @@ pub fn percent(camera: &Camera) -> u32 {
     (camera.zoom * 100.0).round() as u32
 }
 
+/// The size of a diagram in design units, from the pixels of its picture and
+/// the pixels per unit it was drawn with.
+pub fn units(pixels: (u32, u32), scale: f32) -> (f32, f32) {
+    let scale = scale.max(f32::EPSILON);
+    (pixels.0 as f32 / scale, pixels.1 as f32 / scale)
+}
+
 /// Width and height of a PNG in pixels, read from its header. `None` for
 /// anything that is not a PNG with a size.
 pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
@@ -114,7 +127,8 @@ pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Camera, MARGIN, MAX_ZOOM, MIN_ZOOM, actual, clamp, fit, frame, percent, png_size, zoom_by,
+        Camera, MARGIN, MAX_ZOOM, MIN_ZOOM, actual, clamp, fit, frame, percent, png_size,
+        sharp_scale, units, zoom_by,
     };
 
     const STAGE: (f32, f32) = (1000.0, 600.0);
@@ -198,6 +212,28 @@ mod tests {
         };
         clamp(&mut camera, (100.0, 100.0), (10.0, 10.0));
         assert_eq!((camera.cx, camera.cy), (5.0, 5.0));
+    }
+
+    #[test]
+    fn the_viewer_never_draws_less_sharp_than_the_note() {
+        assert_eq!(sharp_scale(1.0), 2.0);
+        assert_eq!(sharp_scale(3.0), 3.0);
+    }
+
+    #[test]
+    fn a_shrunk_picture_has_its_natural_size_from_the_scale_it_has() {
+        // 300 x 2000 units asked at 2.5: the renderer holds it to 4096 px.
+        let used = cw_mermaid::used_scale((300, 2000), 2.5);
+        let pixels = ((300.0 * used).round() as u32, 4096);
+        let (width, height) = units(pixels, used);
+        assert!((width - 300.0).abs() < 1.0 && (height - 2000.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn a_picture_drawn_larger_has_the_same_size_in_units() {
+        assert_eq!(units((300, 150), 1.0), (300.0, 150.0));
+        assert_eq!(units((450, 225), 1.5), (300.0, 150.0));
+        assert_eq!(units((600, 300), 2.0), (300.0, 150.0));
     }
 
     #[test]

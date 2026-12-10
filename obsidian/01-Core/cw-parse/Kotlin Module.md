@@ -80,7 +80,7 @@ The inline tests call `parse_kotlin` on short sources and check the symbols and 
 - Tests are found both by annotation and by a class that extends a Kotest spec style.
 - A `.kts` script is parsed, and error nodes keep their parts.
 
-The `cw-wiki` tests (briefing, explanations, health, pipeline and test map) scan Kotlin and mixed Java and Kotlin Gradle repositories. They check the written notes, that Java and Kotlin share packages, that a Kotlin test file links to the code it covers, and that dead-code and health checks treat test symbols right.
+The `pipeline`, test map and health tests of `cw-wiki` scan Kotlin and mixed Java and Kotlin Gradle repositories. They check the written notes, that Java and Kotlin share packages, that a Kotlin test file links to the code it covers, and that dead-code and health checks treat test symbols right. The briefing and explanation tests do not depend on Kotlin parsing.
 
 Left unprotected: `blank_fun_interfaces` has no test named for it that I found, so the case of a `fun interface` with a body is checked only if the fixtures hold one. Extension functions and `EXTENSION_ATTR`, import aliases, the visibility mapping and destructuring declarations have no test of their own. A grammar update could change node kinds without any inline test noticing for those.
 

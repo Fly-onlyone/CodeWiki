@@ -1897,6 +1897,16 @@ fn sync_text(report: &Value) -> String {
         count("adopted"),
         report["notes_total"]
     );
+    // The warnings by rule. An older backend sends none.
+    let rules: Vec<String> = report["lint_rules"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|rule| format!("{} {}", field(rule, "rule"), rule["count"]))
+        .collect();
+    if !rules.is_empty() {
+        summary.push_str(&format!(" Lint warnings by rule: {}.", rules.join(", ")));
+    }
     if count("merged") > 0 {
         summary.push_str(&format!(
             " {} explained notes got new facts and kept their explanation.",
@@ -2017,6 +2027,9 @@ fn brief_text(brief: &Value) -> String {
         for reason in behind {
             body.push_str(&format!("- {}\n", reason.as_str().unwrap_or("")));
         }
+        if let Some(advice) = brief["to_clear"].as_str() {
+            body.push_str(&format!("{advice}\n"));
+        }
     }
     body.push_str("\nYour sections (write these, and only these):\n");
     for section in rows(brief, "yours") {
@@ -2090,7 +2103,7 @@ fn outcome_text(outcome: &Value) -> String {
                 .filter_map(Value::as_str)
                 .collect();
             let waiting = waiting_line(&outcome["waiting"]);
-            format!(
+            let mut body = format!(
                 "Saved {}. An agent's text is in: {}. Pictures: {}. {}\n",
                 field(outcome, "path"),
                 sections.join(", "),
@@ -2100,7 +2113,14 @@ fn outcome_text(outcome: &Value) -> String {
                 } else {
                     waiting
                 }
-            )
+            );
+            // The note stays in the queue: its kept sections stand on files
+            // that changed.
+            if let Some(message) = outcome["message"].as_str() {
+                body.push_str(message);
+                body.push('\n');
+            }
+            body
         }
         "issues" => {
             let mut body =
@@ -2809,6 +2829,20 @@ mod tests {
         );
         // A report of an older backend has no such fields.
         assert!(!sync_text(&json!({ "kept": 1, "notes_total": 1 })).contains("wait"));
+        assert!(!sync_text(&json!({ "kept": 1, "notes_total": 1 })).contains("Lint"));
+        let linted = sync_text(&json!({
+            "written": [], "kept": 4, "proposed": [], "removed": [], "adopted": [],
+            "notes_total": 5, "lint_warnings": 4,
+            "lint_rules": [
+                { "rule": "length", "count": 3, "notes": ["a.md"], "more": 0 },
+                { "rule": "mermaid-placement", "count": 1, "notes": ["b.md"], "more": 0 },
+            ],
+        }));
+        assert!(
+            linted
+                .ends_with("Total notes: 5. Lint warnings by rule: length 3, mermaid-placement 1."),
+            "{linted}"
+        );
         let busy = sync_text(&json!({
             "written": [], "kept": 4, "proposed": [], "removed": [], "adopted": [],
             "notes_total": 5, "merged": ["a.md"], "behind": ["a.md", "b.md"], "unexplained": 3,
@@ -3116,6 +3150,24 @@ mod tests {
         assert!(
             last.ends_with("Pictures: 0. No note waits any more.\n"),
             "{last}"
+        );
+        let behind = outcome_text(&json!({
+            "outcome": "saved", "path": "a.md", "sections": ["Gotchas"], "pictures": 0,
+            "waiting": { "behind": 1, "unexplained": 0 },
+            "behind": ["src/a.rs changed"], "kept": ["What it does"],
+            "message": "The note still waits: `src/a.rs` changed.",
+        }));
+        assert!(
+            behind.ends_with("The note still waits: `src/a.rs` changed.\n"),
+            "{behind}"
+        );
+        let brief = brief_text(&json!({
+            "behind": ["src/a.rs changed"],
+            "to_clear": "Read each changed file (`src/a.rs`), then send.",
+        }));
+        assert!(
+            brief.contains("- src/a.rs changed\nRead each changed file (`src/a.rs`), then send.\n"),
+            "{brief}"
         );
         assert_eq!(
             outcome_text(

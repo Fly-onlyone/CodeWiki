@@ -39,5 +39,7 @@ pub mod zones;
 pub(crate) const MAX_LISTED: usize = 8;
 
 pub use analyze::{analyze, dependency_graph};
-pub use generate::{KeptGone, Moved, Report, TEMPLATE_VERSION, generate, generate_with};
+pub use generate::{
+    KeptGone, LintRuleCount, Moved, Report, TEMPLATE_VERSION, generate, generate_with,
+};
 pub use plan::{Plan, Planned, Repo, Subject};

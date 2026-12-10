@@ -32,7 +32,7 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 - [[Proposal Module]] — from `approve`, `check_id`, `close_retire`, `create`
 - [[Index]] — from `collect`, `crates`, `edges`, `edges_from`
 - [[Query Module]] — from `answer`, `check_vault_path`, `context`, `dependency_path`
-- [[cw-index]] — from `document_opening`, `documents`, `nearest`, `prune_vectors`
+- [[cw-index]] — from `document_opening`, `documents`, `matches`, `nearest`
 - [[Explanations Module]] — from `approve`, `approve_keeping`, `brief`, `every`
 - [[Generate Module]] — from `adopt_existing`, `carry_moves`, `follow_units`, `generate`
 - [[Service Module]] — from `built`, `index_notes`, `is_stale`, `open_existing_index_in`

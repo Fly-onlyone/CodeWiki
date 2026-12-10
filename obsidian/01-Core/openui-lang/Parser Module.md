@@ -63,7 +63,7 @@ cargo test -p cw-wiki --test explanations
 
 The inline tests pin the promise that the parser never fails and reads the language as the reference does. The example of the specification parses to the expected tree. Operators bind in the right order. Members, indexes, objects and function calls parse. A statement may span lines inside brackets and before a ternary. Invalid lines are skipped, and the last definition of a name wins. Partial input is closed and marked `incomplete`. Hostile nesting does not overflow the stack.
 
-The plugin and explanation tests reach the parser through pictures that agents write, and they show that valid programs get through.
+The plugin and explanation tests reach the parser through pictures that agents write, and they show that valid programs get through and bad ones are refused with their faults named.
 
 Left unprotected: the exact depth limit (the nesting test checks only that parsing survives), the number printing of `format_number` above 1e15, a left-hand name in PascalCase or `$state` form, and each odd token that is eaten as `Null`. A change there passes unless a case uses it.
 

@@ -84,7 +84,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-Inline tests in `manifests.rs` write small build files into temporary folders and pin what is read from them:
+Inline tests in `crates/cw-wiki/src/manifests.rs` write small build files into temporary folders and pin what is read from them:
 
 - the locked version a requirement accepts, and the single-version fall-back;
 - requirements and features from Cargo, including a workspace spec resolved through the root manifest;
@@ -95,9 +95,9 @@ Inline tests in `manifests.rs` write small build files into temporary folders an
 - descriptions from the cargo cache, `node_modules` (also of a workspace package and pnpm's store) and an unpacked NuGet package;
 - a description found once is kept in `packages.json` and used when the machine no longer has it.
 
-The pipeline tests run whole vaults over repositories that have such build files, so a requirement or locked version that reads wrong shows in the integration notes they check, for every language they cover.
+The pipeline tests run whole vaults over repositories that have such build files, so a requirement or locked version that reads wrong shows in the integration notes they check, for every language they cover. One of them also checks that a vault written with no package information leaves no `packages.json`.
 
-Unprotected: removal of a package from `packages.json` when a run no longer names it, deleting the file when the result is empty, and the rule that a file is rewritten only when the result differs are not asserted. A lock file in a format the JavaScript reader does not know, ranges like `>=1, <3`, and the bare entry for a manifest that was not read have no case I could name.
+Unprotected: removal of a package from `packages.json` when a run no longer names it, and the rule that a file is rewritten only when the result differs, are not asserted. A lock file in a format the JavaScript reader does not know, ranges like `>=1, <3`, and the bare entry for a manifest that was not read have no case I could name.
 
 ## Gotchas
 

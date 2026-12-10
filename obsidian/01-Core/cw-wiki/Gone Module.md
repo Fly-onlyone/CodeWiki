@@ -91,7 +91,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests hold the small rules: the nearest held folder is the first parent in the set, a code span names a path only when it has the shape of one, and a move changes only the moved path and only inside a code span.
 
-The pipeline tests run real syncs on git repositories and pin the promises that matter most, that written work is never lost:
+The pipeline and explanation tests run real syncs on git repositories and pin the promises that matter most, that written work is never lost:
 
 - a note nobody wrote in goes with its subject at once;
 - without git, written work outlives its subject;
@@ -101,6 +101,8 @@ The pipeline tests run real syncs on git repositories and pin the promises that 
 - a hand-written note follows a file that moved;
 - approving a retire proposal deletes all notes but those left out; rejecting keeps every note as history; a note changed after the proposal is not deleted by it; a file that comes back leaves the proposal;
 - links to retired notes become plain words, attachments go with them, and empty folders are swept.
+
+The plugin, briefing, health, decisions and agent-docs suites reach this code only through a sync.
 
 Unprotected: the order of reasons given to a `Gone` verdict is only partly asserted, the skipped link kinds (embeds, attachments, the home note and maps) have no case of their own, and an unreadable or locked note during removal is not tested. The dot folders and `_Templates` that the sweep must not touch have no check here.
 

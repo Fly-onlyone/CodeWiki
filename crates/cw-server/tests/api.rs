@@ -891,6 +891,16 @@ async fn full_repository_flow() {
         .get(&format!("/v1/repos/{id}/search?q=doubling&mode=text"))
         .await;
     assert!(!found(&other_form), "{other_form}");
+    // The text typed as a note's title lists that note first.
+    let titled = h
+        .get(&format!("/v1/repos/{id}/search?q=math%20module&mode=text"))
+        .await;
+    assert_eq!(titled[0]["key"], "01-Core/demo/Math Module.md", "{titled}");
+    // The default mode, which merges in the embedder's matches, keeps it first.
+    let hybrid = h
+        .get(&format!("/v1/repos/{id}/search?q=Math%20Module"))
+        .await;
+    assert_eq!(hybrid[0]["key"], "01-Core/demo/Math Module.md", "{hybrid}");
 
     let symbol = h.get(&format!("/v1/repos/{id}/symbol?name=double")).await;
     assert_eq!(symbol["symbol"]["qualified"], "demo::math::double");
@@ -1684,7 +1694,10 @@ async fn an_agent_explains_a_note_through_the_routes() {
     let text = after["text"].as_str().unwrap();
     assert!(text.contains("It holds the arithmetic") && text.contains("wraps around in"));
     assert_eq!(after["pictures"].as_array().unwrap().len(), 2);
-    assert_eq!(after["info"]["explanation"], "explained");
+    // The proposal sent one section and named no file it read: the other
+    // sections were written from src/lib.rs, which changed since, so the
+    // note is behind at once, as the next sync says too.
+    assert_eq!(after["info"]["explanation"], "behind");
     assert_eq!(after["info"]["state"], "human_edited");
 }
 

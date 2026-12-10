@@ -23,8 +23,9 @@ The viewer keeps a `Camera` from [[Graph Module (codewiki-app)]]. The diagram is
 - `clamp` is called after a drag. It keeps at least 64 units of the diagram in view.
 - `frame` returns the diagram's top left corner on the stage and its drawn size.
 - `percent` states the zoom. `png_size` reads the width and height from a PNG header, so the viewer can size the diagram without decoding it.
+- `units` turns a picture's pixel size into design units, by dividing by the scale the picture was drawn at. The renderer may hold a tall picture to a pixel limit and so draw it at less than the scale asked, so the size comes from the scale actually used.
 
-After a zoom the app can draw the diagram again at `SHARP_SCALE` pixels per unit, so it stays sharp when enlarged.
+After a zoom the app draws the diagram again for the viewer. `sharp_scale` picks the scale: `SHARP_SCALE` pixels per unit, or the note's own scale when that is larger. So the viewer never shows a blurrier picture than the note.
 
 ## Items
 
@@ -33,6 +34,7 @@ After a zoom the app can draw the diagram again at `SHARP_SCALE` pixels per unit
 - `pub const STEP: f32` — how much one press of a zoom button, or of `+` and `-`, changes the zoom.
 - `pub const WHEEL: f32` — the zoom factor of one pixel of wheel travel: a notch of an ordinary wheel is about 60 pixels, which makes a fifth.
 - `pub const SHARP_SCALE: f32` — pixels of the picture drawn for each unit of the diagram when the viewer draws it again, so that it stays sharp when enlarged.
+- `pub fn sharp_scale(note: f32) -> f32` — the scale the viewer draws a diagram again at, given the scale of the note's picture: never less, or the viewer would show a blurrier picture.
 - `const MARGIN: f32` — left free around a diagram that is fitted into the stage.
 - `const KEEP: f32` — how much of a diagram stays in view however far it is dragged.
 - `pub fn fit(image: (f32, f32), stage: (f32, f32)) -> Camera` — the whole diagram in view, and never larger than its natural size: a small diagram is not blown up.
@@ -42,6 +44,7 @@ After a zoom the app can draw the diagram again at `SHARP_SCALE` pixels per unit
 - `pub fn clamp(camera: &mut Camera, image: (f32, f32), stage: (f32, f32))` — bring a diagram that was moved out of the stage back, so that a part of it is always in view to take hold of.
 - `pub fn frame(camera: &Camera, image: (f32, f32), stage: (f32, f32)) -> [f32; 4]` — the top left corner of the diagram in the stage, and its drawn size.
 - `pub fn percent(camera: &Camera) -> u32` — the zoom as the viewer states it.
+- `pub fn units(pixels: (u32, u32), scale: f32) -> (f32, f32)` — the size of a diagram in design units, from the pixels of its picture and the pixels per unit it was drawn with.
 - `pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)>` — width and height of a PNG in pixels, read from its header. `None` for anything that is not a PNG with a size.
 
 ## Depends on
@@ -50,11 +53,11 @@ After a zoom the app can draw the diagram again at `SHARP_SCALE` pixels per unit
 
 ## Used by
 
-- [[codewiki-app]] — from `diagram_viewer_view`, `move_diagram`, `open_diagram`, `sharpen_diagram`
+- [[codewiki-app]] — from `diagram_block`, `diagram_viewer_view`, `draw_queued_diagrams`, `move_diagram`
 
 ## Tested by
 
-7 tests inline in `crates/codewiki-app/src/diagram_view.rs`.
+10 tests inline in `crates/codewiki-app/src/diagram_view.rs`.
 
 ```sh
 cargo test -p codewiki-app diagram_view::
@@ -70,9 +73,11 @@ They hold these promises:
 - `actual` shows 100 percent and starts a wide diagram at its top left.
 - `zoom_by` keeps the point under the pointer fixed and stops at both zoom limits.
 - After `clamp`, a part of the diagram stays in view however far it was dragged. A diagram already in view is not moved, and a stage too small to hold anything changes nothing and does not panic.
+- `sharp_scale` never gives less than the note's scale.
+- `units` gives the same size in units whatever scale a picture was drawn at, also for a picture the renderer held to its pixel limit.
 - `png_size` reads the size from a real PNG that `cw_mermaid` draws, and returns nothing for a cut header, another format, an empty slice, or a zero size.
 
-What they leave unprotected: the constants `STEP` and `WHEEL` and how the app turns wheel travel into a factor, the sharp redraw at `SHARP_SCALE`, and a tall diagram that overflows the stage on the other axis. Only the `fit` and `actual` placements are tried with a diagram that is wider than the stage. The PNG test depends on the renderer, so a renderer change can fail it for a reason outside this module.
+What they leave unprotected: the constants `STEP` and `WHEEL` and how the app turns wheel travel into a factor, the sharp redraw itself, and a tall diagram that overflows the stage on the other axis. Only the `fit` and `actual` placements are tried with a diagram that is wider than the stage. Two tests depend on the renderer, so a renderer change can fail them for a reason outside this module.
 
 ## Gotchas
 
@@ -81,6 +86,7 @@ What they leave unprotected: the constants `STEP` and `WHEEL` and how the app tu
 - `zoom_by` repeats the graph camera's zoom with this view's limits, because the graph's own limits differ.
 - When the stage is narrower than the part that must stay in view, `clamp` holds nothing and leaves the centre alone.
 - `png_size` returns `None` for anything that is not a PNG with an `IHDR` chunk and a nonzero size.
+- A diagram's size in units must come from `units` with the scale the picture was really drawn at. The pixel size alone is wrong for a picture the renderer held to its limit.
 - The module has no view types, so tests run without a window.
 
 ## See also

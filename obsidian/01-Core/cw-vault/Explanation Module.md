@@ -83,6 +83,7 @@ Unprotected: the backtick-counting rule of `unlink_dead` for a span opened with 
 - Text is never dropped for want of a place. When a section moves, [[Generate Module]] records a reason that keeps the note marked behind until an agent writes it again. The text of a heading the kind no longer has goes into the first section the agent wrote, or the kind's first agent section.
 - A blank agent section is skipped and the base's text stays. Sending one cannot clear a section. `submit` refuses an empty text outright.
 - In a section whose code blocks are facts, `weave` drops any code block the agent sent; `submit` refuses such a block before that. A block the base leaves open is closed at the end of its section.
+- `weave` does not decide whether a note is behind. `submit` does that after the weave, from the files the kept sections were written from, so a submit of only some sections can leave the note waiting.
 - `unlink_dead` runs only on a sync. On a submit, a link to a missing note is refused instead.
 - `unlink_dead` finds inline code by counting single backticks on a line. A link inside a span opened with two backticks counts as outside code and may be unlinked. Fenced blocks are never touched.
 

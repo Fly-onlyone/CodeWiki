@@ -9,7 +9,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cw_mermaid::Palette;
-use gpui_kit::Image;
 
 /// A diagram is known by the palette it is drawn in, its Mermaid source and
 /// the scale it is drawn at ([`scale_key`]).
@@ -44,36 +43,59 @@ const LIMIT: usize = 32;
 /// A drawn diagram: its picture, the scale part of the key it was asked for
 /// with, and the pixels per unit the picture really has (the renderer
 /// shrinks a very large one).
-#[derive(Clone)]
-pub struct Picture {
-    pub image: Arc<Image>,
+pub struct Picture<I> {
+    pub image: Arc<I>,
+    /// Width and height in pixels.
+    pub pixels: (u32, u32),
     pub asked: u32,
     pub scale: f32,
 }
 
-/// What the store knows about one diagram.
-pub enum Lookup {
-    /// Drawn; `None` when the source is not a diagram that can be drawn.
-    Ready(Option<Picture>),
-    /// Not drawn at this scale yet, and queued. The picture is the one drawn
-    /// at another scale, to show until this one is there.
-    Pending(Option<Picture>),
+impl<I> Clone for Picture<I> {
+    fn clone(&self) -> Self {
+        Self {
+            image: self.image.clone(),
+            pixels: self.pixels,
+            asked: self.asked,
+            scale: self.scale,
+        }
+    }
 }
 
-#[derive(Default)]
-pub struct Diagrams {
-    done: HashMap<Key, Option<Picture>>,
+/// What the store knows about one diagram.
+pub enum Lookup<I> {
+    /// Drawn; `None` when the source is not a diagram that can be drawn.
+    Ready(Option<Picture<I>>),
+    /// Not drawn at this scale yet, and queued. The picture is the one drawn
+    /// at another scale, to show until this one is there.
+    Pending(Option<Picture<I>>),
+}
+
+/// The store, over the type `I` of the decoded pictures it keeps.
+pub struct Diagrams<I> {
+    done: HashMap<Key, Option<Picture<I>>>,
     /// Asked for, and not yet handed out by [`Diagrams::take_queued`].
     queued: Vec<Key>,
     /// Handed out, and not yet stored.
     running: HashSet<Key>,
-    /// Pictures the store let go of, and the caller has not yet taken.
-    dropped: Vec<Arc<Image>>,
+    /// Pictures the store let go of, until nothing else holds them.
+    dropped: Vec<Arc<I>>,
 }
 
-impl Diagrams {
+impl<I> Default for Diagrams<I> {
+    fn default() -> Self {
+        Self {
+            done: HashMap::new(),
+            queued: Vec::new(),
+            running: HashSet::new(),
+            dropped: Vec::new(),
+        }
+    }
+}
+
+impl<I> Diagrams<I> {
     /// The drawn diagram, or `Pending` after queueing it once.
-    pub fn lookup(&mut self, source: &str, palette: Palette, scale: u32) -> Lookup {
+    pub fn lookup(&mut self, source: &str, palette: Palette, scale: u32) -> Lookup<I> {
         let key = (palette, source.to_string(), scale);
         if let Some(picture) = self.done.get(&key) {
             return Lookup::Ready(picture.clone());
@@ -106,44 +128,58 @@ impl Diagrams {
     }
 
     /// Keep the result of drawing `key`; `None` when it could not be drawn.
-    /// The pictures of the same diagram at other scales are let go.
-    pub fn store(&mut self, key: Key, picture: Option<Picture>) {
+    pub fn store(&mut self, key: Key, picture: Option<Picture<I>>) {
         self.running.remove(&key);
-        let other: Vec<Key> = self
-            .done
-            .keys()
-            .filter(|(p, s, k)| *p == key.0 && *s == key.1 && *k != key.2)
-            .cloned()
-            .collect();
-        for old in other {
-            if let Some(Some(old)) = self.done.remove(&old) {
-                self.dropped.push(old.image);
-            }
-        }
         if let Some(Some(old)) = self.done.insert(key, picture) {
             self.dropped.push(old.image);
         }
     }
 
-    /// The pictures the store let go of since the last call: the caller
-    /// removes them from GPUI's asset cache, which keeps each decoded picture
-    /// (up to 64 MB) until told.
-    pub fn take_dropped(&mut self) -> Vec<Arc<Image>> {
-        std::mem::take(&mut self.dropped)
+    /// Let go of the pictures at scales other than `wanted`: those of a
+    /// diagram on the page (`in_use` holds the sources of the page's) wait
+    /// until the picture at `wanted` is there, since they stand in for it.
+    pub fn drop_other_scales(&mut self, wanted: u32, in_use: &[String]) {
+        let stale: Vec<Key> = self
+            .done
+            .keys()
+            .filter(|(palette, source, scale)| {
+                *scale != wanted
+                    && (!in_use.contains(source)
+                        || self.done.contains_key(&(*palette, source.clone(), wanted)))
+            })
+            .cloned()
+            .collect();
+        for key in stale {
+            if let Some(Some(old)) = self.done.remove(&key) {
+                self.dropped.push(old.image);
+            }
+        }
+    }
+
+    /// The pictures the store let go of, and nothing else holds any more: the
+    /// caller drops each from GPUI's atlas, which keeps a painted picture
+    /// (and its decoded copy, up to 64 MB) until told. One that the page or
+    /// the viewer still holds stays on the list until they let it go, so a
+    /// picture on screen is never taken away.
+    pub fn take_released(&mut self) -> Vec<Arc<I>> {
+        let (free, held) = std::mem::take(&mut self.dropped)
+            .into_iter()
+            .partition(|image| Arc::strong_count(image) == 1);
+        self.dropped = held;
+        free
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::ImageFormat;
 
     const SOURCE: &str = "flowchart LR\n    A --> B\n";
     const ONE: u32 = 1000;
 
     #[test]
     fn each_scale_has_its_own_drawing() {
-        let mut store = Diagrams::default();
+        let mut store: Diagrams<u8> = Diagrams::default();
         store.lookup(SOURCE, Palette::Dark, scale_key(1.0));
         for key in store.take_queued() {
             store.store(key, image());
@@ -169,9 +205,11 @@ mod tests {
         assert_eq!(drawing_scale(1.0, 1.0), 1.0);
     }
 
-    fn image() -> Option<Picture> {
+    /// The store does not look into a picture: any type will do.
+    fn image() -> Option<Picture<u8>> {
         Some(Picture {
-            image: Arc::new(Image::from_bytes(ImageFormat::Png, Vec::new())),
+            image: Arc::new(0),
+            pixels: (10, 10),
             asked: ONE,
             scale: 1.0,
         })
@@ -179,7 +217,7 @@ mod tests {
 
     #[test]
     fn the_picture_of_another_scale_stands_in_until_the_new_one_is_stored() {
-        let mut store = Diagrams::default();
+        let mut store: Diagrams<u8> = Diagrams::default();
         store.lookup(SOURCE, Palette::Dark, scale_key(1.0));
         for key in store.take_queued() {
             store.store(key, image());
@@ -196,44 +234,89 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn the_pictures_of_other_scales_are_handed_back_once_the_new_one_is_stored() {
-        let mut store = Diagrams::default();
-        let old = image().unwrap();
-        store.lookup(SOURCE, Palette::Dark, scale_key(1.0));
+    fn drawn(store: &mut Diagrams<u8>, scale: f32) -> Picture<u8> {
+        store.lookup(SOURCE, Palette::Dark, scale_key(scale));
+        let picture = image().unwrap();
         for key in store.take_queued() {
-            store.store(key, Some(old.clone()));
+            store.store(key, Some(picture.clone()));
         }
-        assert!(store.take_dropped().is_empty());
-        store.lookup(SOURCE, Palette::Dark, scale_key(1.5));
-        // Still waiting for the new one: the old one is in use.
-        assert!(store.take_dropped().is_empty());
-        for key in store.take_queued() {
-            store.store(key, image());
-        }
-        let dropped = store.take_dropped();
-        assert_eq!(dropped.len(), 1);
-        assert!(Arc::ptr_eq(&dropped[0], &old.image));
-        assert!(store.take_dropped().is_empty());
+        picture
     }
 
     #[test]
-    fn a_store_that_starts_over_hands_back_what_it_held() {
-        let mut store = Diagrams::default();
+    fn another_scale_is_let_go_only_once_the_wanted_one_is_there() {
+        let mut store: Diagrams<u8> = Diagrams::default();
+        let old = drawn(&mut store, 1.0);
+        let page = vec![SOURCE.to_string()];
+        store.lookup(SOURCE, Palette::Dark, scale_key(1.5));
+        // The wanted scale is still being drawn: the old picture stands in.
+        store.drop_other_scales(scale_key(1.5), &page);
+        drop(old);
+        assert!(store.take_released().is_empty());
+        let new = drawn(&mut store, 1.5);
+        store.drop_other_scales(scale_key(1.5), &page);
+        let released = store.take_released();
+        assert_eq!(released.len(), 1);
+        assert!(!Arc::ptr_eq(&released[0], &new.image));
+        // The wanted one is kept, and a slow job for an old scale cannot
+        // evict it.
+        drawn(&mut store, 1.25);
+        assert!(matches!(
+            store.lookup(SOURCE, Palette::Dark, scale_key(1.5)),
+            Lookup::Ready(Some(_))
+        ));
+    }
+
+    #[test]
+    fn a_picture_that_something_else_holds_is_not_released_until_it_lets_go() {
+        let mut store: Diagrams<u8> = Diagrams::default();
+        let held = drawn(&mut store, 1.0);
+        drawn(&mut store, 1.5);
+        store.drop_other_scales(scale_key(1.5), &[SOURCE.to_string()]);
+        // The page or the viewer still shows it.
+        assert!(store.take_released().is_empty());
+        assert!(store.take_released().is_empty());
+        drop(held);
+        assert_eq!(store.take_released().len(), 1);
+        assert!(store.take_released().is_empty());
+    }
+
+    #[test]
+    fn starting_over_during_a_page_does_not_release_what_the_page_uses() {
+        let mut store: Diagrams<u8> = Diagrams::default();
+        let mut page = Vec::new();
         for n in 0..LIMIT {
-            store.lookup(&format!("flowchart LR\n    A{n}\n"), Palette::Dark, ONE);
+            let source = format!("flowchart LR\n    A{n}\n");
+            store.lookup(&source, Palette::Dark, ONE);
+            for key in store.take_queued() {
+                store.store(key, image());
+            }
         }
-        for key in store.take_queued() {
-            store.store(key, image());
+        // The page takes two of them, then asks for a new one: the store
+        // starts over in the middle of the page.
+        for n in 0..2 {
+            let source = format!("flowchart LR\n    A{n}\n");
+            let Lookup::Ready(Some(picture)) = store.lookup(&source, Palette::Dark, ONE) else {
+                panic!("drawn");
+            };
+            page.push(picture);
         }
-        assert!(store.take_dropped().is_empty());
         store.lookup(SOURCE, Palette::Dark, ONE);
-        assert_eq!(store.take_dropped().len(), LIMIT);
+        let released = store.take_released();
+        assert_eq!(released.len(), LIMIT - 2);
+        assert!(
+            released
+                .iter()
+                .all(|image| page.iter().all(|p| !Arc::ptr_eq(image, &p.image)))
+        );
+        // They go once the page lets go of them.
+        drop(page);
+        assert_eq!(store.take_released().len(), 2);
     }
 
     #[test]
     fn a_missing_diagram_is_queued_once_and_ready_after_it_is_stored() {
-        let mut store = Diagrams::default();
+        let mut store: Diagrams<u8> = Diagrams::default();
         assert!(matches!(
             store.lookup(SOURCE, Palette::Dark, ONE),
             Lookup::Pending(_)
@@ -262,7 +345,7 @@ mod tests {
 
     #[test]
     fn a_diagram_that_cannot_be_drawn_is_not_tried_again() {
-        let mut store = Diagrams::default();
+        let mut store: Diagrams<u8> = Diagrams::default();
         store.lookup("broken\n", Palette::Dark, ONE);
         for key in store.take_queued() {
             store.store(key, None);
@@ -276,7 +359,7 @@ mod tests {
 
     #[test]
     fn each_palette_has_its_own_drawing() {
-        let mut store = Diagrams::default();
+        let mut store: Diagrams<u8> = Diagrams::default();
         store.lookup(SOURCE, Palette::Dark, ONE);
         for key in store.take_queued() {
             store.store(key, image());
@@ -293,7 +376,7 @@ mod tests {
 
     #[test]
     fn the_store_starts_over_at_its_limit_and_settles() {
-        let mut store = Diagrams::default();
+        let mut store: Diagrams<u8> = Diagrams::default();
         // One page with more diagrams than the limit.
         let sources: Vec<String> = (0..LIMIT + 3)
             .map(|n| format!("flowchart LR\n    A{n}\n"))

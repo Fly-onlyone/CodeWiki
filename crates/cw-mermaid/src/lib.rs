@@ -127,9 +127,27 @@ fn png_size(png: &[u8]) -> Option<(u32, u32)> {
     Some((field(16)?, field(20)?))
 }
 
-/// [`render_png_scaled`] with the scale the picture really has. A picture
-/// the renderer shrank costs a second drawing, at one pixel per unit, to
-/// learn the diagram's natural size.
+/// The size of a diagram in units, whole units rounded up as the renderer
+/// does, from the `viewBox` of its SVG.
+fn natural_size(source: &str) -> Option<(u32, u32)> {
+    let svg = render_svg(source).ok()?;
+    let root = &svg[svg.find("<svg")?..];
+    let root = &root[..root.find('>')?];
+    let view_box = root.split("viewBox=\"").nth(1)?.split('"').next()?;
+    let numbers: Vec<f64> = view_box
+        .split([' ', ','])
+        .filter(|part| !part.is_empty())
+        .filter_map(|part| part.parse().ok())
+        .collect();
+    let [_, _, width, height] = numbers[..] else {
+        return None;
+    };
+    Some((width.ceil().max(1.0) as u32, height.ceil().max(1.0) as u32))
+}
+
+/// [`render_png_scaled`] with the scale the picture really has. For a picture
+/// the renderer held to its limits, the diagram's natural size comes from its
+/// SVG.
 pub fn render_png_drawn(source: &str, palette: Palette, asked: f32) -> Result<Drawn, String> {
     let png = render_png_scaled(source, palette, asked)?;
     let scale = match png_size(&png) {
@@ -137,8 +155,7 @@ pub fn render_png_drawn(source: &str, palette: Palette, asked: f32) -> Result<Dr
             if width.max(height) >= MAX_SIDE
                 || u64::from(width) * u64::from(height) * 100 >= MAX_PIXELS * 98 =>
         {
-            let natural = png_size(&render_png_scaled(source, palette, 1.0)?);
-            natural.map_or(asked, |natural| used_scale(natural, asked))
+            natural_size(source).map_or(asked, |natural| used_scale(natural, asked))
         }
         _ => asked,
     };
@@ -158,6 +175,26 @@ mod tests {
         // A square one is held by the pixel count: 4096 pixels a side.
         assert!(used_scale((3000, 3000), 2.0) <= 4096.0 / 3000.0 + 1e-3);
         assert_eq!(used_scale((0, 0), 1.0), 1.0);
+    }
+
+    #[test]
+    fn a_diagram_wider_than_the_limit_reports_the_scale_it_really_has() {
+        let chain: Vec<String> = (0..70).map(|n| format!("N{n}[Node {n}]")).collect();
+        let source = format!("flowchart LR\n    {}\n", chain.join(" --> "));
+        let (natural_width, _) = natural_size(&source).unwrap();
+        assert!(natural_width > MAX_SIDE, "{natural_width}");
+        for asked in [1.0, 2.0] {
+            let drawn = render_png_drawn(&source, Palette::Light, asked).unwrap();
+            let (width, _) = png_size(&drawn.png).unwrap();
+            assert!(width <= MAX_SIDE);
+            assert!(drawn.scale < 1.0, "{}", drawn.scale);
+            // Its pixels are the diagram's units times the scale it reports.
+            let expected = f64::from(natural_width) * f64::from(drawn.scale);
+            assert!(
+                (expected - f64::from(width)).abs() <= 2.0,
+                "{expected} {width}"
+            );
+        }
     }
 
     #[test]

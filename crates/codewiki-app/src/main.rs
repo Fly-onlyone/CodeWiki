@@ -342,7 +342,7 @@ struct DiagramViewer {
     /// Mermaid source and the scale it was asked for.
     key: diagrams::Key,
     /// The diagram as the note shows it.
-    image: std::sync::Arc<Image>,
+    image: std::sync::Arc<RenderImage>,
     /// Its natural size, in design units: its picture's size over the scale
     /// the picture was drawn at.
     size: (f32, f32),
@@ -640,9 +640,9 @@ struct AppView {
     /// Markdown of the current page, ready for the viewer.
     rendered: String,
     /// Diagrams of the current page, addressed by index from `rendered`.
-    diagrams: Vec<diagrams::Picture>,
+    diagrams: Vec<diagrams::Picture<RenderImage>>,
     /// Every diagram drawn so far, and those still to draw.
-    diagram_store: diagrams::Diagrams,
+    diagram_store: diagrams::Diagrams<RenderImage>,
     /// The Mermaid source of each of `diagrams`, for the viewer to draw one
     /// again with more pixels.
     diagram_sources: Vec<String>,
@@ -661,7 +661,7 @@ struct AppView {
     diagram_bounds: Rc<std::cell::Cell<[f32; 4]>>,
     /// The diagram the viewer last showed, drawn with more pixels so that it
     /// stays sharp when enlarged. One is kept: each is tens of megabytes.
-    sharp_diagram: Option<(diagrams::Key, std::sync::Arc<Image>)>,
+    sharp_diagram: Option<(diagrams::Key, std::sync::Arc<RenderImage>)>,
     graph: Option<std::rc::Rc<graph::GraphData>>,
     /// Graph camera; `None` until the view has been fitted once.
     camera: Option<graph::Camera>,
@@ -3577,11 +3577,13 @@ impl AppView {
         let palette = self.palette;
         self.diagram_scale = self.wanted_diagram_scale();
         let scale = self.diagram_scale;
+        let mut asked: Vec<String> = Vec::new();
         self.rendered = match &self.page {
             Page::Note { text, .. } => {
                 let diagrams = &mut self.diagrams;
                 let sources = &mut self.diagram_sources;
                 let store = &mut self.diagram_store;
+                let asked = &mut asked;
                 let headings: Vec<&str> = self
                     .figures
                     .iter()
@@ -3590,6 +3592,7 @@ impl AppView {
                 markdown::prepare_note_with(text, &headings, |source| {
                     // A picture of another scale stands in while this one is
                     // drawn, so that the page does not jump.
+                    asked.push(source.to_string());
                     match store.lookup(source, palette, scale) {
                         diagrams::Lookup::Ready(Some(picture))
                         | diagrams::Lookup::Pending(Some(picture)) => {
@@ -3612,13 +3615,18 @@ impl AppView {
             | Page::Waiting
             | Page::Settings(_) => String::new(),
         };
+        // The pictures at other scales go, except those that stand in for one
+        // still being drawn.
+        self.diagram_store.drop_other_scales(scale, &asked);
     }
 
-    /// Tell GPUI to forget the decoded pictures the store let go of: it keeps
-    /// each (up to 64 MB) until told.
-    fn release_dropped_diagrams(&mut self, cx: &mut App) {
-        for image in self.diagram_store.take_dropped() {
-            image.remove_asset(cx);
+    /// Drop from GPUI's atlas the pictures the store let go of and neither
+    /// the page nor the viewer holds: a painted picture keeps its texture, and
+    /// its decoded copy (up to 64 MB), until told. `window` is the window
+    /// that is being drawn, when there is one.
+    fn release_dropped_diagrams(&mut self, mut window: Option<&mut Window>, cx: &mut App) {
+        for image in self.diagram_store.take_released() {
+            cx.drop_image(image, window.as_deref_mut());
         }
     }
 
@@ -3630,6 +3638,7 @@ impl AppView {
         if jobs.is_empty() {
             return;
         }
+        let renderer = cx.svg_renderer();
         cx.spawn(async move |this, cx| {
             let drawn = cx
                 .background_executor()
@@ -3643,13 +3652,20 @@ impl AppView {
                                 diagrams::key_scale(scale),
                             )
                             .ok()
-                            .map(|drawn| diagrams::Picture {
-                                image: std::sync::Arc::new(Image::from_bytes(
-                                    ImageFormat::Png,
-                                    drawn.png,
-                                )),
-                                asked: scale,
-                                scale: drawn.scale,
+                            .and_then(|drawn| {
+                                // Decoded once, here: the view shows the
+                                // decoded picture, so that it can be dropped
+                                // from the atlas when it is let go.
+                                let pixels = diagram_view::png_size(&drawn.png)?;
+                                let image = Image::from_bytes(ImageFormat::Png, drawn.png)
+                                    .to_image_data(renderer.clone())
+                                    .ok()?;
+                                Some(diagrams::Picture {
+                                    image,
+                                    pixels,
+                                    asked: scale,
+                                    scale: drawn.scale,
+                                })
                             });
                             log::debug!("diagram drawn in {} ms", started.elapsed().as_millis());
                             ((palette, source, scale), picture)
@@ -3661,11 +3677,11 @@ impl AppView {
                 for (key, picture) in drawn {
                     this.diagram_store.store(key, picture);
                 }
-                this.release_dropped_diagrams(cx);
                 // The page may have changed meanwhile; the store answers for
                 // whichever page is shown now. The page's serial stays, so
                 // its scroll position and selection do too.
                 this.prepare_page();
+                this.release_dropped_diagrams(None, cx);
                 this.page_filled = Some(ready::Fill::Diagrams);
                 cx.notify();
             });
@@ -4384,9 +4400,7 @@ impl AppView {
         ) else {
             return;
         };
-        let Some(pixels) = diagram_view::png_size(picture.image.bytes()) else {
-            return;
-        };
+        let pixels = picture.pixels;
         self.close_theme_menu(false, window, cx);
         if self.palette_open {
             self.toggle_palette(window, cx);
@@ -4429,14 +4443,16 @@ impl AppView {
         {
             return;
         }
+        let renderer = cx.svg_renderer();
         cx.spawn(async move |this, cx| {
             let (palette, source, _) = key.clone();
             let image = cx
                 .background_executor()
                 .spawn(async move {
-                    cw_mermaid::render_png_scaled(&source, palette, scale)
+                    let png = cw_mermaid::render_png_scaled(&source, palette, scale).ok()?;
+                    Image::from_bytes(ImageFormat::Png, png)
+                        .to_image_data(renderer)
                         .ok()
-                        .map(|png| std::sync::Arc::new(Image::from_bytes(ImageFormat::Png, png)))
                 })
                 .await;
             _ = this.update(cx, |this, cx| {
@@ -4446,8 +4462,8 @@ impl AppView {
                     this.diagram_open && this.diagram_viewer.as_ref().is_some_and(|v| v.key == key);
                 if let (true, Some(image)) = (wanted, image) {
                     if let Some((_, old)) = this.sharp_diagram.replace((key, image)) {
-                        // GPUI keeps the decoded picture until it is told.
-                        old.remove_asset(cx);
+                        // GPUI keeps the texture until it is told.
+                        cx.drop_image(old, None);
                     }
                     cx.notify();
                 }
@@ -5660,7 +5676,7 @@ impl AppView {
             .when_some(camera.filter(|_| measured), |stage, camera| {
                 let [x, y, w, h] = diagram_view::frame(&camera, size, (width, height));
                 stage.child(
-                    img(ImageSource::Image(image))
+                    img(ImageSource::Render(image))
                         .absolute()
                         .left(px(x))
                         .top(px(y))
@@ -6831,7 +6847,7 @@ fn zone_label(zone: &str) -> String {
 /// pixels over the pixels per unit it has), times the zoom. A click opens it
 /// in the viewer.
 fn diagram_block(
-    diagrams: &[diagrams::Picture],
+    diagrams: &[diagrams::Picture<RenderImage>],
     index: usize,
     view: &WeakEntity<AppView>,
 ) -> AnyElement {
@@ -6839,10 +6855,7 @@ fn diagram_block(
         return div().into_any_element();
     };
     let image = &picture.image;
-    let Some(pixels) = diagram_view::png_size(image.bytes()) else {
-        return div().into_any_element();
-    };
-    let (width, height) = diagram_view::units(pixels, picture.scale);
+    let (width, height) = diagram_view::units(picture.pixels, picture.scale);
     let view = view.clone();
     div()
         .w_full()
@@ -6858,7 +6871,7 @@ fn diagram_block(
                     _ = view.update(cx, |this, cx| this.open_diagram(index, window, cx));
                 })
                 .child(
-                    img(ImageSource::Image(image.clone()))
+                    img(ImageSource::Render(image.clone()))
                         .size_full()
                         .object_fit(ObjectFit::Contain),
                 ),
@@ -6884,7 +6897,7 @@ impl Render for AppView {
             // the new scale.
             self.prepare_page();
         }
-        self.release_dropped_diagrams(cx);
+        self.release_dropped_diagrams(Some(window), cx);
         // The viewer closed, in whichever way: the keys are the app's again.
         if !self.diagram_open && self.diagram_focus.is_focused(window) {
             window.focus(&self.focus, cx);

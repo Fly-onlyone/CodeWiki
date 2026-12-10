@@ -896,6 +896,11 @@ async fn full_repository_flow() {
         .get(&format!("/v1/repos/{id}/search?q=math%20module&mode=text"))
         .await;
     assert_eq!(titled[0]["key"], "01-Core/demo/Math Module.md", "{titled}");
+    // The default mode, which merges in the embedder's matches, keeps it first.
+    let hybrid = h
+        .get(&format!("/v1/repos/{id}/search?q=Math%20Module"))
+        .await;
+    assert_eq!(hybrid[0]["key"], "01-Core/demo/Math Module.md", "{hybrid}");
 
     let symbol = h.get(&format!("/v1/repos/{id}/symbol?name=double")).await;
     assert_eq!(symbol["symbol"]["qualified"], "demo::math::double");

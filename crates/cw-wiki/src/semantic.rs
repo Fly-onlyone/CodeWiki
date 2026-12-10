@@ -431,10 +431,18 @@ pub fn search_with(
     limit: usize,
 ) -> Result<Vec<Hit>> {
     let pool = limit.saturating_mul(3).max(10);
-    let lexical = index.search(text, kind, pool)?;
+    let tiered = index.search_tiered(text, kind, pool)?;
     let Some(embedder) = embedder else {
-        return Ok(lexical.into_iter().take(limit).collect());
+        return Ok(tiered.into_iter().map(|(_, hit)| hit).take(limit).collect());
     };
+    // The hits that answer the query by name (a note with that title, a symbol
+    // or file with that name) stay on top in their order; rank fusion only
+    // orders the others.
+    let (pinned, lexical): (Vec<_>, Vec<_>) = tiered
+        .into_iter()
+        .partition(|(tier, _)| *tier < cw_index::PINNED_TIERS);
+    let pinned: Vec<Hit> = pinned.into_iter().map(|(_, hit)| hit).collect();
+    let lexical: Vec<Hit> = lexical.into_iter().map(|(_, hit)| hit).collect();
     let semantic = nearest(index, embedder, text, kind, pool)?;
     let mut merged: HashMap<(String, String), (f64, Hit)> = HashMap::new();
     for (rank, hit) in lexical.into_iter().enumerate() {
@@ -444,6 +452,7 @@ pub fn search_with(
     for (rank, hit) in semantic
         .into_iter()
         .filter(|h| h.score >= MIN_SIMILARITY)
+        .filter(|h| !pinned.iter().any(|p| p.kind == h.kind && p.key == h.key))
         .enumerate()
     {
         let score = 1.0 / (RRF_K + rank as f64 + 1.0);
@@ -460,6 +469,7 @@ pub fn search_with(
         })
         .collect();
     hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.key.cmp(&b.key)));
+    hits.splice(0..0, pinned);
     hits.truncate(limit);
     for hit in &mut hits {
         if hit.snippet.is_empty() {
@@ -574,6 +584,40 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_note_titled_like_the_query_stays_above_vector_matches() {
+        let mut index = Index::open_in_memory().unwrap();
+        let docs = vec![
+            doc(
+                "05/CI Workflow (docker.yml).md",
+                "CI Workflow (docker.yml)",
+                "ci workflow docker yml ci workflow docker yml ci workflow",
+            ),
+            doc(
+                "05/CI Workflow (ci.yml).md",
+                "CI Workflow (ci.yml)",
+                "Runs cargo fmt and clippy on every push.",
+            ),
+            doc(
+                "05/Pipelines.md",
+                "Pipelines",
+                "ci workflow ci yml ci workflow ci yml ci workflow ci yml",
+            ),
+        ];
+        index.replace_documents(&["note"], &docs).unwrap();
+        let embedder = LocalEmbedder::default();
+        embed_documents(&mut index, &embedder, &["note"], &docs).unwrap();
+        for query in ["CI Workflow (ci.yml)", "ci workflow ci yml"] {
+            let hits = search_with(&index, Some(&embedder), query, None, 5).unwrap();
+            let keys: Vec<&str> = hits.iter().map(|h| h.key.as_str()).collect();
+            let wanted = "05/CI Workflow (ci.yml).md";
+            if query == "CI Workflow (ci.yml)" {
+                assert_eq!(keys[0], wanted, "{keys:?}");
+            }
+            assert_eq!(keys.iter().filter(|k| **k == wanted).count(), 1, "{keys:?}");
+        }
     }
 
     /// The local embedder under another name: same vectors, same length, but

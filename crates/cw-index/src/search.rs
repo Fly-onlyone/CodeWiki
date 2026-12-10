@@ -159,9 +159,6 @@ impl Index {
     /// score. The other callers (the server, the bridge) order their results
     /// from this one.
     pub fn search(&self, text: &str, kind: Option<&str>, limit: usize) -> Result<Vec<Hit>> {
-        let Some(query) = fts_query(text) else {
-            return Ok(Vec::new());
-        };
         Ok(self
             .search_tiered(text, kind, limit)?
             .into_iter()

@@ -32,10 +32,12 @@ At last `event` tags the event with the program name. `breadcrumb` scrubs one br
 - `fn scrub_option(text: &mut Option<String>)` — private function; called by `breadcrumb`, `event`.
 - `fn scrub_string(text: &mut String)` — private function; called by `event`, `scrub_option`.
 - `fn file_name(path: &str) -> &str` — the last part of a Windows or Unix path.
-- `pub fn paths(text: &str) -> Cow<'_, str>` — `text` with every absolute Windows path replaced by `PATH`: one that starts with a drive (`C:\`, `D:/`), a share (`\\server\`) or the verbatim prefix (`\\?\`). A path runs to a quote, a colon, a pipe, an angle bracket or a space; past a space only when one of the next few words holds its separator, as in `C:\Users\Software Tester\AppData`. Punctuation that ends a sentence stays outside it.
+- `pub fn paths(text: &str) -> Cow<'_, str>` — `text` with every absolute Windows path replaced by `PATH`: one that starts with a drive (`C:\`, `D:/`), a share (`\\server\`) or the verbatim prefix (`\\?\`). A path runs to a quote, a colon, a pipe, an angle bracket or a space. Past a space it goes on when one of the next three words holds its separator, as in `C:\Users\Software Tester\AppData`, or when one of the next eight words ends in a file extension, so that a file name with spaces (`Delegation Pattern.md`) is not left behind. Punctuation that ends a sentence stays outside it.
 - `fn path_at(text: &str, at: usize) -> Option<usize>` — the end of the absolute path that starts at byte `at`, if one does.
 - `const WORDS_AHEAD: usize` — how many words after a space are looked at for the rest of a path, as in `C:\Program Files (x86)\CodeWiki`.
-- `fn continued(bytes: &[u8], end: usize, separator: u8) -> Option<usize>` — where a path that stopped at a space at `end` goes on to: the end of the first of the next `WORDS_AHEAD` words that holds its `separator`, or `None` when none does and the path ends at `end`.
+- `const NAME_WORDS: usize` — how many words after a space are looked at for a file name that ends the path, as in `D:\notes\Delegation Pattern.md`.
+- `fn ends_in_extension(word: &[u8]) -> bool` — whether `word` ends in a `.` and 1 to 8 ASCII letters or digits, leaving out the punctuation that ends a sentence.
+- `fn continued(bytes: &[u8], end: usize, separator: u8) -> Option<usize>` — where a path that stopped at a space at `end` goes on to: the end of the first of the next `WORDS_AHEAD` words that holds its `separator`, or of the first of the next `NAME_WORDS` words that ends in a file extension (a `.` and 1 to 8 letters or digits). `None` when none does and the path ends at `end`.
 - `fn is_drive(bytes: &[u8]) -> bool` — A drive and a separator: `C:\` or `C:/`.
 - `fn is_part(byte: u8) -> bool` — whether `byte` can be part of a path. Spaces are handled by the caller.
 
@@ -45,7 +47,7 @@ At last `event` tags the event with the program name. `breadcrumb` scrubs one br
 
 ## Tested by
 
-8 tests inline in `crates/cw-telemetry/src/scrub.rs`.
+10 tests inline in `crates/cw-telemetry/src/scrub.rs`.
 
 ```sh
 cargo test -p cw-telemetry --lib scrub::

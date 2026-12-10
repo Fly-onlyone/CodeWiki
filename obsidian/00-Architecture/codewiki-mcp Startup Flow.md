@@ -4,7 +4,7 @@ tags: [architecture, flow]
 
 # codewiki-mcp Startup Flow
 
-> Call sequence from the `main` entry point of `codewiki-mcp` across 4 parts of the codebase.
+> Call sequence from the `main` entry point of `codewiki-mcp` across 5 parts of the codebase.
 
 ## Source
 
@@ -19,9 +19,11 @@ sequenceDiagram
     participant p1 as cw-telemetry
     participant p2 as Logs Module
     participant p3 as Scrub Module
+    participant p4 as Group Module
     p0->>p1: init()
     p1->>p2: init_with()
     p1->>p3: event()
+    p1->>p4: fingerprint()
     p1->>p3: breadcrumb()
 ```
 
@@ -41,6 +43,7 @@ A `list_waiting_notes` call with `claim` gets an agent id from `ClaimIds`. `subm
 - [[cw-telemetry]]
 - [[Logs Module]]
 - [[Scrub Module]]
+- [[Group Module]]
 
 ## Gotchas
 

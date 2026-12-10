@@ -724,7 +724,7 @@ pub fn generate_with(
 ) -> Result<Report> {
     let vault = root.join(VAULT_DIR);
     std::fs::create_dir_all(&vault).map_err(|e| Error::io(&vault, e))?;
-    let mut meta = VaultMeta::load(&vault)?;
+    let mut meta = VaultMeta::load_for_change(&vault)?;
     let mut report = Report {
         commit: commit.clone(),
         ..Report::default()

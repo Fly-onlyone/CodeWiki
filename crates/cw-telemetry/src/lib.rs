@@ -34,6 +34,7 @@ use sentry::integrations::log::{
     LogFilter, RecordMapping, SentryLogger, breadcrumb_from_record, event_from_record,
 };
 
+pub mod group;
 pub mod scrub;
 
 /// The SDK, for the backend's request traces.
@@ -236,7 +237,13 @@ fn start(name: &'static str) -> Option<sentry::ClientInitGuard> {
         // one of the thread that logged it.
         .attach_stacktrace(true)
         .traces_sample_rate(traces_rate(std::env::var(TRACES_RATE_ENV).ok()))
-        .before_send(move |event| allowed().then(|| scrub::event(event, name)))
+        .before_send(move |event| {
+            allowed().then(|| {
+                let mut event = scrub::event(event, name);
+                group::fingerprint(&mut event);
+                event
+            })
+        })
         .before_breadcrumb(|breadcrumb| Some(scrub::breadcrumb(breadcrumb)));
     options.dsn = Some(dsn);
     let guard = sentry::init(options);

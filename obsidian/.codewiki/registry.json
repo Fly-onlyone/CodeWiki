@@ -545,6 +545,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_telemetry::group",
+    "path": "01-Core/cw-telemetry/Group Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_mcp::guard",
     "path": "01-Core/codewiki-mcp/Guard Module.md",
     "kind": "concept"

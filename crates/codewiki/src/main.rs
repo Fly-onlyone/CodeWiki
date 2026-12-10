@@ -1206,8 +1206,10 @@ fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Command::Approve { id } => {
+            // Loaded first, so a wiki this version cannot write back is
+            // refused before the note is.
+            let mut meta = VaultMeta::load_for_change(&vault)?;
             let p = proposal::approve(&vault, &id)?;
-            let mut meta = VaultMeta::load(&vault)?;
             if let Some(entry) = meta.notes.get_mut(&p.note_id) {
                 entry.input_hash = p.input_hash.clone();
                 meta.save(&vault)?;
@@ -1216,8 +1218,8 @@ fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Command::Reject { id } => {
+            let mut meta = VaultMeta::load_for_change(&vault)?;
             let p = proposal::reject(&vault, &id)?;
-            let mut meta = VaultMeta::load(&vault)?;
             if let Some(entry) = meta.notes.get_mut(&p.note_id) {
                 entry.rejected_inputs.push(p.input_hash.clone());
                 meta.save(&vault)?;

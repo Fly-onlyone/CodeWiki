@@ -55,7 +55,7 @@ And 3 more items.
 
 - [[Git]] — uses `Git`, `changed`, `has_at_head`, `holds`
 - [[Proposal Module]] — uses `Inferred`, `Proposal`, `close_retire`, `get`
-- [[VaultMeta]] — uses `VaultMeta`, `load`, `registry`, `save`
+- [[VaultMeta]] — uses `VaultMeta`, `load_for_change`, `registry`, `save`
 - [[Explanation Module]] — uses `extract`, `unlink_dead`, `weave`
 - [[Error]] — uses `invalid`, `io`
 - [[cw-core]] — uses `VAULT_DIR`

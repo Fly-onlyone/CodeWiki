@@ -29,6 +29,7 @@ Every event passes `before_send`, which asks `allowed` again and then calls `scr
 
 Modules:
 
+- [[Group Module]] — how reports are grouped into issues.
 - [[Scrub Module]] — what is taken out of a report before it leaves the machine.
 
 Defined at the crate root:
@@ -62,6 +63,7 @@ And 13 more items.
 - [[Scrub Module]] — uses `breadcrumb`, `event`
 - [[cw-core]] — uses `VERSION`
 - [[Paths Module]] — uses `APP_FOLDER`
+- [[Group Module]] — uses `fingerprint`
 - [[Reporting]] — uses `Reporting`
 
 ## Used by
@@ -74,7 +76,7 @@ And 13 more items.
 
 ## Tested by
 
-19 tests inline in the crate's source files.
+27 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-telemetry

@@ -632,7 +632,7 @@ fn agent_name(model: Option<&str>) -> String {
 /// it. The search index is the caller's to refresh after `Saved`.
 pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Result<Outcome> {
     let vault = root.join(VAULT_DIR);
-    let mut meta = VaultMeta::load(&vault)?;
+    let mut meta = VaultMeta::load_for_change(&vault)?;
     let entry = find_entry(&meta, path_or_name)?.clone();
     let kind = entry.kind;
     if !kind.explainable() {
@@ -1038,10 +1038,11 @@ pub fn approve_keeping(root: &Path, id: &str, keep: &[String]) -> Result<proposa
             "proposal {id} is about one note; only a retire proposal leaves notes out"
         )));
     }
-    // Read before the approval, which may be refused.
+    // Read before the approval, which may be refused. The metadata too: a
+    // wiki this version cannot write back is refused before the note is.
     let pictures = proposal::pictures_text(&vault, id)?;
+    let mut meta = VaultMeta::load_for_change(&vault)?;
     let done = proposal::approve(&vault, id)?;
-    let mut meta = VaultMeta::load(&vault)?;
     let Some(entry) = meta.notes.get_mut(&done.note_id) else {
         return Ok(done);
     };
@@ -1070,13 +1071,15 @@ pub fn reject(root: &Path, id: &str) -> Result<proposal::Proposal> {
     if proposal::get(&vault, id)?.kind == ProposalKind::Retire {
         return crate::gone::keep_all(root, id);
     }
+    // Loaded first, so a wiki this version cannot write back is refused
+    // before the proposal is marked.
+    let mut meta = VaultMeta::load_for_change(&vault)?;
     let done = proposal::reject(&vault, id)?;
-    if done.kind == ProposalKind::Sync {
-        let mut meta = VaultMeta::load(&vault)?;
-        if let Some(entry) = meta.notes.get_mut(&done.note_id) {
-            entry.rejected_inputs.push(done.input_hash.clone());
-            meta.save(&vault)?;
-        }
+    if done.kind == ProposalKind::Sync
+        && let Some(entry) = meta.notes.get_mut(&done.note_id)
+    {
+        entry.rejected_inputs.push(done.input_hash.clone());
+        meta.save(&vault)?;
     }
     Ok(done)
 }

@@ -96,8 +96,10 @@ fn file_name(path: &str) -> &str {
 /// `text` with every absolute Windows path replaced by [`PATH`]: one that
 /// starts with a drive (`C:\`, `D:/`), a share (`\\server\`) or the verbatim
 /// prefix (`\\?\`). A path runs to a quote, a colon, a pipe, an angle
-/// bracket or a space; past a space only when one of the next few words
-/// holds its separator, as in `C:\Users\Software Tester\AppData`.
+/// bracket or a space. Past a space it goes on when one of the next three
+/// words holds its separator, as in `C:\Users\Software Tester\AppData`, or
+/// when one of the next eight words ends in a file extension, so that a file
+/// name with spaces (`Delegation Pattern.md`) is not left behind.
 /// Punctuation that ends a sentence stays outside it.
 pub fn paths(text: &str) -> Cow<'_, str> {
     let mut scrubbed: Option<String> = None;
@@ -167,12 +169,32 @@ fn path_at(text: &str, at: usize) -> Option<usize> {
 /// `C:\Program Files (x86)\CodeWiki`.
 const WORDS_AHEAD: usize = 3;
 
+/// How many words after a space are looked at for a file name that ends the
+/// path, as in `D:\notes\Delegation Pattern.md`.
+const NAME_WORDS: usize = 8;
+
+/// Whether `word` ends in a `.` and 1 to 8 ASCII letters or digits, leaving
+/// out the punctuation that ends a sentence.
+fn ends_in_extension(word: &[u8]) -> bool {
+    let mut len = word.len();
+    while len > 0 && matches!(word[len - 1], b'.' | b',' | b';' | b')' | b']') {
+        len -= 1;
+    }
+    let word = &word[..len];
+    word.iter().rposition(|b| *b == b'.').is_some_and(|dot| {
+        let extension = &word[dot + 1..];
+        (1..=8).contains(&extension.len()) && extension.iter().all(u8::is_ascii_alphanumeric)
+    })
+}
+
 /// Where a path that stopped at a space at `end` goes on to: the end of the
-/// first of the next [`WORDS_AHEAD`] words that holds its `separator`, or
-/// `None` when none does and the path ends at `end`.
+/// first of the next [`WORDS_AHEAD`] words that holds its `separator`, or of
+/// the first of the next [`NAME_WORDS`] words that ends in a file extension
+/// (a `.` and 1 to 8 letters or digits). `None` when none does and the path
+/// ends at `end`.
 fn continued(bytes: &[u8], end: usize, separator: u8) -> Option<usize> {
     let mut probe = end;
-    for _ in 0..WORDS_AHEAD {
+    for index in 0..NAME_WORDS {
         if bytes.get(probe) != Some(&b' ') {
             return None;
         }
@@ -182,7 +204,8 @@ fn continued(bytes: &[u8], end: usize, separator: u8) -> Option<usize> {
             return None;
         }
         probe = start + len;
-        if bytes[start..probe].contains(&separator) {
+        let word = &bytes[start..probe];
+        if (index < WORDS_AHEAD && word.contains(&separator)) || ends_in_extension(word) {
             return Some(probe);
         }
     }
@@ -242,6 +265,38 @@ mod tests {
             "in <path> now"
         );
         assert_eq!(scrubbed(r"from C:\a to D:\b"), "from <path> to <path>");
+    }
+
+    #[test]
+    fn a_file_name_with_spaces_does_not_leak() {
+        let tail = ": The system cannot find the file specified.";
+        for original in [
+            r"D:\repo\obsidian\03-Patterns\Delegation Pattern.md",
+            "D:/repo/obsidian/03-Patterns/Delegation Pattern.md",
+            r"\\?\D:\repo\obsidian\03-Patterns\Delegation Pattern.md",
+        ] {
+            assert_eq!(
+                scrubbed(&format!("I/O error at {original}{tail}")),
+                format!("I/O error at <path>{tail}")
+            );
+        }
+        assert_eq!(
+            scrubbed(r"D:\v\How the Sync Job Works.md: gone"),
+            "<path>: gone"
+        );
+        assert_eq!(
+            scrubbed(r"D:\v\02-Patterns (old)\Factory Pattern.md: x"),
+            "<path>: x"
+        );
+        assert_eq!(scrubbed(r"read D:\v\Service Auth.md."), "read <path>.");
+    }
+
+    #[test]
+    fn text_without_an_extension_in_reach_ends_the_path_at_the_space() {
+        assert_eq!(
+            scrubbed(r"update of \\?\C:\Users\x\repo failed after 500 ms: invalid data"),
+            "update of <path> failed after 500 ms: invalid data"
+        );
     }
 
     #[test]

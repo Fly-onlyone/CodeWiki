@@ -63,7 +63,11 @@ pub fn lenient(source: &str) -> String {
 
 /// Render Mermaid source to an SVG document.
 pub fn render_svg(source: &str) -> Result<String, String> {
-    let source = &lenient(source);
+    svg_of(&lenient(source))
+}
+
+/// The SVG of Mermaid source that is ready to render.
+fn svg_of(source: &str) -> Result<String, String> {
     let output = Renderer::new()
         .render(RenderRequest::svg(
             source,
@@ -128,9 +132,10 @@ fn png_size(png: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// The size of a diagram in units, whole units rounded up as the renderer
-/// does, from the `viewBox` of its SVG.
-fn natural_size(source: &str) -> Option<(u32, u32)> {
-    let svg = render_svg(source).ok()?;
+/// does, from the `viewBox` of the SVG of the source as it is drawn in
+/// `palette`.
+fn natural_size(source: &str, palette: Palette) -> Option<(u32, u32)> {
+    let svg = svg_of(&themed(&lenient(source), palette)).ok()?;
     let root = &svg[svg.find("<svg")?..];
     let root = &root[..root.find('>')?];
     let view_box = root.split("viewBox=\"").nth(1)?.split('"').next()?;
@@ -147,7 +152,7 @@ fn natural_size(source: &str) -> Option<(u32, u32)> {
 
 /// [`render_png_scaled`] with the scale the picture really has. For a picture
 /// the renderer held to its limits, the diagram's natural size comes from its
-/// SVG.
+/// SVG, or, when that has none, from drawing it at one pixel per unit.
 pub fn render_png_drawn(source: &str, palette: Palette, asked: f32) -> Result<Drawn, String> {
     let png = render_png_scaled(source, palette, asked)?;
     let scale = match png_size(&png) {
@@ -155,7 +160,9 @@ pub fn render_png_drawn(source: &str, palette: Palette, asked: f32) -> Result<Dr
             if width.max(height) >= MAX_SIDE
                 || u64::from(width) * u64::from(height) * 100 >= MAX_PIXELS * 98 =>
         {
-            natural_size(source).map_or(asked, |natural| used_scale(natural, asked))
+            let natural = natural_size(source, palette)
+                .or_else(|| png_size(&render_png_scaled(source, palette, 1.0).ok()?));
+            natural.map_or(asked, |natural| used_scale(natural, asked))
         }
         _ => asked,
     };
@@ -178,22 +185,51 @@ mod tests {
     }
 
     #[test]
-    fn a_diagram_wider_than_the_limit_reports_the_scale_it_really_has() {
-        let chain: Vec<String> = (0..70).map(|n| format!("N{n}[Node {n}]")).collect();
-        let source = format!("flowchart LR\n    {}\n", chain.join(" --> "));
-        let (natural_width, _) = natural_size(&source).unwrap();
-        assert!(natural_width > MAX_SIDE, "{natural_width}");
-        for asked in [1.0, 2.0] {
-            let drawn = render_png_drawn(&source, Palette::Light, asked).unwrap();
-            let (width, _) = png_size(&drawn.png).unwrap();
-            assert!(width <= MAX_SIDE);
-            assert!(drawn.scale < 1.0, "{}", drawn.scale);
-            // Its pixels are the diagram's units times the scale it reports.
-            let expected = f64::from(natural_width) * f64::from(drawn.scale);
-            assert!(
-                (expected - f64::from(width)).abs() <= 2.0,
-                "{expected} {width}"
-            );
+    fn the_pixel_count_never_holds_a_picture_back_before_its_side_does() {
+        // Both sides are at most 4096, so the area limit is never the first.
+        let used = used_scale((4000, 4090), 2.0);
+        assert!((used - 4096.0 / 4090.0).abs() < 1e-4, "{used}");
+    }
+
+    /// A chain of 70 nodes, which passes 4096 units along its direction.
+    fn chain(direction: &str) -> String {
+        let nodes: Vec<String> = (0..70).map(|n| format!("N{n}[Node {n}]")).collect();
+        format!("flowchart {direction}\n    {}\n", nodes.join(" --> "))
+    }
+
+    #[test]
+    fn a_diagram_past_the_limit_reports_the_scale_it_really_has() {
+        // Wide, held back by its width, and tall, held back by its height;
+        // in both palettes, at scale 1 and 2.
+        for (direction, by_width) in [("LR", true), ("TD", false)] {
+            let source = chain(direction);
+            for palette in [Palette::Light, Palette::Dark] {
+                let (natural_width, natural_height) = natural_size(&source, palette).unwrap();
+                let side = if by_width {
+                    natural_width
+                } else {
+                    natural_height
+                };
+                assert!(side > MAX_SIDE, "{direction}: {side}");
+                for asked in [1.0, 2.0] {
+                    let drawn = render_png_drawn(&source, palette, asked).unwrap();
+                    let (width, height) = png_size(&drawn.png).unwrap();
+                    assert!(width.max(height) <= MAX_SIDE);
+                    assert!(drawn.scale < 1.0, "{}", drawn.scale);
+                    // Its pixels are the diagram's units times the scale it
+                    // reports.
+                    let (pixels, units) = if by_width {
+                        (width, natural_width)
+                    } else {
+                        (height, natural_height)
+                    };
+                    let expected = f64::from(units) * f64::from(drawn.scale);
+                    assert!(
+                        (expected - f64::from(pixels)).abs() <= 2.0,
+                        "{direction} {asked}: {expected} {pixels}"
+                    );
+                }
+            }
         }
     }
 

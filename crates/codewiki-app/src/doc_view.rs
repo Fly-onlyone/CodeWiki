@@ -52,6 +52,13 @@ use crate::settings_layout as layout;
 use crate::zoom::px;
 use crate::{themes, zoom};
 
+mod controls;
+mod table;
+
+pub use controls::choice_tint;
+use controls::*;
+use table::*;
+
 /// What a link, row or button of a page does when used.
 pub type OnAction = Rc<dyn Fn(&Action, &mut Window, &mut App)>;
 
@@ -439,49 +446,8 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
             )
             .into_any_element(),
         Block::Table(table) => draw_table(table, path, page, window, cx),
-        Block::Card { title, chips, body } => {
-            let mut content = card_content().child(
-                h_flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .items_center()
-                    .child(surfaces::text(Variant::H4, title.clone()))
-                    .children(
-                        chips
-                            .iter()
-                            .map(|(label, tone)| feedback::chip(label.clone(), *tone, false, cx)),
-                    ),
-            );
-            for (index, block) in body.iter().enumerate() {
-                content = content.child(draw(block, &format!("{path}.{index}"), page, window, cx));
-            }
-            card(cx).child(content).into_any_element()
-        }
-        Block::List { items, ordered } => v_flex()
-            .gap(px(4.))
-            .children(items.iter().enumerate().map(|(index, item)| {
-                let mark = if *ordered {
-                    format!("{}.", index + 1)
-                } else {
-                    "•".to_string()
-                };
-                h_flex()
-                    .items_start()
-                    .gap(px(8.))
-                    .child(
-                        surfaces::text(Variant::Body2, mark)
-                            .w(px(20.))
-                            .flex_shrink_0()
-                            .text_color(cx.theme().muted_foreground),
-                    )
-                    .child(div().flex_1().min_w_0().child(line(
-                        item,
-                        &format!("{path}.{index}"),
-                        page,
-                        cx,
-                    )))
-            }))
-            .into_any_element(),
+        Block::Card { title, chips, body } => draw_card(title, chips, body, path, page, window, cx),
+        Block::List { items, ordered } => draw_list(items, *ordered, path, page, cx),
         Block::Rows(rows) => {
             card(cx)
                 .child(v_flex().relative().py(px(8.)).children(
@@ -509,29 +475,7 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
             label,
             value,
             button,
-        } => {
-            // A value that is shown, not set here, with one thing to do
-            // about it: as tall as a control, so that the rows line up.
-            let control = h_flex()
-                .min_h(px(text_field::HEIGHT))
-                .gap(px(12.))
-                .items_center()
-                .child(
-                    surfaces::text(Variant::Body2, value.clone())
-                        .flex_1()
-                        .min_w_0(),
-                )
-                .when_some(button.clone(), |row, (label, action)| {
-                    let on_action = page.on_action.clone();
-                    row.child(
-                        Button::new(page.id(path))
-                            .label(label)
-                            .small()
-                            .on_click(move |_, window, cx| on_action(&action, window, cx)),
-                    )
-                });
-            row(label, &None, control, None, true, cx)
-        }
+        } => draw_setting(label, value, button, path, page, cx),
         Block::Choices { label, choices } => choices_row(label, choices, path, page, cx),
         Block::Switch {
             label,
@@ -614,56 +558,158 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
             share,
             detail,
             moving,
-        } => {
-            let theme = cx.theme();
-            let (color, muted) = (theme.primary, theme.muted_foreground);
-            // Work that waits keeps its bar, still and without its color.
-            let bar = match share {
-                Some(share) => feedback::progress(*share, if *moving { color } else { muted }, cx)
-                    .w_full()
-                    .into_any_element(),
-                None if *moving => feedback::linear_progress("model-job", cx).into_any_element(),
-                None => feedback::progress(0.0, muted, cx)
-                    .w_full()
-                    .into_any_element(),
-            };
-            v_flex()
-                .gap(px(8.))
-                .child(surfaces::text(Variant::Body2, label.clone()))
-                .child(bar)
-                .child(surfaces::text(Variant::Caption, detail.clone()).text_color(muted))
-                .into_any_element()
-        }
+        } => draw_progress(label, *share, detail, *moving, cx),
         Block::Logo => img(icons::LOGO)
             .size(px(LOGO_SIZE))
             .flex_none()
             .into_any_element(),
-        Block::Search => match &page.search {
-            Some(search) => {
-                let key = |key: SearchKey| {
-                    let on_key = search.on_key.clone();
-                    move |window: &mut Window, cx: &mut App| {
-                        if on_key(key, window, cx) {
-                            cx.stop_propagation();
-                        }
+        Block::Search => draw_search(path, page),
+    }
+}
+
+/// A card: its title and chips, then its blocks.
+fn draw_card(
+    title: &str,
+    chips: &[(String, Tone)],
+    body: &[Block],
+    path: &str,
+    page: &Page,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let mut content = card_content().child(
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .items_center()
+            .child(surfaces::text(Variant::H4, title.to_string()))
+            .children(
+                chips
+                    .iter()
+                    .map(|(label, tone)| feedback::chip(label.clone(), *tone, false, cx)),
+            ),
+    );
+    for (index, block) in body.iter().enumerate() {
+        content = content.child(draw(block, &format!("{path}.{index}"), page, window, cx));
+    }
+    card(cx).child(content).into_any_element()
+}
+
+/// A list, numbered when `ordered`, else with bullets.
+fn draw_list(items: &[Vec<Span>], ordered: bool, path: &str, page: &Page, cx: &App) -> AnyElement {
+    v_flex()
+        .gap(px(4.))
+        .children(items.iter().enumerate().map(|(index, item)| {
+            let mark = if ordered {
+                format!("{}.", index + 1)
+            } else {
+                "•".to_string()
+            };
+            h_flex()
+                .items_start()
+                .gap(px(8.))
+                .child(
+                    surfaces::text(Variant::Body2, mark)
+                        .w(px(20.))
+                        .flex_shrink_0()
+                        .text_color(cx.theme().muted_foreground),
+                )
+                .child(div().flex_1().min_w_0().child(line(
+                    item,
+                    &format!("{path}.{index}"),
+                    page,
+                    cx,
+                )))
+        }))
+        .into_any_element()
+}
+
+/// A value that is shown, not set here, with one thing to do about it: as
+/// tall as a control, so that the rows line up.
+fn draw_setting(
+    label: &str,
+    value: &str,
+    button: &Option<(String, Action)>,
+    path: &str,
+    page: &Page,
+    cx: &App,
+) -> AnyElement {
+    let control = h_flex()
+        .min_h(px(text_field::HEIGHT))
+        .gap(px(12.))
+        .items_center()
+        .child(
+            surfaces::text(Variant::Body2, value.to_string())
+                .flex_1()
+                .min_w_0(),
+        )
+        .when_some(button.clone(), |row, (label, action)| {
+            let on_action = page.on_action.clone();
+            row.child(
+                Button::new(page.id(path))
+                    .label(label)
+                    .small()
+                    .on_click(move |_, window, cx| on_action(&action, window, cx)),
+            )
+        });
+    row(label, &None, control, None, true, cx)
+}
+
+/// A job's progress: its label, its bar and a line of detail.
+fn draw_progress(
+    label: &str,
+    share: Option<f32>,
+    detail: &str,
+    moving: bool,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    let (color, muted) = (theme.primary, theme.muted_foreground);
+    // Work that waits keeps its bar, still and without its color.
+    let bar = match share {
+        Some(share) => feedback::progress(share, if moving { color } else { muted }, cx)
+            .w_full()
+            .into_any_element(),
+        None if moving => feedback::linear_progress("model-job", cx).into_any_element(),
+        None => feedback::progress(0.0, muted, cx)
+            .w_full()
+            .into_any_element(),
+    };
+    v_flex()
+        .gap(px(8.))
+        .child(surfaces::text(Variant::Body2, label.to_string()))
+        .child(bar)
+        .child(surfaces::text(Variant::Caption, detail.to_string()).text_color(muted))
+        .into_any_element()
+}
+
+/// The page's search field, whose Escape, Up and Down its owner takes.
+fn draw_search(path: &str, page: &Page) -> AnyElement {
+    match &page.search {
+        Some(search) => {
+            let key = |key: SearchKey| {
+                let on_key = search.on_key.clone();
+                move |window: &mut Window, cx: &mut App| {
+                    if on_key(key, window, cx) {
+                        cx.stop_propagation();
                     }
-                };
-                let (escape, up, down) = (
-                    key(SearchKey::Escape),
-                    key(SearchKey::Up),
-                    key(SearchKey::Down),
-                );
-                div()
-                    .w_full()
-                    .child(TextField::new(page.id(path), &search.input).icon(icons::SEARCH))
-                    // Before the input, which would use them itself.
-                    .capture_action(move |_: &Escape, window, cx| escape(window, cx))
-                    .capture_action(move |_: &MoveUp, window, cx| up(window, cx))
-                    .capture_action(move |_: &MoveDown, window, cx| down(window, cx))
-                    .into_any_element()
-            }
-            None => div().into_any_element(),
-        },
+                }
+            };
+            let (escape, up, down) = (
+                key(SearchKey::Escape),
+                key(SearchKey::Up),
+                key(SearchKey::Down),
+            );
+            div()
+                .w_full()
+                .child(TextField::new(page.id(path), &search.input).icon(icons::SEARCH))
+                // Before the input, which would use them itself.
+                .capture_action(move |_: &Escape, window, cx| escape(window, cx))
+                .capture_action(move |_: &MoveUp, window, cx| up(window, cx))
+                .capture_action(move |_: &MoveDown, window, cx| down(window, cx))
+                .into_any_element()
+        }
+        None => div().into_any_element(),
     }
 }
 
@@ -706,246 +752,6 @@ pub fn column(
         });
     }
     column
-}
-
-/// What stands under a control: why it cannot be changed, or else the news
-/// about its last change.
-fn under(locked: &Option<String>, note: &Option<Note>) -> Option<(String, Tone)> {
-    if let Some(locked) = locked {
-        return Some((locked.clone(), Tone::Neutral));
-    }
-    note.as_ref().map(|note| match note {
-        Note::Working => ("Saving…".to_string(), Tone::Neutral),
-        Note::Saved => ("Saved".to_string(), Tone::Success),
-        Note::Error(error) => (error.clone(), Tone::Error),
-    })
-}
-
-/// One line of small text under a control, in a tone's color.
-fn caption(text: String, tone: Tone, cx: &App) -> Div {
-    surfaces::text(Variant::Caption, text)
-        .mt(px(4.))
-        .text_color(tone.color(cx))
-}
-
-/// The row of one setting: its name, with a line of help under it, and its
-/// control beside them.
-fn setting_row(
-    label: &str,
-    help: &Option<String>,
-    control: impl IntoElement,
-    under: Option<(String, Tone)>,
-    cx: &App,
-) -> AnyElement {
-    row(label, help, control, under, false, cx)
-}
-
-/// [`setting_row`], with the choice of how wide the control's side is:
-/// `fill` gives it all the room that is left, for a value that is shown and
-/// may be long, such as a folder.
-fn row(
-    label: &str,
-    help: &Option<String>,
-    control: impl IntoElement,
-    under: Option<(String, Tone)>,
-    fill: bool,
-    cx: &App,
-) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
-    // A control is 40 px high and the name one line of 22: this puts the
-    // name on the middle line of the control.
-    let name_top = (text_field::HEIGHT - 14.0 * 1.57) / 2.0;
-    h_flex()
-        .items_start()
-        .gap(px(layout::ROW_GAP))
-        .py(px(layout::ROW_SPACING / 2.0))
-        .child(
-            v_flex()
-                .w(px(layout::LABEL_WIDTH))
-                .flex_shrink_0()
-                .pt(px(name_top))
-                .gap(px(2.))
-                .child(
-                    surfaces::text(Variant::Body2, label.to_string())
-                        .font_weight(FontWeight::MEDIUM),
-                )
-                .when_some(help.clone(), |name, help| {
-                    name.child(surfaces::text(Variant::Caption, help).text_color(muted))
-                }),
-        )
-        .child(
-            v_flex()
-                .map(|side| {
-                    if fill {
-                        side.flex_1()
-                    } else {
-                        side.w(px(layout::CONTROL_WIDTH))
-                    }
-                })
-                .min_w_0()
-                .child(control)
-                .when_some(under, |column, (text, tone)| {
-                    column.child(caption(text, tone, cx))
-                }),
-        )
-        .into_any_element()
-}
-
-/// The closed control of a select. A click asks the owner for its list;
-/// with `typeahead`, typing on it chooses (`Block::Select::typeahead`).
-fn select_control(
-    options: &[Choice],
-    disabled: bool,
-    typeahead: bool,
-    path: &str,
-    page: &Page,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let chosen = options
-        .iter()
-        .find(|option| option.selected)
-        .map(|option| option.label.clone())
-        .unwrap_or_default();
-    let Some(controls) = page.controls.clone() else {
-        return surfaces::text(Variant::Body2, chosen).into_any_element();
-    };
-    // Where the control is, for its list to hang under.
-    let anchor = window
-        .use_keyed_state(page.id(&format!("{path}:anchor")), cx, |_, _| {
-            AnchorBounds::default()
-        })
-        .read(cx)
-        .clone();
-    let open = controls.open_select.as_deref() == Some(path);
-    let request = {
-        let (anchor, path, options) = (anchor.clone(), path.to_string(), options.to_vec());
-        move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
-            if let Some(bounds) = anchor.get() {
-                (controls.on_select)(
-                    SelectRequest {
-                        path: path.clone(),
-                        anchor: bounds,
-                        options: options.clone(),
-                    },
-                    window,
-                    cx,
-                );
-            }
-        }
-    };
-    // The icon of the choice in effect, as its row in the list shows it.
-    let icon = options
-        .iter()
-        .find(|option| option.selected)
-        .and_then(|option| Some((option.icon?, choice_tint(option, cx))));
-    let select = Select::new(page.id(path), chosen)
-        .open(open)
-        .disabled(disabled)
-        .when_some(icon, |select, (icon, tint)| select.icon(icon, tint))
-        // Typing on the closed control chooses, as a click on a row of its
-        // list does, where the block asks for it.
-        .when(typeahead, |select| {
-            let (on_action, choices) = (page.on_action.clone(), options.to_vec());
-            select.typeahead(
-                options.iter().map(|option| option.label.clone()),
-                options.iter().position(|option| option.selected),
-                move |place: usize, window: &mut Window, cx: &mut App| {
-                    if let Some(choice) = choices.get(place) {
-                        on_action(&choice.action, window, cx);
-                    }
-                },
-            )
-        })
-        .on_click(request);
-    anchor.track(select, |_, _| {}).w_full().into_any_element()
-}
-
-/// The color of a choice's icon. A theme's icon is in a color of that theme,
-/// as in the theme menu; any other takes the hue its kind has everywhere.
-pub fn choice_tint(choice: &Choice, cx: &App) -> Option<Hsla> {
-    if let Action::Theme(name) = &choice.action {
-        return themes::entries(cx)
-            .iter()
-            .find(|entry| entry.name == *name)
-            .map(|entry| themes::glyph_tint(entry.swatches[1], cx));
-    }
-    choice.icon.and_then(|icon| icons::tint(icon, cx))
-}
-
-/// A setting that is typed once and hidden: its input, or what is known of
-/// the saved one with the means to replace or forget it.
-fn secret_control(
-    id: FieldId,
-    state: &SecretState,
-    locked: &Option<String>,
-    note: &Option<Note>,
-    path: &str,
-    page: &Page,
-    cx: &App,
-) -> AnyElement {
-    let muted = cx.theme().muted_foreground;
-    // The control's height, so that the row does not jump between states.
-    let line = || {
-        h_flex()
-            .min_h(px(text_field::HEIGHT))
-            .gap(px(8.))
-            .items_center()
-    };
-    if let Some(locked) = locked {
-        return line()
-            .child(surfaces::text(Variant::Body2, locked.clone()).text_color(muted))
-            .into_any_element();
-    }
-    let press = |suffix: &str, label: &str, action: Action| {
-        let on_action = page.on_action.clone();
-        Button::new(page.id(&format!("{path}:{suffix}")))
-            .label(label.to_string())
-            .small()
-            .on_click(move |_, window, cx| on_action(&action, window, cx))
-    };
-    if let Some(text) = state.text() {
-        return v_flex()
-            .child(
-                line()
-                    .child(
-                        surfaces::text(Variant::Body2, text)
-                            .flex_1()
-                            .min_w_0()
-                            .font_weight(FontWeight::MEDIUM),
-                    )
-                    .child(press("replace", "Replace", Action::ReplaceSecret(id)))
-                    .child(
-                        press("remove", "Remove", Action::RemoveSecret(id))
-                            .text()
-                            .error(),
-                    ),
-            )
-            .when_some(under(&None, note), |column, (text, tone)| {
-                column.child(caption(text, tone, cx))
-            })
-            .into_any_element();
-    }
-    let Some(input) = page.controls.as_ref().and_then(|c| c.fields.get(&id)) else {
-        return div().into_any_element();
-    };
-    let field = TextField::new(page.id(path), input)
-        .when_some(under(&None, note), |field, (text, tone)| {
-            field.helper(text, tone)
-        });
-    h_flex()
-        .items_start()
-        .gap(px(8.))
-        .child(div().flex_1().min_w_0().child(field))
-        .when(*state == SecretState::Typing, |row| {
-            row.child(
-                h_flex()
-                    .h(px(text_field::HEIGHT))
-                    .items_center()
-                    .child(press("keep", "Cancel", Action::KeepSecret(id)).text()),
-            )
-        })
-        .into_any_element()
 }
 
 /// A line of spans as one run of text that wraps, with its links live.
@@ -1137,185 +943,6 @@ pub fn stat_tile(stat: &Stat, id: ElementId, cx: &App) -> Div {
                 )
             }),
     )
-}
-
-/// The text style of a table, on whatever holds its rows.
-fn table_text(holder: Div) -> Div {
-    let spec = Variant::Body2.spec();
-    holder
-        .text_size(px(spec.size))
-        .line_height(px(spec.size * 1.43))
-}
-
-/// A cell of column `index`, taking that column's share of the width.
-fn table_cell(table: &Table, index: usize) -> Div {
-    let total: f32 = table.columns.iter().map(|column| column.weight).sum();
-    let column = &table.columns[index];
-    div()
-        .flex_basis(relative(column.weight / total.max(f32::EPSILON)))
-        .flex_grow(1.)
-        .flex_shrink(1.)
-        .min_w_0()
-        // A column of share cells keeps room for its bar and label: in a
-        // narrow window its share of the width was less, the label was
-        // drawn over the next column and the head wrapped ("Scor" / "e").
-        .when(holds_shares(table, index), |cell| {
-            cell.min_w(px(SHARE_BAR
-                + SHARE_GAP
-                + SHARE_LABEL
-                + 2. * CELL_PADDING.0))
-        })
-        .px(px(CELL_PADDING.0))
-        .py(px(CELL_PADDING.1))
-        .when(column.numeric, |cell| cell.flex().justify_end())
-}
-
-/// Whether column `index` of the table holds share cells.
-fn holds_shares(table: &Table, index: usize) -> bool {
-    table
-        .rows
-        .iter()
-        .any(|row| matches!(row.get(index), Some(Cell::Share { .. })))
-}
-
-fn table_head(table: &Table, cx: &App) -> Div {
-    let theme = cx.theme();
-    h_flex()
-        .bg(theme.sidebar.opacity(HEAD_FILL))
-        .border_b_1()
-        .border_color(theme.muted_foreground.opacity(ROW_LINE))
-        .font_weight(FontWeight::SEMIBOLD)
-        .children(
-            table
-                .columns
-                .iter()
-                .enumerate()
-                .map(|(index, column)| table_cell(table, index).child(column.label.clone())),
-        )
-}
-
-fn table_row(
-    table: &Table,
-    row_index: usize,
-    path: &str,
-    page: &Page,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let theme = cx.theme();
-    let (primary, rule) = (theme.primary, theme.muted_foreground.opacity(ROW_LINE));
-    let last = row_index + 1 == table.rows.len();
-    let id = page.id(&format!("{path}.{row_index}"));
-    let hover = Hover::new(&id, window, cx);
-    let policy = kit::Transition::new(scaled(duration::SHORTER)).ease(easing(curve::EASE_IN_OUT));
-    let target = if hover.hovered { 1.0 } else { 0.0 };
-    let lit = kit::transition((id.clone(), "lit"), target, policy, window, cx);
-    let cells = table.rows[row_index]
-        .iter()
-        .enumerate()
-        .map(|(index, content)| {
-            let path = format!("{path}.{row_index}.{index}");
-            table_cell(table, index).child(draw_cell(content, &path, page, cx))
-        });
-    let element = h_flex()
-        .id(id)
-        .relative()
-        .items_center()
-        .bg(primary.opacity(ROW_HOVER * lit))
-        .when(!last, |row| row.border_b_1().border_color(rule))
-        // A bar down the left edge of the row under the
-        // pointer. It scales in there; here it fades in.
-        .child(
-            div()
-                .absolute()
-                .left_0()
-                .top_0()
-                .h_full()
-                .w(px(3.))
-                .bg(primary.opacity(lit)),
-        )
-        .children(cells);
-    let element = hover.attach(element);
-    // The rows a reader sees first.
-    if row_index < STAGGER_CAP {
-        element
-            .enter(
-                page.id(&format!("{path}.{row_index}:in")),
-                Enter::row(row_index),
-            )
-            .into_any_element()
-    } else {
-        element.into_any_element()
-    }
-}
-
-/// A whole table in one card: for a short table, or one inside a card.
-fn draw_table(
-    table: &Table,
-    path: &str,
-    page: &Page,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let mut body = table_text(v_flex().relative()).child(table_head(table, cx));
-    for row_index in 0..table.rows.len() {
-        body = body.child(table_row(table, row_index, path, page, window, cx));
-    }
-    card(cx).child(body).into_any_element()
-}
-
-fn draw_cell(cell: &Cell, path: &str, page: &Page, cx: &App) -> AnyElement {
-    match cell {
-        Cell::Line(spans) => line(spans, path, page, cx),
-        // In a row of its own, so that the chip is as wide as its label and
-        // not as wide as its column.
-        Cell::Chip { label, tone } => h_flex()
-            .child(feedback::chip(label.clone(), *tone, false, cx))
-            .into_any_element(),
-        Cell::Share { label, share, tone } => {
-            let color = if *tone == Tone::Neutral {
-                cx.theme().primary
-            } else {
-                tone.color(cx)
-            };
-            h_flex()
-                .gap(px(SHARE_GAP))
-                .items_center()
-                .child(feedback::progress(*share, color, cx).w(px(SHARE_BAR)))
-                .child(label.clone())
-                .into_any_element()
-        }
-    }
-}
-
-fn draw_row(row: &Row, id: ElementId, page: &Page) -> ListItemButton {
-    let on_action = page.on_action.clone();
-    let action = row.action.clone();
-    let asides = row
-        .asides
-        .iter()
-        .enumerate()
-        .map(|(index, aside)| {
-            // The button takes its press alone, so the row does not open.
-            let on_action = page.on_action.clone();
-            let action = aside.action.clone();
-            IconButton::new((id.clone(), format!("aside-{index}")), aside.icon)
-                .small()
-                .toggled(aside.on)
-                .tooltip(aside.tooltip.clone())
-                .on_click(move |_, window, cx| on_action(&action, window, cx))
-        })
-        .collect::<Vec<_>>();
-    ListItemButton::new(id, row.label.clone())
-        .icon(row.icon)
-        .code(row.code)
-        .selected(row.selected)
-        .highlighted(row.highlighted)
-        .when_some(row.detail.clone(), |item, detail| item.secondary(detail))
-        .when(!asides.is_empty(), |item| {
-            item.trailing(h_flex().items_center().children(asides))
-        })
-        .on_click(move |_, window, cx| on_action(&action, window, cx))
 }
 
 /// Text in the code font, line for line. A diff gets its added and removed

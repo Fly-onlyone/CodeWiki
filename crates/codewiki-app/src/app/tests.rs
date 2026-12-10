@@ -1,0 +1,220 @@
+//! The tests of the app's view and of the window it opens.
+
+// The window's measures are in the screen's pixels.
+#![allow(clippy::disallowed_methods)]
+
+// Not `super::*`: that brings in GPUI's `test` attribute in place of the
+// standard one.
+use serde_json::json;
+
+use gpui_kit::{Bounds, DEFAULT_WINDOW_SIZE, Keystroke, point, px, size};
+
+use super::toolbar::{ToolbarFit, search_hint, toolbar_fit};
+use crate::{
+    Repo, SEARCH_HINT, SEARCH_HINT_SHORT, first_bounds, min_window_size, parse_repos,
+    recent_menu_entries, stops_backend_on_quit, tray, window_title, zoom,
+};
+
+#[test]
+fn the_window_keeps_its_measures_at_every_zoom() {
+    let free = Bounds::new(point(px(0.), px(0.)), size(px(1600.), px(852.)));
+    let small = Bounds::new(point(px(0.), px(0.)), size(px(800.), px(500.)));
+    for factor in [0.5, 2.0] {
+        zoom::at_factor(factor, || {
+            assert_eq!(min_window_size(), size(px(960.), px(600.)));
+            assert_eq!(first_bounds(free).size.height, px(820.));
+            assert_eq!(first_bounds(small).size, size(px(960.), px(600.)));
+        });
+    }
+}
+
+#[test]
+fn the_find_card_counts_its_icon_buttons_at_their_size() {
+    let (padding, icon) = crate::mui::button::icon_button_metrics(crate::mui::button::Scale::Small);
+    assert_eq!(super::find_card::FIND_ICON_BUTTON, 2.0 * padding + icon);
+}
+
+#[test]
+fn the_find_card_gives_up_parts_to_stay_in_its_page() {
+    use super::find_card::{FIND_FIELD_LEAST, FIND_FIELD_MIN_WIDTH, FindCard, find_card};
+    let card = |counter, steps, field_min| FindCard {
+        counter,
+        steps,
+        field_min,
+    };
+    // Every part: the field at its least, the counter and three buttons.
+    assert_eq!(FindCard::rest(true, true), 190.0);
+    assert_eq!(find_card(900.0), card(true, true, FIND_FIELD_MIN_WIDTH));
+    assert_eq!(find_card(340.0), card(true, true, FIND_FIELD_MIN_WIDTH));
+    // The two step buttons go first, then the counter.
+    assert_eq!(find_card(339.0), card(true, false, FIND_FIELD_MIN_WIDTH));
+    assert_eq!(find_card(276.0), card(true, false, FIND_FIELD_MIN_WIDTH));
+    assert_eq!(find_card(275.0), card(false, false, FIND_FIELD_MIN_WIDTH));
+    assert_eq!(find_card(200.0), card(false, false, FIND_FIELD_MIN_WIDTH));
+    // Then the field takes what is left, down to its least.
+    assert_eq!(find_card(190.0), card(false, false, 140.0));
+    assert_eq!(find_card(60.0), card(false, false, FIND_FIELD_LEAST));
+    // Whatever it holds, the card fits in its room until the field is
+    // at its least.
+    for room in (130..=900).map(|room| room as f32) {
+        assert!(find_card(room).min_width() <= room, "room {room}");
+    }
+}
+
+#[test]
+fn the_zoom_keys_parse() {
+    for (binding, key) in [
+        ("ctrl-=", "="),
+        ("ctrl-+", "+"),
+        ("ctrl--", "-"),
+        ("ctrl-0", "0"),
+    ] {
+        let keystroke = Keystroke::parse(binding).expect(binding);
+        assert!(keystroke.modifiers.control, "{binding}");
+        assert_eq!(keystroke.key, key, "{binding}");
+    }
+}
+
+#[test]
+fn the_first_window_stays_inside_the_free_part_of_the_screen() {
+    // A 1600x900 screen with a 48 px taskbar at the bottom: the window
+    // is as wide as GPUI's default, and less tall than what is free by a
+    // margin above and below.
+    let free = Bounds::new(point(px(0.), px(0.)), size(px(1600.), px(852.)));
+    let window = first_bounds(free);
+    assert_eq!(window.size, size(DEFAULT_WINDOW_SIZE.width, px(820.)));
+    assert_eq!(window.origin, point(px(32.), px(16.)));
+
+    // A taskbar on the left moves the free area, and the window with it.
+    let free = Bounds::new(point(px(60.), px(0.)), size(px(3780.), px(2160.)));
+    let window = first_bounds(free);
+    assert_eq!(window.size, DEFAULT_WINDOW_SIZE);
+    assert!(window.origin.x >= px(60.));
+    assert_eq!(
+        window.origin.x + window.size.width / 2.0,
+        px(60.) + px(3780.) / 2.0
+    );
+}
+
+#[test]
+fn the_repository_list_splits_present_from_missing() {
+    let listed = json!([
+        {"id": "a1", "name": "alpha", "path": "C:/alpha", "present": true},
+        {"id": "z9", "name": "zzzbot", "path": "C:/zzzbot", "present": false},
+        // A backend from before `present` was listed.
+        {"id": "b2", "name": "beta", "path": "C:/beta"},
+        {"name": "no id"}
+    ]);
+    let (present, missing) = parse_repos(&listed);
+    let names = |repos: &[Repo]| repos.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&present), ["alpha", "beta"]);
+    assert_eq!(names(&missing), ["zzzbot"]);
+    assert_eq!(missing[0].id, "z9");
+    assert!(present.iter().all(|repo| repo.worktree_of.is_none()));
+}
+
+#[test]
+fn a_linked_worktree_is_known_as_one() {
+    let listed = json!([
+        {"id": "a1", "name": "alpha", "path": "C:/alpha", "present": true},
+        {"id": "w7", "name": "ui-port", "path": "C:/alpha/.claude/worktrees/ui-port",
+         "present": true, "worktree_of": "a1"}
+    ]);
+    let (present, _) = parse_repos(&listed);
+    let worktrees: Vec<(&str, Option<&str>)> = present
+        .iter()
+        .filter(|repo| repo.worktree_of.is_some())
+        .map(|repo| (repo.name.as_str(), repo.worktree_of.as_deref()))
+        .collect();
+    assert_eq!(worktrees, [("ui-port", Some("a1"))]);
+}
+
+#[test]
+fn closing_stops_a_local_backend_only_and_not_during_an_update() {
+    assert!(stops_backend_on_quit(false, false));
+    // One named by CODEWIKI_URL is not this app's to stop.
+    assert!(!stops_backend_on_quit(true, false));
+    // An update has stopped it, and may have started the next one.
+    assert!(!stops_backend_on_quit(false, true));
+}
+
+#[test]
+fn the_toolbar_gives_up_labels_before_it_runs_past_its_edge() {
+    // A 1600x900 screen at 100%: room for every label.
+    assert_eq!(toolbar_fit(1256.0, false), ToolbarFit::Full);
+    // A window about 1000 px wide with the sidebar shown, at 100% and at
+    // 125%, where Sync, Review and To explain were cut off.
+    assert_eq!(toolbar_fit(712.0, false), ToolbarFit::Compact);
+    assert_eq!(toolbar_fit(570.0, false), ToolbarFit::Compact);
+    // Narrower still: Graph and Hotspots go too.
+    assert_eq!(toolbar_fit(480.0, false), ToolbarFit::Tight);
+    // The update button needs room of its own.
+    assert_eq!(toolbar_fit(1000.0, true), ToolbarFit::Compact);
+}
+
+#[test]
+fn the_search_hint_shortens_with_its_field_and_is_never_cut() {
+    assert_eq!(search_hint(400.0), SEARCH_HINT);
+    assert_eq!(search_hint(200.0), SEARCH_HINT_SHORT);
+    // About what the field had at 125% zoom in a 1536 px window, where
+    // the whole hint read "Searcl".
+    assert_eq!(search_hint(90.0), "");
+}
+
+#[test]
+fn the_title_names_the_repository_except_on_home() {
+    // "CodeWiki", or "CodeWiki Dev" in a debug build.
+    let app = cw_core::APP_NAME;
+    assert_eq!(
+        window_title(Some("cw-core"), false),
+        format!("{app} — cw-core")
+    );
+    // Home belongs to no repository, though one stays open behind it.
+    assert_eq!(window_title(Some("cw-core"), true), app);
+    assert_eq!(window_title(None, false), app);
+}
+
+fn repo(id: &str, path: &str) -> Repo {
+    Repo {
+        id: id.into(),
+        name: id.into(),
+        path: path.into(),
+        worktree_of: None,
+    }
+}
+
+#[test]
+fn open_recent_lists_registered_projects_newest_first_without_the_open_one() {
+    let repos = [
+        repo("a", r"C:\code\a"),
+        repo("b", r"D:\b"),
+        repo("c", r"C:\c"),
+    ];
+    // A folder no longer registered is left out.
+    let recent = [r"D:\b", r"C:\gone", r"C:\code\a", r"C:\c"].map(String::from);
+    assert_eq!(
+        recent_menu_entries(&recent, &repos, Some("a")),
+        [
+            ("b".to_string(), r"b  (D:)".to_string()),
+            ("c".to_string(), r"c  (C:)".to_string()),
+        ]
+    );
+    let ids: Vec<String> = recent_menu_entries(&recent, &repos, None)
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    assert_eq!(ids, ["b", "a", "c"]);
+    // A project never opened in the app is not recent.
+    assert!(recent_menu_entries(&[], &repos, None).is_empty());
+}
+
+#[test]
+fn open_recent_lists_as_many_as_the_tray() {
+    let repos: Vec<Repo> = (0..12)
+        .map(|n| repo(&format!("r{n}"), &format!(r"C:\p\r{n}")))
+        .collect();
+    let recent: Vec<String> = repos.iter().map(|repo| repo.path.clone()).collect();
+    let rows = recent_menu_entries(&recent, &repos, Some("r0"));
+    assert_eq!(rows.len(), tray::RECENT_ROWS);
+    assert_eq!(rows[0].0, "r1");
+}

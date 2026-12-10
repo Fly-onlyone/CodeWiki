@@ -1,0 +1,33 @@
+//! The app's view, `AppView`, by part: each file holds one group of its
+//! methods.
+
+mod commands;
+mod connect;
+mod details;
+mod diagram_draw;
+mod diagram_viewer;
+mod editing;
+mod find_card;
+mod graph_view;
+mod init;
+mod menus;
+mod navigate;
+mod notify;
+mod page;
+mod render;
+mod repos;
+mod search;
+mod sidebar;
+mod tabs;
+mod toolbar;
+mod tray_status;
+mod updates;
+
+#[cfg(test)]
+mod tests;
+
+pub(crate) use diagram_draw::*;
+pub(crate) use menus::*;
+pub(crate) use render::*;
+pub(crate) use repos::*;
+pub(crate) use tabs::*;

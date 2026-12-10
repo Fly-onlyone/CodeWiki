@@ -891,6 +891,11 @@ async fn full_repository_flow() {
         .get(&format!("/v1/repos/{id}/search?q=doubling&mode=text"))
         .await;
     assert!(!found(&other_form), "{other_form}");
+    // The text typed as a note's title lists that note first.
+    let titled = h
+        .get(&format!("/v1/repos/{id}/search?q=math%20module&mode=text"))
+        .await;
+    assert_eq!(titled[0]["key"], "01-Core/demo/Math Module.md", "{titled}");
 
     let symbol = h.get(&format!("/v1/repos/{id}/symbol?name=double")).await;
     assert_eq!(symbol["symbol"]["qualified"], "demo::math::double");

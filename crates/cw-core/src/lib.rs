@@ -49,3 +49,21 @@ pub const CLIENT_HEADER: &str = "x-codewiki-client";
 
 /// What the MCP bridge sends in [`CLIENT_HEADER`].
 pub const MCP_CLIENT: &str = "mcp";
+
+/// Where a coverage report is looked for when no path is given, relative to
+/// the repository root. The backend reads the first that exists; the app
+/// lists them when there is none.
+pub const COVERAGE_REPORTS: [&str; 12] = [
+    "lcov.info",
+    "coverage/lcov.info",
+    "target/lcov.info",
+    "target/llvm-cov/lcov.info",
+    "target/coverage/lcov.info",
+    "coverage.xml",
+    "cobertura.xml",
+    "coverage/cobertura.xml",
+    "coverage/cobertura-coverage.xml",
+    "target/cobertura.xml",
+    "target/llvm-cov/cobertura.xml",
+    "target/tarpaulin/cobertura.xml",
+];

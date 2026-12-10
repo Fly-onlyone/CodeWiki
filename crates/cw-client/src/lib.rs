@@ -720,6 +720,22 @@ impl Backend {
         ))
     }
 
+    /// [`Self::get`] for a route whose 404 says that what it looks for is
+    /// not there, such as coverage with no report: `None` then, not an
+    /// error. Any other failure is the backend's error, as with `get`.
+    pub fn get_optional(&self, path: &str) -> Result<Option<Value>, String> {
+        let (status, value) = Self::read(noted(
+            "GET",
+            path,
+            self.authorized(self.agent.get(&format!("{}{path}", self.url)))
+                .call(),
+        ))?;
+        if status == ureq::http::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        Self::judge(status, value).map(Some)
+    }
+
     pub fn put(&self, path: &str, body: &Value) -> Result<Value, String> {
         Self::finish(noted(
             "PUT",
@@ -931,6 +947,31 @@ mod tests {
         assert_eq!(
             backend.decide_proposals("r", true, &ids).unwrap_err(),
             "no repository 404"
+        );
+    }
+
+    #[test]
+    fn get_optional_takes_a_404_as_nothing_there() {
+        let missing = answering_backend(
+            "404 Not Found",
+            r#"{"error":"not found: no coverage report"}"#,
+        );
+        let backend = Backend::new(missing, "s".into(), Origin::Local);
+        assert_eq!(backend.get_optional("/v1/repos/r/coverage"), Ok(None));
+
+        let found = answering_backend("200 OK", r#"{"percent":50.0}"#);
+        let backend = Backend::new(found, "s".into(), Origin::Local);
+        assert_eq!(
+            backend.get_optional("/v1/repos/r/coverage"),
+            Ok(Some(serde_json::json!({"percent": 50.0})))
+        );
+
+        // Any other failure is still the backend's error.
+        let failing = answering_backend("500 Internal Server Error", r#"{"error":"boom"}"#);
+        let backend = Backend::new(failing, "s".into(), Origin::Local);
+        assert_eq!(
+            backend.get_optional("/v1/repos/r/coverage"),
+            Err("boom".to_string())
         );
     }
 

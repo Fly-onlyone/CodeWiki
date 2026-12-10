@@ -329,6 +329,28 @@ pub fn coverage_page(report: &Value) -> Doc {
     doc
 }
 
+/// The coverage page of a repository with no report: where the backend
+/// looks for one, and how to bring one from elsewhere.
+pub fn no_coverage_page() -> Doc {
+    let mut doc = Doc::new("Coverage").lead("This repository has no coverage report yet.");
+    doc.text(
+        "CodeWiki reads line coverage from an LCOV or Cobertura XML report that a test run writes. Save one at one of these places, then open Coverage again:",
+    );
+    doc.push(Block::List {
+        items: cw_core::COVERAGE_REPORTS
+            .iter()
+            .map(|place| vec![code(*place)])
+            .collect(),
+        ordered: false,
+    });
+    doc.push(Block::Text(vec![
+        text("For a report anywhere else in the repository, run "),
+        code("codewiki coverage --report <file>"),
+        text(" once. CodeWiki keeps what it read, and this page shows it."),
+    ]));
+    doc
+}
+
 /// Security findings, most severe first.
 pub fn security_page(rows: &Value) -> Doc {
     let mut rows: Vec<&Value> = rows.as_array().into_iter().flatten().collect();
@@ -913,6 +935,26 @@ mod tests {
         assert!(words.contains("Split api.rs [split file]"));
         assert!(words.contains("Why\n1,200 lines\nSteps\nMove handlers\nRe-export"));
         assert_eq!(plan.actions(), [Action::File("src/api.rs".into())]);
+    }
+
+    #[test]
+    fn coverage_without_a_report_says_how_to_add_one() {
+        let page = no_coverage_page();
+        assert_eq!(page.title, "Coverage");
+        let words = page.words();
+        assert!(words.contains("This repository has no coverage report yet."));
+        // Every place the backend looks is listed, as the backend names it.
+        for place in cw_core::COVERAGE_REPORTS {
+            assert!(words.contains(place), "{place}");
+        }
+        assert!(words.contains("codewiki coverage --report <file>"));
+        // No report is a state of the repository, not a failure.
+        assert!(
+            !page
+                .flat()
+                .iter()
+                .any(|block| matches!(block, Block::Alert { .. }))
+        );
     }
 
     #[test]

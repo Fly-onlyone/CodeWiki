@@ -3443,7 +3443,7 @@ impl AppView {
                 self.open_report("Documentation drift", "doc-drift", pages::drift_page, cx)
             }
             Command::Tests => self.open_report("Tests", "tests", pages::tests_page, cx),
-            Command::Coverage => self.open_report("Coverage", "coverage", pages::coverage_page, cx),
+            Command::Coverage => self.open_coverage(cx),
             Command::Security => self.open_report("Security", "security", pages::security_page, cx),
             Command::Refactor => {
                 self.open_report("Refactoring plan", "refactor", pages::refactor_page, cx)
@@ -3532,6 +3532,32 @@ impl AppView {
                     Page::Generated {
                         title: title.into(),
                         doc: Rc::new(render(&data)),
+                    },
+                    true,
+                );
+            },
+        );
+    }
+
+    /// The coverage page. A repository with no report is a state, not a
+    /// failure: the backend answers 404, and the page says how to add one.
+    fn open_coverage(&mut self, cx: &mut Context<Self>) {
+        let Some(repo) = self.repo.clone() else {
+            return;
+        };
+        self.run(
+            "Loading",
+            cx,
+            move |b| b.get_optional(&format!("/v1/repos/{}/coverage", repo.id)),
+            |this, report, _| {
+                let doc = match report {
+                    Some(report) => pages::coverage_page(&report),
+                    None => pages::no_coverage_page(),
+                };
+                this.set_page(
+                    Page::Generated {
+                        title: "Coverage".into(),
+                        doc: Rc::new(doc),
                     },
                     true,
                 );

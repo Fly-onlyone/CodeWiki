@@ -722,14 +722,13 @@ pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol> {
     merged
 }
 
+/// The qualified names of the types of each module, by name.
+type ByModule = HashMap<(String, String), Vec<String>>;
+/// The qualified names of the types that share a name.
+type ByName = HashMap<String, Vec<String>>;
+
 /// Types by module and name, and by name alone.
-fn type_index(
-    all: &[Symbol],
-    plan: &CPlan,
-) -> (
-    HashMap<(String, String), Vec<String>>,
-    HashMap<String, Vec<String>>,
-) {
+fn type_index(all: &[Symbol], plan: &CPlan) -> (ByModule, ByName) {
     let mut by_module: HashMap<(String, String), Vec<String>> = HashMap::new();
     let mut by_name: HashMap<String, Vec<String>> = HashMap::new();
     for symbol in all {
@@ -759,8 +758,8 @@ fn type_index(
 fn rename_outlines(
     all: &mut [Symbol],
     plan: &CPlan,
-    by_module: &HashMap<(String, String), Vec<String>>,
-    by_name: &HashMap<String, Vec<String>>,
+    by_module: &ByModule,
+    by_name: &ByName,
 ) -> HashMap<String, String> {
     let mut renames: HashMap<String, String> = HashMap::new();
     for symbol in all {

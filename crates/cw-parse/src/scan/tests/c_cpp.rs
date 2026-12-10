@@ -11,7 +11,7 @@ fn scans_a_c_project_with_header_and_source_pairs() {
 
 /// The scan of the files of `scans_a_c_project_with_header_and_source_pairs`.
 fn scans_a_c_project_with_header_and_source_pairs_facts() -> RepoFacts {
-    let facts = scan_files(&[
+    scan_files(&[
         (
             "CMakeLists.txt",
             "project(demo)\nfind_package(ZLIB REQUIRED)\nadd_library(net src/net/socket.c)\ntarget_include_directories(net PUBLIC include)\nadd_executable(app src/main.c)\ntarget_link_libraries(app net)\n",
@@ -28,8 +28,7 @@ fn scans_a_c_project_with_header_and_source_pairs_facts() -> RepoFacts {
             "src/main.c",
             "#include \"net/socket.h\"\n\nint main(int argc, char **argv) {\n    socket_t *s = socket_open(80);\n    sock_kind k = SOCK_TCP;\n    return socket_close(s);\n}\n",
         ),
-    ]);
-    facts
+    ])
 }
 
 /// A part of the checks of `scans_a_c_project_with_header_and_source_pairs`.

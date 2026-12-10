@@ -54,7 +54,7 @@ fn scans_csharp_namespaces() {
 
 /// The scan of the files of `scans_csharp_namespaces`.
 fn scans_csharp_namespaces_facts() -> RepoFacts {
-    let facts = scan_files(&[
+    scan_files(&[
         (
             "src/Text/Words.cs",
             "using System;
@@ -152,8 +152,7 @@ public class Other
 }
 ",
         ),
-    ]);
-    facts
+    ])
 }
 
 /// A part of the checks of `scans_csharp_namespaces`.

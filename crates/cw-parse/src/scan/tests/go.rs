@@ -110,7 +110,7 @@ fn go_symbols(facts: &RepoFacts) {
 fn go_edges(facts: &RepoFacts) {
     let store = "example_com::app::internal::store";
     let words = "example_com::app::internal::words";
-    let edge = |src: &str, dst: &str, kind| edge_of(&facts, src, dst, kind);
+    let edge = |src: &str, dst: &str, kind| edge_of(facts, src, dst, kind);
     // Through an import whose package calls itself `text`.
     assert_eq!(
         edge(

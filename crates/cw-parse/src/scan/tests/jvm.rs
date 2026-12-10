@@ -136,7 +136,7 @@ fn scans_kotlin_and_java_files_of_one_package() {
 /// The scan of the files of `scans_kotlin_and_java_files_of_one_package`.
 fn scans_kotlin_and_java_files_of_one_package_facts() -> RepoFacts {
     let store = "src/main/kotlin/com/acme/store";
-    let facts = scan_files(&[
+    scan_files(&[
         (
             &format!("{store}/Cart.kt"),
             "package com.acme.store
@@ -220,8 +220,7 @@ fun main() {
 }
 ",
         ),
-    ]);
-    facts
+    ])
 }
 
 /// A part of the checks of `scans_kotlin_and_java_files_of_one_package`.

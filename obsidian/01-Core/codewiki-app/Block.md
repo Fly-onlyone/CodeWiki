@@ -45,7 +45,7 @@ Declared as `pub enum Block`.
 - [[Settings Pages Module]] — from `agent_facts_card`, `agent_projects_card`, `agents_card`, `appearance`
 - [[Embedder Module]] — from `in_use`, `model_rows`, `search`, `server_rows`
 - [[Doc]] — from `Doc`, `flat`, `push`, `walk`
-- [[Doc View Module]] — from `draw`, `draw_card`
+- [[Doc View Module]] — from `draw`, `draw_card`, `table`
 - [[Backend Page Module]] — from `backend`, `job`
 - [[Pages Module]] — from `file_list`
 

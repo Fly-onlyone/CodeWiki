@@ -59,7 +59,7 @@ Members:
 - [[Settings Pages Module]] — from `a_backend_on_another_machine_shows_its_settings_and_takes_none`, `a_backend_that_cannot_save_a_key_says_where_to_put_it`, `a_failed_job_says_why`, `a_job_that_is_over_leaves_its_word`
 - [[Pages Module]] — from `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
 - [[codewiki-app]] — from `Page`, `doc_element`, `home_doc`, `open_global`
-- [[Doc View Module]] — from `DocPage`, `column`, `draw_strip`, `show`
+- [[Doc View Module]] — from `DocPage`, `a_short_table_is_one_strip_and_a_long_one_is_a_strip_a_row`, `a_table_inside_a_card_stays_whole`, `an_empty_page_is_only_its_title`
 - [[Home Module]] — from `home_page`
 
 ## Tested by

@@ -42,10 +42,10 @@ Members:
 
 - [[Live Module]] — from `file_page`, `file_row`, `note_rows`, `related`
 - [[codewiki-app]] — from `details`, `palette_view`, `review_queue`, `settings_categories`
+- [[Doc View Module]] — from `choices_row`, `rows_are_known_by_what_they_do_not_by_their_place`
+- [[Table Module]] — from `draw_row`, `row_keys`
 - [[Home Module]] — from `home_page`, `project_row`
 - [[Menus Module]] — from `theme_menu_item`
-- [[Doc View Module]] — from `choices_row`
-- [[Table Module]] — from `draw_row`
 - [[Block]] — from `Block`
 
 ## Tested by

@@ -16,7 +16,7 @@ Imported by 20 source files. Main users:
 
 - [[App Module]] — imports `Bounds`, `DEFAULT_WINDOW_SIZE`, `Keystroke`, `point` and 2 more
 - [[Backdrop Module]] — imports `AnyElement`, `App`, `Bounds`, `ContentMask` and 25 more
-- [[Doc View Module]] — imports `AnimationExt`, `AnyElement`, `App`, `Bounds` and 39 more
+- [[Doc View Module]] — imports `AnimationExt`, `AnyElement`, `App`, `Bounds` and 41 more
 - [[Fonts Module]] — imports `App`
 - [[Glass Module]] — imports `App`, `Div`, `Hsla`, `ParentElement` and 8 more
 - [[Icons Module]] — imports `App`, `AssetSource`, `Hsla`, `Result` and 3 more

@@ -59,29 +59,29 @@ Submodules: [[Controls Module]], [[Table Module]].
 
 ## Depends on
 
+- [[Doc Module]] — uses `Choice`, `Stat`, `Table`, `disabled`
+- [[Table Module]] — uses `PATH_PART_CAP`, `column_floors`, `draw_row`, `draw_table`
 - [[Controls Module]] — uses `row`, `secret_control`, `select_control`, `setting_row`
-- [[Table Module]] — uses `draw_row`, `draw_table`, `table_head`, `table_row`
-- [[Doc Module]] — uses `Choice`, `Stat`, `disabled`, `on`
 - [[Reading Module]] — uses `WIDE_MEASURE`, `gutter`, `link_hover`
+- [[Doc]] — uses `Doc`, `heading`, `new`
 - [[Icons Module]] — uses `LOGO`, `color`
+- [[Row]] — uses `new`, `selected`
 - [[Connection Module]] — uses `reset`
-- [[Entrances Module]] — uses `STAGGER_CAP`
-- [[Action]] — uses `Action`
 
 ## Used by
 
 - [[codewiki-app]] — from `AppView`, `assemble`, `body`, `diagram_stage`
-- [[Table Module]] — from `draw_cell`, `draw_row`, `draw_table`, `table_cell`
+- [[Table Module]] — from `column_floors`, `draw_cell`, `draw_row`, `draw_table`
 - [[Backdrop Module]] — from `Shell`, `new`, `render`, `set`
 - [[Controls Module]] — from `row`, `secret_control`, `select_control`
 - [[Init Module]] — from `Parts`
 
 ## Tested by
 
-4 tests inline in `crates/codewiki-app/src/doc_view.rs`.
+9 tests inline in `crates/codewiki-app/src/doc_view.rs`.
 
 ```sh
-cargo test -p codewiki-app doc_view::
+cargo test -p codewiki-app doc_view::tests::
 ```
 
 ## What the tests protect

@@ -351,6 +351,9 @@ pub fn create_retire(vault: &Path, mut notes: Vec<Retired>) -> Result<Option<Pro
                 links.join(", ")
             ));
         }
+        if note.cited.is_empty() && note.inferred.is_empty() && note.links.is_empty() {
+            text.push_str("- the wiki has no note for what it describes any more\n");
+        }
         patch.push_str(&format!("- {}\n", note.path));
     }
     let proposal = Proposal {

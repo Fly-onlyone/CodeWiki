@@ -241,6 +241,10 @@ impl Report {
         }
         for (why, text) in [
             (
+                Gone::Pending,
+                "were explained by an agent and describe something the wiki has no note for any more. None was deleted. They wait in one retire proposal; approve or reject it on the Review page of the CodeWiki app",
+            ),
+            (
                 Gone::Uncommitted,
                 "describe something whose deletion is not committed; they stay until it is",
             ),
@@ -370,6 +374,7 @@ pub fn generate_with(
         report,
         git: gone::Git::new(root),
         commit,
+        retire: Vec::new(),
     };
     let renames = run.carry(&mut meta, &notes)?;
     run.describe_packages(&mut repo, &notes, packages)?;
@@ -392,6 +397,7 @@ pub fn generate_with(
     let planned_ids = sync::planned_ids(&plan);
     run.apply_renames(&renames)?;
     let leaving = run.choose_leaving(&mut meta, &planned_ids)?;
+    run.propose_retire()?;
     {
         let file_hashes: HashMap<&str, &str> = facts
             .files

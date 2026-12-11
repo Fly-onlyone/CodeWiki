@@ -13,6 +13,8 @@
 //! touched. The two callbacks given to [`Tray::new`] must therefore only
 //! pass them on (the app sends them through its event channel).
 
+use std::sync::Arc;
+
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -251,11 +253,13 @@ impl Tray {
                 on_show();
             }
         }));
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        // A menu handler is an `Arc` since muda 0.22, and a later one replaces
+        // this one.
+        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
             if let Some(command) = Command::from_id(event.id.as_ref()) {
                 on_command(command);
             }
-        }));
+        })));
         Ok(Self {
             icon,
             items,

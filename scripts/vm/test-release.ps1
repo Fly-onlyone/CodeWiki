@@ -2491,7 +2491,10 @@ do {
     $script:reviewRepoId = if ($run.Output -match "(?m)^repo: (\S+)") { $Matches[1] } else { $null }
     $sheet = Save-ShotBurst "new-reviews" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast review:") }
     if ($GuideShots) {
-        Save-GuideBurstFrame -Name "toast-new-reviews.png" -Offset 1
+        # The burst stops at the frame that saw the log line, before the toast has risen into
+        # view (0.9.0: no toast in the picture): take the picture once it is in place.
+        Hold-For 1.5 -Reason "the review toast rises and fades in before its guide picture"
+        Save-GuideShot -Name "toast-new-reviews.png"
         # The wiki map with a lit outline entry, the toolbar showing Open recent, Review (n) and To explain (N).
         $info = Get-GuestWindowInfo "codewiki-app"
         if ($info) {

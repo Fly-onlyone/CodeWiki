@@ -46,7 +46,7 @@ windows = { version = "0.101", features = ["Data_Xml_Dom", "Foundation", "UI_Not
 windows-registry = "0.101"
 # Already in the tree through GPUI. The Win32 calls GPUI has no way to make;
 # all of them are in `win32.rs`.
-windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # Already in the tree through GPUI. The parser the notes' text view uses, to

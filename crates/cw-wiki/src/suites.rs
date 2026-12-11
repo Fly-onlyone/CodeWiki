@@ -3,15 +3,18 @@
 //! A test file kept apart from the code belongs to one unit and, inside it,
 //! to the outermost test folder it stands in (`tests`, `__tests__`, a C#
 //! `*.Tests` project, ...), or to the tests beside the unit's code, such as
-//! Go's `_test.go` files. A test file with many tests in a folder of other
-//! test files gets a suite of its own. Source files that merely hold inline
-//! tests belong to no suite.
+//! Go's `_test.go` files. A test target with many tests in a folder of
+//! other test files gets a suite of its own. A target is one test file, or,
+//! in Rust, a file `tests/<stem>.rs` (or `tests/<stem>/main.rs`) with the
+//! files under `tests/<stem>/` that it declares as modules: cargo builds
+//! them as one test, and splitting the file keeps its suite. Source files
+//! that merely hold inline tests belong to no suite.
 //!
 //! Everything here is pure: the test map and the units go in, the suites
 //! come out. [`suite_for`] works from the ids of the suites alone, so that a
 //! caller with a manifest and no sync can name the suite of a test file.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use cw_core::{MANIFEST_DIR, VAULT_DIR};
 use cw_vault::VaultMeta;
@@ -20,7 +23,7 @@ use crate::testmap::{ImpactedTestFile, TestFile, TestKind, TestMap};
 use crate::units::Units;
 use crate::words::title_safe;
 
-/// Tests in one file that earn it a suite of its own when its folder holds
+/// Tests in one target that earn it a suite of its own when its folder holds
 /// other test files: the point where a note's list of files is cut.
 pub const OWN_NOTE_TESTS: usize = crate::filemap::MAX_FILES_LISTED;
 
@@ -29,7 +32,7 @@ pub const OWN_NOTE_TESTS: usize = crate::filemap::MAX_FILES_LISTED;
 pub enum Place {
     /// A test folder, repository-relative.
     Folder(String),
-    /// One test file with a suite of its own.
+    /// One test target with a suite of its own, by the file that roots it.
     File(String),
     /// The test files beside the code of the unit in this folder.
     Loose(String),
@@ -80,8 +83,16 @@ const TEST_FOLDERS: [&str; 7] = [
 /// reads it: `Core.Tests`.
 const CSHARP_TEST_PROJECTS: [&str; 4] = [".Tests", ".Test", ".UnitTests", ".IntegrationTests"];
 
-/// The suites of a repository, by id.
-pub fn suites(map: &TestMap, units: &Units) -> Vec<Suite> {
+/// The suites of a repository, by id. `paths` are the repository's files
+/// (repository-relative, with forward slashes): the file that roots a Rust
+/// test target may hold no test itself, and is no test file then.
+pub fn suites<'a>(
+    map: &TestMap,
+    units: &Units,
+    paths: impl IntoIterator<Item = &'a str>,
+) -> Vec<Suite> {
+    let mut exists: HashSet<&str> = paths.into_iter().collect();
+    exists.extend(map.test_files.iter().map(|t| t.path.as_str()));
     // The source files each test file depends on directly.
     let mut reaches: HashMap<&str, Vec<&str>> = HashMap::new();
     for source in &map.files {
@@ -148,13 +159,27 @@ pub fn suites(map: &TestMap, units: &Units) -> Vec<Suite> {
             .iter()
             .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
             .map_or(0, |(unit, _)| *unit);
-        let split = group.files.len() > 1;
-        let mut rest: Vec<&TestFile> = Vec::new();
+        // The test targets of the group, by the file that roots each.
+        let mut targets: BTreeMap<String, Vec<&TestFile>> = BTreeMap::new();
         for test in group.files {
-            if split && test.tests.len() >= OWN_NOTE_TESTS {
-                out.push(suite(Place::File(test.path.clone()), unit, &[test]));
+            let root = match &group.place {
+                Place::Folder(folder) => target_of(&test.path, folder, &exists),
+                _ => test.path.clone(),
+            };
+            targets.entry(root).or_default().push(test);
+        }
+        let split = targets.len() > 1;
+        let mut rest: Vec<&TestFile> = Vec::new();
+        for (root, files) in targets {
+            let tests: usize = files.iter().map(|t| t.tests.len()).sum();
+            if split && tests >= OWN_NOTE_TESTS {
+                let mut found = suite(Place::File(root.clone()), unit, &files);
+                // The root comes first, also when it holds no test itself.
+                found.files.retain(|path| *path != root);
+                found.files.insert(0, root);
+                out.push(found);
             } else {
-                rest.push(test);
+                rest.extend(files);
             }
         }
         if !rest.is_empty() {
@@ -192,6 +217,43 @@ fn suite(place: Place, unit: usize, files: &[&TestFile]) -> Suite {
         tests: files.iter().map(|t| t.tests.len()).sum(),
         files: files.iter().map(|t| t.path.clone()).collect(),
     }
+}
+
+/// The file that roots the test target of the test file `path` in the test
+/// folder `folder`. In a folder named `tests`, a Rust file under
+/// `<stem>/` belongs to the target `<stem>.rs`, else `<stem>/main.rs`, when
+/// that file is among `exists`: cargo builds it as a module of that target
+/// (`mod x;`, `#[path = "<stem>/x.rs"]`). Any other file is a target of its
+/// own. [`target_folder`] reads the same rule back.
+fn target_of(path: &str, folder: &str, exists: &HashSet<&str>) -> String {
+    let rust_tests = path.ends_with(".rs") && folder.rsplit('/').next() == Some("tests");
+    let stem = path
+        .strip_prefix(folder)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .and_then(|inner| inner.split_once('/'))
+        .map(|(stem, _)| stem);
+    if let (true, Some(stem)) = (rust_tests, stem) {
+        for root in [
+            format!("{folder}/{stem}.rs"),
+            format!("{folder}/{stem}/main.rs"),
+        ] {
+            if exists.contains(root.as_str()) {
+                return root;
+            }
+        }
+    }
+    path.to_string()
+}
+
+/// The folder whose files belong to the test target rooted at `file`, as
+/// [`target_of`] groups them: `tests/<stem>` for `tests/<stem>.rs` and for
+/// `tests/<stem>/main.rs`. None for a file that roots no Rust target.
+fn target_folder(file: &str) -> Option<&str> {
+    let dir = file
+        .strip_suffix("/main.rs")
+        .or_else(|| file.strip_suffix(".rs"))?;
+    let (parent, _) = dir.rsplit_once('/')?;
+    (parent.rsplit('/').next() == Some("tests")).then_some(dir)
 }
 
 /// The suite of unit `unit` that carries the unit's name: its folder suite
@@ -291,8 +353,9 @@ fn relative<'a>(folder: &'a str, dir: &str) -> &'a str {
 }
 
 /// The id among `ids` of the suite that covers the test file `path`: the
-/// suite of the file itself, else the deepest folder suite that holds it,
-/// else the deepest suite of tests beside the code whose unit holds it.
+/// suite of the file itself or of the test target it is a module of, else
+/// the deepest folder suite that holds it, else the deepest suite of tests
+/// beside the code whose unit holds it.
 ///
 /// `path` is repository-relative; a path written with backslashes is read
 /// with forward slashes, as the ids and the scan write them.
@@ -302,8 +365,11 @@ pub fn suite_for<'a>(path: &str, ids: impl IntoIterator<Item = &'a str>) -> Opti
     let mut folder: Option<(&str, usize)> = None;
     let mut loose: Option<(&str, usize)> = None;
     for id in ids {
-        if id.strip_prefix(FILE) == Some(path) {
-            return Some(id);
+        if let Some(file) = id.strip_prefix(FILE) {
+            if file == path || target_folder(file).is_some_and(|dir| within(path, dir)) {
+                return Some(id);
+            }
+            continue;
         }
         let (best, dir) = if let Some(dir) = id.strip_prefix(DIR) {
             (&mut folder, dir)
@@ -542,6 +608,9 @@ mod tests {
             .collect()
     }
 
+    /// No file beside the test files.
+    const NONE: [&str; 0] = [];
+
     fn engine() -> Units {
         units(vec![unit("engine", "crates/engine", Language::Rust)])
     }
@@ -556,7 +625,7 @@ mod tests {
             ],
             &[],
         );
-        let found = suites(&map, &engine());
+        let found = suites(&map, &engine(), NONE);
         assert_eq!(
             summary(&found),
             [(
@@ -581,7 +650,7 @@ mod tests {
             &[],
         );
         assert_eq!(OWN_NOTE_TESTS, 40);
-        let found = suites(&map, &engine());
+        let found = suites(&map, &engine(), NONE);
         assert_eq!(
             summary(&found),
             [
@@ -601,10 +670,104 @@ mod tests {
     }
 
     #[test]
+    fn a_test_target_split_into_module_files_keeps_its_suite() {
+        // `api.rs` was split: it keeps the helpers and declares
+        // `#[path = "api/<topic>.rs"] mod <topic>;`. No file holds forty
+        // tests, and the root holds none at all.
+        let map = map(
+            vec![
+                file("crates/engine/tests/book.rs", 3),
+                file("crates/engine/tests/api/repos.rs", 25),
+                file("crates/engine/tests/api/review.rs", 15),
+                file("crates/engine/tests/api/deep/hooks.rs", 2),
+                // Shared code of no target stays in the folder's suite.
+                file("crates/engine/tests/common/mod.rs", 1),
+            ],
+            &[],
+        );
+        let paths = [
+            "crates/engine/tests/api.rs",
+            "crates/engine/tests/book.rs",
+            "crates/engine/src/lib.rs",
+        ];
+        let found = suites(&map, &engine(), paths);
+        assert_eq!(
+            summary(&found),
+            [
+                (
+                    "suite:dir:crates/engine/tests",
+                    "Tests of engine",
+                    vec![
+                        "crates/engine/tests/book.rs",
+                        "crates/engine/tests/common/mod.rs"
+                    ]
+                ),
+                (
+                    "suite:file:crates/engine/tests/api.rs",
+                    "Tests of engine (api.rs)",
+                    vec![
+                        "crates/engine/tests/api.rs",
+                        "crates/engine/tests/api/repos.rs",
+                        "crates/engine/tests/api/review.rs",
+                        "crates/engine/tests/api/deep/hooks.rs"
+                    ]
+                ),
+            ]
+        );
+        assert_eq!(found[1].tests, 42);
+        assert_eq!(
+            found[1].place,
+            Place::File("crates/engine/tests/api.rs".into())
+        );
+        // Every file of the target finds the target's suite.
+        let ids: Vec<&str> = found.iter().map(|s| s.id.as_str()).collect();
+        for path in &found[1].files {
+            assert_eq!(
+                suite_for(path, ids.iter().copied()),
+                Some("suite:file:crates/engine/tests/api.rs"),
+                "{path}"
+            );
+        }
+        assert_eq!(
+            suite_for("crates/engine/tests/common/mod.rs", ids.iter().copied()),
+            Some("suite:dir:crates/engine/tests")
+        );
+    }
+
+    #[test]
+    fn a_folder_with_a_main_file_is_one_target() {
+        let map = map(
+            vec![
+                file("crates/engine/tests/book.rs", 3),
+                file("crates/engine/tests/cli/main.rs", 20),
+                file("crates/engine/tests/cli/args.rs", 20),
+            ],
+            &[],
+        );
+        let found = suites(&map, &engine(), NONE);
+        assert_eq!(
+            summary(&found)[1],
+            (
+                "suite:file:crates/engine/tests/cli/main.rs",
+                "Tests of engine (main.rs)",
+                vec![
+                    "crates/engine/tests/cli/main.rs",
+                    "crates/engine/tests/cli/args.rs"
+                ]
+            )
+        );
+        let ids = found.iter().map(|s| s.id.as_str());
+        assert_eq!(
+            suite_for("crates/engine/tests/cli/args.rs", ids),
+            Some("suite:file:crates/engine/tests/cli/main.rs")
+        );
+    }
+
+    #[test]
     fn a_file_of_forty_tests_alone_in_its_folder_is_not_split() {
         let map = map(vec![file("crates/engine/tests/big.rs", 45)], &[]);
         assert_eq!(
-            summary(&suites(&map, &engine())),
+            summary(&suites(&map, &engine(), NONE)),
             [(
                 "suite:dir:crates/engine/tests",
                 "Tests of engine",
@@ -624,7 +787,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            summary(&suites(&map, &units)),
+            summary(&suites(&map, &units, NONE)),
             [(
                 "suite:dir:tests",
                 "Tests of app",
@@ -638,7 +801,7 @@ mod tests {
         let svc = || units(vec![unit("svc", "", Language::Go)]);
         let beside = vec![file("store_test.go", 2), file("api/api_test.go", 3)];
         assert_eq!(
-            summary(&suites(&map(beside.clone(), &[]), &svc())),
+            summary(&suites(&map(beside.clone(), &[]), &svc(), NONE)),
             [(
                 "suite:loose:",
                 "Tests of svc",
@@ -649,7 +812,7 @@ mod tests {
         let mut both = beside;
         both.push(file("e2e/flow_test.go", 1));
         assert_eq!(
-            summary(&suites(&map(both, &[]), &svc())),
+            summary(&suites(&map(both, &[]), &svc(), NONE)),
             [
                 ("suite:dir:e2e", "Tests of svc", vec!["e2e/flow_test.go"]),
                 (
@@ -671,7 +834,7 @@ mod tests {
             &[],
         );
         assert_eq!(
-            summary(&suites(&map, &engine())),
+            summary(&suites(&map, &engine(), NONE)),
             [(
                 "suite:dir:crates/engine/tests",
                 "Tests of engine",
@@ -686,7 +849,7 @@ mod tests {
     #[test]
     fn a_test_file_outside_every_unit_has_no_suite() {
         let map = map(vec![file("other/tests/x.rs", 2)], &[]);
-        assert!(suites(&map, &engine()).is_empty());
+        assert!(suites(&map, &engine(), NONE).is_empty());
     }
 
     #[test]
@@ -697,7 +860,7 @@ mod tests {
             file("web/e2e/b.spec.ts", 2),
             file("web/src/c.test.ts", 1),
         ];
-        let alone = suites(&map(files.clone(), &[]), &units(vec![web.clone()]));
+        let alone = suites(&map(files.clone(), &[]), &units(vec![web.clone()]), NONE);
         let titles = |found: &[Suite]| -> Vec<(String, String)> {
             found
                 .iter()
@@ -722,6 +885,7 @@ mod tests {
         let found = suites(
             &map(more, &[]),
             &units(vec![web, unit("api", "api", Language::TypeScript)]),
+            NONE,
         );
         assert_eq!(titles(&found), titles(&alone));
         assert!(
@@ -834,7 +998,7 @@ mod tests {
         let testing = units(vec![unit("testing", "crates/testing", Language::Rust)]);
         let tests = map(vec![file("crates/testing/tests/a.rs", 2)], &[]);
         assert_eq!(
-            summary(&suites(&tests, &testing)),
+            summary(&suites(&tests, &testing, NONE)),
             [(
                 "suite:dir:crates/testing/tests",
                 "Tests of testing",
@@ -851,7 +1015,7 @@ mod tests {
             &[],
         );
         assert_eq!(
-            summary(&suites(&tests, &e2e)),
+            summary(&suites(&tests, &e2e, NONE)),
             [(
                 "suite:loose:e2e",
                 "Tests of e2e",
@@ -873,7 +1037,7 @@ mod tests {
             ],
             &[],
         );
-        let found = suites(&map, &both);
+        let found = suites(&map, &both, NONE);
         assert_eq!(
             summary(&found),
             [
@@ -915,7 +1079,7 @@ mod tests {
             vec![file("test_app.py", 3)],
             &[("app/core.py", &["test_app.py"])],
         );
-        assert!(suites(&map, &app).is_empty());
+        assert!(suites(&map, &app, NONE).is_empty());
     }
 
     #[test]

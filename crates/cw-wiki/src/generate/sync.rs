@@ -24,6 +24,9 @@ pub(super) struct Run<'a> {
     pub(super) report: Report,
     pub(super) git: gone::Git<'a>,
     pub(super) commit: Option<String>,
+    /// The notes that wait in this run's one retire proposal, from the
+    /// notes by hand and from the explained notes the plan dropped.
+    pub(super) retire: Vec<proposal::Retired>,
 }
 
 /// Files documented by adopted notes get no new module or type notes: each
@@ -247,7 +250,7 @@ impl Run<'_> {
             .filter(|e| e.origin == Origin::Adopted && !in_plan.contains(e.id.as_str()))
             .map(|e| e.id.clone())
             .collect();
-        let mut retire: Vec<proposal::Retired> = Vec::new();
+        let retire = &mut self.retire;
         // The vault as it is before this sync's retirements: a link to a note
         // that is retired in this run still leads somewhere.
         let known = meta.registry().ok();
@@ -327,7 +330,13 @@ impl Run<'_> {
         report.partly_gone.sort();
         report.unjudged.sort();
         report.repathed.sort();
-        proposal::create_retire(vault, retire)?;
+        Ok(())
+    }
+
+    /// Queue the one retire proposal of this run, or drop the one that
+    /// waits when no note is to be retired any more.
+    pub(super) fn propose_retire(&mut self) -> Result<()> {
+        proposal::create_retire(&self.vault, std::mem::take(&mut self.retire))?;
         Ok(())
     }
 
@@ -396,8 +405,9 @@ impl Run<'_> {
     /// this run. They are known now, since a link to one of them is dead
     /// already. One that holds written work, an agent's explanation or its
     /// owner's edits, goes only when git can bring it back and the deletion
-    /// of its subject is committed; until then it stays, marked. Returns the
-    /// ids of the notes that go.
+    /// of its subject is committed; until then it stays, marked. One an
+    /// agent explained then waits in the retire proposal instead: a sync
+    /// never deletes an explanation. Returns the ids of the notes that go.
     pub(super) fn choose_leaving(
         &mut self,
         meta: &mut VaultMeta,
@@ -410,27 +420,48 @@ impl Run<'_> {
             .values()
             .filter(|e| e.origin == Origin::Generated && !planned_ids.contains(e.id.as_str()))
         {
-            let written_work = read_optional(&self.vault.join(&entry.path))?.is_some_and(|text| {
-                entry.explained.is_some() || body_hash(&text) != entry.body_hash
+            let text = read_optional(&self.vault.join(&entry.path))?;
+            let written_work = text.as_ref().is_some_and(|text| {
+                entry.explained.is_some() || body_hash(text) != entry.body_hash
             });
-            if !written_work {
+            let Some(text) = text.filter(|_| written_work) else {
                 leaving.insert(entry.id.clone());
                 continue;
-            }
+            };
             match gone::of_generated(entry, &self.git) {
                 Verdict::Remove => {
                     leaving.insert(entry.id.clone());
                 }
-                Verdict::Keep(why) => staying.push((entry.id.clone(), why)),
+                Verdict::Keep(why) => {
+                    if why == Gone::Pending {
+                        self.retire.push(proposal::Retired {
+                            note_id: entry.id.clone(),
+                            path: entry.path.clone(),
+                            base_hash: body_hash(&text),
+                            cited: entry
+                                .sources
+                                .iter()
+                                .filter(|s| !self.root.join(&s.path).exists())
+                                .map(|s| s.path.clone())
+                                .collect(),
+                            inferred: Vec::new(),
+                            links: Vec::new(),
+                        });
+                    }
+                    staying.push((entry.id.clone(), why));
+                }
             }
         }
         for (id, why) in staying {
             if let Some(entry) = meta.notes.get_mut(&id) {
                 entry.gone = Some(why);
-                self.report.kept_gone.push(KeptGone {
-                    path: entry.path.clone(),
-                    why,
-                });
+                // Decided once; no news.
+                if why != Gone::History {
+                    self.report.kept_gone.push(KeptGone {
+                        path: entry.path.clone(),
+                        why,
+                    });
+                }
             }
         }
         self.report.kept_gone.sort_by(|a, b| a.path.cmp(&b.path));

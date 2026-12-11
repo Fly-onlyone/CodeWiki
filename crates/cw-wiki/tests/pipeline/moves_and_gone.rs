@@ -447,15 +447,32 @@ fn committed_written_work_goes_once_the_deletion_is_committed() {
     commit_all(dir.path(), "retire pricing");
 
     let report = run(dir.path());
-    // The explained note and the note edited by hand both go: git has them.
-    for note in [PRICE, PRICING_MODULE] {
-        assert!(report.removed.iter().any(|p| p == note), "{report:?}");
-        assert!(!vault.join(note).exists());
-    }
-    assert!(report.kept_gone.is_empty(), "{report:?}");
+    // The note edited by hand goes: git has it.
+    assert!(
+        report.removed.iter().any(|p| p == PRICING_MODULE),
+        "{report:?}"
+    );
+    assert!(!vault.join(PRICING_MODULE).exists());
+    assert_eq!(report.link_rate, 1.0);
+    // An explanation is never deleted by a sync: the explained note waits
+    // in the retire proposal, with the file it was written from.
+    assert!(!report.removed.iter().any(|p| p == PRICE), "{report:?}");
+    assert_eq!(kept_gone(&report), [(PRICE, cw_vault::Gone::Pending)]);
+    assert!(read(&vault, PRICE).contains(PRICE_WORKS));
+    let retire: Vec<proposal::Proposal> = proposal::list(&vault)
+        .unwrap()
+        .into_iter()
+        .filter(|p| p.kind == cw_vault::ProposalKind::Retire)
+        .collect();
+    assert_eq!(retire.len(), 1, "{retire:?}");
+    assert_eq!(retire[0].retire[0].path, PRICE);
+    assert_eq!(retire[0].retire[0].cited, ["crates/engine/src/pricing.rs"]);
+
+    // Approving it deletes the note and its pictures.
+    cw_wiki::explanations::approve(dir.path(), &retire[0].id).unwrap();
+    assert!(!vault.join(PRICE).exists());
     assert!(!vault.join("01-Core/engine/Price.openui").exists());
     assert!(VaultMeta::load(&vault).unwrap().by_path(PRICE).is_none());
-    assert_eq!(report.link_rate, 1.0);
 }
 
 #[test]
@@ -476,9 +493,9 @@ fn a_note_git_cannot_bring_back_stays() {
         "{report:?}"
     );
 
-    // Once it is committed, the next run removes it.
+    // Once it is committed, the next run proposes to retire it.
     commit_all(dir.path(), "wiki");
     let report = run(dir.path());
-    assert!(report.removed.iter().any(|p| p == PRICE), "{report:?}");
-    assert!(!vault.join(PRICE).exists());
+    assert_eq!(kept_gone(&report), [(PRICE, cw_vault::Gone::Pending)]);
+    assert!(vault.join(PRICE).exists());
 }

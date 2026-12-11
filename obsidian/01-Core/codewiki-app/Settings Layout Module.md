@@ -33,8 +33,8 @@ The file is only constants, all in logical pixels. The page frame (`AppView::set
 
 ## Used by
 
-- [[codewiki-app]] — from `settings_entry`, `settings_frame`
-- [[Doc View Module]] — from `row`
+- [[codewiki-app]] — from `settings_categories`, `settings_entry`, `settings_frame`
+- [[Controls Module]] — from `row`
 
 ## Tested by
 

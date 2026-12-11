@@ -44,8 +44,8 @@ Lets a user point the app at a backend in Docker or on another machine, without 
 
 ## Used by
 
-- [[cw-client]] — from `check_remote_in`, `forget_remote`, `save_remote`, `saved_remote`
-- [[Settings Pages Module]] — from `Model`
+- [[cw-client]] — from `a_saved_backend_is_used_and_never_replaced_by_a_local_one`, `check_remote_in`, `forget_remote`, `save_remote`
+- [[Settings Pages Module]] — from `Fixture`, `Model`, `the_backend_page_names_the_backend_and_offers_another`
 - [[Backend]] — from `named`
 
 ## Tested by

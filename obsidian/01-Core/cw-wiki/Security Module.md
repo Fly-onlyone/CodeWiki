@@ -67,8 +67,8 @@ And 27 more items.
 
 - [[cw-wiki]] — from `a_bare_command_is_the_process_one_only_where_imported`, `a_format_program_name_fires_only_when_its_first_word_is_filled_in`, `commands_built_from_interpolated_shell_strings`, `rules`
 - [[Ci Module]] — from `RULES`, `check`
-- [[codewiki]] — from `run`
-- [[Api Module]] — from `security`
+- [[Analysis Module]] — from `security`
+- [[Analysis Module (api)]] — from `security`
 
 ## Tested by
 

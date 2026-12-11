@@ -63,8 +63,8 @@ And 9 more items.
 ## Used by
 
 - [[cw-wiki]] — from `a_new_way_of_writing_the_facts_keeps_the_explanation`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_python_src_layout_without_init_files_is_one_unit_whose_imports_resolve`, `a_react_project_links_its_modules_through_the_aliases_of_its_tsconfig`
+- [[codewiki]] — from `assert_no_backend_started`, `claude_skills_are_named_after_their_folders`, `codex_skills_are_named_after_their_folders`, `collect`
 - [[Ci Module (render)]] — from `list_and`, `list_with`, `node_label`, `step_text`
-- [[codewiki]] — from `assert_no_backend_started`, `claude_skills_are_named_after_their_folders`, `codex_skills_are_named_after_their_folders`
 - [[Decisions Module]] — from `create`, `list`
 - [[Query Module]] — from `find_entry`, `write_note`
 - [[Words Module]] — from `is_hidden_mark`, `one_line`
@@ -77,8 +77,9 @@ And 9 more items.
 
 - [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
+- and 3 more
 
 ```sh
 cargo test -p cw-wiki --lib workflows::tests::

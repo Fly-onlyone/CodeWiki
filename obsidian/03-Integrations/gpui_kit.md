@@ -4,7 +4,7 @@ tags: [integration]
 
 # gpui_kit
 
-> External crate `gpui_kit`, imported by 19 source files.
+> External crate `gpui_kit`, imported by 20 source files.
 
 ## What it does
 
@@ -12,8 +12,9 @@ GPUI Kit (`gpui_kit`) is the user interface toolkit of the desktop app. One depe
 
 ## Used for
 
-Imported by 19 source files. Main users:
+Imported by 20 source files. Main users:
 
+- [[App Module]] — imports `Bounds`, `DEFAULT_WINDOW_SIZE`, `Keystroke`, `point` and 2 more
 - [[Backdrop Module]] — imports `AnyElement`, `App`, `Bounds`, `ContentMask` and 25 more
 - [[Doc View Module]] — imports `AnimationExt`, `AnyElement`, `App`, `Bounds` and 39 more
 - [[Fonts Module]] — imports `App`
@@ -21,7 +22,6 @@ Imported by 19 source files. Main users:
 - [[Icons Module]] — imports `App`, `AssetSource`, `Hsla`, `Result` and 3 more
 - [[Illustration Module]] — imports `*`, `component::ActiveTheme`, `component::Icon`, `component::Sizable` and 3 more
 - [[Motion Module]] — imports `App`, `Global`
-- [[Outline Module]] — imports `EntityId`, `base::text::DocumentHeading`
 
 ## Configuration
 

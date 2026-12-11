@@ -36,7 +36,7 @@ The list is sorted by file, line, rule, then message, so output is stable betwee
 - `const UNREACHED: &str` — the rule of a source file that no test reaches.
 - `pub fn check(root: &Path, index: &Index) -> Result<Vec<CheckFinding>>` — run every analysis and return findings sorted by file, line and rule.
 - `pub fn fails(findings: &[CheckFinding], threshold: Level) -> bool` — true when any finding is at or above `threshold`.
-- `pub fn to_text(findings: &[CheckFinding]) -> String` — public function, returns `String`; called by `run`.
+- `pub fn to_text(findings: &[CheckFinding]) -> String` — public function, returns `String`; called by `check`.
 - `pub fn to_sarif(findings: &[CheckFinding]) -> Value` — SARIF 2.1.0, the format code-scanning services ingest.
 - `fn xml_escape(text: &str) -> String` — private function, returns `String`; called by `to_junit`.
 - `pub fn to_junit(findings: &[CheckFinding], threshold: Level) -> String` — JUnit XML: one test case per rule, failing when the rule has findings at or above `threshold`. Rules with no findings pass, so the report shows what was checked.
@@ -55,13 +55,13 @@ The list is sorted by file, line, rule, then message, so output is stable betwee
 ## Used by
 
 - [[cw-wiki]] — from `check_notes_each_file_no_test_reaches`, `check_reports_security_findings_as_rules`
-- [[codewiki]] — from `run`
+- [[Check Module]] — from `check`
 
 ## Tested by
 
 4 tests inline in `crates/cw-wiki/src/ci.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/security.rs`, `crates/cw-wiki/tests/testmap.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/security.rs`, `crates/cw-wiki/tests/testmap/near.rs`
 
 ```sh
 cargo test -p cw-wiki --lib ci::

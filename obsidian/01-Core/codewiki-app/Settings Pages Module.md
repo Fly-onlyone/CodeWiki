@@ -33,44 +33,50 @@ The search page picks a provider, then `server_rows` shows its address, key, mod
 - `fn card(title: &str, body: Vec<Block>) -> Block` — private function, returns `Block`; called by `agent_facts_card`, `agent_projects_card`, `agents_card`, `appearance` and 11 more.
 - `fn appearance(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
 - `fn tabs_card(model: &Model) -> Block` — whether the app has tabs, and where a note the user opens goes.
-- `fn zoom_card(model: &Model) -> Block` — how large the whole app is drawn.
 - `fn without_settings(model: &Model) -> Vec<Block>` — what a page that needs the backend's settings shows without them.
+- `fn lock(model: &Model, settings: &Value, entry: &Value) -> Option<String>` — why the setting `entry` describes cannot be changed here, when it cannot.
+- `fn entry(settings: &Value, id: FieldId) -> &Value` — private function, returns `&Value`; called by `field`, `lock`, `model_rows`, `secret` and 1 more.
+- `fn field(model: &Model, settings: &Value, id: FieldId, label: &str, help: &str) -> Block` — private function, returns `Block`; called by `entry`, `model_rows`, `select`, `server_rows`.
+- `fn secret(model: &Model, settings: &Value, id: FieldId, label: &str, help: &str) -> Block` — private function, returns `Block`; called by `server_rows`.
 - `provider` — A select over the `options` the backend lists for `section.provider`.
-- `fn in_use(settings: &Value, section: &str, nothing: &str) -> Block` — what the settings of `section` select, or why they select nothing usable.
-- `fn search(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
-- `fn server_rows(model: &Model, settings: &Value, provider: &str) -> Vec<Block>` — the address and key rows of a server, then its model, then how to start it. Nothing for the word-form embedder and for none.
-- `pub(crate) fn server_label(provider: &str) -> &str` — how the page names the server of `provider`, as its address row does.
-- `pub fn job_runs(job: &Value) -> bool` — whether an embedding job is under way.
-- `fn backend(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
+- `fn remote_notice(model: &Model) -> Option<Block>` — said at the top of a page whose settings belong to another machine.
 - `fn repositories(model: &Model) -> Vec<Block>` — private function, returns `Vec<Block>`; called by `page`.
+- `fn auto_explain_card(model: &Model) -> Block` — the switch that lets coding agents explain waiting notes on their own, and, while it is on, how many.
 - `pub enum ReviewStep` — what a choice in the proposal review select does, apart from the files and the window: the app applies it.
 - `pub fn review_step(current: Mode, armed: bool, action: &Action) -> Option<ReviewStep>` — what `action` asks of the proposal review setting while `current` is in effect; `None` for an action that is not about it. Approve everything is saved only by its confirmation, and only while its warning is showing (`armed`): a confirmation without the warning saves nothing.
+- `fn proposal_review_card(model: &Model) -> Block` — who decides the proposals of the wiki. Approve everything shows its warning with a second button while it is chosen but not yet saved, and an alert while it is in effect.
 - `fn updates(model: &Model) -> Vec<Block>` — the version, what the last check found, and whether the app checks by itself.
 
-And 25 more items.
+And 12 more items.
+
+Submodules: [[Backend Page Module]], [[Embedder Module]].
 
 ## Depends on
 
-- [[Doc Module]] — uses `Choice`, `chip`, `code`, `disabled`
+- [[Doc]] — uses `Doc`, `actions`, `fields`, `flat`
+- [[Doc Module]] — uses `Choice`, `chip`, `code`, `new`
 - [[Zoom Module]] — uses `DEFAULT`, `LEVELS`, `label`
+- [[Backend Page Module]] — uses `backend`, `job_runs`
 - [[Update Module]] — uses `State`, `describe`
+- [[Agent Projects Module]] — uses `CLOSE_DEFAULT`, `OPEN_DEFAULT`
 - [[Auto Explain Module]] — uses `DEFAULT`, `PRESETS`
-- [[Doc]] — uses `Doc`, `new`
 - [[MotionPref]] — uses `ALL`, `MotionPref`
-- [[cw-client]] — uses `Origin`
-- [[cw-telemetry]] — uses `DSN_ENV`
 
 ## Used by
 
-- [[codewiki-app]] — from `probe_embed_models`, `run_settings_action`, `settings_frame`, `take_embed_job`
-- [[Settings View Module]] — from `State`, `job_ended`, `read_agents_off`, `test_line`
+- [[Embedder Module]] — from `embedder_name`, `lists`, `model_rows`, `search`
+- [[codewiki-app]] — from `run_agent_settings_action`, `settings_doc`
+- [[Settings View Module]] — from `State`, `test_line`
+- [[Backend Page Module]] — from `backend`
+- [[Agents Module (settings_view)]] — from `read_agents_off`
 
 ## Tested by
 
 46 tests inline in `crates/codewiki-app/src/settings_pages.rs`.
 
 ```sh
-cargo test -p codewiki-app settings_pages::
+cargo test -p codewiki-app settings_pages::tests::backend::
+cargo test -p codewiki-app settings_pages::tests::
 ```
 
 ## What the tests protect

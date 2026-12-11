@@ -43,14 +43,16 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries that were regi
 
 ## Used by
 
-- [[Api Module]] — from `ListedRepo`, `add_repo`, `get_repo`, `git_hook`
+- [[Repos Module (api)]] — from `ListedRepo`, `add_repo`, `get_repo`, `git_hook`
 - [[Workspace Module (cw-server)]] — from `open`, `repo_contracts`, `summarize`, `workspace`
 - [[Embed Job Module]] — from `embed_all`, `embed_repo`, `resume`
 - [[cw-server]] — from `serve`
+- [[Api Module]] — from `pending_proposals`
+- [[Repo (api)]] — from `open`
 
 ## Tested by
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

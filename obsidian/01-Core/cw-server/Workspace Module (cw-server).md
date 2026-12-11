@@ -47,12 +47,12 @@ One backend can manage many repositories. This module builds views that span all
 
 ## Used by
 
-- [[Api Module]] — from `repo_contracts`, `workspace_contracts`, `workspace_view`
-- [[codewiki]] — from `run`
+- [[Repos Module (api)]] — from `repo_contracts`, `workspace_contracts`, `workspace_view`
+- [[Workspace Module (commands)]] — from `all_contracts`, `workspace`
 
 ## Tested by
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

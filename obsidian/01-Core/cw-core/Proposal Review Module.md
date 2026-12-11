@@ -16,9 +16,9 @@ A proposal is a change to a note its owner edited by hand, and it waits for a de
 
 ## How it works
 
-1. `run` in [[codewiki]] and `AppView::show_page` in [[codewiki-app]], and 3 more, call `load`. `load` calls `load_in`, then `data_dir` in [[Paths Module]].
-2. `session_start_hook` in [[codewiki]] and `approve_everything` in [[Api Module]] call `load_in`. `load_in` calls `file`, then `Mode::parse`. `Mode::parse` calls `Mode::as_str`.
-3. `AppView::run_settings_action` in [[codewiki-app]] calls `save`. `save` calls `save_in`, then `data_dir` in [[Paths Module]]. `save_in` calls `file`, then `Error::io` in [[Error]].
+1. `AppView::show_page` and `AppView::reload_proposal_review` in [[codewiki-app]], and 3 more, call `load`. `load` calls `load_in`, then `data_dir` in [[Paths Module]].
+2. `session_start_hook` in [[Hook Module]] and `approve_everything` in [[Repos Module (api)]] call `load_in`. `load_in` calls `file`, then `Mode::parse`. `Mode::parse` calls `Mode::as_str`.
+3. `AppView::run_agent_settings_action` in [[codewiki-app]] calls `save`. `save` calls `save_in`, then `data_dir` in [[Paths Module]]. `save_in` calls `file`, then `Error::io` in [[Error]].
 
 Calls are listed in the order of the source; a condition or a loop around a call is not shown.
 
@@ -41,21 +41,21 @@ Calls are listed in the order of the source; a condition or a loop around a call
 
 ## Used by
 
-- [[codewiki]] — from `approve_everything`, `approve_everything_approves_what_an_update_queues`, `run`, `session_start_hook`
+- [[codewiki-mcp]] — from `a_decision_goes_to_the_review_route_on_one_line`, `a_proposal_that_deletes_notes_is_never_approved_by_a_reviewer`, `a_reviewer_may_decide_only_while_auto_review_is_on`, `decide_proposal`
+- [[Settings Pages Module]] — from `Fixture`, `Model`, `ReviewStep`, `proposal_review_card`
 - [[cw-server]] — from `an_agent_submission_that_waits_is_not_marked_approved`, `approve_everything_approves_what_an_agent_proposes`, `approve_everything_approves_what_an_update_queues`, `without_approve_everything_an_update_leaves_the_proposal_waiting`
-- [[Settings Pages Module]] — from `Model`, `ReviewStep`, `proposal_review_card`, `review_step`
-- [[codewiki-app]] — from `reload_proposal_review`, `run_settings_action`, `show_page`
+- [[codewiki-app]] — from `reload_proposal_review`, `run_agent_settings_action`, `show_page`
+- [[Update Module (commands)]] — from `approve_everything`, `run`
 - [[Review Module]] — from `State`, `approve_all_notice`
 - [[Settings View Module]] — from `State`, `new`
-- [[codewiki-mcp]] — from `decide_proposal`
-- [[Api Module]] — from `approve_everything`
+- [[codewiki]] — from `approve_everything_approves_what_an_update_queues`
 
 ## Tested by
 
 8 tests inline in `crates/cw-core/src/proposal_review.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/proposals_cli.rs`
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
 
 ```sh

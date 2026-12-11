@@ -44,12 +44,10 @@ Members:
 
 13 tests inline in `crates/cw-wiki/src/semantic.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh
 cargo test -p cw-wiki --lib semantic::
-cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
 

@@ -42,14 +42,14 @@ Declared as `pub enum Action`.
 
 ## Used by
 
-- [[Doc View Module]] — from `LinkedLine`, `OnAction`, `choices_row`, `line`
+- [[Doc View Module]] — from `LinkedLine`, `OnAction`, `choices_row`, `draw_setting`
+- [[codewiki-app]] — from `run_action`, `run_action_with`, `run_agent_settings_action`, `run_settings_action`
 - [[Doc Module]] — from `Aside`, `Choice`, `Press`, `new`
-- [[codewiki-app]] — from `run_action`, `run_action_with`, `run_settings_action`
+- [[Settings Pages Module]] — from `Alert`, `review_step`, `set`, `the_appearance_page_offers_every_zoom_level`
+- [[Live Module]] — from `HitTarget`, `aside_of`, `the_waiting_page_lists_the_notes_in_the_backends_order`
 - [[Doc]] — from `actions`, `of_line`
 - [[Row]] — from `Row`, `new`
-- [[Live Module]] — from `HitTarget`
-- [[Settings Pages Module]] — from `review_step`
-- [[Toasts Module]] — from `Notice`
+- [[Controls Module]] — from `secret_control`
 
 ## Tested by
 

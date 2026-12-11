@@ -46,7 +46,7 @@ What a count finds for a repository is generic (`T`). In the backend it is the l
 
 4 tests inline in `crates/cw-server/src/pending.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

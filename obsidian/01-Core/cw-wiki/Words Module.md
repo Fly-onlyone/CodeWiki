@@ -43,12 +43,12 @@ The safety helpers work like this:
 
 ## Used by
 
+- [[cw-wiki]] — from `hand_zone_section`, `job_lines`, `listed_files`, `render_crate`
 - [[Filemap Module]] — from `file_lines`, `folder_bullet`, `folder_sections`, `folder_summary`
-- [[RenderCtx]] — from `composition`, `render_crate`, `render_crate_flow`, `render_home`
-- [[cw-wiki]] — from `job_lines`, `listed_files`, `render_push_to_release`, `render_suite`
 - [[Ci Module (render)]] — from `cut`, `list_and`, `node_label`, `quoted`
 - [[Stages Module]] — from `file_notes`, `startup_flow_notes`, `unit_notes`
 - [[Plan Module]] — from `module_title`
+- [[Render Module]] — from `formats_lists_and_labels`
 - [[Suites Module]] — from `suites`
 - [[Tally]] — from `names_up_to`
 
@@ -56,14 +56,13 @@ The safety helpers work like this:
 
 4 tests inline in `crates/cw-wiki/src/words.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
 
 ```sh
 cargo test -p cw-wiki --lib words::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

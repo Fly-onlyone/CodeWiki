@@ -4,7 +4,7 @@ tags: [core, codewiki-files, folder]
 
 # Guest Folder
 
-> PowerShell source folder `scripts/vm/guest` of `CodeWiki` with 10 source files, mapped at file level.
+> PowerShell source folder `scripts/vm/guest` of `CodeWiki` with 12 source files, mapped at file level.
 
 ## What it does
 
@@ -15,13 +15,13 @@ These scripts run inside the Hyper-V test guest, not on the host. The host test 
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
 - `scripts/vm/guest/probe.ps1` — PowerShell, 203 lines
 - `scripts/vm/guest/harden.ps1` — PowerShell, 163 lines
+- `scripts/vm/guest/mcp-proposals.ps1` — PowerShell, 116 lines
 - `scripts/vm/guest/mcp-brief.ps1` — PowerShell, 106 lines
 - `scripts/vm/guest/embed-server.ps1` — PowerShell, 104 lines
 - `scripts/vm/guest/mcp-write.ps1` — PowerShell, 102 lines
+- `scripts/vm/guest/mcp-projects.ps1` — PowerShell, 97 lines
 - `scripts/vm/guest/update-server.ps1` — PowerShell, 65 lines
 - `scripts/vm/guest/sampler.ps1` — PowerShell, 56 lines
-- `scripts/vm/guest/update-windows.ps1` — PowerShell, 48 lines
-- `scripts/vm/guest/serve-logged.ps1` — PowerShell, 19 lines
 
 ## How it works
 
@@ -45,7 +45,7 @@ These scripts run inside the Hyper-V test guest, not on the host. The host test 
 
 Folder `scripts/vm/guest`, inside [[Vm Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 10 source files with 1166 lines in 1 folder: 10 in PowerShell.
+Holds 12 source files with 1379 lines in 1 folder: 12 in PowerShell.
 
 Files:
 
@@ -53,6 +53,8 @@ Files:
 - `embed-server.ps1` — PowerShell, 104 lines
 - `harden.ps1` — PowerShell, 163 lines
 - `mcp-brief.ps1` — PowerShell, 106 lines
+- `mcp-projects.ps1` — PowerShell, 97 lines
+- `mcp-proposals.ps1` — PowerShell, 116 lines
 - `mcp-write.ps1` — PowerShell, 102 lines
 - `probe.ps1` — PowerShell, 203 lines
 - `sampler.ps1` — PowerShell, 56 lines

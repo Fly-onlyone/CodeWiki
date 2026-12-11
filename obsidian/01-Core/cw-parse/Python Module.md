@@ -51,12 +51,11 @@ And 4 more private items with no comment.
 
 6 tests inline in `crates/cw-parse/src/python.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap/js_py.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 
 ```sh
 cargo test -p cw-parse --lib python::
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 cargo test -p cw-wiki --test testmap

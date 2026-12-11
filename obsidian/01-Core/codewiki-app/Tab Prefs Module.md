@@ -43,7 +43,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[codewiki-app]] — from `body`, `context_items`, `main`, `new_tab`
+- [[codewiki-app]] — from `body`, `context_items`, `init_app`, `new_tab`
 
 ## Tested by
 

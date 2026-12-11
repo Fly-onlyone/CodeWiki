@@ -34,7 +34,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[codewiki-app]] — from `new`, `toggle_pane`
+- [[codewiki-app]] — from `parts`, `toggle_pane`
 
 ## Tested by
 

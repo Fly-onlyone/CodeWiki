@@ -60,25 +60,24 @@ Members:
 
 - [[Stages Module]] — from `build_note`, `crate_flow_note`, `file_notes`, `integration_notes`
 - [[Commands Module]] — from `c_commands`, `dotnet_commands`, `go_commands`, `java_commands`
-- [[RenderCtx]] — from `RenderCtx`, `new`, `render_crate`, `render_home`
+- [[cw-wiki]] — from `reading_path`, `render_crate`, `render_module`, `render_pattern`
 - [[Plan Module]] — from `enclosing_module`, `plan`, `startup_messages`
 - [[Explain Module]] — from `items`, `walk`
 - [[Workflows Module]] — from `a_command_points_at_units_and_files`, `a_working_directory_is_where_the_commands_of_a_step_start`
+- [[RenderCtx]] — from `RenderCtx`, `new`
 - [[Generate Module]] — from `generate_with`
-- [[Sync Module]] — from `describe_packages`
 
 ## Tested by
 
 1 test inline in `crates/cw-wiki/src/plan.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
 
 ```sh
 cargo test -p cw-wiki --lib plan::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

@@ -35,27 +35,29 @@ The app reads the list of folders kept from coding agents itself (`read_agents_o
 - `pub struct State` — what the Settings page remembers between frames.
 - `fn shown_value(entry: &Value) -> String` — what a field shows for the setting `entry` describes: the value that is saved or that the environment gives. A default is not typed in; the input's placeholder stands for it.
 - `fn test_line(result: Result<Value, String>) -> Tested` — the line a test of a provider left.
-- `fn read_agents_off() -> Result<Vec<KeptFolder>, String>` — the list of folders kept from coding agents, or the text that says it cannot be read. The app reads it itself: the backend is not involved.
 - `fn lists_themes(options: &[Choice]) -> bool` — whether the options of a select are the themes.
 - `fn change(section: &str, field: &str, value: Value) -> Value` — the body of a `PUT /v1/settings` that changes one field.
 - `fn changes_the_embedder(body: &Value) -> bool` — whether a change touches the embedder, after which the job the app last read may be out of date.
 - `fn job_in(body: &Value) -> Option<Value>` — the job in the body of an answer from the job routes; `None` for `null`.
 - `fn job_ended(before: Option<&Value>, after: Option<&Value>) -> bool` — whether a job that ran has ended: the settings are read again then.
 
+Submodules: [[Agents Module (settings_view)]].
+
 ## Depends on
 
 - [[Connection Module]] — uses `Backoff`, `EMBED_CAP`, `EMBED_FIRST`, `Sequence`
 - [[FieldId]] — uses `ALL`, `FieldId`, `placeholder`, `secret`
-- [[Settings Pages Module]] — uses `KeptFolder`, `Tested`, `job_runs`
-- [[Agents Off Module]] — uses `file`, `load`, `unreadable`
 - [[codewiki-app]] — uses `AppView`, `settings_field_event`
+- [[Settings Pages Module]] — uses `KeptFolder`, `Tested`
 - [[Agent Projects Module]] — uses `close_allowed`, `open_allowed`
 - [[Auto Explain Module]] — uses `load`, `load_count`
 - [[Proposal Review Module]] — uses `Mode`, `load`
+- [[Doc Module]] — uses `Choice`
 
 ## Used by
 
 - [[codewiki-app]] — from `AppView`, `announce_page`, `commit_settings_field`, `forget_saved_note`
+- [[Init Module]] — from `Parts`
 
 ## Tested by
 

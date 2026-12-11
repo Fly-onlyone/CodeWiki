@@ -63,6 +63,7 @@ And 1 more private item with no comment.
 5 tests inline in `crates/cw-wiki/src/rustscan.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`, `crates/cw-wiki/tests/security.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap.rs`
+- and 5 more
 
 ```sh
 cargo test -p cw-wiki --lib rustscan::

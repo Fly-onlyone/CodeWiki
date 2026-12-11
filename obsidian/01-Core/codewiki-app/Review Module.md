@@ -45,10 +45,10 @@ News is told by proposal id, not by count. `State::ids` holds which proposals wa
 - `targets` — what a decision acts on: the selection whenever it holds anything, the open proposal only while nothing is selected. A selection of the open proposal alone is that proposal, and so is a selection of the one whose detail is `loading`, which a plain click on its row is about to open. Only what waits in `order` counts.
 - `pub fn written(approve: bool, results: &[DecideResult], items: &[Item]) -> Vec<String>` — the notes an approval wrote, by vault path: none for a rejection.
 - `forget_written` — drop from `history` every page of a note in `written`, which shows the note as it was before: going back to one and editing it would save the old text over the approved one. `note` gives the path of a page that is a note, `None` for any other page, which stays.
-- `to_reload` — which tabs must load their note again when next shown: each tab, given its page (a note's path, or `None` for any other page), that is not the `active` one and shows a note in `written`. Such a tab holds the note as it was, and an edit there would save that over the approved text. The active tab's slot is an old copy; the page on screen is dealt with apart.
 - `pub fn own_work(marked: bool, busy: Option<&str>) -> bool` — whether the app itself is busy with work that may add proposals to the open repository: its own sync, and the loading of the open repository's notes. `marked` says that the work running now is such work; a report that loads is not. Counts that rise meanwhile are the app's own doing; once the queue has loaded, it is what later counts are measured from (`loaded`).
 - `news` — the repositories to tell the user about: those whose count rose between `before` and `after` (`crate::status::rises`), less the open one while the app's own work runs, since the app knows of those proposals itself. Each is its id, its new count and by how much it rose.
 - `pub fn loaded<T>(known: &mut Option<HashMap<String, T>>, open: &str, pending: T)` — take the queue the app loaded for the open repository `open` as what its news is measured from: `pending` is how many proposals it holds, for the counts, or which, for the ids. What the app loaded itself is no news, however fast its sync ran. Nothing changes before the first answer that says what waits.
+- `pub fn take_counts<T>(known: &mut Option<HashMap<String, T>>, answer: HashMap<String, T>)` — take an answer of `GET /v1/status` into what the app knows, the counts or the ids: each repository in it gets its new value, and one it leaves out keeps the value known before. On slow storage the backend leaves out what it did not count in time, rather than give a count that may be older than what the app loaded since (`loaded`).
 - `arrivals` — the repositories to tell the user about, by the ids of what waits: those where `after` names a proposal that `before` did not, less the open one while the app's own work runs. Each is its id, how many wait now and how many of them are new. Only a repository in both; with no `before`, which is the first answer that names proposals, there is nothing to compare. Unlike a count that rose (`news`), this also sees a proposal that took the place of a pending one for the same note, and one that came while another left: the count stays, and the user still has something new to review.
 - `stale` — whether the queue the app holds for the open repository must load again: `answer`, the ids the status names for it, is not what the `queue` holds, and no reload was started for this answer yet (`asked_for`). A proposal that left the queue, replaced or decided elsewhere, would otherwise stay in it and fail to open. One reload for each answer: the queue is read from whole proposal files and the status from their first fields, so a file that cannot be read would keep the two apart, and the app would load every 5 s for nothing.
 - `pub fn approve_all_notice(mode: Mode) -> Option<&'static str>` — the line the review page heads with while every proposal is approved as it is made; none in any other mode.
@@ -57,7 +57,7 @@ And 14 more items.
 
 ## Depends on
 
-- [[Selection]] — uses `Selection`, `in_order`, `retain`
+- [[Selection]] — uses `Selection`, `click`, `header`, `in_order`
 - [[cw-client]] — uses `DecideResult`
 - [[Status Module]] — uses `rises`
 - [[Toasts Module]] — uses `Notice`
@@ -76,7 +76,7 @@ And 14 more items.
 33 tests inline in `crates/codewiki-app/src/review.rs`.
 
 ```sh
-cargo test -p codewiki-app review::
+cargo test -p codewiki-app review::tests::
 ```
 
 ## What the tests protect

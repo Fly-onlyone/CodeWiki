@@ -46,12 +46,10 @@ There are three ways to write. `store_vectors` inserts rows and deletes every ve
 
 5 tests inline in `crates/cw-index/src/vectors.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh
 cargo test -p cw-index --lib vectors::
-cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
 

@@ -14,7 +14,7 @@ tags: [core, cw-wiki, module]
 
 1. `Run::update_behind` in [[cw-wiki]] and `record` in [[Explanations Module]] call `changed_sources`. `changed_sources` calls `file_hash`, then `hash_holds`.
 2. `changed_since_sync` in [[Explanations Module]] and `Review::explained` in [[Submit Module]] call `file_hash`. `file_hash` calls `file_bytes`, then `source_hash` in [[Hash Module]].
-3. `OwnWiki::file_note` in [[Briefing Module]] and `brief` in [[Explanations Module]], and 1 more, call `hash_holds`. `hash_holds` calls `file_bytes`, then `source_hash`, then `sha256_hex` (both in [[Hash Module]]).
+3. `OwnWiki::file_note` in [[Edit Module]] and `brief` in [[Explanations Module]], and 1 more, call `hash_holds`. `hash_holds` calls `file_bytes`, then `source_hash`, then `sha256_hex` (both in [[Hash Module]]).
 
 Calls are listed in the order of the source; a condition or a loop around a call is not shown.
 
@@ -37,14 +37,14 @@ Calls are listed in the order of the source; a condition or a loop around a call
 - [[Explanations Module]] — from `brief`, `changed_files`, `changed_since_sync`, `gone_files`
 - [[Generate Module]] — from `a_scan_without_a_hash_keeps_the_hash_a_writer_recorded`, `a_source_recorded_without_a_hash_holds_while_the_file_exists`
 - [[cw-wiki]] — from `update_behind`
-- [[Briefing Module]] — from `file_note`
+- [[Edit Module]] — from `file_note`
 - [[Submit Module]] — from `explained`
 
 ## Tested by
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
+- and 9 more
 
 ```sh
 cargo test -p codewiki --test plugins
@@ -52,8 +52,6 @@ cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations
-cargo test -p cw-wiki --test health
-cargo test -p cw-wiki --test pipeline
 ```
 
 ## See also

@@ -38,14 +38,13 @@ It stops when nothing moves or one community is left. The final ids come from `r
 
 2 tests inline in `crates/cw-graph/src/community.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-graph --lib community::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

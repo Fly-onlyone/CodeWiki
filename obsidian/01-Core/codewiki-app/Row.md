@@ -26,7 +26,7 @@ Declared as `pub struct Row`.
 
 Members:
 
-- `pub fn new(icon: Glyph, label: impl Into<String>, action: Action) -> Self` — public method, returns `Self`; called by `file_row`, `home_page`, `note_rows`, `search_page` and 2 more.
+- `pub fn new(icon: Glyph, label: impl Into<String>, action: Action) -> Self` — public method, returns `Self`; called by `file_row`, `home_page`, `note_rows`, `project_row` and 3 more.
 - `pub fn code(mut self) -> Self` — public method, returns `Self`.
 - `pub fn detail(mut self, detail: impl Into<String>) -> Self` — public method, returns `Self`.
 - `pub fn selected(mut self, selected: bool) -> Self` — public method, returns `Self`.
@@ -40,9 +40,12 @@ Members:
 
 ## Used by
 
-- [[codewiki-app]] — from `details`, `palette_view`, `review_queue`, `settings_frame`
-- [[Live Module]] — from `file_page`, `file_row`, `home_page`, `note_rows`
-- [[Doc View Module]] — from `choices_row`, `draw_row`
+- [[Live Module]] — from `file_page`, `file_row`, `note_rows`, `related`
+- [[codewiki-app]] — from `details`, `palette_view`, `review_queue`, `settings_categories`
+- [[Home Module]] — from `home_page`, `project_row`
+- [[Menus Module]] — from `theme_menu_item`
+- [[Doc View Module]] — from `choices_row`
+- [[Table Module]] — from `draw_row`
 - [[Block]] — from `Block`
 
 ## Tested by

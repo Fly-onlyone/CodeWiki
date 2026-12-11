@@ -48,20 +48,21 @@ Members:
 
 - [[cw-wiki]] — from `a_c_project_gets_a_full_vault`, `a_command_block_in_run_it_locally_of_a_workflow_note_is_accepted`, `a_cpp_project_gets_a_full_vault`, `a_csharp_solution_gets_a_full_vault`
 - [[Sync Module]] — from `carry`, `choose_leaving`, `covered_files`, `drop_unexplained_pictures`
-- [[Briefing Module]] — from `OwnWiki`, `brief_for`, `file_note`, `open`
 - [[Explanations Module]] — from `all_waiting`, `approve_keeping_by`, `brief`, `fits_all`
 - [[Query Module]] — from `find_entry`, `list_notes`, `notes_citing`, `read_note_as`
+- [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`
+- [[Edit Module]] — from `OwnWiki`, `file_note`, `open`
 - [[Gone Module]] — from `after_removal`, `keep_all`, `retire`
 - [[cw-server]] — from `repo_with_proposals`, `test_routes_name_the_suite_note`
-- [[Api Module]] — from `impacted_tests`, `test_map`
 
 ## Tested by
 
 8 tests inline in `crates/cw-vault/src/manifest.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/repos.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- and 8 more
 
 ```sh
 cargo test -p cw-vault --lib manifest::

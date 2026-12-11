@@ -55,12 +55,14 @@ And 4 more private items with no comment.
 
 ## Used by
 
-- [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `agents`, `at`, `edit_facts`
+- [[codewiki-mcp]] — from `a_session_in_a_folder_that_holds_a_kept_one_is_refused`, `cross_project_tools_refuse_when_the_list_is_broken`, `repo_refusal`, `scene`
 - [[Guard Module]] — from `direct_path`, `find_by_path`, `hide_repos`, `repo_arg`
-- [[codewiki-mcp]] — from `call`, `close_listed`, `listed_folders`, `screen`
-- [[codewiki-app]] — from `keep_agents_out`, `let_agents_in`, `run_settings_action`
-- [[Live Module]] — from `kept_by`
-- [[Settings View Module]] — from `read_agents_off`
+- [[codewiki-app]] — from `keep_agents_out`, `let_agents_in`, `run_agent_settings_action`
+- [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `skills_stop_at_the_agents_refusal`
+- [[Tool Use Module]] — from `edit_facts`, `other_project_hook`
+- [[Bridge]] — from `call`, `screen`
+- [[Agents Module]] — from `run`
+- [[Home Module]] — from `kept_by`
 
 ## Tested by
 

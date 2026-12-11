@@ -65,8 +65,8 @@ And 6 more items.
 ## Used by
 
 - [[cw-wiki]] — from `imports_cobertura_with_the_same_numbers`, `imports_lcov_and_ranks_gaps_by_what_depends_on_them`, `missing_and_malformed_reports_are_errors`
-- [[Api Module]] — from `coverage`, `import_coverage`
-- [[codewiki]] — from `run`
+- [[Analysis Module (api)]] — from `coverage`, `import_coverage`
+- [[Testing Module]] — from `coverage`
 
 ## Tested by
 

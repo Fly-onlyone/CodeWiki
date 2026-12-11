@@ -34,12 +34,13 @@ Members:
 ## Used by
 
 - [[codewiki-app]] — from `commit_settings_field`, `commit_settings_fields`, `connect_remote`, `forget_saved_note`
-- [[Settings Pages Module]] — from `Model`, `entry`, `field`, `secret`
-- [[Doc View Module]] — from `Controls`, `secret_control`
+- [[Settings Pages Module]] — from `Fixture`, `Model`, `entry`, `field`
 - [[Settings View Module]] — from `State`, `new`
+- [[Doc View Module]] — from `Controls`
+- [[Controls Module]] — from `secret_control`
+- [[Embedder Module]] — from `server_rows`
 - [[Action]] — from `Action`
 - [[Block]] — from `Block`
-- [[Doc]] — from `fields`
 
 ## Tested by
 

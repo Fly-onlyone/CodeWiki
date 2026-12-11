@@ -20,9 +20,9 @@ A line is `2026-12-10 claude-code card 1534 87 yes`.
 
 ## How it works
 
-1. `own_project_hook` in [[codewiki]] calls `record`. `record` calls `record_on`, then `utc_date`. `record_on` calls `Error::io` in [[Error]], then `file`, then `line`.
-2. `stats_hook` in [[codewiki]] calls `stats_text`. `stats_text` calls `totals`.
-3. `stats_hook` in [[codewiki]] calls `read_all`.
+1. `own_project_hook` in [[Tool Use Module]] calls `record`. `record` calls `record_on`, then `utc_date`. `record_on` calls `Error::io` in [[Error]], then `file`, then `line`.
+2. `stats_hook` in [[Hook Module]] calls `stats_text`. `stats_text` calls `totals`.
+3. `stats_hook` in [[Hook Module]] calls `read_all`.
 
 Calls are listed in the order of the source; a condition or a loop around a call is not shown.
 
@@ -51,7 +51,8 @@ Calls are listed in the order of the source; a condition or a loop around a call
 
 ## Used by
 
-- [[codewiki]] — from `Facts`, `own_project_hook`, `stats_hook`
+- [[Tool Use Module]] — from `Facts`, `own_project_hook`
+- [[Hook Module]] — from `stats_hook`
 
 ## Tested by
 

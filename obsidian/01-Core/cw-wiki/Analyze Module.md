@@ -50,20 +50,19 @@ Each result array is indexed by node position. The function zips them into one `
 
 - [[Health Module]] — from `dead_code`, `of`
 - [[Query Module]] — from `dependency_path`, `related`
-- [[Api Module]] — from `graph`
+- [[Query Module (api)]] — from `graph`
 - [[Refactor Module]] — from `load`
 - [[Service Module]] — from `reindex`
 - [[RenderCtx]] — from `new`
 
 ## Tested by
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

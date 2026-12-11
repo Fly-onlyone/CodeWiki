@@ -35,13 +35,13 @@ sequenceDiagram
     p0->>p5: launch()
     p0->>p4: hold()
     p0->>p6: on_console_stop()
+    p3->>p2: init_with()
     p0->>p7: lend()
     p0->>p8: lend()
     p0->>p9: init()
     p0->>p10: init()
     p0->>p11: init()
     p0->>p12: register()
-    p0->>p8: init()
 ```
 
 `main` runs in two parts: setup before GPUI, then setup inside the GPUI run loop.

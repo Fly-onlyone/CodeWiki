@@ -60,7 +60,10 @@ And 5 more items.
 
 ## Used by
 
-- [[codewiki-mcp]] — from `call`, `close_listed`, `get_contracts`, `get_workspace`
+- [[codewiki-mcp]] — from `get_contracts`, `get_workspace`, `open_project`
+- [[Bridge]] — from `call`, `screen`
+- [[Bridge Module]] — from `visible_repos`
+- [[Projects Module]] — from `close_listed`
 
 ## Tested by
 

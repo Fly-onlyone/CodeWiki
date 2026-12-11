@@ -56,8 +56,8 @@ The rest serves notes whose subject is gone or moved:
 
 - [[cw-wiki]] — from `a_deletion_that_is_not_committed_is_still_at_head`, `a_linked_worktree_is_told_from_the_main_checkout`, `a_repository_inside_a_bigger_checkout_reads_its_own_paths`, `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`
 - [[Git]] — from `changed`, `head`, `history`, `moves`
-- [[codewiki]] — from `backend_skipped`, `in_worktree`, `other_project_hook`
 - [[Service Module]] — from `is_stale`, `reindex`, `run_update`
+- [[Tool Use Module]] — from `backend_skipped`, `other_project_hook`
 - [[Briefing Module]] — from `brief_for`, `stop`
 - [[Repos Module]] — from `main_of`
 - [[Submit Module]] — from `explained`
@@ -66,7 +66,7 @@ The rest serves notes whose subject is gone or moved:
 ## Tested by
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/git.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline/retire.rs`
 
 ```sh
 cargo test -p cw-wiki --test briefing

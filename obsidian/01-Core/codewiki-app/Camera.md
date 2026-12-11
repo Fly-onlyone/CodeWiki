@@ -42,9 +42,10 @@ Members:
 
 ## Used by
 
+- [[codewiki-app]] — from `AppView`, `DiagramViewer`, `diagram_header`, `diagram_stage`
 - [[Diagram View Module]] — from `actual`, `clamp`, `fit`, `frame`
-- [[codewiki-app]] — from `AppView`, `DiagramViewer`, `diagram_viewer_view`, `graph_view`
 - [[Graph Module (codewiki-app)]] — from `density_cells`, `pick`, `visible_edges`, `visible_nodes`
+- [[Graph View Module]] — from `paint_graph`
 
 ## Tested by
 

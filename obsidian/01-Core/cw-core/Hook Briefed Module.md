@@ -59,7 +59,7 @@ And 7 more items.
 
 ## Used by
 
-- [[codewiki]] — from `edit_facts`, `listed_id`, `other_project_hook`, `own_project_hook`
+- [[Tool Use Module]] — from `edit_facts`, `listed_id`, `other_project_hook`, `own_project_hook`
 - [[Kept]] — from `cards`, `file_seen`, `has`, `root_seen`
 - [[Guard Module]] — from `same_folder`
 - [[Briefing Module]] — from `other_project`

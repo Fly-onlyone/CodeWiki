@@ -30,7 +30,7 @@ If `add_fonts` fails, `register` prints a line to standard error and returns. Th
 
 ## Used by
 
-- [[codewiki-app]] — from `main`
+- [[codewiki-app]] — from `init_app`
 
 ## Tested by
 

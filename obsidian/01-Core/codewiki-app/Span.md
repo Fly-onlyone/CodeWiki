@@ -33,8 +33,9 @@ Declared as `pub enum Span`.
 ## Used by
 
 - [[Doc Module]] — from `Line`, `code`, `file`, `from`
-- [[Doc View Module]] — from `line`
-- [[Settings Pages Module]] — from `serve_help`
+- [[Doc View Module]] — from `draw_list`, `line`
+- [[Settings Pages Module]] — from `each_server_shows_only_its_own_rows`
+- [[Embedder Module]] — from `serve_help`
 - [[Doc]] — from `of_line`
 
 ## Tested by

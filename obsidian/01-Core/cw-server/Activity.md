@@ -36,15 +36,18 @@ Members:
 
 ## Used by
 
-- [[Api Module]] — from `approve_proposal`, `backend_status`, `list_explanations`, `reject_proposal`
+- [[Notes Module (api)]] — from `list_explanations`, `write_explanation`, `write_note`
+- [[Review Module (api)]] — from `approve_proposal`, `reject_proposal`, `review_proposal`
+- [[Api Module]] — from `backend_status`, `require_token`
 - [[Activity Module]] — from `UpdateGuard`
+- [[Repos Module (api)]] — from `run_update`
 - [[Inner]] — from `Inner`
 
 ## Tested by
 
 2 tests inline in `crates/cw-server/src/activity.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

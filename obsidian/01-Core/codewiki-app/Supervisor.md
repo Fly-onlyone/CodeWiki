@@ -28,7 +28,7 @@ Declared as `pub struct Supervisor`.
 
 Members:
 
-- `fn default() -> Self` — public method, returns `Self`; called by `AppView::new`.
+- `fn default() -> Self` — public method, returns `Self`; called by `AppView::assemble`.
 - `pub fn seq(&self) -> u64` — the number of an attempt that starts now, such as the user's connect.
 - `pub fn is_current(&self, seq: u64) -> bool` — whether the result of attempt `seq` still counts.
 - `pub fn lost(&self) -> Option<Lost>` — what is lost, while it is.
@@ -48,7 +48,7 @@ Members:
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `connect`, `new`, `palette_matches`
+- [[codewiki-app]] — from `AppView`, `assemble`, `connect`, `palette_matches`
 
 ## Tested by
 

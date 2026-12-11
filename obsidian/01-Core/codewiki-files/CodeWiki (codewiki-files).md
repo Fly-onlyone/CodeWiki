@@ -4,7 +4,7 @@ tags: [core, codewiki-files]
 
 # CodeWiki (codewiki-files)
 
-> PowerShell and Batch source of the repository with 22 source files, mapped at file level.
+> PowerShell and Batch source of the repository with 24 source files, mapped at file level.
 
 ## What it does
 
@@ -12,7 +12,7 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 7455 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 9144 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 1895 lines
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
 - `scripts/release-notes.ps1` — PowerShell, 221 lines
@@ -34,11 +34,11 @@ Inside the guest, `guest/agent.ps1` is a long-running helper that runs the scrip
 
 ## Items
 
-Holds 22 source files with 11581 lines in 3 folders: 20 in PowerShell and 2 in Batch.
+Holds 24 source files with 13483 lines in 3 folders: 22 in PowerShell and 2 in Batch.
 
 Folders:
 
-- [[Scripts Folder]] — 22 source files, 11581 lines
+- [[Scripts Folder]] — 24 source files, 13483 lines
 
 ## Gotchas
 

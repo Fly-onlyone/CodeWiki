@@ -33,43 +33,27 @@ Two owner switches, read at every call, govern the project list. With "Agents ma
 
 Modules:
 
+- [[Bridge Module]] — the bridge: its backend connection, the check that runs before every tool call, and the answers it gives to a refused one.
+- [[Claims Module (codewiki-mcp)]] — the ids this bridge lists notes under, and the notes each id holds.
+- [[Format Module]] — what the tools answer, in words: the text made of a backend's JSON answer.
 - [[Guard Module]] — which tool calls coding agents may make: folders closed to them in CodeWiki's settings get no tools, and cross-project tools do not show listed projects.
+- [[Params Module]] — the arguments of the tools.
+- [[Tools Module]] — the tools of the bridge, in groups.
 
 Defined at the crate root:
 
-- `fn connected(slot: &Mutex<Option<Backend>>) -> Result<Backend, String>` — the backend in `slot`, connecting on first use. Only a success is kept: after a failed start the next tool call tries again, where a kept error disabled the bridge until the agent restarted it. A kept backend that no longer answers is dropped and a new one found: the app stops the backend when it installs an update, and the bridge outlives that. The lock is held while connecting, so two calls at once never start two backends.
-- `const OPEN_OFF: &str` — the answer to a call that would add a project to CodeWiki's list while the owner has not let agents do that.
-- `const REFUSED: &str` — marks an error that is a refusal, found once the backend has answered: `answered` gives the agent its text as a normal result.
-- `fn refused(text: impl Into<String>) -> McpError` — A refusal that a tool's work returns as an error, to stop it there.
-- `fn listed_folders() -> Result<Vec<PathBuf>, McpError>` — the folders on the list. A list that cannot be read refuses the call, as `screen` does: it never passes for an empty one.
-- `visible_repos` — the `/v1/repos` listing without the repositories whose folders `entries` keep or that hold one of them, and their names.
-- `get_visible` — fetch `uri` and drop the repositories `entries` keep from it with `hide`. With an empty list the answer is returned as it is.
-- `fn failed(message: String) -> McpError` — A tool call that failed: logged, and returned to the agent as an error.
-- `fn is_no_such_note(error: &McpError) -> bool` — whether a call failed because the wiki has no note of the name given.
-- `fn no_such_note(note: &str) -> String` — what an agent is told of a note that is not in the wiki. It is no failure of the agent's: a sync removes a note when what it describes is gone from the repository, and a list of waiting notes may be older than that sync.
-- `fn field<'a>(value: &'a Value, key: &str) -> &'a str` — the string under `key`, or an empty string.
-- `fn pending_rows(listing: &Value) -> Vec<&Value>` — the pending proposals of a listing, in the order the backend gave.
-- `fn held_text(proposal: &Value) -> Option<String>` — what a reviewer needs to know of a hold: who held it and why.
-- `struct ClaimIds` — the agent ids this bridge lists notes under. Every listing that claims gets an id of its own: the main agent, its background note writer and a note writer launched after `/clear` all run through one bridge, and with one id for all of them a second batch was handed the notes the first still held. A submission sends the id its note was listed under.
-- `held_key` — the key of the note that `note` names in `repo`, read as the backend reads it: a vault path, or a note's name, which is its file name without `.md` in any case.
-- `fn agent_id() -> &'static str` — names this bridge process to the backend, so it can keep notes for it. Made once. A listing that claims adds a count to it (`ClaimIds::next`); a note not claimed through this bridge is submitted under it alone.
-- `fn impacted_file_text(file: &Value) -> String` — one test file of `get_impacted_tests`: where it is, what it runs and, when a suite note covers it, that note.
-- `fn waiting_line(waiting: &Value) -> String` — how many notes wait for an agent, in words; empty when none does.
-- `fn sync_text(report: &Value) -> String` — what a sync did, and what it left for an agent.
 - `async fn main() -> std::process::ExitCode` — private function, returns `std::process::ExitCode`.
-
-And 46 more items.
 
 ## Depends on
 
-- [[Guard Module]] — uses `direct_path`, `find_by_path`, `find_repo`, `hide_in_contracts`
-- [[Backend]] — uses `Backend`, `answers`, `connect`, `delete`
-- [[Agents Off Module]] — uses `blocking`, `file`, `load`, `repo_refusal`
-- [[cw-core]] — uses `CLAIM_MINUTES`, `MCP_CLIENT`, `VAULT_DIR`
-- [[Agent Projects Module]] — uses `close_allowed`, `open_allowed`
-- [[cw-client]] — uses `encode`
-- [[cw-telemetry]] — uses `init`
-- [[Paths Module]] — uses `data_dir`
+- [[Params Module]] — uses `AnswerParams`, `BriefParams`, `CloseParam`, `ContextParams`
+- [[Format Module]] — uses `brief_text`, `close_text`, `field`, `impacted_file_text`
+- [[Bridge Module]] — uses `CLOSE_OFF`, `OPEN_OFF`, `answered`, `failed`
+- [[Review Module (tools)]] — uses `MAX_MODEL_LEN`, `RETIRE_HELD`, `REVIEW_OFF`, `one_line`
+- [[Agents Off Module]] — uses `add`, `file`, `refusal`, `repo_refusal`
+- [[Agent Projects Module]] — uses `close_allowed`, `open_allowed`, `save_close`, `save_open`
+- [[Bridge]] — uses `Bridge`, `call`, `call_global`, `screen`
+- [[Guard Module]] — uses `hide_in_contracts`, `hide_in_workspace`, `repo_arg`
 
 ## Tested by
 

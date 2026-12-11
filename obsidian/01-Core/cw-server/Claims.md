@@ -36,14 +36,15 @@ Members:
 
 ## Used by
 
-- [[Api Module]] — from `backend_status`, `list_explanations`, `lock_claims`, `write_explanation`
+- [[Api Module]] — from `backend_status`, `lock_claims`
+- [[Notes Module (api)]] — from `list_explanations`, `write_explanation`
 - [[Inner]] — from `Inner`
 
 ## Tested by
 
 4 tests inline in `crates/cw-server/src/claims.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

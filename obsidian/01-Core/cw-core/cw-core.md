@@ -57,14 +57,14 @@ Defined at the crate root:
 
 ## Used by
 
-- [[codewiki-app]] — from `APP_IDENTITY`, `after_hide`, `main`, `note_file`
+- [[codewiki-app]] — from `APP_IDENTITY`, `after_hide`, `init_app`, `note_file`
 - [[Explanations Module]] — from `approve_keeping_by`, `approve_waiting`, `brief`, `fits_all`
-- [[Briefing Module]] — from `brief_for`, `file_note`, `in_vault`, `open`
 - [[Query Module]] — from `answer`, `list_notes`, `notes_citing`, `overview`
-- [[codewiki-mcp]] — from `close_text`, `connected`, `open_text`, `waiting_text`
-- [[Api Module]] — from `health`, `pending_proposals`, `require_token`, `vault`
+- [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `project`, `stop`
 - [[Submit Module]] — from `check_base`, `file_proposal`, `pictures`, `submit`
-- [[Decisions Module]] — from `create`, `list`, `why`
+- [[Format Module]] — from `close_text`, `open_text`, `waiting_text`
+- [[Api Module]] — from `health`, `pending_proposals`, `require_token`
+- [[Edit Module]] — from `file_note`, `in_vault`, `open`
 
 ## Tested by
 

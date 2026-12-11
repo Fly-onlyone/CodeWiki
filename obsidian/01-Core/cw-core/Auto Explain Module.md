@@ -48,9 +48,10 @@ In the hook, a result of on lets `hook_input` read the host's JSON from stdin an
 ## Used by
 
 - [[cw-wiki]] — from `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`, `a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order`, `the_end_of_a_turn_orders_nothing_without_a_wiki_or_a_commit`, `the_line_about_waiting_notes_goes_when_none_waits`
-- [[codewiki-app]] — from `read_auto_explain`, `reload_auto_explain`, `run_settings_action`
-- [[codewiki]] — from `session_start_hook`, `stop_hook`
-- [[Settings Pages Module]] — from `count_choices`
+- [[Settings Pages Module]] — from `count_choices`, `new`, `the_count_of_notes_shows_only_while_auto_explaining_is_on`
+- [[codewiki-app]] — from `reload_auto_explain`, `run_agent_settings_action`
+- [[Hook Module]] — from `session_start_hook`, `stop_hook`
+- [[Repos Module (app)]] — from `read_auto_explain`
 - [[Settings View Module]] — from `new`
 
 ## Tested by

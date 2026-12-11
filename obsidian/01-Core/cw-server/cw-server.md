@@ -40,8 +40,8 @@ Modules:
 
 Defined at the crate root:
 
-- `pub struct ServerConfig` — public struct; used by `Inner`, `router`, `run`, `serve` and 1 more.
-- `pub struct Host` — what the background embedding job asks of the machine. A test replaces it with a stand-in, so that it calls no model server.
+- [[ServerConfig]] — struct
+- [[Host]] — what the backend asks of the program it runs in: the embedder it embeds with.
 - `const INLINE_BUDGET: Duration` — how long each step of an update of a wiki embeds for before it leaves the rest to the background. The embedder that needs no model is through thousands of documents in that time; a neural one gets a batch or two in, so that the first search after an update finds something by meaning.
 - `pub const WEBHOOK_SECRET_ENV: &str` — environment variable that holds the webhook secret.
 - [[Inner]] — struct
@@ -52,8 +52,8 @@ Defined at the crate root:
 
 ## Depends on
 
-- [[Semantic Module]] — uses `behind`, `configure`, `embedder`, `set_inline_budget`
 - [[cw-core]] — uses `CLIENT_HEADER`, `MCP_CLIENT`, `VERSION`
+- [[Semantic Module]] — uses `behind`, `configure`, `set_inline_budget`
 - [[Jobs (cw-server)]] — uses `close`, `default`, `status`
 - [[Repos Module]] — uses `mark_worktrees`, `prune_worktrees`
 - [[Proposal Module]] — uses `create`, `get`
@@ -64,7 +64,6 @@ Defined at the crate root:
 ## Used by
 
 - [[Serve Module]] — from `run`
-- [[Inner]] — from `Inner`
 
 ## Tested by
 

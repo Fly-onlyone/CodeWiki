@@ -60,7 +60,7 @@ And 6 more items.
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `listen`, `main`, `new`
+- [[codewiki-app]] — from `AppView`, `assemble`, `listen`, `main`
 - [[Backdrop Module]] — from `render`
 - [[Instance Module]] — from `hand_over`
 - [[Themes Module]] — from `apply`

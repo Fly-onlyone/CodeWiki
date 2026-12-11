@@ -63,7 +63,7 @@ And 1 more private item with no comment.
 
 10 tests inline in `crates/cw-wiki/src/manifests.rs`.
 
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 
 ```sh
 cargo test -p cw-wiki --lib manifests::tests::

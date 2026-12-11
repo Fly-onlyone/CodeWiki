@@ -41,35 +41,40 @@ The page is its own view, `DocPage`, drawn cached, so a ripple or hover in the w
 - `pub enum SearchKey` — A key typed in a page's search field that acts on its list.
 - `pub type OnSearchKey = Rc<dyn Fn(SearchKey, &mut Window, &mut App) -> bool>` — what a key of a page's search field does; see `SearchSlot::on_key`.
 - `pub struct SelectRequest` — A select that was clicked: where it is, and what it offers.
+- `struct Page` — what every block needs to draw itself.
 - `pub struct PageSlot` — where in the window the page goes. The app, which lays the window out, writes it; the shell, which draws the page, reads it.
 - `pub fn notify_after_draw(view: EntityId, cx: &mut App)` — ask for `view` to be drawn again, from a place that runs while a frame is being drawn. GPUI wakes the window only for a notify made outside drawing. One made during a frame marks the view and asks for no frame, so the change waited for whatever asked next: the backdrop's drift, or any input. Under reduced motion nothing drifts, and a new page stayed blank until the pointer moved. Deferred, the notify runs once the frame is done, and wakes the window.
 - `fn strips(doc: &Doc) -> Vec<Strip>` — the strips of a page, top to bottom.
 - `pub struct DocPage` — A generated page as a view of its own, so that it can be drawn cached. The page is a list of strips, and the list builds only the strips on screen. A table of two hundred rows then costs what the thirty in view cost, on every frame of a scroll, a hover or an entrance.
-- `fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut App) -> AnyElement` — private function, returns `AnyElement`; called by `column`, `draw_strip`.
+- `fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut App) -> AnyElement` — private function, returns `AnyElement`; called by `column`, `draw_card`, `draw_strip`.
+- `draw_card` — A card: its title and chips, then its blocks.
+- `fn draw_list(items: &[Vec<Span>], ordered: bool, path: &str, page: &Page, cx: &App) -> AnyElement` — A list, numbered when `ordered`, else with bullets.
 - `column` — A short page drawn whole, with live controls: a category of the settings. The caller scrolls it.
-- `pub fn choice_tint(choice: &Choice, cx: &App) -> Option<Hsla>` — the color of a choice's icon. A theme's icon is in a color of that theme, as in the theme menu; any other takes the hue its kind has everywhere.
 - `fn line(spans: &[Span], path: &str, page: &Page, cx: &App) -> AnyElement` — A line of spans as one run of text that wraps, with its links live.
 - `pub fn stat_tile(stat: &Stat, id: ElementId, cx: &App) -> Div` — A metric tile: a label, a large figure that counts up when the tile appears, and a note under it. `id` names the tile.
-- `fn draw_row(row: &Row, id: ElementId, page: &Page) -> ListItemButton` — private function, returns `ListItemButton`; called by `draw`.
-- `fn code_block(language: &str, text: &str, cx: &App) -> AnyElement` — text in the code font, line for line. A diff gets its added and removed lines colored.
 
-And 32 more items.
+And 22 more items.
+
+Submodules: [[Controls Module]], [[Table Module]].
 
 ## Depends on
 
-- [[Doc Module]] — uses `Cell`, `Choice`, `SecretState`, `Stat`
-- [[Settings Layout Module]] — uses `CONTROL_WIDTH`, `LABEL_WIDTH`, `ROW_GAP`, `ROW_SPACING`
-- [[Icons Module]] — uses `LOGO`, `color`, `tint`
+- [[Controls Module]] — uses `row`, `secret_control`, `select_control`, `setting_row`
+- [[Table Module]] — uses `draw_row`, `draw_table`, `table_head`, `table_row`
+- [[Doc Module]] — uses `Choice`, `Stat`, `disabled`, `on`
 - [[Reading Module]] — uses `WIDE_MEASURE`, `gutter`, `link_hover`
-- [[Row]] — uses `Row`, `code`, `selected`
-- [[Themes Module]] — uses `entries`, `glyph_tint`
+- [[Icons Module]] — uses `LOGO`, `color`
 - [[Connection Module]] — uses `reset`
 - [[Entrances Module]] — uses `STAGGER_CAP`
+- [[Action]] — uses `Action`
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `body`, `diagram_viewer_view`, `doc_element`
+- [[codewiki-app]] — from `AppView`, `assemble`, `body`, `diagram_stage`
+- [[Table Module]] — from `draw_cell`, `draw_row`, `draw_table`, `table_cell`
 - [[Backdrop Module]] — from `Shell`, `new`, `render`, `set`
+- [[Controls Module]] — from `row`, `secret_control`, `select_control`
+- [[Init Module]] — from `Parts`
 
 ## Tested by
 

@@ -28,6 +28,7 @@ Run one test alone by adding its name to the command in `Tests`.
 
 - [[Activity]]
 - [[Activity Module]]
+- [[Analysis Module (api)]]
 - [[Api Module]]
 - [[AppState]]
 - [[Claims]]
@@ -37,16 +38,15 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[Embedder]]
 - [[Error]]
 - [[Error Module]]
+- [[Host]]
 - [[Inner]]
+- [[Job (cw-server)]]
 - [[Jobs (cw-server)]]
-- [[Key]]
 - [[LocalEmbedder]]
+- [[Notes Module (api)]]
 - [[OllamaEmbedder]]
 - [[OpenAiEmbedder]]
-- [[Paths Module]]
-- [[Pending Module]]
-- [[Prefix Module]]
-- and 16 more
+- and 22 more
 
 ## Gotchas
 

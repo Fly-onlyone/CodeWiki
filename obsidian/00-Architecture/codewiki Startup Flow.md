@@ -4,7 +4,7 @@ tags: [architecture, flow]
 
 # codewiki Startup Flow
 
-> Call sequence from the `main` entry point of `codewiki` across 8 parts of the codebase.
+> Call sequence from the `main` entry point of `codewiki` across 9 parts of the codebase.
 
 ## Source
 
@@ -16,27 +16,28 @@ tags: [architecture, flow]
 sequenceDiagram
     autonumber
     participant p0 as codewiki
-    participant p1 as cw-telemetry
-    participant p2 as Logs Module
-    participant p3 as Auto Explain Module
-    participant p4 as Proposal Review Module
-    participant p5 as Briefing Module
-    participant p6 as Hook Head Module
-    participant p7 as Hook Log Module
-    p0->>p1: init()
-    p0->>p2: init_console()
-    p0->>p3: load()
-    p0->>p4: load_in()
-    p0->>p3: load_count()
-    p0->>p5: explain_for()
-    p0->>p5: review_for()
-    p0->>p5: brief()
-    p0->>p6: save()
-    p0->>p6: load()
-    p0->>p5: stop()
-    p0->>p5: tool_place()
-    p0->>p5: other_project()
-    p0->>p7: stats_text()
+    participant p1 as Hook Module
+    participant p2 as Agents Module
+    participant p3 as cw-telemetry
+    participant p4 as Logs Module
+    participant p5 as Commands Module (codewiki)
+    participant p6 as Tool Use Module
+    participant p7 as Paths Module
+    participant p8 as Agents Off Module
+    p0->>p1: run()
+    p0->>p2: run()
+    p0->>p3: init()
+    p0->>p4: init_console()
+    p0->>p5: run()
+    p1->>p6: tool_use_hook()
+    p0->>p3: sending()
+    p0->>p7: data_dir()
+    p0->>p3: send_test_report()
+    p2->>p8: unreadable()
+    p2->>p8: file()
+    p2->>p8: normalize()
+    p2->>p8: load()
+    p2->>p8: add()
 ```
 
 `main` parses the command line with clap, then takes one of four paths, in this order.
@@ -54,13 +55,14 @@ sequenceDiagram
 ## Depends on
 
 - [[codewiki]]
+- [[Hook Module]]
+- [[Agents Module]]
 - [[cw-telemetry]]
 - [[Logs Module]]
-- [[Auto Explain Module]]
-- [[Proposal Review Module]]
-- [[Briefing Module]]
-- [[Hook Head Module]]
-- [[Hook Log Module]]
+- [[Commands Module (codewiki)]]
+- [[Tool Use Module]]
+- [[Paths Module]]
+- [[Agents Off Module]]
 
 ## Gotchas
 

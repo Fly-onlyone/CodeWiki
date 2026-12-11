@@ -37,8 +37,8 @@ Members:
 
 ## Used by
 
-- [[RenderCtx]] — from `composition`, `entry_label`, `new`, `render_crate`
 - [[cw-parse]] — from `by_bare_name`, `lookup_c`, `lookup_from`, `resolve_calls`
+- [[cw-wiki]] — from `describe`, `link_units`, `render_crate`, `render_module`
 - [[Health Module]] — from `doc_drift`, `file_health`, `is_c_api`, `shared_method_names`
 - [[Explain Module]] — from `facts`, `is_rust`, `items`, `name_in`
 - [[Testmap Module]] — from `commands_of`, `covers`, `gather`, `language`
@@ -51,7 +51,7 @@ Members:
 3 tests inline in `crates/cw-core/src/model.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline/explained.rs`
 
 ```sh
 cargo test -p cw-core --lib model::

@@ -32,7 +32,7 @@ Members:
 - `pub(crate) fn visit_all_globs(&self, all: bool)` — tests: visit every glob target, or only the ones that can provide a name.
 - `fn see_enclosing_namespaces(&mut self)` — C# code sees the types of the namespaces around its own without a `using`: in `A.B.C`, the types of `A.B` and `A`. Each namespace of a C# file opens its ancestors as glob imports, nearest first. These are no import of any file, so they give no import edge.
 - `absolutize` — rewrite `crate`, `self`, `super` and `Self` prefixes to absolute form. Paths with no such prefix are returned unchanged (still relative).
-- `fn resolve_abs(&self, segs: &[String], depth: usize) -> Option<&'a Symbol>` — resolve an absolute path, following re-exports through `use` aliases and glob imports of the modules along the way.
+- `fn resolve_abs(&self, segs: &[String], depth: usize) -> Option<&'a Symbol>` — resolve an absolute path, following re-exports through `use` aliases and glob imports of the modules along the way. A segment that names an item of its module is that item: the globs of the module are not searched for it, as Rust's own items shadow its glob imports. Without that, modules that glob each other (a crate root's `use app::*`, `app`'s `pub(crate) use render::*`, each child's `use crate::*`) give every module path endless aliases (`app::render::app::menus::…`), and each name that resolves to nothing tried all of them to the depth limit: some ten thousand steps for each name, which never ended on a real crate.
 - `fn is_opaque(&self, module: &str) -> bool` — whether a module is one whose imports and globs a path is never followed through.
 - `pub fn with_crates(mut self, crates: &'a [CrateInfo]) -> Self` — tell the resolver which crates each Cargo package depends on, so that a name never matches a method in a crate the caller cannot reach.
 
@@ -57,8 +57,9 @@ Members:
 
 32 tests inline in `crates/cw-parse/src/resolve.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
-- and 5 more
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- and 8 more
 
 ```sh
 cargo test -p cw-parse --lib resolve::tests::
@@ -67,9 +68,9 @@ cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test contracts
 cargo test -p cw-wiki --test coverage
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test gitintel
 cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
 ```
 
 ## What the tests protect

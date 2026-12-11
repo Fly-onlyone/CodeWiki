@@ -34,7 +34,11 @@ Home's search filters that list in place. With a non-blank query the list is `ho
 
 ## Items
 
+- `fn list(value: &Value) -> Vec<&Value>` — private function, returns `Vec<&Value>`; called by `file_page`, `hit_groups`, `hotspots_page`, `note_rows` and 4 more.
+- `fn string<'a>(value: &'a Value, key: &str) -> &'a str` — private function, returns `&'a str`; called by `file_page`, `hit_target`, `hotspots_page`, `proposal_page` and 3 more.
+- `fn note_stem(path: &str) -> &str` — the file name of a note's vault path, without `.md`.
 - `pub fn hit_groups(hits: &Value) -> Vec<(&'static str, Vec<HitTarget>)>` — the hits of `GET /search` that the app opens, under the heading of their kind, in the order of `HIT_GROUPS` and then of the backend's ranking. A kind with no hit has no group.
+- `pub struct HitTarget` — what a search hit opens, and how a list names it.
 - `pub fn hit_target(hit: &Value) -> Option<HitTarget>` — what `hit`, one result of `GET /search`, opens; `None` for a kind of hit the app does not open.
 - `pub fn plain_snippet(snippet: &str) -> String` — the Markdown of a note's search snippet as plain text on one line: no frontmatter, heading or quote marks, list bullets, rules, table pipes, link brackets, code ticks or `**` emphasis. A snippet is a window of the note, with its lines kept (a text match) or flattened (the opening of a note only the embedder found), so a block or link it cuts off keeps its text.
 - `pub fn symbol_page(detail: &Value) -> Doc` — one symbol: what it is, where it is, and what it touches.
@@ -49,30 +53,27 @@ Home's search filters that list in place. With a non-blank query the list is `ho
 - `pub fn agent_view_line(left_out: &[String]) -> String` — the line above a note in the agent view: what the view is, and what it leaves out of the note.
 - `pub fn explanation_lines(explanation: &str, by: &str, behind: &[String]) -> Vec<String>` — what the details pane says about a note's explanation, a line for each string: who wrote it, and why it may be behind. `explanation` is the backend's word for where it stands. Nothing for a note no agent explains.
 - `pub fn message_page(message: &str) -> Doc` — A page that only says something, such as that there is no wiki yet.
-- `pub fn kept_by(entries: &[PathBuf], folder: &str) -> Kept` — how `entries` keep agents out of `folder`. A parent entry wins over the folder's own: removing the own entry would leave the folder kept. It looks at the file system (a link is followed), so the app works it out when Home's data is refreshed, never while a page is built.
-- `pub fn home_has_search(listed: usize) -> bool` — whether Home shows its search field: when it lists any project, which the field filters. `listed` is how many it lists. The app asks too, before it gives the field the focus: a field that is not drawn would take the keys from everything.
-- `pub fn home_page(home: &HomeInput) -> Doc` — the page the app starts on: a way to open a folder, and every registered repository, the ones opened most recently first.
-- `home_matches` — the projects Home lists that `query` matches, ignoring case: those whose name holds it, then those whose folder matches it (`path_matches`), each in the order of the list (`by_recency`). None for a blank query.
 - `pub fn offline_page(log: &str, logs: &str, remote: Option<&str>) -> Doc` — the page shown when no backend could be reached: that the app keeps looking for one, where its log is, and a button that tries again at once. `remote` is the address of the backend saved in the settings, when that is the one that did not answer. The app does not go back to a backend on this machine by itself, which would show other wikis or none; the page offers it.
 
-And 22 more items.
+And 12 more items.
+
+Submodules: [[Home Module]].
 
 ## Depends on
 
-- [[Doc Module]] — uses `Line`, `code`, `file`, `hint`
-- [[Row]] — uses `Row`, `aside`, `code`, `detail`
-- [[Doc]] — uses `Doc`, `heading`, `lead`, `new`
-- [[Agents Off Module]] — uses `blocking`, `covering`, `normalize`
-- [[Find Module]] — uses `word_start`
+- [[Doc Module]] — uses `Aside`, `Line`, `code`, `file`
+- [[Doc]] — uses `Doc`, `actions`, `heading`, `headings`
+- [[Home Module]] — uses `HomeInput`, `home_has_search`, `home_matches`, `home_page`
+- [[Row]] — uses `Row`, `code`, `detail`, `new`
+- [[Find Module]] — uses `matches`
 - [[Review Module]] — uses `held_in`
 - [[Action]] — uses `Action`
-- [[Count]] — uses `Count`
+- [[Project]] — uses `Project`
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `agent_view_notice`, `connect`, `details`
+- [[codewiki-app]] — from `agent_view_notice`, `connect`, `details`, `filter_notes`
 - [[Suggestions]] — from `Suggestions`, `chosen`, `groups`, `show`
-- [[Palette Module]] — from `agents_entry`
 - [[Review View Module]] — from `empty_review`
 
 ## Tested by
@@ -80,7 +81,8 @@ And 22 more items.
 49 tests inline in `crates/codewiki-app/src/live.rs`.
 
 ```sh
-cargo test -p codewiki-app live::
+cargo test -p codewiki-app live::tests::home::
+cargo test -p codewiki-app live::tests::
 ```
 
 ## What the tests protect

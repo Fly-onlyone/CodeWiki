@@ -67,20 +67,20 @@ Submodules: [[Adopt Module]], [[Moves Module]], [[Sources Module]], [[Sync Modul
 - [[Sync Module]] — from `choose_leaving`, `finish`, `judge_hand_notes`, `render_drafts`
 - [[Moves Module]] — from `carry_moves`, `follow_units`
 - [[Report]] — from `Report`, `summarize`
+- [[Update Module (commands)]] — from `report_breaks_the_lint_warnings_down_one_line_a_rule`
 - [[Service Module]] — from `run_update`
 
 ## Tested by
 
 3 tests inline in `crates/cw-wiki/src/generate.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
 
 ```sh
 cargo test -p cw-wiki --lib generate::tests::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

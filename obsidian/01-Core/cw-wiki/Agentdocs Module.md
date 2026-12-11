@@ -48,7 +48,7 @@ And 2 more private items with no comment.
 ## Used by
 
 - [[cw-wiki]] — from `apply_writes_both_files_and_preserves_the_authors_text`, `briefing_routes_agents_to_the_wiki`
-- [[codewiki]] — from `run`
+- [[Decisions Module (commands)]] — from `agent_docs`
 
 ## Tested by
 

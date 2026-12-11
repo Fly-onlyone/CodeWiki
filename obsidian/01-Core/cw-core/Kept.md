@@ -39,7 +39,7 @@ Members:
 ## Used by
 
 - [[Hook Briefed Module]] — from `kept`, `mark`, `seen`, `update`
-- [[codewiki]] — from `edit_facts`, `search_facts`
+- [[Tool Use Module]] — from `edit_facts`, `search_facts`
 
 ## Tested by
 

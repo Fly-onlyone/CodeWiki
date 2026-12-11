@@ -53,7 +53,8 @@ After a zoom the app draws the diagram again for the viewer. `sharp_scale` picks
 
 ## Used by
 
-- [[codewiki-app]] — from `diagram_block`, `diagram_viewer_view`, `draw_queued_diagrams`, `move_diagram`
+- [[codewiki-app]] — from `diagram_header`, `diagram_stage`, `diagram_viewer_view`, `draw_queued_diagrams`
+- [[Diagram Draw Module]] — from `diagram_block`
 
 ## Tested by
 

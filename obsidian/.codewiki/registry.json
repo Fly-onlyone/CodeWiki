@@ -40,8 +40,28 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki::agents",
+    "path": "01-Core/codewiki/Agents Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_app::settings_view::agents",
+    "path": "01-Core/codewiki-app/settings_view/Agents Module (settings_view).md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_core::agents_off",
     "path": "01-Core/cw-core/Agents Off Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki::commands::analysis",
+    "path": "01-Core/codewiki/commands/Analysis Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_server::api::analysis",
+    "path": "01-Core/cw-server/api/Analysis Module (api).md",
     "kind": "concept"
   },
   {
@@ -52,6 +72,11 @@
   {
     "id": "mod:cw_server::api",
     "path": "01-Core/cw-server/Api Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_app::app",
+    "path": "01-Core/codewiki-app/App Module.md",
     "kind": "concept"
   },
   {
@@ -90,8 +115,23 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::settings_pages::backend_page",
+    "path": "01-Core/codewiki-app/settings_pages/Backend Page Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:codewiki_app::doc::Block",
     "path": "01-Core/codewiki-app/Block.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki_mcp::bridge::Bridge",
+    "path": "01-Core/codewiki-mcp/Bridge.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_mcp::bridge",
+    "path": "01-Core/codewiki-mcp/Bridge Module.md",
     "kind": "concept"
   },
   {
@@ -130,6 +170,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::briefing::card",
+    "path": "01-Core/cw-wiki/briefing/Card Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:codewiki_app::settings::Category",
     "path": "01-Core/codewiki-app/Category.md",
     "kind": "concept"
@@ -142,6 +187,16 @@
   {
     "id": "mod:cw_parse::cfamily",
     "path": "01-Core/cw-parse/Cfamily Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki_mcp::params::ChangeParams",
+    "path": "01-Core/codewiki-mcp/ChangeParams.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki::commands::check",
+    "path": "01-Core/codewiki/commands/Check Module.md",
     "kind": "concept"
   },
   {
@@ -180,6 +235,11 @@
     "kind": "workflow"
   },
   {
+    "id": "type:codewiki_mcp::claims::ClaimIds",
+    "path": "01-Core/codewiki-mcp/ClaimIds.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_server::claims::Claims",
     "path": "01-Core/cw-server/Claims.md",
     "kind": "concept"
@@ -187,6 +247,11 @@
   {
     "id": "mod:cw_server::claims",
     "path": "01-Core/cw-server/Claims Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_mcp::claims",
+    "path": "01-Core/codewiki-mcp/Claims Module (codewiki-mcp).md",
     "kind": "concept"
   },
   {
@@ -240,6 +305,16 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki::commands",
+    "path": "01-Core/codewiki/Commands Module (codewiki).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki::commands::index",
+    "path": "01-Core/codewiki/commands/Commands Module (commands).md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_graph::community",
     "path": "01-Core/cw-graph/Community Module.md",
     "kind": "concept"
@@ -272,6 +347,11 @@
   {
     "id": "mod:cw_wiki::contracts",
     "path": "01-Core/cw-wiki/Contracts Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_app::doc_view::controls",
+    "path": "01-Core/codewiki-app/doc_view/Controls Module.md",
     "kind": "concept"
   },
   {
@@ -390,6 +470,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki::commands::decisions",
+    "path": "01-Core/codewiki/commands/Decisions Module (commands).md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_wiki::units::discover::deps",
     "path": "01-Core/cw-wiki/units/discover/Deps Module.md",
     "kind": "concept"
@@ -397,6 +482,11 @@
   {
     "id": "mod:cw_wiki::units::detect",
     "path": "01-Core/cw-wiki/units/Detect Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_app::app::diagram_draw",
+    "path": "01-Core/codewiki-app/app/Diagram Draw Module.md",
     "kind": "concept"
   },
   {
@@ -450,6 +540,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::briefing::edit",
+    "path": "01-Core/cw-wiki/briefing/Edit Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::editor",
     "path": "01-Core/codewiki-app/Editor Module.md",
     "kind": "concept"
@@ -462,6 +557,11 @@
   {
     "id": "type:cw_embed::Embedder",
     "path": "01-Core/cw-embed/Embedder.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_app::settings_pages::embedder",
+    "path": "01-Core/codewiki-app/settings_pages/Embedder Module.md",
     "kind": "concept"
   },
   {
@@ -510,6 +610,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::app::find_card",
+    "path": "01-Core/codewiki-app/app/Find Card Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::find",
     "path": "01-Core/codewiki-app/Find Module.md",
     "kind": "concept"
@@ -517,6 +622,11 @@
   {
     "id": "mod:codewiki_app::fonts",
     "path": "01-Core/codewiki-app/Fonts Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_mcp::format",
+    "path": "01-Core/codewiki-mcp/Format Module.md",
     "kind": "concept"
   },
   {
@@ -610,6 +720,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::app::graph_view",
+    "path": "01-Core/codewiki-app/app/Graph View Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_telemetry::group",
     "path": "01-Core/cw-telemetry/Group Module.md",
     "kind": "concept"
@@ -635,6 +750,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::live::home",
+    "path": "01-Core/codewiki-app/live/Home Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_core::hook_briefed",
     "path": "01-Core/cw-core/Hook Briefed Module.md",
     "kind": "concept"
@@ -647,6 +767,21 @@
   {
     "id": "mod:cw_core::hook_log",
     "path": "01-Core/cw-core/Hook Log Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki::hook",
+    "path": "01-Core/codewiki/Hook Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki::hook::HookPlace",
+    "path": "01-Core/codewiki/HookPlace.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_server::Host",
+    "path": "01-Core/cw-server/Host.md",
     "kind": "concept"
   },
   {
@@ -690,6 +825,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::app::init",
+    "path": "01-Core/codewiki-app/app/Init Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_server::Inner",
     "path": "01-Core/cw-server/Inner.md",
     "kind": "concept"
@@ -700,6 +840,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_wiki::render::integration",
+    "path": "01-Core/cw-wiki/render/Integration Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_parse::java",
     "path": "01-Core/cw-parse/Java Module.md",
     "kind": "concept"
@@ -707,6 +852,11 @@
   {
     "id": "type:cw_parse::actions::Job",
     "path": "01-Core/cw-parse/Job.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_server::embed_job::Job",
+    "path": "01-Core/cw-server/Job (cw-server).md",
     "kind": "concept"
   },
   {
@@ -747,6 +897,11 @@
   {
     "id": "type:cw_core::hook_briefed::Kept",
     "path": "01-Core/cw-core/Kept.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki_app::live::home::Kept",
+    "path": "01-Core/codewiki-app/live/Kept (live).md",
     "kind": "concept"
   },
   {
@@ -875,6 +1030,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::app::menus",
+    "path": "01-Core/codewiki-app/app/Menus Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_graph::metrics",
     "path": "01-Core/cw-graph/Metrics Module.md",
     "kind": "concept"
@@ -925,6 +1085,16 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_mcp::tools::notes",
+    "path": "01-Core/codewiki-mcp/tools/Notes Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_server::api::notes",
+    "path": "01-Core/cw-server/api/Notes Module (api).md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::notifier",
     "path": "01-Core/codewiki-app/Notifier Module.md",
     "kind": "concept"
@@ -960,6 +1130,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::app::page",
+    "path": "01-Core/codewiki-app/app/Page Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::pages",
     "path": "01-Core/codewiki-app/Pages Module.md",
     "kind": "concept"
@@ -980,6 +1155,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_mcp::params",
+    "path": "01-Core/codewiki-mcp/Params Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_parse::rust::ParsedFile",
     "path": "01-Core/cw-parse/ParsedFile.md",
     "kind": "concept"
@@ -997,6 +1177,11 @@
   {
     "id": "mod:cw_server::pending",
     "path": "01-Core/cw-server/Pending Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_server::embed_job::Phase",
+    "path": "01-Core/cw-server/Phase.md",
     "kind": "concept"
   },
   {
@@ -1030,6 +1215,16 @@
     "kind": "concept"
   },
   {
+    "id": "type:codewiki_app::live::home::Project",
+    "path": "01-Core/codewiki-app/live/Project.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_mcp::tools::projects",
+    "path": "01-Core/codewiki-mcp/tools/Projects Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_vault::proposal",
     "path": "01-Core/cw-vault/Proposal Module.md",
     "kind": "concept"
@@ -1042,6 +1237,11 @@
   {
     "id": "type:cw_server::pending::ProposalCounts",
     "path": "01-Core/cw-server/ProposalCounts.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki::commands::proposals",
+    "path": "01-Core/codewiki/commands/Proposals Module.md",
     "kind": "concept"
   },
   {
@@ -1072,6 +1272,11 @@
   {
     "id": "mod:cw_wiki::query",
     "path": "01-Core/cw-wiki/Query Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_server::api::query",
+    "path": "01-Core/cw-server/api/Query Module (api).md",
     "kind": "concept"
   },
   {
@@ -1120,6 +1325,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::app::render",
+    "path": "01-Core/codewiki-app/app/Render Module (app).md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_wiki::render::RenderCtx",
     "path": "01-Core/cw-wiki/RenderCtx.md",
     "kind": "concept"
@@ -1130,6 +1340,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:cw_server::api::repos::Repo",
+    "path": "01-Core/cw-server/api/Repo (api).md",
+    "kind": "concept"
+  },
+  {
     "id": "type:codewiki_mcp::guard::RepoArg",
     "path": "01-Core/codewiki-mcp/RepoArg.md",
     "kind": "concept"
@@ -1137,6 +1352,11 @@
   {
     "id": "type:cw_parse::scan::RepoFacts",
     "path": "01-Core/cw-parse/RepoFacts.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki_mcp::params::RepoParam",
+    "path": "01-Core/codewiki-mcp/RepoParam.md",
     "kind": "concept"
   },
   {
@@ -1152,6 +1372,16 @@
   {
     "id": "mod:cw_server::repos",
     "path": "01-Core/cw-server/Repos Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_server::api::repos",
+    "path": "01-Core/cw-server/api/Repos Module (api).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_app::app::repos",
+    "path": "01-Core/codewiki-app/app/Repos Module (app).md",
     "kind": "concept"
   },
   {
@@ -1175,9 +1405,24 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_server::api::review",
+    "path": "01-Core/cw-server/api/Review Module (api).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_mcp::tools::review",
+    "path": "01-Core/codewiki-mcp/tools/Review Module (tools).md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::review_view",
     "path": "01-Core/codewiki-app/Review View Module.md",
     "kind": "concept"
+  },
+  {
+    "id": "integration:rmcp",
+    "path": "03-Integrations/rmcp.md",
+    "kind": "integration"
   },
   {
     "id": "type:codewiki_app::doc::Row",
@@ -1290,6 +1535,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:cw_server::ServerConfig",
+    "path": "01-Core/cw-server/ServerConfig.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_wiki::service",
     "path": "01-Core/cw-wiki/Service Module.md",
     "kind": "concept"
@@ -1307,6 +1557,11 @@
   {
     "id": "mod:codewiki_app::settings",
     "path": "01-Core/codewiki-app/Settings Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_server::api::settings",
+    "path": "01-Core/cw-server/api/Settings Module (api).md",
     "kind": "concept"
   },
   {
@@ -1450,6 +1705,16 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::doc_view::table",
+    "path": "01-Core/codewiki-app/doc_view/Table Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_app::app::tabs",
+    "path": "01-Core/codewiki-app/app/Tabs Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_wiki::filemap::Tally",
     "path": "01-Core/cw-wiki/Tally.md",
     "kind": "concept"
@@ -1468,6 +1733,11 @@
     "id": "ops:testing",
     "path": "05-Operations/Testing.md",
     "kind": "operations"
+  },
+  {
+    "id": "mod:codewiki::commands::testing",
+    "path": "01-Core/codewiki/commands/Testing Module.md",
+    "kind": "concept"
   },
   {
     "id": "type:cw_wiki::testmap::TestKind",
@@ -1540,6 +1810,26 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki::hook::tool_use",
+    "path": "01-Core/codewiki/hook/Tool Use Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_app::app::toolbar",
+    "path": "01-Core/codewiki-app/app/Toolbar Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki_mcp::tools",
+    "path": "01-Core/codewiki-mcp/Tools Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "integration:tower",
+    "path": "03-Integrations/tower.md",
+    "kind": "integration"
+  },
+  {
     "id": "mod:codewiki_app::tray",
     "path": "01-Core/codewiki-app/Tray Module.md",
     "kind": "concept"
@@ -1577,6 +1867,11 @@
   {
     "id": "mod:codewiki_app::update",
     "path": "01-Core/codewiki-app/Update Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codewiki::commands::update",
+    "path": "01-Core/codewiki/commands/Update Module (commands).md",
     "kind": "concept"
   },
   {
@@ -1640,8 +1935,23 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki::commands::workspace",
+    "path": "01-Core/codewiki/commands/Workspace Module (commands).md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_server::workspace",
     "path": "01-Core/cw-server/Workspace Module (cw-server).md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki_mcp::params::WrittenPicture",
+    "path": "01-Core/codewiki-mcp/WrittenPicture.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:codewiki_mcp::params::WrittenSection",
+    "path": "01-Core/codewiki-mcp/WrittenSection.md",
     "kind": "concept"
   },
   {
@@ -1675,6 +1985,31 @@
     "kind": "index"
   },
   {
+    "id": "index:01-Core/codewiki-app/app",
+    "path": "01-Core/codewiki-app/app/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codewiki-app/doc_view",
+    "path": "01-Core/codewiki-app/doc_view/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codewiki-app/live",
+    "path": "01-Core/codewiki-app/live/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codewiki-app/settings_pages",
+    "path": "01-Core/codewiki-app/settings_pages/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codewiki-app/settings_view",
+    "path": "01-Core/codewiki-app/settings_view/_index.md",
+    "kind": "index"
+  },
+  {
     "id": "index:01-Core/codewiki-files",
     "path": "01-Core/codewiki-files/_index.md",
     "kind": "index"
@@ -1700,8 +2035,23 @@
     "kind": "index"
   },
   {
+    "id": "index:01-Core/codewiki-mcp/tools",
+    "path": "01-Core/codewiki-mcp/tools/_index.md",
+    "kind": "index"
+  },
+  {
     "id": "index:01-Core/codewiki",
     "path": "01-Core/codewiki/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codewiki/commands",
+    "path": "01-Core/codewiki/commands/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codewiki/hook",
+    "path": "01-Core/codewiki/hook/_index.md",
     "kind": "index"
   },
   {
@@ -1762,6 +2112,11 @@
   {
     "id": "index:01-Core/cw-server",
     "path": "01-Core/cw-server/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/cw-server/api",
+    "path": "01-Core/cw-server/api/_index.md",
     "kind": "index"
   },
   {

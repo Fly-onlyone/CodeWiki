@@ -47,7 +47,8 @@ Retired pictures wait in `dropped`. `take_released` returns only those that noth
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `DiagramViewer`, `diagram_block`, `draw_queued_diagrams`
+- [[codewiki-app]] — from `AppView`, `DiagramViewer`, `assemble`, `draw_queued_diagrams`
+- [[Diagram Draw Module]] — from `diagram_block`
 - [[Instance Module]] — from `release`
 - [[Win32 Module]] — from `keep_open`
 

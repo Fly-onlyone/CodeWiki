@@ -39,14 +39,12 @@ Declared as `pub struct Document`.
 
 12 tests inline in `crates/cw-index/src/search.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/gitintel.rs`
 - and 8 more
 
 ```sh
 cargo test -p cw-index --lib search::
-cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
@@ -54,6 +52,7 @@ cargo test -p cw-wiki --test contracts
 cargo test -p cw-wiki --test coverage
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations
+cargo test -p cw-wiki --test gitintel
 ```
 
 ## What the tests protect

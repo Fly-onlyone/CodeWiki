@@ -33,13 +33,13 @@ Declared as `pub enum Reporting`.
 ## Used by
 
 - [[cw-telemetry]] — from `MODE`, `choose`, `reporting`
-- [[Settings Pages Module]] — from `Model`
+- [[Settings Pages Module]] — from `Fixture`, `Model`
 
 ## Tested by
 
 11 tests inline in `crates/cw-telemetry/src/lib.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

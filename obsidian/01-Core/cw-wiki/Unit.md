@@ -37,12 +37,12 @@ Members:
 
 - [[Manifests Module]] — from `c_unit`, `cargo`, `central_version`, `cfamily`
 - [[Commands Module]] — from `c_commands`, `dotnet_commands`, `go_commands`, `java_commands`
-- [[RenderCtx]] — from `render_crate`, `render_crate_flow`, `render_operations`, `render_type`
+- [[cw-wiki]] — from `render_crate`, `render_crate_flow`, `render_operations`, `render_type`
 - [[Units]] — from `Units`, `all_rust`, `by_name`, `of_file`
 - [[Stages Module]] — from `build_note`, `module_notes`, `owners`
 - [[Repo]] — from `module_count`, `top_modules`, `unit_of`
 - [[Discover Module]] — from `add_crates`, `add_group`
-- [[cw-wiki]] — from `unit_of_crate`
+- [[Plan Module]] — from `module_dir`
 
 ## Tested by
 
@@ -50,8 +50,9 @@ Members:
 
 - [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
+- and 3 more
 
 ```sh
 cargo test -p cw-wiki --lib units::tests::

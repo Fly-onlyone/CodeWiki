@@ -68,10 +68,11 @@ And 2 more private items with no comment.
 
 ## Used by
 
-- [[codewiki-app]] — from `main`, `open_theme_menu`, `palette_matches`, `select_theme`
+- [[codewiki-app]] — from `init_app`, `open_theme_menu`, `palette_matches`, `select_theme`
 - [[Backdrop Module]] — from `shapes`, `sky`
 - [[Reading Module]] — from `frame`, `style`
-- [[Doc View Module]] — from `choice_tint`
+- [[Menus Module]] — from `theme_menu_item`
+- [[Controls Module]] — from `choice_tint`
 
 ## Tested by
 

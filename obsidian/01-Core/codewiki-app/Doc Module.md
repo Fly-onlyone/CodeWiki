@@ -61,14 +61,14 @@ And 3 more items.
 
 ## Used by
 
-- [[Settings Pages Module]] — from `agents_card`, `appearance`, `backend`, `count_choices`
-- [[Live Module]] — from `file_page`, `hit_target`, `home_page`, `hotspots_page`
+- [[Live Module]] — from `a_held_proposal_opens_with_who_held_it_and_why`, `a_proposal_shows_its_patch_as_a_diff`, `asides_of`, `file_page`
+- [[Settings Pages Module]] — from `agents_card`, `alert_texts`, `appearance`, `choosing_approve_everything_arms_it_and_only_the_confirmation_saves_it`
 - [[Pages Module]] — from `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
-- [[Doc View Module]] — from `SelectRequest`, `choice_tint`, `choices_row`, `draw`
-- [[codewiki-app]] — from `find_bar`, `review_actions`, `toolbar`
-- [[Doc]] — from `tables`, `text`, `words`
-- [[Settings View Module]] — from `OpenMenu`, `lists_themes`
-- [[Row]] — from `Row`, `aside`
+- [[Table Module]] — from `draw_cell`, `draw_table`, `holds_shares`, `table_cell`
+- [[Embedder Module]] — from `in_use`, `model_rows`, `search`, `serve_help`
+- [[codewiki-app]] — from `find_bar`, `review_actions`, `toolbar_end`, `toolbar_page`
+- [[Doc View Module]] — from `SelectRequest`, `choices_row`, `draw`, `stat_tile`
+- [[Controls Module]] — from `choice_tint`, `secret_control`, `select_control`
 
 ## Tested by
 

@@ -34,7 +34,7 @@ Declared as `pub(crate) struct Inner`.
 
 ## Depends on
 
-- [[cw-server]] — uses `ServerConfig`
+- [[ServerConfig]] — uses `ServerConfig`
 - [[Activity]] — uses `Activity`
 - [[Claims]] — uses `Claims`
 - [[Jobs (cw-server)]] — uses `Jobs`
@@ -47,7 +47,7 @@ Declared as `pub(crate) struct Inner`.
 
 ## Tested by
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

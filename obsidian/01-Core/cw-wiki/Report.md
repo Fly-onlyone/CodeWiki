@@ -39,9 +39,9 @@ Members:
 ## Used by
 
 - [[cw-wiki]] — from `kept_gone`, `run`, `run_settled`, `sync`
-- [[codewiki]] — from `print_report`, `report_text`, `run`
+- [[Update Module (commands)]] — from `print_report`, `report_breaks_the_lint_warnings_down_one_line_a_rule`, `report_names_incomplete_notes_only_when_there_are_some`, `report_text`
 - [[Service Module]] — from `run_update`, `update`, `update_in`
-- [[Api Module]] — from `run_update`, `update_repo`
+- [[Repos Module (api)]] — from `run_update`, `update_repo`
 - [[Generate Module]] — from `generate`, `generate_with`
 - [[Moves Module]] — from `carry_moves`, `follow_units`
 - [[Sync Module]] — from `Run`, `finish`
@@ -51,14 +51,13 @@ Members:
 
 3 tests inline in `crates/cw-wiki/src/generate.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
 
 ```sh
 cargo test -p cw-wiki --lib generate::tests::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

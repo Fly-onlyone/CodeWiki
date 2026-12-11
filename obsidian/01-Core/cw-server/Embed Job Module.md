@@ -27,8 +27,8 @@ Failures split in two. An index that cannot be read puts that repository in `ski
 ## Items
 
 - `const PASSES: usize` — how often a job looks over the repositories again when updates ran while it worked.
-- `pub(crate) enum Phase` — internal enum; used by `Job`.
-- `pub(crate) struct Job` — A job as a page shows it.
+- [[Phase]] — enum
+- [[Job (cw-server)]] — A job as a page shows it.
 - [[Jobs (cw-server)]] — the job that runs, or the last one that ran.
 - `fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T>` — private function, returns `MutexGuard<'_, T>`; called by `Jobs::begin`, `Jobs::change`, `Jobs::running`, `Jobs::snapshot` and 1 more.
 - `pub(crate) fn start(state: &AppState) -> Result<Value>` — start a job in the background and answer with it as it starts. Must be called where the async runtime is known: a handler, or a blocking task of it.
@@ -53,18 +53,17 @@ Failures split in two. An index that cannot be read puts that repository in `ski
 
 ## Used by
 
-- [[Jobs (cw-server)]] — from `Jobs`, `begin`, `change`, `running`
-- [[Api Module]] — from `reembed`, `run_update`
+- [[Jobs (cw-server)]] — from `begin`, `change`, `running`, `snapshot`
 - [[cw-server]] — from `serve`
+- [[Repos Module (api)]] — from `run_update`
+- [[Settings Module (api)]] — from `reembed`
 - [[Settings Module (cw-server)]] — from `test_embedder`
 
 ## Tested by
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh
-cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
 

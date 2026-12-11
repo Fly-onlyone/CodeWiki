@@ -62,25 +62,23 @@ And 6 more items.
 
 ## Used by
 
-- [[cw-server]] — from `default`, `no_model_server`, `serve`, `waits`
 - [[Run]] — from `Run`, `finish`, `plan`, `progress`
+- [[cw-server]] — from `no_model_server`, `serve`, `waits`
 - [[Embed Job Module]] — from `after_update`, `embed_repo`, `resume`
 - [[Service Module]] — from `index_notes`, `reindex`
 - [[Slot]] — from `configure`, `get`
-- [[codewiki]] — from `run`
 - [[cw-wiki]] — from `no_model_server`
+- [[Commands Module (codewiki)]] — from `run`
 - [[Serve Module]] — from `run`
 
 ## Tested by
 
 13 tests inline in `crates/cw-wiki/src/semantic.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh
 cargo test -p cw-wiki --lib semantic::
-cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
 

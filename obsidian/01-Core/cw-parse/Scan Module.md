@@ -77,10 +77,10 @@ And 2 more items.
 
 ## Tested by
 
-32 tests inline in `crates/cw-parse/src/scan.rs`.
+33 tests inline in `crates/cw-parse/src/scan.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap/js_py.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 
 ```sh
 cargo test -p cw-parse --lib scan::tests::c_cpp::
@@ -90,7 +90,6 @@ cargo test -p cw-parse --lib scan::tests::js_ts::
 cargo test -p cw-parse --lib scan::tests::jvm::
 cargo test -p cw-parse --lib scan::tests::
 cargo test -p cw-parse --lib scan::tests::python::
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 cargo test -p cw-wiki --test testmap

@@ -55,8 +55,9 @@ And 12 more items.
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `body`, `details`, `main`
+- [[codewiki-app]] — from `AppView`, `assemble`, `body`, `details`
 - [[Backdrop Module]] — from `shapes`, `sky`
+- [[Render Module (app)]] — from `title_bar`
 - [[Reading Module]] — from `style`
 - [[Standard Module]] — from `nudge_texts`
 

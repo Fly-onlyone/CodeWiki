@@ -53,7 +53,7 @@ And 3 more private items with no comment.
 5 tests inline in `crates/cw-index/src/store.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
-- and 3 more
+- and 5 more
 
 ```sh
 cargo test -p cw-index --lib store::

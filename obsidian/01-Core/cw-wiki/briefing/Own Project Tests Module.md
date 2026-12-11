@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## Source
 
-- `crates/cw-wiki/src/briefing.rs` — module `cw_wiki::briefing::own_project_tests`
+- `crates/cw-wiki/src/briefing/own_project_tests.rs` — module `cw_wiki::briefing::own_project_tests`
 
 ## Items
 
@@ -25,7 +25,8 @@ And 19 more private items with no comment.
 
 ## Depends on
 
-- [[Briefing Module]] — uses `CARD_LIMIT`, `Card`, `IMPORTERS_LISTED`, `Importers`
+- [[Edit Module]] — uses `choose_note`, `edit_paths`, `file_note`, `is_search`
+- [[Card Module]] — uses `CARD_LIMIT`, `Card`, `IMPORTERS_LISTED`, `Importers`
 - [[cw-core]] — uses `VAULT_DIR`
 - [[Hash Module]] — uses `source_hash`
 - [[Key]] — uses `path`
@@ -35,13 +36,10 @@ And 19 more private items with no comment.
 
 ## Tested by
 
-34 tests inline in `crates/cw-wiki/src/briefing.rs`.
-
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
+21 tests inline in `crates/cw-wiki/src/briefing/own_project_tests.rs`.
 
 ```sh
-cargo test -p cw-wiki --lib briefing::
-cargo test -p cw-wiki --test briefing
+cargo test -p cw-wiki --lib briefing::own_project_tests::
 ```
 
 ## See also

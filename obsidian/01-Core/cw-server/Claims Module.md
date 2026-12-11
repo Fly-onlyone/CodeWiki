@@ -35,7 +35,7 @@ Several coding agents may explain wiki notes at once. This module lets the backe
 
 4 tests inline in `crates/cw-server/src/claims.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

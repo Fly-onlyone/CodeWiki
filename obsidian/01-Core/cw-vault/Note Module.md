@@ -31,7 +31,7 @@ The kind of a note fixes its template. `sections` lists the headings in order, `
 - [[NoteKind]] — what a note documents.
 - [[Section]] — struct
 - `pub struct WikiLink` — public struct; used by `Note`, `extract_links`.
-- `pub struct Note` — public struct; used by `adopted_kind`, `cited_sources`, `status_of`.
+- `pub struct Note` — public struct; used by `adopted_kind`, `cited_sources`, `lint_header`, `lint_length` and 4 more.
 - `pub fn split(text: &str) -> (String, Vec<Section>)` — A note's head and its `## ` sections, in their order. The head is all that stands before the first section: frontmatter, title, summary and any prose under them. A `## ` line inside a fenced code block starts no section. `join` puts the two together again.
 - `pub fn join(head: &str, sections: &[Section]) -> String` — A note from its head and its sections: the one definition of a note's layout. Each section is a blank line, its heading, a blank line and its body. A section with no body is left out.
 - `fn push_line(current: &mut Option<Section>, preamble: &mut String, line: &str)` — private function; called by `Note::parse`.
@@ -46,21 +46,22 @@ The kind of a note fixes its template. `sections` lists the headings in order, `
 ## Used by
 
 - [[cw-wiki]] — from `a_change_to_a_listed_test_file_puts_the_explanation_behind`, `a_code_note_lists_the_tests_that_reach_it`, `a_crate_with_no_tests_of_its_own_says_how_near_the_tests_of_others_are`, `a_listed_file_of_examples_that_leaves_the_list_no_longer_makes_the_note_behind`
+- [[Lint Module]] — from `link_resolution_rate`, `lint`, `lint_header`, `lint_length`
 - [[Decisions Module]] — from `build`, `list`, `status_of`, `why`
 - [[Explanations Module]] — from `agent_sections`, `brief`, `lacks_tests_section`
 - [[Adopt Module]] — from `adopt_existing`, `adopted_kind`, `cited_sources`
-- [[RenderCtx]] — from `render_crate`, `render_module`, `render_type`
 - [[Explanation Module]] — from `extract`, `weave`
-- [[Lint Module]] — from `link_resolution_rate`, `lint`
-- [[Briefing Module]] — from `card_text`, `line_text`
+- [[Card Module]] — from `card_text`, `line_text`
+- [[Submit Module]] — from `sections`, `submit`
 
 ## Tested by
 
 11 tests inline in `crates/cw-vault/src/note.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`, `crates/cw-wiki/tests/pipeline/testing_notes.rs`
+- and 1 more
 
 ```sh
 cargo test -p cw-vault --lib note::

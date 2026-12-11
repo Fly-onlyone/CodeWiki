@@ -27,7 +27,7 @@ Then the draw step chooses what to draw. `visible_nodes` keeps nodes inside the 
 ## Items
 
 - `pub struct GraphNode` — public struct; used by `GraphData`, `GraphData::from_json`, `GraphData::new`, `GraphData::stress`.
-- `pub struct GraphData` — public struct; used by `AppView`, `Camera::fit`, `density_cells`, `label_candidates` and 3 more.
+- `pub struct GraphData` — public struct; used by `AppView`, `Camera::fit`, `density_cells`, `label_candidates` and 4 more.
 - [[Camera]] — maps world coordinates to the view.
 - `pub const MIN_ZOOM: f32` — public constant; used by `Camera::fit`, `Camera::zoom_at`.
 - `pub const MAX_ZOOM: f32` — public constant; used by `Camera::fit`, `Camera::zoom_at`.
@@ -48,8 +48,9 @@ Then the draw step chooses what to draw. `visible_nodes` keeps nodes inside the 
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `graph_view`, `open_graph`
+- [[codewiki-app]] — from `AppView`, `graph_pointer`, `graph_view`, `open_graph`
 - [[Camera]] — from `fit`, `zoom_at`
+- [[Graph View Module]] — from `paint_graph`
 
 ## Tested by
 

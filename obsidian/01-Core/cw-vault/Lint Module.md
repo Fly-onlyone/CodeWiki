@@ -31,27 +31,32 @@ The style checker for vault notes. It reads a note's text and returns a list of 
 
 ## Items
 
-- `pub enum Severity` — public enum; used by `Issue`, `lint`, `lint_lines`.
+- `pub enum Severity` — public enum; used by `Issue`, `lint`, `lint_header`, `lint_length` and 4 more.
 - `pub struct Issue` — public struct; used by `lint`.
-- `pub enum Mode` — public enum; used by `lint`.
-- `pub const MIN_WORDS: usize` — public constant; used by `lint`.
+- `pub enum Mode` — public enum; used by `lint`, `lint_sections`.
+- `pub const MIN_WORDS: usize` — public constant; used by `lint_length`.
 - `pub const MAX_WORDS: usize` — the most words a note should hold, for every kind without a limit of its own.
 - `pub const CONCEPT_MAX_WORDS: usize` — for a module, crate or type note, which explains its subject and lists every item with its whole comment.
 - `pub const INTEGRATION_MAX_WORDS: usize` — for an integration note, which says what the package is and what each module takes from it.
 - `pub fn max_words(kind: NoteKind) -> usize` — the most words a note of `kind` should hold. More is a warning.
 - `const TOLERATED_EXTRA_SECTIONS: [&str; 7]` — sections hand-written vaults use in addition to the standard templates.
 - `pub fn lint(text: &str, path: &str, kind: NoteKind, registry: &Registry, mode: Mode) -> Vec<Issue>` — lint one note. `path` is its vault-relative path.
-- `lint_lines` — Line-level bans: callouts, checklists, inline tags, Markdown links, line numbers in code references.
-- `fn strip_inline_code(line: &str) -> String` — private function, returns `String`; called by `lint_lines`.
+- `lint_header` — the frontmatter, the title and the summary under it.
+- `lint_sections` — the sections: their order, their names and whether each holds anything.
+- `lint_see_also` — the `See also` section and the link it opens with.
+- `fn lint_length(note: &Note, kind: NoteKind, push: &mut impl FnMut(&'static str, Severity, String))` — the length of the note, which only a warning asks to keep in bounds.
+- `lint_links` — the links: no embeds, and each one resolves.
 - `fn has_inline_tag(prose: &str) -> bool` — `#word` at a word boundary, where `word` starts with a letter.
 - `fn has_markdown_link(prose: &str) -> bool` — `[text](target)`, ignoring wikilinks.
 - `fn has_line_number_ref(line: &str) -> bool` — A code span such as `` src/lib.rs:42 `` or `` run.py:25-30 ``.
 - `pub fn is_line_ref(span: &str) -> bool` — whether the text of a code span reads as a file with a line number: src/lib.rs:42, run.py:25-30. An address such as 127.0.0.1:8080 reads the same, so text copied from a comment into a note must be checked with this before it is put in backticks.
 - `link_resolution_rate` — share of wikilinks across `notes` that resolve, from 0.0 to 1.0.
 
+And 2 more items.
+
 ## Depends on
 
-- [[Note Module]] — uses `extract_links`, `parse`, `section`
+- [[Note Module]] — uses `Note`, `extract_links`, `parse`, `section`
 - [[NoteKind]] — uses `NoteKind`, `sections`
 - [[Registry]] — uses `Registry`, `resolve`
 

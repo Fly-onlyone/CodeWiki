@@ -67,11 +67,14 @@ And 10 more items.
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `Reached`, `backend_to_stop`, `connect_remote`
-- [[codewiki-mcp]] — from `Bridge`, `call`, `close_listed`, `connected`
-- [[cw-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `check_remote_in`, `health_version`, `noted`
-- [[codewiki]] — from `backend_worker`
-- [[Review View Module]] — from `decide`
+- [[cw-client]] — from `a_backend_still_starting_holds_up_a_start_however_long_it_takes`, `a_backend_that_ends_unanswered_while_waited_for_is_replaced_once`, `a_backend_that_listened_and_is_silent_now_holds_up_no_start`, `a_backend_without_the_decide_route_says_so_by_its_status`
+- [[codewiki-app]] — from `AppView`, `backend_to_stop`, `connect_remote`, `embed_step`
+- [[Repos Module (app)]] — from `Reached`, `load_notes`, `reach`, `registered_repos`
+- [[codewiki-mcp]] — from `decide_proposal`, `get_proposals`
+- [[Bridge Module]] — from `connected`, `visible_repos`
+- [[Projects Module]] — from `close_listed`, `get_visible`
+- [[Bridge]] — from `Bridge`, `call`
+- [[Tool Use Module]] — from `backend_worker`
 
 ## Tested by
 
@@ -80,7 +83,7 @@ And 10 more items.
 - [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
 
 ```sh
-cargo test -p cw-client --lib
+cargo test -p cw-client --lib tests::
 cargo test -p cw-client --test log_secrets
 ```
 

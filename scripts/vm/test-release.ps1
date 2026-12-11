@@ -1334,56 +1334,86 @@ Test-Case "TR4" "The tray menu" "a right click opens it: what the app is doing, 
         -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)); read the screenshot: the menu must show, greyed, the repository (cw-core), the state (Idle), the MCP line and the version, then 'Open CodeWiki', 'Update wiki now', 'Recent repositories', 'Settings', 'Check for updates' and, last, 'Quit'"
 }
 
-# 0.9.0 (Dependabot's tray-icon 0.27, the menu's dark mode): the tray menu follows the apps' mode of
-# Windows. The mode is a value of the user's registry (AppsUseLightTheme); the menu is photographed
-# in each mode, opened by a right click, and the two corners are compared by their brightness.
-# Whether Windows applies the mode to an open program without a restart is Windows' own: when the
-# two pictures do not differ the case says "note" and the pictures are the evidence.
+# 0.9.0 (Dependabot's tray-icon 0.27, the menu's dark mode): the tray menu is drawn in the mode of
+# the app's THEME, not in the apps' mode of Windows: themes.rs calls win32::prefer_menu_mode with
+# the theme's mode at the start and after each change of theme, and the next menu opened takes it.
+# The case opens the menu in a dark theme (GitHub Dark Dimmed, the default), changes the theme to a
+# light one through the palette (as H2 does, with the theme's name), opens the menu again, and
+# puts the theme back. Each menu is told from the screen by a picture of the corner without it and
+# one with it: the pixels that differ are the menu's, and their brightness is compared (the app's
+# window may reach into the corner, and it changes with the theme too).
 # Builds on TR4's state, as TR4 and TR7 do: the app runs with its icon and its window shown
 # (E3 and TR1 to TR3 give that), so -Only lists that name TR8 name those first.
-Test-Case "TR8" "The tray menu follows the dark mode" "with AppsUseLightTheme 0 the menu is dark and with 1 it is light" {
-    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-    $was = (Invoke-GuestScript -InProcess -Script "(Get-ItemProperty '$key' -ErrorAction SilentlyContinue).AppsUseLightTheme").Output.Trim()
+Test-Case "TR8" "The tray menu follows the app's theme" "in a dark theme the menu is dark; after the palette chooses a light theme the next menu is light" {
+    $themeFile = "if (Test-Path `$env:APPDATA\CodeWiki\theme.txt) { (Get-Content `$env:APPDATA\CodeWiki\theme.txt -Raw).Trim() } else { '(no file)' }"
+    $was = (Invoke-GuestScript -InProcess -Script $themeFile).Output.Trim()
     $screen = Get-GuestScreenSize
     $rect = @(($screen.Width - 440), ($screen.Height - 460), 440, 460)
-    $brightness = {
-        param($file)
+    # The menu's pixels: those of the corner (above the taskbar) that differ clearly between the
+    # picture without the menu and the one with it; their mean brightness (0 to 255) and how many.
+    $menuBrightness = {
+        param($without, $with)
         Add-Type -AssemblyName System.Drawing
-        $bitmap = New-Object System.Drawing.Bitmap (Join-Path $shots $file)
+        $plain = New-Object System.Drawing.Bitmap (Join-Path $shots $without)
+        $menu = New-Object System.Drawing.Bitmap (Join-Path $shots $with)
         try {
             $sum = 0.0; $count = 0
-            for ($y = $rect[1]; $y -lt [math]::Min($bitmap.Height, $rect[1] + $rect[3] - 60); $y += 6) {
-                for ($x = $rect[0]; $x -lt [math]::Min($bitmap.Width, $rect[0] + $rect[2]); $x += 6) {
-                    $pixel = $bitmap.GetPixel($x, $y); $sum += ($pixel.R + $pixel.G + $pixel.B) / 3.0; $count += 1
+            for ($y = $rect[1]; $y -lt [math]::Min($menu.Height, $rect[1] + $rect[3] - 60); $y += 3) {
+                for ($x = $rect[0]; $x -lt [math]::Min($menu.Width, $rect[0] + $rect[2]); $x += 3) {
+                    $a = $plain.GetPixel($x, $y); $b = $menu.GetPixel($x, $y)
+                    $level = ($b.R + $b.G + $b.B) / 3.0
+                    if ([math]::Abs((($a.R + $a.G + $a.B) / 3.0) - $level) -gt 24) { $sum += $level; $count += 1 }
                 }
             }
-            if ($count) { [math]::Round($sum / $count, 1) } else { -1 }
-        } finally { $bitmap.Dispose() }
+            [pscustomobject]@{ Mean = $(if ($count) { [math]::Round($sum / $count, 1) } else { -1 }); Count = $count }
+        } finally { $plain.Dispose(); $menu.Dispose() }
     }
-    $taken = @{}; $mean = @{}
+    # The palette takes a theme by its name, as in H2; the window takes the keyboard back first,
+    # since the tray menu leaves it with the icon's own window (TR7).
+    $chooseTheme = {
+        param($name)
+        [void](Show-GuestWindow -ProcessName "codewiki-app")
+        Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text $name; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"
+        $chosen = Wait-Until -What "theme.txt names $name after the palette's Enter" -TimeoutSec 6 -IntervalMs 500 {
+            $now = (Invoke-GuestScript -InProcess -Script $themeFile).Output.Trim()
+            if ($now -eq $name) { $now }
+        }
+        Wait-ScreenSettled -TimeoutSec 4
+        [bool]$chosen
+    }
+    $taken = @(); $menu = @{}; $set = @{}
     try {
-        foreach ($mode in @(@("dark", 0), @("light", 1))) {
-            Invoke-GuestScript -Script "New-ItemProperty -Path '$key' -Name AppsUseLightTheme -Value $($mode[1]) -PropertyType DWord -Force | Out-Null" | Out-Null
-            # Windows tells running programs of the change through a message, and they answer on their own time.
-            Hold-For 2 -Reason "TR8: Windows tells the running programs that the apps' mode changed, and the app asks for the menu's colours again"
+        foreach ($mode in @(@("dark", "GitHub Dark Dimmed"), @("light", "GitHub Light"))) {
+            $set[$mode[0]] = & $chooseTheme $mode[1]
+            # The pointer away from the corner, for the picture without the menu.
+            Move-Pointer -X ([int]($screen.Width / 2)) -Y ([int]($screen.Height / 2))
+            Wait-ScreenSettled -TimeoutSec 2
+            $plain = Shot "tray-corner-$($mode[0])"
             [void](Send-GuestTrayClick -Button right)
             Wait-ScreenSettled -TimeoutSec 2
-            $taken[$mode[0]] = Shot "tray-menu-$($mode[0])"
-            $mean[$mode[0]] = & $brightness $taken[$mode[0]]
-            if ($GuideShots -and $mode[0] -eq "dark") { Save-GuideShot -Name "tray-menu-dark.png" -Frame (Join-Path $shots $taken[$mode[0]]) -Rect $rect }
+            $open = Shot "tray-menu-$($mode[0])"
+            $taken += @($plain, $open)
+            $menu[$mode[0]] = & $menuBrightness $plain $open
+            if ($GuideShots -and $mode[0] -eq "dark") { Save-GuideShot -Name "tray-menu-dark.png" -Frame (Join-Path $shots $open) -Rect $rect }
             Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
         }
     } finally {
-        if ($was -match "^[01]$") {
-            Invoke-GuestScript -Script "New-ItemProperty -Path '$key' -Name AppsUseLightTheme -Value $was -PropertyType DWord -Force | Out-Null" | Out-Null
-        } else {
-            Invoke-GuestScript -Script "Remove-ItemProperty -Path '$key' -Name AppsUseLightTheme -ErrorAction SilentlyContinue" | Out-Null
+        # Back to the theme there was; with no file before, the default's file is taken away again.
+        $back = if ($was -and $was -ne "(no file)") { $was } else { "GitHub Dark Dimmed" }
+        [void](& $chooseTheme $back)
+        if ($was -eq "(no file)") {
+            Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeWiki\theme.txt`" -ErrorAction SilentlyContinue" | Out-Null
         }
     }
-    $differs = $mean["light"] - $mean["dark"] -ge 25
-    Add-Result -Id "TR8" -Title "The tray menu follows the dark mode" -Expect "the menu's corner is much brighter in the light mode than in the dark" `
-        -Status $(if ($differs) { "pass" } else { "note" }) -Shots @($taken["dark"], $taken["light"]) `
-        -Observed "mean brightness of the menu's corner (0 to 255): AppsUseLightTheme 0 -> $($mean['dark']), 1 -> $($mean['light']); the value was '$was' before and is put back; read the screenshots: the first menu dark (dark grey rows, light text), the second light$(if (-not $differs) { '; the two do not differ clearly, so either the menu does not follow the mode while the app runs (a restart may be needed) or it never does: the pictures say which' })"
+    $found = $menu["dark"].Count -ge 100 -and $menu["light"].Count -ge 100
+    $differs = $found -and ($menu["light"].Mean - $menu["dark"].Mean) -ge 60
+    $ok = $set["dark"] -and $set["light"] -and $differs
+    Add-Result -Id "TR8" -Title "The tray menu follows the app's theme" -Expect "the theme changes from GitHub Dark Dimmed to GitHub Light; the menu opened after it is much brighter than the one before" `
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+        -Observed "palette by name: GitHub Dark Dimmed set $($set['dark']), GitHub Light set $($set['light']); the menu's pixels (where the corner differs from the picture without the menu): dark theme mean $($menu['dark'].Mean) over $($menu['dark'].Count) samples, light theme mean $($menu['light'].Mean) over $($menu['light'].Count) samples; theme.txt was '$was' and is put back; read the screenshots: the second (the menu in the dark theme) dark grey rows with light text, the fourth (in the light theme) light rows with dark text$(if (-not $found) { '; a menu was not found in a pair of pictures' })"
 }
 
 
@@ -1452,9 +1482,11 @@ Test-Case "TR5" "Quit from the tray menu" "the app and its backend end, and the 
     if ($apps) { Stop-GuestApp }
 }
 
-# After a real Quit the next start brings up a new backend, and, the Start
-# menu giving no folder, the app reopens the one opened in E3.
-Test-Case "E4" "The last repository opens again" "started from the Start menu after Quit: a new backend, and the app shows cw-core" {
+# After a real Quit the next start brings up a new backend. The Start menu gives
+# no folder, and "Open the last repository" is off by default (ROADMAP M11): the
+# app starts on Home with cw-core, the one opened in E3, open ("Open now" on its
+# recent row). Its log names cw-core as the repository since the start.
+Test-Case "E4" "The last repository opens again" "started from the Start menu after Quit: a new backend, and the app starts on Home with cw-core open" {
     # Without a graphics processor the moving backdrop takes every core (case
     # P1), and the guest then answers too slowly to be driven. In that case
     # the app runs with motion reduced from here on; otherwise as installed.
@@ -1466,9 +1498,9 @@ Test-Case "E4" "The last repository opens again" "started from the Start menu af
     $new = [bool]($probe2.backend -and $probe2.backend.pidAlive -and $probe2.backend.pid -ne $firstBackendPid)
     $opened = Get-OpenedRepo
     $ok = $new -and (Get-App $probe2).Count -eq 1 -and $opened -eq "cw-core"
-    Add-Result -Id "E4" -Title "The last repository opens again" -Expect "a new backend; one app; it shows cw-core" `
+    Add-Result -Id "E4" -Title "The last repository opens again" -Expect "a new backend; one app; on Home with cw-core the open repository" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($search, $again) `
-        -Observed "backend pid $($probe2.backend.pid) alive $($probe2.backend.pidAlive) (the one that ended was $firstBackendPid); app processes $((Get-App $probe2).Count); the app's log says it opened '$(if ($opened) { $opened } else { 'nothing' })' since it started"
+        -Observed "backend pid $($probe2.backend.pid) alive $($probe2.backend.pidAlive) (the one that ended was $firstBackendPid); app processes $((Get-App $probe2).Count); the app's log names '$(if ($opened) { $opened } else { 'nothing' })' as the open repository since it started; read the second screenshot: Home, with cw-core's recent row marked 'Open now'"
 }
 
 Test-Case "E2" "Backend after first launch" "backend.json written, health answers, token required" {
@@ -2734,6 +2766,15 @@ foreach ($pane in "sidebar", "details") {
     }
 }
 
+# Put the panes' files back as Get-GuestPanes read them (no file: shown, the default). The app
+# keeps the panes' state across starts, so a case that hides one leaves it hidden for the next.
+function Restore-GuestPanes {
+    param([Parameter(Mandatory)]$Panes)
+    foreach ($pane in @(@("sidebar.txt", $Panes.Sidebar), @("details.txt", $Panes.Details))) {
+        Set-GuestSetting $pane[0] $(if ($pane[1] -and $pane[1] -ne "(not set)") { $pane[1] } else { "(none)" }) prefs
+    }
+}
+
 # The sidebar and the details pane each hide and show. The shortcuts hide
 # them; the buttons at the two ends of the toolbar show them again, after a
 # restart that must have kept both hidden. The buttons are 28 pixels wide and
@@ -3637,16 +3678,26 @@ function Complete-PvUiCase {
     }
 }
 
-# Where controls are on Settings > Repositories (the window at 992x688), in the app's pixels
-# from the client area's left edge. 0.9.0, a guess from settings_layout.rs (the category list
-# 240 wide, 32 of padding, a row's label 240 wide and 24 of gap, so that the control column
-# starts at 536 and is 360 wide): read the first screenshots of PV1 and SW1 and set them.
-#   proposalSelect: the select "Who decides proposals", after SettingsNotches turns of the
-#                   wheel down from the top of the page, Y from the top edge.
-#   factsSwitch:    the switch of "Agents and edits", with the page at its end (twelve notches),
-#                   Y from the bottom edge (negative).
-$layout.proposalSelect = @(716, 330)
-$layout.factsSwitch = @(560, -330)
+# Where controls are on Settings > Repositories (the window at 992x688 with its client area at
+# screen (16,12), scale 1), in the app's pixels from the client area's top left. Measured on the
+# pictures of report\vm-test-2026-12-11-0.9.0-gpu (1600x900) and -nogpu (1024x768), which agree
+# to the pixel:
+#   proposalSelect: the select "Who decides proposals", after $settingsNotches turns of the wheel
+#                   down from the top of the page. 174-proposal-review-ask.png (nogpu 94): the
+#                   select's border spans screen x 569 to 928 and y 350 to 389; its middle.
+#   proposalConfirm: "Turn on anyway", the small text button of the red warning that comes under
+#                   the select once Approve everything is chosen. Not in a picture yet: the alert's
+#                   top is at screen y 561 and its right edge at x 958 in 178-settings-approve-
+#                   everything-on.png (nogpu 98, the alert of the mode in force, same place), and
+#                   gpui-mui's alert_action puts the button at its top right (6 + 4 px down, 8 px
+#                   short of the 16 px padding), about 30 px high; a point 65 px in from its right
+#                   end. Read proposal-review-armed.png of the next run and correct it if need be.
+#   factsSwitch:    the switch of "Agents and edits", after twelve notches down (Y from the top).
+#                   184-agents-facts-clicked-off.png (nogpu 104): its track spans screen x 570 to
+#                   604 and y 422 to 434 (the thumb at x 586 to 604); its middle.
+$layout.proposalSelect = @(732, 358)
+$layout.proposalConfirm = @(869, 574)
+$layout.factsSwitch = @(571, 416)
 $settingsNotches = 4
 
 # ---------------------------------------------------------------- CV1 and CV2, the coverage page
@@ -3753,16 +3804,27 @@ Test-Case "PV1" "Who decides proposals: the select and the warning" "the select 
         $list = Shot "proposal-review-list"; $taken += $list
         $opened = (Get-ImageChange (Join-Path $shots $ask) (Join-Path $shots $list)) -ge 0.01
         if (-not $opened) {
-            Add-Result -Id "PV1" -Title "Who decides proposals: the select and the warning" -Expect "the select's list opens" -Status note -Shots $taken `
-                -Observed "the click at ($x,$y) opened no list (the layout entry proposalSelect is a guess): read the first screenshot for where the select 'Who decides proposals' is and set `$layout.proposalSelect and `$settingsNotches; the mode file is '$(Get-GuestSetting 'proposal-review.txt')'"
+            Add-Result -Id "PV1" -Title "Who decides proposals: the select and the warning" -Expect "the select's list opens" -Status fail -Shots $taken `
+                -Observed "the click at ($x,$y) (the layout entry proposalSelect, measured on 174-proposal-review-ask.png of the 0.9.0 run) opened no list: read the first screenshot for where the select 'Who decides proposals' is now; the mode file is '$(Get-GuestSetting 'proposal-review.txt')'"
             return
         }
         # Down twice from Ask me is Approve everything.
         Send-Keys "down", "down", "enter"; Wait-ScreenSettled -TimeoutSec 2
         $armed = Shot "proposal-review-armed"; $taken += $armed
         $afterChoice = Get-GuestSetting "proposal-review.txt"
-        # The warning's button comes right after the select in the order of the Tab key.
-        Send-Keys "tab", "enter"; Wait-ScreenSettled -TimeoutSec 2
+        # "Turn on anyway" by a click: the closed list gives the keyboard back to the window, not to
+        # the select, so Tab does not lead to the button. Tab and Enter remain the fallback, and the
+        # case says which one wrote the file.
+        $cx, $cy = Get-LayoutPoint -Info $info -Name "proposalConfirm"
+        Send-RestedClick -X $cx -Y $cy
+        $confirmed = Wait-Until -What "proposal-review.txt holds all after 'Turn on anyway'" -TimeoutSec 5 -IntervalMs 500 { (Get-GuestSetting "proposal-review.txt") -eq "all" }
+        $confirmBy = "a click at ($cx,$cy)"
+        if (-not $confirmed) {
+            Send-Keys "tab", "enter"
+            [void](Wait-Until -What "proposal-review.txt holds all after Tab and Enter" -TimeoutSec 5 -IntervalMs 500 { (Get-GuestSetting "proposal-review.txt") -eq "all" })
+            $confirmBy = "Tab and Enter, after a click at ($cx,$cy) wrote nothing"
+        }
+        Wait-ScreenSettled -TimeoutSec 2
         $on = Shot "proposal-review-all-on"; $taken += $on
         $afterConfirm = Get-GuestSetting "proposal-review.txt"
         # Back to Ask me: the list opens on the choice in force, two Up are the first row.
@@ -3777,7 +3839,7 @@ Test-Case "PV1" "Who decides proposals: the select and the warning" "the select 
         $ok = $afterChoice -eq "(none)" -and $afterConfirm -eq "all" -and $afterAsk -eq "ask" -and $afterTyping -ne "all"
         Add-Result -Id "PV1" -Title "Who decides proposals: the select and the warning" -Expect "after choosing Approve everything the file is unchanged; after 'Turn on anyway' it holds all; after Ask me it holds ask; typing leaves it not all" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "proposal-review.txt: after choosing Approve everything '$afterChoice', after 'Turn on anyway' (Tab, Enter) '$afterConfirm', after Ask me '$afterAsk', after typing 'approve everything' on the closed select '$afterTyping'; read the screenshots: the first the select on Ask me; the third a red alert 'Approve everything applies every proposal as it is made...' with the button 'Turn on anyway' while the select still reads Ask me; the fourth the red alert 'Approve everything is on: proposals are applied without review.' with the select on Approve everything (dangerous)"
+            -Observed "proposal-review.txt: after choosing Approve everything '$afterChoice', after 'Turn on anyway' (by $confirmBy) '$afterConfirm', after Ask me '$afterAsk', after typing 'approve everything' on the closed select '$afterTyping'; read the screenshots: the first the select on Ask me; the third a red alert 'Approve everything applies every proposal as it is made...' with the button 'Turn on anyway' while the select still reads Ask me; the fourth the red alert 'Approve everything is on: proposals are applied without review.' with the select on Approve everything (dangerous)"
     } finally {
         Stop-GuestApp
         Set-GuestSetting "proposal-review.txt" $before
@@ -3898,7 +3960,6 @@ Test-Case "SW1" "The agents' switches in Settings" "the card 'Agents and edits' 
     $themeBefore = Get-GuestSetting "theme.txt" prefs
     $backdropBefore = Get-GuestSetting "backdrop.txt" prefs
     $taken = @()
-    $light = @{}
     try {
         Set-GuestSetting "backdrop.txt" "off" prefs
         foreach ($theme in "GitHub Dark Dimmed", "GitHub Light") {
@@ -3941,10 +4002,11 @@ Test-Case "SW1" "The agents' switches in Settings" "the card 'Agents and edits' 
             $taken += Shot "agents-facts-clicked-on"
         }
         $others = @("agents-open.txt", "agents-close.txt" | ForEach-Object { "$_ '$(Get-GuestSetting $_)'" }) -join ", "
-        $status = if ($off -and $on) { "pass" } else { "note" }
+        # A click that writes nothing fails the case: the point is measured (factsSwitch).
+        $status = if ($off -and $on) { "pass" } else { "fail" }
         Add-Result -Id "SW1" -Title "The agents' switches in Settings" -Expect "a click on the switch of 'Agents and edits' writes off, a second writes on" `
             -Status $status -Shots $taken `
-            -Observed "from no file (on by default): a click at ($x,$y) wrote off: $off, a second click wrote on: $on$(if (-not $off) { '; the click hit nothing that writes the file (the layout entry factsSwitch is a guess): read the pictures for where the switch of Agents and edits is and set $layout.factsSwitch' }); the other two files now: $others; read the screenshots: the card 'Agents and edits' with the switch 'Give agents a file's wiki facts before an edit' on by default and off after the file says off, in GitHub Dark Dimmed (pictures 1 and 2) and GitHub Light (3 and 4), the label and the help text readable and the switch's track and thumb distinct in both"
+            -Observed "from no file (on by default): a click at ($x,$y) wrote off: $off, a second click wrote on: $on$(if (-not $off) { '; the click wrote nothing: read the last picture for where the switch of Agents and edits is now (the layout entry factsSwitch was measured on 184-agents-facts-clicked-off.png of the 0.9.0 run)' }); the other two files now: $others; read the screenshots: the card 'Agents and edits' with the switch 'Give agents a file's wiki facts before an edit' on by default and off after the file says off, in GitHub Dark Dimmed (pictures 1 and 2) and GitHub Light (3 and 4), the label and the help text readable and the switch's track and thumb distinct in both"
     } finally {
         Stop-GuestApp
         foreach ($name in $names) { Set-GuestSetting $name $saved[$name] }
@@ -4029,6 +4091,9 @@ Test-Case "MT1" "A page, a note and the palette come in by motion" "with the mot
 Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B move the sidebar and the details pane over several frames, the page taking the width as they go, and the filter row slides open under the sidebar's header" {
     if (-not $noteName) { throw "D2 produced no note to open" }
     $kept = Enter-MotionTest
+    # Each pane is hidden and shown again below; should a key be lost, the files are put back as
+    # they were at the end, since the app keeps the panes' state across starts (PN1).
+    $panesBefore = Get-GuestPanes
     try {
         Start-GuestApp -Arguments $guestRepo, $noteName
         Wait-AppPage -TimeoutSec 15
@@ -4074,6 +4139,7 @@ Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B
             -Observed "CODEWIKI_MOTION_SCALE=8: $(($report | ForEach-Object { "$($_.Pane): open to midway $(Format-Share $_.Out), midway to closed $(Format-Share $_.In), closed to midway of opening $(Format-Share $_.Back)" }) -join '; '); filter row (the sidebar's part of the screen): before to midway $(Format-Share $row1), midway to open $(Format-Share $row2); read the screenshots: in each midway picture the pane is partly out and the page's text is laid out for a width between the two"
     } finally {
         Exit-MotionTest $kept
+        Restore-GuestPanes $panesBefore
     }
 }
 
@@ -4120,7 +4186,13 @@ Test-Case "MT4" "A click in the outline glides to the heading" "the note scrolls
             Move-Pointer -X $x -Y $y
             Hold-For 1.5 -Reason "MT4: the pointer rests on the entry before the press, as in OU1" -Exact
             Invoke-Device Mouse ClickButton @{ ButtonIndex = [uint32]1 }
-            $mid = Shot "glide-midway"
+            # Without a graphics card the guest draws the glide's first frame
+            # after the first picture (0.9.0, checkpoint Clean): take pictures
+            # until the body has started to move, at most six.
+            foreach ($try in 1..6) {
+                $mid = Shot "glide-midway"
+                if ((Get-ImageChange (& $path $before) (& $path $mid) -Region $body) -ge 0.01) { break }
+            }
             [void](Wait-ScreenStill -TimeoutSec 25 -MinSec 2 -QuietMs 1500 -What "the note stops gliding" -PassThru)
             $done = Shot "glide-done"
             $full = Get-ImageChange (& $path $before) (& $path $done) -Region $body
@@ -4218,6 +4290,9 @@ Test-Case "FB1" "Find in a note" "Ctrl+F opens the card; a short note moves down
     if (-not $short) { $short = $noteName }
     $taken = @()
     $path = { param($name) Join-Path $shots $name }
+    # The Edit-mode part hides both panes, and the app keeps that across starts (PN1): they are
+    # put back as they were when the case ends, or SF1 and the cases after it start without them.
+    $panesBefore = Get-GuestPanes
     try {
         Stop-GuestApp
         Set-GuestSetting "backdrop.txt" "off" prefs
@@ -4301,6 +4376,7 @@ Test-Case "FB1" "Find in a note" "Ctrl+F opens the card; a short note moves down
     } finally {
         Stop-GuestApp
         Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+        Restore-GuestPanes $panesBefore
     }
 }
 
@@ -4310,13 +4386,23 @@ Test-Case "FB1" "Find in a note" "Ctrl+F opens the card; a short note moves down
 # when the button is let go (the filter stays and the icon is lit, its tooltip names the filter,
 # and the icon brings the field back with its text); a click on a filtered row opens its note; the
 # field slides; and it stays when another window takes the focus (not proven on the host).
+# The sidebar header's search icon (lit while a filter is set), the first of its three buttons.
+# Measured on 224-filter-icon-back.png of report\vm-test-2026-12-11-0.9.0-gpu (nogpu 144, the
+# same pixels; window 992x688 at (16,12)): the button spans screen x 196 to 222 and y 70 to 87,
+# its middle (209,78). The old guess (222,58) hit the next button, "collapse all" (x 228 to 254).
+$layout.filterIcon = @(193, 66)
 Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree, stays when another window takes the focus, folds on a click elsewhere and keeps its filter, comes back with its text, and a click on a filtered row opens the note" {
     if (-not $noteName) { throw "D2 produced no note to open" }
     $taken = @()
     $path = { param($name) Join-Path $shots $name }
+    # The case needs the sidebar (and the page beside the details pane as a user has it): both
+    # panes shown before the start, whatever an earlier case left; put back as they were after.
+    $panesBefore = Get-GuestPanes
     try {
         Stop-GuestApp
         Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "sidebar.txt" "shown" prefs
+        Set-GuestSetting "details.txt" "shown" prefs
         Start-GuestApp -Arguments $guestRepo, "_HOME"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
@@ -4345,11 +4431,21 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
         $folded = Shot "filter-folded"; $taken += $folded
         $foldedChange = Get-ImageChange (& $path $away) (& $path $folded) -Region $region
         $isFolded = $foldedChange -ge 0.005
-        # The lit icon brings the field back with its text: its place is a guess (the header's right,
-        # first button), so the palette's command is the fallback and the case says which one worked.
-        $iconX = $info.Left + [int](222 * $info.Scale); $iconY = $info.Top + [int](58 * $info.Scale)
+        # The lit icon brings the field back with its text (layout filterIcon). The picture waits for
+        # the field: the sidebar's part of the screen (as a part of the small frames the waits
+        # compare) differs from the folded one, then the slide stands still. The palette's command
+        # stays the fallback, so that the row click below has its field; the case fails without it.
+        $iconX, $iconY = Get-LayoutPoint -Info $info -Name "filterIcon"
+        $screenSize = Get-GuestScreenSize
+        $thumb = @(
+            [int]($region[0] * $script:ThumbnailWidth / $screenSize.Width), [int]($region[1] * $script:ThumbnailHeight / $screenSize.Height),
+            [int]($region[2] * $script:ThumbnailWidth / $screenSize.Width), [int]($region[3] * $script:ThumbnailHeight / $screenSize.Height))
+        $foldedFrame = Get-ScreenFrame
         Send-RestedClick -X $iconX -Y $iconY
-        Wait-ScreenSettled -TimeoutSec 3
+        [void](Wait-Until -What "the filter field is back in the sidebar after a click on its icon" -TimeoutSec 4 -IntervalMs 200 {
+                (Get-ScreenShare $foldedFrame (Get-ScreenFrame) $thumb) -ge 0.03
+            })
+        Wait-ScreenSettled -TimeoutSec 3 -Region $thumb -What "the filter field has slid in"
         $icon = Shot "filter-icon-back"; $taken += $icon
         $byIcon = (Get-ImageChange (& $path $folded) (& $path $icon) -Region $region) -ge 0.005
         if (-not $byIcon) {
@@ -4369,13 +4465,14 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
         }
         Wait-ScreenSettled -TimeoutSec 3
         $taken += Shot "filter-row-clicked"
-        $ok = $filters -and $stays -and $isFolded -and $opened
-        Add-Result -Id "SF1" -Title "The sidebar's filter" -Expect "the field filters the tree, stays when the focus goes to the taskbar, folds on a click on the page, a click on a filtered row opens a note" `
+        $ok = $filters -and $stays -and $isFolded -and $byIcon -and $opened
+        Add-Result -Id "SF1" -Title "The sidebar's filter" -Expect "the field filters the tree, stays when the focus goes to the taskbar, folds on a click on the page, comes back by a click on the lit icon, a click on a filtered row opens a note" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "typed 'agents' after the palette's Filter notes: the sidebar changed $(if ($filters) { 'clearly' } else { 'little' }); with the taskbar clicked the field stayed: $stays; a click on the page folded it: $isFolded ($(Format-Share $foldedChange) of the sidebar changed); the icon (a guess at the header's first button) brought it back: $byIcon; a click on a row at y=$row opened a note: $opened; read the screenshots: filter-typed (the field with 'agents' and only the matching notes and their folders), filter-folded (the field gone, the tree still filtered, the search icon lit; its tooltip reads 'Filter notes: agents' when hovered), filter-icon-back (the field back with 'agents' in it), and the slide of the row in the pictures after the palette's Enter (MT2 catches it halfway)"
+            -Observed "panes before the case: sidebar '$($panesBefore.Sidebar)', details '$($panesBefore.Details)' (both set shown for it); typed 'agents' after the palette's Filter notes: the sidebar changed $(if ($filters) { 'clearly' } else { 'little' }); with the taskbar clicked the field stayed: $stays; a click on the page folded it: $isFolded ($(Format-Share $foldedChange) of the sidebar changed); a click on the lit icon at ($iconX,$iconY) brought it back: $byIcon$(if (-not $byIcon) { ' (the palette brought it back for the row click)' }); a click on a row at y=$row opened a note: $opened; read the screenshots: filter-typed (the field with 'agents' and only the matching notes and their folders), filter-folded (the field gone, the tree still filtered, the search icon lit; its tooltip reads 'Filter notes: agents' when hovered), filter-icon-back (the field back with 'agents' in it), and the slide of the row in the pictures after the palette's Enter (MT2 catches it halfway)"
     } finally {
         Stop-GuestApp
         Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+        Restore-GuestPanes $panesBefore
     }
 }
 
@@ -5175,9 +5272,9 @@ Test-Case "AS2" "Windows starts the app in the tray" "after a restart of Windows
         $info.Outer.Left -ge $info.Free.Left - $slack -and $info.Outer.Right -le $info.Free.Right + $slack
     $opened = Get-OpenedRepo
     $ok = $app.Count -eq 1 -and $windows -eq 0 -and $backendAlive -and $name -like "*cw-core*" -and $inside -and $opened -eq "cw-core"
-    Add-Result -Id "AS2" -Title "Windows starts the app in the tray" -Expect "one app with no window; backend healthy; the tray click shows the window inside the screen, on cw-core" `
+    Add-Result -Id "AS2" -Title "Windows starts the app in the tray" -Expect "one app with no window; backend healthy; the tray click shows the window inside the screen, on Home with cw-core open" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $b) `
-        -Observed "a minute after sign-in: app processes $($app.Count), with a window $windows; backend pid $($probe.backend.pid), health $($probe.backend.health); tooltip '$name'; the app's log says it opened '$opened'; after a click on the icon: $(Format-Window $info), inside the free part of the screen: $([bool]$inside); read the second screenshot for the title bar and the page"
+        -Observed "a minute after sign-in: app processes $($app.Count), with a window $windows; backend pid $($probe.backend.pid), health $($probe.backend.health); tooltip '$name'; the app's log names '$opened' as the open repository; after a click on the icon: $(Format-Window $info), inside the free part of the screen: $([bool]$inside); read the second screenshot: the title bar and Home (by design, 'Open the last repository' being off), with cw-core's recent row marked 'Open now'"
 }
 
 Test-Case "AS3" "Turn the start with Windows off, and on again" "off removes the value; on writes it again" {

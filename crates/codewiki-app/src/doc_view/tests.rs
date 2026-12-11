@@ -1,0 +1,192 @@
+use super::*;
+use crate::doc::{Cell, Column};
+
+fn table(rows: usize) -> Block {
+    let mut table = Table::new([Column::new("File")]);
+    for row in 0..rows {
+        table.row([Cell::text(row)]);
+    }
+    Block::Table(table)
+}
+
+#[test]
+fn a_short_table_is_one_strip_and_a_long_one_is_a_strip_a_row() {
+    let mut doc = Doc::new("Report");
+    doc.heading("Short");
+    doc.push(table(SPLIT_ROWS));
+    doc.push(table(SPLIT_ROWS + 1));
+    let strips = strips(&doc);
+    assert_eq!(
+        &strips[..4],
+        [
+            Strip::Title,
+            Strip::Block(0),
+            Strip::Block(1),
+            Strip::TableHead(2)
+        ]
+    );
+    assert_eq!(strips.len(), 4 + SPLIT_ROWS + 1);
+    assert_eq!(strips[4], Strip::TableRow(2, 0));
+    assert_eq!(strips.last(), Some(&Strip::TableRow(2, SPLIT_ROWS)));
+}
+
+/// A head word measured as 7 units a letter, a code character as 8.
+fn floors_of(table: &Table) -> Vec<f32> {
+    column_floors(table, |word| word.len() as f32 * 7.0, 8.0, None)
+}
+
+/// Padding on both sides, and the pixel to spare.
+const ROOM: f32 = 2.0 * CELL_PADDING.0 + 1.0;
+
+#[test]
+fn a_column_keeps_room_for_the_longest_word_of_its_head() {
+    // The Coverage page's table, where "Uncovered lines" ran over
+    // "Covered" in a narrow window.
+    let mut table = Table::new([
+        Column::new("File").weight(2.0),
+        Column::new("Covered"),
+        Column::numeric("Uncovered lines").weight(0.8),
+    ]);
+    table.row([
+        crate::doc::file("src/lib.rs").into(),
+        Cell::Share {
+            label: "40%".into(),
+            share: 0.4,
+            tone: Tone::Neutral,
+        },
+        Cell::text(3),
+    ]);
+    let floors = floors_of(&table);
+    // Room for "Uncovered", the head's longest word: it wraps between
+    // its words and never runs into the column before it.
+    assert_eq!(floors[2], 9.0 * 7.0 + ROOM);
+    // The share column keeps its bar and label, wider than its head.
+    assert_eq!(floors[1], SHARE_BAR + SHARE_GAP + SHARE_LABEL + ROOM);
+    // "lib.rs", the longest part of the path, beats the head "File".
+    assert_eq!(floors[0], 6.0 * 8.0 + ROOM);
+}
+
+#[test]
+fn a_path_breaks_only_after_a_slash() {
+    // The Code health table, where narrow paths broke inside a name
+    // ("src/ hook_brie fed.rs").
+    let mut table = Table::new([
+        Column::new("Score").weight(0.7),
+        Column::new("File").weight(1.4),
+        Column::new("Findings").weight(2.2),
+    ]);
+    for path in ["src/settings.rs", "src/hook_briefed.rs", "src/logs.rs"] {
+        table.row([
+            Cell::Share {
+                label: "9".into(),
+                share: 0.9,
+                tone: Tone::Success,
+            },
+            crate::doc::file(path).into(),
+            Cell::text("623 lines"),
+        ]);
+    }
+    let floors = floors_of(&table);
+    // "hook_briefed.rs" fits on a line of its own; "src/" may go above.
+    assert_eq!(floors[1], 15.0 * 8.0 + ROOM);
+    // The score column still makes room for its bar beside its label,
+    // so the bars end before the paths and "Score" stays on one line.
+    assert_eq!(floors[0], SHARE_BAR + SHARE_GAP + SHARE_LABEL + ROOM);
+    // Text that is not a path makes no floor: it wraps between words.
+    assert_eq!(floors[2], 8.0 * 7.0 + ROOM);
+}
+
+#[test]
+fn a_very_long_part_of_a_path_does_not_widen_the_table_without_end() {
+    let mut table = Table::new([Column::new("File")]);
+    let long = format!("src/{}.rs", "a".repeat(60));
+    table.row([crate::doc::file(&long).into()]);
+    assert_eq!(floors_of(&table)[0], PATH_PART_CAP as f32 * 8.0 + ROOM);
+}
+
+#[test]
+fn floors_that_do_not_fit_give_way_but_a_share_keeps_its_bar() {
+    // The Hotspots table: six columns in a narrow window.
+    let mut table = Table::new([
+        Column::new("Score").weight(0.9),
+        Column::new("File").weight(2.0),
+        Column::numeric("Commits"),
+        Column::numeric("Lines"),
+        Column::new("Main author"),
+        Column::numeric("Bus factor"),
+    ]);
+    table.row([
+        Cell::Share {
+            label: "42.0".into(),
+            share: 0.42,
+            tone: Tone::Neutral,
+        },
+        crate::doc::file("crates/codewiki-app/src/settings_pages.rs").into(),
+        Cell::text(12),
+        Cell::text(900),
+        Cell::text("someone"),
+        Cell::text(1),
+    ]);
+    let fit = |room| column_floors(&table, |word| word.len() as f32 * 7.0, 8.0, Some(room));
+    let wanted = floors_of(&table);
+    // With room for them all, nothing changes.
+    assert_eq!(fit(2000.0), wanted);
+    // In 404, the table stays inside its card: the floors shrink, each
+    // by the same share, and the score keeps its bar and label.
+    let narrow = fit(404.0);
+    let total: f32 = narrow.iter().sum();
+    assert!((total - 404.0).abs() < 0.01, "{narrow:?}");
+    assert_eq!(narrow[0], wanted[0]);
+    for (index, (floor, want)) in narrow.iter().zip(&wanted).enumerate().skip(1) {
+        assert!(
+            *floor < *want && *floor >= 2.0 * CELL_PADDING.0,
+            "{index}: {floor}"
+        );
+    }
+}
+
+#[test]
+fn rows_are_known_by_what_they_do_not_by_their_place() {
+    let row = |id: &str| Row::new(crate::icons::FOLDER, id, Action::OpenRepo(id.into()));
+    let before = row_keys(&[row("row-demo"), row("cw-core"), row("other")]);
+    // The first row is removed: the others keep their keys, and none
+    // takes over the removed row's, nor the state GPUI keeps under it.
+    let after = row_keys(&[row("cw-core"), row("other")]);
+    assert_eq!(after, before[1..]);
+    assert!(!after.contains(&before[0]));
+    // Two rows that do the same are still told apart.
+    let twins = row_keys(&[row("a"), row("a")]);
+    assert_ne!(twins[0], twins[1]);
+}
+
+#[test]
+fn an_empty_page_is_only_its_title() {
+    assert_eq!(strips(&Doc::default()), [Strip::Title]);
+}
+
+#[test]
+fn a_table_inside_a_card_stays_whole() {
+    let mut doc = Doc::new("Settings");
+    doc.push(Block::Card {
+        title: "Keys".into(),
+        chips: Vec::new(),
+        body: vec![table(SPLIT_ROWS * 3)],
+    });
+    assert_eq!(strips(&doc), [Strip::Title, Strip::Block(0)]);
+}
+
+#[test]
+fn a_live_update_keeps_the_place_the_page_still_has() {
+    let at = |item_ix: usize, offset: f32| ListOffset {
+        item_ix,
+        offset_in_item: Pixels::from(offset),
+    };
+    // A row added or removed below: the reader stays where they were.
+    assert_eq!(kept_top(at(5, 12.0), 30), at(5, 12.0));
+    assert_eq!(kept_top(at(0, 0.0), 1), at(0, 0.0));
+    // The page got shorter than where the reader was: its last strip.
+    assert_eq!(kept_top(at(20, 12.0), 8), at(7, 0.0));
+    assert_eq!(kept_top(at(8, 3.0), 8), at(7, 0.0));
+    // A page is never empty, yet nothing goes below the first strip.
+    assert_eq!(kept_top(at(3, 1.0), 0), at(0, 0.0));
+}

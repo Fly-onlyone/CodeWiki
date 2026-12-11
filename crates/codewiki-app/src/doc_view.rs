@@ -25,11 +25,11 @@ use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnimationExt as _, AnyElement, App, Bounds, Context, Div, ElementId, Entity, EntityId,
+    AnimationExt as _, AnyElement, App, Bounds, Context, Div, ElementId, Entity, EntityId, Font,
     FontWeight, HighlightStyle, Hsla, InteractiveElement as _, InteractiveText, IntoElement,
     ListAlignment, ListOffset, ListState, ParentElement as _, Pixels, Render, RenderOnce,
-    SharedString, StatefulInteractiveElement as _, Styled as _, StyledText, Window, div, img, list,
-    relative,
+    SharedString, StatefulInteractiveElement as _, Styled as _, StyledText, Window, div, font, img,
+    list, relative,
 };
 
 use crate::doc::{Action, Block, Cell, Choice, Doc, Row, SecretState, Span, Stat, Table};
@@ -145,6 +145,8 @@ struct Page {
     on_action: OnAction,
     controls: Option<Rc<Controls>>,
     search: Option<Rc<SearchSlot>>,
+    /// How wide a table on the page can be, when it is known.
+    room: Option<f32>,
 }
 
 impl Page {
@@ -336,15 +338,17 @@ impl Render for DocPage {
             self.zoom_seen = zoom::factor();
             self.list.remeasure();
         }
+        let gutter = reading::gutter(self.width, reading::WIDE_MEASURE);
         let page = Rc::new(Page {
             serial: self.serial,
             on_action: self.on_action.clone(),
             controls: None,
             search: self.search.clone(),
+            // Between the gutters, less the card's border.
+            room: Some((self.width - 2.0 * gutter - 2.0).max(0.0)),
         });
         let entrance = page.id("in");
         let (doc, strips) = (self.doc.clone(), self.strips.clone());
-        let gutter = reading::gutter(self.width, reading::WIDE_MEASURE);
         let count = strips.len();
         let items = list(self.list.clone(), move |index, window, cx| {
             let last = index + 1 == count;
@@ -395,7 +399,10 @@ fn draw_strip(
         )),
         Strip::TableHead(block) => match &doc.blocks[block] {
             Block::Table(table) => {
-                frame.child(table_text(card_piece(Piece::Top, cx)).child(table_head(table, cx)))
+                let floors = measured_floors(table, page.room, cx);
+                frame.child(
+                    table_text(card_piece(Piece::Top, cx)).child(table_head(table, &floors, cx)),
+                )
             }
             _ => frame,
         },
@@ -403,9 +410,12 @@ fn draw_strip(
             Block::Table(table) => {
                 let end = row + 1 == table.rows.len();
                 let piece = if end { Piece::Bottom } else { Piece::Middle };
+                // The same floors as the head's, so that the columns line up.
+                let floors = measured_floors(table, page.room, cx);
                 frame.when(end, |frame| frame.pb(px(BLOCK_GAP))).child(
                     table_text(card_piece(piece, cx)).child(table_row(
                         table,
+                        &floors,
                         row,
                         &block.to_string(),
                         page,
@@ -449,12 +459,17 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
         Block::Card { title, chips, body } => draw_card(title, chips, body, path, page, window, cx),
         Block::List { items, ordered } => draw_list(items, *ordered, path, page, cx),
         Block::Rows(rows) => {
+            // Each row is known by what it is, not by its place: see
+            // `row_keys`.
+            let keys = row_keys(rows);
             card(cx)
-                .child(v_flex().relative().py(px(8.)).children(
-                    rows.iter().enumerate().map(|(index, row)| {
-                        draw_row(row, page.id(&format!("{path}.{index}")), page)
-                    }),
-                ))
+                .child(
+                    v_flex().relative().py(px(8.)).children(
+                        rows.iter().zip(keys).map(|(row, key)| {
+                            draw_row(row, page.id(&format!("{path}.{key}")), page)
+                        }),
+                    ),
+                )
                 .into_any_element()
         }
         Block::Code { language, text } => code_block(language, text, cx),
@@ -728,6 +743,7 @@ pub fn column(
         on_action,
         controls: Some(controls),
         search: None,
+        room: None,
     };
     let muted = cx.theme().muted_foreground;
     let head = v_flex()
@@ -1021,68 +1037,4 @@ fn choices_row(label: &str, choices: &[Choice], path: &str, page: &Page, cx: &Ap
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::doc::{Cell, Column};
-
-    fn table(rows: usize) -> Block {
-        let mut table = Table::new([Column::new("File")]);
-        for row in 0..rows {
-            table.row([Cell::text(row)]);
-        }
-        Block::Table(table)
-    }
-
-    #[test]
-    fn a_short_table_is_one_strip_and_a_long_one_is_a_strip_a_row() {
-        let mut doc = Doc::new("Report");
-        doc.heading("Short");
-        doc.push(table(SPLIT_ROWS));
-        doc.push(table(SPLIT_ROWS + 1));
-        let strips = strips(&doc);
-        assert_eq!(
-            &strips[..4],
-            [
-                Strip::Title,
-                Strip::Block(0),
-                Strip::Block(1),
-                Strip::TableHead(2)
-            ]
-        );
-        assert_eq!(strips.len(), 4 + SPLIT_ROWS + 1);
-        assert_eq!(strips[4], Strip::TableRow(2, 0));
-        assert_eq!(strips.last(), Some(&Strip::TableRow(2, SPLIT_ROWS)));
-    }
-
-    #[test]
-    fn an_empty_page_is_only_its_title() {
-        assert_eq!(strips(&Doc::default()), [Strip::Title]);
-    }
-
-    #[test]
-    fn a_table_inside_a_card_stays_whole() {
-        let mut doc = Doc::new("Settings");
-        doc.push(Block::Card {
-            title: "Keys".into(),
-            chips: Vec::new(),
-            body: vec![table(SPLIT_ROWS * 3)],
-        });
-        assert_eq!(strips(&doc), [Strip::Title, Strip::Block(0)]);
-    }
-
-    #[test]
-    fn a_live_update_keeps_the_place_the_page_still_has() {
-        let at = |item_ix: usize, offset: f32| ListOffset {
-            item_ix,
-            offset_in_item: Pixels::from(offset),
-        };
-        // A row added or removed below: the reader stays where they were.
-        assert_eq!(kept_top(at(5, 12.0), 30), at(5, 12.0));
-        assert_eq!(kept_top(at(0, 0.0), 1), at(0, 0.0));
-        // The page got shorter than where the reader was: its last strip.
-        assert_eq!(kept_top(at(20, 12.0), 8), at(7, 0.0));
-        assert_eq!(kept_top(at(8, 3.0), 8), at(7, 0.0));
-        // A page is never empty, yet nothing goes below the first strip.
-        assert_eq!(kept_top(at(3, 1.0), 0), at(0, 0.0));
-    }
-}
+mod tests;

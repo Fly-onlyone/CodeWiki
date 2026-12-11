@@ -5229,6 +5229,14 @@ Test-Case "I1" "Restart Windows" "nothing of CodeWiki starts by itself; PATH kep
 # I1 has just shown that nothing starts by itself. The setting is reached
 # through the palette, which lists it for an installed copy.
 function Set-GuestAutostart {
+    # In a short -Only list the case before may have ended the app (0.9.0:
+    # the palette's keys went to the empty desktop): start it, and give it
+    # the keyboard.
+    if ((Get-GuestProcessCount "codewiki-app") -lt 1) {
+        Start-GuestApp -Arguments $guestRepo
+        Wait-AppPage -TimeoutSec 20
+    }
+    [void](Show-GuestWindow -ProcessName "codewiki-app")
     Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
     Send-Text "start with windows"; Wait-ScreenSettled -TimeoutSec 2
     $listed = Shot "autostart-in-palette"

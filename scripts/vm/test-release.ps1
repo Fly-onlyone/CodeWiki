@@ -187,6 +187,11 @@ if ($NoGpuSubset) { "-NoGpuSubset: running $($Only -join ', ')" }
 $logs = Join-Path $Report "logs"
 New-Item -ItemType Directory -Force $shots, $logs, (Join-Path $Report "recording") | Out-Null
 $Report = (Resolve-Path $Report).Path
+# Full paths: .NET (a screenshot's Save, a file read) resolves a relative path
+# against the process's directory, not PowerShell's location, and a scheduled
+# task without a working directory starts in System32.
+$shots = Join-Path $Report "screenshots"
+$logs = Join-Path $Report "logs"
 # Evidence of an earlier run into the same folder would mix with this one's.
 Get-ChildItem $shots -Filter "*.png" | Remove-Item -Force
 Get-ChildItem $shots -Directory | Remove-Item -Recurse -Force

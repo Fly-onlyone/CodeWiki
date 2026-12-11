@@ -8214,13 +8214,16 @@ Test-Case "MR2" "mistralrs serve -m Qwen/Qwen3-Embedding-0.6B" "README's command
     $wait = Wait-GuestServer -Url "http://127.0.0.1:1234/v1/models" -ServerProcess $mistralPattern -Seconds 1500 -Log $log
     $script:mistralQuant = "F32 (mistral.rs's choice on the processor)"
     $asWritten = "as written: $(($wait -split "`n" | Select-Object -First 1))"
-    if ($wait -notmatch "answered after" -and $wait -match "does not fit") {
+    # mistral.rs of 2026-12 says it otherwise: "Primary device cpu needs 656
+    # MiB (...), but only 561 MiB is usable under the memory goal."
+    $tooBig = "does not fit|is usable under the memory goal"
+    if ($wait -notmatch "answered after" -and $wait -match $tooBig) {
         # On 2026-11-22 README's command loaded the model as F32 (2272 MiB) and
         # refused: "This model does not fit on the devices [cpu (avail:
         # 1037MB)]". Its docs (reference/cli/serve.md) name --isq: "Quantize
         # the weights at load time (in-situ quantization, ISQ): a bit width".
         # Once more, 8-bit, which a machine with little free memory needs.
-        $asWritten += " ($(($wait -split "`n" | Where-Object { $_ -match 'does not fit' } | Select-Object -First 1).Trim()))"
+        $asWritten += " ($(($wait -split "`n" | Where-Object { $_ -match $tooBig } | Select-Object -First 1).Trim()))"
         $watch = Get-Date
         Start-LoggedServer -Exe $mistralExe -Log $log -ArgLine "serve -m $mistralModel --isq 8"
         $wait = Wait-GuestServer -Url "http://127.0.0.1:1234/v1/models" -ServerProcess $mistralPattern -Seconds 1500 -Log $log

@@ -524,3 +524,76 @@ fn symbol_of<'f>(facts: &'f RepoFacts, qualified: &str) -> &'f Symbol {
             panic!("no {qualified} in {all:#?}")
         })
 }
+
+/// The shape of `codewiki-app`: the crate root globs `app`, `app` re-exports
+/// some of its children with globs, and every child globs the crate root.
+/// Each path that resolves to nothing used to try every alias of the cycle
+/// (`app::a0::app::a1::…`) to the depth limit, which never ended on the
+/// real crate. The scan runs on a thread so that a regression fails here
+/// instead of hanging the test run.
+#[test]
+fn modules_that_glob_each_other_in_a_cycle_scan_quickly() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path().to_path_buf();
+    write(&r, "Cargo.toml", "[package]\nname = \"demo\"\n");
+    write(
+        &r,
+        "src/main.rs",
+        "mod app;\nmod util;\nuse app::*;\nuse util::*;\nfn main() { g0(); }\n",
+    );
+    write(&r, "src/util.rs", "pub fn helper() {}\npub fn new() {}\n");
+    let mut module = String::new();
+    for k in 0..5 {
+        module.push_str(&format!("mod a{k};\n"));
+        write(
+            &r,
+            &format!("src/app/a{k}.rs"),
+            &format!("use crate::*;\npub fn f{k}() {{}}\n"),
+        );
+    }
+    for k in 0..8 {
+        module.push_str(&format!("mod p{k};\n"));
+        write(
+            &r,
+            &format!("src/app/p{k}.rs"),
+            &format!(
+                "use crate::*;\npub fn g{k}() {{\n    helper();\n    f{}();\n    \
+                 Rc::new();\n    Thing::new();\n    std::time::Instant::now();\n    \
+                 nowhere();\n}}\n",
+                k % 5
+            ),
+        );
+    }
+    for k in 0..5 {
+        module.push_str(&format!("pub(crate) use a{k}::*;\n"));
+    }
+    for k in 0..8 {
+        module.push_str(&format!("pub(crate) use p{k}::*;\n"));
+    }
+    write(&r, "src/app/mod.rs", &module);
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(scan_repo(&r).unwrap());
+    });
+    let facts = rx
+        .recv_timeout(std::time::Duration::from_secs(30))
+        .expect("the scan of modules that glob each other ends");
+    for k in 0..8 {
+        let caller = format!("demo::app::p{k}::g{k}");
+        assert!(
+            edge_of(&facts, &caller, "demo::util::helper", EdgeKind::Calls).is_some(),
+            "{caller} calls helper"
+        );
+        let callee = format!("demo::app::a{0}::f{0}", k % 5);
+        assert!(
+            edge_of(&facts, &caller, &callee, EdgeKind::Calls).is_some(),
+            "{caller} calls {callee}"
+        );
+        assert_eq!(
+            edge_of(&facts, &caller, "demo::util::new", EdgeKind::Calls),
+            None
+        );
+    }
+    assert!(edge_of(&facts, "demo::main", "demo::app::p0::g0", EdgeKind::Calls).is_some());
+}

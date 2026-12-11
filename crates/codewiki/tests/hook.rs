@@ -507,7 +507,11 @@ fn an_open_stdin_does_not_hold_the_session() {
             assert!(status.success());
             return;
         }
-        if started.elapsed() > std::time::Duration::from_secs(3) {
+        // A hook that waited for the pipe would never end. The hook gives
+        // stdin a second, then builds the briefing; on a loaded machine
+        // that took over 3 s, so the deadline catches a hang, not a slow
+        // build.
+        if started.elapsed() > std::time::Duration::from_secs(30) {
             let _ = child.kill();
             panic!("the hook waited for stdin");
         }

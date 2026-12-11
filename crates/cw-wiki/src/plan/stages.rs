@@ -512,7 +512,8 @@ pub(super) fn file_notes(
 /// its unit. They come after the notes above, so that a repository with
 /// tests keeps every name it had before they got notes.
 pub(super) fn suite_notes(repo: &Repo, notes: &mut Vec<Planned>) -> Vec<Suite> {
-    let suites = suites::suites(&repo.tests, &repo.units);
+    let paths = repo.facts.files.iter().map(|f| f.path.as_str());
+    let suites = suites::suites(&repo.tests, &repo.units, paths);
     for suite in &suites {
         let unit = &repo.units.list[suite.unit];
         notes.push(Planned {

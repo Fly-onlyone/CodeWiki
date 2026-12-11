@@ -274,6 +274,12 @@ impl RenderCtx<'_> {
                 count(suite.files.len(), "file"),
                 count(suite.tests, "test")
             ),
+            Place::File(path) if suite.files.len() > 1 => format!(
+                "Tests of {whose} in {} and the files it holds as modules: {}, {}.",
+                path_span(path),
+                count(suite.files.len(), "file"),
+                count(suite.tests, "test")
+            ),
             Place::File(path) => format!(
                 "Tests of {whose} in {}: {}.",
                 path_span(path),

@@ -142,7 +142,15 @@ pub(crate) enum Verdict {
 
 /// The verdict for a note CodeWiki wrote that holds written work and has no
 /// place in the plan any more.
+///
+/// A note an agent explained is never deleted by a sync, whatever the
+/// reason the plan dropped it: once nothing is lost by its deletion it
+/// waits in the retire proposal (`Gone::Pending`), and its owner decides.
+/// One its owner kept as history stays.
 pub(crate) fn of_generated(entry: &NoteEntry, git: &Git) -> Verdict {
+    if entry.gone == Some(Gone::History) {
+        return Verdict::Keep(Gone::History);
+    }
     // The code it was written from is still being changed: a file deleted
     // and not committed may come back, and its note with it.
     let unsettled = git.changed().is_some_and(|changed| {
@@ -153,10 +161,12 @@ pub(crate) fn of_generated(entry: &NoteEntry, git: &Git) -> Verdict {
     });
     if unsettled {
         Verdict::Keep(Gone::Uncommitted)
-    } else if git.holds(entry) {
-        Verdict::Remove
-    } else {
+    } else if !git.holds(entry) {
         Verdict::Keep(Gone::Unsaved)
+    } else if entry.explained.is_some() {
+        Verdict::Keep(Gone::Pending)
+    } else {
+        Verdict::Remove
     }
 }
 

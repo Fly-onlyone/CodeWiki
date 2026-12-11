@@ -428,3 +428,129 @@ fn a_second_sync_of_a_tested_repository_writes_nothing() {
     let meta = VaultMeta::load(&dir.path().join("obsidian")).unwrap();
     assert_eq!(meta.manifest.template_version, 3);
 }
+
+const BIG: &str = "01-Core/engine/Tests of engine (big.rs).md";
+
+const BIG_PROTECTS: &str = "The forty tests pin the zero price from every side.";
+
+/// The tested fixture as a git repository, its suite of `big.rs` explained
+/// and everything committed.
+fn explained_big_suite() -> tempfile::TempDir {
+    let dir = tested_fixture();
+    run(dir.path());
+    explain(dir.path(), BIG, &[("What it protects", BIG_PROTECTS)], "");
+    git(dir.path(), &["init", "-q", "-b", "main"]);
+    commit_all(dir.path(), "code and wiki");
+    dir
+}
+
+#[test]
+fn a_test_target_split_into_module_files_keeps_its_suite_note() {
+    let dir = explained_big_suite();
+    let vault = dir.path().join("obsidian");
+    let before = entry_of(dir.path(), BIG);
+    assert_eq!(before.id, "suite:file:crates/engine/tests/big.rs");
+
+    // `big.rs` keeps no test and declares its parts, as cargo builds them:
+    // one test target, `--test big`, of three files.
+    let part = |from: usize| -> String {
+        let tests: String = (from..from + 20)
+            .map(|i| format!("#[test]\nfn zero_{i}() {{\n    let _ = Price::zero();\n}}\n\n"))
+            .collect();
+        format!("use engine::pricing::Price;\n\n{tests}")
+    };
+    write(
+        dir.path(),
+        "crates/engine/tests/big.rs",
+        "//! The big suite.\n\n#[path = \"big/low.rs\"]\nmod low;\n#[path = \"big/high.rs\"]\nmod high;\n",
+    );
+    write(dir.path(), "crates/engine/tests/big/low.rs", &part(0));
+    write(dir.path(), "crates/engine/tests/big/high.rs", &part(20));
+    commit_all(dir.path(), "split the big suite");
+
+    let report = run(dir.path());
+    assert!(report.removed.is_empty(), "{report:?}");
+    assert!(report.kept_gone.is_empty(), "{report:?}");
+    let after = entry_of(dir.path(), BIG);
+    assert_eq!(after.id, before.id);
+    assert_eq!(after.path, BIG);
+    assert!(after.explained.is_some());
+    assert_eq!(after.gone, None);
+    let note = read(&vault, BIG);
+    assert!(note.contains(BIG_PROTECTS), "{note}");
+    assert!(
+        note.contains(
+            "in `crates/engine/tests/big.rs` and the files it holds as modules: 3 files, 40 tests."
+        ),
+        "{note}"
+    );
+    assert!(
+        note.contains("`crates/engine/tests/big/low.rs` — 20 tests"),
+        "{note}"
+    );
+    assert!(
+        note.contains("Run: `cargo test -p engine --test big`."),
+        "{note}"
+    );
+    // The suite of the crate keeps the other files only.
+    let suite = read(&vault, SUITE);
+    assert!(!suite.contains("big/low.rs"), "{suite}");
+    let sources: Vec<&str> = after.sources.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(sources[0], "crates/engine/tests/big.rs");
+    assert!(sources.contains(&"crates/engine/tests/big/high.rs"));
+}
+
+#[test]
+fn an_explained_note_the_plan_drops_waits_in_a_retire_proposal() {
+    let dir = explained_big_suite();
+    let vault = dir.path().join("obsidian");
+    // With one test less `big.rs` joins the suite of its folder: the plan
+    // drops its note, while the code it describes still exists.
+    let many: String = (0..39)
+        .map(|i| format!("#[test]\nfn zero_{i}() {{\n    let _ = Price::zero();\n}}\n\n"))
+        .collect();
+    write(
+        dir.path(),
+        "crates/engine/tests/big.rs",
+        &format!("use engine::pricing::Price;\n\n{many}"),
+    );
+    commit_all(dir.path(), "one test less");
+    let explained = read(&vault, BIG);
+
+    let report = run(dir.path());
+    assert!(!report.removed.iter().any(|p| p == BIG), "{report:?}");
+    assert_eq!(read(&vault, BIG), explained);
+    assert_eq!(kept_gone(&report), [(BIG, cw_vault::Gone::Pending)]);
+    assert!(
+        report
+            .summary
+            .iter()
+            .any(|line| line.contains("explained by an agent") && line.contains(BIG)),
+        "{:?}",
+        report.summary
+    );
+    assert_eq!(
+        entry_of(dir.path(), BIG).gone,
+        Some(cw_vault::Gone::Pending)
+    );
+    let retire: Vec<proposal::Proposal> = proposal::list(&vault)
+        .unwrap()
+        .into_iter()
+        .filter(|p| p.kind == cw_vault::ProposalKind::Retire)
+        .collect();
+    assert_eq!(retire.len(), 1, "{retire:?}");
+    assert_eq!(retire[0].status, ProposalStatus::Pending);
+    assert_eq!(retire[0].retire.len(), 1);
+    assert_eq!(retire[0].retire[0].path, BIG);
+    assert!(retire[0].retire[0].cited.is_empty());
+    let text = proposal::proposed_text(&vault, &retire[0].id).unwrap();
+    assert!(
+        text.contains("the wiki has no note for what it describes any more"),
+        "{text}"
+    );
+
+    // The next sync finds the same and queues nothing new.
+    run(dir.path());
+    assert_eq!(proposal::list(&vault).unwrap().len(), 1);
+    assert!(vault.join(BIG).exists());
+}

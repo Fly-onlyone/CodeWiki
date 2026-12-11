@@ -243,7 +243,9 @@ fn command(crates: &[CrateInfo], files: &HashSet<String>, path: &str, kind: Test
         TestKind::Integration => {
             // A file directly in `tests/` is a test target, and so is a
             // folder there with a `main.rs`, whose other files are its
-            // modules. A folder without one (`tests/common/`) is shared code.
+            // modules. The files under `tests/<stem>/` beside a target
+            // `tests/<stem>.rs` are its modules too. A folder with neither
+            // (`tests/common/`) is shared code.
             let Some(inner) = rel
                 .strip_prefix("tests/")
                 .and_then(|r| r.strip_suffix(".rs"))
@@ -254,7 +256,8 @@ fn command(crates: &[CrateInfo], files: &HashSet<String>, path: &str, kind: Test
                 None => inner,
                 Some((stem, _)) => {
                     let main = join_path(&krate.dir, &format!("tests/{stem}/main.rs"));
-                    if !files.contains(&main) {
+                    let file = join_path(&krate.dir, &format!("tests/{stem}.rs"));
+                    if !files.contains(&main) && !files.contains(&file) {
                         return String::new();
                     }
                     stem
@@ -942,7 +945,10 @@ mod tests {
             krate("cw-wiki", "crates/cw-wiki", true),
             krate("tool", "", false),
         ];
-        let files: HashSet<String> = HashSet::from(["crates/cw-wiki/tests/cli/main.rs".into()]);
+        let files: HashSet<String> = HashSet::from([
+            "crates/cw-wiki/tests/cli/main.rs".into(),
+            "crates/cw-wiki/tests/api.rs".into(),
+        ]);
         let run = |path: &str, kind| command(&crates, &files, path, kind);
         assert_eq!(
             run("crates/cw-wiki/tests/health.rs", TestKind::Integration),
@@ -962,6 +968,17 @@ mod tests {
             assert_eq!(
                 run(path, TestKind::Integration),
                 "cargo test -p cw-wiki --test cli",
+                "{path}"
+            );
+        }
+        // Files under `tests/<stem>/` beside `tests/<stem>.rs` are its modules.
+        for path in [
+            "crates/cw-wiki/tests/api/repos.rs",
+            "crates/cw-wiki/tests/api/deep/flags.rs",
+        ] {
+            assert_eq!(
+                run(path, TestKind::Integration),
+                "cargo test -p cw-wiki --test api",
                 "{path}"
             );
         }

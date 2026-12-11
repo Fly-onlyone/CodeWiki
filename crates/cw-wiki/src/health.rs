@@ -542,9 +542,15 @@ pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
                 // Only a path that starts at a folder or file of the
                 // repository or the vault claims to be one of ours. A file of
                 // another project (MUI's `Tab/Tab.js`) or an API route
-                // (`releases/latest`) starts nowhere here.
+                // (`releases/latest`) starts nowhere here. Nor does a folder
+                // the scan skips (`dist`, `target`): build output is on one
+                // computer and not on another, and a note must get the same
+                // answer on each.
                 let first = path.split('/').next().unwrap_or(path);
-                if (root.join(first).exists() || vault.join(first).exists())
+                if (dirs.contains(first)
+                    || hashes.contains_key(first)
+                    || first == VAULT_DIR
+                    || vault.join(first).exists())
                     && !hashes.contains_key(path)
                     && !dirs.contains(path)
                     // Ignored paths (the vault, build output) are not indexed

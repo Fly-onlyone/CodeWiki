@@ -373,6 +373,9 @@ fn reports_documentation_drift_and_coverage() {
 fn checks_only_the_agents_sections_of_an_explained_note() {
     let dir = fixture();
     let root = dir.path();
+    // Build output the scan skips: there on this computer, not on another.
+    write(root, ".gitignore", "dist/\n");
+    write(root, "dist/app.js", "console.log(1);\n");
     let facts = cw_parse::scan_repo(root).unwrap();
     generate(root, &facts, &analyze(&facts), None).unwrap();
     let note = "01-Core/shapes/shapes.md";
@@ -380,7 +383,7 @@ fn checks_only_the_agents_sections_of_an_explained_note() {
         base: explanations::brief(root, note).unwrap().base,
         sections: vec![Written {
             heading: "How it works".into(),
-            text: "A file imports another as `./util/text`. The shapes once lived in `crates/lib/src/gone.rs`.".into(),
+            text: "A file imports another as `./util/text`. The shapes once lived in `crates/lib/src/gone.rs`. A build writes `dist/x.js`.".into(),
         }],
         model: Some("test-agent".into()),
         ..Submission::default()
@@ -396,7 +399,8 @@ fn checks_only_the_agents_sections_of_an_explained_note() {
         .map(|d| d.detail.as_str())
         .collect();
     // The rules' sections still say what the source's comment says
-    // (`crates/lib/shapes.toml`, a file a user may add): no drift there.
+    // (`crates/lib/shapes.toml`, a file a user may add): no drift there. Nor
+    // is `dist/x.js`, in a folder the scan skips.
     assert_eq!(
         dead,
         ["`crates/lib/src/gone.rs` is not in the repository"],

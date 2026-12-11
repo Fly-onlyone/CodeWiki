@@ -73,7 +73,7 @@ When the server is down, or does not know the model, the page shows a warning th
 ## On a clean Windows
 
 * `llama-server`, Lemonade's own `llama-server` and mistral.rs need the Microsoft Visual C++ Redistributable. A clean Windows has none. Without it, Windows reports a missing DLL, and Lemonade answers **llama-server failed to start**. Install the x64 redistributable from Microsoft first: [vc\_redist.x64.exe](https://aka.ms/vs/17/release/vc_redist.x64.exe).
-* On the processor, mistral.rs loads `Qwen/Qwen3-Embedding-0.6B` as F32, about 2.3 GB. If less is free, it refuses with **This model does not fit on the devices**. Add `--isq 8` to load it 8-bit.
+* On the processor, mistral.rs loads `Qwen/Qwen3-Embedding-0.6B` as F32, about 2.3 GB. If less is free, it refuses: older versions say **This model does not fit on the devices**, newer ones that the device **needs** so many MiB **but only** so many **is usable under the memory goal**. Add `--isq 8` to load it 8-bit.
 * For long texts with `llama-server`, start it with `-ub 2048 -b 2048`, or add those flags to the custom serve arguments of Llama for Windows.
 * Ollama takes about two seconds for a request whose length in tokens it has not seen since it loaded the model. A search by meaning can take that long with Ollama. The other servers answered in under 100 ms.
 

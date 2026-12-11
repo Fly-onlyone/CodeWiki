@@ -9,7 +9,7 @@ icon: plug
 
 The CodeWiki plugin for Codex gives Codex the same tools and the same session-start briefing as the Claude Code plugin. It adds three things:
 
-* **The `codewiki` MCP server.** It runs `codewiki-mcp`, the bridge Claude Code uses too, and gives Codex the 27 tools. See [MCP tools](mcp-tools.md).
+* **The `codewiki` MCP server.** It runs `codewiki-mcp`, the bridge Claude Code uses too, and gives Codex the 31 tools. See [MCP tools](mcp-tools.md).
 * **A session-start briefing.** On `startup`, `resume`, `clear` and `compact`, a hook runs `codewiki hook session-start --agent codex`. Codex adds what it prints as developer context. See [The session-start briefing](claude-code-plugin.md#the-session-start-briefing).
 * **Three skills.** `write-notes` writes the explanations of waiting notes. `using-codewiki` says which tool to call at each step of a change. `wiki-note-style` holds the house style of CodeWiki's notes, for when Codex edits a note in `obsidian/` by hand.
 

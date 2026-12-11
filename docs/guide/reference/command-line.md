@@ -37,7 +37,7 @@ A note you edited is never overwritten. `update` turns the change it wanted to m
 | Command                 | What it does                                                |
 | ----------------------- | ----------------------------------------------------------- |
 | `codewiki proposals`    | Lists the proposals that wait for review.                   |
-| `codewiki approve <id>` | Applies a proposal to its note.                             |
+| `codewiki approve <id> [--keep <note>]` | Applies a proposal to its note. For a proposal that deletes notes, `--keep <note path>` keeps that note; repeat it for each one. |
 | `codewiki reject <id>`  | Discards a proposal. The same change is not proposed again. |
 
 The command line decides one proposal at a time. To decide several at once, use the [Review](../the-app/review.md) page in the app.
@@ -105,6 +105,7 @@ Coding agents run this command themselves. You run it only to see what an agent 
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `codewiki hook session-start [--agent <agent>]` | Prints the briefing an agent gets when a session starts: whether the repository has a wiki, whether the wiki is stale, how many proposals and notes wait, and which tools read it. `--agent` is `claude-code` (the default) or `codex`. It writes nothing in the repository. On any error it prints nothing and exits with status 0. See [The session-start briefing](../agents/claude-code-plugin.md#the-session-start-briefing). |
 | `codewiki hook stop` | What Claude Code runs when a turn ends. With auto explaining on and the wiki behind a commit, it prints the answer that has Claude sync the wiki, once for each commit; otherwise nothing. It reads what Claude Code pipes in, so run by hand it prints nothing. See [The check at the end of a turn](../agents/claude-code-plugin.md#the-check-at-the-end-of-a-turn). |
+| `codewiki hook stats` | Prints the totals of the facts cards and search reminders the hooks gave agents: counts, sizes and times, never a path or a text. See [A file's facts before an edit](../agents/claude-code-plugin.md#a-files-facts-before-an-edit). |
 
 The Claude Code plugin runs it at the start of each session. The Codex plugin runs it with `--agent codex`; see [Codex](../agents/codex.md).
 

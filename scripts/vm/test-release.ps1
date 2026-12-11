@@ -1746,9 +1746,19 @@ function Invoke-Backend {
     if ($null -ne $Body) { $request.Body = ($Body | ConvertTo-Json -Depth 8 -Compress); $request.ContentType = 'application/json' }
     try { (Invoke-WebRequest @request).Content }
     catch {
-        $detail = ''
-        if ($_.Exception.Response) { try { $detail = (New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())).ReadToEnd() } catch { } }
-        "HTTP error: $($_.Exception.Message) $detail"
+        # Windows PowerShell 5.1 has read the refusal's body already: it is in
+        # ErrorDetails, and the response's stream is at its end (read again
+        # from the start only when ErrorDetails is empty).
+        $failure = $_
+        $detail = if ($failure.ErrorDetails -and $failure.ErrorDetails.Message) { $failure.ErrorDetails.Message } else { '' }
+        if (-not $detail -and $failure.Exception.Response) {
+            try {
+                $stream = $failure.Exception.Response.GetResponseStream()
+                if ($stream.CanSeek) { $stream.Position = 0 }
+                $detail = (New-Object System.IO.StreamReader($stream)).ReadToEnd()
+            } catch { }
+        }
+        "HTTP error: $($failure.Exception.Message) $detail"
     }
 }
 function Get-RepoId {
@@ -1932,8 +1942,9 @@ $layout = @{
     # The wiki map's third outline entry, "Operations" (32-view-wiki-map.png of the same run: its
     # text at screen (1392,392)): 176 px left of the right edge, 380 down.
     outlineOperations = @(-176, 380)
-    # The first row of the toolbar's Open recent menu, under its button (recentIcon). A guess
-    # until a screenshot of the menu is read; the case photographs the menu first.
+    # The first row of the toolbar's Open recent menu, under its button (recentIcon). Checked on
+    # 161-open-recent-menu.png of report\vm-test-2026-12-11-0.9.0-gpu (window 992x688 at (16,12)):
+    # the row spans screen x 414 to 754 at y 100 to 136, its name at (454,118).
     recentRow1  = @(440, 108)
 }
 function Get-LayoutPoint {
@@ -3221,11 +3232,12 @@ Test-Case "HM4" "Remove takes a project off Home's recent list" "a click on the 
 }
 
 # ---------------------------------------------------------------- HS1 to HS3, Home's search and Open recent (0.6.0)
-# Home has a search field above its list once a project has been opened: it
-# suggests the projects opened before (live.rs recent_matches: by name, then
-# by a word of the folder; at most eight, newest first; none for a project
-# never opened, a folder that is gone or a linked worktree). Down and Enter
-# open the chosen project, Escape empties the field and closes the list. The
+# Home has a search field above its list once a project has been opened. Since
+# 0.9.0 (ROADMAP M11, "Search in less room") it filters the list of recent
+# projects in place, with no drop-down: typing keeps the matching rows and
+# highlights the first (app/search.rs filter_recent, live::home_matches), Up
+# and Down move the highlight, Enter opens the highlighted project, Escape
+# empties the field and the whole list comes back (home_search_key). The
 # toolbar's Open recent button lists the other recent projects. The field has
 # the focus when Home is shown, and Ctrl+K must still open the palette from
 # it (broken in the first 0.6.0 build).
@@ -3284,10 +3296,14 @@ function Wait-AppRepository {
 
 $hsNames = "hs-alpha", "hs-beta"
 $hsReady = $false
+# The hs project opened last, which heads Home's list and the Open recent menu: hs-beta after the
+# registration, hs-alpha once HS1 has opened it.
+$hsNewest = "hs-beta"
 function Initialize-HsProjects {
     if ($script:hsReady) { return }
     foreach ($name in $hsNames) { [void](Register-GuestProject $name) }
     $script:hsReady = $true
+    $script:hsNewest = $hsNames[-1]
 }
 # The projects go with the last case of the group that runs.
 function Complete-HsCase {
@@ -3302,7 +3318,7 @@ function Complete-HsCase {
     }
 }
 
-Test-Case "HS1" "Home's search suggests recent projects" "typing in the field lists the projects opened before; Escape empties it; Down and Enter open the chosen project (the app's log says so)" {
+Test-Case "HS1" "Home's search filters recent projects" "typing in the field keeps the matching projects in Home's list, the first highlighted; Escape empties the field and the whole list is back; Down moves the highlight and Enter opens that project (the app's log says so)" {
     Initialize-HsProjects
     Stop-GuestApp
     Start-GuestApp -Arguments $guestRepo, "home:"
@@ -3316,31 +3332,33 @@ Test-Case "HS1" "Home's search suggests recent projects" "typing in the field li
     Wait-ScreenSettled -TimeoutSec 1
     $empty = Shot "home-search-empty"
     Send-Text "hs-"; Wait-ScreenSettled -TimeoutSec 3
-    $typed = Shot "home-search-suggestions"
+    $typed = Shot "home-search-filtered"
     Send-Keys "down"; Wait-ScreenSettled -TimeoutSec 1
     $chosen = Shot "home-search-down"
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
     $escaped = Shot "home-search-escape"
-    # Compared where the list opens, under the field in the page's column, not
-    # over the whole window: with a graphics card the backdrop drifts in the
-    # margins, and its 0.8 percent once outweighed half of the list's 1.6.
-    $under = @(($info.Left + [int]($info.Width / 2) - [int](400 * $info.Scale)), ($info.Top + [int](285 * $info.Scale)), [int](800 * $info.Scale), [int](150 * $info.Scale))
-    $listed = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $typed) -Region $under
-    $closed = Get-ImageChange (Join-Path $shots $typed) (Join-Path $shots $escaped) -Region $under
-    $back = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $escaped) -Region $under
-    # Again, and open the first project of the list.
+    # Compared on the rows of Home's list (they start 429 px below the window's top at this size,
+    # under 'Recent projects'), in the page's column, not over the whole window: with a graphics
+    # card the backdrop drifts in the margins. Filtered, cw-core's row gives way to hs-beta's and
+    # the third row goes.
+    $rows = @(($info.Left + [int]($info.Width / 2) - [int](400 * $info.Scale)), ($info.Top + [int](435 * $info.Scale)), [int](800 * $info.Scale), [int](165 * $info.Scale))
+    $filtered = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $typed) -Region $rows
+    $restored = Get-ImageChange (Join-Path $shots $typed) (Join-Path $shots $escaped) -Region $rows
+    $back = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $escaped) -Region $rows
+    # Again: typing highlights the first match (hs-beta, opened last), Down moves the highlight to
+    # the second (hs-alpha), Enter opens it.
     Send-Text "hs-"; Wait-ScreenSettled -TimeoutSec 3
     Send-Keys "down"; Wait-ScreenSettled -TimeoutSec 1
     $after = Get-GuestUtcNow
     Send-Keys "enter"
-    # The newest opened project heads the list: hs-beta.
-    $line = Wait-AppRepository -Name "hs-beta" -After $after
+    $line = Wait-AppRepository -Name "hs-alpha" -After $after
+    if ($line) { $script:hsNewest = "hs-alpha" }
     Wait-ScreenStill -TimeoutSec 4 -MinSec 1.5 -QuietMs 800 -What "the opened project is drawn"
     $opened = Shot "home-search-opened"
-    $ok = $listed -ge 0.03 -and $closed -ge 0.03 -and $back -lt 0.01 -and [bool]$line
-    Add-Result -Id "HS1" -Title "Home's search suggests recent projects" -Expect "a list under the field for 'hs-' (two projects); Escape empties the field and closes the list; Down, Enter opens a project" `
+    $ok = $filtered -ge 0.03 -and $restored -ge 0.03 -and $back -lt 0.01 -and [bool]$line
+    Add-Result -Id "HS1" -Title "Home's search filters recent projects" -Expect "typing 'hs-' leaves hs-beta (highlighted) and hs-alpha in Home's list; Escape empties the field and the whole list is back; typed again, Down, Enter opens hs-alpha" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($empty, $typed, $chosen, $escaped, $opened) `
-        -Observed "typed 'hs-' with hs-alpha and hs-beta opened before: $([math]::Round($listed * 100, 1)) percent of the band under the field changed with the list; Down; Escape: $([math]::Round($closed * 100, 1)) percent changed back, $([math]::Round($back * 100, 1)) percent from the empty field; typed again, Down, Enter: the app's log says '$line'; read the screenshots: the empty field; the list 'Recent projects' with hs-beta above hs-alpha and no row marked; the same list with hs-beta marked after Down; the empty field with no list; the opened project"
+        -Observed "typed 'hs-' with hs-alpha and hs-beta opened before: $([math]::Round($filtered * 100, 1)) percent of the list's rows changed; Down; Escape: $([math]::Round($restored * 100, 1)) percent changed back, $([math]::Round($back * 100, 1)) percent from the empty field; typed again, Down, Enter: the app's log says '$line'; read the screenshots: the empty field over cw-core (open now), hs-beta, hs-alpha; the list filtered to hs-beta (highlighted) and hs-alpha; hs-alpha highlighted after Down; the empty field and all three rows again; hs-alpha opened"
     Stop-GuestApp
     Complete-HsCase "HS1"
 }
@@ -3356,13 +3374,15 @@ Test-Case "HS2" "The toolbar's Open recent menu" "the button opens a menu of the
     $x, $y = Get-LayoutPoint -Info $info -Name "recentRow1"
     $after = Get-GuestUtcNow
     Send-RestedClick -X $x -Y $y
-    # The menu lists the newest project first: hs-beta.
-    $line = Wait-AppRepository -Name "hs-beta" -After $after
+    # The menu lists the project opened last first: hs-beta after the registration, hs-alpha
+    # after HS1 opened it.
+    $first = $script:hsNewest
+    $line = Wait-AppRepository -Name $first -After $after
     Wait-ScreenStill -TimeoutSec 4 -MinSec 1.5 -QuietMs 800 -What "the opened project is drawn"
     $opened = Shot "open-recent-opened"
-    Add-Result -Id "HS2" -Title "The toolbar's Open recent menu" -Expect "a menu under the button with hs-alpha and hs-beta (not the open cw-core); a click on its first row opens that project" `
+    Add-Result -Id "HS2" -Title "The toolbar's Open recent menu" -Expect "a menu under the button with hs-alpha and hs-beta (not the open cw-core), the one opened last first; a click on its first row opens that project" `
         -Status $(if ($line) { "pass" } else { "fail" }) -Shots @($menu, $opened) `
-        -Observed "window placed at 992x688 on cw-core's wiki map; clicked the Open recent button, then the menu's first row at the layout point recentRow1: the app's log says '$line'; read the first screenshot: a menu under the button listing the recent projects other than cw-core"
+        -Observed "window placed at 992x688 on cw-core's wiki map; clicked the Open recent button, then the menu's first row ($first, opened last) at the layout point recentRow1: the app's log says '$line'; read the first screenshot: a menu under the button listing the recent projects other than cw-core, $first first"
     Stop-GuestApp
     Complete-HsCase "HS2"
 }
@@ -4138,23 +4158,41 @@ Test-Case "MT5" "A toast rises, fades in and leaves" "a toast made by a sync fro
         $base = Shot "toast-before"
         $mark = Get-AppLogMark
         $edit = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + "`nAdd-PvProposal '$pvUiDir' 'vmtoast' -Sync")
-        $sheet = Save-ShotBurst "toast-frames" -Seconds 60 -Every 0.5 -Until { [bool](Get-AppLogSince $mark "toast review:") } -TailSec 12
+        # The frames catch the rise and fade-in (stretched eight times) and the toast in place.
+        $sheet = Save-ShotBurst "toast-frames" -Seconds 60 -Every 0.5 -Until { [bool](Get-AppLogSince $mark "toast review:") } -TailSec 8
         $frames = @($script:BurstFrames)
-        # The toast is at the bottom right of the window.
-        $region = @(($info.Right - [int](480 * $info.Scale)), ($info.Bottom - [int](170 * $info.Scale)), [int](480 * $info.Scale), [int](170 * $info.Scale))
+        # The toast's card sits 25 px in from the window's right and bottom edges, 318 x 77 at this
+        # size (210-toast-frames of report\vm-test-2026-12-11-0.9.0-gpu: the card at screen x 1225
+        # to 1543, y 729 to 806, window right 1568, bottom 832). The region holds it with a margin
+        # and little of the page. The card is dark on the dark page, so only its text and edges
+        # differ: in place it changes about 19 percent of this region (0 without it; 3.6 percent of
+        # the old 480 x 170 one, whose bar of 4 saw it in 1 of 11 frames), so the bar is 2 percent.
+        $region = @(($info.Right - [int](360 * $info.Scale)), ($info.Bottom - [int](120 * $info.Scale)), [int](352 * $info.Scale), [int](112 * $info.Scale))
         $changes = @($frames | ForEach-Object { Get-ImageChange (Join-Path $shots $base) $_ -Region $region })
-        $visible = @(0..($changes.Count - 1) | Where-Object { $changes[$_] -ge 0.04 })
+        $visible = @(0..($changes.Count - 1) | Where-Object { $changes[$_] -ge 0.02 })
         $appeared = $visible.Count -gt 0
-        $gone = $appeared -and $changes.Count -gt 0 -and $changes[-1] -lt 0.01 -and $visible[-1] -lt ($changes.Count - 1)
-        $seen = if ($appeared) { [math]::Round(((Get-Item $frames[$visible[-1]]).LastWriteTime - (Get-Item $frames[$visible[0]]).LastWriteTime).TotalSeconds, 1) } else { 0 }
+        # The app stretches the toast's stay with the motion too (notify.rs: scaled(TOAST_HOLD), 6 s,
+        # so 48 s here, and its exit 120 ms to about 1 s): wait for the corner to be empty again.
+        $leftAt = $null
+        if ($appeared) {
+            $probe = Join-Path (Split-Path -Parent $frames[0]) "probe.png"
+            $leftAt = Wait-Until -What "MT5: the toast has left its corner (its 6 s stay stretched eight times)" -TimeoutSec 90 -IntervalMs 2000 {
+                Save-Screenshot $probe | Out-Null
+                if ((Get-ImageChange (Join-Path $shots $base) $probe -Region $region) -lt 0.01) { Get-Date }
+            }
+            Remove-Item $probe -Force -ErrorAction SilentlyContinue
+        }
+        $empty = Shot "toast-gone"
+        $gone = $appeared -and [bool]$leftAt -and (Get-ImageChange (Join-Path $shots $base) (Join-Path $shots $empty) -Region $region) -lt 0.01
+        $seen = if ($appeared -and $leftAt) { [math]::Round(($leftAt - (Get-Item $frames[$visible[0]]).LastWriteTime).TotalSeconds, 1) } else { 0 }
         $toast = [bool](Get-AppLogSince $mark "toast review:")
         Invoke-GuestBackendScript -Script (@'
 $id = Get-RepoId 'pv-ui'
 foreach ($proposal in @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Where-Object { $_.status -eq 'pending' })) { Invoke-Backend POST "/v1/repos/$id/proposals/$($proposal.id)/reject" | Out-Null }
 '@) | Out-Null
-        Add-Result -Id "MT5" -Title "A toast rises, fades in and leaves" -Expect "the log says 'toast review:'; the toast is in the frames and gone by the last" `
-            -Status $(if ($toast -and $appeared -and $gone) { "pass" } else { "fail" }) -Shots @($sheet) -Output ($edit.Output) `
-            -Observed "a proposal queued by a sync from outside while the window was open at CODEWIKI_MOTION_SCALE=8: the app logged a review toast: $toast; $($frames.Count) frames, the toast's corner differed from the empty one in $($visible.Count) of them, over about $seen s, and the last frame had it gone: $gone; read the contact sheet: the toast first lower and fainter (it rises 16 px), then in place for some seconds, then gone"
+        Add-Result -Id "MT5" -Title "A toast rises, fades in and leaves" -Expect "the log says 'toast review:'; the toast is in the frames; its corner is empty again after its stay (6 s, stretched to about 48 s)" `
+            -Status $(if ($toast -and $appeared -and $gone) { "pass" } else { "fail" }) -Shots @($sheet, $empty) -Output ($edit.Output) `
+            -Observed "a proposal queued by a sync from outside while the window was open at CODEWIKI_MOTION_SCALE=8: the app logged a review toast: $toast; $($frames.Count) frames, the toast's corner differed from the empty one in $($visible.Count) of them; the corner was empty again about $seen s after the first of them (6 s times 8 expected), gone: $gone; read the contact sheet: the toast first lower and fainter (it rises 16 px), then in place; the last screenshot: the corner empty"
     } finally {
         Exit-MotionTest $kept
         Set-GuestSetting "proposal-review.txt" $beforeMode
@@ -4165,12 +4203,18 @@ foreach ($proposal in @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertF
 # ---------------------------------------------------------------- FB1, the find bar
 # Ctrl+F opens a card over a note's page, with the field, the counter ("3/12") and the steps;
 # Enter and Shift+Enter step, Escape closes it. 0.9.0 gave the page room above the note, so
-# that the card covers nothing: a short note moves down 66 px (and a long one's title can
-# scroll out from under the card), and in a narrow pane the card holds the field and the close
-# button only (the counter comes back first when the pane is wider, then the step buttons).
-Test-Case "FB1" "Find in a note" "Ctrl+F opens the card and a short note moves down 66 px, typing marks the matches, Enter and Shift+Enter step, Escape closes the card and the note goes back; in Edit mode the card keeps to the preview and gets longer as the pane widens" {
+# that the card covers nothing. Which way depends on the note (ROADMAP, "Known issues", fixed
+# 2026-12-06): a note shorter than its view moves down 66 px when the card opens; a longer one
+# stays where it is, its title under the card, and has 66 px of room above its start, so that
+# a turn of the wheel up brings the title out from under the card. The case finds out which the
+# note is, as the app does: whether the note scrolls at all (at 992x688 every note of cw-core's
+# wiki is longer than its view, 'Build and Test' too, which the 0.9.0 pass took for short). In
+# a narrow pane the card holds the field and the close button only (the counter comes back
+# first when the pane is wider, then the step buttons).
+Test-Case "FB1" "Find in a note" "Ctrl+F opens the card; a short note moves down 66 px, a long one stays and a turn of the wheel up then moves it down 66 px; typing marks the matches, Enter and Shift+Enter step, Escape closes the card and the note goes back; in Edit mode the card keeps to the preview and gets longer as the pane widens" {
     if (-not $noteName) { throw "D2 produced no note to open" }
-    $short = (Invoke-GuestScript -Script "Set-Location '$guestRepo'; (Get-ChildItem obsidian -Recurse -File -Filter *.md | Where-Object { `$_.Name -notmatch '^_' -and `$_.Length -gt 400 } | Sort-Object Length | Select-Object -First 1).BaseName").Output.Trim()
+    # The note with the fewest lines that has the word looked for at least three times.
+    $short = (Invoke-GuestScript -Script "Set-Location '$guestRepo'; (Get-ChildItem obsidian -Recurse -File -Filter *.md | Where-Object { `$_.Name -notmatch '^_' -and `$_.Length -gt 400 -and ([regex]::Matches([IO.File]::ReadAllText(`$_.FullName), '(?i)the')).Count -ge 3 } | Sort-Object { @(Get-Content `$_.FullName | Where-Object { `$_.Trim() }).Count }, Length | Select-Object -First 1).BaseName").Output.Trim()
     if (-not $short) { $short = $noteName }
     $taken = @()
     $path = { param($name) Join-Path $shots $name }
@@ -4182,13 +4226,36 @@ Test-Case "FB1" "Find in a note" "Ctrl+F opens the card and a short note moves d
         Hold-For 1.5 -Reason "the page's entrance animation"
         $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
+        $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](120 * $info.Scale)), [int](380 * $info.Scale), [int](380 * $info.Scale))
+        # The part of the note's column below the card (the card ends about 190 px below the
+        # window's top), for the move that the wheel makes with the card standing still.
+        $belowCard = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](200 * $info.Scale)), [int](380 * $info.Scale), [int](300 * $info.Scale))
+        $overBody = @(($info.Left + [int](500 * $info.Scale)), ($info.Top + [int](400 * $info.Scale)))
+        # Short or long, by the app's own rule: a note longer than its view scrolls.
+        Move-Pointer -X $overBody[0] -Y $overBody[1]
+        Wait-ScreenSettled -TimeoutSec 2
+        $atTop = Shot "find-note-top"; $taken += $atTop
+        Send-Scroll -Notches -3; Wait-ScreenSettled -TimeoutSec 3
+        $scrolled = Shot "find-note-scrolled"; $taken += $scrolled
+        $long = (Get-ImageChange (& $path $atTop) (& $path $scrolled) -Region $body) -ge 0.01
+        Send-Scroll -Notches 6; Wait-ScreenSettled -TimeoutSec 3
         Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
         Wait-ScreenSettled -TimeoutSec 3
         $before = Shot "find-before"; $taken += $before
         Send-Keys "ctrl+f"; Wait-ScreenSettled -TimeoutSec 2
         $card = Shot "find-card"; $taken += $card
-        $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](120 * $info.Scale)), [int](380 * $info.Scale), [int](380 * $info.Scale))
-        $shift = Get-VerticalShift -Before (& $path $before) -After (& $path $card) -Region $body -Max ([int](120 * $info.Scale))
+        # Measured below the card, which is in the second picture and not the first.
+        $shift = Get-VerticalShift -Before (& $path $before) -After (& $path $card) -Region $belowCard -Max ([int](120 * $info.Scale))
+        $room = $null
+        if ($long) {
+            # The long note stays; a turn of the wheel up shows the room above its start.
+            Move-Pointer -X $overBody[0] -Y $overBody[1]
+            Send-Scroll -Notches 3; Wait-ScreenSettled -TimeoutSec 3
+            Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+            Wait-ScreenSettled -TimeoutSec 2
+            $up = Shot "find-room-above"; $taken += $up
+            $room = Get-VerticalShift -Before (& $path $card) -After (& $path $up) -Region $belowCard -Max ([int](120 * $info.Scale))
+        }
         $expected = [int](66 * $info.Scale)
         # A word every note has, so that there are many matches.
         Send-Text "the"; Wait-ScreenSettled -TimeoutSec 2
@@ -4221,10 +4288,16 @@ Test-Case "FB1" "Find in a note" "Ctrl+F opens the card and a short note moves d
             $taken += Shot "find-edit-wide"
             Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
         }
-        $moved = [math]::Abs($shift.Shift - $expected) -le [int](10 * $info.Scale)
-        Add-Result -Id "FB1" -Title "Find in a note" -Expect "the short note moves down about 66 px with the card and back when it closes; Enter steps the marks" `
+        $near = { param($measured, $wanted) [math]::Abs($measured.Shift - $wanted) -le [int](10 * $info.Scale) }
+        $moved = if ($long) { (& $near $shift 0) -and $room -and (& $near $room $expected) } else { & $near $shift $expected }
+        $how = if ($long) {
+            "longer than its view (the wheel scrolled it): Ctrl+F moved its body down $($shift.Shift) px (expected 0, misfit $($shift.Misfit)), then a turn of the wheel up moved it down $($room.Shift) px (expected about $expected, misfit $($room.Misfit))"
+        } else {
+            "shorter than its view (the wheel did not scroll it): Ctrl+F moved its body down $($shift.Shift) px (expected about $expected, misfit $($shift.Misfit))"
+        }
+        Add-Result -Id "FB1" -Title "Find in a note" -Expect "a short note moves down about 66 px with the card, a long one stays and has 66 px of room above it; back when the card closes; Enter steps the marks" `
             -Status $(if ($moved -and $restored -lt 0.01 -and $stepped -ge 0.0005) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "the note '$short' at 992x688: Ctrl+F moved its body down $($shift.Shift) px (expected about $expected, misfit $($shift.Misfit)); Enter changed $(Format-Share $stepped) of its body, Escape left $(Format-Share $restored) of it different from before; read the screenshots: the card at the top right with the field, the counter such as '3/12' and the step buttons (find-card to find-shift-enter), the marks on the matches, the lit one moving with Enter and Shift+Enter, the note's title below the card; find-edit-narrow: the card holds the field and the close button only and stays inside the preview; find-edit-wide (both panes hidden): the counter has come back, then the step buttons"
+            -Observed "the note '$short' at 992x688, $how; Enter changed $(Format-Share $stepped) of its body, Escape left $(Format-Share $restored) of it different from before; read the screenshots: the card at the top right with the field, the counter such as '3/12' and the step buttons (find-card to find-shift-enter), the marks on the matches, the lit one moving with Enter and Shift+Enter, the note's title below the card; find-edit-narrow: the card holds the field and the close button only and stays inside the preview; find-edit-wide (both panes hidden): the counter has come back, then the step buttons"
     } finally {
         Stop-GuestApp
         Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
@@ -5562,9 +5635,24 @@ $global:LASTEXITCODE = 0
     # The account's own connectors (mail, drive and the like) come with the
     # login. They are not this test's business: they are asked to stay out, and
     # only lines that name codewiki are kept.
+    # Claude Code checks no MCP server in a folder the user has not trusted
+    # ("Not checked (folder not trusted; run `claude` here)"). A user answers
+    # the trust question once, in the first interactive `claude` there, and
+    # Claude Code records the answer as projects.<repository root, forward
+    # slashes>.hasTrustDialogAccepted in ~/.claude.json; the case records the
+    # same answer for the repository, keeping every other key of the file.
     Test-Case "CC4" "The plugin's MCP server connects" "claude mcp list shows plugin:codewiki:codewiki as connected" {
         $run = Invoke-GuestScript -TimeoutSec 300 -Script (@'
 Set-Location '{{REPO}}'
+$configFile = Join-Path $env:USERPROFILE ".claude.json"
+$config = if (Test-Path $configFile) { Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json } else { New-Object psobject }
+if (-not $config.PSObject.Properties["projects"]) { $config | Add-Member -NotePropertyName projects -NotePropertyValue (New-Object psobject) }
+$key = '{{REPO}}'.Replace('\', '/')
+if (-not $config.projects.PSObject.Properties[$key]) { $config.projects | Add-Member -NotePropertyName $key -NotePropertyValue (New-Object psobject) }
+$project = $config.projects.$key
+if ($project.PSObject.Properties["hasTrustDialogAccepted"]) { $project.hasTrustDialogAccepted = $true } else { $project | Add-Member -NotePropertyName hasTrustDialogAccepted -NotePropertyValue $true }
+[System.IO.File]::WriteAllText($configFile, ($config | ConvertTo-Json -Depth 100), (New-Object System.Text.UTF8Encoding $false))
+"folder trusted: $((Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json).projects.$key.hasTrustDialogAccepted)"
 $env:ENABLE_CLAUDEAI_MCP_SERVERS = "false"
 $lines = @(& "$env:USERPROFILE\.local\bin\claude.exe" mcp list 2>&1 | ForEach-Object { "$_" })
 "mcp exit: $LASTEXITCODE"
@@ -5575,7 +5663,7 @@ $global:LASTEXITCODE = 0
         $ok = $run.Output -match "plugin:codewiki:codewiki.*Connected"
         Add-Result -Id "CC4" -Title "The plugin's MCP server connects" -Expect "plugin:codewiki:codewiki is connected" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-            -Observed $(if ($ok) { "'claude mcp list' in the repository: plugin:codewiki:codewiki is connected (README names it so)" } else { "not connected; see the output" })
+            -Observed $(if ($ok) { "'claude mcp list' in the repository, trusted the way Claude Code records it: plugin:codewiki:codewiki is connected (README names it so)" } else { "not connected; see the output" })
     }
 
     # One real session: Claude is asked to call get_overview. The session's
@@ -6613,7 +6701,10 @@ $list = @($notes | ConvertFrom-Json)
 $sync = (Invoke-Backend POST "/v1/repos/$id/update" $null 600) -replace '\s+', ' '
 "sync: $sync"
 if ('{{PROPOSAL}}') {
-    "approve: " + ((Invoke-Backend POST "/v1/repos/$id/proposals/{{PROPOSAL}}/approve") -replace '\s+', ' ')
+    # The route reads an optional JSON body (the notes to keep); a POST without one goes out from
+    # Windows PowerShell as a form and is refused with 415 before the wiki is read. The app sends
+    # {} for a proposal that deletes nothing.
+    "approve: " + ((Invoke-Backend POST "/v1/repos/$id/proposals/{{PROPOSAL}}/approve" @{}) -replace '\s+', ' ')
     "reject: " + ((Invoke-Backend POST "/v1/repos/$id/proposals/{{PROPOSAL}}/reject") -replace '\s+', ' ')
 }
 $global:LASTEXITCODE = 0
@@ -6638,8 +6729,12 @@ $global:LASTEXITCODE = 0
     Send-Text "sync wiki"; Wait-ScreenSettled -TimeoutSec 2
     Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 8
     $refused = Shot "newer-wiki-sync-refused"
-    $bad = @(Get-AppLogSince $mark "unknown variant| ERROR ")
-    $everything = @(Get-AppLogSince 0 "unknown variant")
+    # The refusal itself quotes serde's "unknown variant" inside the newer-version words, at Warn:
+    # that line is the expected answer. A line at Error, or "unknown variant" without those words
+    # (the kind's error let through bare), is the defect.
+    $isBad = { param($text) $text -match " ERROR " -or ($text -match "unknown variant" -and $text -notmatch "cannot be read by this version of CodeWiki") }
+    $bad = @(Get-AppLogSince $mark "unknown variant| ERROR " | Where-Object { & $isBad $_ })
+    $everything = @(Get-AppLogSince 0 "unknown variant" | Where-Object { & $isBad $_ })
     Stop-GuestApp
     Remove-GuestProjects "nv-demo"
     $line = { param($key) if (($api.Output + "`n" + $cli.Output + "`n" + $made.Output) -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
@@ -6653,7 +6748,7 @@ $global:LASTEXITCODE = 0
     $ok = $reads -and $syncRefused -and $proposalId -and $decideRefused -and $cliRefused -and $clean -and $bad.Count -eq 0 -and $everything.Count -eq 0 -and (& $line "future line differs") -eq "True"
     Add-Result -Id "NV1" -Title "A wiki written by a newer CodeWiki" -Expect "the wiki reads without the future note; sync, approval and rejection are refused with the newer-version words; git clean; no Error and no 'unknown variant' in the app's log" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($page, $refused) -Output ($made.Output + "`n" + $api.Output + "`n" + $cli.Output + "`n" + ($bad -join "`n")) `
-        -Observed "kinds in the wiki this version wrote: $kinds$(if ($kinds -notmatch 'suite|workflow') { ' (neither suite nor workflow: the demo has a workflow file and a test file, so read the notes list)' }); a line of kind future_* appended and committed; the backend lists the notes without it and with _HOME: $reads; its sync: '$((& $line 'sync'))'; approving and rejecting the waiting proposal ($proposalId): refused with the words $decideRefused; the command line's sync exit $(& $line 'cli sync exit'): refused $cliRefused; git status after: $(& $line 'git status'); the app on the wiki: page drawn, lines with 'unknown variant' or Error in its log: $($bad.Count) since the palette's 'sync wiki', $($everything.Count) in all; read the screenshots: the first is Home with no red banner, the second what the palette's sync wiki showed (a refusal or nothing, no banner about a variant)"
+        -Observed "kinds in the wiki this version wrote: $kinds$(if ($kinds -notmatch 'suite|workflow') { ' (neither suite nor workflow: the demo has a workflow file and a test file, so read the notes list)' }); a line of kind future_* appended and committed; the backend lists the notes without it and with _HOME: $reads; its sync: '$((& $line 'sync'))'; approving and rejecting the waiting proposal ($proposalId): refused with the words $decideRefused; the command line's sync exit $(& $line 'cli sync exit'): refused $cliRefused; git status after: $(& $line 'git status'); the app on the wiki: page drawn, lines at Error or with 'unknown variant' outside the newer-version refusal in its log: $($bad.Count) since the palette's 'sync wiki', $($everything.Count) in all; read the screenshots: the first is Home with no red banner, the second what the palette's sync wiki showed (a refusal or nothing, no banner about a variant)"
 }
 
 # `auto` review's order in the session-start briefing: while a proposal waits that nobody holds,

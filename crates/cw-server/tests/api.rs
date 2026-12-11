@@ -30,6 +30,18 @@ fn no_model_server() {
     ));
 }
 
+/// The program around a test's server. Its embedder is the process's, the
+/// word-form one [`no_model_server`] chose, and the server never replaces
+/// it: tests run in parallel in this process, and a test that points its
+/// server's embedder at a stand-in that answers once would have another
+/// test's update or search take that answer.
+pub(crate) fn host() -> Host {
+    Host {
+        configure_embedder: |_| {},
+        ..Host::default()
+    }
+}
+
 /// An address where nothing listens: bound, noted, then closed. A test that
 /// chooses a server points its address here or at a stand-in, never at the
 /// server's default port, where a real one may run.
@@ -92,7 +104,7 @@ impl Harness {
             webhook_secret: secret.map(str::to_string),
             settings_writable,
             env,
-            host: Host::default(),
+            host: host(),
         });
         Self { app, data, repo }
     }

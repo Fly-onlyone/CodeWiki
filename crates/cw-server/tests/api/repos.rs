@@ -115,7 +115,7 @@ async fn shutdown_route_ends_serve() {
         webhook_secret: None,
         settings_writable: true,
         env: no_env,
-        host: Host::default(),
+        host: host(),
     };
     let (bound_tx, bound_rx) = std::sync::mpsc::channel();
     let server = tokio::spawn(cw_server::serve(

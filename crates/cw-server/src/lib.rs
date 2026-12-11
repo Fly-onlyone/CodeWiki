@@ -58,19 +58,27 @@ pub struct ServerConfig {
     pub host: Host,
 }
 
-/// What the background embedding job asks of the machine. A test replaces
-/// it with a stand-in, so that it calls no model server.
+/// What the backend asks of the program it runs in: the embedder it embeds
+/// with. A test replaces it with stand-ins, so that it calls no model server
+/// and its settings stay its own.
 #[derive(Debug, Clone, Copy)]
 pub struct Host {
     /// The embedder that embeds documents in the background: the one the
     /// settings name.
     pub embedder: fn() -> Option<Arc<dyn cw_embed::Embedder>>,
+    /// Make the embedder the settings in effect name the one the program
+    /// embeds with, at the backend's start and when its settings change.
+    /// The program has one embedder for every backend it runs; a test runs
+    /// many backends in one process, and one test's change of embedder must
+    /// not reach another test's backend, so a test leaves it alone.
+    pub configure_embedder: fn(&cw_core::settings::Resolved),
 }
 
 impl Default for Host {
     fn default() -> Self {
         Self {
             embedder: cw_wiki::semantic::embedder,
+            configure_embedder: cw_wiki::semantic::configure,
         }
     }
 }
@@ -148,7 +156,7 @@ pub async fn serve(
     let state = state(config);
     // Semantic search uses the embedder the settings name, not only the one
     // the environment names.
-    cw_wiki::semantic::configure(&settings::resolved(&state));
+    (state.0.config.host.configure_embedder)(&settings::resolved(&state));
     // An update holds its lock and its client's patience while it embeds;
     // what does not fit the budget is embedded in the background.
     cw_wiki::semantic::set_inline_budget(Some(INLINE_BUDGET));

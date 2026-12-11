@@ -750,6 +750,15 @@ impl<'a> Resolver<'a> {
 
     /// Resolve an absolute path, following re-exports through `use` aliases
     /// and glob imports of the modules along the way.
+    ///
+    /// A segment that names an item of its module is that item: the globs of
+    /// the module are not searched for it, as Rust's own items shadow its
+    /// glob imports. Without that, modules that glob each other (a crate
+    /// root's `use app::*`, `app`'s `pub(crate) use render::*`, each child's
+    /// `use crate::*`) give every module path endless aliases
+    /// (`app::render::app::menus::…`), and each name that resolves to
+    /// nothing tried all of them to the depth limit: some ten thousand
+    /// steps for each name, which never ended on a real crate.
     fn resolve_abs(&self, segs: &[String], depth: usize) -> Option<&'a Symbol> {
         if let Some(s) = self.symbols.get(segs.join("::").as_str()) {
             return Some(s);
@@ -774,7 +783,13 @@ impl<'a> Resolver<'a> {
                     return Some(s);
                 }
             }
-            if let Some(globs) = self.globs.get(&module) {
+            // The whole path is no symbol, so only a segment before the
+            // last can be an item of its module.
+            let item = i + 1 < segs.len()
+                && self
+                    .symbols
+                    .contains_key(format!("{module}::{}", segs[i]).as_str());
+            if let Some(globs) = self.globs.get(&module).filter(|_| !item) {
                 for p in self.glob_positions(&module, &segs[i], globs) {
                     #[cfg(test)]
                     self.glob_steps.set(self.glob_steps.get() + 1);

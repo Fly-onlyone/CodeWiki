@@ -64,10 +64,10 @@ And 3 more items.
 - [[Live Module]] — from `a_held_proposal_opens_with_who_held_it_and_why`, `a_proposal_shows_its_patch_as_a_diff`, `asides_of`, `file_page`
 - [[Settings Pages Module]] — from `agents_card`, `alert_texts`, `appearance`, `choosing_approve_everything_arms_it_and_only_the_confirmation_saves_it`
 - [[Pages Module]] — from `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
-- [[Table Module]] — from `draw_cell`, `draw_table`, `holds_shares`, `table_cell`
+- [[Doc View Module]] — from `SelectRequest`, `a_column_keeps_room_for_the_longest_word_of_its_head`, `a_path_breaks_only_after_a_slash`, `a_very_long_part_of_a_path_does_not_widen_the_table_without_end`
+- [[Table Module]] — from `column_floors`, `draw_cell`, `draw_table`, `holds_shares`
 - [[Embedder Module]] — from `in_use`, `model_rows`, `search`, `serve_help`
 - [[codewiki-app]] — from `find_bar`, `review_actions`, `toolbar_end`, `toolbar_page`
-- [[Doc View Module]] — from `SelectRequest`, `choices_row`, `draw`, `stat_tile`
 - [[Controls Module]] — from `choice_tint`, `secret_control`, `select_control`
 
 ## Tested by

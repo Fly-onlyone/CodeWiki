@@ -60,6 +60,7 @@ And 9 more items.
 ## Used by
 
 - [[Backdrop Module]] — from `Shell`, `drift`, `new`, `sky`
+- [[Table Module]] — from `measured_floors`
 
 ## Tested by
 

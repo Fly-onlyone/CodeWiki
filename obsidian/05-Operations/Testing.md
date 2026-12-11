@@ -18,7 +18,7 @@ cargo test --workspace
 
 ```text
 Files with tests: 218
-Tests: 1757
+Tests: 1762
 Source files no test reaches: 18
 crates/codewiki-app/src/app/init.rs
 crates/codewiki-mcp/src/server.rs

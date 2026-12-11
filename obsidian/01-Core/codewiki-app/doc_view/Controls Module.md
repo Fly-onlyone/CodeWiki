@@ -46,7 +46,7 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Used by
 
 - [[Doc View Module]] — from `choices_row`, `draw`, `draw_setting`, `draw_strip`
-- [[Table Module]] — from `draw_row`, `holds_shares`, `table_row`
+- [[Table Module]] — from `draw_row`, `holds_shares`, `row_keys`, `table_row`
 - [[codewiki-app]] — from `settings_menu_view`
 
 ## Tested by

@@ -297,7 +297,7 @@ pub fn card_text(card: &Card) -> String {
         .join("\n")
 }
 
-/// What a file gets once its agent had [`FULL_CARDS`] cards: the label, and
+/// What a file gets once its agent had [`FULL_CARDS`](super::FULL_CARDS) cards: the label, and
 /// the first sentence of `What it does` in one quoted line under it. A note
 /// without that section gives the label alone.
 pub fn line_text(file: &str, note_name: &str, note_text: &str) -> String {

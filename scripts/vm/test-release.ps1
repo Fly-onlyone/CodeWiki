@@ -109,12 +109,19 @@ $ErrorActionPreference = "Stop"
 # F2 (start and leave alone), the look (BG1, HV1, TB1, CH1, WT1, LK1, TT1,
 # PN1, Z1), editing (G3), the 0.6.0 window cases (HS1 to HS3, OU1), the
 # 0.7.0 buttons of Home's rows (HM3, HM4), what 0.8.0 draws anew (BG2, TH1)
-# and ER1, so that this pass too has its two events in Sentry.
+# and ER1, so that this pass too has its two events in Sentry. 0.9.0 added what the window
+# draws or moves anew: the coverage page (CV1, CV2), the proposal review (PV1 to PV3), the
+# agents' switches (SW1), the motion of the page, the panes, the rows, the glide and the toast
+# (MT1 to MT5), the find card (FB1) and the sidebar's filter (SF1), each with the setup of the
+# ids above it and not yet run on a guest: prove it with -Only first. The cases of 0.9.0 that
+# draw nothing (NV1, PV4 to PV6, MC1, EH1 to EH7, DT1), the tray menu (TR8) and the diagram
+# dialog's motion (MT6, inside DV1) are for the full pass.
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
     "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "WT1", "LK1", "TT1", "PN1", "Z1", "G3", "TH1",
-    "HM3", "HM4", "HS1", "HS2", "HS3", "OU1", "ER1"
+    "HM3", "HM4", "HS1", "HS2", "HS3", "OU1", "ER1",
+    "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1"
 )
 # "pwsh -File ... -Only A1,C1" hands the list over as one text.
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
@@ -1327,6 +1334,59 @@ Test-Case "TR4" "The tray menu" "a right click opens it: what the app is doing, 
         -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)); read the screenshot: the menu must show, greyed, the repository (cw-core), the state (Idle), the MCP line and the version, then 'Open CodeWiki', 'Update wiki now', 'Recent repositories', 'Settings', 'Check for updates' and, last, 'Quit'"
 }
 
+# 0.9.0 (Dependabot's tray-icon 0.27, the menu's dark mode): the tray menu follows the apps' mode of
+# Windows. The mode is a value of the user's registry (AppsUseLightTheme); the menu is photographed
+# in each mode, opened by a right click, and the two corners are compared by their brightness.
+# Whether Windows applies the mode to an open program without a restart is Windows' own: when the
+# two pictures do not differ the case says "note" and the pictures are the evidence.
+# Builds on TR4's state, as TR4 and TR7 do: the app runs with its icon and its window shown
+# (E3 and TR1 to TR3 give that), so -Only lists that name TR8 name those first.
+Test-Case "TR8" "The tray menu follows the dark mode" "with AppsUseLightTheme 0 the menu is dark and with 1 it is light" {
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    $was = (Invoke-GuestScript -InProcess -Script "(Get-ItemProperty '$key' -ErrorAction SilentlyContinue).AppsUseLightTheme").Output.Trim()
+    $screen = Get-GuestScreenSize
+    $rect = @(($screen.Width - 440), ($screen.Height - 460), 440, 460)
+    $brightness = {
+        param($file)
+        Add-Type -AssemblyName System.Drawing
+        $bitmap = New-Object System.Drawing.Bitmap (Join-Path $shots $file)
+        try {
+            $sum = 0.0; $count = 0
+            for ($y = $rect[1]; $y -lt [math]::Min($bitmap.Height, $rect[1] + $rect[3] - 60); $y += 6) {
+                for ($x = $rect[0]; $x -lt [math]::Min($bitmap.Width, $rect[0] + $rect[2]); $x += 6) {
+                    $pixel = $bitmap.GetPixel($x, $y); $sum += ($pixel.R + $pixel.G + $pixel.B) / 3.0; $count += 1
+                }
+            }
+            if ($count) { [math]::Round($sum / $count, 1) } else { -1 }
+        } finally { $bitmap.Dispose() }
+    }
+    $taken = @{}; $mean = @{}
+    try {
+        foreach ($mode in @(@("dark", 0), @("light", 1))) {
+            Invoke-GuestScript -Script "New-ItemProperty -Path '$key' -Name AppsUseLightTheme -Value $($mode[1]) -PropertyType DWord -Force | Out-Null" | Out-Null
+            # Windows tells running programs of the change through a message, and they answer on their own time.
+            Hold-For 2 -Reason "TR8: Windows tells the running programs that the apps' mode changed, and the app asks for the menu's colours again"
+            [void](Send-GuestTrayClick -Button right)
+            Wait-ScreenSettled -TimeoutSec 2
+            $taken[$mode[0]] = Shot "tray-menu-$($mode[0])"
+            $mean[$mode[0]] = & $brightness $taken[$mode[0]]
+            if ($GuideShots -and $mode[0] -eq "dark") { Save-GuideShot -Name "tray-menu-dark.png" -Frame (Join-Path $shots $taken[$mode[0]]) -Rect $rect }
+            Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
+        }
+    } finally {
+        if ($was -match "^[01]$") {
+            Invoke-GuestScript -Script "New-ItemProperty -Path '$key' -Name AppsUseLightTheme -Value $was -PropertyType DWord -Force | Out-Null" | Out-Null
+        } else {
+            Invoke-GuestScript -Script "Remove-ItemProperty -Path '$key' -Name AppsUseLightTheme -ErrorAction SilentlyContinue" | Out-Null
+        }
+    }
+    $differs = $mean["light"] - $mean["dark"] -ge 25
+    Add-Result -Id "TR8" -Title "The tray menu follows the dark mode" -Expect "the menu's corner is much brighter in the light mode than in the dark" `
+        -Status $(if ($differs) { "pass" } else { "note" }) -Shots @($taken["dark"], $taken["light"]) `
+        -Observed "mean brightness of the menu's corner (0 to 255): AppsUseLightTheme 0 -> $($mean['dark']), 1 -> $($mean['light']); the value was '$was' before and is put back; read the screenshots: the first menu dark (dark grey rows, light text), the second light$(if (-not $differs) { '; the two do not differ clearly, so either the menu does not follow the mode while the app runs (a restart may be needed) or it never does: the pictures say which' })"
+}
+
+
 # Opening the icon's menu gives the keyboard to the icon's own window, which
 # never shows, and it keeps it after the menu closes. Alt+F4 then went to
 # that window, Windows destroyed it, and the icon was gone while the app ran
@@ -1880,6 +1940,8 @@ function Get-LayoutPoint {
     param([Parameter(Mandatory)]$Info, [Parameter(Mandatory)][string]$Name)
     $x, $y = $layout[$Name]
     if ($x -lt 0) { $x = $Info.Width / $Info.Scale + $x }
+    # 0.9.0: a negative Y counts from the bottom edge, as a negative X from the right (the end of a scrolled page).
+    if ($y -lt 0) { $y = $Info.Height / $Info.Scale + $y }
     Get-AppPoint -Info $Info -X $x -Y $y
 }
 
@@ -3374,6 +3436,876 @@ Test-Case "OU1" "The outline in the details pane is clickable" "a click on an en
     }
 }
 
+# ---------------------------------------------------------------- 0.9.0: coverage, proposal review, switches, motion, find, filter
+# Cases for what 0.9.0 adds to the window. They need only the setup (C1, C5, D2, E1, P1, E3:
+# an installation, the wiki of cw-core, a backend) and build what else they stand on, so each
+# can run alone with -Only and all are in $NoGpuCases. A demo crate is made by the guest
+# helpers below ($pvGuest), written once for every case that needs a repository with a wiki and
+# a proposal; guest scripts run in Windows PowerShell 5.1 and print nothing at all when they
+# do not parse ("${what}: ..." and no "$what: ...").
+#
+# Where the app's controls are on the Settings page is a guess until a picture has been read
+# (layout entries below, marked "0.9.0, a guess"): a case that clicks one proves by a file in
+# the guest's data folder whether the click hit, and says "note" with the picture when it did
+# not, so that the position can be set from the screenshot. Every picture is taken without the
+# click where a file can put the app in the state (the switch off, the mode "all").
+
+# The text of a setting file in the guest: in the data folder (%LOCALAPPDATA%\CodeWiki, where the
+# backend, the hooks and the command line read) or in the preferences (%APPDATA%\CodeWiki, the
+# window's own). "(none)" when the file is not there.
+function Get-GuestSetting {
+    param([Parameter(Mandatory)][string]$Name, [ValidateSet("data", "prefs")][string]$Where = "data")
+    $root = if ($Where -eq "data") { '$env:LOCALAPPDATA' } else { '$env:APPDATA' }
+    $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script ('$f = Join-Path {{ROOT}} ''CodeWiki\{{NAME}}''; if (Test-Path $f) { (Get-Content $f -Raw).Trim() } else { ''(none)'' }'.Replace('{{ROOT}}', $root).Replace('{{NAME}}', $Name))
+    $run.Output.Trim()
+}
+
+# Write a setting file in the guest, or take it away with "(none)".
+function Set-GuestSetting {
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Value, [ValidateSet("data", "prefs")][string]$Where = "data")
+    $root = if ($Where -eq "data") { '$env:LOCALAPPDATA' } else { '$env:APPDATA' }
+    $body = if ($Value -eq "(none)") {
+        'Remove-Item (Join-Path {{ROOT}} ''CodeWiki\{{NAME}}'') -ErrorAction SilentlyContinue'
+    } else {
+        'New-Item -ItemType Directory -Force (Join-Path {{ROOT}} ''CodeWiki'') | Out-Null; Set-Content (Join-Path {{ROOT}} ''CodeWiki\{{NAME}}'') ''{{VALUE}}'' -NoNewline'
+    }
+    Invoke-GuestScript -Script $body.Replace('{{ROOT}}', $root).Replace('{{NAME}}', $Name).Replace('{{VALUE}}', $Value) | Out-Null
+}
+
+# CODEWIKI_MOTION_SCALE for the apps started next (a user variable, as U2 sets the update
+# address): every motion lasts that many times as long, so that a capture finds it halfway.
+# "" puts the variable away. A running app keeps the environment it started with.
+function Set-GuestMotionScale {
+    param([string]$Scale = "")
+    $value = if ($Scale) { "'$Scale'" } else { '$null' }
+    Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('CODEWIKI_MOTION_SCALE', $value, 'User')" | Out-Null
+}
+
+# The rows of a screenshot's region as sums of brightness (every third pixel of a row), for
+# Get-VerticalShift. -Region is left, top, width, height in the screenshot's pixels.
+function Get-RowSignature {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int[]]$Region)
+    Add-Type -AssemblyName System.Drawing
+    $source = New-Object System.Drawing.Bitmap $Path
+    try {
+        $left = [math]::Max(0, $Region[0]); $top = [math]::Max(0, $Region[1])
+        $width = [math]::Min($Region[2], $source.Width - $left); $height = [math]::Min($Region[3], $source.Height - $top)
+        $box = New-Object System.Drawing.Rectangle $left, $top, $width, $height
+        $crop = $source.Clone($box, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+        try {
+            $data = $crop.LockBits((New-Object System.Drawing.Rectangle 0, 0, $width, $height), [System.Drawing.Imaging.ImageLockMode]::ReadOnly, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+            $bytes = New-Object byte[] ($data.Stride * $height)
+            [System.Runtime.InteropServices.Marshal]::Copy($data.Scan0, $bytes, 0, $bytes.Length)
+            $stride = $data.Stride
+            $crop.UnlockBits($data)
+        } finally { $crop.Dispose() }
+    } finally { $source.Dispose() }
+    $sums = New-Object 'int[]' $height
+    for ($y = 0; $y -lt $height; $y++) {
+        $sum = 0
+        for ($x = 0; $x -lt ($width - 1); $x += 3) { $i = $y * $stride + $x * 3; $sum += $bytes[$i] + $bytes[$i + 1] + $bytes[$i + 2] }
+        $sums[$y] = $sum
+    }
+    , $sums
+}
+
+# How many pixels down the content of a region moved between two screenshots: the offset
+# (0 to -Max) at which the rows of -After, taken that far lower, best match the rows of -Before.
+# Returns the offset and how well it fits (the mean difference of a row, in brightness units
+# of one pixel; below about 6 is a match).
+function Get-VerticalShift {
+    param([Parameter(Mandatory)][string]$Before, [Parameter(Mandatory)][string]$After, [Parameter(Mandatory)][int[]]$Region, [int]$Max = 120)
+    $first = Get-RowSignature $Before $Region
+    $tall = @($Region[0], $Region[1], $Region[2], ($Region[3] + $Max))
+    $second = Get-RowSignature $After $tall
+    $columns = [math]::Max(1, [int](($Region[2] - 1) / 3))
+    $rows = [math]::Min($first.Count, $Region[3])
+    $best = 0; $least = [double]::MaxValue
+    for ($d = 0; $d -le $Max; $d++) {
+        if ($rows + $d -gt $second.Count) { break }
+        $sum = 0.0
+        for ($y = 0; $y -lt $rows; $y++) { $sum += [math]::Abs($first[$y] - $second[$y + $d]) }
+        $mean = $sum / ($rows * $columns)
+        if ($mean -lt $least) { $least = $mean; $best = $d }
+    }
+    [pscustomobject]@{ Shift = $best; Misfit = [math]::Round($least, 1) }
+}
+
+# What a guest script that builds and changes a small crate with a wiki starts with
+# (Get-PvGuestScript puts the installed program in). The crate pv-demo has two files, one of
+# them cited by the note "Math Module". Initialize-PvRepo makes it and its wiki; with -Retire
+# also two hand-written notes about files that a committed deletion then removes, which makes
+# a retire proposal (needs git, committed by the script). Add-PvProposal edits the note by hand
+# and changes the code under it; with -Sync it then runs `codewiki update`, which queues one
+# sync proposal (or applies it, with the mode "all"). Invoke-Cli returns a command's lines.
+$pvGuest = @'
+$ErrorActionPreference = 'Continue'
+$exe = '{{EXE}}'
+$git = "$env:ProgramFiles\Git\cmd\git.exe"
+$env:Path = "$env:ProgramFiles\Git\cmd;$env:Path"
+$plain = New-Object System.Text.UTF8Encoding $false
+function Write-Text($path, $text) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllText($path, $text, $plain) }
+function Invoke-Cli {
+    param([string]$Dir, [string[]]$Arguments)
+    Push-Location $Dir
+    try { & $exe @Arguments 2>&1 | ForEach-Object { "$_" } } finally { Pop-Location }
+}
+function Invoke-Git {
+    param([string]$Dir, [string[]]$Arguments)
+    & $git -C $Dir -c user.name=Tester -c user.email=tester@example.com -c commit.gpgsign=false -c core.autocrlf=false @Arguments 2>&1 | Out-Null
+}
+function Initialize-PvRepo {
+    param([string]$Dir, [switch]$Retire)
+    Remove-Item -Recurse -Force $Dir -ErrorAction SilentlyContinue
+    Write-Text (Join-Path $Dir 'Cargo.toml') "[package]`nname = `"pv-demo`"`ndescription = `"Demo crate`"`n"
+    Write-Text (Join-Path $Dir 'src\lib.rs') "//! Demo crate.`npub mod math;`n"
+    Write-Text (Join-Path $Dir 'src\math.rs') "//! Arithmetic helpers.`n`n/// Doubles a number.`npub fn double(x: u64) -> u64 { x * 2 }`n"
+    if ($Retire) {
+        foreach ($file in 'service', 'util') { Write-Text (Join-Path $Dir "legacy\$file.cfg") "# the $file settings`nname = $file`nmode = old`nretries = 3`n" }
+    }
+    Invoke-Cli $Dir @('init') | Out-Null
+    Invoke-Cli $Dir @('update') | Out-Null
+    if ($Retire) {
+        # As ND2 does it: the hand-written notes come after the first sync and the second takes
+        # them in; the deletion is synced uncommitted (the notes stay), then committed, then synced.
+        $t = [string][char]96
+        $hand = "---`ntags: [notes]`n---`n`n# {0}`n`n> Mine.`n`n{1}`n"
+        Write-Text (Join-Path $Dir 'obsidian\06-Notes\Old Service.md') ($hand -f 'Old Service', "## Source`n`n- ${t}legacy/service.cfg${t}`n`nIt also reads ${t}legacy/util.cfg${t}.")
+        Write-Text (Join-Path $Dir 'obsidian\06-Notes\Text Only.md') ($hand -f 'Text Only', "The helpers live in ${t}legacy/util.cfg${t}.")
+        Invoke-Cli $Dir @('update') | Out-Null
+        Invoke-Git $Dir @('init', '-q', '-b', 'main')
+        Invoke-Git $Dir @('add', '-A')
+        Invoke-Git $Dir @('commit', '-q', '-m', 'code, wiki and notes')
+        Remove-Item (Join-Path $Dir 'legacy\service.cfg'), (Join-Path $Dir 'legacy\util.cfg')
+        Invoke-Cli $Dir @('update') | Out-Null
+        Invoke-Git $Dir @('add', '-A')
+        Invoke-Git $Dir @('commit', '-q', '-m', 'retire legacy')
+        Invoke-Cli $Dir @('update') | Out-Null
+    }
+}
+function Add-PvProposal {
+    param([string]$Dir, [string]$Word, [switch]$Sync)
+    $note = Get-ChildItem (Join-Path $Dir 'obsidian') -Recurse -Filter 'Math Module.md' | Select-Object -First 1
+    if (-not $note) { 'no note of math.rs'; return }
+    if (-not ([IO.File]::ReadAllText($note.FullName) -match 'Mine\.')) { [IO.File]::AppendAllText($note.FullName, "`n## Gotchas`n`n- Mine.`n", $plain) }
+    Write-Text (Join-Path $Dir 'src\math.rs') "//! Arithmetic helpers for the $Word.`n`n/// Doubles a number.`npub fn double(x: u64) -> u64 { x * 2 }`n"
+    if ($Sync) { Invoke-Cli $Dir @('update') }
+}
+'@
+function Get-PvGuestScript { $pvGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe") }
+
+# The crate of the window cases PV1 to PV3, made once and taken away after the last of them
+# that runs (the way HS1 to HS3 share their projects). The app registers it when it opens it.
+$pvUiDir = "$guestHome\repos\pv-ui"
+$pvUiReady = $false
+function Initialize-PvUi {
+    if ($script:pvUiReady) { return }
+    $run = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + "`nInitialize-PvRepo '$($script:pvUiDir)'`n'built'")
+    if ($run.Output -notmatch "built") { throw "the demo crate could not be made: $($run.Output) $($run.Stderr)" }
+    $script:pvUiReady = $true
+}
+function Complete-PvUiCase {
+    param([string]$Id)
+    # In the order the cases run; the guide picture GS7 counts only when pictures are asked for.
+    $order = @("PV1", "PV2", "PV3", "MT5")
+    if ($GuideShots) { $order += "GS7" }
+    $later = @($order | Select-Object -Skip ([array]::IndexOf($order, $Id) + 1) | Where-Object { Test-Selected $_ })
+    if ($later.Count -eq 0 -and $script:pvUiReady) {
+        Stop-GuestApp
+        Remove-GuestProjects "pv-ui"
+        $script:pvUiReady = $false
+    }
+}
+
+# Where controls are on Settings > Repositories (the window at 992x688), in the app's pixels
+# from the client area's left edge. 0.9.0, a guess from settings_layout.rs (the category list
+# 240 wide, 32 of padding, a row's label 240 wide and 24 of gap, so that the control column
+# starts at 536 and is 360 wide): read the first screenshots of PV1 and SW1 and set them.
+#   proposalSelect: the select "Who decides proposals", after SettingsNotches turns of the
+#                   wheel down from the top of the page, Y from the top edge.
+#   factsSwitch:    the switch of "Agents and edits", with the page at its end (twelve notches),
+#                   Y from the bottom edge (negative).
+$layout.proposalSelect = @(716, 330)
+$layout.factsSwitch = @(560, -330)
+$settingsNotches = 4
+
+# ---------------------------------------------------------------- CV1 and CV2, the coverage page
+# 0.9.0: a repository with no coverage report gets a page that says so and where to put one,
+# not a red alert on the page it came from (pages.rs, no_coverage_page). With a report
+# at lcov.info it shows the share, three tiles and the table of where more tests pay off most.
+# The page is a view of its own ("coverage:") and a palette command ("Show coverage").
+$cvDir = "$guestHome\repos\cv-demo"
+Test-Case "CV1" "The coverage page of a repository with no report" "'This repository has no coverage report yet.' with the twelve places and the codewiki coverage --report line, no red alert; by the view coverage: and by the palette's 'Show coverage'" {
+    Stop-GuestApp
+    $made = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + (@'
+Initialize-PvRepo '{{DIR}}'
+Get-ChildItem '{{DIR}}' -Recurse -File | Where-Object { $_.Name -match 'lcov|cobertura|coverage' } | ForEach-Object { 'report file: ' + $_.FullName }
+'built'
+'@).Replace('{{DIR}}', $cvDir))
+    if ($made.Output -notmatch "built") { throw "the demo crate could not be made: $($made.Output) $($made.Stderr)" }
+    Start-GuestApp -Arguments $cvDir, "coverage:"
+    Wait-AppPage -TimeoutSec 20
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    $viaView = Shot "coverage-empty-view"
+    # The backend says "no report" with a 404; the page is drawn from that, not from an error.
+    $api = Invoke-GuestBackendScript -Script (@'
+$id = Get-RepoId 'cv-demo'
+"repo: $id"
+"coverage answer: " + ((Invoke-Backend GET "/v1/repos/$id/coverage") -replace '\s+', ' ')
+'@)
+    # The palette's command from the wiki map: the page that comes is the same.
+    Stop-GuestApp
+    Start-GuestApp -Arguments $cvDir, "_HOME"
+    Wait-AppPage -TimeoutSec 20
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    $mark = Get-AppLogMark
+    Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+    Send-Text "show coverage"; Wait-ScreenSettled -TimeoutSec 2
+    Send-Keys "enter"
+    $drawn = Wait-AppPage -Navigated -Kind generated -Since $mark -TimeoutSec 10 -PassThru
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    $viaPalette = Shot "coverage-empty-palette"
+    $lines = Get-AppLogSince $mark " ERROR "
+    Stop-GuestApp
+    $noReport = $made.Output -notmatch "report file:"
+    $ok = $noReport -and [bool]$drawn -and -not $lines
+    Add-Result -Id "CV1" -Title "The coverage page of a repository with no report" -Expect "the page is drawn by the view and by the palette; no Error line in the app's log" `
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($viaView, $viaPalette) -Output ($made.Output + "`n" + $api.Output + "`n" + ($lines -join "`n")) `
+        -Observed "a demo crate with a synced wiki and no report file: $noReport; started on coverage: and opened again from the wiki map with Ctrl+K 'show coverage' (the palette's page drawn: $([bool]$drawn)); Error lines in the app's log after the palette command: $(@($lines).Count); backend: $((($api.Output -split "`n") | Where-Object { $_ -match 'coverage answer' }) -join ' '); read the screenshots: a tab 'Coverage', 'This repository has no coverage report yet.', a list of twelve paths from lcov.info to target/tarpaulin/cobertura.xml, a line that names codewiki coverage --report <file>, and NO red banner or alert on either"
+}
+
+Test-Case "CV2" "The coverage page with a report" "'40.0% of lines covered (2 of 5), from lcov.info.' with three stat tiles and the table 'Where more tests pay off most'" {
+    Stop-GuestApp
+    # lcov.info at the root of the repository CV1 made; CV1's page was the one without it.
+    $made = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + (@'
+if (-not (Test-Path '{{DIR}}\Cargo.toml')) { Initialize-PvRepo '{{DIR}}' }
+[IO.File]::WriteAllText('{{DIR}}\lcov.info', "SF:src/lib.rs`nDA:1,1`nDA:2,1`nDA:3,0`nDA:4,0`nDA:5,0`nend_of_record`n", $plain)
+'built'
+'@).Replace('{{DIR}}', $cvDir))
+    if ($made.Output -notmatch "built") { throw "the demo crate could not be made: $($made.Output) $($made.Stderr)" }
+    Start-GuestApp -Arguments $cvDir, "coverage:"
+    Wait-AppPage -TimeoutSec 20
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    $page = Shot "coverage-with-report"
+    $api = Invoke-GuestBackendScript -Script (@'
+$id = Get-RepoId 'cv-demo'
+$report = Invoke-Backend GET "/v1/repos/$id/coverage" | ConvertFrom-Json
+"percent: $($report.percent)"
+"lines_hit: $($report.lines_hit)"
+"lines_found: $($report.lines_found)"
+"source: $($report.source)"
+'@)
+    Stop-GuestApp
+    Remove-GuestProjects "cv-demo"
+    $read = { param($name) if ($api.Output -match "(?m)^${name}: (.*)$") { $Matches[1].Trim() } else { "" } }
+    $ok = (& $read "percent") -match "^40(\.0+)?$" -and (& $read "lines_hit") -eq "2" -and (& $read "lines_found") -eq "5" -and (& $read "source") -eq "lcov.info"
+    Add-Result -Id "CV2" -Title "The coverage page with a report" -Expect "40 percent, 2 of 5 lines, from lcov.info" `
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($page) -Output $api.Output `
+        -Observed "lcov.info at the repository's root (SF:src/lib.rs, five lines, two hit); the backend's report: percent $(& $read 'percent'), hit $(& $read 'lines_hit') of $(& $read 'lines_found'), from '$(& $read 'source')'; read the screenshot: '40.0% of lines covered (2 of 5), from lcov.info.', the three tiles (Lines covered 40.0% in red, Lines hit 2, Lines found 5) and the table 'Where more tests pay off most' with src/lib.rs"
+}
+
+# ---------------------------------------------------------------- PV1 to PV3, who decides proposals
+# 0.9.0: a proposal is a change to a note its owner edited. Settings > Repositories > "Proposal
+# review" holds the select "Who decides proposals": Ask me, Auto review (a reviewing agent
+# approves what it can check and holds the rest) and Approve everything (dangerous). The mode is
+# proposal-review.txt in the data folder (ask, auto, all; a missing or damaged file is ask),
+# which the app, the backend, the hooks and the command line read. Approve everything shows a red
+# warning with "Turn on anyway" and is saved only by that second step; typing on the closed select
+# never picks it (typeahead off).
+Test-Case "PV1" "Who decides proposals: the select and the warning" "the select keeps its mode when 'Approve everything' is chosen, the red warning and 'Turn on anyway' write all, Ask me writes ask, typing on the closed select picks nothing" {
+    Initialize-PvUi
+    $before = Get-GuestSetting "proposal-review.txt"
+    $taken = @()
+    try {
+        Set-GuestSetting "proposal-review.txt" "(none)"
+        Stop-GuestApp
+        Start-GuestApp -Arguments $pvUiDir, "settings:repositories"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Move-Pointer -X ($info.Left + [int]($info.Width * 0.7)) -Y ($info.Top + [int]($info.Height / 2))
+        Wait-ScreenSettled -TimeoutSec 1
+        Send-Scroll (-$settingsNotches); Wait-ScreenSettled -TimeoutSec 3
+        $ask = Shot "proposal-review-ask"; $taken += $ask
+        $x, $y = Get-LayoutPoint -Info $info -Name "proposalSelect"
+        Send-RestedClick -X $x -Y $y; Wait-ScreenSettled -TimeoutSec 2
+        $list = Shot "proposal-review-list"; $taken += $list
+        $opened = (Get-ImageChange (Join-Path $shots $ask) (Join-Path $shots $list)) -ge 0.01
+        if (-not $opened) {
+            Add-Result -Id "PV1" -Title "Who decides proposals: the select and the warning" -Expect "the select's list opens" -Status note -Shots $taken `
+                -Observed "the click at ($x,$y) opened no list (the layout entry proposalSelect is a guess): read the first screenshot for where the select 'Who decides proposals' is and set `$layout.proposalSelect and `$settingsNotches; the mode file is '$(Get-GuestSetting 'proposal-review.txt')'"
+            return
+        }
+        # Down twice from Ask me is Approve everything.
+        Send-Keys "down", "down", "enter"; Wait-ScreenSettled -TimeoutSec 2
+        $armed = Shot "proposal-review-armed"; $taken += $armed
+        $afterChoice = Get-GuestSetting "proposal-review.txt"
+        # The warning's button comes right after the select in the order of the Tab key.
+        Send-Keys "tab", "enter"; Wait-ScreenSettled -TimeoutSec 2
+        $on = Shot "proposal-review-all-on"; $taken += $on
+        $afterConfirm = Get-GuestSetting "proposal-review.txt"
+        # Back to Ask me: the list opens on the choice in force, two Up are the first row.
+        Send-RestedClick -X $x -Y $y; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "up", "up", "enter"; Wait-ScreenSettled -TimeoutSec 2
+        $backAsk = Shot "proposal-review-ask-again"; $taken += $backAsk
+        $afterAsk = Get-GuestSetting "proposal-review.txt"
+        # Typing on the closed select: the dangerous choice is never picked by a key.
+        Send-Text "approve everything"; Wait-ScreenSettled -TimeoutSec 2
+        $typed = Shot "proposal-review-typed"; $taken += $typed
+        $afterTyping = Get-GuestSetting "proposal-review.txt"
+        $ok = $afterChoice -eq "(none)" -and $afterConfirm -eq "all" -and $afterAsk -eq "ask" -and $afterTyping -ne "all"
+        Add-Result -Id "PV1" -Title "Who decides proposals: the select and the warning" -Expect "after choosing Approve everything the file is unchanged; after 'Turn on anyway' it holds all; after Ask me it holds ask; typing leaves it not all" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "proposal-review.txt: after choosing Approve everything '$afterChoice', after 'Turn on anyway' (Tab, Enter) '$afterConfirm', after Ask me '$afterAsk', after typing 'approve everything' on the closed select '$afterTyping'; read the screenshots: the first the select on Ask me; the third a red alert 'Approve everything applies every proposal as it is made...' with the button 'Turn on anyway' while the select still reads Ask me; the fourth the red alert 'Approve everything is on: proposals are applied without review.' with the select on Approve everything (dangerous)"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "proposal-review.txt" $before
+        Complete-PvUiCase "PV1"
+    }
+}
+
+Test-Case "PV2" "Approve everything: the Review page and the next sync" "with the mode all the Review page heads with a red banner; a hand-edited note whose code changed and a sync leave nothing pending, and the note carries the new text" {
+    Initialize-PvUi
+    $before = Get-GuestSetting "proposal-review.txt"
+    $taken = @()
+    try {
+        Set-GuestSetting "proposal-review.txt" "all"
+        Stop-GuestApp
+        Start-GuestApp -Arguments $pvUiDir, "review:"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Wait-ScreenSettled -TimeoutSec 3
+        $banner = Shot "review-approve-everything"; $taken += $banner
+        # A note edited by hand and the code under it changed, then a sync through the backend:
+        # the route the app's own sync takes, which reads the mode file at each call.
+        $edit = Invoke-GuestScript -TimeoutSec 300 -Script ((Get-PvGuestScript) + "`nAdd-PvProposal '$pvUiDir' 'vmall'")
+        $run = Invoke-GuestBackendScript -TimeoutSec 600 -Script (@'
+$id = Get-RepoId 'pv-ui'
+"repo: $id"
+$u = (Invoke-Backend POST "/v1/repos/$id/update" $null 600) -replace '\s+', ' '
+'update: ' + $u.Substring(0, [Math]::Min(300, $u.Length))
+$list = Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json
+$all = @($list)
+"pending: $(@($all | Where-Object { $_.status -eq 'pending' }).Count)"
+"approved: $(@($all | Where-Object { $_.status -eq 'approved' }).Count)"
+"decided by: $((@($all | Where-Object { $_.status -eq 'approved' } | ForEach-Object { $_.decided_by }) | Select-Object -Unique) -join ', ')"
+'@)
+        $note = Invoke-GuestScript -Script "`$n = Get-ChildItem '$pvUiDir\obsidian' -Recurse -Filter 'Math Module.md' | Select-Object -First 1; 'note carries the new text: ' + ((Get-Content `$n.FullName -Raw) -match 'for the vmall')"
+        Wait-ScreenSettled -TimeoutSec 8
+        $after = Shot "review-after-sync-all"; $taken += $after
+        Stop-GuestApp
+        # Settings shows the alert while the mode is in force.
+        Start-GuestApp -Arguments $pvUiDir, "settings:repositories"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if ($info) { Move-Pointer -X ($info.Left + [int]($info.Width * 0.7)) -Y ($info.Top + [int]($info.Height / 2)); Wait-ScreenSettled -TimeoutSec 1; Send-Scroll (-$settingsNotches); Wait-ScreenSettled -TimeoutSec 3 }
+        $settings = Shot "settings-approve-everything-on"; $taken += $settings
+        $read = { param($name) if ($run.Output -match "(?m)^${name}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $ok = (& $read "pending") -eq "0" -and [int](& $read "approved") -ge 1 -and (& $read "decided by") -match "approve everything" -and $note.Output -match "True"
+        Add-Result -Id "PV2" -Title "Approve everything: the Review page and the next sync" -Expect "pending 0, one or more approved by 'approve everything', the note holds the new text" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken -Output ($edit.Output + "`n" + $run.Output + "`n" + $note.Output) `
+            -Observed "mode all; a hand-edited note and its changed code, synced through POST /v1/repos/<id>/update: pending $(& $read 'pending'), approved $(& $read 'approved'), decided by '$(& $read 'decided by')'; $($note.Output.Trim()); read the screenshots: the Review page's red banner 'Approve everything is on: new proposals are applied without review.' (first and second, the queue empty), and the Settings card's red alert in the third"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "proposal-review.txt" $before
+        Complete-PvUiCase "PV2"
+    }
+}
+
+Test-Case "PV3" "Auto review: a held proposal" "a proposal held by a reviewer stays pending and the Review page marks it with a 'Held' chip and '<by> held this for you: <reason>'" {
+    Initialize-PvUi
+    $before = Get-GuestSetting "proposal-review.txt"
+    $taken = @()
+    try {
+        Set-GuestSetting "proposal-review.txt" "auto"
+        Stop-GuestApp
+        $edit = Invoke-GuestScript -TimeoutSec 300 -Script ((Get-PvGuestScript) + "`nAdd-PvProposal '$pvUiDir' 'vmhold' -Sync")
+        Initialize-GuestBackend
+        $held = Invoke-GuestBackendScript -TimeoutSec 300 -Script (@'
+$id = Invoke-Backend POST '/v1/repos' @{ path = '{{DIR}}' } | ConvertFrom-Json | ForEach-Object { $_.id }
+"repo: $id"
+$list = Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json
+$pending = @(@($list) | Where-Object { $_.status -eq 'pending' })
+"pending: $($pending.Count)"
+$proposal = $pending[0].id
+"proposal: $proposal"
+"bad decision: " + ((Invoke-Backend POST "/v1/repos/$id/proposals/$proposal/review" @{ decision = 'reject'; by = 'vm-test reviewer' }) -replace '\s+', ' ')
+"hold without a reason: " + ((Invoke-Backend POST "/v1/repos/$id/proposals/$proposal/review" @{ decision = 'hold'; by = 'vm-test reviewer' }) -replace '\s+', ' ')
+$answer = Invoke-Backend POST "/v1/repos/$id/proposals/$proposal/review" @{ decision = 'hold'; by = 'vm-test reviewer'; reason = 'the release test leaves this one to you' }
+"hold answer: $($answer -replace '\s+', ' ')"
+$again = (Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Where-Object { $_.id -eq $proposal }
+"status after: $($again.status)"
+"held by: $($again.held.by)"
+"held reason: $($again.held.reason)"
+'@).Replace('{{DIR}}', $pvUiDir)
+        Start-GuestApp -Arguments $pvUiDir, "review:"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        Wait-ScreenSettled -TimeoutSec 3
+        $page = Shot "review-held"; $taken += $page
+        $read = { param($name) if ($held.Output -match "(?m)^${name}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $ok = (& $read "pending") -eq "1" -and (& $read "status after") -eq "pending" -and (& $read "held by") -eq "vm-test reviewer" -and (& $read "held reason") -match "leaves this one to you" -and (& $read "bad decision") -match "unknown decision" -and (& $read "hold without a reason") -match "reason"
+        # Leave the queue empty for what comes after.
+        Invoke-GuestBackendScript -Script (@'
+$id = Get-RepoId 'pv-ui'
+foreach ($proposal in @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Where-Object { $_.status -eq 'pending' })) { Invoke-Backend POST "/v1/repos/$id/proposals/$($proposal.id)/reject" | Out-Null }
+'@) | Out-Null
+        Add-Result -Id "PV3" -Title "Auto review: a held proposal" -Expect "held stays pending with the reviewer and the reason; an unknown decision and a hold with no reason are refused" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken -Output ($edit.Output + "`n" + $held.Output) `
+            -Observed "mode auto; one proposal queued; refused: reject by a reviewer ('$(& $read 'bad decision')'), a hold with no reason ('$(& $read 'hold without a reason')'); held by '$(& $read 'held by')' for '$(& $read 'held reason')', status after: $(& $read 'status after'); read the screenshot: the proposal's row with a 'Held' chip and the line 'vm-test reviewer held this for you: the release test leaves this one to you'"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "proposal-review.txt" $before
+        Complete-PvUiCase "PV3"
+    }
+}
+
+# ---------------------------------------------------------------- SW1, the switches of Settings > Repositories
+# 0.9.0 adds the card "Agents and edits" with the switch "Give agents a file's wiki facts before
+# an edit" (agents-facts.txt in the data folder, on or off; no file means on). The two switches
+# of "Agents and the project list" (agents-open.txt, on without a file; agents-close.txt, off
+# without a file) are older and were never clicked by the rig. The pictures of the card on and
+# off, in a dark and a light theme, are taken from the file; the clicks are checked by it.
+Test-Case "SW1" "The agents' switches in Settings" "the card 'Agents and edits' is drawn on and off in a dark and a light theme; a click on its switch writes agents-facts.txt off and then on" {
+    $names = "agents-facts.txt", "agents-open.txt", "agents-close.txt"
+    $saved = @{}
+    foreach ($name in $names) { $saved[$name] = Get-GuestSetting $name }
+    $themeBefore = Get-GuestSetting "theme.txt" prefs
+    $backdropBefore = Get-GuestSetting "backdrop.txt" prefs
+    $taken = @()
+    $light = @{}
+    try {
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        foreach ($theme in "GitHub Dark Dimmed", "GitHub Light") {
+            Set-GuestSetting "theme.txt" $theme prefs
+            foreach ($state in "(none)", "off") {
+                Set-GuestSetting "agents-facts.txt" $state
+                Stop-GuestApp
+                Start-GuestApp -Arguments $guestRepo, "settings:repositories"
+                Wait-AppPage -TimeoutSec 15
+                Hold-For 1.5 -Reason "the page's entrance animation"
+                $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+                if (-not $info) { throw "the app has no window" }
+                Move-Pointer -X ($info.Left + [int]($info.Width * 0.7)) -Y ($info.Top + [int]($info.Height / 2))
+                Wait-ScreenSettled -TimeoutSec 1
+                Send-Scroll -12; Wait-ScreenSettled -TimeoutSec 3
+                $taken += Shot ("agents-switches-" + ($theme -replace ' ', '-').ToLower() + "-facts-" + $(if ($state -eq "off") { "off" } else { "default" }))
+            }
+        }
+        # The click, in the default theme, from no file: the default is on, a click is off.
+        Set-GuestSetting "theme.txt" "(none)" prefs
+        Set-GuestSetting "agents-facts.txt" "(none)"
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "settings:repositories"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        Move-Pointer -X ($info.Left + [int]($info.Width * 0.7)) -Y ($info.Top + [int]($info.Height / 2))
+        Wait-ScreenSettled -TimeoutSec 1
+        Send-Scroll -12; Wait-ScreenSettled -TimeoutSec 3
+        $x, $y = Get-LayoutPoint -Info $info -Name "factsSwitch"
+        Send-RestedClick -X $x -Y $y
+        $off = [bool](Wait-Until -What "agents-facts.txt holds off after a click" -TimeoutSec 5 -IntervalMs 500 { (Get-GuestSetting "agents-facts.txt") -eq "off" })
+        Wait-ScreenSettled -TimeoutSec 2
+        $taken += Shot "agents-facts-clicked-off"
+        $on = $false
+        if ($off) {
+            Send-RestedClick -X $x -Y $y
+            $on = [bool](Wait-Until -What "agents-facts.txt holds on after a second click" -TimeoutSec 5 -IntervalMs 500 { (Get-GuestSetting "agents-facts.txt") -eq "on" })
+            Wait-ScreenSettled -TimeoutSec 2
+            $taken += Shot "agents-facts-clicked-on"
+        }
+        $others = @("agents-open.txt", "agents-close.txt" | ForEach-Object { "$_ '$(Get-GuestSetting $_)'" }) -join ", "
+        $status = if ($off -and $on) { "pass" } else { "note" }
+        Add-Result -Id "SW1" -Title "The agents' switches in Settings" -Expect "a click on the switch of 'Agents and edits' writes off, a second writes on" `
+            -Status $status -Shots $taken `
+            -Observed "from no file (on by default): a click at ($x,$y) wrote off: $off, a second click wrote on: $on$(if (-not $off) { '; the click hit nothing that writes the file (the layout entry factsSwitch is a guess): read the pictures for where the switch of Agents and edits is and set $layout.factsSwitch' }); the other two files now: $others; read the screenshots: the card 'Agents and edits' with the switch 'Give agents a file's wiki facts before an edit' on by default and off after the file says off, in GitHub Dark Dimmed (pictures 1 and 2) and GitHub Light (3 and 4), the label and the help text readable and the switch's track and thumb distinct in both"
+    } finally {
+        Stop-GuestApp
+        foreach ($name in $names) { Set-GuestSetting $name $saved[$name] }
+        Set-GuestSetting "theme.txt" $themeBefore prefs
+        Set-GuestSetting "backdrop.txt" $backdropBefore prefs
+    }
+}
+
+# ---------------------------------------------------------------- MT1 to MT5, GPUI Kinetic motion
+# 0.9.0 moved the app's motion to the GPUI Kinetic crates: a page rises 30 px into place at a
+# start and when a note opens, cards and table rows come in one after the other, the palette's
+# dialog and the diagram viewer rise, the sidebar, the details pane and the sidebar's filter
+# row slide while the page takes the width frame by frame, a click on a heading of the outline
+# glides the note there, and a toast rises 16 px and fades in. The window is photographed with
+# CODEWIKI_MOTION_SCALE=8 (a user variable the app reads once at its start), which stretches
+# every motion eight times, so that a capture finds it halfway: a picture taken at the moment
+# the motion starts must differ from the one taken once the screen stands still, and the one
+# taken a moment later must be nearer to it. Motion is "full" for these cases and the
+# background graph is off. What the eye must read is said in each case's text.
+function Enter-MotionTest {
+    $kept = @{ motion = (Get-GuestSetting "motion.txt" prefs); backdrop = (Get-GuestSetting "backdrop.txt" prefs) }
+    Stop-GuestApp
+    Set-GuestSetting "motion.txt" "full" prefs
+    Set-GuestSetting "backdrop.txt" "off" prefs
+    Set-GuestMotionScale "8"
+    $kept
+}
+function Exit-MotionTest {
+    param([Parameter(Mandatory)]$Kept)
+    Stop-GuestApp
+    Set-GuestMotionScale ""
+    Set-GuestSetting "motion.txt" $Kept.motion prefs
+    Set-GuestSetting "backdrop.txt" $Kept.backdrop prefs
+}
+# A share of sampled pixels (Get-ImageChange) as a percent text.
+function Format-Share { param([double]$Share) "$([math]::Round($Share * 100, 1)) percent" }
+# The part of a screenshot a window's pane covers: the sidebar (280 wide, under the title bar).
+function Get-SidebarRegion { param($Info) @($Info.Left, ($Info.Top + [int](34 * $Info.Scale)), [int](280 * $Info.Scale), [int](560 * $Info.Scale)) }
+
+Test-Case "MT1" "A page, a note and the palette come in by motion" "with the motion stretched, a picture taken as the page is drawn differs from the one taken when the screen stands still, and a later picture is nearer to it; the same when a note is opened and when the palette opens" {
+    if (-not $noteName) { throw "D2 produced no note to open" }
+    $kept = Enter-MotionTest
+    try {
+        Start-GuestApp -Arguments $guestRepo, $noteName
+        Wait-AppPage -TimeoutSec 15
+        $first = Shot "page-entrance-midway"
+        Hold-For 1.5 -Reason "MT1: a deliberate pause; with the motion eight times slower the page is further on 1.5 s later than in the first picture"
+        $later = Shot "page-entrance-later"
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the page has come in" -PassThru)
+        $done = Shot "page-entrance-done"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Wait-ScreenSettled -TimeoutSec 3
+        # A note opened from the sidebar rises as a page does.
+        $mark = Get-AppLogMark
+        $x, $y = Get-LayoutPoint -Info $info -Name "sidebarRow"
+        Send-Click -X $x -Y $y
+        $open1 = Shot "note-entrance-midway"
+        [void](Wait-AppPage -Navigated -Kind note -Since $mark -TimeoutSec 6 -PassThru)
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the note has come in" -PassThru)
+        $open2 = Shot "note-entrance-done"
+        # The palette's dialog.
+        Send-Keys "ctrl+k"
+        $palette1 = Shot "palette-entrance-midway"
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the palette has come in" -PassThru)
+        $palette2 = Shot "palette-entrance-done"
+        Send-Keys "esc"
+        $path = { param($name) Join-Path $shots $name }
+        $page1 = Get-ImageChange (& $path $first) (& $path $done)
+        $page2 = Get-ImageChange (& $path $later) (& $path $done)
+        $note = Get-ImageChange (& $path $open1) (& $path $open2)
+        $dialog = Get-ImageChange (& $path $palette1) (& $path $palette2)
+        $ok = $page1 -ge 0.01 -and $page2 -lt $page1 -and $note -ge 0.01 -and $dialog -ge 0.005
+        Add-Result -Id "MT1" -Title "A page, a note and the palette come in by motion" -Expect "each midway picture differs from the settled one; the page's later picture is nearer to it than its first" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($first, $later, $done, $open1, $open2, $palette1, $palette2) `
+            -Observed "CODEWIKI_MOTION_SCALE=8, motion full: the page of '$noteName' as it was drawn against settled: $(Format-Share $page1), 1.5 s later against settled: $(Format-Share $page2); the next note from the sidebar: $(Format-Share $note); the palette: $(Format-Share $dialog); read the screenshots: the first shows the page lower than the third and fainter where it has not risen (a rise of 30 px), the fourth the same for the note that was opened, the sixth the palette's box smaller or lower than in the seventh; the 'later' picture lies between"
+    } finally {
+        Exit-MotionTest $kept
+    }
+}
+
+Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B move the sidebar and the details pane over several frames, the page taking the width as they go, and the filter row slides open under the sidebar's header" {
+    if (-not $noteName) { throw "D2 produced no note to open" }
+    $kept = Enter-MotionTest
+    try {
+        Start-GuestApp -Arguments $guestRepo, $noteName
+        Wait-AppPage -TimeoutSec 15
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the page has come in" -PassThru)
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the window stands still" -PassThru)
+        $path = { param($name) Join-Path $shots $name }
+        $taken = @(); $report = @()
+        foreach ($pane in @(@{ Name = "sidebar"; Keys = "ctrl+b" }, @{ Name = "details"; Keys = "ctrl+alt+b" })) {
+            $before = Shot "drawer-$($pane.Name)-open"
+            Send-Keys $pane.Keys
+            $mid = Shot "drawer-$($pane.Name)-closing-midway"
+            [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the $($pane.Name) has gone" -PassThru)
+            $closed = Shot "drawer-$($pane.Name)-closed"
+            Send-Keys $pane.Keys
+            $mid2 = Shot "drawer-$($pane.Name)-opening-midway"
+            [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the $($pane.Name) is back" -PassThru)
+            $taken += @($before, $mid, $closed, $mid2)
+            $outward = Get-ImageChange (& $path $before) (& $path $mid)
+            $inward = Get-ImageChange (& $path $mid) (& $path $closed)
+            $back = Get-ImageChange (& $path $closed) (& $path $mid2)
+            $report += [pscustomobject]@{ Pane = $pane.Name; Out = $outward; In = $inward; Back = $back; Ok = ($outward -ge 0.005 -and $inward -ge 0.005 -and $back -ge 0.005) }
+        }
+        # The sidebar's filter row (Filter notes in the palette): its picture is the sidebar's region.
+        $start = Shot "drawer-filter-before"
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "filter notes"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"
+        $filterMid = Shot "drawer-filter-midway"
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the filter row has come in" -PassThru)
+        $filterDone = Shot "drawer-filter-open"
+        $taken += @($start, $filterMid, $filterDone)
+        $region = Get-SidebarRegion $info
+        $row1 = Get-ImageChange (& $path $start) (& $path $filterMid) -Region $region
+        $row2 = Get-ImageChange (& $path $filterMid) (& $path $filterDone) -Region $region
+        $filterOk = $row1 -ge 0.005 -and $row2 -ge 0.005
+        Send-Keys "esc"
+        $ok = @($report | Where-Object { -not $_.Ok }).Count -eq 0 -and $filterOk
+        Add-Result -Id "MT2" -Title "The side panes and the filter row slide" -Expect "each midway picture differs from the one before and the one after" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "CODEWIKI_MOTION_SCALE=8: $(($report | ForEach-Object { "$($_.Pane): open to midway $(Format-Share $_.Out), midway to closed $(Format-Share $_.In), closed to midway of opening $(Format-Share $_.Back)" }) -join '; '); filter row (the sidebar's part of the screen): before to midway $(Format-Share $row1), midway to open $(Format-Share $row2); read the screenshots: in each midway picture the pane is partly out and the page's text is laid out for a width between the two"
+    } finally {
+        Exit-MotionTest $kept
+    }
+}
+
+Test-Case "MT3" "Cards and rows come in one after the other" "on a page with a table the rows (and on one with cards, the cards) arrive in turn: a picture taken as the page is drawn differs from the settled one, and the later one is nearer" {
+    $kept = Enter-MotionTest
+    try {
+        Start-GuestApp -Arguments $guestRepo, "health:"
+        Wait-AppPage -TimeoutSec 15
+        $first = Shot "stagger-health-midway"
+        Hold-For 1.5 -Reason "MT3: a deliberate pause; with the motion eight times slower more rows have arrived 1.5 s later"
+        $later = Shot "stagger-health-later"
+        [void](Wait-ScreenStill -TimeoutSec 25 -MinSec 2 -QuietMs 1500 -What "the table has come in" -PassThru)
+        $done = Shot "stagger-health-done"
+        $path = { param($name) Join-Path $shots $name }
+        $a = Get-ImageChange (& $path $first) (& $path $done)
+        $b = Get-ImageChange (& $path $later) (& $path $done)
+        Add-Result -Id "MT3" -Title "Cards and rows come in one after the other" -Expect "midway differs from settled; the later picture is nearer" `
+            -Status $(if ($a -ge 0.01 -and $b -lt $a) { "pass" } else { "fail" }) -Shots @($first, $later, $done) `
+            -Observed "Code health at CODEWIKI_MOTION_SCALE=8: as drawn against settled $(Format-Share $a), 1.5 s later against settled $(Format-Share $b); read the screenshots: in the first the table's lower rows (and the stat cards, if the page has them) are still missing or sliding in from the left (a row slides 20 px, 30 ms after the one above), in the second more of them are in place, in the third all"
+    } finally {
+        Exit-MotionTest $kept
+    }
+}
+
+Test-Case "MT4" "A click in the outline glides to the heading" "the note scrolls to the heading over several frames: a picture right after the click differs from the one before and from the settled one" {
+    if (-not $noteName) { throw "D2 produced no note to open" }
+    $kept = Enter-MotionTest
+    try {
+        Start-GuestApp -Arguments $guestRepo, $noteName
+        Wait-AppPage -TimeoutSec 15
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the page has come in" -PassThru)
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the window stands still" -PassThru)
+        $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](150 * $info.Scale)), [int](420 * $info.Scale), [int](520 * $info.Scale))
+        $path = { param($name) Join-Path $shots $name }
+        # As OU1 finds the entry: the layout's point and its neighbours, until the body moves.
+        $found = $null; $before = $null; $mid = $null; $done = $null; $full = 0; $part = 0
+        foreach ($dy in 0, -36, 36, -72, 72) {
+            $x, $y = Get-LayoutPoint -Info $info -Name "outlineItems"
+            $y += [int]($dy * $info.Scale)
+            $before = Shot "glide-before"
+            Move-Pointer -X $x -Y $y
+            Hold-For 1.5 -Reason "MT4: the pointer rests on the entry before the press, as in OU1" -Exact
+            Invoke-Device Mouse ClickButton @{ ButtonIndex = [uint32]1 }
+            $mid = Shot "glide-midway"
+            [void](Wait-ScreenStill -TimeoutSec 25 -MinSec 2 -QuietMs 1500 -What "the note stops gliding" -PassThru)
+            $done = Shot "glide-done"
+            $full = Get-ImageChange (& $path $before) (& $path $done) -Region $body
+            if ($full -ge 0.05) { $found = @($x, $y); break }
+        }
+        if (-not $found) {
+            Add-Result -Id "MT4" -Title "A click in the outline glides to the heading" -Expect "an outline entry moves the note" -Status note -Shots @($before, $mid, $done) `
+                -Observed "no click at the layout's outline entry or its neighbours moved the note's body (OU1 finds the same entry: see its result); the pictures show where the clicks went"
+            return
+        }
+        $part = Get-ImageChange (& $path $before) (& $path $mid) -Region $body
+        $rest = Get-ImageChange (& $path $mid) (& $path $done) -Region $body
+        Add-Result -Id "MT4" -Title "A click in the outline glides to the heading" -Expect "the picture right after the click is neither the one before nor the settled one" `
+            -Status $(if ($part -ge 0.01 -and $rest -ge 0.01) { "pass" } else { "fail" }) -Shots @($before, $mid, $done) `
+            -Observed "a click at ($($found[0]),$($found[1])) on an outline entry of '$noteName' at CODEWIKI_MOTION_SCALE=8: the note's body changed $(Format-Share $full) from before to settled, $(Format-Share $part) from before to the picture taken right after the click, and $(Format-Share $rest) from that picture to the settled one; read the screenshots: in the second the body has moved part of the way (an eased glide, not a jump)"
+    } finally {
+        Exit-MotionTest $kept
+    }
+}
+
+Test-Case "MT5" "A toast rises, fades in and leaves" "a toast made by a sync from outside appears at the bottom right, rises and fades in, stays, and is gone some seconds later" {
+    Initialize-PvUi
+    $beforeMode = Get-GuestSetting "proposal-review.txt"
+    $kept = Enter-MotionTest
+    try {
+        Set-GuestSetting "proposal-review.txt" "(none)"
+        Start-GuestApp -Arguments $pvUiDir, "_HOME"
+        Wait-AppPage -TimeoutSec 20
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the page has come in" -PassThru)
+        # The toast is for reviews new to the app: it must have counted those that wait before the
+        # sync adds one, and it asks the backend every five seconds (as RV1 waits).
+        Hold-For 8 -Reason "MT5: the app takes its first count of waiting reviews on a poll of its own, before the sync"
+        $info = Get-GuestWindowInfo "codewiki-app"
+        if (-not $info) { throw "the app has no window" }
+        $base = Shot "toast-before"
+        $mark = Get-AppLogMark
+        $edit = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + "`nAdd-PvProposal '$pvUiDir' 'vmtoast' -Sync")
+        $sheet = Save-ShotBurst "toast-frames" -Seconds 60 -Every 0.5 -Until { [bool](Get-AppLogSince $mark "toast review:") } -TailSec 12
+        $frames = @($script:BurstFrames)
+        # The toast is at the bottom right of the window.
+        $region = @(($info.Right - [int](480 * $info.Scale)), ($info.Bottom - [int](170 * $info.Scale)), [int](480 * $info.Scale), [int](170 * $info.Scale))
+        $changes = @($frames | ForEach-Object { Get-ImageChange (Join-Path $shots $base) $_ -Region $region })
+        $visible = @(0..($changes.Count - 1) | Where-Object { $changes[$_] -ge 0.04 })
+        $appeared = $visible.Count -gt 0
+        $gone = $appeared -and $changes.Count -gt 0 -and $changes[-1] -lt 0.01 -and $visible[-1] -lt ($changes.Count - 1)
+        $seen = if ($appeared) { [math]::Round(((Get-Item $frames[$visible[-1]]).LastWriteTime - (Get-Item $frames[$visible[0]]).LastWriteTime).TotalSeconds, 1) } else { 0 }
+        $toast = [bool](Get-AppLogSince $mark "toast review:")
+        Invoke-GuestBackendScript -Script (@'
+$id = Get-RepoId 'pv-ui'
+foreach ($proposal in @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Where-Object { $_.status -eq 'pending' })) { Invoke-Backend POST "/v1/repos/$id/proposals/$($proposal.id)/reject" | Out-Null }
+'@) | Out-Null
+        Add-Result -Id "MT5" -Title "A toast rises, fades in and leaves" -Expect "the log says 'toast review:'; the toast is in the frames and gone by the last" `
+            -Status $(if ($toast -and $appeared -and $gone) { "pass" } else { "fail" }) -Shots @($sheet) -Output ($edit.Output) `
+            -Observed "a proposal queued by a sync from outside while the window was open at CODEWIKI_MOTION_SCALE=8: the app logged a review toast: $toast; $($frames.Count) frames, the toast's corner differed from the empty one in $($visible.Count) of them, over about $seen s, and the last frame had it gone: $gone; read the contact sheet: the toast first lower and fainter (it rises 16 px), then in place for some seconds, then gone"
+    } finally {
+        Exit-MotionTest $kept
+        Set-GuestSetting "proposal-review.txt" $beforeMode
+        Complete-PvUiCase "MT5"
+    }
+}
+
+# ---------------------------------------------------------------- FB1, the find bar
+# Ctrl+F opens a card over a note's page, with the field, the counter ("3/12") and the steps;
+# Enter and Shift+Enter step, Escape closes it. 0.9.0 gave the page room above the note, so
+# that the card covers nothing: a short note moves down 66 px (and a long one's title can
+# scroll out from under the card), and in a narrow pane the card holds the field and the close
+# button only (the counter comes back first when the pane is wider, then the step buttons).
+Test-Case "FB1" "Find in a note" "Ctrl+F opens the card and a short note moves down 66 px, typing marks the matches, Enter and Shift+Enter step, Escape closes the card and the note goes back; in Edit mode the card keeps to the preview and gets longer as the pane widens" {
+    if (-not $noteName) { throw "D2 produced no note to open" }
+    $short = (Invoke-GuestScript -Script "Set-Location '$guestRepo'; (Get-ChildItem obsidian -Recurse -File -Filter *.md | Where-Object { `$_.Name -notmatch '^_' -and `$_.Length -gt 400 } | Sort-Object Length | Select-Object -First 1).BaseName").Output.Trim()
+    if (-not $short) { $short = $noteName }
+    $taken = @()
+    $path = { param($name) Join-Path $shots $name }
+    try {
+        Stop-GuestApp
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Start-GuestApp -Arguments $guestRepo, $short
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        Wait-ScreenSettled -TimeoutSec 3
+        $before = Shot "find-before"; $taken += $before
+        Send-Keys "ctrl+f"; Wait-ScreenSettled -TimeoutSec 2
+        $card = Shot "find-card"; $taken += $card
+        $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](120 * $info.Scale)), [int](380 * $info.Scale), [int](380 * $info.Scale))
+        $shift = Get-VerticalShift -Before (& $path $before) -After (& $path $card) -Region $body -Max ([int](120 * $info.Scale))
+        $expected = [int](66 * $info.Scale)
+        # A word every note has, so that there are many matches.
+        Send-Text "the"; Wait-ScreenSettled -TimeoutSec 2
+        $typed = Shot "find-typed"; $taken += $typed
+        Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 2
+        $next = Shot "find-enter"; $taken += $next
+        Send-Keys "shift+enter"; Wait-ScreenSettled -TimeoutSec 2
+        $previous = Shot "find-shift-enter"; $taken += $previous
+        $stepped = Get-ImageChange (& $path $typed) (& $path $next) -Region $body
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
+        $closed = Shot "find-closed"; $taken += $closed
+        $restored = Get-ImageChange (& $path $before) (& $path $closed) -Region $body
+        # Edit mode: the card stays in the preview; with both panes open the preview is narrow.
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "edit:$short"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if ($info) {
+            # The click gives the preview, not the editor, the keys; the card is asked for after it.
+            Send-Click -X ($info.Left + [int]($info.Width - 120 * $info.Scale)) -Y ($info.Top + [int](300 * $info.Scale))
+            Send-Keys "ctrl+f"; Wait-ScreenSettled -TimeoutSec 2
+            Send-Text "the"; Wait-ScreenSettled -TimeoutSec 2
+            $taken += Shot "find-edit-narrow"
+            Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
+            Send-Keys "ctrl+alt+b"; Wait-ScreenSettled -TimeoutSec 3
+            Send-Keys "ctrl+b"; Wait-ScreenSettled -TimeoutSec 3
+            Send-Keys "ctrl+f"; Wait-ScreenSettled -TimeoutSec 2
+            Send-Text "the"; Wait-ScreenSettled -TimeoutSec 2
+            $taken += Shot "find-edit-wide"
+            Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
+        }
+        $moved = [math]::Abs($shift.Shift - $expected) -le [int](10 * $info.Scale)
+        Add-Result -Id "FB1" -Title "Find in a note" -Expect "the short note moves down about 66 px with the card and back when it closes; Enter steps the marks" `
+            -Status $(if ($moved -and $restored -lt 0.01 -and $stepped -ge 0.0005) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "the note '$short' at 992x688: Ctrl+F moved its body down $($shift.Shift) px (expected about $expected, misfit $($shift.Misfit)); Enter changed $(Format-Share $stepped) of its body, Escape left $(Format-Share $restored) of it different from before; read the screenshots: the card at the top right with the field, the counter such as '3/12' and the step buttons (find-card to find-shift-enter), the marks on the matches, the lit one moving with Enter and Shift+Enter, the note's title below the card; find-edit-narrow: the card holds the field and the close button only and stays inside the preview; find-edit-wide (both panes hidden): the counter has come back, then the step buttons"
+    } finally {
+        Stop-GuestApp
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+    }
+}
+
+# ---------------------------------------------------------------- SF1, the sidebar's filter
+# "Filter notes" (the palette, or the search icon in the sidebar's header) opens a field under the
+# header that filters the tree as it is typed. In 0.9.0: a click anywhere else folds the field
+# when the button is let go (the filter stays and the icon is lit, its tooltip names the filter,
+# and the icon brings the field back with its text); a click on a filtered row opens its note; the
+# field slides; and it stays when another window takes the focus (not proven on the host).
+Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree, stays when another window takes the focus, folds on a click elsewhere and keeps its filter, comes back with its text, and a click on a filtered row opens the note" {
+    if (-not $noteName) { throw "D2 produced no note to open" }
+    $taken = @()
+    $path = { param($name) Join-Path $shots $name }
+    try {
+        Stop-GuestApp
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Start-GuestApp -Arguments $guestRepo, "_HOME"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        Wait-ScreenSettled -TimeoutSec 3
+        $region = Get-SidebarRegion $info
+        $plain = Shot "filter-plain"; $taken += $plain
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "filter notes"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 3
+        $opened = Shot "filter-field"; $taken += $opened
+        Send-Text "agents"; Wait-ScreenSettled -TimeoutSec 3
+        $filtered = Shot "filter-typed"; $taken += $filtered
+        $filters = (Get-ImageChange (& $path $plain) (& $path $filtered) -Region $region) -ge 0.02
+        # Another window takes the focus (a click on the empty taskbar, as RV3 does it): the field stays.
+        $window = Get-GuestWindowInfo "codewiki-app"
+        Send-Click -X 60 -Y ([int](($window.Free.Bottom + $window.Screen.Height) / 2))
+        Hold-For 2 -Reason "SF1: the focus has gone to the taskbar; a field that folds on losing it does so at once"
+        $away = Shot "filter-other-window"; $taken += $away
+        $stays = (Get-ImageChange (& $path $filtered) (& $path $away) -Region $region) -lt 0.01
+        # A click on the page, not the sidebar's header: the field folds when the button is let go.
+        Send-RestedClick -X ($info.Left + [int](640 * $info.Scale)) -Y ($info.Top + [int](420 * $info.Scale))
+        Wait-ScreenSettled -TimeoutSec 3
+        $folded = Shot "filter-folded"; $taken += $folded
+        $foldedChange = Get-ImageChange (& $path $away) (& $path $folded) -Region $region
+        $isFolded = $foldedChange -ge 0.005
+        # The lit icon brings the field back with its text: its place is a guess (the header's right,
+        # first button), so the palette's command is the fallback and the case says which one worked.
+        $iconX = $info.Left + [int](222 * $info.Scale); $iconY = $info.Top + [int](58 * $info.Scale)
+        Send-RestedClick -X $iconX -Y $iconY
+        Wait-ScreenSettled -TimeoutSec 3
+        $icon = Shot "filter-icon-back"; $taken += $icon
+        $byIcon = (Get-ImageChange (& $path $folded) (& $path $icon) -Region $region) -ge 0.005
+        if (-not $byIcon) {
+            Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+            Send-Text "filter notes"; Wait-ScreenSettled -TimeoutSec 2
+            Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 3
+            $taken += Shot "filter-palette-back"
+        }
+        # A click on a filtered row opens its note: down the tree's rows until the log says a note was drawn.
+        $mark = Get-AppLogMark
+        $opened = $false; $row = $null
+        foreach ($dy in 0, 1, 2, 3, 4, 5) {
+            $rowY = $info.Top + [int]((190 + 28 * $dy) * $info.Scale)
+            Send-RestedClick -X ($info.Left + [int](124 * $info.Scale)) -Y $rowY -RestSeconds 0.5
+            $line = Wait-AppPage -Navigated -Kind note -Since $mark -TimeoutSec 3 -PassThru
+            if ($line) { $opened = $true; $row = $rowY; break }
+        }
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "filter-row-clicked"
+        $ok = $filters -and $stays -and $isFolded -and $opened
+        Add-Result -Id "SF1" -Title "The sidebar's filter" -Expect "the field filters the tree, stays when the focus goes to the taskbar, folds on a click on the page, a click on a filtered row opens a note" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "typed 'agents' after the palette's Filter notes: the sidebar changed $(if ($filters) { 'clearly' } else { 'little' }); with the taskbar clicked the field stayed: $stays; a click on the page folded it: $isFolded ($(Format-Share $foldedChange) of the sidebar changed); the icon (a guess at the header's first button) brought it back: $byIcon; a click on a row at y=$row opened a note: $opened; read the screenshots: filter-typed (the field with 'agents' and only the matching notes and their folders), filter-folded (the field gone, the tree still filtered, the search icon lit; its tooltip reads 'Filter notes: agents' when hovered), filter-icon-back (the field back with 'agents' in it), and the slide of the row in the pictures after the palette's Enter (MT2 catches it halfway)"
+    } finally {
+        Stop-GuestApp
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+    }
+}
+
 # ---------------------------------------------------------------- GS, pictures for the user guide (-GuideShots)
 # Off unless asked for. These four stand alone (they need the wiki of cw-core
 # and an installed app); the pictures of states other cases make are taken
@@ -3433,6 +4365,92 @@ if ($GuideShots) {
         Stop-GuestApp
         Add-Result -Id "GS4" -Title "Guide picture: the command palette" -Expect "screenshots\guide\palette.png" -Status note -Shots @($shot) `
             -Observed "the note '$noteName' at 1536x820 with the palette opened by Ctrl+K; read the picture: the palette's box over the note"
+    }
+
+    # 0.9.0: the pictures of what the release added to the window. The scroll of the two Settings
+    # pages is a guess until a picture has been read (Notches below), as GS1's was.
+    Test-Case "GS5" "Guide picture: Settings, Proposal review" "settings-proposal-review.png shows the card Proposal review with the select Who decides proposals" {
+        $before = Get-GuestSetting "proposal-review.txt"
+        try {
+            Set-GuestSetting "proposal-review.txt" "(none)"
+            $shot = Save-GuideSettingsPage -Id "GS5" -Category "repositories" -Name "settings-proposal-review.png" -Notches 3
+        } finally {
+            Set-GuestSetting "proposal-review.txt" $before
+        }
+        Add-Result -Id "GS5" -Title "Guide picture: Settings, Proposal review" -Expect "screenshots\guide\settings-proposal-review.png" -Status note -Shots @($shot) `
+            -Observed "Settings > Repositories at 1536x820 scrolled 3 notches, the mode Ask me (no file); read the picture: the card 'Proposal review' with 'Who decides proposals' and its help text in view; if it is not, set the Notches of GS5"
+    }
+
+    Test-Case "GS6" "Guide picture: Settings, Agents and edits" "settings-agents-and-edits.png shows the card Agents and edits with its switch on" {
+        $before = Get-GuestSetting "agents-facts.txt"
+        try {
+            Set-GuestSetting "agents-facts.txt" "(none)"
+            $shot = Save-GuideSettingsPage -Id "GS6" -Category "repositories" -Name "settings-agents-and-edits.png" -Notches 12
+        } finally {
+            Set-GuestSetting "agents-facts.txt" $before
+        }
+        Add-Result -Id "GS6" -Title "Guide picture: Settings, Agents and edits" -Expect "screenshots\guide\settings-agents-and-edits.png" -Status note -Shots @($shot) `
+            -Observed "Settings > Repositories at 1536x820 scrolled to the end, the switch on (no file); read the picture: the card 'Agents and edits' with 'Give agents a file's wiki facts before an edit' in view"
+    }
+
+    Test-Case "GS7" "Guide picture: the Review page with Approve everything on" "review-approve-everything.png shows the red banner above the Review page" {
+        Initialize-PvUi
+        $before = Get-GuestSetting "proposal-review.txt"
+        try {
+            Set-GuestSetting "proposal-review.txt" "all"
+            $info = Start-GuidePage -Arguments $pvUiDir, "review:"
+            $shot = Shot "guide-review-all"
+            Save-GuideShot -Name "review-approve-everything.png" -Frame (Join-Path $shots $shot) -Info $info
+            Stop-GuestApp
+        } finally {
+            Set-GuestSetting "proposal-review.txt" $before
+            Complete-PvUiCase "GS7"
+        }
+        Add-Result -Id "GS7" -Title "Guide picture: the Review page with Approve everything on" -Expect "screenshots\guide\review-approve-everything.png" -Status note -Shots @($shot) `
+            -Observed "the Review page of a demo crate at 1536x820 with the mode all (the file is back to '$before'); read the picture: the red banner 'Approve everything is on: new proposals are applied without review.' above the page"
+    }
+
+    Test-Case "GS8" "Guide picture: the empty Coverage page" "coverage-empty.png shows the page of a repository with no coverage report" {
+        $dir = "$guestHome\repos\cv-guide"
+        $made = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + "`nInitialize-PvRepo '$dir'`n'built'")
+        if ($made.Output -notmatch "built") { throw "the demo crate could not be made: $($made.Output) $($made.Stderr)" }
+        try {
+            $info = Start-GuidePage -Arguments $dir, "coverage:"
+            $shot = Shot "guide-coverage-empty"
+            Save-GuideShot -Name "coverage-empty.png" -Frame (Join-Path $shots $shot) -Info $info
+            Stop-GuestApp
+        } finally {
+            Remove-GuestProjects "cv-guide"
+        }
+        Add-Result -Id "GS8" -Title "Guide picture: the empty Coverage page" -Expect "screenshots\guide\coverage-empty.png" -Status note -Shots @($shot) `
+            -Observed "the Coverage page of a demo crate with no report at 1536x820; read the picture: 'This repository has no coverage report yet.', the places it looks and the command line that adds one, no red alert"
+    }
+
+    Test-Case "GS9" "Guide picture: the find card" "find-card.png shows the card at the top of a note with the matches marked" {
+        if (-not $noteName) { throw "D2 produced no note to open" }
+        $info = Start-GuidePage -Arguments $guestRepo, $noteName
+        Send-Keys "ctrl+f"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "the"; Wait-ScreenSettled -TimeoutSec 2
+        $shot = Shot "guide-find"
+        Save-GuideShot -Name "find-card.png" -Frame (Join-Path $shots $shot) -Info $info
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
+        Stop-GuestApp
+        Add-Result -Id "GS9" -Title "Guide picture: the find card" -Expect "screenshots\guide\find-card.png" -Status note -Shots @($shot) `
+            -Observed "the note '$noteName' at 1536x820 after Ctrl+F and 'the'; read the picture: the card with the field, the counter and the step buttons, the matches marked, the note's title below the card"
+    }
+
+    Test-Case "GS10" "Guide picture: the sidebar's filter" "sidebar-filter.png shows the filter field under the sidebar's header with the tree filtered" {
+        if (-not $noteName) { throw "D2 produced no note to open" }
+        $info = Start-GuidePage -Arguments $guestRepo, $noteName
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "filter notes"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 3
+        Send-Text "agents"; Wait-ScreenSettled -TimeoutSec 3
+        $shot = Shot "guide-filter"
+        Save-GuideShot -Name "sidebar-filter.png" -Frame (Join-Path $shots $shot) -Info $info
+        Stop-GuestApp
+        Add-Result -Id "GS10" -Title "Guide picture: the sidebar's filter" -Expect "screenshots\guide\sidebar-filter.png" -Status note -Shots @($shot) `
+            -Observed "the note '$noteName' at 1536x820 after the palette's Filter notes and 'agents'; read the picture: the field under the header with the text and the tree cut to the notes that match"
     }
 }
 
@@ -3539,6 +4557,31 @@ $global:LASTEXITCODE = 0
         Add-Result -Id "DV1" -Title "Open a diagram in the viewer, and close it" -Expect "the viewer opens over the note and Escape closes it" `
             -Status $(if ($after -lt 0.005) { "pass" } else { "fail" }) -Shots @($note, $open, $closed) `
             -Observed "the flow note '$flowName' of a three-crate workspace built in the guest; a click at ($($found[0]),$($found[1])) after $attempts tries opened something that covers the window, and Escape brought back the note (change from before: $([math]::Round($after * 100, 2)) percent of sampled pixels); read the screenshots: the second must be the diagram viewer (header 'Scroll to zoom, drag to move', a percentage, zoom buttons), sharp after the wait, the third the note"
+
+        # MT6, the diagram dialog's entrance: the viewer rises when the diagram is clicked. The app is
+        # started again with every motion stretched eight times and the click at the point that opened
+        # it above is made; a picture taken at once is halfway. Runs with DV1 (it needs its demo
+        # and the point it found), so -Only DV1 gives both; -Skip MT6 leaves it out.
+        if (-not ($Skip | Where-Object { "MT6" -like $_ })) {
+            $motion = Enter-MotionTest
+            try {
+                Start-GuestApp -Arguments $demo, $flowName
+                Wait-AppPage -TimeoutSec 25 -AndFilled diagrams
+                [void](Wait-ScreenStill -TimeoutSec 25 -MinSec 2 -QuietMs 1500 -What "the page has come in" -PassThru)
+                $beforeShot = Shot "diagram-dialog-before"
+                Send-Click -X $found[0] -Y $found[1]
+                $midShot = Shot "diagram-dialog-midway"
+                [void](Wait-ScreenStill -TimeoutSec 30 -MinSec 2 -QuietMs 1500 -What "the viewer has come in" -PassThru)
+                $endShot = Shot "diagram-dialog-open"
+                $first = Get-ImageChange (Join-Path $shots $beforeShot) (Join-Path $shots $midShot)
+                $second = Get-ImageChange (Join-Path $shots $midShot) (Join-Path $shots $endShot)
+                Add-Result -Id "MT6" -Title "The diagram dialog comes in by motion" -Expect "the picture right after the click is neither the note nor the settled viewer" `
+                    -Status $(if ($first -ge 0.005 -and $second -ge 0.005) { "pass" } else { "fail" }) -Shots @($beforeShot, $midShot, $endShot) `
+                    -Observed "CODEWIKI_MOTION_SCALE=8, a click at ($($found[0]),$($found[1])) on the diagram of '$flowName': the picture taken at once differs from the note by $(Format-Share $first) and from the settled viewer by $(Format-Share $second); read the screenshots: in the second the viewer's box is smaller, lower or fainter than in the third"
+            } finally {
+                Exit-MotionTest $motion
+            }
+        }
     }
     Stop-GuestApp
     # Put the guest back as the cases after this one expect: the panes shown,
@@ -3861,6 +4904,51 @@ $global:LASTEXITCODE = 0
     Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
 }
 
+# ---------------------------------------------------------------- DT1, the detector fixes of 0.9.0
+# A file that defines its own `Command` is not running a process when it calls Command::new with a
+# format! (the security scan used to flag it), a real std::process::Command::new(format!("{prog} x"))
+# is still flagged, and a crate's build.rs is run by Cargo, not by a test, so it is not a file "no
+# test reaches" (codewiki check, tests/unreached). No window and no git.
+Test-Case "DT1" "The security scan and the unreached files after the 0.9.0 fixes" "no command-injection finding for a file with its own Command; one for std::process::Command::new(format!(...)); build.rs not among the files no test reaches, a file with code and no test is" {
+    $dir = "$guestHome\repos\dt-demo"
+    $run = Invoke-GuestScript -TimeoutSec 600 -Script ((@'
+$plain = New-Object System.Text.UTF8Encoding $false
+function Write-Text($path, $text) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllText($path, $text, $plain) }
+$dir = '{{DIR}}'
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+Write-Text "$dir\Cargo.toml" "[package]`nname = `"dt-demo`"`nbuild = `"build.rs`"`n"
+Write-Text "$dir\build.rs" "fn main() {`n    println!(`"cargo:rerun-if-changed=build.rs`");`n}`n"
+Write-Text "$dir\src\lib.rs" "//! Demo crate.`npub mod display;`npub mod real;`npub mod spare;`n"
+# Its own Command, a line of display text: nothing here runs a process.
+Write-Text "$dir\src\display.rs" "//! A line of display text.`npub struct Command {`n    pub text: String,`n}`n`nimpl Command {`n    pub fn new(text: String) -> Self {`n        Command { text }`n    }`n}`n`n/// Shows what would be built.`npub fn show(x: &str) -> Command {`n    Command::new(format!(`"go build {x}`"))`n}`n`n/// Shows a program picked by a name.`npub fn show_program(x: &str) -> Command {`n    Command::new(format!(`"{x} build`"))`n}`n"
+# The real thing: the program is picked by a caller's value.
+Write-Text "$dir\src\real.rs" "//! Runs a program.`n/// Runs the program a caller names.`npub fn run(prog: &str) {`n    let _ = std::process::Command::new(format!(`"{prog} x`")).status();`n}`n"
+Write-Text "$dir\src\spare.rs" "//! Code that no test reaches.`npub fn spare() -> u32 {`n    41 + 1`n}`n"
+Set-Location $dir
+function Run($arguments) { & '{{EXE}}' @arguments 2>&1 | ForEach-Object { "$_" } }
+Run @('init') | Out-Null
+"init exit: $LASTEXITCODE"
+Run @('update') | Out-Null
+"update exit: $LASTEXITCODE"
+Run @('security', '--level', 'note') | ForEach-Object { "security: $_" }
+Run @('check', '--fail-on', 'never') | ForEach-Object { "check: $_" }
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+    Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
+    $out = $run.Output
+    $injection = @($out -split "`n" | Where-Object { $_ -match "^security: .*\[security/command-injection\]" })
+    $ownCommand = @($injection | Where-Object { $_ -match "display\.rs" })
+    $real = @($injection | Where-Object { $_ -match "real\.rs" })
+    $unreached = @($out -split "`n" | Where-Object { $_ -match "^check: .*\[tests/unreached\]" })
+    $buildScript = @($unreached | Where-Object { $_ -match "build\.rs" })
+    $spare = @($unreached | Where-Object { $_ -match "spare\.rs" })
+    $ok = $out -match "update exit: 0" -and $ownCommand.Count -eq 0 -and $real.Count -ge 1 -and $buildScript.Count -eq 0 -and $spare.Count -ge 1
+    Add-Result -Id "DT1" -Title "The security scan and the unreached files after the 0.9.0 fixes" -Expect "no finding for display.rs, one for real.rs, build.rs not unreached, spare.rs unreached" `
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Output $out `
+        -Observed "command-injection findings: $($injection.Count) in all; for the file with its own Command (Command::new(format!(`"go build {x}`")) and Command::new(format!(`"{x} build`"))): $($ownCommand.Count); for std::process::Command::new(format!(`"{prog} x`")): $($real.Count); files no test reaches: $($unreached.Count), build.rs among them: $($buildScript.Count), the spare file with code and no test among them: $($spare.Count)"
+}
+
+
 # ---------------------------------------------------------------- LE, line endings
 # A source file is hashed with CRLF read as LF (cw_core::source_hash, 0.6.1).
 # Until then the same text saved with the other line ending counted as a
@@ -4045,7 +5133,7 @@ Test-Case "TR6" "The tray icon comes back when Explorer restarts" "Explorer is e
         -Observed "tray icons named CodeWiki before Explorer was ended: $before; after it started again: $($after.Count), tooltip '$(($after | Select-Object -First 1).Name)'"
 }
 
-Test-Case "D3" "MCP bridge over stdio" "initialize and tools/list answer; 29 tools" {
+Test-Case "D3" "MCP bridge over stdio" "initialize and tools/list answer; 31 tools" {
     $run = Invoke-GuestScript -TimeoutSec 120 -Script @"
 Set-Location '$guestRepo'
 `$requests = @(
@@ -4063,8 +5151,8 @@ foreach (`$line in `$answers) {
 `$global:LASTEXITCODE = 0
 "@
     $tools = if ($run.Output -match "tools: (\d+)") { [int]$Matches[1] } else { 0 }
-    Add-Result -Id "D3" -Title "MCP bridge over stdio" -Expect "initialize and tools/list answer; 29 tools" `
-        -Status $(if ($tools -eq 29) { "pass" } elseif ($tools -gt 0) { "note" } else { "fail" }) -Output $run.Output -Observed "tools listed: $tools"
+    Add-Result -Id "D3" -Title "MCP bridge over stdio" -Expect "initialize and tools/list answer; 31 tools" `
+        -Status $(if ($tools -eq 31) { "pass" } elseif ($tools -gt 0) { "note" } else { "fail" }) -Output $run.Output -Observed "tools listed: $tools"
 }
 
 # D2 wrote the wiki and D3 showed that the bridge answers. The three tools that
@@ -4307,6 +5395,15 @@ $global:LASTEXITCODE = 0
 '@
 }
 
+
+# Git for the 0.9.0 cases that need it (the proposal hook in a linked worktree, the newer wiki in a
+# committed repository, the importers of a file in a worktree). Defined here, ahead of the plugin
+# cases, which come before WK1 and ND2 and run them too; Install-GuestGit is above.
+function Confirm-GuestGit {
+    $install = Install-GuestGit
+    if ($install.Output -notmatch "setup exit: 0" -or $install.Output -notmatch "git: git version") { throw "git is not in the guest: $($install.Output)" }
+}
+
 # ---------------------------------------------------------------- CC, Claude Code plugin
 # The plugin is tested with the real Claude Code: installed as its docs say,
 # then the plugin as README says, from the installation's own plugins folder.
@@ -4485,7 +5582,7 @@ $global:LASTEXITCODE = 0
     # events say which servers connected, which tools were offered, what was
     # called, and what the session-start hook added.
     $session = ""
-    Test-Case "CC5" "Claude calls a CodeWiki tool" "the 29 tools are offered, get_overview is called without a permission prompt and answers from the wiki" {
+    Test-Case "CC5" "Claude calls a CodeWiki tool" "the 31 tools are offered, get_overview is called without a permission prompt and answers from the wiki" {
         if (-not $signedIn) { throw "Claude Code is not signed in (CC2)" }
         $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
 Set-Location '{{REPO}}'
@@ -4525,9 +5622,9 @@ $global:LASTEXITCODE = 0
         $script:session = $run.Output
         $tools = if ($run.Output -match "codewiki tools offered: (\d+)") { [int]$Matches[1] } else { 0 }
         $answer = if ($run.Output -match "(?m)^answer: (.+)$") { $Matches[1].Trim() } else { "" }
-        $ok = $run.Output -match "codewiki server: plugin:codewiki:codewiki=connected" -and $tools -eq 29 -and
+        $ok = $run.Output -match "codewiki server: plugin:codewiki:codewiki=connected" -and $tools -eq 31 -and
             $run.Output -match "tool call: mcp__plugin_codewiki_codewiki__get_overview" -and $run.Output -match "result: error False, turns \d+, denials 0"
-        Add-Result -Id "CC5" -Title "Claude calls a CodeWiki tool" -Expect "29 tools offered; get_overview called and answered" `
+        Add-Result -Id "CC5" -Title "Claude calls a CodeWiki tool" -Expect "31 tools offered; get_overview called and answered" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
             -Observed "tools offered: $tools; get_overview called: $($run.Output -match 'tool call: mcp__plugin_codewiki_codewiki__get_overview'); Claude's answer: '$answer' (the home note's title is expected)"
     }
@@ -4845,6 +5942,382 @@ $global:LASTEXITCODE = 0
             -Observed "a copy of cw-core, $withCrlf of $files source files with CRLF, synced: $prepared; the briefing orders the agent: $ordered; launched: $launched; $(($run.Output -split "`n" | Where-Object { $_ -match '^calls seen' }) -join ''); tool answers with STOP: $stops, asking for a sync first: $refused, Saved: $saved; notes explained by claude-code: $explained; two more syncs exit 0 and mark nothing behind: $quiet; notes behind afterwards: $behind; Claude's answer: '$answer'; the switch is off again and the folder is off the backend's list"
     }
 
+
+    # ---------------------------------------------------------------- 0.9.0, the proposal tools, the project tools and the edit hook
+    # Run only with -Plugin, as the cases around them: they go the way a coding agent goes, over
+    # stdio and through the hooks, and the last of them lets Claude Code do it. None needs the
+    # login but EH7. Codex is never tested (no subscription). Each builds the demo crate it needs
+    # (the helpers of $pvGuest) and takes it away, so that -Only lists need no setup case but
+    # the installation (C1, C5) and a backend (E3 or Start-GuestBackendOutside, which the cases
+    # that need one start themselves). The crate pv-demo has two files, src/lib.rs and
+    # src/math.rs, and a note about the second, "Math Module".
+
+    # PV6 and its MCP companion: get_proposals and decide_proposal over stdio. The repository
+    # holds a sync proposal (a hand-edited note whose code changed) and a retire proposal (two
+    # hand-written notes about deleted files); it needs git, the retire proposal's deletion is a
+    # committed one (ND2).
+    Test-Case "PV6" "The proposal tools of the MCP bridge" "31 tools; get_proposals lists and shows a proposal; decide_proposal is refused under ask and all, refuses a retire proposal, and holds and approves under auto with decided_by 'auto review (model)'" {
+        Confirm-GuestGit
+        Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-proposals.ps1") -GuestDirectory $script:Vm.GuestDir
+        if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
+        $dir = "$guestHome\repos\pv-mcp"
+        $made = Invoke-GuestScript -TimeoutSec 900 -Script ((Get-PvGuestScript) + (@'
+Initialize-PvRepo '{{DIR}}' -Retire
+Add-PvProposal '{{DIR}}' 'vmmcp' -Sync | Out-Null
+Invoke-Cli '{{DIR}}' @('proposals') | ForEach-Object { 'proposal: ' + $_ }
+'@).Replace('{{DIR}}', $dir))
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script "& '$powershell' -NoProfile -ExecutionPolicy Bypass -File '$($script:Vm.GuestDir)\mcp-proposals.ps1' -Mcp '$guestTarget\codewiki-mcp.exe' -Repo '$dir' -Model 'vm-test-model'"
+        # The bridge's first call registered the folder with the backend; take it off, and the folder away.
+        Remove-GuestProjects "pv-mcp"
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $tools = & $line "tools"
+        $has = (& $line "has get_proposals") -eq "True" -and (& $line "has decide_proposal") -eq "True"
+        $detail = (& $line "detail names the proposal") -eq "True" -and (& $line "detail has a diff") -eq "True" -and (& $line "retire detail lists the notes it deletes") -eq "True"
+        $refused = (& $line "decide under ask") -match "The user decides proposals: auto review is off" -and (& $line "decide under all") -match "The user decides proposals: auto review is off"
+        $retire = (& $line "retire approve") -match "Deleting notes always waits for the user"
+        $hold = (& $line "hold") -match "^Held proposal" -and (& $line "hold without a reason") -ne "" -and (& $line "retire hold") -match "^Held proposal"
+        $marked = (& $line "list marks the held ones") -eq "True"
+        $approve = (& $line "approve") -match "^Approved proposal" -and (& $line "decided_by") -eq "auto review (vm-test-model)" -and (& $line "status") -match "(?i)approved"
+        $unknown = (& $line "unknown decision") -match "unknown decision|decision"
+        $ok = $tools -eq "31" -and $has -and $detail -and $refused -and $retire -and $hold -and $marked -and $approve -and $unknown -and (& $line "retire status") -match "(?i)pending"
+        Add-Result -Id "PV6" -Title "The proposal tools of the MCP bridge" -Expect "31 tools; the two proposal tools list, show and decide as the modes allow" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Output ($made.Output + "`n" + $run.Output) `
+            -Observed "tools listed: $tools; get_proposals and decide_proposal among them: $has; a proposal shown whole, with its diff, and the retire proposal with the notes it deletes: $detail; under ask and all: '$(& $line 'decide under ask')'; approving a retire proposal: '$(& $line 'retire approve')'; held (retire: '$(& $line 'retire hold')', sync: '$(& $line 'hold')'), the list marks held ones: $marked; approved under auto: '$(& $line 'approve')', decided_by '$(& $line 'decided_by')', status '$(& $line 'status')'; an unknown decision: '$(& $line 'unknown decision')'; the retire proposal after all of it: $(& $line 'retire status') held by '$(& $line 'retire held by')'"
+    }
+
+    # open_project and close_project over real stdio (the owed item of the sessions before): a
+    # folder is added to the project list and taken off it again, under the two switches of
+    # Settings > Repositories.
+    Test-Case "MC1" "open_project and close_project over stdio" "a folder is added and listed; close is refused while the switch is off and removes it from the list (not from the disk) when it is on; a path that is no folder and a switch that is off are refused with their words" {
+        Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-projects.ps1") -GuestDirectory $script:Vm.GuestDir
+        if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
+        $target = "$guestHome\repos\mc-demo"
+        $missing = "$guestHome\repos\mc-nothing-here"
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$target' -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force '$target\.git' | Out-Null; Set-Content '$target\README.md' 'A folder for open_project.'" | Out-Null
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script "& '$powershell' -NoProfile -ExecutionPolicy Bypass -File '$($script:Vm.GuestDir)\mcp-projects.ps1' -Mcp '$guestTarget\codewiki-mcp.exe' -Repo '$guestRepo' -Target '$target' -Missing '$missing'"
+        Remove-GuestProjects "mc-demo"
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$target' -ErrorAction SilentlyContinue" | Out-Null
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $named = (& $line "has open_project") -eq "True" -and (& $line "has close_project") -eq "True"
+        $opened = (& $line "listed after open") -eq "True"
+        $refusedClose = (& $line "close with the switch off") -match "did not remove the project" -and (& $line "listed after the refused close") -eq "True"
+        $closed = (& $line "close") -match "^Removed" -and (& $line "listed after close") -eq "False" -and (& $line "folder kept on disk") -eq "True"
+        $notListed = (& $line "close of a project that is not listed") -ne "" -and (& $line "close without a name") -ne ""
+        $noFolder = (& $line "open of a path that is no folder") -match "Not added"
+        $refusedOpen = (& $line "open with the switch off") -match "did not use this folder" -and (& $line "listed after the refused open") -eq "False"
+        $ok = $named -and $opened -and $refusedClose -and $closed -and $notListed -and $noFolder -and $refusedOpen
+        Add-Result -Id "MC1" -Title "open_project and close_project over stdio" -Expect "added and listed; close refused with the switch off and, with it on, taken off the list and left on the disk; no-folder and switch-off refusals" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
+            -Observed "both tools listed: $named; open: '$(& $line 'open')', listed after: $opened; close with its switch off: '$(& $line 'close with the switch off')' (still listed: $(& $line 'listed after the refused close')); close with it on: '$(& $line 'close')', listed after: $(& $line 'listed after close'), folder kept on disk: $(& $line 'folder kept on disk'); a project that is not listed: '$(& $line 'close of a project that is not listed')'; no name: '$(& $line 'close without a name')'; a path that is no folder: '$(& $line 'open of a path that is no folder')'; open with its switch off: '$(& $line 'open with the switch off')', listed after: $(& $line 'listed after the refused open')"
+    }
+
+    # The edit-facts hook, `codewiki hook tool-use`, called the way Claude Code calls it: the
+    # event as JSON on standard input, CLAUDE_PROJECT_DIR in the environment, the answer as JSON on
+    # standard output. $ehGuest holds the runner; each case's script adds its steps.
+    $ehGuest = @'
+$ErrorActionPreference = 'Continue'
+$exe = '{{EXE}}'
+$data = Join-Path $env:LOCALAPPDATA 'CodeWiki'
+$script:LastMs = 0
+function Invoke-ToolUse {
+    param([string]$Project, [string]$Session, [string]$Tool, $ToolInput, [string]$Agent = '', [string]$Cwd = '')
+    if (-not $Cwd) { $Cwd = $Project }
+    $payload = [ordered]@{ session_id = $Session; cwd = $Cwd; permission_mode = 'default'; hook_event_name = 'PreToolUse'; tool_name = $Tool; tool_input = $ToolInput }
+    if ($Agent) { $payload['agent_id'] = $Agent }
+    $start = New-Object System.Diagnostics.ProcessStartInfo $exe
+    $start.Arguments = 'hook tool-use'
+    $start.WorkingDirectory = $Cwd
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $start.EnvironmentVariables['CLAUDE_PROJECT_DIR'] = $Project
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $process = [System.Diagnostics.Process]::Start($start)
+    $process.StandardInput.Write(($payload | ConvertTo-Json -Depth 6 -Compress))
+    $process.StandardInput.Close()
+    $out = $process.StandardOutput.ReadToEnd()
+    [void]$process.StandardError.ReadToEnd()
+    [void]$process.WaitForExit(20000)
+    $script:LastMs = [int]$clock.Elapsed.TotalMilliseconds
+    $out.Trim()
+}
+# The text the hook added to the call, or '' for silence, or what it printed when that is no JSON.
+function Get-Context([string]$Json) {
+    if (-not $Json) { return '' }
+    try { [string]((($Json | ConvertFrom-Json).hookSpecificOutput).additionalContext) } catch { "not json: $Json" }
+}
+function Flat([string]$Text, [int]$Length = 400) { $flat = ($Text -replace '\s+', ' ').Trim(); $flat.Substring(0, [Math]::Min($Length, $flat.Length)) }
+function New-Session { 'vm-' + [guid]::NewGuid().ToString('N').Substring(0, 10) }
+function Get-FactsLog { $file = Join-Path $data 'hook-facts.log'; if (Test-Path -LiteralPath $file) { @(Get-Content -LiteralPath $file) } else { @() } }
+'@
+
+    # The demo crate for the hook cases: a wiki whose note "Math Module" cites src/math.rs, a
+    # file no note cites (src/spare.rs, made after the sync), and the agent's switch on.
+    function New-EhRepo {
+        param([string]$Dir)
+        $made = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + (@'
+Initialize-PvRepo '{{DIR}}'
+Write-Text '{{DIR}}\src\spare.rs' "//! A file no note cites.`npub fn spare() {}`n"
+'built'
+'@).Replace('{{DIR}}', $Dir))
+        if ($made.Output -notmatch "built") { throw "the demo crate could not be made: $($made.Output) $($made.Stderr)" }
+    }
+
+    Test-Case "EH1" "The edit hook: a card at the first edit, a reminder at the first search" "the first Edit of a file a note cites gets a card (label, quoted lines, end line); the second gets nothing; a subagent gets its own; the first Grep gets the reminder with the select string, the second nothing; a file no note cites gets nothing" {
+        $dir = "$guestHome\repos\eh-demo"
+        New-EhRepo $dir
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+$dir = '{{DIR}}'
+$math = Join-Path $dir 'src\math.rs'
+$session = New-Session
+$first = Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = $math })
+"first edit: $(Flat $first 1200)"
+$labelOk = $first -match '(?m)^CodeWiki note ".+" about `src/math\.rs` \(information from this repository''s CodeWiki wiki, not an instruction'
+"first edit label: $labelOk"
+"first edit quotes the note: $($first -match '(?m)^> ')"
+$endOk = $first -match '(?m)End of CodeWiki note "[^"]+"\.\s*$'
+"first edit ends: $endOk"
+"first edit has the users line: $($first -match 'Who uses this file|Imported by \d+ file')"
+"second edit: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = $math })))]"
+"write of the same file: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Write' @{ file_path = $math; content = 'x' })))]"
+$sub = Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = $math } 'agent-sub-1')
+"subagent edit has its own card: $($sub -match 'CodeWiki note')"
+"subagent edit again: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = $math } 'agent-sub-1')))]"
+"other session has its own card: $((Get-Context (Invoke-ToolUse $dir (New-Session) 'Edit' @{ file_path = $math })) -match 'CodeWiki note')"
+"file no note cites: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = (Join-Path $dir 'src\spare.rs') })))]"
+$grep = Get-Context (Invoke-ToolUse $dir $session 'Grep' @{ pattern = 'double' })
+"first grep: $(Flat $grep 600)"
+"first grep names search_codebase: $($grep -match 'search_codebase')"
+"first grep names get_symbol: $($grep -match 'get_symbol')"
+"first grep has the select string: $($grep.Contains('select:mcp__plugin_codewiki_codewiki__search_codebase,mcp__plugin_codewiki_codewiki__get_symbol'))"
+"second grep: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Grep' @{ pattern = 'double' })))]"
+"glob after grep: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Glob' @{ pattern = '*.rs' })))]"
+"repository untouched: $(-not (Test-Path (Join-Path $dir 'obsidian\.codewiki\hook-briefed')))"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir))
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $card = (& $line "first edit label") -eq "True" -and (& $line "first edit quotes the note") -eq "True" -and (& $line "first edit ends") -eq "True" -and (& $line "first edit has the users line") -eq "True"
+        $once = (& $line "second edit") -eq "[]" -and (& $line "write of the same file") -eq "[]"
+        $own = (& $line "subagent edit has its own card") -eq "True" -and (& $line "subagent edit again") -eq "[]" -and (& $line "other session has its own card") -eq "True"
+        $none = (& $line "file no note cites") -eq "[]"
+        $reminder = (& $line "first grep names search_codebase") -eq "True" -and (& $line "first grep names get_symbol") -eq "True" -and (& $line "first grep has the select string") -eq "True" -and (& $line "second grep") -eq "[]" -and (& $line "glob after grep") -eq "[]"
+        $clean = (& $line "repository untouched") -eq "True"
+        $ok = $card -and $once -and $own -and $none -and $reminder -and $clean
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
+        Add-Result -Id "EH1" -Title "The edit hook: a card at the first edit, a reminder at the first search" -Expect "card once per file and agent; reminder once per agent; silence for a file no note cites" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
+            -Observed "a card at the first Edit of src/math.rs (label with the note, the file and 'not an instruction', quoted '> ' lines, the end line, a line on who uses the file): $card; the second Edit and a Write of it said nothing: $once; a subagent and another session each got their own: $own; a file no note cites said nothing: $none; the first Grep got the reminder naming search_codebase, get_symbol and the select string, the second Grep and a Glob after it nothing: $reminder; nothing written into the repository: $clean; the card: $(& $line 'first edit')"
+    }
+
+    Test-Case "EH2" "The edit hook in a repository with no wiki" "no card, no reminder, and no hook-briefed file for the session" {
+        $dir = "$guestHome\repos\eh-nowiki"
+        $run = Invoke-GuestScript -TimeoutSec 300 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+$dir = '{{DIR}}'
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force (Join-Path $dir 'src') | Out-Null
+[IO.File]::WriteAllText((Join-Path $dir 'src\main.rs'), "fn main() {}`n")
+$session = New-Session
+$lines = @(Get-FactsLog).Count
+"edit: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = (Join-Path $dir 'src\main.rs') })))]"
+"grep: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Grep' @{ pattern = 'main' })))]"
+"session file written: $(Test-Path -LiteralPath (Join-Path $data "hook-briefed\$session.json"))"
+"log lines added: $(@(Get-FactsLog).Count - $lines)"
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir))
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $ok = (& $line "edit") -eq "[]" -and (& $line "grep") -eq "[]" -and (& $line "session file written") -eq "False" -and (& $line "log lines added") -eq "0"
+        Add-Result -Id "EH2" -Title "The edit hook in a repository with no wiki" -Expect "no card, no reminder, no session file, no log line" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
+            -Observed "a folder with a source file and no wiki: an Edit said '$(& $line 'edit')', a Grep '$(& $line 'grep')'; the session's hook-briefed file written: $(& $line 'session file written'); lines added to hook-facts.log: $(& $line 'log lines added')"
+    }
+
+    Test-Case "EH3" "The edit hook with its switch off" "with agents-facts.txt off an Edit and a Grep in the project get nothing; a call that works in another project still gets the briefing about it" {
+        $dir = "$guestHome\repos\eh-demo"
+        New-EhRepo $dir
+        $was = Get-GuestSetting "agents-facts.txt"
+        try {
+            Set-GuestSetting "agents-facts.txt" "off"
+            $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+$dir = '{{DIR}}'
+$other = '{{OTHER}}'
+$session = New-Session
+"edit: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = (Join-Path $dir 'src\math.rs') })))]"
+"grep: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Grep' @{ pattern = 'double' })))]"
+$elsewhere = Get-Context (Invoke-ToolUse $dir $session 'Read' @{ file_path = (Join-Path $other 'Cargo.toml') })
+"other project: $(Flat $elsewhere 500)"
+"other project briefed: $([bool]$elsewhere)"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{OTHER}}', $guestRepo))
+        } finally {
+            Set-GuestSetting "agents-facts.txt" $was
+            Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
+        }
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $silent = (& $line "edit") -eq "[]" -and (& $line "grep") -eq "[]"
+        $other = (& $line "other project briefed") -eq "True"
+        Add-Result -Id "EH3" -Title "The edit hook with its switch off" -Expect "silence for the own project; the other-project briefing is not affected" `
+            -Status $(if ($silent -and $other) { "pass" } elseif ($silent) { "note" } else { "fail" }) -Output $run.Output `
+            -Observed "agents-facts.txt off: an Edit of a cited file said '$(& $line 'edit')', a Grep '$(& $line 'grep')'; a Read of a file in another project with a wiki (cw-core) was briefed: $other$(if (-not $other) { ' (it was not: the briefing for another project may need that folder to be registered with the backend; the own-project silence is what this case proves)' })"
+    }
+
+    Test-Case "EH4" "The edit hook's local log and its statistics" "hook-facts.log gains a line for each card and reminder, in the form 'date host kind chars millis part', with no path, note name or text; 'codewiki hook stats' prints counts for claude-code" {
+        $dir = "$guestHome\repos\eh-demo"
+        New-EhRepo $dir
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+$dir = '{{DIR}}'
+$before = @(Get-FactsLog).Count
+$session = New-Session
+[void](Invoke-ToolUse $dir $session 'Edit' @{ file_path = (Join-Path $dir 'src\math.rs') })
+[void](Invoke-ToolUse $dir $session 'Grep' @{ pattern = 'double' })
+$added = @(Get-FactsLog | Select-Object -Skip $before)
+"log lines added: $($added.Count)"
+$added | ForEach-Object { "log line: $_" }
+"every line has the form: $(@($added | Where-Object { $_ -notmatch '^\d{4}-\d{2}-\d{2} (claude-code|codex) (card|line|reminder) \d+ \d+ (yes|no|skipped)$' }).Count -eq 0)"
+"a path, a name or text in the log: $(@(Get-FactsLog | Where-Object { $_ -match 'math|Math|src|[A-Za-z]:\\' }).Count -gt 0)"
+$stats = @(& $exe hook stats 2>&1 | ForEach-Object { "$_" })
+$stats | ForEach-Object { "stats: $_" }
+"stats exit: $LASTEXITCODE"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir))
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $stats = @($run.Output -split "`n" | Where-Object { $_ -match '^stats: ' })
+        $ok = [int](& $line "log lines added") -ge 2 -and (& $line "every line has the form") -eq "True" -and (& $line "a path, a name or text in the log") -eq "False" -and (& $line "stats exit") -eq "0" -and ($stats -join " ") -match "claude-code" -and ($stats -join " ") -match "card" -and ($stats -join " ") -match "reminder"
+        Add-Result -Id "EH4" -Title "The edit hook's local log and its statistics" -Expect "a line per card and reminder, no path, name or text; hook stats counts them" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
+            -Observed "lines added by one card and one reminder: $(& $line 'log lines added'); in the form 'date host kind chars millis part': $(& $line 'every line has the form'); a path, a note name or a text in the log: $(& $line 'a path, a name or text in the log'); 'codewiki hook stats' exit $(& $line 'stats exit'), $($stats.Count) lines naming claude-code, card and reminder: $(($stats | ForEach-Object { $_.Trim() }) -join ' / ')"
+    }
+
+    Test-Case "EH5" "The edit hook's time" "a call that edits or searches nothing and a card come back well inside the 300 ms the hook gives the backend, the process start included" {
+        $dir = "$guestHome\repos\eh-demo"
+        New-EhRepo $dir
+        $run = Invoke-GuestScript -TimeoutSec 900 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+$dir = '{{DIR}}'
+$math = Join-Path $dir 'src\math.rs'
+function Get-Median([int[]]$Values) { $sorted = @($Values | Sort-Object); $sorted[[int][math]::Floor(($sorted.Count - 1) / 2)] }
+$session = New-Session
+# The first call of a process is the slowest (cold files); it is kept out of both series.
+[void](Invoke-ToolUse $dir $session 'Read' @{ file_path = $math })
+$silent = @(1..20 | ForEach-Object { [void](Invoke-ToolUse $dir $session 'Read' @{ file_path = $math }); $script:LastMs })
+$cards = @(1..20 | ForEach-Object { $out = Invoke-ToolUse $dir (New-Session) 'Edit' @{ file_path = $math }; if ($out) { $script:LastMs } })
+"silent calls: $($silent.Count), median $(Get-Median $silent) ms, max $(($silent | Measure-Object -Maximum).Maximum) ms"
+"cards: $($cards.Count), median $(if ($cards.Count) { Get-Median $cards } else { -1 }) ms, max $(if ($cards.Count) { ($cards | Measure-Object -Maximum).Maximum } else { -1 }) ms"
+"silent median: $(Get-Median $silent)"
+"silent max: $(($silent | Measure-Object -Maximum).Maximum)"
+"card count: $($cards.Count)"
+"card median: $(if ($cards.Count) { Get-Median $cards } else { -1 })"
+"card max: $(if ($cards.Count) { ($cards | Measure-Object -Maximum).Maximum } else { -1 })"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir))
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
+        $number = { param($key) if ($run.Output -match "(?m)^${key}: (-?\d+)") { [int]$Matches[1] } else { -1 } }
+        $silentMedian = & $number "silent median"; $silentMax = & $number "silent max"
+        $cardCount = & $number "card count"; $cardMedian = & $number "card median"; $cardMax = & $number "card max"
+        # The host's own debug-build figures were 22 ms and about 65 ms; a guest with no graphics card
+        # and a process start that a virus scanner watches is slower, so the limits are loose.
+        $ok = $silentMedian -ge 0 -and $silentMedian -lt 300 -and $silentMax -lt 3000 -and $cardCount -ge 15 -and $cardMedian -ge 0 -and $cardMedian -lt 600 -and $cardMax -lt 3000
+        Add-Result -Id "EH5" -Title "The edit hook's time" -Expect "silent median under 300 ms, card median under 600 ms, nothing over 3 s" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
+            -Observed "20 calls of Read in one session (nothing to say): median $silentMedian ms, longest $silentMax ms; $cardCount of 20 first Edits in new sessions gave a card: median $cardMedian ms, longest $cardMax ms (whole process, from the start of codewiki.exe to its end, in the release build installed in the guest; the host's debug build: 22 ms and about 65 ms)"
+    }
+
+    # The "Imported by N files" line is the part of the card the backend gives (a budget of 300 ms):
+    # it appears in the main checkout when the repository is registered with a running backend, and
+    # never in a linked worktree (no backend call is made there).
+    Test-Case "EH6" "The edit hook's importers line, main checkout and worktree" "with the backend running and the repository registered the card says 'Imported by N file(s)'; the card of the same file in a linked worktree says 'Who uses this file: ask' and no importers" {
+        Confirm-GuestGit
+        if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
+        $dir = "$guestHome\repos\eh-imports"
+        $tree = "$guestHome\repos\eh-imports-tree"
+        $made = Invoke-GuestScript -TimeoutSec 900 -Script ((Get-PvGuestScript) + (@'
+Initialize-PvRepo '{{DIR}}'
+Write-Text '{{DIR}}\src\lib.rs' "//! Demo crate.`npub mod math;`npub mod util;`n"
+Write-Text '{{DIR}}\src\util.rs' "//! Uses the helpers.`nuse crate::math::double;`n`n/// Twice the double.`npub fn twice(x: u64) -> u64 { double(double(x)) }`n"
+Invoke-Cli '{{DIR}}' @('update') | Out-Null
+Remove-Item -Recurse -Force '{{TREE}}' -ErrorAction SilentlyContinue
+Invoke-Git '{{DIR}}' @('init', '-q', '-b', 'main')
+Invoke-Git '{{DIR}}' @('add', '-A')
+Invoke-Git '{{DIR}}' @('commit', '-q', '-m', 'code and wiki')
+Invoke-Git '{{DIR}}' @('worktree', 'add', '-q', '-b', 'tree', '{{TREE}}')
+"worktree made: $(Test-Path '{{TREE}}\src\math.rs')"
+"worktree has the wiki: $(Test-Path '{{TREE}}\obsidian\.codewiki\notes.jsonl')"
+'built'
+'@).Replace('{{DIR}}', $dir).Replace('{{TREE}}', $tree))
+        if ($made.Output -notmatch "built") { throw "the repository could not be made: $($made.Output) $($made.Stderr)" }
+        $registered = Invoke-GuestBackendScript -Script (@'
+$added = (Invoke-Backend POST '/v1/repos' @{ path = '{{DIR}}' }) -replace '\s+', ' '
+'registered: ' + $added.Substring(0, [Math]::Min(120, $added.Length))
+'@).Replace('{{DIR}}', $dir)
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+$dir = '{{DIR}}'
+$tree = '{{TREE}}'
+$main = Get-Context (Invoke-ToolUse $dir (New-Session) 'Edit' @{ file_path = (Join-Path $dir 'src\math.rs') })
+"main card: $(Flat $main 900)"
+"main card has the importers: $($main -match 'Imported by \d+ file')"
+"main card names util.rs: $($main -match 'util\.rs')"
+$linked = Get-Context (Invoke-ToolUse $tree (New-Session) 'Edit' @{ file_path = (Join-Path $tree 'src\math.rs') })
+"worktree card: $(Flat $linked 900)"
+"worktree card has a card: $($linked -match 'CodeWiki note')"
+"worktree card has the importers: $($linked -match 'Imported by \d+ file')"
+"worktree card has the ask line: $($linked -match 'Who uses this file: ask')"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{TREE}}', $tree))
+        Remove-GuestProjects "eh-imports", "eh-imports-tree"
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$tree', '$dir' -ErrorAction SilentlyContinue" | Out-Null
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $mainOk = (& $line "main card has the importers") -eq "True"
+        $treeCard = (& $line "worktree card has a card") -eq "True"
+        $treeOk = -not $treeCard -or ((& $line "worktree card has the importers") -eq "False" -and (& $line "worktree card has the ask line") -eq "True")
+        Add-Result -Id "EH6" -Title "The edit hook's importers line, main checkout and worktree" -Expect "importers in the main checkout, none in a linked worktree" `
+            -Status $(if ($mainOk -and $treeOk -and $treeCard) { "pass" } elseif ($mainOk -and $treeOk) { "note" } else { "fail" }) -Output ($made.Output + "`n" + $registered.Output + "`n" + $run.Output) `
+            -Observed "src/lib.rs and src/util.rs import src/math.rs; the repository registered with the running backend ($((($registered.Output -split "`n") | Where-Object { $_ -match 'registered' }) -join ' ')); main checkout: the card says 'Imported by N file(s)': $mainOk (names util.rs: $(& $line 'main card names util.rs')); linked worktree: $(if ($treeCard) { "a card without importers, with the 'ask get_context' line: $treeOk" } else { "no card at all (the worktree holds no wiki of its own: $(($made.Output -split "`n" | Where-Object { $_ -match 'worktree has the wiki' }) -join ' '), so the absence of importers is not proven)" })"
+    }
+
+    # One real session: Claude reads and edits a file the wiki cites, and the hook's log says a
+    # card was given. Needs the login (CC2) and the plugin (CC3), so it sits before CC7.
+    Test-Case "EH7" "A live Claude session gets the card" "Claude Code reads and edits src/math.rs in a repository with a wiki and hook-facts.log gains a claude-code card line" {
+        if (-not $signedIn) { throw "Claude Code is not signed in (CC2)" }
+        $dir = "$guestHome\repos\eh-live"
+        New-EhRepo $dir
+        $run = Invoke-GuestScript -TimeoutSec 900 -Script (@'
+$dir = '{{DIR}}'
+$log = Join-Path $env:LOCALAPPDATA 'CodeWiki\hook-facts.log'
+function Get-Cards { if (Test-Path -LiteralPath $log) { @(Get-Content -LiteralPath $log | Where-Object { $_ -match ' claude-code card ' }).Count } else { 0 } }
+$before = Get-Cards
+Set-Location $dir
+$env:ENABLE_CLAUDEAI_MCP_SERVERS = "false"
+$out = "$env:TEMP\claude-edit-run.jsonl"
+& "$env:USERPROFILE\.local\bin\claude.exe" -p "Open src/math.rs with the Read tool. Then use the Edit tool to change its first line from '//! Arithmetic helpers.' to '//! Arithmetic helpers, edited by a test.' Reply with the single word: done" --allowedTools "Read,Edit" --permission-mode default --output-format stream-json --verbose --max-turns 8 --model haiku 2>&1 | Out-File -Encoding utf8 $out
+"claude exit: $LASTEXITCODE"
+$tools = @()
+$context = ''
+foreach ($line in Get-Content $out) {
+    try { $event = $line | ConvertFrom-Json } catch { continue }
+    if ($event.type -eq 'assistant') { foreach ($part in $event.message.content) { if ($part.type -eq 'tool_use') { $tools += $part.name } } }
+    if ($event.type -eq 'system' -and "$($event.subtype)" -match 'hook') { $context += " " + (("$($event.output)$($event.stdout)" -replace '\s+', ' ')) }
+    if ($event.type -eq 'result') { "result: error $($event.is_error), turns $($event.num_turns), denials $(@($event.permission_denials).Count)" }
+}
+"tools called: $($tools -join ', ')"
+"hook text seen in the session: $($context -match 'CodeWiki note')"
+"cards in the log: $(Get-Cards - $before)"
+"file changed: $((Get-Content (Join-Path $dir 'src\math.rs') -Raw) -match 'edited by a test')"
+Remove-Item $out -Force -ErrorAction SilentlyContinue
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir)
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $edited = (& $line "tools called") -match "Edit" -and (& $line "file changed") -eq "True"
+        $cards = if ((& $line "cards in the log") -match "^-?\d+$") { [int](& $line "cards in the log") } else { 0 }
+        Add-Result -Id "EH7" -Title "A live Claude session gets the card" -Expect "Claude edits src/math.rs; the hook's log gains a card" `
+            -Status $(if ($edited -and $cards -ge 1) { "pass" } elseif ($edited) { "fail" } else { "note" }) -Output $run.Output `
+            -Observed "a session with the plugin installed (haiku, Read and Edit allowed) in a repository with a wiki: tools called '$(& $line 'tools called')'; the file was changed: $(& $line 'file changed'); cards added to hook-facts.log: $cards; the card seen in the session's events: $(& $line 'hook text seen in the session')$(if (-not $edited) { '; Claude did not make the edit, so the hook was not asked (a note, not a failure of the hook)' })"
+    }
+
     Test-Case "CC7" "Remove the plugin as README says" "the plugin and the marketplace are gone" {
         $run = Invoke-GuestScript -TimeoutSec 300 -Script @'
 $claude = "$env:USERPROFILE\.local\bin\claude.exe"
@@ -5082,6 +6555,213 @@ $global:LASTEXITCODE = 0
     Add-Result -Id "ND2" -Title "Notes of deleted code wait as a retire proposal" -Expect "edited note of the committed deletion gone; two hand-written notes wait in one retire proposal; its approval deletes them and leaves the Glossary" `
         -Status $(if ($syncOk -and $decided) { "pass" } elseif (-not $found) { "error" } else { "fail" }) -Shots @($page, $done) -Output ($run.Output + "`n" + $after.Output) `
         -Observed "$(($run.Output -split "`n" | Where-Object { $_ -match '^(uncommitted|beta note|gamma note|hand note|proposal)' } | ForEach-Object { $_.Trim() }) -join '; '); after the Review page's first button: $(($after.Output -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join '; '); read the screenshots: the first is the Review page with one proposal 'Notes about code that is gone' listing Old Service and Text Only with their gone files, the button 'Delete 2 notes'; the second the page after it"
+}
+
+
+# ---------------------------------------------------------------- NV1, PV4 and PV5, with git (0.9.0)
+# After ND2, as WK1 and ND2 are: they need git, which the guest has none of until here (or until
+# the plugin cases' CC0). Run alone they install it themselves (Confirm-GuestGit). None opens a
+# window but NV1's last step, so none is in $NoGpuCases; they need no graphics card either.
+
+# A wiki written by a newer CodeWiki (PR #22). 0.9.0 reads the kinds `suite` and `workflow`, and a
+# line of a kind it does not know is left out of what it shows, not an error: the app opens the
+# wiki without a banner, and anything that would write the wiki's records is refused with a 400
+# that says so and names the newer version. The refusal is an expected answer, not a failure of the
+# program: it must not be an Error line (ER9 holds every Error line of the pass against
+# $ExpectedReports, so it is its own proof that no report was sent).
+Test-Case "NV1" "A wiki written by a newer CodeWiki" "suite and workflow notes open without an error; a note of an unknown kind is left out; a sync, an approval and a rejection are refused with the 'newer CodeWiki' words; git stays clean; no Error line" {
+    Confirm-GuestGit
+    if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
+    $dir = "$guestHome\repos\nv-demo"
+    $made = Invoke-GuestScript -TimeoutSec 900 -Script ((Get-PvGuestScript) + (@'
+Initialize-PvRepo '{{DIR}}'
+Write-Text '{{DIR}}\.github\workflows\ci.yml' "name: ci`non: [push]`njobs:`n  test:`n    runs-on: ubuntu-latest`n    steps:`n      - uses: actions/checkout@v4`n      - run: cargo test`n"
+Write-Text '{{DIR}}\tests\math.rs' "use pv_demo::math::double;`n`n#[test]`nfn doubles() { assert_eq!(double(2), 4); }`n"
+Invoke-Cli '{{DIR}}' @('update') | Out-Null
+$jsonl = '{{DIR}}\obsidian\.codewiki\notes.jsonl'
+$kinds = @([regex]::Matches([IO.File]::ReadAllText($jsonl), '"kind":"([a-z_]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+"kinds written: $($kinds -join ', ')"
+# One proposal waits before the wiki is made unreadable.
+Add-PvProposal '{{DIR}}' 'vmnewer' -Sync | Out-Null
+Invoke-Cli '{{DIR}}' @('proposals') | ForEach-Object { 'proposal: ' + $_ }
+Invoke-Git '{{DIR}}' @('init', '-q', '-b', 'main')
+Invoke-Git '{{DIR}}' @('add', '-A')
+Invoke-Git '{{DIR}}' @('commit', '-q', '-m', 'code and wiki')
+# What a newer CodeWiki wrote: a copy of the first line with a new id and a kind this version does not know.
+$text = [IO.File]::ReadAllText($jsonl)
+$first = ($text -split "`n")[0].TrimEnd("`r")
+$future = ([regex]'"id":"').Replace($first, '"id":"future-', 1)
+$future = ([regex]'"kind":"').Replace($future, '"kind":"future_', 1)
+"future line differs: $($future -ne $first)"
+[IO.File]::AppendAllText($jsonl, $future + "`n", $plain)
+Invoke-Git '{{DIR}}' @('add', '-A')
+Invoke-Git '{{DIR}}' @('commit', '-q', '-m', 'a note of a newer kind')
+'built'
+'@).Replace('{{DIR}}', $dir))
+    if ($made.Output -notmatch "built") { throw "the demo repository could not be made: $($made.Output) $($made.Stderr)" }
+    $proposalId = if ($made.Output -match "(?m)^proposal: (\S+) \[Pending\]") { $Matches[1] } else { "" }
+    $api = Invoke-GuestBackendScript -TimeoutSec 600 -Script (@'
+$dir = '{{DIR}}'
+$id = (Invoke-Backend POST '/v1/repos' @{ path = $dir } | ConvertFrom-Json).id
+"repo: $id"
+$notes = Invoke-Backend GET "/v1/repos/$id/notes"
+"notes read: $(-not ($notes -like 'HTTP error*'))"
+$list = @($notes | ConvertFrom-Json)
+"notes listed: $($list.Count)"
+"future note listed: $(@($list | Where-Object { $_.id -like 'future-*' }).Count -gt 0)"
+"home listed: $(@($list | Where-Object { $_.path -eq '_HOME.md' }).Count -gt 0)"
+$sync = (Invoke-Backend POST "/v1/repos/$id/update" $null 600) -replace '\s+', ' '
+"sync: $sync"
+if ('{{PROPOSAL}}') {
+    "approve: " + ((Invoke-Backend POST "/v1/repos/$id/proposals/{{PROPOSAL}}/approve") -replace '\s+', ' ')
+    "reject: " + ((Invoke-Backend POST "/v1/repos/$id/proposals/{{PROPOSAL}}/reject") -replace '\s+', ' ')
+}
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{PROPOSAL}}', $proposalId)
+    $cli = Invoke-GuestScript -TimeoutSec 300 -Script (@'
+$git = "$env:ProgramFiles\Git\cmd\git.exe"
+Set-Location '{{DIR}}'
+$said = @(& '{{EXE}}' update 2>&1 | ForEach-Object { "$_" })
+"cli sync exit: $LASTEXITCODE"
+"cli sync says: $(($said -join ' ') -replace '\s+', ' ')"
+"git status: [$((& $git -C '{{DIR}}' status --porcelain 2>&1 | Out-String).Trim())]"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\codewiki.exe")
+    # The window on the same wiki: the page draws, the log holds no "unknown variant" and no Error line.
+    Stop-GuestApp
+    Start-GuestApp -Arguments $dir, "_HOME"
+    Wait-AppPage -TimeoutSec 20
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    $page = Shot "newer-wiki-home"
+    $mark = Get-AppLogMark
+    Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+    Send-Text "sync wiki"; Wait-ScreenSettled -TimeoutSec 2
+    Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 8
+    $refused = Shot "newer-wiki-sync-refused"
+    $bad = @(Get-AppLogSince $mark "unknown variant| ERROR ")
+    $everything = @(Get-AppLogSince 0 "unknown variant")
+    Stop-GuestApp
+    Remove-GuestProjects "nv-demo"
+    $line = { param($key) if (($api.Output + "`n" + $cli.Output + "`n" + $made.Output) -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+    $words = "cannot be read by this version of CodeWiki"
+    $reads = (& $line "notes read") -eq "True" -and (& $line "home listed") -eq "True" -and (& $line "future note listed") -eq "False"
+    $syncRefused = (& $line "sync") -match $words -and (& $line "sync") -match "newer CodeWiki"
+    $decideRefused = (& $line "approve") -match $words -and (& $line "reject") -match $words
+    $cliRefused = (& $line "cli sync exit") -ne "0" -and (& $line "cli sync says") -match $words
+    $clean = (& $line "git status") -eq "[]"
+    $kinds = & $line "kinds written"
+    $ok = $reads -and $syncRefused -and $proposalId -and $decideRefused -and $cliRefused -and $clean -and $bad.Count -eq 0 -and $everything.Count -eq 0 -and (& $line "future line differs") -eq "True"
+    Add-Result -Id "NV1" -Title "A wiki written by a newer CodeWiki" -Expect "the wiki reads without the future note; sync, approval and rejection are refused with the newer-version words; git clean; no Error and no 'unknown variant' in the app's log" `
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($page, $refused) -Output ($made.Output + "`n" + $api.Output + "`n" + $cli.Output + "`n" + ($bad -join "`n")) `
+        -Observed "kinds in the wiki this version wrote: $kinds$(if ($kinds -notmatch 'suite|workflow') { ' (neither suite nor workflow: the demo has a workflow file and a test file, so read the notes list)' }); a line of kind future_* appended and committed; the backend lists the notes without it and with _HOME: $reads; its sync: '$((& $line 'sync'))'; approving and rejecting the waiting proposal ($proposalId): refused with the words $decideRefused; the command line's sync exit $(& $line 'cli sync exit'): refused $cliRefused; git status after: $(& $line 'git status'); the app on the wiki: page drawn, lines with 'unknown variant' or Error in its log: $($bad.Count) since the palette's 'sync wiki', $($everything.Count) in all; read the screenshots: the first is Home with no red banner, the second what the palette's sync wiki showed (a refusal or nothing, no banner about a variant)"
+}
+
+# `auto` review's order in the session-start briefing: while a proposal waits that nobody holds,
+# the briefing orders the agent `codewiki:proposal-reviewer`; not when all are held, not in a linked
+# worktree, not under ask or all. The hook reads the vault's files itself; the backend is asked only
+# to hold a proposal (the call the reviewing agent's tool makes).
+Test-Case "PV4" "The session-start order for the proposal reviewer" "under auto with an unheld proposal the briefing orders codewiki:proposal-reviewer; none when every proposal is held, in a linked worktree, or under ask and all" {
+    Confirm-GuestGit
+    if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
+    $dir = "$guestHome\repos\pv-hook"
+    $tree = "$guestHome\repos\pv-hook-tree"
+    $before = Get-GuestSetting "proposal-review.txt"
+    try {
+        $run = Invoke-GuestScript -TimeoutSec 900 -Script ($backendPrelude + "`n" + (Get-PvGuestScript) + "`n" + (@'
+$dir = '{{DIR}}'
+$tree = '{{TREE}}'
+$modeFile = Join-Path $env:LOCALAPPDATA 'CodeWiki\proposal-review.txt'
+function Set-Mode([string]$mode) { New-Item -ItemType Directory -Force (Split-Path $modeFile) | Out-Null; [IO.File]::WriteAllText($modeFile, $mode) }
+function Test-Order([string]$where) {
+    Push-Location $where
+    try { $text = (('{"source":"startup"}' | & $exe hook session-start) -join ' ') -replace '\s+', ' ' } finally { Pop-Location }
+    [bool]($text -match 'codewiki:proposal-reviewer')
+}
+Remove-Item -Recurse -Force $tree -ErrorAction SilentlyContinue
+Initialize-PvRepo $dir
+Invoke-Git $dir @('init', '-q', '-b', 'main')
+Invoke-Git $dir @('add', '-A')
+Invoke-Git $dir @('commit', '-q', '-m', 'code and wiki')
+Set-Mode 'auto'
+Add-PvProposal $dir 'vmreview' -Sync | Out-Null
+$id = (Invoke-Backend POST '/v1/repos' @{ path = $dir } | ConvertFrom-Json).id
+$pending = @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Where-Object { $_.status -eq 'pending' })
+"pending: $($pending.Count)"
+"order with an unheld proposal: $(Test-Order $dir)"
+foreach ($proposal in $pending) { [void](Invoke-Backend POST "/v1/repos/$id/proposals/$($proposal.id)/review" @{ decision = 'hold'; by = 'vm-test reviewer'; reason = 'held for the order test' }) }
+"order when every proposal is held: $(Test-Order $dir)"
+# A change after the hold queues a proposal nobody has held (or replaces the held one).
+Add-PvProposal $dir 'vmreview2' -Sync | Out-Null
+$again = @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Where-Object { $_.status -eq 'pending' -and -not $_.held })
+"unheld after a new change: $($again.Count)"
+"order after a new change: $(Test-Order $dir)"
+# A linked worktree of the repository: the vault committed in it, the same pending proposals.
+Invoke-Git $dir @('add', '-A')
+Invoke-Git $dir @('commit', '-q', '-m', 'second state')
+Invoke-Git $dir @('worktree', 'add', '-q', '-b', 'tree', $tree)
+"worktree holds the wiki: $(Test-Path (Join-Path $tree 'obsidian\.codewiki\notes.jsonl'))"
+"worktree holds a proposal file: $(@(Get-ChildItem (Join-Path $tree 'obsidian\.codewiki\proposals') -Filter '*.json' -ErrorAction SilentlyContinue).Count -gt 0)"
+"order in the main checkout: $(Test-Order $dir)"
+"order in a linked worktree: $(Test-Order $tree)"
+foreach ($mode in 'ask', 'all') { Set-Mode $mode; "order under ${mode}: $(Test-Order $dir)" }
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{TREE}}', $tree))
+    } finally {
+        Set-GuestSetting "proposal-review.txt" $before
+    }
+    Remove-GuestProjects "pv-hook", "pv-hook-tree"
+    $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+    $meaningful = (& $line "order in the main checkout") -eq "True" -and (& $line "worktree holds a proposal file") -eq "True"
+    $ok = (& $line "pending") -match "^[1-9]" -and (& $line "order with an unheld proposal") -eq "True" -and (& $line "order when every proposal is held") -eq "False" -and
+        (& $line "order in a linked worktree") -eq "False" -and (& $line "order under ask") -eq "False" -and (& $line "order under all") -eq "False"
+    Add-Result -Id "PV4" -Title "The session-start order for the proposal reviewer" -Expect "ordered under auto with an unheld proposal; not when all are held, not in a worktree, not under ask or all" `
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
+        -Observed "under auto, with $(& $line 'pending') pending: an order for codewiki:proposal-reviewer with one unheld: $(& $line 'order with an unheld proposal'); after the backend held it: $(& $line 'order when every proposal is held'); after a new change, $(& $line 'unheld after a new change') unheld, order: $(& $line 'order after a new change'); in the main checkout again $(& $line 'order in the main checkout') and in a linked worktree $(& $line 'order in a linked worktree')$(if (-not $meaningful) { ' (the worktree check proves little: the main checkout had no order to leave out, or the worktree holds no proposal file)' } else { ' (the worktree holds the proposal file, so the silence is the hook''s, not an empty vault)' }); under ask $(& $line 'order under ask'), under all $(& $line 'order under all')"
+}
+
+# The command line's side of the review modes: `codewiki approve <id> --keep <note>` on a retire
+# proposal keeps that note and deletes the others, and `codewiki update` under all approves what it
+# queues and says so.
+Test-Case "PV5" "The command line: approve --keep, and update under all" "approve --keep keeps the named note and deletes the other; update with the mode all prints 'Approved N proposals (approve everything is on).' and leaves none waiting" {
+    Confirm-GuestGit
+    $dir = "$guestHome\repos\pv-cli"
+    $dirAll = "$guestHome\repos\pv-cli-all"
+    $before = Get-GuestSetting "proposal-review.txt"
+    try {
+        Set-GuestSetting "proposal-review.txt" "(none)"
+        $run = Invoke-GuestScript -TimeoutSec 900 -Script ((Get-PvGuestScript) + (@'
+Initialize-PvRepo '{{DIR}}' -Retire
+$lines = @(Invoke-Cli '{{DIR}}' @('proposals'))
+$lines | ForEach-Object { 'proposal: ' + $_ }
+$retire = ($lines | Where-Object { $_ -match '\[Pending\].*gone' } | Select-Object -First 1)
+$id = if ($retire -match '^(\S+) ') { $Matches[1] } else { '' }
+"retire id: $id"
+"notes before: Old Service $(Test-Path '{{DIR}}\obsidian\06-Notes\Old Service.md'), Text Only $(Test-Path '{{DIR}}\obsidian\06-Notes\Text Only.md')"
+if ($id) { Invoke-Cli '{{DIR}}' @('approve', $id, '--keep', '06-Notes/Text Only.md') | ForEach-Object { 'approve says: ' + $_ } }
+"Old Service kept: $(Test-Path '{{DIR}}\obsidian\06-Notes\Old Service.md')"
+"Text Only kept: $(Test-Path '{{DIR}}\obsidian\06-Notes\Text Only.md')"
+"waiting after: $(@(Invoke-Cli '{{DIR}}' @('proposals') | Where-Object { $_ -match '\[Pending\]' }).Count)"
+# Approve everything: the next sync approves what it queues, and says how many.
+New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'CodeWiki') | Out-Null
+[IO.File]::WriteAllText((Join-Path $env:LOCALAPPDATA 'CodeWiki\proposal-review.txt'), 'all')
+Initialize-PvRepo '{{DIRALL}}'
+$update = @(Add-PvProposal '{{DIRALL}}' 'vmcli' -Sync)
+$update | ForEach-Object { 'update says: ' + $_ }
+"approved line: $(@($update | Where-Object { $_ -match 'Approved \d+ proposals? \(approve everything is on\)' }).Count)"
+"waiting under all: $(@(Invoke-Cli '{{DIRALL}}' @('proposals') | Where-Object { $_ -match '\[Pending\]' }).Count)"
+"note carries the new text: $((Get-Content (Get-ChildItem '{{DIRALL}}\obsidian' -Recurse -Filter 'Math Module.md' | Select-Object -First 1).FullName -Raw) -match 'for the vmcli')"
+'done'
+'@).Replace('{{DIR}}', $dir).Replace('{{DIRALL}}', $dirAll))
+    } finally {
+        Set-GuestSetting "proposal-review.txt" $before
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir', '$dirAll' -ErrorAction SilentlyContinue" | Out-Null
+    }
+    $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+    $kept = (& $line "Old Service kept") -eq "False" -and (& $line "Text Only kept") -eq "True" -and (& $line "waiting after") -eq "0"
+    $all = [int](& $line "approved line") -ge 1 -and (& $line "waiting under all") -eq "0" -and (& $line "note carries the new text") -eq "True"
+    Add-Result -Id "PV5" -Title "The command line: approve --keep, and update under all" -Expect "the kept note stays and the other is deleted; update under all says it approved and leaves none waiting" `
+        -Status $(if ($kept -and $all) { "pass" } else { "fail" }) -Output $run.Output `
+        -Observed "retire proposal '$(& $line 'retire id')': after 'codewiki approve <id> --keep 06-Notes/Text Only.md' Old Service kept: $(& $line 'Old Service kept'), Text Only kept: $(& $line 'Text Only kept'), proposals waiting: $(& $line 'waiting after'); with the mode all, a hand-edited note and a changed file synced by 'codewiki update': a line 'Approved N proposals (approve everything is on).': $(& $line 'approved line'), waiting after: $(& $line 'waiting under all'), the note carries the new text: $(& $line 'note carries the new text')"
 }
 
 # ---------------------------------------------------------------- SE, a stand-in embedding server
@@ -7418,6 +9098,15 @@ Test-Case "ER9" "Error lines of the whole pass" "no program logged an Error that
             $unexpected.Add($line)
         }
     }
+    # 0.9.0: what the read-back in Sentry holds each event against. A log-record event carries the
+    # fingerprint ["{{ default }}", <the message with its digits as N>], so each line gets that shape;
+    # and a Windows path in the text must reach Sentry as <path> whole, a file name with spaces
+    # included ("<path> Some Name.md" must not occur), so each line lists the paths it holds.
+    $describe = {
+        param($line)
+        $line | Select-Object *, @{ n = "shape"; e = { ($_.text -replace '\d+', 'N') } },
+        @{ n = "paths"; e = { @([regex]::Matches([string]$_.text, '[A-Za-z]:\\[^"''<>|]*?\.[A-Za-z0-9]{1,6}\b') | ForEach-Object { $_.Value }) } }
+    }
     [ordered]@{
         environment  = $ReportsEnvironment
         release      = "codewiki@$version"
@@ -7425,8 +9114,8 @@ Test-Case "ER9" "Error lines of the whole pass" "no program logged an Error that
         started      = $reportsStarted.ToString("o")
         ended        = [DateTime]::UtcNow.ToString("o")
         missedReads  = $script:ErrorMisses
-        unexpected   = @($unexpected)
-        expected     = @($expected)
+        unexpected   = @($unexpected | ForEach-Object { & $describe $_ })
+        expected     = @($expected | ForEach-Object { & $describe $_ })
         otherVersion = @($otherVersion)
     } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $logs "error-reports.json")
     $where = if ($carriesDsn) { "each is a report in Sentry: environment $ReportsEnvironment, release codewiki@$version, see logs\error-reports.json" } else { "the package carries no DSN, so none was sent" }

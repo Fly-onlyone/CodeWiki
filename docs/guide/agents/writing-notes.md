@@ -32,6 +32,11 @@ A note about a module, a package of your own or a type has these sections:
 
 Other kinds of note divide the same way. In an integration note the agent writes **What it does**, **Wire-up**, **Auth mode** and **Gotchas**. In a flow or operations note it writes **How it works** and **Gotchas**, under the diagram or the commands that rules write. In a pattern note it writes **Why** and **Don't**.
 
+Other kinds of note divide the same way. Two kinds are about how the code is tested and built:
+
+* **Notes about tests.** A **Tested by** section in a note of code lists the inline tests, the suites and test files that reach it, and the commands that run them, or says that no test does. A **suite note** is written for each folder of tests. It lists the test files and their tests, and the notes they protect. The agent writes **What it protects**, **How it works** and **Gotchas**. The note **Testing** says how the tests run and which source files no test reaches.
+* **Notes about CI workflows.** A note **CI Workflow (\<file>)** is written for each file in `.github/workflows`. It lists the events that start the workflow and its jobs with their steps, and links the code and scripts they point at. The agent writes **What it checks**, **When it fails** and **Run it locally**. The note **From Push to Release** draws the events and the workflows they start, and the agent explains the path from a push to a release.
+
 Three things to know when you read a note:
 
 * **Calls are listed in the order of the source.** The steps that rules write under **How it works** name calls in the order they stand in the file. The rules do not see an `if` or a loop, so a step like "`set` calls `write`, then `remove`" can mean "one or the other". The agent's explanation says which. So does the code.
@@ -48,9 +53,9 @@ A picture is a short text kept beside the note, in a file named after the note w
 
 ## The notes that wait
 
-A note waits when no agent has explained it, or when its explanation may be behind the code.
+A note waits for one of three reasons: no agent has explained it, its explanation may be behind the code, or it lacks the section about its tests.
 
-In the app, **To explain (N)** in the toolbar shows how many wait. It opens the **Waiting notes** page. The page shows three counts: **Behind the code**, **Never explained** and **Being written**. Below them it lists the notes, those behind the code first. A note that an agent holds says **an agent is writing it**. The list changes by itself when an agent takes or explains a note, and after a sync.
+In the app, **To explain (N)** in the toolbar shows how many wait. It opens the **Waiting notes** page. The page shows the counts **Behind the code**, **Never explained** and **Being written**. A fourth count, **Without the section about their tests**, shows when some notes lack that section. A note in that state says **lacks the section about its tests** in the list. Below them it lists the notes, those behind the code first. A note that an agent holds says **an agent is writing it**. The list changes by itself when an agent takes or explains a note, and after a sync.
 
 ![The Waiting notes page: a line about auto explaining, the counts 0 behind the code, 17 never explained and 0 being written, and the list of notes](../.gitbook/assets/waiting-notes.png)
 

@@ -9,13 +9,13 @@ icon: book-open
 
 Open a project from [Home](home.md) and you land on its **Wiki map**.
 
-![A note in the app: the sidebar at the left, the toolbar and the tabs on top, the note, and the details pane at the right with the outline](<../.gitbook/assets/wiki-map (1).png>)
+![A note in the app: the sidebar at the left, the toolbar and the tabs on top, the note, and the details pane at the right with the outline](../.gitbook/assets/wiki-map.png)
 
 ## The parts of the window
 
 | Part                | What it does                                                                                                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Sidebar** (left)  | Lists the wiki by section: the map, the architecture notes, then a folder for each package. Click a folder to open it, a note to read it. **Settings** is at its foot. Ctrl+B hides or shows it. |
+| **Sidebar** (left)  | Lists the wiki by section: the map, the architecture notes, then a folder for each package. Click a folder to open it, a note to read it. A search icon beside the project's name filters it. **Settings** is at its foot. Ctrl+B hides or shows it. |
 | **Toolbar** (top)   | Home, Back, the search box, and the buttons described below.                                                                                                                                     |
 | **Tabs**            | Each tab holds a page. See [Tabs](reading-notes.md#tabs).                                                                                                                                        |
 | **The note**        | The page you are reading. Links inside it lead to other notes, to symbols and to files. Click a diagram to enlarge it.                                                                           |
@@ -83,6 +83,26 @@ The whole window except its title bar can be made larger or smaller. The levels 
 * Ctrl+0 goes back to 100 percent.
 * Settings → Appearance → **Zoom** sets a level. The palette has **Zoom in**, **Zoom out** and **Reset zoom**.
 
+## Filter the sidebar
+
+The search icon beside the project's name shows a **Filter notes** field. Type in it to leave only the notes whose name holds the text, or whose folder has a word that starts with it. The letters found are marked.
+
+![The sidebar with the Filter notes field, a few letters typed and the matching notes left](../.gitbook/assets/sidebar-filter.png)
+
+* Up and Down move through the notes, and Enter opens one.
+* Escape, or the icon, empties the field and hides it.
+* Click elsewhere and the field folds away, but the filter stays. The icon stays lit. Click it to bring the field back.
+
+The two buttons after the icon are **Collapse all folders** and **Expand all folders**. The app remembers which folders were open, for each project. Settings → Appearance → Sidebar → **Remember which folders are collapsed** turns that off. The palette has the same commands: **Filter notes**, **Collapse all folders** and **Expand all folders**.
+
+## Find text in a note
+
+Press Ctrl+F. A small card appears at the top right of the note and floats over it.
+
+![The Find card at the top right of a note, with the matches marked and counted](../.gitbook/assets/find-card.png)
+
+Every match is marked and counted. Enter goes to the next match, Shift+Enter to the one before. Escape closes the card. While you edit a note, Ctrl+F searches the source in the editor. **Find in note** in the palette searches the preview.
+
 ## The details pane
 
 The pane at the right shows the note's path and state, then who explained it, then its outline and its source files.
@@ -129,7 +149,9 @@ A coding agent can add pictures to the notes it explains: boxes joined by arrows
 
 ## Reports
 
-The command palette opens the reports: code health, tests, coverage, dead code, documentation drift, ownership, change coupling, security findings, a refactoring plan, decisions, API contracts and the workspace. Each is a page of figures, tables and cards. Press Ctrl+K and type the report's name. Security findings and API contracts are read from Rust source only.
+The command palette opens the reports: code health, tests, coverage, dead code, documentation drift, ownership, change coupling, security findings, a refactoring plan, decisions, API contracts and the workspace. Each is a page of figures, tables and cards. A project with no coverage report opens **Coverage** without an error. The page lists the places where CodeWiki looks for a report. To use a report kept anywhere else in the project, run `codewiki coverage --report <file>` once.
+
+![The Coverage page of a project with no report: the places CodeWiki looks, and the command codewiki coverage --report](../.gitbook/assets/coverage-empty.png)
 
 ## Open the wiki elsewhere
 

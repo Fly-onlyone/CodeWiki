@@ -56,6 +56,30 @@ A proposal that cannot be decided, for example because it changed since it was p
 If you select a sync proposal and an agent proposal for the same note, the page warns you. Only one of them can be written. The other is superseded.
 {% endhint %}
 
+## Who decides
+
+By default you decide every proposal. In Settings → Repositories, the card **Proposal review** can change that. See [Settings](settings.md#proposal-review).
+
+### Let an agent review
+
+With **Auto review**, a reviewer agent works for you. When a coding agent with the CodeWiki plugin starts a session, it reads the waiting proposals with `get_proposals` and decides them with `decide_proposal`:
+
+* It approves a proposal it can check against the code.
+* It holds the others, with its reason. It never rejects one.
+* A proposal that deletes notes is always held. The backend refuses an approval of it, whatever the agent says.
+
+A held proposal stays in the list with a **Held** label, and its reason shows under its name. Above its text the page says who held it and why. The next session does not review it again: it waits for you. You decide it as any other. The approvals of an agent are recorded with its name, as **auto review**, and the model it ran.
+
+### Approve everything
+
+With **Approve everything**, CodeWiki applies every proposal as soon as it is made, without a review by you or an agent. Deleted notes are deleted too. The Review page then starts with a banner: **Approve everything is on: new proposals are applied without review.**
+
+![The Review page with the banner Approve everything is on at its head](../.gitbook/assets/review-approve-everything.png)
+
+{% hint style="danger" %}
+Nobody checks what is written. Turn it back to **Ask me** or **Auto review** when you want to decide again.
+{% endhint %}
+
 ## Notes about code that is gone
 
 The **Retire** proposal is named **Notes about code that is gone**. It lists each note above its text, with a check box.
@@ -69,4 +93,4 @@ A note you keep is not proposed again.
 
 ## From a terminal
 
-`codewiki proposals`, `codewiki approve <id>` and `codewiki reject <id>` decide one proposal at a time. Deciding several at once is in the app only. A coding agent has no tool to decide a proposal. The decision stays with you.
+`codewiki proposals`, `codewiki approve <id>` and `codewiki reject <id>` decide one proposal at a time. Deciding several at once is in the app only. For a proposal that deletes notes, `codewiki approve <id>` deletes every note it lists. Add `--keep <note path>` to keep a note as history; repeat it for each note. A coding agent decides proposals only under **Auto review**, and never deletes notes.

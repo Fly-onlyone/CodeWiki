@@ -1,11 +1,11 @@
 ---
-description: The 27 tools a coding agent gets, by what they are for.
+description: The 31 tools a coding agent gets, by what they are for.
 icon: wrench
 ---
 
 # MCP tools
 
-`codewiki-mcp` gives a coding agent 27 tools. Every tool except `list_repos` and `get_workspace` takes an optional `repo` path, and works on the folder the agent runs in when you give none.
+`codewiki-mcp` gives a coding agent 31 tools. Every tool except `list_repos`, `get_workspace`, `open_project` and `close_project` takes an optional `repo` path, and works on the folder the agent runs in when you give none.
 
 In a folder [kept from coding agents](keep-agents-out.md), every tool refuses and says that CodeWiki is turned off for this project.
 
@@ -69,3 +69,21 @@ CodeWiki writes each note's facts. These three tools let an agent write the expl
 | `list_waiting_notes` | Lists the notes that wait for an explanation: those whose explanation may be behind the code first, then those never explained. `folder` and `files` narrow the list, and `limit` caps it. With `claim: true`, the listed notes are kept for this agent for 30 minutes, and other agents get other notes. |
 | `get_note_brief`     | Gives what an agent needs to explain one note: the note as it is, which sections are the agent's, the source files to read first, and the limits of text and pictures.                                                                                                                                    |
 | `submit_note`        | Sends the sections the agent wrote, with pictures where one explains more than text. CodeWiki checks them and puts them into the note. The answer is `saved`, or a list of faults to fix, or a request to read the brief again. A note a person edited is not written: the text waits as a proposal.      |
+
+## Decide proposals
+
+These two tools are for the reviewer agent that works when [Settings → Repositories → **Who decides proposals**](../the-app/settings.md#proposal-review) is **Auto review**. With any other choice, `decide_proposal` answers that the user decides, and changes nothing. See [Review](../the-app/review.md#let-an-agent-review).
+
+| Tool              | What it does                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_proposals`   | Lists the proposals that wait, or shows one with its diff.                                                                                                                |
+| `decide_proposal` | Approves a proposal, or holds it with a reason for you. It never rejects one. A proposal that deletes notes is always held: the backend refuses an approval of it.        |
+
+## Manage the project list
+
+| Tool            | What it does                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------- |
+| `open_project`  | Adds a folder to CodeWiki's project list.                                                                  |
+| `close_project` | Takes a project off the list. Nothing on disk is deleted. |
+
+Two switches in Settings → Repositories, **Agents may open new projects** and **Agents may close projects**, turn them off.

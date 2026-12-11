@@ -40,6 +40,10 @@ Open Settings → Updates (Ctrl+K, then **Open settings**). The **Version** line
 * When an update waits, the button reads **Install and restart**.
 * **Daily check** says whether the app checks by itself. Switch it off to stop the daily check. The app then looks only when you press **Check now**.
 
+## A wiki written by a newer CodeWiki
+
+When a project's wiki was written by a newer CodeWiki than yours, the app and the agents still open it. CodeWiki reads the notes it understands and never changes the wiki, so that it cannot drop a note it does not know. A change is refused with a message that says the wiki was likely written by a newer CodeWiki. Update CodeWiki, and the change goes through.
+
 ## What is never installed
 
 * **Pre-releases.** Only full releases are offered.

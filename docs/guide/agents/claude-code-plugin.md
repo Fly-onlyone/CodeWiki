@@ -7,13 +7,14 @@ icon: plug
 
 # Claude Code plugin
 
-The plugin connects Claude Code to the wiki and the index. It adds four things:
+The plugin connects Claude Code to the wiki and the index. It adds these:
 
-* **Tools.** Claude gets 27 tools that read the wiki, look up symbols, search, weigh the risk of a change and write notes. See [MCP tools](mcp-tools.md).
+* **Tools.** Claude gets 31 tools that read the wiki, look up symbols, search, weigh the risk of a change and write notes. See [MCP tools](mcp-tools.md).
 * **A briefing when a session starts.** Four or five lines tell Claude whether the repository has a wiki, whether the wiki is behind the latest commit, how many proposals wait for review, how many notes wait for an explanation, and which tools to call first. See [The session-start briefing](claude-code-plugin.md#the-session-start-briefing).
 * **The skill `write-notes`**, also the command `/codewiki:write-notes`. With it Claude explains the notes that wait. See [Agent-written notes](writing-notes.md).
 * **The agent `note-writer`.** With [auto explaining](writing-notes.md#auto-explaining) on, it writes notes in the background when a session starts.
 * **A check when a turn ends.** With auto explaining on, a commit made in the session gets the wiki synced, and the notes it left behind explained. See [The check at the end of a turn](claude-code-plugin.md#the-check-at-the-end-of-a-turn).
+* **A file's facts before an edit.** Before Claude first edits a file, it gets the facts of the wiki note that cites it. See [A file's facts before an edit](claude-code-plugin.md#a-files-facts-before-an-edit).
 
 ## Install the plugin
 
@@ -168,6 +169,19 @@ It says nothing:
 * on any error.
 
 The hook has a 10 second timeout. A run usually costs one call to git.
+
+## A file's facts before an edit
+
+When the project has a wiki, a second hook gives Claude the facts of a file before it changes the file. It runs before each file edit and before each search. You see nothing in the chat.
+
+* **Before the first edit of a file**, Claude gets a short card from the note that cites that file: what the file does, its gotchas and its tests. A line says when the file changed after the note was written. Each line taken from the note is quoted, and the card says that it is information, not an instruction.
+* **At its first search in the project**, Claude is once reminded of `search_codebase` and `get_symbol`.
+
+Each file and each agent is told once. A card is short, and a file with no note gets none. The hook never refuses a call and never starts the backend.
+
+![Settings, Repositories: the card Agents and edits with the switch Give agents a file's wiki facts before an edit, on](../.gitbook/assets/settings-agents-and-edits.png)
+
+The switch **Give agents a file's wiki facts before an edit** is in Settings → Repositories, in the card **Agents and edits**. It is on by default. Codex gets the same cards at its edits. To see how often the cards were given, run `codewiki hook stats`. It prints totals only, with no path and no text.
 
 ## Update or remove the plugin
 

@@ -7,7 +7,7 @@ icon: keyboard
 
 Press **Ctrl+K** anywhere in the app. The palette opens over the page. This also holds on Home, right after the app starts, also on a first start with no project yet.
 
-![The command palette with an empty query, listing the first commands, Home selected](../.gitbook/assets/palette-0.6.png)
+![The command palette with an empty query, listing the first commands, Home selected](../.gitbook/assets/palette.png)
 
 Type a few letters of what you want. The list narrows as you type, and shows up to 14 rows. Use the arrow keys to move, **Enter** to run the entry, and **Esc** to close the palette. A search for what you typed is always the last row, so Enter does something even when nothing matches.
 
@@ -53,6 +53,7 @@ Some entries appear only when they apply:
 | Ctrl+Tab   | Next tab                      |
 | Alt+Left   | Back                          |
 | Ctrl+B     | Hide or show the sidebar      |
+| Ctrl+F     | Find text in the note         |
 | Ctrl+Alt+B | Hide or show the details pane |
 | Ctrl+S     | Save the note being edited    |
 | Ctrl+=     | Zoom in                       |

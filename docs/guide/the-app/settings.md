@@ -28,6 +28,7 @@ A change takes effect at once, unless the page says otherwise.
 | **Motion**  | **Animations**: **follow Windows**, **reduced** or **full**. By default the app follows the Windows setting Animation effects. With animations reduced, pages appear at once and the backdrop stands still. |
 | **Zoom**    | How large the whole window is drawn, except its title bar: 50 to 200 percent, 100 by default. Ctrl+wheel, Ctrl+= and Ctrl+- zoom in and out, and Ctrl+0 goes back to 100 percent.                           |
 | **Tabs**    | **Tabs** turns tabs on or off. **Open notes in a new tab** gives every note a tab of its own, and a note that is already open switches to its tab. It needs tabs on.                                        |
+| **Sidebar** | **Remember which folders are collapsed**, on by default. The app then keeps which folders of the sidebar were open, for each project. |
 | **Startup** | **Open the last repository** starts the app on the wiki map instead of Home. **Start with Windows** starts CodeWiki in the tray with no window when you sign in. See below.                                 |
 
 See [Reading notes](reading-notes.md#tabs) for what tabs can do.
@@ -63,7 +64,7 @@ A backend on another machine takes the search settings from its own environment 
 
 ![Settings, Repositories: the list of projects, the Auto explaining card with Notes per session, and the card Kept from coding agents](../.gitbook/assets/settings-repositories.png)
 
-The page lists the projects CodeWiki knows, with their folders. To remove one whose folder is gone, use **Remove** on [Home](home.md). Two cards follow.
+The page lists the projects CodeWiki knows, with their folders. To remove one whose folder is gone, use **Remove** on [Home](home.md). These cards follow.
 
 ### Auto explaining
 
@@ -72,6 +73,28 @@ The page lists the projects CodeWiki knows, with their folders. To remove one wh
 ### Kept from coding agents
 
 The folders where Claude Code and Codex get no CodeWiki tools. The app and the command line still work there. **Add folder…** adds one, and **Remove** takes one off. See [Folders kept from coding agents](../agents/keep-agents-out.md).
+
+### Proposal review
+
+![Settings, Repositories: the card Proposal review with the select Who decides proposals set to Auto review](../.gitbook/assets/settings-proposal-review.png)
+
+The select **Who decides proposals** says who decides the [proposals](editing-and-proposals.md) that wait in the review queue:
+
+* **Ask me** is the default. You decide every proposal.
+* **Auto review** lets a reviewer agent approve the proposals it can check against the code, and hold the rest for you with its reason. Deleting notes always waits for you. See [Review](review.md#let-an-agent-review).
+* **Approve everything (dangerous)** applies every proposal as it is made, deletions included, with no review. A red warning appears with a button **Turn on anyway**: the choice is saved only when you press it. Waiting proposals are approved at the next sync.
+
+The setting belongs to this machine and its backend.
+
+### Agents and the project list
+
+**Agents may open new projects** and **Agents may close projects** decide whether a coding agent can add a folder to your project list or take one off it. Both are on by default. Closing removes nothing on disk. See [MCP tools](../agents/mcp-tools.md#manage-the-project-list).
+
+### Agents and edits
+
+![Settings, Repositories: the card Agents and edits with its switch on](../.gitbook/assets/settings-agents-and-edits.png)
+
+**Give agents a file's wiki facts before an edit** is on by default. Right before an agent's first edit of a file, CodeWiki gives it a short card with what the wiki note about that file says. It also reminds each agent once of CodeWiki's search tools. See [A file's facts before an edit](../agents/claude-code-plugin.md#a-files-facts-before-an-edit).
 
 ## Updates
 

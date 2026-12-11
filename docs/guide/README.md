@@ -9,7 +9,7 @@ icon: house
 
 CodeWiki reads a repository and writes a wiki about it: what the packages and modules are, how the program starts, what depends on what, and where the risks are. It keeps the wiki current as the code changes, and it gives the same knowledge to coding agents such as Claude Code and Codex.
 
-![The wiki map of a project in the CodeWiki app, with the sidebar, the toolbar and the details pane](<.gitbook/assets/wiki-map (1).png>)
+![The wiki map of a project in the CodeWiki app, with the sidebar, the toolbar and the details pane](.gitbook/assets/wiki-map.png)
 
 ## What you get
 
@@ -17,7 +17,7 @@ CodeWiki reads a repository and writes a wiki about it: what the packages and mo
 * **A wiki that keeps up.** After new commits, CodeWiki rewrites only the notes whose source changed.
 * **Your edits stay yours.** A note you edited is never overwritten. A change CodeWiki wants to make waits as a proposal until you approve or reject it.
 * **Explanations from your coding agent.** CodeWiki writes the facts of each note from your code. Your coding agent writes what a thing is for and how it works, through the plugin. CodeWiki calls no language model and needs no API key. See [Agent-written notes](agents/writing-notes.md).
-* **Answers for agents.** A coding agent gets the wiki, symbol lookups, search, and risk and impact analysis through 27 tools.
+* **Answers for agents.** A coding agent gets the wiki, symbol lookups, search, and risk and impact analysis through 31 tools.
 * **Search by meaning, if you want it.** Full-text search always works. You can add vectors from a model server that you run on your machine. See [Set up semantic search](getting-started/semantic-search.md).
 * **Analysis of the code.** Hotspots, ownership, change coupling, blast radius, dead code, documentation drift, file health, test impact, coverage gaps, security patterns and refactoring suggestions.
 

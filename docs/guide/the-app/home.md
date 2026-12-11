@@ -9,7 +9,7 @@ icon: house
 
 CodeWiki starts on Home. It fills the window: the sidebar, the toolbar and the tabs appear once you open a project's page.
 
-![Home with a few letters typed into the search field, and two projects below: one open now, one with a worktree and kept from agents. Each row ends with a shield and a close button](../.gitbook/assets/home-0.7.png)
+![Home with a few letters typed into the search field, and two projects below: one open now, one with a worktree and kept from agents. Each row ends with a shield and a close button](../.gitbook/assets/home.png)
 
 ## Open a project
 
@@ -25,12 +25,12 @@ The keyboard shortcuts work on Home from the moment the app starts, also on a fi
 
 Once you have opened a project in the app, a search field sits above **Open folder…**. It has the focus when Home opens.
 
-Type a few letters. Home suggests up to eight projects you opened before:
+Type a few letters. The list **Recent projects** below leaves only the projects that match, in place:
 
 * first the projects whose name holds what you typed;
 * then the projects with a folder name, or a word in one, that starts with it.
 
-If you type a `\` or a `/`, the text is matched anywhere in the folder path. Move through the suggestions with Up and Down and press Enter to open one. Enter with none chosen opens the first. Esc empties the field and closes the list. A linked git worktree is not suggested.
+If you type a `\` or a `/`, the text is matched anywhere in the folder path. The first project left is highlighted. Move the highlight with Up and Down and press Enter to open it. Esc empties the field and shows the whole list again. While you filter, the list is the only thing on the page. When no project matches, it says **No recent project matches**. A linked git worktree is not offered.
 
 The toolbar has a shortcut too: the **Open recent** button, after **Back**, lists up to eight projects you opened before, without the open one, and **Open folder…**.
 

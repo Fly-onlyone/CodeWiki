@@ -62,18 +62,19 @@ And 9 more items.
 
 ## Used by
 
-- [[Api Module]] — from `ask`, `context`, `dependency_path`, `list_notes`
 - [[cw-wiki]] — from `a_link_by_folder_path_opens_its_note`, `a_listed_note_whose_file_is_gone_is_not_found`, `a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`
+- [[Notes Module (api)]] — from `list_notes`, `read_note`, `repo_overview`, `repo_status`
+- [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `symbol_detail`
 - [[Explanations Module]] — from `brief`, `row`
 - [[Workspace Module (cw-server)]] — from `summarize`
-- [[Briefing Module]] — from `file_note`
+- [[Edit Module]] — from `file_note`
 - [[Submit Module]] — from `submit`
 
 ## Tested by
 
 2 tests inline in `crates/cw-wiki/src/query.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/submit.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
 
 ```sh

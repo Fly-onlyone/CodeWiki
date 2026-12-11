@@ -27,7 +27,7 @@ Declared as `pub struct Picture`.
 - [[Explanations Module]] — from `Brief`, `Submission`, `pictures_of`
 - [[cw-illustrate]] — from `parse_pictures`, `serialize_pictures`
 - [[cw-wiki]] — from `picture`
-- [[Api Module]] — from `ProposalDetail`
+- [[Review Module (api)]] — from `ProposalDetail`
 - [[Submit Module]] — from `pictures`
 - [[Query Module]] — from `NoteContent`
 
@@ -36,12 +36,10 @@ Declared as `pub struct Picture`.
 7 tests inline in `crates/cw-illustrate/src/lib.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
 
 ```sh
 cargo test -p cw-illustrate --lib
 cargo test -p codewiki --test plugins
-cargo test -p cw-wiki --test explanations
 ```
 
 ## What the tests protect

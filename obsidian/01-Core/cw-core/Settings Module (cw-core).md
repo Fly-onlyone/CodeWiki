@@ -67,23 +67,16 @@ And 17 more items.
 
 14 tests inline in `crates/cw-core/src/settings.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/proposals_cli.rs`, `crates/codewiki/tests/tests_command.rs`
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
-- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`
-- and 13 more
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/plugins.rs`, `crates/codewiki/tests/proposals_cli.rs`
+- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/hook/cards.rs`, `crates/codewiki/tests/hook/other_project.rs`, `crates/codewiki/tests/hook/turn_end.rs`, `crates/codewiki/tests/hook/worktree_backend.rs`
+- and 40 more
 
 ```sh
 cargo test -p cw-core --lib settings::
 cargo test -p codewiki --test agents
 cargo test -p codewiki --test hook
+cargo test -p codewiki --test plugins
 cargo test -p codewiki --test proposals_cli
-cargo test -p codewiki --test tests_command
-cargo test -p cw-server --test api
-cargo test -p cw-server --test embed_job
-cargo test -p cw-wiki --test agentdocs
-cargo test -p cw-wiki --test briefing
 ```
 
 ## What the tests protect

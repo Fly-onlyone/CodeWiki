@@ -51,7 +51,7 @@ And 1 more private item with no comment.
 ## Used by
 
 - [[codewiki-app]] — from `AppView`, `backend_to_stop`, `check_for_update`, `home_doc`
-- [[Settings Pages Module]] — from `Model`, `updates`
+- [[Settings Pages Module]] — from `Fixture`, `Model`, `updates`, `updates_with`
 
 ## Tested by
 

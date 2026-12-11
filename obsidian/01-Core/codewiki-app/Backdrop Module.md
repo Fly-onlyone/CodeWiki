@@ -76,7 +76,7 @@ And 28 more items.
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `body`, `main`, `reading_side`
+- [[codewiki-app]] — from `AppView`, `body`, `finish_frame`, `init_app`
 
 ## Tested by
 

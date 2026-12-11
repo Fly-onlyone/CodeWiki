@@ -61,8 +61,8 @@ And 15 more items.
 
 - [[cw-wiki]] — from `client`, `matches_the_client_to_the_server`, `scan`, `server`
 - [[Workspace Module (cw-server)]] — from `WorkspaceContractsView`, `repo_contracts`, `workspace_contracts`
-- [[codewiki]] — from `run`
-- [[Api Module]] — from `repo_contracts`
+- [[Workspace Module (commands)]] — from `contracts`
+- [[Repos Module (api)]] — from `repo_contracts`
 
 ## Tested by
 

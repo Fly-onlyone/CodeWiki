@@ -4,7 +4,7 @@ tags: [core, cw-wiki]
 
 # RenderCtx
 
-> `RenderCtx` struct defined in `cw_wiki::render` with 20 methods.
+> `RenderCtx` struct defined in `cw_wiki::render` with 9 methods.
 
 ## What it does
 
@@ -30,30 +30,29 @@ Members:
 
 - `new` — public method, returns `Self`; called by `generate_with`.
 - `pub fn link(&self, id: &str) -> Option<String>` — wikilink to the note with `id`, or `None` when it is not in the vault.
-- `fn name(&self, id: &str) -> String` — private method, returns `String`; called by `RenderCtx::job_lines`, `RenderCtx::listed_files`, `RenderCtx::new`, `RenderCtx::render` and 9 more.
-- `fn summary(&self, note: &Planned) -> String` — private method, returns `String`; called by `RenderCtx::new`, `RenderCtx::render_crate`, `RenderCtx::render_home`.
+- `fn name(&self, id: &str) -> String` — private method, returns `String`; called by `RenderCtx::hand_zone_section`, `RenderCtx::job_lines`, `RenderCtx::listed_files`, `RenderCtx::new` and 9 more.
 - `fn unit_language(&self, unit: &Unit) -> String` — the language a unit is called after: the one with more files. A Gradle or Maven module that holds both Java and Kotlin is named for both, the larger first (`Kotlin and Java`, and Kotlin on a tie).
 - `fn composition(&self) -> (Vec<String>, Vec<String>)` — the languages of the repository and how many units each has, the language with the most source files first.
 - `fn entry_label(&self, entry: &str) -> String` — how a reader names the entry point `entry`: `main` in Rust, the file for a script or for the top-level statements of a C# file, `Class.main` in Java.
 - `fn dep_bullets(&self, map: &NoteDeps, id: &str, verb: &str) -> String` — bullets for a note-level dependency map.
 - `pub fn render(&self, note: &Planned) -> String` — public method, returns `String`.
 
-And 11 more private items with no comment.
+And 1 more private item with no comment.
 
 ## Depends on
 
-- [[Render Module]] — uses `Doc`, `HandZone`, `MAX_HAND_NOTES`, `MAX_MANIFESTS`
-- [[cw-wiki]] — uses `MAX_LISTED`, `render_push_to_release`, `render_suite`, `render_testing`
-- [[Filemap Module]] — uses `folder`, `folder_sections`, `folder_summary`, `home_summary`
-- [[Repo]] — uses `Repo`, `children_of`, `module_count`, `subtree_rank`
-- [[Zones Module]] — uses `ZONE_ARCHITECTURE`, `ZONE_CORE`, `ZONE_INTEGRATIONS`, `ZONE_OPERATIONS`
-- [[Doctext Module]] — uses `clean_inline`, `doc_body`, `ensure_period`, `first_sentence`
-- [[Words Module]] — uses `count`, `join_and`, `path_span`, `title_safe`
-- [[Plan Module]] — uses `FlowMessage`, `Plan`, `Planned`
+- [[cw-wiki]] — uses `MAX_LISTED`, `render_crate`, `render_crate_flow`, `render_home`
+- [[Render Module]] — uses `HandZone`, `MAX_NAMES`, `NoteDeps`, `finish`
+- [[Filemap Module]] — uses `folder`, `folder_sections`, `unit`, `unit_sections`
+- [[Plan Module]] — uses `Plan`, `Planned`
+- [[Test Notes Module]] — uses `Tested`, `tested`
+- [[Language]] — uses `Language`, `from_path`
+- [[Registry]] — uses `Registry`, `by_id`
+- [[Analyze Module]] — uses `DEPENDENCY_KINDS`
 
 ## Used by
 
-- [[cw-wiki]] — from `file_link`, `job_lines`, `listed_files`, `protects`
+- [[cw-wiki]] — from `file_link`, `hand_zone_section`, `job_lines`, `listed_files`
 - [[Explain Module]] — from `callers_sentence`, `facts`, `items`, `text`
 - [[Generate Module]] — from `Pass`, `generate_with`
 - [[Sync Module]] — from `render_drafts`
@@ -62,14 +61,13 @@ And 11 more private items with no comment.
 
 5 tests inline in `crates/cw-wiki/src/render.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
 
 ```sh
-cargo test -p cw-wiki --lib render::
+cargo test -p cw-wiki --lib render::tests::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

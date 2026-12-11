@@ -50,12 +50,12 @@ Backs the settings routes. It describes the settings in effect, changes the save
 
 ## Used by
 
-- [[Api Module]] — from `embed_models`, `read_settings`, `test_embedder`, `write_settings`
+- [[Settings Module (api)]] — from `embed_models`, `read_settings`, `test_embedder`, `write_settings`
 - [[cw-server]] — from `serve`
 
 ## Tested by
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

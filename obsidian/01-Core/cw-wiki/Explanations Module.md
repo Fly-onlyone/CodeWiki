@@ -72,18 +72,20 @@ Submodules: [[Submit Module]].
 ## Used by
 
 - [[cw-wiki]] — from `a_batch_decision_by_a_reviewer_records_who_decided`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `a_brief_says_which_sections_are_the_agents`, `a_file_with_crlf_line_endings_holds_up_no_note`
-- [[Api Module]] — from `approve_everything`, `approve_proposal`, `decide_proposals`, `list_explanations`
 - [[Submit Module]] — from `Review`, `check_base`, `explained`, `file_proposal`
 - [[Briefing Module]] — from `brief_for`, `explain_sentence`, `launch_order`, `stop_launch`
-- [[codewiki]] — from `approve_everything`, `batch_and_claim_texts_follow_the_backend`, `run`, `write_notes_skill_follows_the_tools_and_the_limits`
-- [[Counts]] — from `Counts`
-- [[Report]] — from `Report`
+- [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `reject_proposal`, `review_proposal`
+- [[Notes Module (api)]] — from `list_explanations`, `read_explanation`, `write_explanation`
+- [[codewiki]] — from `batch_and_claim_texts_follow_the_backend`, `skill_describes_the_sections_and_the_numbers`
+- [[Proposals Module]] — from `approve`, `reject`
+- [[Update Module (commands)]] — from `approve_everything`
 
 ## Tested by
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`
+- and 3 more
 
 ```sh
 cargo test -p codewiki --test plugins

@@ -45,8 +45,8 @@ Members:
 
 ## Used by
 
+- [[Review Module]] — from `State`, `a_plain_click_selects_its_row_alone_and_opens_it`, `a_selection_is_decided_and_never_the_open_proposal_beside_it`, `a_sync_and_an_agent_proposal_for_one_note_warn`
 - [[codewiki-app]] — from `click_review_row`, `open_find`, `palette_matches`, `review_queue`
-- [[Review Module]] — from `State`, `clash_warning`, `forget_written`, `targets`
 - [[Toasts]] — from `offer`, `push`, `sent`
 - [[Startup Module]] — from `touched`
 
@@ -55,7 +55,7 @@ Members:
 33 tests inline in `crates/codewiki-app/src/review.rs`.
 
 ```sh
-cargo test -p codewiki-app review::
+cargo test -p codewiki-app review::tests::
 ```
 
 ## What the tests protect

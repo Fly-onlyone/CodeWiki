@@ -38,7 +38,7 @@ tags: [moc, core, cw-wiki]
 - [[Query Module]] — Read-side queries served to the app and to agents.
 - [[Refactor Module]] — refactoring plan: suggestions derived from facts the index already holds.
 - [[Render Module]] — rendering of planned notes into Markdown in the vault's house style.
-- [[RenderCtx]] — `RenderCtx` struct defined in `cw_wiki::render` with 20 methods.
+- [[RenderCtx]] — `RenderCtx` struct defined in `cw_wiki::render` with 9 methods.
 - [[Repo]] — lookup tables over the scanned facts.
 - [[Report]] — `Report` struct defined in `cw_wiki::generate` with 2 methods.
 - [[Run]] — one pass that brings the stored vectors of some kinds in line with their documents, a batch at a time.
@@ -53,8 +53,8 @@ tags: [moc, core, cw-wiki]
 - [[TestFn]] — A `#[test]`-like function found in a file.
 - [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
-- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 14 files, 113 tests.
-- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs`: 127 tests.
+- [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 22 files, 113 tests.
+- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs` and the files it holds as modules: 11 files, 129 tests.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.
 - [[Units Module]] — units: the top-level parts of a repository, each with its own folder under `01-Core`.
@@ -64,11 +64,11 @@ tags: [moc, core, cw-wiki]
 
 ## Folders
 
-- [[01-Core/cw-wiki/briefing/_index|briefing]] — 1 notes
+- [[01-Core/cw-wiki/briefing/_index|briefing]] — 3 notes
 - [[01-Core/cw-wiki/explanations/_index|explanations]] — 1 notes
 - [[01-Core/cw-wiki/generate/_index|generate]] — 4 notes
 - [[01-Core/cw-wiki/plan/_index|plan]] — 1 notes
-- [[01-Core/cw-wiki/render/_index|render]] — 3 notes
+- [[01-Core/cw-wiki/render/_index|render]] — 4 notes
 - [[01-Core/cw-wiki/testmap/_index|testmap]] — 9 notes
 - [[01-Core/cw-wiki/units/_index|units]] — 5 notes
 

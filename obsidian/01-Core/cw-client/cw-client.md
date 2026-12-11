@@ -62,9 +62,10 @@ And 19 more items.
 
 ## Depends on
 
+- [[Backend]] — uses `answers`, `connect`, `decide_proposals`, `delete`
 - [[Remote Module]] — uses `Remote`, `forget_in`, `normalized`, `save_in`
-- [[Logs Module]] — uses `LOG_DIR_ENV`, `current_level`, `dir`, `init`
-- [[Backend]] — uses `connect`, `new`, `put`, `status`
+- [[Logs Module]] — uses `LOG_DIR_ENV`, `current_level`, `dir`, `flush`
+- [[cw-core]] — uses `CLIENT_HEADER`, `MCP_CLIENT`
 - [[Paths Module]] — uses `DATA_DIR_ENV`, `data_dir`
 
 ## Used by
@@ -72,11 +73,11 @@ And 19 more items.
 - [[Backend]] — from `Backend`, `answers`, `connect`, `decide_proposals`
 - [[codewiki-mcp]] — from `decide_proposal`, `get_architecture`, `get_blast_radius`, `get_context`
 - [[codewiki-app]] — from `backend_to_stop`, `connect`, `connect_remote`, `install_update`
-- [[codewiki]] — from `backend_skipped`, `backend_worker`
-- [[Review Module]] — from `decided_notices`, `written`
+- [[Review Module]] — from `a_decided_retire_proposal_is_told_in_its_own_words`, `an_approval_names_the_notes_it_wrote`, `decided_notices`, `failed`
+- [[Tool Use Module]] — from `backend_skipped`, `backend_worker`
+- [[Settings Pages Module]] — from `Fixture`, `Model`
 - [[Markdown Module]] — from `encode`
 - [[Review View Module]] — from `decide`
-- [[Settings Pages Module]] — from `Model`
 
 ## Tested by
 

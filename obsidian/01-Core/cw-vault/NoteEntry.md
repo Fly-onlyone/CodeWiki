@@ -49,16 +49,17 @@ Declared as `pub struct NoteEntry`.
 - [[Generate Module]] — from `fresh_entry`, `keep_placed_pictures`, `weave_kept`
 - [[Query Module]] — from `find_entry`, `info`, `title_of`
 - [[Lifecycle Module]] — from `action`, `state`
-- [[Briefing Module]] — from `choose_note`, `cites_symbols_only`
+- [[Edit Module]] — from `choose_note`, `cites_symbols_only`
 - [[Own Project Tests Module]] — from `ids`, `note`
 
 ## Tested by
 
 8 tests inline in `crates/cw-vault/src/manifest.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/repos.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- and 8 more
 
 ```sh
 cargo test -p cw-vault --lib manifest::

@@ -49,7 +49,7 @@ And 3 more private items with no comment.
 
 3 tests inline in `crates/cw-parse/src/cdeps.rs`.
 
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 
 ```sh
 cargo test -p cw-parse --lib cdeps::

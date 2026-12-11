@@ -76,24 +76,25 @@ Defined at the crate root:
 ## Depends on
 
 - [[Explanations Module]] — uses `Brief`, `DEFAULT_LIMIT`, `MAX_LIMIT`, `MAX_READ`
+- [[Render Module]] — uses `Doc`, `HandZone`, `MAX_HAND_NOTES`, `MAX_MANIFESTS`
 - [[Proposal Module]] — uses `Inferred`, `Offer`, `Proposal`, `create`
 - [[Generate Module]] — uses `CARRIED`, `Links`, `MOVED`, `Moved`
 - [[Workflows Module]] — uses `MAX_JOBS_LISTED`, `MAX_NAMES_LISTED`, `MAX_STEPS_LISTED`, `Target`
 - [[Git Module]] — uses `at_head`, `head_commit`, `history_paths`, `is_linked_worktree`
 - [[Ci Module (render)]] — uses `label_words`, `list_and`, `list_with`, `node_label`
 - [[Test Notes Module]] — uses `MAX_PROTECTED`, `MAX_TEST_NAMES`, `MAX_UNREACHED`, `NO_NEAR_TEST`
-- [[Testmap Module]] — uses `Impact`, `NearTests`, `TestFile`, `TestMap`
 
 ## Used by
 
-- [[RenderCtx]] — from `dep_bullets`, `render`, `render_crate`, `render_integration`
+- [[Integration Module]] — from `cpp_skeleton`, `csharp_skeleton`, `kotlin_skeleton`, `pattern_skeleton`
+- [[RenderCtx]] — from `dep_bullets`, `new`, `render`
 - [[Generate Module]] — from `generate_with`
 - [[Testmap Module]] — from `nearest`
 - [[Discover Module]] — from `discover`
 
 ## Tested by
 
-213 tests inline in the crate's source files.
+215 tests inline in the crate's source files.
 
 - [[Tests of cw-wiki]]
 - [[Tests of cw-wiki (pipeline.rs)]]

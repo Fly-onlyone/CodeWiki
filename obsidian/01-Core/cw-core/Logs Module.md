@@ -63,14 +63,14 @@ And 10 more items.
 
 ## Used by
 
+- [[cw-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `answering_backend`, `echoing_backend`, `guarded_backend`
 - [[codewiki-app]] — from `connect`, `main`, `open_logs`, `run_settings_action`
-- [[cw-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `spawn_backend`
 - [[cw-telemetry]] — from `flush`, `init`
 - [[codewiki]] — from `main`
+- [[codewiki-mcp]] — from `start`
 - [[cw-embed]] — from `answer`
 - [[cw-server]] — from `stand_in`
 - [[Proposal Module]] — from `now`
-- [[Backend]] — from `start_in`
 
 ## Tested by
 
@@ -78,7 +78,7 @@ And 10 more items.
 
 - [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/settings.rs`
 
 ```sh
 cargo test -p cw-core --lib logs::

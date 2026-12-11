@@ -63,9 +63,9 @@ And 22 more items.
 ## Used by
 
 - [[cw-wiki]] — from `a_cycle_is_two_sibling_files_not_a_module_and_its_parent`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `checks_only_the_agents_sections_of_an_explained_note`, `finds_dead_code_without_false_alarms`
-- [[Api Module]] — from `dead_code`, `doc_drift`, `file_health`
+- [[Analysis Module]] — from `dead_code`, `doc_drift`, `health`
+- [[Analysis Module (api)]] — from `dead_code`, `doc_drift`, `file_health`
 - [[Refactor Module]] — from `extract_types`, `move_functions`, `split_files`
-- [[codewiki]] — from `run`
 - [[Ci Module]] — from `check`
 
 ## Tested by

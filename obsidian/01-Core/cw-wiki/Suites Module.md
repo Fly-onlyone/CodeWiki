@@ -24,20 +24,20 @@ Everything here is pure: the test map and the units go in, the suites come out. 
 
 ## Items
 
-- `pub const OWN_NOTE_TESTS: usize` — tests in one file that earn it a suite of its own when its folder holds other test files: the point where a note's list of files is cut.
+- `pub const OWN_NOTE_TESTS: usize` — tests in one target that earn it a suite of its own when its folder holds other test files: the point where a note's list of files is cut.
 - `pub enum Place` — where the tests of a suite stand.
 - `pub struct Suite` — A group of test files with a note of its own.
 - `const TEST_FOLDERS: [&str; 7]` — folders that hold tests, by name.
 - `const CSHARP_TEST_PROJECTS: [&str; 4]` — how the folder of a C# test project ends, as `units::is_test_file` reads it: `Core.Tests`.
-- `pub fn suites(map: &TestMap, units: &Units) -> Vec<Suite>` — the suites of a repository, by id.
+- `suites` — the suites of a repository, by id. `paths` are the repository's files (repository-relative, with forward slashes): the file that roots a Rust test target may hold no test itself, and is no test file then.
 - `fn suite(place: Place, unit: usize, files: &[&TestFile]) -> Suite` — A suite of `files`, untitled.
-- `fn main_suite(suites: &[Suite], unit: usize) -> Option<String>` — the suite of unit `unit` that carries the unit's name: its folder suite with the most tests, else its tests beside the code, else its suite of one file with the most tests. Ties go to the first id.
+- `fn target_of(path: &str, folder: &str, exists: &HashSet<&str>) -> String` — the file that roots the test target of the test file `path` in the test folder `folder`. In a folder named `tests`, a Rust file under `<stem>/` belongs to the target `<stem>.rs`, else `<stem>/main.rs`, when that file is among `exists`: cargo builds it as a module of that target (`mod x;`, `#[path = "<stem>/x.rs"]`). Any other file is a target of its own. `target_folder` reads the same rule back.
+- `fn target_folder(file: &str) -> Option<&str>` — the folder whose files belong to the test target rooted at `file`, as `target_of` groups them: `tests/<stem>` for `tests/<stem>.rs` and for `tests/<stem>/main.rs`. None for a file that roots no Rust target.
 - `fn unit_of_test(units: &Units, path: &str, reached: &[&str]) -> Option<usize>` — the unit a test file belongs to: the unit that holds it, else the unit whose folder is the deepest one that holds it, else the unit that holds most of the files it depends on directly (`reached`).
 - `pub(crate) fn unit_of_file(units: &Units, path: &str) -> Option<usize>` — index of the unit that holds the file `path`: the unit it is a file of, else the unit whose folder is the deepest one that holds it.
 - `fn test_folder(path: &str, unit_dir: &str) -> Option<String>` — the test folder of a test file: the outermost folder that holds it and is named for tests (JVM `src/test` among them) or is a C# test project. When the file stands in the unit's folder `unit_dir`, only folders strictly below it count: the unit's own folder is never its test folder, whatever its name (`crates/testing`, a package folder `e2e`).
 - `fn within(path: &str, dir: &str) -> bool` — whether the folder `dir` holds `path`; the root holds everything.
-- `fn relative<'a>(folder: &'a str, dir: &str) -> &'a str` — `folder` relative to the unit's folder `dir`, when it stands in it.
-- `pub fn suite_for<'a>(path: &str, ids: impl IntoIterator<Item = &'a str>) -> Option<&'a str>` — the id among `ids` of the suite that covers the test file `path`: the suite of the file itself, else the deepest folder suite that holds it, else the deepest suite of tests beside the code whose unit holds it. `path` is repository-relative; a path written with backslashes is read with forward slashes, as the ids and the scan write them.
+- `pub fn suite_for<'a>(path: &str, ids: impl IntoIterator<Item = &'a str>) -> Option<&'a str>` — the id among `ids` of the suite that covers the test file `path`: the suite of the file itself or of the test target it is a module of, else the deepest folder suite that holds it, else the deepest suite of tests beside the code whose unit holds it. `path` is repository-relative; a path written with backslashes is read with forward slashes, as the ids and the scan write them.
 - `name_notes` — fill in `TestFile::note` and `ImpactedTestFile::note` with the vault path of the suite note that covers each file, as the manifest `meta` records it. A file of inline tests is covered by none.
 - `pub(crate) const MAX_SCRIPTED: usize` — scripted or manual test files a note cites, and, counted apart, runner configuration files it cites: each kind is cut at this many.
 - `const SCRIPTED_EXTENSIONS: [&str; 6]` — files that run tests or tell how to run them by hand.
@@ -45,7 +45,7 @@ Everything here is pure: the test map and the units go in, the suites come out. 
 - `fn words(name: &str) -> Vec<&str>` — the words of a name: its parts between `-`, `_` and `.`, split again where the case changes (`ReleaseQA` is `Release` and `QA`, `E2ETests` is `E2E` and `Tests`).
 - `pub(crate) fn runner_configs<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<String>` — the configuration files of test runners among the repository's `paths`: Jest, Vitest, Playwright and Cypress by name anywhere, `pytest.ini` and `tox.ini`, and at the root `conftest.py` and `.config/nextest.toml`. The first `MAX_SCRIPTED` by path.
 
-And 4 more items.
+And 6 more items.
 
 ## Depends on
 
@@ -60,28 +60,23 @@ And 4 more items.
 ## Used by
 
 - [[cw-wiki]] — from `file_link`, `protects`, `suite`
-- [[Api Module]] — from `impacted_tests`, `test_map`
+- [[Testing Module]] — from `impacted_tests`, `tests`
+- [[Analysis Module (api)]] — from `impacted_tests`, `test_map`
 - [[Stages Module]] — from `suite_notes`, `testing_note`
-- [[codewiki]] — from `run`
 - [[Plan Module]] — from `Plan`
 - [[Test Notes Module]] — from `tested`
 
 ## Tested by
 
-18 tests inline in `crates/cw-wiki/src/suites.rs`.
+20 tests inline in `crates/cw-wiki/src/suites.rs`.
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
-- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
 
 ```sh
 cargo test -p cw-wiki --lib suites::
-cargo test -p cw-server --test api
-cargo test -p cw-server --test embed_job
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

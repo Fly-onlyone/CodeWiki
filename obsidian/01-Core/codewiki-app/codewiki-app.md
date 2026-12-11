@@ -37,6 +37,7 @@ On quit, `on_app_quit` releases the instance lock, flushes error reports, and as
 
 Modules:
 
+- [[App Module]] — the app's view, `AppView`, by part: each file holds one group of its methods.
 - [[Autostart Module]] — starting the app when the user signs in to Windows.
 - [[Backdrop Module]] — the drifting backdrop: soft color under the glass.
 - [[Build Module]] — embeds the app's icon in the Windows program.
@@ -92,44 +93,49 @@ Modules:
 Defined at the crate root:
 
 - `fn shortcuts<E: InteractiveElement>(el: E, view: WeakEntity<AppView>) -> E` — gives `el` the handlers of the app's shortcuts, which run on the app's view. The app's own root has them, and so does the generated page, which the shell draws beside the app: an input or a button focused there is not under the root, and without them every shortcut stayed dead until a click elsewhere moved the focus.
+- `const SYNCING: &str` — the busy line while this app syncs a wiki.
+- `const APP_IDENTITY: &str` — what Windows knows the app as when it shows a notification. A development build has its own, so that its notifications and taskbar button are not taken for an installed CodeWiki's.
 - `const MIN_WINDOW: (f32, f32)` — the smallest window: the sidebar, the details pane, and a reading pane about as wide as the two together.
+- `const SCREEN_MARGIN: f32` — kept free around the first window on a screen it would otherwise fill. A window as large as the free area has its unseen frame, and with it a few pixels of the title bar, outside the screen.
 - `const WIKI_MAP: &str` — the vault's map note, which the app calls "Wiki map".
 - `enum Landing` — where the app goes once a repository's notes have loaded.
+- `enum Event` — what reaches the app from outside GPUI: from another thread, or from code that runs with no way to the app's state. Each is sent through a channel and carried out by one task of the app's view (`AppView::listen`), so that none of it ever runs while GPUI is in the middle of something.
 - `struct Tab` — A tab that is not on screen. The active tab's page and history live in the view itself; its slot is refreshed when the user leaves it.
+- `enum Place` — where a note that loads is shown.
 - `enum MenuTarget` — what a right-click opened a menu on.
+- `enum ContextCommand` — what a row of a right-click menu does.
+- `struct Reader` — the note's text view, kept by the app so that the outline can read its headings and scroll it.
 - `enum Page` — what the centre pane shows.
-- `fn parse_repos(value: &Value) -> (Vec<Repo>, Vec<Repo>)` — the registered repositories, split into those whose folders are there and those whose folders are gone. A backend from before the list said so counts every folder as there.
-- `fn registered_repos(backend: &Backend) -> Result<(Vec<Repo>, Vec<Repo>), String>` — the registered repositories whose folders are there, and those whose folders are not found. Nothing is forgotten here: a folder can be away for a while. Blocks; run it off the UI thread.
-- `fn load_notes(backend: &Backend, id: &str) -> Result<(Value, Value), String>` — the notes of repository `id` and its proposals. Blocks; run it off the UI thread.
-- `fn read_auto_explain() -> Option<cw_core::auto_explain::Count>` — how many notes auto explaining explains in a session, or `None` while it is off: `auto-explain.txt` and `auto-explain-count.txt` in the data directory, which the app reads itself, as it does the folders kept from agents.
-- `recent_menu_entries` — A theme as a row of a menu: its icon in a color of its own, its name, a sample of its four colors, and a mark on the one in use. The toolbar's theme menu and the theme select of the settings list themes with it, so that a theme looks the same in both. What the toolbar's Open recent menu lists: the registered repositories of `recent`, newest first, by id and label, without the open one `current`, and at most as many as the tray's Recent menu.
-- `enum ToolbarFit` — how much of the toolbar shows. Its buttons with labels need more room than a window about 1000 px wide leaves it, or one at 125% zoom: they ran past its right edge, and Sync, Review and To explain could not be reached.
-- `listed` — the projects Home lists from `repos`. A worktree is no project; the one that is open (`current`) is still shown, so that Home says where the app is. A project's row says how many worktrees it has, counted in `all`. Home's list, its search and the keys of the search all go by this.
+- `const SIDEBAR_WIDTH: f32` — width of the sidebar and of the details pane, in pixels.
+- `fn min_window_size() -> Size<Pixels>` — the smallest the window may be made. The window's own measures are the screen's pixels, whatever the zoom.
+- `fn stops_backend_on_quit(remote: bool, installing: bool) -> bool` — whether ending the app also stops the backend. `remote` says that the backend is the one `CODEWIKI_URL` names; `installing` that an update is being installed or waits for a restart.
 - `const SEARCH_HINT: &str` — the search field's placeholder, whole and short.
 - `const FILTER_ROW_GAP: f32` — the room under the sidebar's filter field, and the height of its row: the field and that room.
-- `struct FindCard` — what the find card holds beside its field and close, and how far its field shrinks, in the room it has.
-- `const FIND_CARD_TOP: f32` — how far the find card is from the top of the page, and from its left edge when the pane is narrow.
-- `fn search_hint(width: f32) -> &'static str` — the placeholder for a search field `width` design units wide (icon and padding included): the whole hint, a short one, or none, where the magnifier says it alone. Never a hint cut in the middle.
 - `fn main()` — private function; called by `listed`.
 
-And 64 more items.
+And 33 more items.
 
 ## Depends on
 
 - [[Review Module]] — uses `Click`, `Item`, `State`, `Targets`
-- [[Live Module]] — uses `HitTarget`, `HomeInput`, `Kept`, `OPEN`
-- [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
 - [[Sidebar Tree Module]] — uses `Note`, `Row`, `Tree`, `collapse_all`
 - [[Diagrams Module]] — uses `Diagrams`, `Key`, `Picture`, `default`
-- [[Doc View Module]] — uses `Controls`, `DocPage`, `OnAction`, `PageSlot`
+- [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
 - [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
+- [[Live Module]] — uses `HitTarget`, `agent_view_line`, `explanation_lines`, `file_page`
 - [[Pages Module]] — uses `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
+- [[Supervisor]] — uses `Supervisor`, `default`, `due`, `failed`
 
 ## Used by
 
-- [[Ready Module]] — from `kind`
-- [[Review View Module]] — from `empty_review`
-- [[Settings View Module]] — from `new`
+- [[App Module]] — from `closing_stops_a_local_backend_only_and_not_during_an_update`, `open_recent_lists_as_many_as_the_tray`, `repo`, `the_first_window_stays_inside_the_free_part_of_the_screen`
+- [[Repos Module (app)]] — from `Reached`, `listed`, `parse_notes`, `parse_repos`
+- [[Menus Module]] — from `recent_menu_entries`, `theme_menu_item`
+- [[Diagram Draw Module]] — from `diagram_block`
+- [[Page Module]] — from `reading_measure`
+- [[Render Module (app)]] — from `title_bar`
+- [[Tabs Module]] — from `page_title`
+- [[Toolbar Module]] — from `search_hint`
 
 ## Tested by
 

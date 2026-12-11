@@ -34,12 +34,10 @@ Declared as `pub enum Kind`.
 7 tests inline in `crates/openui-lang/src/eval.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations.rs`
 
 ```sh
 cargo test -p openui-lang --lib eval::
 cargo test -p codewiki --test plugins
-cargo test -p cw-wiki --test explanations
 ```
 
 ## What the tests protect

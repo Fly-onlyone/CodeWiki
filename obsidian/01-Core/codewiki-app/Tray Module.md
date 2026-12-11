@@ -48,7 +48,9 @@ The app builds a `Snapshot` (open repository, state words, MCP words, whether sy
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `Event`, `recent_menu_entries`, `run_tray_command`
+- [[codewiki-app]] — from `AppView`, `Event`, `run_tray_command`, `start_tray`
+- [[App Module]] — from `open_recent_lists_as_many_as_the_tray`
+- [[Menus Module]] — from `recent_menu_entries`
 
 ## Tested by
 

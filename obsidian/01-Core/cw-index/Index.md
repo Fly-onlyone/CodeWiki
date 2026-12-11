@@ -70,7 +70,7 @@ And 1 more private item with no comment.
 - [[Service Module]] — from `built`, `index_notes`, `open_existing_index_in`, `open_index`
 - [[Gitintel Module]] — from `blast_radius`, `change_risk`, `file_risk`, `hotspots`
 - [[Coverage Module]] — from `import`, `import_text`, `load`, `report`
-- [[Api Module]] — from `find_symbols`, `graph`, `index`, `list_files`
+- [[Query Module (api)]] — from `find_symbols`, `graph`, `list_files`
 - [[Health Module]] — from `dead_code`, `doc_drift`, `file_health`
 
 ## Tested by
@@ -78,7 +78,7 @@ And 1 more private item with no comment.
 5 tests inline in `crates/cw-index/src/store.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
-- and 3 more
+- and 5 more
 
 ```sh
 cargo test -p cw-index --lib store::

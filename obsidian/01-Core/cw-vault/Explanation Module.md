@@ -62,7 +62,7 @@ Inside `weave`:
 
 8 tests inline in `crates/cw-vault/src/explanation.rs`.
 
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`
 
 ```sh
 cargo test -p cw-vault --lib explanation::

@@ -31,7 +31,7 @@ Reads Gradle's version catalog, `gradle/libs.versions.toml`, so the scanner know
 
 1 test inline in `crates/cw-parse/src/gradle.rs`.
 
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 
 ```sh
 cargo test -p cw-parse --lib gradle::

@@ -35,7 +35,7 @@ This module is the data and the matching of the command palette, the Ctrl+K box 
 
 - [[MotionPref]] — uses `ALL`, `MotionPref`
 - [[Category]] — uses `ALL`, `Category`
-- [[Live Module]] — uses `Kept`
+- [[Kept (live)]] — uses `Kept`
 
 ## Used by
 

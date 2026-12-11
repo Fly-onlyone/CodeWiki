@@ -31,7 +31,7 @@ After notes leave, `after_removal` turns links to them into plain words in notes
 - [[Git]] — what git knows about a repository, each answer asked for once and only when a note needs it: most syncs remove nothing.
 - `fn nearest_folder(folders: &HashSet<String>, path: &str) -> Option<String>` — the nearest parent of `path` that is in `folders`.
 - `pub(crate) enum Verdict` — what a sync does with a note whose subject is gone.
-- `pub(crate) fn of_generated(entry: &NoteEntry, git: &Git) -> Verdict` — the verdict for a note CodeWiki wrote that holds written work and has no place in the plan any more.
+- `pub(crate) fn of_generated(entry: &NoteEntry, git: &Git) -> Verdict` — the verdict for a note CodeWiki wrote that holds written work and has no place in the plan any more. A note an agent explained is never deleted by a sync, whatever the reason the plan dropped it: once nothing is lost by its deletion it waits in the retire proposal (`Gone::Pending`), and its owner decides. One its owner kept as history stays.
 - `fn path_in(span: &str) -> Option<String>` — the repository path a code span of a note names, if it has the shape of one: `src/a.rs`, src/a.rs:12, `./src/`, `src\a.rs`. Whether such a path ever existed is the caller's question.
 - `fn spans(text: &str) -> impl Iterator<Item = (bool, &str)>` — the code spans of a note, each with whether it stands inside backticks.
 - `pub(crate) struct Cited` — the repository paths a note names in its text, by what became of them. A span that never named a path of the repository is in none of them.
@@ -74,8 +74,8 @@ And 3 more items.
 3 tests inline in `crates/cw-wiki/src/gone.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
+- and 9 more
 
 ```sh
 cargo test -p cw-wiki --lib gone::
@@ -84,8 +84,6 @@ cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations
-cargo test -p cw-wiki --test health
-cargo test -p cw-wiki --test pipeline
 ```
 
 ## What the tests protect

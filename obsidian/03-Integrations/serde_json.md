@@ -4,7 +4,7 @@ tags: [integration]
 
 # serde_json
 
-> External crate `serde_json`, imported by 32 source files.
+> External crate `serde_json`, imported by 44 source files.
 
 ## What it does
 
@@ -12,16 +12,16 @@ tags: [integration]
 
 ## Used for
 
-Imported by 32 source files. Main users:
+Imported by 44 source files. Main users:
 
+- [[Live Module]] — imports `Value`, `json`
+- [[Review Module]] — imports `Value`, `json`
+- [[Settings Pages Module]] — imports `Value`, `json`
+- [[Tools Module]] — imports `Value`, `json`
 - [[cw-embed]] — imports `Value`, `json`
 - [[cw-server]] — imports `Value`, `json`
 - [[Activity Module]] — imports `Value`, `json`
 - [[Api Module]] — imports `Value`, `json`
-- [[Ci Module]] — imports `Value`, `json`
-- [[Embed Job Module]] — imports `Value`, `json`
-- [[Graph Module (codewiki-app)]] — imports `Value`
-- [[Guard Module]] — imports `Value`, `json`
 
 ## Configuration
 

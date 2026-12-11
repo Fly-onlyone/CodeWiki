@@ -4,11 +4,12 @@ tags: [moc, core, codewiki-app]
 
 # Core / codewiki-app — Map of Content
 
-> Notes for `codewiki-app`: 65 concepts.
+> Notes for `codewiki-app`: 66 concepts.
 
 ## Notes
 
 - [[Action]] — what following a link or pressing a row does.
+- [[App Module]] — the app's view, `AppView`, by part: each file holds one group of its methods.
 - [[Autostart Module]] — starting the app when the user signs in to Windows.
 - [[Backdrop Module]] — the drifting backdrop: soft color under the glass.
 - [[Block]] — A part of a page.
@@ -73,6 +74,14 @@ tags: [moc, core, codewiki-app]
 - [[Update Module]] — updating the app: when to look for a new release, and what the settings page says about it.
 - [[Win32 Module]] — the Win32 calls GPUI has no way to make.
 - [[Zoom Module]] — zoom: the whole app larger or smaller, as a browser zooms a page.
+
+## Folders
+
+- [[01-Core/codewiki-app/app/_index|app]] — 10 notes
+- [[01-Core/codewiki-app/doc_view/_index|doc_view]] — 2 notes
+- [[01-Core/codewiki-app/live/_index|live]] — 3 notes
+- [[01-Core/codewiki-app/settings_pages/_index|settings_pages]] — 2 notes
+- [[01-Core/codewiki-app/settings_view/_index|settings_view]] — 1 notes
 
 ## See also
 

@@ -46,7 +46,7 @@ All lines go to the log under the target `page`. `stem` turns a vault path into 
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `announce_page`, `new`, `open_request`
+- [[codewiki-app]] — from `AppView`, `announce_page`, `assemble`, `open_request`
 
 ## Tested by
 

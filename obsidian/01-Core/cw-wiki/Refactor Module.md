@@ -62,8 +62,8 @@ And 6 more private items with no comment.
 ## Used by
 
 - [[cw-wiki]] — from `a_healthy_repository_gets_no_suggestions`, `of`, `suggests_one_refactoring_per_problem_with_evidence_and_steps`
-- [[codewiki]] — from `run`
-- [[Api Module]] — from `refactor`
+- [[Analysis Module]] — from `refactor`
+- [[Analysis Module (api)]] — from `refactor`
 
 ## Tested by
 

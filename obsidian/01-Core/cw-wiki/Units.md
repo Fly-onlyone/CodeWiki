@@ -41,14 +41,14 @@ Members:
 
 ## Used by
 
-- [[Units Module]] — from `a_csharp_project_is_a_unit`, `a_gradle_module_of_java_and_kotlin_is_one_unit`, `a_project_that_names_no_reference_depends_on_what_it_imports`, `a_unit_may_hold_both_c_and_cpp`
-- [[RenderCtx]] — from `entry_label`, `render_crate`, `render_crate_flow`, `render_home`
 - [[cw-wiki]] — from `c_deps`, `import_deps`, `js_deps`, `link_units`
+- [[Units Module]] — from `a_csharp_project_is_a_unit`, `a_gradle_module_of_java_and_kotlin_is_one_unit`, `a_project_that_names_no_reference_depends_on_what_it_imports`, `a_unit_may_hold_both_c_and_cpp`
 - [[Workflows Module]] — from `job_facts`, `targets`, `unit_at_dir`, `unit_named`
 - [[Repo]] — from `Repo`, `build`, `top_modules`, `unit_index`
 - [[Stages Module]] — from `crate_flow_note`, `owners`, `type_notes`
 - [[Suites Module]] — from `suites`, `unit_of_file`, `unit_of_test`
 - [[Discover Module]] — from `Build`, `add_crates`, `discover`
+- [[Commands Module]] — from `c_commands`, `go_commands`
 
 ## Tested by
 
@@ -56,8 +56,9 @@ Members:
 
 - [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
+- and 3 more
 
 ```sh
 cargo test -p cw-wiki --lib units::tests::

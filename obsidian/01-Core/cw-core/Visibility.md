@@ -43,7 +43,7 @@ Members:
 3 tests inline in `crates/cw-core/src/model.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline/explained.rs`
 
 ```sh
 cargo test -p cw-core --lib model::

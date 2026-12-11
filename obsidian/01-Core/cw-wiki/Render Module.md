@@ -26,14 +26,14 @@ The helpers that stay here are small. `zone_label` turns `01-Core` into `Core`. 
 
 ## Items
 
-- `const MAX_MANIFESTS: usize` — build files named on one line of an integration note.
+- `const MAX_HAND_NOTES: usize` — notes the home note names of a folder of hand-written notes that has no map note of its own.
 - `type NoteDeps = HashMap<String, BTreeMap<String, BTreeSet<String>>>` — Note-level dependency edges: note id -> other note id -> symbol names.
 - `pub struct HandZone` — A top folder of the vault that holds notes their owner wrote by hand.
 - [[RenderCtx]] — struct
 - `struct Doc` — accumulates a note's sections; empty ones are dropped.
 - `fn front(tags: &[String]) -> String` — private function, returns `String`; called by `Doc::new`, `RenderCtx::render_home`, `RenderCtx::render_index`.
 - `fn zone_label(segment: &str) -> &str` — `01-Core` -> `Core`; other folder names are kept.
-- `fn top_children<'a>(repo: &Repo<'a>, parent: &str, limit: usize) -> Vec<&'a Symbol>` — private function, returns `Vec<&'a Symbol>`; called by `RenderCtx::summary`.
+- `fn top_children<'a>(repo: &Repo<'a>, parent: &str, limit: usize) -> Vec<&'a Symbol>` — private function, returns `Vec<&'a Symbol>`; called by `RenderCtx::summary_symbol`.
 - `fn language_name(language: Language) -> &'static str` — private function, returns `&'static str`; called by `RenderCtx::composition`, `RenderCtx::unit_language`.
 - `fn unit_noun(language: Language) -> &'static str` — what one unit of a language is called.
 - `fn external_noun(files: &BTreeSet<&str>) -> &'static str` — `crate` when only Rust files import the dependency, else `package`.
@@ -49,7 +49,7 @@ The helpers that stay here are small. `zone_label` turns `01-Core` into `Core`. 
 
 And 3 more items.
 
-Submodules: [[Ci Module (render)]], [[Explain Module]], [[Test Notes Module]].
+Submodules: [[Ci Module (render)]], [[Explain Module]], [[Integration Module]], [[Test Notes Module]].
 
 ## Depends on
 
@@ -58,13 +58,15 @@ Submodules: [[Ci Module (render)]], [[Explain Module]], [[Test Notes Module]].
 - [[C Module]] — uses `IMPL_ATTR`
 - [[Note Module]] — uses `join`
 - [[Plan Module]] — uses `Planned`
+- [[Words Module]] — uses `join_and`
 - [[Symbol]] — uses `Symbol`
 - [[Section]] — uses `Section`
 
 ## Used by
 
+- [[cw-wiki]] — from `hand_zone_section`, `render_crate`, `render_crate_flow`, `render_home`
 - [[RenderCtx]] — from `RenderCtx`, `composition`, `dep_bullets`, `link`
-- [[cw-wiki]] — from `render_push_to_release`, `render_suite`, `render_testing`, `render_workflow`
+- [[Integration Module]] — from `cpp_skeleton`, `csharp_skeleton`, `kotlin_skeleton`
 - [[Sync Module]] — from `hand_zones`
 - [[Explain Module]] — from `items`
 
@@ -72,14 +74,13 @@ Submodules: [[Ci Module (render)]], [[Explain Module]], [[Test Notes Module]].
 
 5 tests inline in `crates/cw-wiki/src/render.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
 
 ```sh
-cargo test -p cw-wiki --lib render::
+cargo test -p cw-wiki --lib render::tests::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

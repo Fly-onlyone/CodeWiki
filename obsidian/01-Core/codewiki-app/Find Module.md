@@ -47,7 +47,8 @@ In the app, `mark_finds` paints the matches in the note's view, the current one 
 ## Used by
 
 - [[codewiki-app]] — from `AppView`, `find_bar`, `find_step`, `mark_finds`
-- [[Live Module]] — from `path_matches`
+- [[Live Module]] — from `home_marks_the_open_project`
+- [[Home Module]] — from `path_matches`
 - [[Sidebar Tree Module]] — from `layout`
 
 ## Tested by

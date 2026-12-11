@@ -67,18 +67,19 @@ Submodules: [[Comp Module]], [[Edges Module]].
 - [[cw-parse]] — from `build_glob_index`, `follows`, `is_unknown`, `lookup_c`
 - [[Scan Module]] — from `a_vendored_tree_is_not_parsed_beside_the_projects_own_code`, `assert_same_edges`, `scans_a_c_project_with_header_and_source_pairs_edges`, `scans_fixture_repository`
 - [[Resolver]] — from `Resolver`, `new`, `resolve_abs`
+- [[cw-wiki]] — from `render_integration`
 - [[Comp Module]] — from `GLOB_HOPS`
 - [[Manifests Module]] — from `describe`
 - [[Index]] — from `external_uses`
 - [[RepoFacts]] — from `RepoFacts`
-- [[RenderCtx]] — from `render_integration`
 
 ## Tested by
 
 32 tests inline in `crates/cw-parse/src/resolve.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
-- and 5 more
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- and 8 more
 
 ```sh
 cargo test -p cw-parse --lib resolve::tests::
@@ -87,9 +88,9 @@ cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test contracts
 cargo test -p cw-wiki --test coverage
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test gitintel
 cargo test -p cw-wiki --test health
+cargo test -p cw-wiki --test pipeline
 ```
 
 ## What the tests protect

@@ -43,24 +43,25 @@ And 3 more private items with no comment.
 
 ## Depends on
 
-- [[Embed Job Module]] — uses `Job`, `lock`, `over`
 - [[Error Module]] — uses `Result`
+- [[Embed Job Module]] — uses `lock`
 - [[Error]] — uses `invalid`
+- [[Job (cw-server)]] — uses `Job`
+- [[Phase]] — uses `over`
 
 ## Used by
 
 - [[cw-server]] — from `call`, `call_as`, `hook`, `serve`
-- [[Api Module]] — from `backend_status`, `cancel_embed_job`, `log_request`, `read_embed_job`
 - [[Embed Job Module]] — from `after_update`, `embed_all`, `embed_repo`, `run`
+- [[Api Module]] — from `backend_status`, `log_request`, `the_outer_layer_sees_the_route_of_a_nested_request`, `trace_request`
+- [[Settings Module (api)]] — from `cancel_embed_job`, `read_embed_job`
 - [[Inner]] — from `Inner`
 
 ## Tested by
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh
-cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
 

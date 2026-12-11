@@ -75,7 +75,7 @@ And 4 more items.
 - [[Sync Module]] — from `drop_unexplained_pictures`, `remove_leaving`
 - [[codewiki]] — from `picture_reference_follows_the_library`
 - [[codewiki-app]] — from `open_note_as`
-- [[Api Module]] — from `get_proposal`
+- [[Review Module (api)]] — from `get_proposal`
 - [[Generate Module]] — from `keep_placed_pictures`
 
 ## Tested by

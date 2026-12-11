@@ -28,6 +28,7 @@ Declared as `pub struct Release`.
 - [[Download Module]] — from `download`, `download_limited`
 - [[Release Module]] — from `Check`, `parse`
 - [[cw-update]] — from `install`
+- [[Settings Pages Module]] — from `updates_offer_what_the_state_allows`
 - [[Wire Tests Module]] — from `release_at`
 
 ## Tested by

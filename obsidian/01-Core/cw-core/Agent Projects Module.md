@@ -44,9 +44,11 @@ The MCP bridge calls `open_allowed` and `close_allowed` at every call. Both go t
 
 ## Used by
 
-- [[codewiki-mcp]] — from `call`, `close_project`, `open_project`
-- [[codewiki-app]] — from `reload_agent_projects`, `run_settings_action`
+- [[codewiki-mcp]] — from `close_project`, `close_project_does_not_register_a_path_to_remove_it`, `close_project_needs_a_repo`, `close_project_refuses_a_kept_folder`
+- [[codewiki-app]] — from `reload_agent_projects`, `run_agent_settings_action`
+- [[Settings Pages Module]] — from `new`
 - [[Settings View Module]] — from `new`
+- [[Bridge]] — from `call`
 
 ## Tested by
 

@@ -8,6 +8,9 @@
   "gpui_mui": {
     "description": "Unofficial port of Material UI components to GPUI, with motion from GPUI Kinetic"
   },
+  "rmcp": {
+    "description": "Rust SDK for Model Context Protocol"
+  },
   "rusqlite": {
     "description": "Ergonomic wrapper for SQLite"
   },
@@ -25,6 +28,9 @@
   },
   "sha2": {
     "description": "Pure Rust implementation of the SHA-2 hash function family including SHA-224, SHA-256, SHA-384, and SHA-512."
+  },
+  "tower": {
+    "description": "Tower is a library of modular and reusable components for building robust clients and servers."
   },
   "tree_sitter": {
     "description": "Rust bindings to the Tree-sitter parsing library"

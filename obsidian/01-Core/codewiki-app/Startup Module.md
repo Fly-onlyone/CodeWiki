@@ -60,8 +60,9 @@ The command line is `codewiki-app [--tray] [<folder> [<view>]]`. Flags may stand
 
 ## Used by
 
-- [[codewiki-app]] — from `listen`, `main`, `new`, `open_startup_view`
+- [[codewiki-app]] — from `assemble`, `listen`, `main`, `open_startup_view`
 - [[Instance Module]] — from `acquire`, `new`
+- [[Repos Module (app)]] — from `reach`
 
 ## Tested by
 

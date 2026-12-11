@@ -66,17 +66,16 @@ And 14 more items.
 ## Used by
 
 - [[Repo]] — from `Repo`, `at`, `build`
+- [[cw-wiki]] — from `KnowsSerde`, `render_integration`
 - [[Generate Module]] — from `generate`, `generate_with`
 - [[Machine]] — from `Machine`, `new`
-- [[cw-wiki]] — from `KnowsSerde`
 - [[Sync Module]] — from `describe_packages`
-- [[RenderCtx]] — from `render_integration`
 
 ## Tested by
 
 10 tests inline in `crates/cw-wiki/src/manifests.rs`.
 
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 
 ```sh
 cargo test -p cw-wiki --lib manifests::tests::

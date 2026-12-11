@@ -39,7 +39,7 @@ One small text file for each repository, in the `hook-head` folder of the data d
 
 ## Used by
 
-- [[codewiki]] — from `session_start_hook`, `stop_hook`
+- [[Hook Module]] — from `session_start_hook`, `stop_hook`
 
 ## Tested by
 

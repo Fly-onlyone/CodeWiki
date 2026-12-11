@@ -38,14 +38,14 @@ Says where CodeWiki keeps per-user files and which file holds a repository's ind
 
 ## Used by
 
-- [[codewiki-app]] — from `keep_agents_out`, `let_agents_in`, `read_auto_explain`, `reload_agent_projects`
+- [[codewiki-app]] — from `keep_agents_out`, `let_agents_in`, `reload_agent_projects`, `reload_auto_explain`
 - [[cw-client]] — from `check_remote`, `forget_remote`, `save_remote`, `saved_remote`
-- [[codewiki]] — from `agents`, `at`, `run`, `sentry_test`
-- [[codewiki-mcp]] — from `call`, `close_project`, `listed_folders`, `open_project`
 - [[Service Module]] — from `open_existing_index_in`, `open_index`, `open_index_in`, `update`
-- [[Settings View Module]] — from `new`, `read_agents_off`
+- [[codewiki-mcp]] — from `close_project`, `open_project`
+- [[Workspace Module (commands)]] — from `all_contracts`, `workspace`
 - [[Proposal Review Module]] — from `load`, `save`
 - [[Repos Module]] — from `add`, `main_of`
+- [[Bridge]] — from `call`, `screen`
 
 ## Tested by
 
@@ -54,10 +54,10 @@ Says where CodeWiki keeps per-user files and which file holds a repository's ind
 - [[Tests of codewiki]] — `crates/codewiki/tests/proposals_cli.rs`
 - [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/settings.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`
-- and 9 more
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`
+- and 11 more
 
 ```sh
 cargo test -p cw-core --lib paths::
@@ -68,7 +68,6 @@ cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
-cargo test -p cw-wiki --test contracts
 ```
 
 ## What the tests protect

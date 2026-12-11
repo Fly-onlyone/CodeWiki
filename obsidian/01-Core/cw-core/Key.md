@@ -34,7 +34,7 @@ Members:
 
 - [[cw-wiki]] — from `a_batch_decision_by_a_reviewer_records_who_decided`, `a_brief_gives_the_section_about_tests_only_for_a_tested_note`, `a_brief_says_which_sections_are_the_agents`, `a_change_the_rules_do_not_show_still_marks_the_explanation_behind`
 - [[codewiki]] — from `a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called`, `a_backend_that_does_not_answer_costs_its_budget_and_the_card_still_comes`, `a_backend_that_runs_adds_who_imports_the_file`, `a_broken_list_is_reported_and_left_alone`
-- [[cw-server]] — from `a_backend_that_starts_behind_tries_once`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`, `a_listed_note_is_lent_to_one_agent`
+- [[cw-server]] — from `a_backend_that_starts_behind_tries_once`, `a_changed_file_puts_the_explanation_behind`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`
 - [[Settings Module (cw-core)]] — from `ALL`, `EMBED_MODEL`, `EMBED_PROVIDER`, `LEMONADE_KEY`
 - [[Scan Module]] — from `a_workflow_file_has_one_size_whatever_its_line_endings`, `a_workflow_file_over_the_limit_gets_a_problem`, `a_workflow_file_that_is_not_text_and_too_large_is_too_large_in_both_line_endings`, `fixture`
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
@@ -45,23 +45,16 @@ Members:
 
 14 tests inline in `crates/cw-core/src/settings.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/proposals_cli.rs`, `crates/codewiki/tests/tests_command.rs`
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
-- [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`
-- and 13 more
+- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/plugins.rs`, `crates/codewiki/tests/proposals_cli.rs`
+- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/hook/cards.rs`, `crates/codewiki/tests/hook/other_project.rs`, `crates/codewiki/tests/hook/turn_end.rs`, `crates/codewiki/tests/hook/worktree_backend.rs`
+- and 40 more
 
 ```sh
 cargo test -p cw-core --lib settings::
 cargo test -p codewiki --test agents
 cargo test -p codewiki --test hook
+cargo test -p codewiki --test plugins
 cargo test -p codewiki --test proposals_cli
-cargo test -p codewiki --test tests_command
-cargo test -p cw-server --test api
-cargo test -p cw-server --test embed_job
-cargo test -p cw-wiki --test agentdocs
-cargo test -p cw-wiki --test briefing
 ```
 
 ## What the tests protect

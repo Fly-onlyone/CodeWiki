@@ -24,7 +24,7 @@ Declared as `pub enum Category`.
 
 Members:
 
-- `pub const ALL: [Self; 7]` — public constant; used by `AppView::settings_frame`, `Category::from_slug`, `actions`.
+- `pub const ALL: [Self; 7]` — public constant; used by `AppView::settings_categories`, `Category::from_slug`, `actions`.
 - `pub fn label(self) -> &'static str` — public method, returns `&'static str`.
 - `pub fn icon(self) -> Glyph` — public method, returns `Glyph`.
 - `pub fn slug(self) -> &'static str` — the category's name in a startup argument: `settings:<slug>`.
@@ -32,10 +32,10 @@ Members:
 
 ## Used by
 
-- [[codewiki-app]] — from `Page`, `open_settings`, `open_startup_view`, `settings_frame`
+- [[codewiki-app]] — from `Page`, `open_settings`, `open_startup_view`, `settings_categories`
+- [[Settings Pages Module]] — from `every_category_has_a_page_under_its_own_name`, `page`, `typing_chooses_only_in_selects_whose_choice_stays_on_this_machine`
 - [[Palette Module]] — from `Command`, `actions`
 - [[Ready Module]] — from `kind`
-- [[Settings Pages Module]] — from `page`
 - [[Settings View Module]] — from `State`
 - [[Action]] — from `Action`
 

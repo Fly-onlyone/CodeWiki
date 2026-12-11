@@ -38,16 +38,17 @@ This is the `codewiki serve` command. It starts the backend: an HTTP server that
 ## Depends on
 
 - [[Settings Module (cw-core)]] — uses `RETIRED_VARIABLES`, `drop_retired`, `key`, `process_env`
-- [[cw-server]] — uses `ServerConfig`, `WEBHOOK_SECRET_ENV`, `default`, `serve`
 - [[Error]] — uses `external`, `invalid`, `io`
+- [[cw-server]] — uses `WEBHOOK_SECRET_ENV`, `serve`
 - [[Semantic Module]] — uses `configure`, `embedder`
 - [[Error Module]] — uses `Result`
 - [[Paths Module]] — uses `data_dir`
 - [[Resolved]] — uses `load`
+- [[Host]] — uses `default`
 
 ## Used by
 
-- [[codewiki]] — from `run`
+- [[Commands Module (codewiki)]] — from `run`
 
 ## Tested by
 

@@ -66,14 +66,14 @@ And 8 more items.
 
 ## Used by
 
-- [[Api Module]] — from `blast_radius`, `change_risk`, `file_risk`, `history`
+- [[Analysis Module (api)]] — from `blast_radius`, `change_risk`, `file_risk`, `history`
 - [[cw-wiki]] — from `blast_radius_follows_dependents`, `change_risk_flags_forgotten_partners_and_reads_the_working_tree`, `file_risk_explains_itself`, `mines_history_and_ranks_hotspots`
+- [[Analysis Module]] — from `hotspots`, `risk`
 - [[Workspace Module (cw-server)]] — from `WorkspaceRepo`, `summarize`
 - [[Decisions Module]] — from `build`, `list`
-- [[codewiki]] — from `run`
+- [[Testing Module]] — from `impacted_tests`
 - [[Agentdocs Module]] — from `render`
 - [[Coverage Module]] — from `report`
-- [[Refactor Module]] — from `load`
 
 ## Tested by
 

@@ -41,12 +41,14 @@ Three small functions choose icons. `for_theme` maps a theme name to its icon. I
 
 ## Used by
 
-- [[codewiki-app]] — from `main`, `palette_view`, `recent_menu_view`, `register_identity`
-- [[Doc View Module]] — from `caption`, `choice_tint`, `draw`, `draw_cell`
+- [[codewiki-app]] — from `init_app`, `main`, `palette_view`, `recent_menu_view`
+- [[Doc View Module]] — from `draw`, `stat_tile`
+- [[Controls Module]] — from `caption`, `choice_tint`
 - [[Reading Module]] — from `heading_hue`, `style`
-- [[Instance Module]] — from `listen`
-- [[Settings Pages Module]] — from `appearance`
-- [[Win32 Module]] — from `tray_procedure`
+- [[Settings Pages Module]] — from `appearance`, `appearance_offers_every_theme_and_animation_choice`
+- [[Menus Module]] — from `theme_menu_item`
+- [[Render Module (app)]] — from `title_bar`
+- [[Table Module]] — from `draw_cell`
 
 ## Tested by
 

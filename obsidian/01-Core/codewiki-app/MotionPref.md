@@ -33,8 +33,8 @@ Members:
 ## Used by
 
 - [[Motion Module]] — from `State`, `current`, `init`, `set`
+- [[Settings Pages Module]] — from `Model`, `appearance`, `appearance_offers_every_theme_and_animation_choice`
 - [[Palette Module]] — from `Command`, `actions`
-- [[Settings Pages Module]] — from `Model`, `appearance`
 - [[codewiki-app]] — from `tab_bar`
 - [[Action]] — from `Action`
 

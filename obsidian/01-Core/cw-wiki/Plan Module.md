@@ -43,7 +43,7 @@ Test and CI notes come last among the content notes so existing names stay. Fold
 - `const MIN_MODULE_ITEMS: usize` — outside Rust every file is a module, so only those that hold this many items, or this many symbols counting nested ones, get a note.
 - `pub struct FlowMessage` — one step of a startup flow: `from` note calls into `to` note.
 - `pub enum Subject` — public enum; used by `Planned`.
-- `pub struct Planned` — public struct; used by `Doc::new`, `NoteInput`, `Plan`, `RenderCtx::render` and 42 more.
+- `pub struct Planned` — public struct; used by `Doc::new`, `NoteInput`, `Plan`, `RenderCtx::reading_path` and 44 more.
 - `pub struct Plan` — public struct; used by `Pass`, `RenderCtx`, `RenderCtx::new`, `Run::write_notes` and 4 more.
 - [[Repo]] — lookup tables over the scanned facts.
 - `fn is_dotnet_build_file(path: &str) -> bool` — A file that builds or configures a .NET solution: the solution itself, the files every project below a folder takes, the SDK pin.
@@ -72,11 +72,11 @@ Submodules: [[Stages Module]].
 
 ## Used by
 
+- [[cw-wiki]] — from `input_of`, `reading_path`, `render_crate`, `render_crate_flow`
 - [[Stages Module]] — from `build_note`, `crate_flow_note`, `file_notes`, `home_note`
-- [[RenderCtx]] — from `RenderCtx`, `new`, `render`, `render_crate`
-- [[cw-wiki]] — from `input_of`, `render_push_to_release`, `render_suite`, `render_testing`
 - [[Sync Module]] — from `carry`, `describe_packages`, `freeze_names`, `hand_zones`
 - [[Generate Module]] — from `NoteInput`, `Pass`, `generate_with`
+- [[RenderCtx]] — from `RenderCtx`, `new`, `render`
 - [[Moves Module]] — from `carry_moves`, `follow_units`
 - [[Adopt Module]] — from `planned_path`
 - [[Render Module]] — from `new`
@@ -85,14 +85,13 @@ Submodules: [[Stages Module]].
 
 1 test inline in `crates/cw-wiki/src/plan.rs`.
 
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations.rs`, `crates/cw-wiki/tests/health.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
 
 ```sh
 cargo test -p cw-wiki --lib plan::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
-cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```

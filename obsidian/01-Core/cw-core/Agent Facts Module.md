@@ -18,8 +18,8 @@ A missing file means on. A file that is there but cannot be read, or says anythi
 
 ## How it works
 
-1. `own_project_hook` in [[codewiki]] and `AppView::reload_agent_projects` in [[codewiki-app]], and 1 more, call `allowed`. `allowed` calls `file`.
-2. `AppView::run_settings_action` in [[codewiki-app]] calls `save`. `save` calls `file`, then `Error::io` in [[Error]].
+1. `AppView::reload_agent_projects` in [[codewiki-app]] and `own_project_hook` in [[Tool Use Module]], and 1 more, call `allowed`. `allowed` calls `file`.
+2. `AppView::run_agent_settings_action` in [[codewiki-app]] calls `save`. `save` calls `file`, then `Error::io` in [[Error]].
 
 Calls are listed in the order of the source; a condition or a loop around a call is not shown.
 
@@ -38,8 +38,9 @@ Calls are listed in the order of the source; a condition or a loop around a call
 
 ## Used by
 
-- [[codewiki-app]] — from `reload_agent_projects`, `run_settings_action`
-- [[codewiki]] — from `own_project_hook`
+- [[codewiki-app]] — from `reload_agent_projects`, `run_agent_settings_action`
+- [[Tool Use Module]] — from `own_project_hook`
+- [[Settings Pages Module]] — from `new`
 - [[Settings View Module]] — from `new`
 
 ## Tested by

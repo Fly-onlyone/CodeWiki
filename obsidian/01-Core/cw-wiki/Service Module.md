@@ -55,17 +55,19 @@ And 1 more private item with no comment.
 ## Used by
 
 - [[cw-wiki]] — from `a_healthy_repository_gets_no_suggestions`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `an_index_that_was_never_built_is_not_opened`, `apply_writes_both_files_and_preserves_the_authors_text`
-- [[Api Module]] — from `approve_everything`, `approve_proposal`, `decide_proposals`, `index`
+- [[Analysis Module]] — from `dead_code`, `doc_drift`, `health`, `hotspots`
+- [[Commands Module (commands)]] — from `reindex`, `search`, `status`, `symbol`
+- [[Decisions Module (commands)]] — from `agent_docs`, `decisions`, `why`
+- [[Testing Module]] — from `coverage`, `impacted_tests`, `tests`
+- [[Repos Module (api)]] — from `approve_everything`, `reindex_repo`, `run_update`
+- [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `review_proposal`
 - [[Embed Job Module]] — from `after_update`, `embed_repo`, `resume`
-- [[codewiki]] — from `approve_everything`, `run`
-- [[cw-server]] — from `waits`
-- [[Workspace Module (cw-server)]] — from `open`
 
 ## Tested by
 
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
-- and 5 more
+- and 6 more
 
 ```sh
 cargo test -p cw-server --test embed_job

@@ -25,15 +25,16 @@ Declared as `pub enum Level`.
 Members:
 
 - `pub fn as_str(self) -> &'static str` — public method, returns `&'static str`.
-- `pub fn parse(text: &str) -> Option<Self>` — public method, returns `Option<Self>`; called by `run`, `security`.
+- `pub fn parse(text: &str) -> Option<Self>` — public method, returns `Option<Self>`; called by `check`, `security`.
 
 ## Used by
 
 - [[Ci Module]] — from `CheckFinding`, `fails`, `to_junit`
 - [[Security Module]] — from `Hit`, `SecurityFinding`
-- [[codewiki]] — from `run`
 - [[cw-wiki]] — from `scans_source_files_and_skips_tests`
-- [[Api Module]] — from `security`
+- [[Analysis Module]] — from `security`
+- [[Check Module]] — from `check`
+- [[Analysis Module (api)]] — from `security`
 
 ## Tested by
 

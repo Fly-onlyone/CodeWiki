@@ -52,7 +52,8 @@ Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link colo
 
 ## Used by
 
-- [[codewiki-app]] — from `edit_view`, `page_content`, `reading_measure`, `reading_side`
+- [[codewiki-app]] — from `edit_view`, `page_content`, `reading_side`, `sync_frame`
+- [[Page Module]] — from `reading_measure`
 - [[Doc View Module]] — from `render`
 
 ## Tested by

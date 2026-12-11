@@ -48,8 +48,9 @@ Separately, `embed_step` and `embed_came_up` decide about the embedding server: 
 ## Used by
 
 - [[Supervisor]] — from `Supervisor`, `default`, `due`, `failed`
-- [[codewiki-app]] — from `embed_step`, `load_embed_models`, `probe_embed_models`, `reach`
+- [[codewiki-app]] — from `embed_step`, `load_embed_models`, `probe_embed_models`, `refresh_embed_models`
 - [[Settings View Module]] — from `State`, `new`
+- [[Repos Module (app)]] — from `reach`
 - [[Doc View Module]] — from `show`
 
 ## Tested by

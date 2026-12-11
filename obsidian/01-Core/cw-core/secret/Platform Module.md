@@ -43,7 +43,7 @@ The flags forbid any window, so a call never blocks on a dialog.
 
 5 tests inline in `crates/cw-core/src/secret.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
+- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook/worktree_backend.rs`
 
 ```sh
 cargo test -p cw-core --lib secret::

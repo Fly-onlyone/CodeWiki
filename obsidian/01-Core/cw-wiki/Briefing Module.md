@@ -29,55 +29,57 @@ For the tool-use hook, `tool_place` returns the folder a call works in. `other_p
 ## Items
 
 - `pub fn vault_root(start: &Path) -> Option<PathBuf>` — the nearest folder at or above `start` that holds a vault, so a session started in a subfolder still finds the repository's wiki.
+- `fn short(commit: &str) -> &str` — private function, returns `&str`; called by `brief_for`, `stop_reason`.
+- `pub enum Host` — the agent host a briefing is for.
+- `pub enum Explain` — what the line about waiting notes asks of the agent.
+- `explain_for` — whether the waiting-notes line orders a batch: only when auto explaining is on, the session starts fresh (`startup`, `resume`, `clear`), it is not in plan mode and not in a linked worktree. `count` is how many notes the user chose (`cw_core::auto_explain::load_count`).
+- `pub enum Review` — what the line about waiting proposals asks of the agent.
 - `review_for` — whether the briefing orders a review of the waiting proposals: only when the user chose auto review (`mode`, from `cw_core::proposal_review`), the session starts fresh (`startup`, `resume`, `clear`), it is not in plan mode and not in a linked worktree, as for `explain_for`.
+- `fn explain_sentence(explain: Explain, waiting: usize) -> String` — the order or the fact that ends the line about the `waiting` notes.
+- `fn sync_sentence(explain: Explain) -> Option<String>` — the order that ends the line about a wiki that is behind the code, when no note waits yet: sync it, and explain what waits then. `None` when the line stays a fact. Which notes are behind the code, and which describe code that is gone, is only found by a sync. A session that starts after code changed, with every note explained at the last sync, has no waiting note to order a batch for, and without this order nothing would ever start that sync.
+- `pub struct Briefing` — A briefing, and what it ordered.
+- `pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<String>` — `brief`, its text alone.
 - `pub fn brief(root: &Path, explain: Explain, review: Review) -> Result<Briefing>` — Plain-text briefing for an agent starting work in the repository at `root`: whether a wiki exists, where its home note is, whether it is behind `HEAD`, how many proposals wait for review, how many notes wait for an explanation, and which tools read it. The lines state facts; an agent host adds them to the session as context. The line about waiting notes is a fact too, and says so: an agent that took it as an order would spend its user's allowance on notes at the start of every session. It becomes an order for the batch the user chose only when the user turned auto explaining on (`cw_core::auto_explain`), the session starts fresh (startup, resume, clear), is not in plan mode and is not in a linked worktree; `explain` says which, see `explain_for`. The line about a wiki that is behind the code becomes an order in the same cases, when no note waits yet (`sync_sentence`). The line about proposals is a fact too, unless the user turned on auto review: then `review` adds a line that orders a review of those that wait (`review_for`), and nothing when none waits.
+- `fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Result<Briefing>` — `brief`. With `other` the lines are facts about the project at `root` for an agent that works in another one (`other_project_briefing`): none names a tool without `repo` or tells the agent to write notes, since nothing of it is the session's to do.
 - `pub fn tool_place(input: &serde_json::Value) -> Option<PathBuf>` — the folder a tool call of an agent works in, from the JSON the host pipes to a `PreToolUse` hook: the file the call names (`tool_input.file_path`, `notebook_path`, `path`), else the folder the call runs in (`cwd`), which is all a shell command gives (commands are not parsed). A relative path is read against `cwd`. The folder is the nearest one that exists, canonical; `None` when the input names nothing usable.
 - `pub fn is_remote(path: &str) -> bool` — whether `path` names another machine: it starts with two separators (`\\host\share`, `//host/share`, `\\?\UNC\host\share`, `\\.\device`), unless it is a drive in the long form (`\\?\D:\...`).
 - `pub fn other_project(place: &Path, own_root: &Path) -> Option<PathBuf>` — the root of another project that has a wiki, when `place` lies in one: the vault root of `place`, unless `place` is in the session's own project (`own_root`, which has a wiki or not) or that root is the session's own. Both paths are canonical.
+- `pub fn other_project_text(session: &Path, root: &Path, facts: &str) -> String` — what an agent is told when a tool call works in `root`, another project than the session's (`session`): facts only, no order. `facts` is the briefing of `root` without its closing line about tools, which is about the session's own project.
 - `pub fn other_project_briefing(session: &Path, root: &Path) -> Result<Option<String>>` — `other_project_text` for the project at `root`, read from its vault. `None` when the vault holds no wiki yet (no notes, or no home note): a folder that only has the manifest folder is no project to tell about.
-- `pub fn edit_paths(host: Host, input: &serde_json::Value) -> Vec<String>` — the paths of the files the call in `input` is about to edit, as written (not resolved yet). Claude Code: `Edit` and `Write` carry `tool_input.file_path`, `NotebookEdit` `notebook_path`. Codex: `apply_patch` carries the patch text in `tool_input.command`, and the files are those of its `*** Update File:` headers. The Codex shapes are those of its source, read on 2026-12-10: `codex-rs/hooks/src/schema.rs` (`PreToolUseCommandInput`: `tool_name`, `tool_input` as a JSON value, `cwd`, an optional `agent_id`) and `codex-rs/core/src/tools/handlers/apply_patch.rs` (the tool is named `apply_patch` and its `tool_input` is `{"command": <patch text>}`). An added or deleted file has no card.
-- `pub fn patch_files(patch: &str) -> Vec<String>` — the files a patch in the `apply_patch` format updates: the paths of its `*** Update File: <path>` headers, once each, in order. A line of a hunk starts with a space, `+` or `-`, so no hunk can fake a header.
-- `pub fn is_search(input: &serde_json::Value) -> bool` — whether the call in `input` is a search an agent could make with CodeWiki's tools: a `Grep` or `Glob` call, or a shell call (`Bash`, `PowerShell`; Codex's shell tools are named `Bash` in its hook input) whose command line starts with `rg`, `grep`, `find`, `findstr` or `Select-String` (`search_command`).
-- `pub fn search_command(command: &str) -> bool` — whether the command line starts with a search program: its program word, in any case and with or without `.exe`, is `rg`, `grep`, `find`, `findstr` or `Select-String`. Before it, these are passed over: `cd <dir> &&` or `cd <dir>;`, variables set as `NAME=value`, and PowerShell's call operator `&`. Nothing after the program is read but the first argument of `find`: Windows' `find`, a filter or a counter, takes a switch (`/c`) or a quoted text first, and is no search of files.
-- `pub fn search_reminder(host: Host) -> String` — the reminder of the search tools, given once to an agent at its first search. It holds no facts of the repository.
-- `pub fn resolve_file(raw: &str, cwd: Option<&str>) -> Option<PathBuf>` — the absolute path of `raw`, a file path as a tool call wrote it, read against `cwd` when it is relative. The part of it that exists is made canonical, so that two spellings of one folder agree; a file not made yet keeps its name. `None` for a path on another machine, which the hook never looks up (the host may wait seconds for it), and for a relative path with no `cwd`.
-- `pub fn repo_path(root: &Path, file: &Path) -> Option<String>` — the path of `file` below `root` as the manifest writes it, with `/` separators; `None` when `file` is not below `root`.
-- `choose_note` — the note that says the most about the whole file `rel` among the notes that cite it, and the others: a note that cites the whole file before one that cites only symbols of it, then the one with the fewest sources, then a module note before a type note before a crate note, then by path. Maps, notes whose subject is gone and the home note do not count.
-- `pub fn in_vault(rel: &str) -> bool` — whether the path `rel` below a project (with `/`) is its vault folder or lies in it: the wiki itself, which no note describes. Nothing is read.
-- `pub fn importers_of(context: &serde_json::Value) -> Option<Importers>` — the importers in the backend's answer to `GET /v1/repos/{id}/context`; `None` when the answer is not the context of a file.
-- `pub fn card_text(card: &Card) -> String` — the card for a file at an agent's first edit of it: the label line, a line when the note describes an older version of the file, the first paragraph of `What it does`, all of `Gotchas`, the names under `Tested by`, who imports the file, the other notes that cite it, a pointer to `read_note`, and the end line. Each line taken from the note is quoted with `> ` (`quoted`), under a heading line of the card's own. A section the note lacks is left out. At most `CARD_LIMIT` characters, the quote marks counted: `Tested by` is shortened first, then `Gotchas`, then the rest, the cut text ending with an ellipsis. The label line, the line about an older version and the end line are never cut.
-- `pub fn line_text(file: &str, note_name: &str, note_text: &str) -> String` — what a file gets once its agent had `FULL_CARDS` cards: the label, and the first sentence of `What it does` in one quoted line under it. A note without that section gives the label alone.
+- `pub enum Stop` — what the hook at the end of an agent's turn does (`stop`).
 - `pub fn stop(root: &Path, count: Count, seen: Option<&str>) -> Result<Stop>` — what the hook at the end of an agent's turn does in the repository at `root`: order a sync when the wiki is behind `HEAD`, once for each commit. `seen` is the commit a hook judged last (`cw_core::hook_head`), and `count` how many notes the user lets a session explain. A commit made in the session is the moment the wiki falls behind, and nothing else would start the sync that finds the notes behind the code and removes those of code that is gone: the session-start briefing is over by then. Changes that are not committed order nothing, or every turn of an edit would end in a sync. The caller decides whether an order may be given at all (auto explaining, plan mode, a linked worktree, a folder kept from agents); this only reads the vault's manifest and asks git. Its usual answer, `Stop::Silent` for a commit seen before, costs one `git` call.
 
-And 50 more items.
+And 9 more items.
 
-Submodules: [[Own Project Tests Module]].
+Submodules: [[Card Module]], [[Edit Module]], [[Own Project Tests Module]].
 
 ## Depends on
 
-- [[Note Module]] — uses `GOTCHAS_SECTION`, `TESTED_BY_SECTION`, `WHAT_IT_DOES_SECTION`, `parse`
-- [[VaultMeta]] — uses `VaultMeta`, `live_notes`, `load`, `notes_for_source`
 - [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
 - [[Hook Briefed Module]] — uses `folder_key`, `within`
 - [[Proposal Module]] — uses `Proposal`, `list`
 - [[Explanations Module]] — uses `MAX_LIMIT`, `waiting_counts`
 - [[Git Module]] — uses `head_commit`, `vault_is_behind`
+- [[VaultMeta]] — uses `live_notes`, `load`
 - [[Counts]] — uses `Counts`, `total`
+- [[Error Module]] — uses `Result`
 
 ## Used by
 
-- [[Own Project Tests Module]] — from `a_card_starts_with_the_label_and_holds_what_the_note_says`, `a_file_is_read_against_the_call_and_never_on_another_machine`, `a_file_that_changed_since_its_note_was_written_is_stale`, `a_long_card_is_cut_at_the_cap_tested_by_first_then_gotchas`
 - [[cw-wiki]] — from `a_folder_without_git_is_not_called_stale`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_review_is_ordered_only_for_auto_review_in_a_fresh_plain_session`, `a_review_is_ordered_only_for_proposals_no_reviewer_held`
-- [[codewiki]] — from `Edited`, `at`, `backend_worker`, `edit_facts`
+- [[Tool Use Module]] — from `edit_facts`, `host_of`, `of`, `other_project_hook`
+- [[Edit Module]] — from `edit_paths`, `resolve_file`, `search_reminder`
+- [[Hook Module]] — from `session_start_hook`, `stop_hook`
+- [[HookPlace]] — from `at`
 
 ## Tested by
 
-34 tests inline in `crates/cw-wiki/src/briefing.rs`.
+13 tests inline in `crates/cw-wiki/src/briefing.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
 
 ```sh
-cargo test -p cw-wiki --lib briefing::
+cargo test -p cw-wiki --lib briefing::tests::
 cargo test -p cw-wiki --test briefing
 ```
 

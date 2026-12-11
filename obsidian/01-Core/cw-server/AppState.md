@@ -42,14 +42,18 @@ Declared as `pub(crate) struct AppState`.
 
 ## Used by
 
-- [[Api Module]] — from `add_repo`, `approve_everything`, `approve_proposal`, `ask`
+- [[Analysis Module (api)]] — from `blast_radius`, `change_risk`, `coverage`, `create_decision`
+- [[Repos Module (api)]] — from `add_repo`, `approve_everything`, `get_repo`, `git_hook`
+- [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `read_explanation`, `read_note`
+- [[Query Module (api)]] — from `ask`, `context`, `dependency_path`, `find_symbols`
+- [[Settings Module (api)]] — from `cancel_embed_job`, `embed_closed`, `embed_models`, `read_embed_job`
+- [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `get_proposal`, `list_proposals`
 - [[Embed Job Module]] — from `after_update`, `embed_all`, `embed_repo`, `resume`
-- [[Settings Module (cw-server)]] — from `change`, `describe`, `embed_models`, `resolved`
-- [[cw-server]] — from `state`
+- [[Api Module]] — from `backend_status`, `lock_claims`, `require_token`, `routes`
 
 ## Tested by
 
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
 ```sh

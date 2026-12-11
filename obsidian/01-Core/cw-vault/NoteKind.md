@@ -39,11 +39,11 @@ Members:
 ## Used by
 
 - [[cw-wiki]] — from `a_run_counts_the_notes_no_agent_has_explained`, `a_swift_axaml_repository_is_mapped_at_file_level`, `every_explainable_note_splits_and_joins_to_itself`, `explain_all`
+- [[Lint Module]] — from `lint`, `lint_header`, `lint_length`, `lint_lines`
 - [[Explanations Module]] — from `Brief`, `Waiting`, `agent_sections`, `brief`
+- [[codewiki]] — from `has_template`, `skill_describes_the_sections_and_the_numbers`, `skill_explains_the_notes_about_ci`, `skill_explains_the_notes_about_tests`
 - [[Submit Module]] — from `explained`, `review_section`, `sections`, `submit`
-- [[Lint Module]] — from `lint`, `lint_lines`, `max_words`
 - [[Query Module]] — from `NoteInfo`, `agent_view`, `info`
-- [[codewiki]] — from `has_template`, `write_notes_skill_follows_the_tools_and_the_limits`
 - [[Explanation Module]] — from `extract`, `weave`
 - [[Adopt Module]] — from `adopt_existing`, `adopted_kind`
 
@@ -52,8 +52,9 @@ Members:
 11 tests inline in `crates/cw-vault/src/note.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations.rs`
-- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`
+- [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`, `crates/cw-wiki/tests/pipeline/testing_notes.rs`
+- and 1 more
 
 ```sh
 cargo test -p cw-vault --lib note::

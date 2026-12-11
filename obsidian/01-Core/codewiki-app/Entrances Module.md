@@ -36,7 +36,8 @@ The delay comes from the crate's `stagger_delay`, which stops counting at `STAGG
 ## Used by
 
 - [[codewiki-app]] — from `card`, `page`, `row`
-- [[Doc View Module]] — from `column`, `draw_strip`, `table_row`
+- [[Doc View Module]] — from `column`, `draw_strip`
+- [[Table Module]] — from `table_row`
 
 ## Tested by
 

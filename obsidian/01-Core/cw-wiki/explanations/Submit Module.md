@@ -28,6 +28,7 @@ If there are issues, they are returned. If the note was adopted or edited by its
 - `pub(super) fn agent_name(model: Option<&str>) -> String` — the name an agent gave itself, fit to be stored and shown.
 - `struct Review<'a>` — A submission and the note it is for, as the checks read them.
 - `pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Result<Outcome>` — take what an agent wrote for the note at vault path or name `path_or_name`: check it, weave it into the note, save its pictures and record what it was written from. See `Outcome` for what can come of it. The search index is the caller's to refresh after `Saved`.
+- `struct Undo` — the state a submission changes, kept so that a submission whose record cannot be saved puts it all back: the note's pictures and the record.
 - `check_base` — the note as it is on disk, when the agent wrote from it and the code under it has not changed since the last sync; else the answer to send.
 
 And 1 more private item with no comment.
@@ -35,9 +36,9 @@ And 1 more private item with no comment.
 ## Depends on
 
 - [[Explanations Module]] — uses `MAX_READ`, `MAX_SECTION_WORDS`, `Outcome`, `Submission`
+- [[cw-illustrate]] — uses `MAX_PICTURES`, `file_for`, `review`, `serialize_pictures`
+- [[VaultMeta]] — uses `VaultMeta`, `load_for_change`, `registry`, `save`
 - [[NoteKind]] — uses `NoteKind`, `agent_sections`, `explainable`, `fact_fences`
-- [[cw-illustrate]] — uses `MAX_PICTURES`, `review`, `serialize_pictures`
-- [[VaultMeta]] — uses `load_for_change`, `registry`, `save`
 - [[Explanation Module]] — uses `Woven`, `weave`
 - [[Manifest Module]] — uses `Explained`, `body_hash`
 - [[Note Module]] — uses `TESTS_SECTION`, `split`

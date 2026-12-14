@@ -69,8 +69,8 @@ And 4 more items.
 
 ## Used by
 
+- [[Submit Module]] — from `apply`, `pictures`, `submit`, `take`
 - [[Explanations Module]] — from `brief`, `pictures_of`, `record`
-- [[Submit Module]] — from `pictures`, `submit`
 - [[Moves Module]] — from `carry_moves`, `follow_units`
 - [[Sync Module]] — from `drop_unexplained_pictures`, `remove_leaving`
 - [[codewiki]] — from `picture_reference_follows_the_library`

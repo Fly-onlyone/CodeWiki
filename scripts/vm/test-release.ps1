@@ -702,8 +702,15 @@ function Get-Backend { param($Probe) @($Probe.processes | Where-Object { $_.name
 function Start-FromStartMenu {
     param([switch]$Running)
     $mark = Get-AppLogMark
-    Send-Keys "win"
-    Wait-ScreenSettled -TimeoutSec 4 -MinSec 1 -What "the Start menu opens"
+    # Right after the sign-in the shell can drop the Windows key: the menu
+    # stays shut and "CodeWiki" is typed into nothing (seen 2026-12-14). Press
+    # it again when the screen did not change, up to three times.
+    foreach ($try in 1..3) {
+        $before = Get-ScreenFrame
+        Send-Keys "win"
+        if (Wait-ScreenChange -Since $before -TimeoutSec 4 -What "the Start menu opens (press $try)" -PassThru) { break }
+    }
+    Wait-ScreenSettled -TimeoutSec 4 -MinSec 1 -What "the Start menu stands still"
     Send-Text "CodeWiki"
     Wait-ScreenSettled -TimeoutSec 6 -MinSec 2 -QuietMs 800 -What "the Start menu lists CodeWiki"
     $found = Shot "start-menu-search"
@@ -7089,7 +7096,22 @@ $hits = @($parsed)
             Send-RestedClick -X $x -Y $y
             Wait-ScreenSettled -TimeoutSec 8
             Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
-            Send-Scroll -3; Wait-ScreenSettled -TimeoutSec 2
+            # The page is about 49 px taller than the window, and one wheel notch moves it from
+            # the top to the bottom: at the top the result's card is cut off below, at the bottom
+            # the heading above. The guest gets whole notches only. So the page goes to the
+            # bottom, where the scrollbar shows, and its thumb is dragged up 24 px at once
+            # (it fades out and takes no drag after a while): both are whole (2026-12-14).
+            Send-Scroll -2; Wait-ScreenSettled -TimeoutSec 1
+            $tx, $ty = Get-AppPoint -Info $info -X 1527 -Y 400
+            Move-Pointer -X $tx -Y $ty
+            Start-Sleep -Milliseconds 200
+            Set-MouseButton $true
+            foreach ($s in 1..8) { Move-Pointer -X $tx -Y ($ty - 3 * $s); Start-Sleep -Milliseconds 40 }
+            Set-MouseButton $false
+            # The pointer rests on empty space right of the card: on a control it lights its border.
+            $px, $py = Get-AppPoint -Info $info -X 1250 -Y 400
+            Move-Pointer -X $px -Y $py
+            Wait-ScreenSettled -TimeoutSec 2
             Save-GuideShot -Name "settings-search.png" -Info $info
             $guideLog.Add("note: settings-search.png shows the provider Llama / llama.cpp, answered by the stand-in server guest\embed-server.ps1 (model vm-embed-stub); no real model server")
         }

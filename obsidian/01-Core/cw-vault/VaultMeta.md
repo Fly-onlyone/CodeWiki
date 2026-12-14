@@ -54,10 +54,10 @@ Members:
 - [[Sync Module]] — from `carry`, `choose_leaving`, `covered_files`, `drop_unexplained_pictures`
 - [[Explanations Module]] — from `all_waiting`, `approve_keeping_by`, `brief`, `fits_all`
 - [[Query Module]] — from `find_entry`, `list_notes`, `notes_citing`, `read_note_as`
+- [[Submit Module]] — from `Undo`, `apply`, `submit`, `take`
 - [[Briefing Module]] — from `brief_for`, `other_project_briefing`, `stop`
 - [[Edit Module]] — from `OwnWiki`, `file_note`, `open`
 - [[Gone Module]] — from `after_removal`, `keep_all`, `retire`
-- [[cw-server]] — from `repo_with_proposals`, `test_routes_name_the_suite_note`
 
 ## Tested by
 

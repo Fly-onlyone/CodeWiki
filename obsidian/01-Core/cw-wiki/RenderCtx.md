@@ -16,11 +16,11 @@ Holds everything needed to write the rule-made part of every planned note: the r
 
 ## How it works
 
-`new` walks all dependency edges. When both ends have an owner note and the owners differ, it records the link in two maps: `depends_on` (from owner to owner, with symbol names) and `used_by` (the reverse). Edges from a Go test file are skipped, so a note does not list its own tests as users. It also works out which tests reach each module, type and crate note, and it calls `summary` for every planned note and stores the results, so `render` can print a summary without work.
+`new` walks all dependency edges. When both ends have an owner note and the owners differ, it records the link in two maps: `depends_on` (from owner to owner, with symbol names) and `used_by` (the reverse). A Go test does not count as a user of the code it tests. It also works out which tests reach each module, type and crate note, and it calls `summary` for every planned note and stores the results, so `render` can print a summary without work.
 
 `link` turns a note id into a wikilink. It returns `None` unless the note is planned in this run (or adopted). The registry may still hold notes from older runs that are about to be deleted, and linking to those would leave dead links.
 
-`render` builds a `Doc` and calls the renderer for the note's subject. Crate, module and type notes share one shape: What it does from the doc comment, Source, How it works from the explain walk (see [[Explain Module]]), Items, Depends on, Used by, Tested by, See also. Flow notes carry a Mermaid diagram. Integration notes list who imports the package and what build files ask of it. Pattern notes show a code skeleton in the language of the trait. The operations note lists commands read from the repository's build files. Suite notes and the Testing guide come from the test notes module (see [[Test Notes Module]]). Workflow notes and the push-to-release guide are rendered from the workflow files in `.github/workflows`. Notes for unmapped source take their sections from the file map. The folder maps and the home note do not use `Doc`: `render` returns their text directly, with folder names from [[Zones Module]].
+`render` builds a `Doc` and calls the renderer for the note's subject. Crate, module and type notes share one shape: What it does from the doc comment, Source, How it works from the explain walk (see [[Explain Module]]), Items, Depends on, Used by, Tested by, See also. Flow notes carry a Mermaid diagram. Integration notes list who imports the package and what build files ask of it. Pattern notes show a code skeleton in the language of the trait. The operations note lists commands read from the repository's build files. Suite notes and the Testing guide come from the test notes module (see [[Test Notes Module]]). Workflow notes and the push-to-release guide are rendered from the workflow view of the repository's `.github/workflows` files. Notes for unmapped source take their sections from the file map. `render_index` and `render_home` write the maps and the reading path by hand, with folder names from [[Zones Module]].
 
 ## Items
 
@@ -74,7 +74,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of the render module pin its text helpers only. `RenderCtx` itself is held by the suites that run the generator on fixture repositories: each kind of note comes out with the sections the vault linter requires, dependency and used-by bullets link only to notes that exist, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes are rendered, names with odd marks do not break the linter, and a note an agent explained keeps its sections when the rules render it again. The explanation, decision, health and agent-docs suites reach it the same way, as fixtures for their own features.
+The inline tests of the render module pin its text helpers only. `RenderCtx` itself is held by the suites that run the generator on fixture repositories: each kind of note comes out with the sections the vault linter requires, dependency and used-by bullets link only to notes that exist, and a second run writes nothing. Notes of tested code carry a `Tested by` section, and a crate with no tests of its own says how near the tests of others are. Suite, Testing and workflow notes are rendered, the file cap of a suite note holds, and names with odd marks do not break the linter. Line ends change no test fact.
+
+The pipeline suites also hold what happens when rules render a note an agent explained: the agent's sections and pictures stay to the letter while the facts follow the code, and the note is marked behind when its sources change. A dead link of an agent's is mended into plain words. A note that moves with its code, or whose unit changes folder, keeps its explanation. A note of gone code is kept until git can bring it back, and an explained one waits in a retire proposal. A note its owner edited gets a proposal, not an overwrite. The explanation, decision, health and agent-docs suites reach the renderer the same way.
 
 Left unprotected: summaries are checked only where a fixture quotes them. The cap on bullets and symbol names in dependency lists, the warning text of startup flows, and the rule that the home note lists hand-written folders only after `hand_zones` is set have no test aimed at them.
 
@@ -86,6 +88,7 @@ Left unprotected: summaries are checked only where a fixture quotes them. The ca
 - The operations note gives standard Cargo commands for Rust. Other languages get commands only when a build file was read.
 - `hand_zones` is set by the caller after `new`. Without it the home note lists no hand-written folders.
 - The tests of each note are worked out once in `new`. A test file the scan did not see does not reach any note.
+- The table of notes that cover each source file is built only when a workflow note first links a file, and then reused.
 
 ## See also
 

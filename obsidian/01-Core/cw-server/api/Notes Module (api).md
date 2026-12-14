@@ -6,23 +6,21 @@ tags: [core, cw-server, module]
 
 > Notes and the explanations that wait for a writer.
 
+## What it does
+
+This module holds the HTTP handlers for a repository's wiki notes and for the explanation queue. The app uses the first group to show status, overview and the note list, and to read and save a note. Coding agents use the second group to ask for notes that wait for an explanation, read a brief for one, and send back what they wrote. It also keeps two agents from being given the same note.
+
 ## Source
 
 - `crates/cw-server/src/api/notes.rs` — module `cw_server::api::notes`
 
 ## How it works
 
-What the functions of this module call:
+Plain handlers open the repository with `Repo::open` and call `cw_wiki::query`. `read_note` takes an optional `view`: none gives the whole note, `agent` gives the agent view, and any other value is an invalid request. `write_note` takes the write lock, saves the text, re-indexes the notes and signals `notes_changed`.
 
-1. `repo_status` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `status` in [[Query Module]].
-2. `repo_overview` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `overview` in [[Query Module]].
-3. `list_notes` calls `blocking` in [[Api Module]], then `list_notes` in [[Query Module]], then `Repo::open` in [[Repo (api)]].
-4. `read_note` calls `blocking` in [[Api Module]], then `Error::invalid` in [[Error]], then `read_note_as` in [[Query Module]], then `Repo::open` in [[Repo (api)]].
-5. `write_note` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `write_note` in [[Query Module]], then `index_notes` in [[Service Module]].
+`list_explanations` checks the `agent` id (1 to 64 characters) and refuses `all` together with `agent`. It builds a `Scope` from folder, files and limit. Under the claims lock, it expires old claims, leaves out notes others hold, lists the queue and claims the listed notes for the agent. With `all` it lists every note, marks held ones and lends none.
 
-3 more entry points: `list_explanations`, `read_explanation`, `write_explanation`.
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`write_explanation` takes the write lock and calls `explanations::submit`. On a saved note it re-indexes. On a proposed note it calls `approve_everything` and reports whether this proposal was approved. A saved or proposed note releases its claim and renews the agent's other claims.
 
 ## Items
 
@@ -65,6 +63,17 @@ Calls are listed in the order of the source; a condition or a loop around a call
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
+
+## What the tests protect
+
+The api tests exercise the note routes in a full repository flow: reading a note whole, cut and by name, saving a note, and an edited note being proposed and approved. A note whose file is gone must answer not found, not a failure. They do not, in the files listed, check the claim logic of the explanation queue: agent id limits, the `all` and `agent` clash, lending and release are left to other tests.
+
+## Gotchas
+
+- `write_explanation` answers with status 200 for every outcome, including a list of faults, because a client keeps the body of an answer but only one line of an error.
+- The claims lock is taken inside the write lock, never the other way, to avoid a deadlock.
+- The app saves what it reads, so a read without `view` must always be the whole note.
+- A proposal for a hand edited note is approved at once by this handler, through `approve_everything`.
 
 ## See also
 

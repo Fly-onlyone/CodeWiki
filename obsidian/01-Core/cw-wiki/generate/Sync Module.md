@@ -6,21 +6,21 @@ tags: [core, cw-wiki, module]
 
 > The stages of a run around the write step: names, notes by hand, drafts, removals and the closing records.
 
+## What it does
+
+A sync run has many steps around the actual writing of notes. This module holds most of them: freezing names so old notes keep their paths, judging notes written by hand, rendering and linting drafts, removing notes whose subject is gone, and writing the closing records. `generate_with` calls them in order. The `Run` struct carries what the stages share: the repository root, the vault path, the report, the git view, the commit and the list of notes waiting to be retired.
+
 ## Source
 
 - `crates/cw-wiki/src/generate/sync.rs` — module `cw_wiki::generate::sync`
 
 ## How it works
 
-1. `generate_with` in [[Generate Module]] calls `covered_files`.
-2. `generate_with` in [[Generate Module]] calls `pinned_ids`.
-3. `generate_with` in [[Generate Module]] calls `freeze_names`. `freeze_names` calls `planned_path` in [[Adopt Module]], then `sanitize_name` in [[Registry Module]].
-4. `generate_with` in [[Generate Module]] calls `hand_zones`.
-5. `generate_with` in [[Generate Module]] calls `reserve_paths`. `reserve_paths` calls `Registry::new` in [[Registry]], then `planned_path` in [[Adopt Module]].
+Before planning, small helpers read the manifest: `covered_files` maps files that adopted notes already document, so no new module or type note is made for them. `pinned_ids` lists explained notes, which keep their place while their subject exists. `freeze_names` lets a planned note take over an adopted note's entry when path or name collide. A generated note with another id keeps its entry, so its stale file is cleaned up and the registry picks a different name. `reserve_paths` builds the registry and gives each planned note a path; titles then follow the reserved file names.
 
-2 more entry points: `planned_ids`, `drop_unexplained_pictures`.
+Then the `Run` methods: `carry` calls the move logic of [[Moves Module]]. `judge_hand_notes` reads each adopted note, follows moved files when git holds the note, and decides whether it is alive, partly gone or gone. A gone note is only proposed for retirement, never deleted. `render_drafts` renders every note and lints it strictly; errors fail the run (first 20 shown), warnings are counted.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`apply_renames` moves files only after the drafts are sound. `choose_leaving` and `remove_leaving` delete notes of vanished subjects, but a note with written work stays until git can restore it and the deletion is committed. An explained note waits in the retire proposal. `supersede_proposals` retires proposals that can no longer apply. `finish` repairs links, writes the README, saves the manifest and computes the link rate.
 
 ## Items
 
@@ -59,6 +59,20 @@ cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+The pipeline tests run whole syncs and so reach every stage. They hold these promises: a note nobody wrote in goes with its subject at once; written work outlives its subject without git, waits until the deletion is committed, and goes once committed; a note git cannot bring back stays; hand-written notes about deleted code wait in one retire proposal; duplicate names in an existing vault do not abort the run; links to removed notes become plain words; empty folders are removed.
+
+Not protected one by one: the 20-error cut in `render_drafts`, and the order of the stages as a whole beyond what these scenarios show.
+
+## Gotchas
+
+- A sync never deletes an explanation. An explained note whose subject is gone waits in the retire proposal.
+- `apply_renames` runs only after drafts pass the linter, so a lint error leaves the vault untouched.
+- A missing picture file during a rename is ignored.
+- A hand-written note that names no path is judged by where its links lead. It stays unjudged when links give no clear answer.
+- Notes kept after their subject went are left out of the link-rate count.
 
 ## See also
 

@@ -6,17 +6,19 @@ tags: [core, cw-wiki, module]
 
 > The card the wiki gives for a file about to be edited, and its text.
 
+## What it does
+
+When a coding agent first edits a file, a hook shows it a short card from the wiki note about that file: what the file is for, its gotchas, its tests, and who imports it. This module builds the text of that card and of the shorter line used after the agent has seen enough full cards. It is written so that text taken from a note can never pass for an instruction or for a line of the hook itself.
+
 ## Source
 
 - `crates/cw-wiki/src/briefing/card.rs` — module `cw_wiki::briefing::card`
 
 ## How it works
 
-1. `backend_worker` in [[Tool Use Module]] and `the_backends_answer_gives_the_importers_of_a_file` in [[Own Project Tests Module]] call `importers_of`.
-2. `edit_facts` in [[Tool Use Module]] and `a_card_starts_with_the_label_and_holds_what_the_note_says` in [[Own Project Tests Module]], and 6 more, call `card_text`. `card_text` calls `Note::parse` in [[Note Module]], then `plain_links`, then `quoted`, then `first_paragraph`, then `tested_by_names`, then `one_line`, and 4 more. `tested_by_names` calls `plain_links`.
-3. `edit_facts` in [[Tool Use Module]] and `a_note_cannot_pass_for_another_card_or_for_the_hooks_own_lines` in [[Own Project Tests Module]], and 1 more, call `line_text`. `line_text` calls `Note::parse` in [[Note Module]], then `first_sentence`, then `plain_links`, then `label`, then `quoted`. `first_sentence` calls `cut_to`. `label` calls `one_line`.
+`card_text` parses the note and takes the first paragraph of `What it does`, all of `Gotchas`, and the names under `Tested by`. It adds the importers line, which comes from the backend's answer through `importers_of`, or a hint to ask the backend when that did not arrive. It lists up to five other notes that cite the file, and a pointer to `read_note`. Every line taken from a note goes through `quoted`, so each starts with `> `, and every character that may end a line ends one. The card starts with a label saying it is information, not an instruction, and ends with an end line.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+The card is cut to `CARD_LIMIT` characters. Parts are cut in order: `Tested by`, then `Gotchas`, then `What it does`, then the rest. A cut part ends with an ellipsis, and a part that would keep fewer than `MIN_KEPT` characters goes whole. The label, the older version line and the end line are never cut. `line_text` gives the label and the first sentence only.
 
 ## Items
 
@@ -57,6 +59,17 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ```sh
 cargo test -p cw-wiki --test briefing
 ```
+
+## What the tests protect
+
+The tests that name card behaviour sit in the own project tests module: a card starts with the label and holds what the note says, a long card is cut at the cap with `Tested by` first and then `Gotchas`, a note that differs from its file says so after the label, and a note cannot pass for another card or for the hook's own lines. The briefing test file listed here checks the briefing lines, not the card text. The importers parsing and the one-sentence line are checked only through those tests, if at all.
+
+## Gotchas
+
+- Quoting is a safety feature: do not print note text without `quoted`, or a note could imitate the hook's own label.
+- `importers_of` returns `None` unless the answer is the context of a file.
+- Importers are capped at ten paths but the total is shown.
+- The limit counts the quote marks as well as the text.
 
 ## See also
 

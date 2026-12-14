@@ -69,18 +69,18 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The test program `crates/cw-server/tests/embed_job.rs` is the only guard of the job. It runs the backend in the same process, with stand-in embedders that answer at once, hold at a gate, fail, fail until a switch is flipped, or are off. The routes test file `crates/cw-server/tests/api.rs` never starts a job: it only lists the embedder models of a settings route, so it protects nothing here.
+The test program `crates/cw-server/tests/embed_job.rs` is the only guard of the job. It drives the backend in the same process through its router, with stand-in embedders that answer at once, hold at a gate, fail, fail until a switch is flipped, or are off. None calls a model server, so the tests run on every platform. The program is a binary of its own because it sets the process's embedder, which the routes tests of `api.rs` must not see; `api.rs` never starts a job.
 
 They hold in place:
 
-- An update starts a job that embeds every repository, reports the model, the repository count and the documents done, ends with no error, and leaves nothing waiting. Once over, it is no longer shown in `/v1/status`.
+- An update starts a job that embeds every repository, reports the model, the repository count and the documents done, ends with no error and an empty `skipped` list, and leaves nothing waiting. Once over, it is no longer shown in `/v1/status`.
 - One job at a time: a second reembed is refused while one runs. Cancelling inside the first batch stores that batch and stops, the next job embeds only the rest, and a job with nothing to do finishes at once.
 - A failing embedder ends the job as failed with a reason, leaves the documents waiting, and a new start tries again.
 - A Test on the settings that succeeds starts the embedding again.
 - A backend that starts behind tries once, shows why it failed, and does not retry by itself. `POST /v1/shutdown` still ends `serve`.
 - A backend that listens beyond this machine answers no job route.
 
-Left unprotected: the restart of a repository when an update lands during a batch, the extra pass for updates that ran meanwhile, and the `skipped` list for an index that cannot be read are not driven by a test, though the field is checked to be empty. A job that finds semantic search off, and the closing of the backend in mid-job, are not tested. These tests use pauses and polls on real time, so a slow machine may need `until` to wait longer.
+Left unprotected: the restart of a repository when an update lands during a batch, the extra pass for updates that ran meanwhile, a non-empty `skipped` list, a job that finds semantic search off, and the closing of the backend in mid-job. The tests poll on real time, so a slow machine may time out.
 
 ## Gotchas
 

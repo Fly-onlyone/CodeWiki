@@ -62,13 +62,13 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-No test file here calls the functions of this module directly; they reach it through the HTTP routes of the backend, in-process, with a temporary data folder.
+No test calls the functions of this module directly; they reach it through the HTTP routes of the backend, in-process, with a temporary data folder.
 
 What the API suite holds in place:
 
-- Registering a repository through `POST /v1/repos`, listing it, updating it and removing it work as a whole, in the long repository-flow test.
-- The repository list says whether each folder is still there.
-- A linked git worktree is filed under its main repository and forgotten once its folder is gone. This runs real `git` commands, so it needs git installed.
+- Registering a repository through `POST /v1/repos` works as a whole in the long repository-flow test: a path that does not exist is refused, adding twice gives the same id, listing, updating and removing follow. Removing keeps the vault.
+- The repository list says whether each folder is still there, and the flag is worked out per request, never written to `repos.json`.
+- A linked git worktree is filed under its main repository (`worktree_of`) and forgotten, with its index file, once its folder is gone. This runs real `git` commands, so it needs git installed.
 - A repository whose folder is gone is left out of the status.
 - The job suite registers a repository the same way, so every job test uses `add` and `load`.
 

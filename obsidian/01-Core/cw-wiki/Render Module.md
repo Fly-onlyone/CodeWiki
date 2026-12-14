@@ -16,13 +16,15 @@ Turns each planned note into Markdown, with no model involved. Every sentence co
 
 ## How it works
 
-`RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, a test suite, the Testing guide, a CI workflow, the push-to-release guide, or the file-level notes for source no parser maps. Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout, so agent-written sections and rule-written ones share one format. Crate, module and type notes also get a `Tested by` section, built from the tests that reach their code. Map notes (`_index`) and the home note are built by hand and skip `Doc`.
+`RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, a file unit or folder (source no parser maps), a test suite, the Testing guide, a CI workflow, or the push-to-release guide. Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout, so agent-written sections and rule-written ones share one format. Map notes (`_index`) and the home note return early: they are built by hand and skip `Doc`.
 
-Three child modules hold the larger parts. `explain` writes the walk-through of calls and the item lists (see [[Explain Module]]). `test_notes` works out which tests reach each note and writes suite notes, the Testing guide and `Tested by` (see [[Test Notes Module]]). `ci` writes the workflow notes and the guide from push to release (see [[Ci Module (render)]]). The build commands of the operations note come from a separate commands module, which reads them off the repository's build files.
+The larger parts live in child modules. `crate_note` renders crates, modules and types. `flows` renders the architecture flows. `index` renders the operations note, each folder's map and the home note, with links to hand-written folders (`HandZone`). `summary` writes the one-sentence summary each note opens with. `explain` writes the walk-through of calls and the item lists (see [[Explain Module]]). `test_notes` works out which tests reach each note and writes suite notes, the Testing guide and `Tested by` (see [[Test Notes Module]]). `ci` writes the workflow notes and the push-to-release guide (see [[Ci Module (render)]]). `integration` writes integration notes.
+
+`RenderCtx::new` builds the note-level dependency maps from the index's edges. It skips edges inside one note and edges from a Go test file.
 
 Folder names come from the `ZONE_*` constants of [[Zones Module]]. `join_and` and `count` come from [[Words Module]].
 
-The helpers that stay here are small. `zone_label` turns `01-Core` into `Core`. `language_name`, `unit_noun` and `external_noun` choose words such as crate or package. `build_role` names a build file. `lower_first` lowercases the first letter of a summary so it fits after a dash in a bullet. `cpp_override`, `csharp_override` and `kotlin_override` write the stub a type needs to take on a member of an interface, for pattern notes.
+The helpers that stay in `crates/cw-wiki/src/render.rs` are small: `zone_label` turns `01-Core` into `Core`, `language_name`, `unit_noun` and `external_noun` choose words, `build_role` names a build file, `lower_first` lowercases a summary's first letter so it fits after a dash, and `cpp_override`, `csharp_override` and `kotlin_override` write the stub a type needs to take on an interface member.
 
 ## Items
 
@@ -89,9 +91,11 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests pin the small text helpers on hand-made strings: the lowercasing of a summary's first letter (code, acronyms and product names keep their capital) and the override stubs for C++, C# and Kotlin members.
 
-The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces: each kind of note has the sections the vault linter requires, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes appear, odd file and folder names (a backtick, marks) do not break the linter, a workflow with a long working folder or an empty name still renders, the home note links hand-written top folders, and a note that agents explained keeps its sections, and its pictures where the section stays, when the rules render it again. A section the note kind no longer has moves into the agent's words and its picture goes.
+The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces: each kind of note has the sections the vault linter requires, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes appear, odd file and folder names do not break the linter, the home note links hand-written top folders, and a note that agents explained keeps its sections, and its pictures where the section stays, when the rules render it again. A section the note kind no longer has moves into the agent's words and its picture goes. A second run on an unchanged repository changes nothing, and a human-edited note gets a proposal instead of an overwrite.
 
-Left unprotected: the exact sentences of summaries and bullets are checked only where a fixture quotes them. The cap of eight hand-written names per folder in the home note, the Oxford-comma lists and the language-specific wording have no test of their own, so a small change in wording would pass unless a fixture happens to quote it.
+The health, decisions and agent-docs suites use the generated vault as a fixture and check their own features, so they say little about the wording.
+
+Left unprotected: the exact sentences of summaries and bullets are checked only where a fixture quotes them. The cap of eight hand-written names per folder in the home note, the Oxford-comma lists and the language-specific wording have no test of their own.
 
 ## Gotchas
 

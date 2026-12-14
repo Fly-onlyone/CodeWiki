@@ -8,7 +8,7 @@ tags: [core, cw-server]
 
 ## What it does
 
-A test replaces it with stand-ins, so that it calls no model server and its settings stay its own.
+`Host` is the small set of hooks through which the backend reaches the program around it. Today it holds two function pointers: one that returns the embedder used for background embedding, and one that makes the embedder named by the settings the program's embedder. A real run uses `Host::default`. A test builds its own `Host`, so no model server is called and one test's settings do not leak into another.
 
 ## Source
 
@@ -16,7 +16,9 @@ A test replaces it with stand-ins, so that it calls no model server and its sett
 
 ## How it works
 
-1. `run` in [[Serve Module]] calls `default`.
+`Host::default` points `embedder` at `cw_wiki::semantic::embedder` and `configure_embedder` at `cw_wiki::semantic::configure`. `ServerConfig` carries a `Host`. When `serve` starts, it calls `configure_embedder` with the settings in effect. The settings route calls it again when settings change. The background embedding job calls `embedder` to get the embedder to use.
+
+Tests override fields with struct update syntax. The api tests set `configure_embedder` to a no-op and keep the default `embedder`. The embedding job tests replace `embedder` with stand-ins: slow, failing, or down until released.
 
 ## Items
 
@@ -47,6 +49,15 @@ Members:
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
+
+## What the tests protect
+
+The api and embed job tests build servers with their own `Host`, so they hold in place that the backend takes its embedder only through `Host`: a stand-in is used by the job, and no real model server is called. They check the behaviour of the server on top of it, not `Host::default` itself. The default wiring to `cw_wiki::semantic` is never exercised by a test, because every test replaces or disables it.
+
+## Gotchas
+
+- The program has one embedder slot for all backends. A test that ran many backends in one process and configured it would change the embedder of other tests, so tests leave `configure_embedder` as a no-op.
+- `Host` is `Copy` and holds plain function pointers, so a test stand-in cannot capture state; the tests use statics for counters and gates.
 
 ## See also
 

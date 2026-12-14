@@ -88,6 +88,8 @@ This is the most tested embedder. The wire tests run it against a stand-in HTTP 
 - Known models get their prefixes and a name that says so; unknown models send plain text.
 - llama.cpp and mistral.rs read their model list first. A model that is not listed means no embeddings request is sent. The list is read once, not again after a success.
 
+`crates/cw-server/tests/embed_job.rs` does not use this type. It runs the job with stand-in embedders.
+
 What they leave unprotected: the first-call timeout is checked only as a value, never against a slow server. The OpenAI path never reads a model list. Real servers are not run; all answers are written from documentation.
 
 ## Gotchas

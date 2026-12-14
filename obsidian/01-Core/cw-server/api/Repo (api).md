@@ -6,13 +6,17 @@ tags: [core, cw-server]
 
 > Resolved repository: its root folder and its index.
 
+## What it does
+
+`Repo` is the small handle that almost every repository route starts from. It turns the id in the URL into the repository's root folder and gives access to its index and its vault folder. Without it each handler would repeat the lookup in the repository list and the opening of the index.
+
 ## Source
 
 - `crates/cw-server/src/api/repos.rs` — definition of `Repo`
 
 ## How it works
 
-1. `blast_radius` and `change_risk` in [[Analysis Module (api)]], and 39 more, call `open`. `open` calls `get` in [[Repos Module]].
+`Repo::open` reads the data folder from the server state and asks the repository list (`crate::repos::get`) for the entry with that id. An unknown id is an error from that call. The handle stores the root path and the data folder. `Repo::index` opens the index for this root in the data folder through `service::open_index_in`. `Repo::vault` joins the root with the vault folder name.
 
 ## Items
 
@@ -50,6 +54,15 @@ Members:
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
+
+## What the tests protect
+
+The api tests reach `Repo` through every route that takes a repository id, such as notes, tests, status and the full flow, and the case of a note whose file is gone. They hold in place that a registered repository opens and answers. They do not test an unknown id directly, nor that the handle opens the right index for a linked worktree beyond the worktree test.
+
+## Gotchas
+
+- `open` does not check that the folder exists; a missing folder shows up later, when the index or the vault is used.
+- `Repo` holds no lock. Routes that write take the write lock themselves after opening it.
 
 ## See also
 

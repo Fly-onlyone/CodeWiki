@@ -64,10 +64,13 @@ They hold in place:
 
 - A running update shows in the report until its guard is dropped, with one entry for each update, also for the same repository. Dropping a guard removes only that entry.
 - A new `Activity` reports no updates and no bridge call. A bridge call sets `last_call` to a positive time that is not after `now`, and the report names the version.
-- Over HTTP, `/v1/status` needs the token, shows a bridge call only after a bridge request, and lists no update once it ended, even one that failed.
+- Over HTTP, `/v1/status` needs the token, and only a request that carries the bridge's client name and the right token counts as a bridge call: the app's own calls, a wrong token and the open health check do not.
+- An update, even one that failed on an unknown repository, is no longer listed once it ended.
 - `notes_rev` goes up when an update ran, when notes are claimed and when a note is saved.
 
-Left unprotected: the counters use relaxed ordering and no test runs two threads against them. The loss of state at a restart is not tested. No test checks `notes_changed` for a review or a proposal, which the doc comment lists as causes. The embedding job tests only touch `Activity` through the `model_job` field of the status body.
+The embedding job tests read `/v1/status` only for the `model_job` field, not for this struct.
+
+Left unprotected: the counters use relaxed ordering and no test runs two threads against them. The loss of state at a restart is not tested. No test checks `notes_changed` for a review or a proposal, which the doc comment lists as causes.
 
 ## Gotchas
 

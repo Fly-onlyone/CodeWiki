@@ -85,7 +85,7 @@ cargo test -p codewiki --test plugins
 
 The inline tests lint small notes held in the test file. They hold in place that a well formed note passes with no issue, and that structure problems are flagged. A concept note must explain before it lists, and its test sections come after `Used by`. A longer note is accepted when it explains. The word limit of each kind is checked, with suite and workflow notes sharing the concept limit. Banned constructs (callouts, checklists, inline tags, Markdown links, line numbers in code) are flagged outside code and left alone inside it. Tolerant mode lowers structure issues to warnings, but a broken link stays an error. An index note must link up first. The Mermaid placement warning is checked for flow, workflow, operations and concept notes. The link resolution rate is counted, and `is_line_ref` tells a file with a line number from other code spans.
 
-Tests in the `codewiki` crate, listed in [[Tests of codewiki]], read the note style skill and check that its templates, its word limits and the limits of the kinds with their own match this module, so a change here that is not copied there fails those tests.
+One test of the `codewiki` crate, listed in [[Tests of codewiki]], reads the note style skill and checks that its templates, its minimum and maximum word counts and the limits of the kinds with their own match this module. A change here that is not copied into the skill fails it.
 
 Unprotected: the exact word count at each limit, and the extra section names that tolerant mode accepts.
 

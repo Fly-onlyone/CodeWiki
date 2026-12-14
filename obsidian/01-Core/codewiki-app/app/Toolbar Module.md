@@ -6,14 +6,21 @@ tags: [core, codewiki-app, module]
 
 > Module `codewiki_app::app::toolbar` defining 3 items, including `ToolbarFit`, `search_hint`, and `toolbar_fit`.
 
+## What it does
+
+This file draws the toolbar above the page: sidebar toggle, Home, Back, Open recent, the search field, the page's own buttons (Agent view, Edit, Save, Discard, Update), and at the end the commands, graph, hotspots, theme, Sync, Review, To explain and details buttons. It also decides how much of that fits in the room the window gives it.
+
 ## Source
 
 - `crates/codewiki-app/src/app/toolbar.rs` — module `codewiki_app::app::toolbar`
 
 ## How it works
 
-1. `AppView::toolbar` in [[codewiki-app]] calls `toolbar_fit`.
-2. `AppView::fit_search_hint` in [[codewiki-app]] calls `search_hint`.
+`toolbar` reads the toolbar's width from the last frame and asks `toolbar_fit` for a `ToolbarFit`. Full shows every button with its label. Compact turns Agent view, Edit, Commands and Sync into icons with the name in the tooltip, and shows Review and To explain as an icon with a count. Tight also drops Graph and Hotspots, which the palette can open. The Update button needs more room, so with it the limits are higher.
+
+The bar is built in three parts: `toolbar_start`, `toolbar_page` and `toolbar_end`. `fit_search_hint` runs before each frame and sets the search field's placeholder from the field's width with `search_hint`: the whole hint, a short one, or none, so the magnifier stands alone.
+
+Buttons that open a menu are wrapped in an anchor that records their bounds, so the menu can hang under them and follow a resized window.
 
 ## Items
 
@@ -33,6 +40,15 @@ tags: [core, codewiki-app, module]
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- The width comes from the previous frame, because the toolbar's content does not change its own width. The first frame assumes Full.
+- A placeholder cut in the middle is a known bug ("Searcl" at 125% zoom). The hint switches before it can be cut, so change the width limits with care.
+- Labelled buttons once ran past the right edge at about 1000 px or 125% zoom, so Sync, Review and To explain could not be reached. Do not add a button without raising the limits.
+- A menu button shows no tooltip while its menu is open, or the tooltip would lie over the first row.
+- The search field is never narrower than its magnifier.
+- No test file reaches this code through the index, although tests of `toolbar_fit` and `search_hint` sit in the app's own test file.
 
 ## See also
 

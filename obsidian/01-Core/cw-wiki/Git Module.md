@@ -85,7 +85,7 @@ The tests in their own file run these functions against real git repositories ma
 - with no git repository nothing is known and nothing is recoverable, and no error shows;
 - only a change that a sync would read puts the wiki behind: a commit that touches only the vault or an ignored path does not.
 
-The briefing tests reach this module through the flow that orders a sync when the wiki is behind and no note waits, and through the check that a linked worktree is told from its main checkout. The pipeline tests use it while generating, to find moved and gone notes.
+The briefing tests reach this module through the flow that orders a sync when the wiki is behind and no note waits, and through the check that a linked worktree is told from its main checkout. The retire tests in the pipeline suite use it to find gone notes that git can bring back.
 
 Unprotected: a missing `git` program (the tests cannot remove it), git older than 2.31 with its relative paths and the echoed flag line, a rebased-away base commit or a shallow clone, and a rename moved back and forth. `repo_name` for a worktree has only the indirect check of the briefing tests.
 

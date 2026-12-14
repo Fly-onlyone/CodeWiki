@@ -77,7 +77,7 @@ Inline tests run real searches on an in-memory index. They hold these promises:
 - A one-letter query reads only as many rows as the limits allow.
 - Replacing one kind leaves the others searchable.
 
-The server tests in `crates/cw-server/tests/api.rs` call the search route, and the wiki tests build the documents it reads, so a break in the table or the query would show there as wrong or missing hits.
+The server tests, such as `crates/cw-server/tests/embed_job.rs`, and the wiki tests, such as `crates/cw-wiki/tests/briefing.rs`, build the documents this module reads, so a break in the table or the query would show there as wrong or missing hits.
 
 What they leave unprotected: the snippet text, the exact weight of five and of `TIER_BONUS` (only the order is checked), and very long queries.
 

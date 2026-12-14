@@ -64,12 +64,12 @@ They hold in place:
 
 - An update is listed from `begin_update` until its guard is dropped. Two updates of one repository are two entries, and dropping one guard removes only its own.
 - With no bridge call, `last_call` is null. After `bridge_called` it is a positive time that is not later than the report's own `now`, and the report carries the program version.
-- Through the HTTP routes: `/v1/status` needs the token, starts with no updates and no bridge call, shows a bridge call only after a real bridge request, and lists no update once it has finished, even one that failed because the repository is unknown.
-- `notes_rev` rises after an update, after notes are claimed, and after a note is saved. This is checked in the claim tests of the API suite.
+- Through the HTTP routes: `/v1/status` needs the token, starts with no updates and no bridge call, and counts a bridge call only for a request with the bridge's client name and a valid token. The app's calls, a wrong token and the open health check do not count. A finished update is no longer listed, even one that failed because the repository is unknown.
+- `notes_rev` rises after an update, after notes are claimed, and after a note is saved. The claim tests of the API suite check this.
 
 The embedding job tests read `/v1/status` for the `model_job` field, not for this module.
 
-Left unprotected: no test drops a guard during a panic, so the promise that a failed update does not stay listed is checked only for an error return. A poisoned lock, and the rule that the bridge time is never stored as 0, have no test. `notes_changed` is checked only through the claim and save routes, not on a review or a proposal approval.
+Left unprotected: no test drops a guard during a panic, so the promise that a failed update does not stay listed is checked only for an error return. A poisoned lock, and the rule that the bridge time is never stored as 0, have no test.
 
 ## Gotchas
 

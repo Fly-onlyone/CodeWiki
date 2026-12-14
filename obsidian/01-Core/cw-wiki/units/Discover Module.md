@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-The steps share a `Ctx`, the lookup tables over the scanned facts.
+A repository is split into units: a crate, a Python project, a Go module, a JavaScript package, a C# project, a CMake target. Each unit gets its own notes. This module finds those units for every language except Rust's own Cargo packages, which the scanner reads itself. It groups the scanned files, attaches build files, names each unit, finds its entry points and lock file, and records which unit each file belongs to.
 
 ## Source
 
@@ -16,11 +16,9 @@ The steps share a `Ctx`, the lookup tables over the scanned facts.
 
 ## How it works
 
-What the functions of this module call:
+`discover` builds a `Ctx`, a set of lookup tables over the scan: the modules each file defines, C# projects by folder, Go module folders, CMake targets, Python import roots and JavaScript build facts. They are read from files, never run.
 
-1. `discover` calls `Ctx::new`. `Ctx::new` calls `parent_dir` in [[Units Module]], then `read_cmake` in [[Cmake Module]], then `c_module_map` in [[Cfamily Module]], then `PythonRoots::read` in [[PythonRoots]], then `JsRepo::read` in [[JsRepo]].
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+Then the steps run in order. `add_crates` adds Cargo units. `group_files` puts each source file of the other languages into a `Group` by `group_key`: the nearest package, project or module, or the repository's own unit when none applies. Vendored files get no unit. `add_group` turns a group into a unit, unless it holds only configuration or test suites; a C# test project is still a project. `part_of` works out the shape (modules, folder, shared prefix), `manifest_paths` finds the build files, `own_name` names the unit, and `unique_name` adds the family suffix and a number if the name is taken. `lock_of` finds the lock file (the Gradle version catalog stands in for Kotlin). `entries_of` finds where code starts running. `register_files` records the owner unit of each file and which are test code. The dependency step lives in [[Deps Module]].
 
 ## Items
 
@@ -69,6 +67,19 @@ cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+The pipeline tests run discovery through full syncs. They check that a React project resolves its imports through `tsconfig` aliases, that a pnpm workspace gets a unit per package, that a Python source layout without init files is one unit, that an explained Python module survives a change of its module path, and that notes follow their unit when its folder changes. Other tests of the plugin and briefing run it on their fixtures.
+
+Not pinned down: Go workspaces and C targets are covered by the language vault tests only broadly, and the naming collision step `unique_name` has no test I could name.
+
+## Gotchas
+
+- A unit that is only configuration files and test suites makes no unit.
+- The key of the repository's own unit must survive a rename of the checkout folder.
+- Go sums are kept apart from the C# lock file handling.
+- Build files are read as text, never executed.
 
 ## See also
 

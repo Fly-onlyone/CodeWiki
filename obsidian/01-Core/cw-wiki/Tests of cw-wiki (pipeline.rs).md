@@ -10,7 +10,7 @@ tags: [core, cw-wiki, test-suite]
 
 This suite guards the whole wiki generation pipeline, from scanning a repository to the notes on disk. It checks that a first run writes a linked vault, that a second run changes nothing, that a source change regenerates only the notes it affects, and that a note a person edited gets a proposal and is never overwritten. It also guards what happens to notes when code moves or goes away: an explanation follows its subject, hand-written notes about deleted code wait in one retire proposal, nothing is deleted before the deletion is committed, and links to retired notes become plain words.
 
-The report of a run is checked here too: its lint warnings are broken down by rule, and a report saved before that breakdown still reads.
+The report of a run is checked here too: its lint warnings are broken down by rule, and a report saved before that breakdown still reads. A link by folder path opens its note, and a listed note whose file is gone is reported as not found.
 
 Further tests check that Python, TypeScript, Java, Kotlin, C#, Go, C, C++ and mixed repositories each get a full vault, with the right build and test commands. Others guard the notes about tests (suite notes, the Testing note, `Tested by`, and when an explanation counts as behind or incomplete) and the notes about CI (one note per workflow file, the guide from push to release, workflow files that do not parse, and size limits). A last group checks that odd file, folder and workflow names never fail the vault linter.
 

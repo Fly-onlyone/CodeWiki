@@ -71,7 +71,7 @@ They hold in place:
 - Impl facts, module declarations (inline or not), type mentions and the values a constant uses are recorded.
 - Broken source still gives the symbols before the error and sets `has_errors`.
 
-The scan tests in `crates/cw-parse/src/scan.rs` assert that clean fixtures leave `files_with_errors` empty. The `cw-wiki` tests only reach this type through a full scan of a fixture repository and check the wiki that comes out. They do not name any list of `ParsedFile`.
+The scan tests in `crates/cw-parse/src/scan/tests/` assert for each language that clean fixtures leave `files_with_errors` empty. The `cw-wiki` tests reach this type only through a full scan of a fixture repository and check the wiki that comes out. They do not name any list of `ParsedFile`.
 
 Left unprotected: no test checks that the other extractors fill the lists the same way, apart from their own sample files. Nothing checks that a list is empty by default for a language that never fills it, and nothing pins the exact content of the unresolved paths for a case the samples do not use.
 

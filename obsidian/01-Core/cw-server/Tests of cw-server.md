@@ -52,8 +52,9 @@ Run one test alone by adding its name to the command in `Tests`.
 
 - The suite is a test program of its own, because `serve` sets the process's embedder and inline budget, which the routes tested in the api suite must not see.
 - Every harness must first call the helper that names the word-form embedder; otherwise an update may call whatever server the machine's environment names.
-- The tests share process-wide statics (the gate and the counters), so each static belongs to one test; reusing one in a second test would make them interfere.
+- The tests share process-wide statics (the gate, the counters and the switch of the server that comes up), so each static belongs to one test; reusing one in a second test would make them interfere.
 - Waiting is by polling for about ten seconds, so a slow machine may time out and fail without a bug.
+- The last test waits two full seconds on purpose, to prove that nothing retries by itself, so it is the slowest.
 
 ## See also
 

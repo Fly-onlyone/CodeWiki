@@ -6,19 +6,21 @@ tags: [core, codewiki-mcp]
 
 > `Bridge` struct defined in `codewiki_mcp::bridge` with 3 methods.
 
+## What it does
+
+`Bridge` is the state of one MCP bridge process: the lazily made backend connection and the ids of notes this bridge handed out. Every tool call goes through it. It runs the blocking backend work off the async thread and enforces the owner's rules first: folders kept from coding agents, and the switch for opening new projects. Helpers it uses are in [[Bridge Module]].
+
 ## Source
 
 - `crates/codewiki-mcp/src/bridge.rs` — definition of `Bridge`
 
 ## How it works
 
-What the functions of this type call:
+`screen` runs before a tool is chosen. It reads the kept-folder list on every call. With an empty list it passes at once. Otherwise it checks the folders of the session (the working directory and the project directory the host names) and a `repo` argument given as a path, with no backend. Only an id or a name argument needs one `GET /v1/repos`. It returns the refusal text, or nothing.
 
-1. `call` calls `listed_folders`, then `connected`, then `failed` (all in [[Bridge Module]]), then `repo_arg` in [[Guard Module]], then `open_allowed` in [[Agent Projects Module]], then `data_dir` in [[Paths Module]], and 10 more.
-2. `call_global` calls `listed_folders`, then `connected` (both in [[Bridge Module]]).
-3. `screen` calls `data_dir` in [[Paths Module]], then `load` in [[Agents Off Module]], then `session_folders`, then `verdict` (both in [[Guard Module]]), then `file` in [[Agents Off Module]], then `repo_arg` in [[Guard Module]], and 6 more.
+`call` is for work on one repository. In a blocking task it reads the kept-folder list, connects, and works out the repository id. A path is turned into an id with `repo_id`, unless the owner switched off opening projects. In that case a folder not in the list is refused. With kept folders present, it checks the folder of the id it ended up with and refuses if kept. Then it runs the work with the backend and the id.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`call_global` is the same for requests that concern no single repository. The work gets the list of kept folders, to leave out what they cover.
 
 ## Items
 
@@ -48,6 +50,14 @@ Members:
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- `screen` may decide on a lookup that failed or on none, so `call` checks the final id again. Only the id the work receives is trusted.
+- The owner's open switch is read at every call, so a change in the app reaches a bridge that keeps running.
+- When the open switch is off, or kept folders exist, one listing of the projects serves both the name lookup and the check.
+- `screen` falls back to the last path part of a missing path, because the backend falls back to a repository's name when it cannot add a path.
+- A refusal inside `call` comes back as a refused error, which [[Bridge Module]] shows to the agent as normal text.
 
 ## See also
 

@@ -77,12 +77,13 @@ What they leave unprotected: the real icon and menu. No test calls `Tray::new` o
 
 ## Gotchas
 
-- The menu must keep the same rows in the same order. `refresh` pairs old and new rows by position. For example, with no update the version row is still there, greyed.
+- The menu must keep the same rows in the same order. `refresh` pairs old and new rows by position, and a test holds the kinds of rows fixed. For example, with no update the version row is still there, greyed.
 - Do not rebuild the menu while it may be open: a rebuilt open menu closes under the pointer.
 - The callbacks run in a window procedure. They must only pass the event on, never touch GPUI.
-- Only the first event handler set in a process is kept. The app has exactly one tray icon.
+- Only the first icon event handler set in a process is kept, and a later menu handler replaces the earlier one. The app has exactly one tray icon.
 - `keep_open` is called because, after the menu was open, the icon's window has the keyboard and Alt+F4 would destroy it and remove the icon.
 - Quit is the last row so a script can reach it with Up and Enter.
+- A row id that is a bare number, as muda gives rows that have none, decodes to no command and is ignored.
 
 ## See also
 

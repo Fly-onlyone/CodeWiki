@@ -62,9 +62,11 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-Only an API test goes through this module: the workspace view and contracts test. It registers repositories in a temporary data folder and calls the workspace and contracts routes. It holds that the workspace view lists each repository with its counts, that the contracts view matches a call in one repository against a route in another, and that the single-repository contracts route answers. The analysis-routes test and the full repository flow only touch the registered list around it. The job suite does not reach this code in any way that checks it.
+The only test of this module's views is in the API suite: the workspace view and contracts test, in the analysis test file. It registers repositories in a temporary data folder and calls the workspace and contracts routes. It holds that the workspace view lists each repository with its counts, that the contracts view matches a call in one repository against a route in another, and that the single-repository contracts route answers.
 
-What they leave unprotected: the shared-package list for two or more repositories as a rule, the top-hotspot cut, a repository whose folder is gone being listed with zero counts and an error (the status test for a gone folder covers the status route, not this view), and contracts built from paths made at run time.
+The repository tests and the job tests only register and list repositories around it. The repository test for a gone folder covers the status route, not this view, and the job suite does not reach this code in any way that checks it.
+
+What they leave unprotected: the shared-package list for two or more repositories as a rule, the top-hotspot cut, a repository whose folder is gone being listed with zero counts and an error, and contracts built from paths made at run time.
 
 ## Gotchas
 

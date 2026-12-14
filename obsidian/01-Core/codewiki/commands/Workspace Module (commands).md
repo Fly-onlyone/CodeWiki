@@ -6,17 +6,19 @@ tags: [core, codewiki, module]
 
 > `contracts` and `workspace`.
 
+## What it does
+
+This module holds the handlers of three commands that look across projects: `contracts` lists the HTTP routes one repository provides and the URL paths it calls, `workspace` summarises every repository the backend manages, and the all-repositories form of `contracts` matches calls of one repository against routes of all.
+
 ## Source
 
 - `crates/codewiki/src/commands/workspace.rs` — module `codewiki::commands::workspace`
 
 ## How it works
 
-1. `run` in [[Commands Module (codewiki)]] calls `all_contracts`. `all_contracts` calls `workspace_contracts` in [[Workspace Module (cw-server)]], then `data_dir` in [[Paths Module]], then `print_json` in [[Commands Module (codewiki)]].
-2. `run` in [[Commands Module (codewiki)]] calls `contracts`. `contracts` calls `open_index` in [[Service Module]], then `scan` in [[Contracts Module]], then `print_json` in [[Commands Module (codewiki)]].
-3. `run` in [[Commands Module (codewiki)]] calls `workspace`. `workspace` calls `workspace` in [[Workspace Module (cw-server)]], then `data_dir` in [[Paths Module]], then `print_json` in [[Commands Module (codewiki)]].
+`contracts` opens the index of one repository and runs `contracts::scan`. It prints the provided routes (method, path, file and line) and the consumed paths, or JSON.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`all_contracts` and `workspace` do not use one repository's index. They read the data folder, where the list of registered repositories lives, and call `cw_server::workspace`. `all_contracts` prints, for each repository, how many routes it provides and consumes, the repositories that could not be read, the matched calls with the repositories that answer them, the calls no repository answers, and the routes nothing calls. `workspace` prints each repository's name and path with its files, symbols, notes, pending proposals and stale flag, its top hotspots, an error line when the repository could not be read, and finally the external packages shared by repositories. With no repository it says that none is registered.
 
 ## Items
 
@@ -40,6 +42,13 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test reaches this code.
+
+## Gotchas
+
+- Matching is lexical, as the scan is: a path built at run time is not seen, so it may show as unprovided or unconsumed.
+- The cross-repository forms read the data folder, so they report on the repositories registered on this machine, not on the one given by `--repo`.
+- A repository that fails to load is shown with an error and skipped rather than failing the whole command.
+- No test reaches this module.
 
 ## See also
 

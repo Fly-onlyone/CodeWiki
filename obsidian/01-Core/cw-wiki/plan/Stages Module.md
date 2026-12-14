@@ -6,21 +6,21 @@ tags: [core, cw-wiki, module]
 
 > The stages of `super::plan`: each decides one kind of note and adds it to the list, in the order the notes were first made, so that no name a note reserved earlier can change.
 
+## What it does
+
+`plan` decides which notes the wiki will have. It does this in stages, and each stage in this module decides one kind of note and appends it to the list: units, modules, types, flows, integrations, patterns, build, unmapped files, test suites, workflows, folder maps and the home note. The order matters, because a note reserves its file name when it is first made. Later stages must not change a name an earlier one reserved.
+
 ## Source
 
 - `crates/cw-wiki/src/plan/stages.rs` — module `cw_wiki::plan::stages`
 
 ## How it works
 
-1. `plan` in [[Plan Module]] calls `Pins::of`.
-2. `plan` in [[Plan Module]] calls `unit_notes`. `unit_notes` calls `title_safe` in [[Words Module]].
-3. `plan` in [[Plan Module]] calls `module_notes`. `module_notes` calls `cut` in [[Zones Module]], then `module_dir`, then `module_title`, then `files_of` (all in [[Plan Module]]).
-4. `plan` in [[Plan Module]] calls `type_notes`. `type_notes` calls `cut` in [[Zones Module]], then `enclosing_module`, then `module_dir`, then `files_of` (all in [[Plan Module]]).
-5. `plan` in [[Plan Module]] calls `owners`.
+`Pins::of` splits the ids of explained notes by prefix (`mod:`, `type:`, `integration:`, `pattern:`). A pinned subject stays in the plan even when ranking would drop it.
 
-11 more entry points: `crate_flow_note`, `startup_flow_notes`, `integration_notes`, `pattern_notes`, `build_note`, `file_notes`, and 5 more.
+`unit_notes` makes one note per unit, sourced from its manifests and its root file, or its five largest modules when it has no root. `module_notes` picks modules that define something: for Rust, nested ones that are not small private inline modules; for other languages, enough items or enough descendants. Files that adopted notes cover are skipped. They are ranked, cut to a cap with pinned ones kept, then sorted by name. `type_notes` works per unit: the top quarter by rank, plus types with three or more children or two or more implementors, cut to a cap. `owners` records which note documents each symbol.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+The remaining stages add flows, integrations, patterns, the build note, file-level notes for unmapped languages, suites, the testing guide, workflow notes, folder index notes and the home note. Suites, the testing guide and workflows come late so that a repository without tests or workflows keeps every earlier name.
 
 ## Items
 
@@ -67,6 +67,18 @@ cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+The pipeline tests run full plans over fixture repositories in many languages. They check that an explained module, type or folder note keeps its place when the ranking would drop it, that notes follow their unit when its folder changes, and that suite and testing notes appear beside their unit. Workflow notes appear only when a repository has workflow files, and a repository without them keeps its earlier notes.
+
+The exact ranking cut-offs and caps are not pinned down by name, so a change to a threshold is noticed only when a fixture happens to cross it.
+
+## Gotchas
+
+- Stage order protects names. Inserting a new kind of note before an existing stage can rename notes in existing vaults.
+- A pinned note is exempt from the caps, so a cap can be exceeded by explained notes.
+- Files covered by adopted notes get no module or type note.
 
 ## See also
 

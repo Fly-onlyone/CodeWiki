@@ -77,9 +77,9 @@ The inline tests parse small notes. They hold in place that a note splits into i
 
 They also pin the layout rules of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users, that a suite note has sections of its own, and that a workflow note has its own sections, is explainable, has no test list and no fact fences. Since the linter and the weaver both read these templates, a change to a template shows up there.
 
-Tests in [[Tests of codewiki]] check that the plugin skills quote the same agent sections as the templates. The tests of [[Tests of cw-wiki]] and [[Tests of cw-wiki (pipeline.rs)]] use this module through the sync, the brief and the submit. One of them checks that every explainable note splits and joins to itself.
+Tests in [[Tests of codewiki]] check that the plugin skills quote the same agent sections as the templates. The tests of [[Tests of cw-wiki]] and [[Tests of cw-wiki (pipeline.rs)]] use this module through the sync, the brief, the queue and the submit. One of them checks that every explainable note splits and joins to itself.
 
-Unprotected: the byte order mark and CRLF handling in `parse` and `split`, a `## ` line inside a fenced block in the middle of a section, a tags block list in the YAML form, and the loss of an empty section by `join`, which no test names as intended.
+Unprotected: the byte order mark and CRLF handling in `parse` and `split` as a rule of their own, a `## ` line inside a fenced block in the middle of a section, a tags block list in the YAML form, and the loss of an empty section by `join`, which no test names as intended.
 
 ## Gotchas
 

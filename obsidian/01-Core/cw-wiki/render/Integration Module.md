@@ -6,15 +6,19 @@ tags: [core, cw-wiki, module]
 
 > The notes of the external packages the code uses and of the traits it follows as patterns.
 
+## What it does
+
+This module draws the text of two kinds of note: an integration, which is an external package the code imports, and a pattern, which is a trait or interface that several types follow. An integration note says what the package is, who uses it, and which build files ask for it and at which version. A pattern note shows a starter skeleton in the language of the trait, so a developer can write a new type that follows it.
+
 ## Source
 
 - `crates/cw-wiki/src/render/integration.rs` — module `cw_wiki::render::integration`
 
 ## How it works
 
-1. `RenderCtx::render_pattern` in [[cw-wiki]] calls `pattern_skeleton`. `pattern_skeleton` calls `Language::from_path` in [[Language]], then `kotlin_skeleton`, then `csharp_skeleton`, then `cpp_skeleton`. `kotlin_skeleton` calls `kotlin_type_parameters`, then `kotlin_override` (both in [[Render Module]]). `csharp_skeleton` calls `csharp_override` in [[Render Module]].
+`render_integration` writes four sections. `What it does` comes from the package description if one was read. `Used for` counts the files that import the package and lists the notes whose modules import it, most files first, with the imported names, capped by `MAX_LISTED` and `MAX_NAMES`. `Configuration` reads each build file's declaration and joins build files that ask for the same thing on one line. A version, a locked version, features and "without its default features" are shown. Texts that contain a backtick are left out so they cannot break the Markdown.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`render_pattern` writes `When to apply` with links to existing implementors, `The pattern` with a code fence, `Why` from the trait's full doc comment, and `See also`. `pattern_skeleton` chooses the skeleton by language: Python, Java, Kotlin, Go, C#, C and C++, TypeScript and JavaScript, and Rust as the fallback. For a class (not an interface), the Kotlin, C# and C++ skeletons list only what may be overridden: `open`, `abstract`, `virtual`. Private methods and constructors are skipped.
 
 ## Items
 
@@ -45,6 +49,16 @@ cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+The pipeline tests render integration notes for some fixtures, and one checks that an integration note says what is taken and at which version. The per-language skeletons have no test I could find that pins their exact shape. A change to the Kotlin, C# or C++ output would not be caught by a named test.
+
+## Gotchas
+
+- Names or manifest texts with a backtick are dropped, not escaped.
+- Skeleton bodies are placeholders (`todo!()`, `TODO()`, `NotImplementedException`) and are not meant to compile as a finished type.
+- Lists are capped, so a widely used package shows only its main users.
 
 ## See also
 

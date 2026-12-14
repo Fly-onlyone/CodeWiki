@@ -72,7 +72,7 @@ sequenceDiagram
 - If the commit cannot be saved, the Stop hook does not print the order, or it would repeat on every turn.
 - The tool-use hook works only for Claude Code, and needs `CLAUDE_PROJECT_DIR` (or `--repo`) and a session id. It is silent for the session's own project, a folder with no wiki, a folder kept from agents, and a linked worktree of the same repository. It marks a project as briefed before it builds the text, so a state that cannot be saved means silence.
 - A linked git worktree never gets the order to explain notes. The check also runs on the vault root, because a worktree inside the main checkout finds the main checkout's vault.
-- `serve`, `sentry-test`, `agents` and `hook` are handled before the repository path is resolved, so they work outside a repository.
+- `serve`, `sentry-test`, `agents` and `hook` are handled before the repository path is resolved, so they work outside a repository. Of these, only `serve` sets up error reports.
 - `agents on` and `agents off` read the list first. A list that cannot be read is reported and never overwritten.
 
 ## See also

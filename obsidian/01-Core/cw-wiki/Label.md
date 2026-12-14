@@ -6,9 +6,17 @@ tags: [core, cw-wiki]
 
 > What a command does.
 
+## What it does
+
+`Label` says what a command does: build, test, lint, format or package. The wiki uses it to tell a developer which command to run for which purpose, in operations notes, workflow notes and the test map. A command that installs dependencies or runs the program has no label.
+
 ## Source
 
 - `crates/cw-wiki/src/commands.rs` — definition of `Label`
+
+## How it works
+
+Labels are decided in `commands.rs`. A table maps a program and its first word to a label, such as `cargo test` to `Label::Test`, `npm run lint` to `Label::Lint` or `mvn package` to `Label::Package`. `label_of` looks up one program and word. `label_of_line` handles a whole command line: it allows `cd` steps before the real command and skips flags that take a value, and returns `None` for any other chaining. The commands the wiki prints for each kind of project are built with their label set. `Label::word` gives the lowercase word a note uses.
 
 ## Items
 
@@ -43,6 +51,16 @@ cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+The inline tests of the commands module check that a command is labelled by its program and first word, and that lines with flags or `cd` are labelled right. The other test files run the whole wiki build on fixture projects, so they only see labels in the printed notes. A label wrongly set for a rare program is not likely to be caught.
+
+## Gotchas
+
+- A line that chains steps with `&&` after something other than `cd`, or uses `;` or a pipe, has no label, since it does more than one thing.
+- Test programs built by the build itself and `node --test` are deliberately unlabelled.
+- The label table has a fixed size, so adding a program means changing its length too.
 
 ## See also
 

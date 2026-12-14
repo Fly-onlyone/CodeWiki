@@ -8,9 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-One small text file in the data directory holds it. The desktop app changes it, and `codewiki hook tool-use` reads it at every call, so a change takes effect without restarting an agent. When it is on, the hook gives an agent what the repository's wiki says about a file at the agent's first edit of it, and once reminds the agent of the search tools. Off, it says neither.
-
-A missing file means on. A file that is there but cannot be read, or says anything but `on` or `off`, is damaged, and means off: an agent is never given more than the owner chose because a file went wrong. The API has the shape of `crate::agent_projects`.
+This module holds the owner's one switch for what a coding agent is told about its own project. When the switch is on, the tool-use hook gives an agent a card from the wiki at its first edit of a file and a reminder of the search tools at its first search. When it is off, the hook says neither. The desktop app changes the switch and the hook reads it at every call, so a change works without restarting an agent.
 
 ## Source
 
@@ -18,10 +16,9 @@ A missing file means on. A file that is there but cannot be read, or says anythi
 
 ## How it works
 
-1. `AppView::reload_agent_projects` in [[codewiki-app]] and `own_project_hook` in [[Tool Use Module]], and 1 more, call `allowed`. `allowed` calls `file`.
-2. `AppView::run_agent_settings_action` in [[codewiki-app]] calls `save`. `save` calls `file`, then `Error::io` in [[Error]].
+The switch is one small text file, `agents-facts.txt`, in the data folder. `allowed` reads it. The text `on` or `off`, in any case and with spaces around, gives the answer. A missing file gives the default, which is on. Any other text, bytes that are not text, or a folder where the file should be, are read as damaged and give off.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`save` writes `on` or `off`. It creates the data folder if needed, writes a temporary draft file, and renames it over the real file, so a reader never sees half a file.
 
 ## Items
 
@@ -50,6 +47,18 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ```sh
 cargo test -p cw-core --lib agent_facts::
 ```
+
+## What the tests protect
+
+The tests in the module guard the promise that the owner never gets more than they chose. A missing file, or a data folder that does not exist yet, means on. `on` and `off` are accepted in any case with spaces. Empty text, unknown words, binary bytes and an unreadable path all mean off. A saved value reads back, the folder is created when needed, and no draft file is left behind.
+
+They do not test the hook or the app that call these functions, nor a failed write in `save`.
+
+## Gotchas
+
+- Missing means on, but damaged means off. The asymmetry is deliberate: a broken file must not widen what agents are told.
+- The hook reads the file at every tool call, so keep `allowed` cheap and free of side effects.
+- The file is plain text with no version, so a value other than on or off cannot be added later without turning older readers off.
 
 ## See also
 

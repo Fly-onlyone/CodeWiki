@@ -101,6 +101,7 @@ Unprotected: the choice among the default report locations, Windows and `//?/` p
 - Negative or fractional LCOV hit counts are rounded: anything above zero means the line ran.
 - If the cached JSON cannot be read back, `load` returns nothing instead of an error.
 - An import that finds no `SF:` record or no `<coverage>` element is an error, not an empty report.
+- The list of source files the report never mentions is capped (`MAX_NOT_IN_REPORT`, 50), and test files are left out of it.
 
 ## See also
 

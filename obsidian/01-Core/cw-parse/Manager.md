@@ -51,14 +51,14 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-No test calls `Manager::name` on its own. The enum is reached through the inline tests of [[Jsbuild Module]], which build a `JsRepo` and check which `Manager` it picks:
+No test calls `Manager::name` on its own. The enum is reached through the tests in `crates/cw-parse/src/jsbuild/tests.rs`, which build a `JsRepo` and check which `Manager` it picks:
 
 - A `packageManager` field such as `pnpm@9.1.0` names pnpm for its folder and every folder below it, even where a lock file of another manager lies.
 - A classic and a Berry `yarn.lock` both give Yarn, and the install command differs.
-- `bun.lockb` and a `bun@` field give Bun, and the binary `bun.lockb` is not read as a lock.
+- A `bun.lockb` and a `bun@` field give Bun, and the binary `bun.lockb` is not read as a lock.
 - A lone `package.json` with nothing else gives npm, with the install command `npm install`.
 
-The `cw-wiki` pipeline tests build a pnpm workspace and check that the written operations note holds the pnpm commands (an install with a frozen lock file and a filtered run per package). A wrong manager would show there as a wrong command. The test map tests do the same for the commands that run tests.
+The `cw-wiki` pipeline tests build a pnpm workspace and check that the written operations note holds the pnpm commands. A wrong manager would show there as a wrong command. The test map tests do the same for the commands that run tests.
 
 Left unprotected: no test pins the word `name` returns for each manager apart from through those commands. A `pnpm-workspace.yaml` that names pnpm with no field and no lock file is the least covered path; I found no test that checks it alone.
 

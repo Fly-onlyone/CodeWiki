@@ -6,16 +6,19 @@ tags: [core, codewiki, module]
 
 > One handler for each subcommand that works on a repository, and the dispatch to them.
 
+## What it does
+
+This module is the dispatch of the `codewiki` command line. It takes the parsed command and calls the one handler for it. The handlers live in the submodules, grouped by what they do: analysis, check, decisions, index, proposals, testing, update and workspace.
+
 ## Source
 
 - `crates/codewiki/src/commands.rs` — module `codewiki::commands`
 
 ## How it works
 
-1. `refactor` and `security` in [[Analysis Module]], and 5 more, call `print_json`. `print_json` calls `Error::external` in [[Error]].
-2. `main` in [[codewiki]] calls `run`. `run` calls `run` in [[Serve Module]], then `Error::io` in [[Error]], then `Resolved::load` in [[Resolved]], then `data_dir` in [[Paths Module]], then `configure` in [[Semantic Module]], then `run` in [[Update Module (commands)]], and 23 more.
+`run` first handles `serve`, which needs no repository. For every other command it resolves the repository path to a full path and finds its vault folder. It then loads the settings the backend keeps (the data folder, under the environment) and configures the semantic search, so the embedder chosen in the app is the one the command line uses. Then it matches the command and calls its handler with the root, the vault, and the JSON flag where one applies.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`print_json` is the shared way to print a result as pretty JSON. An encoding failure becomes an external error.
 
 ## Items
 
@@ -45,6 +48,12 @@ Submodules: [[Analysis Module]], [[Check Module]], [[Decisions Module (commands)
 ## Tested by
 
 No test reaches this code.
+
+## Gotchas
+
+- Hook, SentryTest, Agents and Serve are handled before this point. They reach the unreachable branches only if the main function changes.
+- A missing repository path fails here with an io error before any handler runs.
+- `init` and `update` run the same handler.
 
 ## See also
 

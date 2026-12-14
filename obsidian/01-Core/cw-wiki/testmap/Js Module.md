@@ -70,9 +70,9 @@ cargo test -p cw-wiki --test testmap
 
 The inline tests pin four things. Which paths count as test files: `*.test.*`, `*.spec.*`, and files in test folders count, and a source file that only calls `test(` does not. Titled `test`, `it` and `describe` calls are found outside comments. The runner is named from scripts and imports, with the file's own import beating the package's. Many files fold into one command whose head is the program.
 
-The integration tests build fixture repositories and check the commands that come out: a pnpm workspace gets pnpm commands per package, each package manager runs a test file its own way, `node --test` runs the file while an end-to-end spec only follows its imports, and many JS test files run whole. These are exact command strings, so a changed flag shows at once.
+The integration tests build fixture repositories and check the exact command strings that come out. A pnpm workspace gets one filtered command for each package, with the runner each package names. Each package manager runs a test file its own way: npm through `npx`, yarn in both its old and new lock formats, and Bun with a path from the root. A runner the map does not know runs the package's test script whole, and a package with no script and no runner gives no command. `node --test` runs the file, and an end-to-end spec only follows its imports, so a change to a page object runs the spec and a change to the app's own source runs nothing and is reported as untested. Nine test files in one package run as the whole test run. Another test checks that the map built from a scan equals the map built from the index, for every fixture.
 
-Left unprotected: the Bun path from the repository root, the case of an unknown runner with no `test` script that gives an empty command, the exact limit of eight files, and names that hold one another such as `@playwright/test`. A change in those passes unless a fixture happens to use them.
+Left unprotected: the Bun case in a workspace package, a `node --test` package below the root, the choice of runner from a file's own imports when the package says otherwise, mocha and ava, and names that hold one another such as `@playwright/test`. A change in those passes unless a fixture happens to use them.
 
 ## Gotchas
 

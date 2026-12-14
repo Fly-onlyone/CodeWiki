@@ -6,19 +6,23 @@ tags: [core, codewiki-mcp, module]
 
 > The bridge: its backend connection, the check that runs before every tool call, and the answers it gives to a refused one.
 
+## What it does
+
+The MCP bridge is the process an AI agent talks to. This module holds the pieces it shares: a lazy connection to the CodeWiki backend, the helpers that wrap results as tool answers, and the texts and errors used when the owner's settings forbid a call. The owner can keep folders from coding agents, and can switch off opening or closing projects. [[Bridge]] uses these pieces to enforce that.
+
 ## Source
 
 - `crates/codewiki-mcp/src/bridge.rs` — module `codewiki_mcp::bridge`
 
 ## How it works
 
-1. `Bridge::list_repos` in [[codewiki-mcp]] and `get_visible` in [[Projects Module]] call `visible_repos`. `visible_repos` calls `hide_repos` in [[Guard Module]].
-2. `Bridge::call` and `Bridge::call_global` in [[Bridge]], and 1 more, call `connected`. `connected` calls `Backend::connect` in [[Backend]].
-3. `Bridge::get_answer` and `Bridge::get_architecture` in [[codewiki-mcp]], and 24 more, call `text`.
-4. `Bridge::get_blast_radius` and `Bridge::get_context` in [[codewiki-mcp]], and 3 more, call `pretty`. `pretty` calls `text`.
-5. `Bridge::call` in [[Bridge]] calls `open_off`.
+`connected` returns the backend kept in a shared slot. If the slot is empty, or the kept backend no longer answers, it connects anew and stores the result. The lock is held while connecting, so two parallel calls start only one backend. A failed start is not stored, so the next call retries.
 
-5 more entry points: `unchecked`, `refused`, `answered`, `listed_folders`, `failed`.
+`text` and `pretty` turn a string or JSON into a successful tool result.
+
+Errors come in two kinds. `failed` logs and returns an internal error. `refused` returns an error that carries a marker in its data. `answered` turns a marked error into a normal result whose text is the refusal message, so the agent reads it as an answer and not as a crash. `OPEN_OFF`, `CLOSE_OFF`, `open_off` and `unchecked` hold the refusal texts.
+
+`listed_folders` reads the list of kept folders. `visible_repos` fetches the repository list from the backend and drops the repositories that the kept folders cover, through `hide_repos` in [[Guard Module]].
 
 ## Items
 
@@ -55,6 +59,13 @@ tags: [core, codewiki-mcp, module]
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- An unreadable kept-folder list is a refusal, never an empty list. Otherwise a broken file would let agents into folders the owner closed.
+- `open_off` adds a note when the folder is a linked git worktree, since a worktree is a project of its own and a listed parent does not cover it.
+- `answered` only converts errors that carry the refusal marker. Every other error stays an error.
+- The backend is dropped and replaced when it stops answering, because the app stops the backend when it installs an update while the bridge keeps running.
 
 ## See also
 

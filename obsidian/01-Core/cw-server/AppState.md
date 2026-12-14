@@ -20,7 +20,7 @@ The shared state of the HTTP server. It is a clonable handle to one `Inner` valu
 
 `Inner` holds:
 
-- the config;
+- the config, which carries the `Host` hooks;
 - `write_lock`, which serializes repository list changes and vault updates;
 - `settings_lock`, a second lock for settings changes;
 - `stop`, a `Notify` that `POST /v1/shutdown` fires;
@@ -30,7 +30,7 @@ The shared state of the HTTP server. It is a clonable handle to one `Inner` valu
 - `proposals`, the count of pending proposals per repository;
 - `updates`, a counter of finished wiki updates.
 
-`serve` binds the port, publishes it through `on_bound`, and applies the settings to semantic search, with a one second inline embedding budget. Then, on a blocking task, it takes `write_lock` and tidies the repository list: it marks linked worktrees and forgets those whose folder is gone. After that it calls `embed_job::resume`. When the stop signal comes, from the caller or from `POST /v1/shutdown`, it calls `jobs.close()` so a background job does not keep the process alive. Requests already running are finished first.
+`serve` binds the port, publishes it through `on_bound`, and makes the settings in effect the embedder of semantic search through `Host::configure_embedder`, with a one second inline embedding budget. Then, on a blocking task, it takes `write_lock` and tidies the repository list: it marks linked worktrees and forgets those whose folder is gone. After that it calls `embed_job::resume`. When the stop signal comes, from the caller or from `POST /v1/shutdown`, it calls `jobs.close()` so a background job does not keep the process alive. Requests already running are finished first. `router` does none of the start-up steps.
 
 ## Items
 
@@ -69,12 +69,12 @@ The API tests hold in place:
 
 - Every route except health needs the token, and a backend that listens beyond this machine refuses settings changes.
 - Shared state across requests: a registered repository is seen by the next request, an update shows in the status only while it runs, and claims and `notes_rev` are shared between two agents asking in turn.
-- A settings change that cannot be applied changes nothing.
+- A repository whose folder is gone drops out of the status counts, and a linked worktree whose folder is gone is forgotten when the list is read.
 - `POST /v1/shutdown` ends `serve`.
 
-The embedding job tests hold the job state in `jobs`: one job at a time, a cancel that stores its first batch and stops, a failed job that says why and can be started again, a Test that succeeds starting the embedding again, and a backend that starts behind trying once and then not by itself. They also check that a backend listening beyond this machine answers no job route.
+The embedding job tests hold the job state in `jobs`: one job at a time, a cancel that stores its first batch and stops, a failed job that says why, a Test that succeeds starting the embedding again, and a backend that starts behind trying once. They also check that a backend listening beyond this machine answers no job route.
 
-Left unprotected: the lock order between `write_lock` and `claims`, and the separate `settings_lock`, have no test, since a wrong order would only show as a rare hang. The `updates` counter that restarts a running embedding has no direct check. The start-up tidying of the repository list (linked worktrees marked, folders that are gone forgotten) is not named in these tests.
+Left unprotected: the lock order between `write_lock` and `claims`, and the separate `settings_lock`, have no test, since a wrong order would only show as a rare hang. The `updates` counter that restarts a running embedding has no direct check. The tidying that `serve` does at start is not driven by these tests; they test its pieces through the repository list.
 
 ## Gotchas
 

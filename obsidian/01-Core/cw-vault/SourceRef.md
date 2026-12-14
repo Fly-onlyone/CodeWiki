@@ -35,7 +35,7 @@ Declared as `pub struct SourceRef`.
 
 ## Tested by
 
-8 tests inline in `crates/cw-vault/src/manifest.rs`.
+9 tests inline in `crates/cw-vault/src/manifest.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
@@ -62,6 +62,7 @@ Unprotected: that an empty symbol list is left out of the saved JSON, and the ha
 
 - The symbol list is left out of the saved JSON when empty.
 - The hash is the one seen when the note was generated or explained. It changes only when the note is written again, with one exception: a sync renews a hash that an older version took from raw bytes, so that checkouts with other line endings agree.
+- A file too large to hash is stored with an empty hash. It counts as changed only once the file is gone.
 - A file the agent read that is not a cited source of the note is still tracked, through the `Explained` list.
 
 ## See also

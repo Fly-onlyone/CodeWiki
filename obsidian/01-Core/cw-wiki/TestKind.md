@@ -8,7 +8,7 @@ tags: [core, cw-wiki]
 
 ## What it does
 
-Says what sort of file a test sits in. `Unit` means the tests are inside a source file, usually in a `#[cfg(test)] mod tests`. `Integration` means the tests are in a file kept apart from the code: under a `tests/` directory, or in a test project. Each `TestFile` in the test map carries one.
+Says what sort of file a test sits in. `Unit` means the tests belong to a source file: they are inside it, usually in a `#[cfg(test)] mod tests`, or they stand in a file kept next to it for that purpose, such as `src/net/tests.rs`. `Integration` means the tests are in a file kept apart from the code: under a `tests/` directory, or in a test project. Each `TestFile` in the test map carries one.
 
 ## Source
 
@@ -16,9 +16,11 @@ Says what sort of file a test sits in. `Unit` means the tests are inside a sourc
 
 ## How it works
 
-The language readers in [[Testmap Module]] set the kind while they scan a file. Each language has one entry that implements `TestLanguage`: Rust, C#, Go, the JVM languages, C and C++, Python and JavaScript or TypeScript. The kind is then an input to that entry's `command`, which builds the line that runs the tests. For Rust, `Integration` gives `cargo test -p <package> --test <name>`, and only for a file directly in `tests/`. `Unit` gives a `--lib` or `--bins` run, narrowed to the module path. The JavaScript and Python readers use the kind the same way.
+The language readers in [[Testmap Module]] set the kind while they scan a file. Each language has one entry that implements `TestLanguage`: Rust, C#, Go, the JVM languages, C and C++, Python and JavaScript or TypeScript. A file in a test folder is `Integration`, unless it is a Rust unit-test file (see [[Rustscan Module]]): those are test code, yet still `Unit`, and `credits_of` credits each to the module file it tests (`src/net.rs` for `src/net/tests.rs`).
 
-The kind also decides which test files the test map offers as the nearest tests of a source file. Only files of kind `Integration` are kept apart and listed; unit tests of other source files are never offered, since they belong to their own code. The kind is saved with the map, as the lowercase words `unit` and `integration`.
+The kind is then an input to that entry's `command`, which builds the line that runs the tests. For Rust, `Integration` gives `cargo test -p <package> --test <name>`, and only for a file directly in `tests/`, or in a folder there that is a target's module. `Unit` gives a `--lib` or `--bins` run, narrowed to the module path. The JavaScript and Python readers use the kind the same way.
+
+The kind also decides which test files the test map offers as the nearest tests of a source file. Only files of kind `Integration` are listed by distance; unit tests of other source files are never offered, since they belong to their own code. The one exception is a unit-test file kept apart from a module: `nearest` adds it to the runs of the module it tests. The kind is saved with the map, as the lowercase words `unit` and `integration`.
 
 ## Items
 
@@ -49,7 +51,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The tests in `crates/cw-wiki/tests/testmap.rs` build small fixture repositories in Rust, C#, Go, the JVM languages, C++, Python and JavaScript, and check for each test file the kind it gets and the command made from it. They hold that a file under `tests/` or in a test project is `Integration`, that tests inside a source file are `Unit`, and that the command differs by kind (a `--lib` run against a `--test <name>` run). The nearest-tests test holds that only `Integration` files are offered as nearest. The inline tests of the testmap file do not look at the kind.
+The tests in `crates/cw-wiki/tests/testmap.rs` and its language files build small fixture repositories in Rust, C#, Go, the JVM languages, C++, Python and JavaScript, and check for each test file the kind it gets and the command made from it. They hold that a file under `tests/` or in a test project is `Integration`, that tests inside a source file are `Unit`, and that the command differs by kind (a `--lib` run against a `--test <name>` run). The nearest-tests test holds that only `Integration` files are offered as nearest. The test-file tests hold that unit tests kept apart from their module stay `Unit`, are credited to that module and run with it. The inline tests of the test-map file check the Rust command for both kinds, including unit-test files.
 
 Left unprotected: no test pins the stored lowercase words, so a rename of a variant would change saved maps without a test failing, unless a JSON fixture happens to carry them. A language the fixtures do not use has no check of its kind.
 
@@ -57,6 +59,7 @@ Left unprotected: no test pins the stored lowercase words, so a rename of a vari
 
 - The serialized form is lowercase. A change of variant names would change stored data.
 - Only `Integration` files can be a source file's nearest tests. A test inside another source file is `Unit` and is never listed as near.
+- A unit-test file kept apart (`tests.rs`, or a file under `src/**/tests/`) is `Unit` although it is test code. It has no nearest-test listing of its own, and it is credited to its module only when that module's file exists.
 
 ## See also
 

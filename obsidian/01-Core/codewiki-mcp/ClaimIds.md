@@ -8,7 +8,7 @@ tags: [core, codewiki-mcp]
 
 ## What it does
 
-Every listing that claims gets an id of its own: the main agent, its background note writer and a note writer launched after `/clear` all run through one bridge, and with one id for all of them a second batch was handed the notes the first still held. A submission sends the id its note was listed under.
+When agents ask for waiting notes with a claim, the backend keeps those notes for the asker. `ClaimIds` gives every claiming listing its own id and remembers which note was listed under which id. The main agent, its background note writer and a writer started after `/clear` all share one bridge. With one id for all of them, a second batch was handed the notes the first still held.
 
 ## Source
 
@@ -16,14 +16,7 @@ Every listing that claims gets an id of its own: the main agent, its background 
 
 ## How it works
 
-What the functions of this type call:
-
-1. `next` calls `agent_id` in [[Claims Module (codewiki-mcp)]].
-2. `hold` calls `lock`, then `rows`, then `field` (both in [[Format Module]]).
-3. `agent_for` calls `lock`, then `held_key`, then `agent_id` (both in [[Claims Module (codewiki-mcp)]]).
-4. `settle` calls `field` in [[Format Module]], then `lock`, then `held_key` in [[Claims Module (codewiki-mcp)]].
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`next` makes a fresh id for a listing: the bridge's process id, a start time, and a counter. `hold` records, for each note in a listing, the pair of repository and note path with that id. When the agent submits a note, `agent_for` finds the id the note was listed under, matching by exact path or by note name, and falls back to the bridge's own id for a note not claimed here. `settle` forgets a note once the answer says it was saved or proposed, since the backend freed it then. The table is behind a mutex, and a poisoned lock is still used.
 
 ## Items
 
@@ -50,6 +43,13 @@ Members:
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- Ids stay within the backend's 64-character limit.
+- Name matching ignores case and a trailing `.md`, because that is how the backend reads a note name.
+- A note that failed to save stays held, so the writer can try again under the same id.
+- The table lives only in this process; a restarted bridge starts with an empty one.
 
 ## See also
 

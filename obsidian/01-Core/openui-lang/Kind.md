@@ -42,7 +42,7 @@ cargo test -p codewiki --test plugins
 
 ## What the tests protect
 
-No test is about `Kind` alone. The inline tests of the evaluator run components whose parameters have kinds, and the error-code test shows that a wrongly typed value gives a type error and that the component is dropped while the rest renders. The prompt-signature test shows the type words printed for kinds. The plugin test, which checks that the picture reference follows the library, and the explanation tests, which submit pictures, use kinds only through real picture programs.
+No test is about `Kind` alone. The inline tests of the evaluator run components whose parameters have kinds, and the error-code test shows that a wrongly typed value gives a type error and that the component is dropped while the rest renders. The prompt-signature test shows the type words printed for kinds. The plugin test `picture_reference_follows_the_library` and the explanation tests, which submit pictures, use kinds only through real picture programs: the examples must pass the review, so their arguments have the right kinds.
 
 Left unprotected: that `Text` takes a number, that `List` does not check its items, that `Any` takes everything, and that `Element` takes only a component. Each of these could change and a test might not notice.
 

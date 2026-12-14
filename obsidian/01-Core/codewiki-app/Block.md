@@ -69,7 +69,7 @@ What they leave open: only a few block kinds are built here (text, table, card, 
 - Cards nest. Code that walks a page must go into `Card` bodies, as `flat` does.
 - A `Field` or `Secret` block does not hold its text. Read it from the input kept for its id.
 - A `Switch` carries the state its click asks for in its action, so the page builds the opposite of `on`. The two switches under Settings, Repositories ("Agents may open new projects", "Agents may close projects") are plain `Switch` blocks in one card.
-- `Select::typeahead` must stay false for a setting that is sent to the backend. The backend answers later and in any order, so the control could end on a choice the backend does not have. A page test checks this.
+- `Select::typeahead` must stay false for a setting that is sent to the backend. The backend answers later and in any order, so the control could end on a choice the backend does not have. It is also false for the proposal review mode, so that a key that happens to match never picks the dangerous Approve everything.
 - `Progress` without a `share` only says that work goes on. A bar that is not `moving` stands still, for work that waits.
 - `Search` shows nothing when a page is drawn without the app's input, for instance in a test.
 

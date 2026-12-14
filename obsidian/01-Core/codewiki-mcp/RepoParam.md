@@ -6,9 +6,17 @@ tags: [core, codewiki-mcp]
 
 > `RepoParam` struct defined in `codewiki_mcp::params`.
 
+## What it does
+
+`RepoParam` is the argument of the tools that need only a repository, such as `get_architecture`, `get_health` and `get_dead_code`. It has one optional field, `repo`.
+
 ## Source
 
 - `crates/codewiki-mcp/src/params.rs` — definition of `RepoParam`
+
+## How it works
+
+The agent's JSON is read into the struct. When `repo` is absent, it stays empty and the tool uses the directory the agent runs in. Its doc comment is part of the schema the agent reads. [[Bridge]] then resolves the value to a repository id. Other argument types are in [[Params Module]].
 
 ## Items
 
@@ -21,6 +29,10 @@ Declared as `pub(crate) struct RepoParam`.
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- The value may be a path, an id or a name; the bridge decides which, and may refuse it when the owner keeps that folder from agents.
 
 ## See also
 

@@ -71,9 +71,11 @@ Unit tests inside `crates/cw-core/src/hash.rs` hold the hash functions themselve
 - `constant_time_eq` tells equal from different content and length.
 - `normalize_text` ignores line endings and trailing space.
 
-Two integration suites guard the uses of these functions. `crates/cw-wiki/tests/explanations.rs` checks that a checkout with CRLF files does not make a note look behind, and that a sync renews a hash that was taken from raw bytes so another checkout agrees. `crates/cw-server/tests/api.rs` signs webhook bodies with `hmac_sha256` and checks that the webhook is off without a secret, rejects a wrong or unprefixed signature, and rejects a body changed by one byte.
+Integration suites guard the uses. `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs` checks that a note whose sources were hashed from raw bytes is renewed by a sync to the `source_hash` of the file, so another checkout with other line endings agrees. `crates/cw-server/tests/api/webhook.rs` signs webhook bodies with `hmac_sha256` and checks that the webhook is off without a secret, rejects a wrong or unprefixed signature, and rejects a body changed by one byte.
 
-Left unprotected: the key longer than the block size has no named case beyond the RFC vectors, `constant_time_eq` timing is not measured, and a lone CR or a byte-order mark in `normalize_text` is not checked by name.
+The hook tests in `crates/codewiki/tests/hook.rs` and `crates/codewiki/tests/hook/cards.rs` only use `source_hash` to write the hash of a source file into a hand-made note, so that a card reads as fresh or stale. They check the hook's output, not the hash.
+
+Left unprotected: a key longer than the block size has no named case beyond the RFC vectors, `constant_time_eq` timing is not measured, and a lone CR or a byte-order mark in `normalize_text` is not checked by name.
 
 ## Gotchas
 

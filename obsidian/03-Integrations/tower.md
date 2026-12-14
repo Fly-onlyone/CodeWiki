@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-Tower is a library of modular and reusable components for building robust clients and servers.
+`tower` is a library of reusable service building blocks for clients and servers. In CodeWiki it is used for one thing: its `ServiceExt::oneshot`, which sends a single request into the server's axum router in memory. Tests then call the HTTP API without opening a port.
 
 ## Used for
 
@@ -20,6 +20,20 @@ Imported by 3 source files. Main users:
 ## Configuration
 
 - `crates/cw-server/Cargo.toml` — declares the dependency: version `0.5.3`, locked `0.5.3`, features `util`
+
+## Wire-up
+
+`crates/cw-server/Cargo.toml` enables the `util` feature, which holds `ServiceExt`. The API unit tests, the API integration tests and the embedding job tests import `tower::ServiceExt`. Each builds a request, clones the app router and awaits `oneshot(request)` to get the response. The server's own code does not import it.
+
+## Auth mode
+
+Not applicable. `tower` does no authentication. A test sends its requests straight to the router, so they bypass the network, and the server's own checks apply only if the router itself has them.
+
+## Gotchas
+
+- `oneshot` consumes the service, so the tests clone the router for each request.
+- Calling the router in memory skips the real listener, so socket binding and network errors are not exercised.
+- The `util` feature is needed, or `ServiceExt` is not available.
 
 ## See also
 

@@ -6,15 +6,19 @@ tags: [core, codewiki, module]
 
 > `codewiki init` and `codewiki update`: bring the wiki up to date and report what changed.
 
+## What it does
+
+This module is the command line handler of `codewiki init` and `codewiki update`. It brings the wiki up to date with the code and prints a report of what was written, kept, proposed, removed and what still waits for an explanation. It is the command the project's rules tell a developer to run before a push.
+
 ## Source
 
 - `crates/codewiki/src/commands/update.rs` — module `codewiki::commands::update`
 
 ## How it works
 
-1. `run` in [[Commands Module (codewiki)]] calls `run`. `run` calls `update` in [[Service Module]], then `load` in [[Proposal Review Module]], then `approve_everything`, then `print_report`. `approve_everything` calls `approve_waiting` in [[Explanations Module]], then `open_index`, then `index_notes` (both in [[Service Module]]). `print_report` calls `report_text`.
+`run` calls `service::update`, which does the scan and writes the notes, and gets a report. Then it reads the proposal review mode that the app set. When the mode is approve everything, `approve_everything` approves every waiting proposal through `explanations::approve_waiting`, names any that failed on standard error (those stay for a person), and indexes the notes the approved ones wrote. The approved notes are marked in the report, so they are not counted as waiting.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`print_report` prints the report as JSON, or as the lines made by `report_text`: counts of notes, written, kept, proposed, removed and adopted; lint warnings with one line for each rule; the link resolution rate; and how many notes have facts refreshed with the explanation kept, may be behind the code, are not explained yet, or lack the tests section. It then names each queued proposal and each note that may be behind, and says if a note edited by hand is behind, since that one is for its owner to update. When something waits for an explanation it ends with a hint to run the write-notes command. With the approve-everything mode on and text output, a last line states how many proposals were approved.
 
 ## Items
 
@@ -43,6 +47,19 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ```sh
 cargo test -p codewiki commands::update::tests::
 ```
+
+## What the tests protect
+
+The two tests in `crates/codewiki/src/commands/update/tests.rs` check the report text only. They pin down that the lint warnings are listed one line for each rule, with up to a few note names and an `and N more` tail, and that no rule means no line. They also pin down that the line about notes without a tests section appears only when there are some, and that the hint to run write-notes appears when only incomplete notes wait and not when nothing waits.
+
+They do not run `run`, the approve-everything path, the JSON output, or the error messages, so a change in how proposals are approved or indexed is not caught.
+
+## Gotchas
+
+- The approval step runs only after `service::update` succeeded, and only in approve-everything mode; otherwise proposals stay queued, and a queued proposal for a hand-edited note makes the repository's CI wiki check fail.
+- A proposal that cannot be approved is not an error: it prints a warning and stays for a person.
+- If indexing the approved notes fails, only a warning is printed; the command still succeeds.
+- The JSON output has no `Approved` line, and the human line is skipped for JSON.
 
 ## See also
 

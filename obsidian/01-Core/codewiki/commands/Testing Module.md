@@ -6,16 +6,21 @@ tags: [core, codewiki, module]
 
 > `tests`, `impacted-tests` and `coverage`.
 
+## What it does
+
+This module serves the three commands about tests: `tests` shows which source files tests reach, `impacted-tests` says which tests to run after a change, and `coverage` reads a coverage report and ranks the files that are least covered. It helps a developer or an agent decide what to run and where to add tests.
+
 ## Source
 
 - `crates/codewiki/src/commands/testing.rs` — module `codewiki::commands::testing`
 
 ## How it works
 
-1. `run` in [[Commands Module (codewiki)]] calls `impacted_tests`. `impacted_tests` calls `open_index` in [[Service Module]], then `working_tree_changes` in [[Gitintel Module]], then `impacted_tests` in [[Testmap Module]], then `VaultMeta::load` in [[VaultMeta]], then `name_notes` in [[Suites Module]], then `print_json` in [[Commands Module (codewiki)]].
-2. `run` in [[Commands Module (codewiki)]] calls `coverage`. `coverage` calls `open_index` in [[Service Module]], then `import`, then `save`, then `load` (all in [[Coverage Module]]), then `Error::not_found` in [[Error]], then `report` in [[Coverage Module]], and 1 more.
+`tests` builds the test map from the index and, if the vault loads, names the suite note of each test file. It prints the total, one row for each file that has unit tests or is reached directly or indirectly, an `untested` line for each file no test reaches, and a `suite` line for each test file with a note. `--json` prints the whole map.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`impacted_tests` takes the files given on the command line, or the uncommitted changes of the working tree when none are given. It prints how many tests the change reaches, each test file with its distance in hops, test count and suite note, each changed file no test reaches, and the commands to run.
+
+`coverage` has three steps. With `--report <path>` it imports that file, making the path absolute from where the command runs. Without it, it tries a report at a conventional place. A fresh report is saved in the index. When none is found, it loads the last saved one, or fails with a `not found` error that says to pass `--report`. Then it prints the total percentage, the least covered files with score, percentage and uncovered lines, and the files missing from the report.
 
 ## Items
 
@@ -40,6 +45,14 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test reaches this code.
+
+## Gotchas
+
+- A relative `--report` path is relative to the current folder, not to `--repo`.
+- A missing conventional report is not an error when an older one was saved; the old numbers are then shown again.
+- Suite note names are optional: when the vault cannot be loaded, the commands still work, only without the names.
+- The test map says a file is reached, not that it is well checked.
+- No test reaches this module.
 
 ## See also
 

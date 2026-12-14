@@ -16,13 +16,19 @@ This module builds the content of each Settings page as a [[Doc]]: Appearance, S
 
 ## How it works
 
-`page` picks a builder for the category. The caller fills a `Model`, a bundle of everything the pages read: the theme list, backend settings once they arrive, news beside each field, the embedding job, the kept-folder list, the two agent switches and more. Each builder returns blocks: cards, switches, selects, text fields and secret fields.
+`page` picks a builder for the category. The caller fills a `Model`, a bundle of everything the pages read: the theme list, backend settings once they arrive, news beside each field, the embedding job, the kept-folder list, the agent switches and more. Each builder returns blocks: cards, switches, selects, text fields and secret fields.
 
-The Appearance page holds the cards Theme, Motion, Zoom, Tabs, Sidebar and Startup. The Tabs card has a switch for tabs, and a second switch, "Open notes in a new tab", that is locked until tabs are on. The Repositories page lists the registered folders, then three cards. Auto explaining has a switch, and while it is on a select for how many notes a session explains. "Agents and the project list" (`agent_projects_card`) has two switches, "Agents may open new projects" and "Agents may close projects", which send `Action::AgentsOpen` and `Action::AgentsClose`. The last card lists the folders kept from coding agents. The Keyboard page is a fixed list of shortcuts.
+The Appearance page holds the cards Theme, Motion, Zoom, Tabs, Sidebar and Startup. The Tabs card has a second switch, "Open notes in a new tab", that is locked until tabs are on. The Repositories page lists the registered folders, then these cards:
 
-Fields that belong to the backend go through `field` or `secret`. Both call `lock`, which says why a setting cannot be changed here. There are three reasons: the backend is on another machine; the backend takes its settings from its environment only; or an environment variable sets that value. A locked control shows the reason. `secret` adds a fourth: a backend that cannot save keys safely says to set the variable instead.
+- Auto explaining: a switch, and while it is on a select for how many notes a session explains.
+- Proposal review: who decides proposals: Ask me, Auto review or Approve everything. `review_step` turns a chosen action into a step. Choosing Approve everything only arms it, which shows a red warning with a "Turn on anyway" button. Only that confirmation saves it.
+- Agents and the project list: the switches "Agents may open new projects" and "Agents may close projects".
+- Agents and edits: a switch for the wiki facts the hook gives an agent before an edit.
+- The folders kept from coding agents.
 
-The search page picks a provider, then `server_rows` shows its address, key, model and how to start the server. `job` reports the running or last embedding job. While settings are not yet read, `without_settings` shows a loading line or the read error.
+Fields that belong to the backend go through `field` or `secret`. Both call `lock`, which says why a setting cannot be changed here: the backend is on another machine, it takes its settings from its environment only, or an environment variable sets that value. `secret` adds a fourth: a backend that cannot save keys safely says to set the variable instead.
+
+The search page picks a provider, then `server_rows` shows its address, key, model and how to start the server. `job` reports the embedding job. While settings are not yet read, `without_settings` shows a loading line or the read error.
 
 ## Items
 

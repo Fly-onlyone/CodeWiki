@@ -68,15 +68,17 @@ cargo test -p codewiki --test proposals_cli
 
 The unit tests inside `crates/cw-core/src/settings.rs` reach `Settings` through the module's `update` and `load`. They hold these promises:
 
-- An update keeps what it does not touch, so unknown parts of the file survive.
+- An update keeps what it does not touch, so unknown parts of the file survive. A blank value clears a setting, and a section left empty goes too.
 - A failed change writes nothing.
 - A missing or damaged file loads as nothing saved.
-- A secret from the environment is not described, and on Windows a saved secret is stored encrypted and read back; one that cannot be decrypted counts as missing.
+- On Windows a saved secret is stored encrypted with its hint and read back; it is not readable as a plain value.
 - The writer settings CodeWiki once had are removed from the file.
 
-The server tests in `crates/cw-server/tests/api.rs` add a view from outside, through the settings endpoint: a saved value reads back as saved, a null or blank value clears it so the default shows again, and a saved API key is not returned and not written in plain text. The other larger suites (`crates/codewiki/tests/hook.rs` and others) use settings from a temporary folder as a side effect.
+The server tests in `crates/cw-server/tests/api/settings.rs` add a view from outside: a saved value reads back as saved, a null or blank value clears it so the default shows again, and a saved API key is neither returned nor written in plain text.
 
-Left unprotected: that an empty section is removed after `clear`, that `put` replaces a section that is not an object, and the rule that `value` gives `None` for a secret.
+The hook suite and the other CLI suites in `crates/codewiki/tests` only run the binary on a temporary data folder and do not check settings.
+
+Left unprotected: that `put` replaces a section that is not an object, and that `secret` gives `None` for a plain setting.
 
 ## Gotchas
 

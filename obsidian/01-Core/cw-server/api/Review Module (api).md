@@ -6,23 +6,19 @@ tags: [core, cw-server, module]
 
 > The proposals to change a note, and their review.
 
+## What it does
+
+A proposal is a change queued for a note that a person edited by hand, or that an agent wrote. This module holds the routes to list proposals, read one with its patch and the text it would write, approve or reject one, approve or reject several, and the route a reviewing agent uses to approve or hold. The desktop app's Review page uses them.
+
 ## Source
 
 - `crates/cw-server/src/api/review.rs` — module `cw_server::api::review`
 
 ## How it works
 
-What the functions of this module call:
+`get_proposal` returns the proposal, its patch, the proposed text and the pictures an agent's proposal would add. `approve_proposal` takes the write lock, applies the proposal through `approve_keeping` (a retire proposal can keep chosen notes as history), re-indexes the notes and signals a change. `reject_proposal` records a rejection.
 
-1. `list_proposals` calls `blocking` in [[Api Module]], then `list` in [[Proposal Module]], then `Repo::open` in [[Repo (api)]].
-2. `get_proposal` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `get`, then `patch_text`, then `proposed_text` (all in [[Proposal Module]]), then `parse_pictures` in [[cw-illustrate]], and 1 more.
-3. `approve_proposal` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `approve_keeping` in [[Explanations Module]], then `index_notes` in [[Service Module]].
-4. `reject_proposal` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `reject_by` in [[Explanations Module]].
-5. `review_proposal` calls `blocking` in [[Api Module]], then `one_line`, then `Error::invalid` in [[Error]], then `Repo::open` in [[Repo (api)]], then `hold` in [[Explanations Module]], then `Held::now` in [[Proposal Module]], and 3 more.
-
-1 more entry point: `decide_proposals`.
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`review_proposal` is the one route a reviewing agent uses. `by` and `reason` are cut to one line and length checked, 128 and 500 characters. `hold` records who and why and writes nothing. `approve` is refused for a retire proposal, whoever asks, since deleting notes waits for a person. Otherwise it writes the text, records the reviewer and indexes. `decide_proposals` takes approve or reject for a list of ids, gives each its own result, and indexes when any approval worked.
 
 ## Items
 
@@ -64,6 +60,17 @@ Calls are listed in the order of the source; a condition or a loop around a call
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
+
+## What the tests protect
+
+The api tests cover one proposal path: an edited note is proposed and approved in the full flow. They do not check the reviewer route (hold, the retire refusal, the length limits), rejection, `keep` or the batch route in the listed files, so those can change unseen.
+
+## Gotchas
+
+- A reviewer never rejects; it can only approve or hold.
+- A line break in `by` or `reason` would break the Review page line, so both are flattened to one line before the length check.
+- In `decide_proposals`, one failure does not stop the others; read each result.
+- Index and write lock are taken only for approvals; rejection does not re-index.
 
 ## See also
 

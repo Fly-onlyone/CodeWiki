@@ -6,13 +6,21 @@ tags: [core, cw-wiki, module]
 
 > Go tests: the test, fuzz, example and benchmark functions of the `_test.go` files, run by `go test` on their package from the module's folder.
 
+## What it does
+
+This is the Go entry of the test map. It finds Go test functions in `_test.go` files, writes the `go test` command that runs them, and merges the commands of several files into one run per package. It also makes a change to any non-test file of a Go package reach the package's tests, because Go tests do not import the code they test.
+
 ## Source
 
 - `crates/cw-wiki/src/testmap/go.rs` — module `cw_wiki::testmap::go`
 
 ## How it works
 
-1. `gather` in [[Testmap Module]] calls `add_go_package_dependents`. `add_go_package_dependents` calls `is_test_file` in [[Detect Module]].
+`go_test_kind` applies the rules of `go test`: the name starts with `Test`, `Benchmark`, `Fuzz` or `Example`, the next letter is not lower case, and the parameter is `testing.T`, `B` or `F` (none for an example). `GoTests::command` finds the module folder (the longest Go module path above the file) and the package path (`./internal/store` or `.`). It writes `go test [-C module] package -run '^(A|B)$'`. Benchmarks go to `-bench`. A file of only benchmarks gets `-run '^$'` so that no test runs.
+
+`commands` takes each command apart with `split_go_command`, groups by the base command, and unions the names. Past `MAX_GO_NAMES` run names the `-run` filter is dropped, so the package runs whole.
+
+`add_go_package_dependents` puts the test files of a folder in the dependents of every non-test Go file of the same folder, covering both `package x` and `package x_test`. These edges are kept out of the index, because a package of hundreds of files would make tens of thousands of them.
 
 ## Items
 
@@ -44,6 +52,16 @@ And 1 more private item with no comment.
 cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
+
+## What the tests protect
+
+The Go testmap tests check that Go tests are mapped with the command that runs them and that a change lists the Go tests it can break. They do not target the benchmark-only case, the `-C` flag for a nested module, or the more-than-eight fallback, as far as I could find.
+
+## Gotchas
+
+- Go tests do not import the code, so the package-level dependents are the only link from code to test.
+- `split_go_command` reads text that `command` wrote. Changing the flag layout in one breaks the other.
+- Examples are run through `-run`, not `-bench`.
 
 ## See also
 

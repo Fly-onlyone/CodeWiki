@@ -6,19 +6,19 @@ tags: [core, cw-wiki]
 
 > `CTests` struct defined in `cw_wiki::testmap::c` with 11 methods.
 
+## What it does
+
+`CTests` is the C and C++ entry in the list of test languages. It decides which files are test files, which tests a file holds, and which command runs them. It stands for the whole C family: `covers` is true for C as well as C++.
+
 ## Source
 
 - `crates/cw-wiki/src/testmap/c.rs` — definition of `CTests`
 
 ## How it works
 
-What the functions of this type call:
+`is_test_file` accepts a file by name or folder, or a source of a CMake target that CTest discovers or that links a test framework. `tests` returns the macro tests the parser recorded, named as the framework names them (`Suite.Name`). If a file has none but belongs to a target CTest registers as a plain executable, its `main` stands for the whole program, named after the CTest test.
 
-1. `is_test_file` calls `is_test_file` in [[Detect Module]], then `target`, then `registration`, then `links_a_test_framework` in [[Detect Module]].
-2. `command` calls `target`, then `name_of`, then `registration`, then `ctest_alternative`, then `regex_escape` in [[C Module (testmap)]], then `framework`. `ctest_alternative` calls `regex_escape` in [[C Module (testmap)]].
-3. `commands` calls `split_c_command` in [[C Module (testmap)]].
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`command` picks the narrowest run it can. With discovered tests: `ctest -R` over a regex per test. A parameterized or typed GoogleTest uses a pattern that matches `Prefix/Suite.Name/N`. With a plain registration: `ctest -R` of the registered names. Otherwise the executable with its framework filter (`--gtest_filter`, `--run_test`, `--test-case`, or quoted Catch names). If nothing fits, every CTest test runs. Without CMake there is no target and the command is empty. `commands` merges the per-file commands; see [[C Module (testmap)]].
 
 ## Items
 
@@ -60,6 +60,18 @@ Members:
 cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
+
+## What the tests protect
+
+The C++ testmap tests hold the mapping of tests to the command that runs them, the list of tests a change can break, and the fallback to a whole run when many tests are in one run. They use CMake fixtures.
+
+Unprotected: the Boost, doctest and Catch filters have no test I could name, and neither does a Catch name that holds a comma or bracket, which falls back to the whole CTest run.
+
+## Gotchas
+
+- A program CTest runs as a smoke test is not a test file unless it links a test framework.
+- The `build` folder name is a guess.
+- A Catch test name with a comma, quote or bracket cannot be written in the filter, so the run becomes the whole `ctest`.
 
 ## See also
 

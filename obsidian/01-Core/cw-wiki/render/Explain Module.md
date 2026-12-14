@@ -80,10 +80,11 @@ Left unprotected: the choice of entry points, the fallback when nothing calls in
 ## Gotchas
 
 - No resolved incoming call does not mean unused. A call through a value of unknown type is not followed.
-- `return_type` reads signatures of Rust, Python, C#, Go, C, C++, TypeScript, JavaScript and Kotlin. It returns nothing for unit results, for types over 60 characters or with a backtick, and for other languages.
+- `return_type` reads signatures of Rust, Python, C#, Go, C, C++, TypeScript, JavaScript and Kotlin. It returns nothing for unit results (`()`, `None`, `void`, and `Unit` in Kotlin), for types over 60 characters or with a backtick, and for other languages such as Java.
 - A signature that looks like a file and line (checked by `is_line_ref`) is replaced by the name, because the linter would refuse it.
 - Constants cut their signature at the equals sign so the value is not printed.
 - A Go doc comment starts with the item's own name, so that word keeps its capital letter; other comments are lowered at the first letter.
+- Calls of low confidence are left out of both the steps and the callers, and test code is never named.
 
 ## See also
 

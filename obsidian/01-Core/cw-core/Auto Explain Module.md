@@ -74,7 +74,7 @@ The inline tests use a temporary data folder and hold the rules of both settings
 - A missing count file gives the default. A count is a positive number or `all`, and text that cannot be understood gives the default.
 - A saved count reads back, and a count caps the number of waiting notes.
 
-The briefing tests in the wiki crate use real git repositories. They go through `load` and `load_count` to check what the session briefing orders: the line about waiting notes goes when none waits, a wiki behind the code with no note waiting orders a sync, a wiki behind with notes waiting keeps the batch order, the end of a turn orders nothing without a wiki or a commit, and the waiting line orders a batch for each host.
+The briefing tests in the wiki crate use real git repositories. They use `DEFAULT` and `Count` to check what the session briefing orders: the line about waiting notes goes when none waits, a wiki behind the code with no note waiting orders a sync, a wiki behind with notes waiting keeps the batch order, the end of a turn orders nothing without a wiki or a commit, and the waiting line orders a batch for each host.
 
 What they leave unprotected: the writers' effect on a running app, and the hook's rule that with the switch off stdin is not read. No test shows that a count below 1 is never written by `save_count`, or that the count survives while the switch is off, beyond what the round trips show.
 

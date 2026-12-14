@@ -48,10 +48,10 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-`sanitize` has no test of its own: the file holds no inline test, and I found no test that calls it directly. It is reached only through its callers:
+`sanitize` has no test of its own: the file holds no inline test, and no test file calls it by name. It is reached only through its callers:
 
-- The inline tests of the Go module readers check names such as `example_com::app` and `cmd::tool`, which exist only because `sanitize` turned dots and slashes into underscores.
-- The `cw-wiki` scan tests (briefing, health, pipeline and test map) run Go, Kotlin, C, C++, Java, C# and Python repositories. A module name that came out wrong would show as a missing or misnamed note and a broken link there. The explanation tests deal with the writer's submit path and do not reach this function in a way that checks it.
+- The inline tests of the Go, Kotlin and Python readers check module names such as `example_com::app`, which exist only because `sanitize` turned dots and slashes into underscores.
+- The `cw-wiki` scan tests (briefing, health, pipeline, test map and test files) run Go, Kotlin, C, C++, Java, C# and Python repositories through a whole scan. A module name that came out wrong would show there as a missing or misnamed note and a broken link. The explanation tests deal with the writer's submit path and only run the scan; they check nothing about names made from paths.
 
 So a failing test tells you that some module name changed, not which rule of `sanitize` did it.
 

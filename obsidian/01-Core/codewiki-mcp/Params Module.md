@@ -8,11 +8,17 @@ tags: [core, codewiki-mcp, module]
 
 ## What it does
 
-Their field names and doc comments are the JSON schema an agent reads.
+This module defines the argument of every MCP tool as a struct. An agent never sees Rust: it sees the JSON schema made from these structs, so each field name and doc comment is text the agent reads. The module is therefore also the tools' public contract.
 
 ## Source
 
 - `crates/codewiki-mcp/src/params.rs` — module `codewiki_mcp::params`
+
+## How it works
+
+Each struct derives `Deserialize` to read the agent's JSON, and `schemars::JsonSchema` to publish the schema. Almost all of them carry an optional `repo`, which defaults to the directory the agent runs in. Optional fields use `serde(default)`, so a call may leave them out.
+
+The groups are: code questions (`ContextParams`, `SymbolParams`, `SearchParams`, `AnswerParams`, `PathParams`), file and change risk (`FileParams`, [[ChangeParams]], `CoverageParams`, `SecurityParams`, `PlanParams`, `ContractsParams`), wiki reading (`NoteParams`), wiki writing (`WaitingParams`, `BriefParams`, `SubmitParams` with [[WrittenSection]] and [[WrittenPicture]]), proposal review (`ProposalsParams`, `DecideParams`), and project list (`CloseParam`). [[RepoParam]] is for tools that need only a repository.
 
 ## Items
 
@@ -51,6 +57,12 @@ And 1 more item.
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- Editing a doc comment changes what agents are told, even if no code changes.
+- `CloseParam` keeps `repo` optional in the type, but its text says it is required: the tool refuses without it, since the folder the agent runs in would be added again by its next call.
+- `DecideParams` requires `model`, and says `reason` is needed for a hold; the struct itself does not enforce that.
 
 ## See also
 

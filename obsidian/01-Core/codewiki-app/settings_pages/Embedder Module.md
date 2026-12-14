@@ -6,16 +6,23 @@ tags: [core, codewiki-app, module]
 
 > The Search category's embedder: the servers, their models and what each needs to run.
 
+## What it does
+
+This module builds the Embedder card of the Search category in the settings. An embedder turns text into vectors so CodeWiki can find notes and symbols by meaning. The card lets the user pick a server (LM Studio, Ollama, llama.cpp, Lemonade, mistral.rs, an OpenAI-compatible one, word forms, or none), set its address and key, choose a model, test it and start a sync.
+
 ## Source
 
 - `crates/codewiki-app/src/settings_pages/embedder.rs` — module `codewiki_app::settings_pages::embedder`
 
 ## How it works
 
-1. `page` in [[Settings Pages Module]] calls `search`. `search` calls `without_settings`, then `provider` (both in [[Settings Pages Module]]), then `server_rows`, then `in_use`, then `text`, then `Press::new` (both in [[Doc Module]]), and 5 more. `server_rows` calls `field`, then `secret` (both in [[Settings Pages Module]]), then `model_rows`, then `serve_help`, then `text` in [[Doc Module]]. `in_use` calls `text`, then `code` (both in [[Doc Module]]).
-2. `AppView::probe_embed_models` in [[codewiki-app]] calls `server_label`.
+`search` is the entry point. Without settings from the backend it falls back to `without_settings`. Otherwise it puts a provider chooser first, then `server_rows`, then what is in use (`in_use`), a note that new vectors are built at the next Sync, the Test and Sync now buttons, the test result (`tested`), and the embedding job from [[Backend Page Module]] when it is running or belongs to the model in use.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`server_rows` picks address and key fields by provider and adds `model_rows` and a one-line hint from `serve_help` on how to start the server. Word forms and none give no rows.
+
+`model_rows` shows a dropdown of the models the server listed, embedding models first. When the server listed none, it shows a typed field and, if the server was unreachable, a warning that CodeWiki retries by itself. A Refresh button always follows. A list read for another server is ignored, so a stale list never shows after a switch.
+
+`lists` checks whether the chosen model is among the listed ones. `server_label` gives the short server name used in the warning.
 
 ## Items
 
@@ -47,6 +54,13 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- Ollama accepts a model name without a tag as its latest tag, so `lists` also matches the name with `:latest` added. Other servers need an exact match.
+- If the chosen model is not in the server's list, it is still offered at the top of the dropdown, with a warning that the server does not list it. llama.cpp and mistral.rs would embed with the model they hold under the chosen name.
+- A key is stored encrypted for the Windows user and is never shown again.
+- A new embedder only takes effect for search at once. Stored vectors are rebuilt at the next Sync, and search is full-text only until then.
 
 ## See also
 

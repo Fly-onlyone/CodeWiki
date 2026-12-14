@@ -6,15 +6,17 @@ tags: [core, cw-wiki, module]
 
 > A small reader for the XML of C# project files.
 
+## What it does
+
+C# project files (`.csproj`, `Directory.Packages.props`) are XML, and CodeWiki needs only a few facts from them: package references, project references, and a version. This module is a tiny text reader for that, so the crate needs no XML parser. It finds an element's text, lists every element of a given name, and reads one attribute.
+
 ## Source
 
 - `crates/cw-wiki/src/units/xml.rs` — module `cw_wiki::units::xml`
 
 ## How it works
 
-1. `central_version` and `package_references` in [[Manifests Module]], and 3 more, call `xml_elements`.
-2. `central_version` and `package_references` in [[Manifests Module]], and 3 more, call `xml_attribute`.
-3. `package_references` in [[Manifests Module]] and `Ctx::add_group` in [[Discover Module]], and 1 more, call `xml_element`.
+`xml_element` returns the trimmed text between the first `<tag>` and `</tag>`. `xml_elements` scans for `<tag`, skips names that only start with the tag (`PackageReferenceX`), and returns each element as a pair: its attribute text and its inner text. A self-closing element has an empty inner text. An element with no closing tag is returned with empty text, and the scan goes on. `xml_attribute` looks for `name=` that follows whitespace, then reads the quoted value with either quote style. Callers chain them: find all `PackageReference` elements, then read `Include` from each.
 
 ## Items
 
@@ -39,6 +41,16 @@ tags: [core, cw-wiki, module]
 ```sh
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+No test aims at the three functions directly. The pipeline tests parse real C# project fixtures, so a break would show as wrong packages or references in a C# vault. Not covered: comments, CDATA, namespaces, and attributes with unusual spacing.
+
+## Gotchas
+
+- This is text matching, not XML parsing. A tag inside an XML comment is still found.
+- `xml_element` finds only the exact form `<tag>`, with no attributes.
+- An attribute whose name ends with the searched name (`XInclude`) is skipped because it must follow whitespace, but `Include = "a"` with spaces around the equals sign works.
 
 ## See also
 

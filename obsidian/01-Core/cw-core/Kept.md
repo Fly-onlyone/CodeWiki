@@ -6,19 +6,21 @@ tags: [core, cw-core]
 
 > What one agent of a session was given, read once.
 
+## What it does
+
+`Kept` is what one agent of a coding session was already told by the tool-use hook. The hook runs before every tool call, so without a memory it would repeat the same card or briefing each time. `Kept` is that memory, read once from the session's file in the data folder and then asked questions: was this project judged, was this file dealt with, how many full cards were given, was the search reminder given.
+
 ## Source
 
 - `crates/cw-core/src/hook_briefed.rs` — definition of `Kept`
 
 ## How it works
 
-What the functions of this type call:
+A session has one JSON file in the `hook-briefed` folder, mapping each agent (the main one is `main`, a subagent uses its own id) to a list of text values. `kept` reads the list into a `Kept`. A value is a folder key (a project root judged), or a prefixed value: `card:` plus a file for a full card, `line:` for one line, `none:` for a file with no note, and the bare word `search` for the reminder.
 
-1. `root_seen` calls `has`, then `folder_key` in [[Hook Briefed Module]].
-2. `file_seen` calls `has`, then `value` in [[Hook Briefed Module]].
-3. `search_seen` calls `has`.
+`file_seen` is true for any of the three file prefixes, so a file is dealt with once, whatever came out. `cards` counts only the `card:` values; the hook uses it to switch from full cards to one-liners after fifteen. `root_seen` and `file_seen` compare folder keys, which hide differences of case, slashes and the Windows long path prefix.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+Changes go through `update`, which takes a lock file, lets the caller decide from the fresh `Kept` which values to add, and writes once through a draft file. That keeps parallel tool calls from losing values.
 
 ## Items
 
@@ -51,6 +53,19 @@ Members:
 cargo test -p cw-core --lib hook_briefed::
 cargo test -p cw-wiki --test briefing
 ```
+
+## What the tests protect
+
+The tests in `crates/cw-core/src/hook_briefed.rs` guard that each agent and each session is judged on its own, that two spellings of one folder are the same key, and that a file, a line, a file with no note, a root and the search reminder never mix. A line or a no-note file does not raise the card count. Older files without prefixes still read. A held lock keeps nothing and gives up fast, a stale lock is taken over, parallel changes lose no value, nothing new writes nothing, and only the newest sessions are kept.
+
+The briefing tests of `cw-wiki` do not exercise `Kept` itself. They leave unprotected a hook killed between draft and rename, and two hooks taking over a stale lock at once.
+
+## Gotchas
+
+- `Kept` is a snapshot: another hook may add values after it was read. Decisions that must be exact belong inside `update`, which re-reads under the lock.
+- A `Kept` from a missing or broken file is empty, which means nothing was judged, so the hook may speak again.
+- The prefixed values look like roots to older versions of the program but match no folder, so they do no harm there.
+- A lock that cannot be taken in about 80 ms keeps nothing, and the caller says nothing; the card then comes at the next edit.
 
 ## See also
 

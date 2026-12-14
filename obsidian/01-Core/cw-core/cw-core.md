@@ -19,7 +19,7 @@ tags: [core, cw-core]
 
 The crate root only declares the modules and re-exports `Error`, `Result`, the hash helpers (`normalize_text`, `sha256_hex`, `source_hash`) and everything in [[Model Module]], so callers write `cw_core::Symbol`.
 
-It also defines shared constants. `VAULT_DIR` (`obsidian`) and `MANIFEST_DIR` (`.codewiki`, inside the vault) fix where the generated notes and their machine data live. `CLAIM_MINUTES` (30) is how long a listed note stays reserved for one coding agent. `CLIENT_HEADER` and `MCP_CLIENT` let the backend see that the MCP bridge called. `VERSION` comes from the package manifest, so all binaries report one version.
+It also defines shared constants. `VAULT_DIR` (`obsidian`) and `MANIFEST_DIR` (`.codewiki`, inside the vault) fix where the generated notes and their machine data live. `CLAIM_MINUTES` (30) is how long a listed note stays reserved for one coding agent. `CLIENT_HEADER` and `MCP_CLIENT` let the backend see that the MCP bridge called. `COVERAGE_REPORTS` lists, in order, the 12 places where the backend looks for an LCOV or Cobertura report when no path is given. `VERSION` comes from the package manifest, so all binaries report one version.
 
 `DEV_BUILD` follows debug assertions, and `APP_NAME` follows `DEV_BUILD`. A debug build calls itself "CodeWiki Dev"; a release build is "CodeWiki".
 

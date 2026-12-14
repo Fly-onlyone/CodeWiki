@@ -6,16 +6,21 @@ tags: [core, codewiki-mcp, module]
 
 > The tools about the project list and the repositories at large.
 
+## What it does
+
+This module holds the MCP tools about CodeWiki's list of projects and about all repositories together: `list_repos`, `open_project`, `close_project`, `get_workspace` and `get_contracts`. It respects the owner's settings: folders kept from coding agents are hidden or refused, and opening or closing a project works only when the owner allowed it.
+
 ## Source
 
 - `crates/codewiki-mcp/src/tools/projects.rs` — module `codewiki_mcp::tools::projects`
 
 ## How it works
 
-1. `Bridge::close_project` in [[codewiki-mcp]] calls `close_listed`. `close_listed` calls `repo_refusal` in [[Agents Off Module]], then `repo_arg` in [[Guard Module]], then `blocking` in [[Agents Off Module]], then `named` in [[Guard Module]], then `field` in [[Format Module]], then `find_repo` in [[Guard Module]], and 1 more.
-2. `Bridge::get_contracts` and `Bridge::get_workspace` in [[codewiki-mcp]] call `get_visible`. `get_visible` calls `visible_repos` in [[Bridge Module]].
+`list_repos` and `get_workspace` run through `call_global`, which hands them the list of kept folders. `get_visible` fetches the backend's view and, when there are kept folders, drops the repositories they cover. `list_repos` uses `visible_repos` for the same effect. `get_contracts` has two modes: one repository, or `workspace: true` which matches calls and routes across all visible repositories.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`open_project` first refuses a path that is not an existing folder, then asks the backend for the entry and the number of notes. The backend adds the folder to the list, unless the owner's setting forbids it. In that case the bridge has refused already.
+
+`close_project` first checks the owner's switch. It then requires `repo`. `close_listed` looks the project up as a path or an id or a name, without ever registering a path. It refuses a kept folder, and refuses a name that more than one project has, listing their ids and paths. When the project is not in the list, it reports that. Otherwise it deletes the entry from the list through the backend.
 
 ## Items
 
@@ -37,6 +42,14 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- `close_project` has no default for `repo`. The folder an agent runs in would be added again by its next call, so closing it would do nothing.
+- Nothing on disk is deleted by closing: the folder, the wiki and the index stay.
+- A refusal for a kept folder comes back as the tool's normal text, not as an error.
+- A project open in the app stays on screen until the app reloads its list.
+- `get_contracts` is lexical, so a route path built at run time is not seen.
 
 ## See also
 

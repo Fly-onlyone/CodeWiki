@@ -75,9 +75,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests inside `crates/cw-parse/src/resolve.rs` hold the glob search of the `Resolver`, and the scan tests in `crates/cw-parse/src/scan.rs` write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce.
+The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob search of the `Resolver`, and the scan tests in `crates/cw-parse/src/scan/tests/` write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce.
 
-The inline tests hold one promise: the glob index never changes an answer. Barrels, chains, diamonds, cycles, aliases and opaque Go, Kotlin and C# namespaces give the same result with the index as with a visit of every glob target. The search stops six globs away. A name the module defines beats its globs. A colon in a segment, or an ambiguous path, never hides an answer. With no room left for names, the resolver falls back to testing each target and answers the same. Work stays small: a barrel's names cost a few steps each, and a target that many modules glob is stored once.
+The resolve tests hold one promise: the glob index never changes an answer. Barrels, chains, diamonds, cycles, aliases and opaque Go, Kotlin and C# namespaces give the same result with the index as with a visit of every glob target. The search stops six globs away. A name the module defines beats its globs. A colon in a segment, or an ambiguous path, never hides an answer. With no room left for names, the resolver falls back to testing each target and answers the same. Work stays small: a barrel's names cost a few steps each, and a target that many modules glob is stored once.
 
 The scan tests hold in place:
 

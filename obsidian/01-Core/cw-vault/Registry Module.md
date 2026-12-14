@@ -68,9 +68,9 @@ The inline tests work on a small registry in memory and hold the naming promises
 - Titles are made safe as file names and link targets.
 - A registry written out and read back is the same.
 
-Other suites reach the registry only as a side effect: the wiki pipeline, explanations and agent-docs tests create vaults and notes through it. If the naming rules broke, they would likely fail on a wrong note path or link, but none of them is written to check the rules themselves. The plugin and API suites do not use the registry's rules directly.
+Other suites reach the registry only as a side effect: the wiki pipeline, briefing, explanation and decision tests and the API tests create vaults and notes through it, and the submit tests rely on it to refuse a link to a note that does not exist. If the naming rules broke, they would likely fail on a wrong note path or link, but none of them is written to check the rules themselves. The plugin tests do not use the registry's rules directly.
 
-Unprotected: lookups that differ only in letter case, the exact set of forbidden characters (the test uses only a few), the case where a folder-qualified name is taken as well and where `reserve` is called with an empty folder.
+Unprotected: lookups that differ only in letter case, the exact set of forbidden characters (the test uses only a few), and the case where a folder-qualified name is taken as well, or where `reserve` is called with an empty folder.
 
 ## Gotchas
 

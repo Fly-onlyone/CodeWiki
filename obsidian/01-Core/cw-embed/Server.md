@@ -54,7 +54,7 @@ cargo test -p cw-server --test embed_job
 
 The tests hold what each value changes in practice. Each local server gets its own request path and a token only when its key setting has one. The names `id` gives show up in vector names such as `lmstudio:m` and `openai:m`. `label` shows up in errors: a server that does not answer is named, and so is a server that does not list the chosen model. Default addresses for LM Studio and llama.cpp are checked, and a Lemonade address and token from settings are read back.
 
-What they leave unprotected: the default addresses of OpenAI, Lemonade and mistral.rs and the setting names `url_env` and `key_env` are not checked one by one, so a typo in a setting name would pass unless a test sets that exact name. The server tests do not use this type.
+What they leave unprotected: the default addresses of OpenAI, Lemonade and mistral.rs and the setting names `url_env` and `key_env` are not checked one by one, so a typo in a setting name would pass unless a test sets that exact name. `crates/cw-server/tests/embed_job.rs` does not use this type.
 
 ## Gotchas
 

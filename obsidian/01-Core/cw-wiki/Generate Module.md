@@ -18,14 +18,14 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 
 `generate_with` does these steps in order.
 
-- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags (a `test-suite` tag gives a suite note, a `ci-workflow` tag a workflow note).
+- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags.
 - Ask the plan module which notes should exist. Files covered by adopted notes get no new notes.
-- Follow subjects. `carry_moves` gives a note whose type, module or pattern moved to the new planned note. It takes the new file name only if no other note has that name, compared without case; otherwise it keeps its own name. `follow_units` moves notes into the folder of a renamed unit.
+- Follow subjects. `carry_moves` gives a note whose type, module or pattern moved to the new planned note. It takes the new file name only if no other note has that name, compared without case. `follow_units` moves notes into the folder of a renamed unit.
 - Freeze names: existing notes keep their paths, new notes get a free name from the registry.
 - Judge hand-written notes with `gone::cited` and `gone::dangling`. Gone notes are queued in one retire proposal. A run deletes none.
-- Render every draft and lint it in strict mode. Any lint error aborts the run.
+- Render every draft and lint it in strict mode. Any lint error aborts the run. Warnings do not; the `Report` counts them for each rule (`LintRuleCount`) and names a few notes of each.
 - For each planned note, hash the draft with the template version. A new note is written. A known note goes through `lifecycle::state` and `lifecycle::action`: keep, merge, propose or regenerate. A merge keeps the agent's sections and pictures, except that a note no test reaches loses `What the tests protect`.
-- Each note records whether a test reaches it and which test files it lists. Those test files count as sources of the explanation.
+- Each note records whether a test reaches it and which test files it lists. Those count as sources of the explanation.
 - Then the behind check: each file an explanation was written from is hashed again, and a changed or missing one puts a line in `NoteEntry::behind`. A note with a tests section also gets the reason "now tests this code" for a test file listed since.
 - `explanations::waits` sorts the notes into `Report::behind`, `Report::behind_edited` and `Report::incomplete`.
 - Notes CodeWiki wrote whose subject is gone are removed, or kept and marked `gone`.

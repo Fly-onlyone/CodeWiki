@@ -56,7 +56,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-`PythonTests` is tested only through the Python cases of the test map integration file. Those cases show that tests are mapped to the files they reach with the pytest command that runs them, that a project without pytest runs `unittest` by module name, that many tests run by file and then whole, and that a project below the root is entered first. A wrong command would fail those exact-string checks.
+`PythonTests` is tested only through the Python cases of the test map integration files. They show that tests are named as `test_place` and `TestOrders::test_add`, that `conftest.py` and a class that is no `Test*` class give no tests, and that the pytest command that runs them is exact, with the tool wrapper `uv.lock` names. A project without pytest runs `unittest` by module name. Many tests run by file and then whole. A project below the root is entered first, and `poetry.lock` wraps the unittest line. A wrong command would fail those exact-string checks.
 
 Left unprotected: a unittest file when the scan found no module symbol, which gives an empty command, the caching of project settings by folder, and a file that imports `pytest` in a project that names none. No test sets those up.
 

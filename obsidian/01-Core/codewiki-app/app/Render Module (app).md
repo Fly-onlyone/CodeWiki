@@ -6,15 +6,23 @@ tags: [core, codewiki-app, module]
 
 > Module `codewiki_app::app::render` defining 2 items, including `window_title` and `title_bar`.
 
+## What it does
+
+This file draws every frame of the app's window. It lays out the body (sidebar, toolbar, tabs, page, details pane), stacks the popup layers over it, and draws the window's title bar. It also does the small jobs that must happen just before and just after a frame is built.
+
 ## Source
 
 - `crates/codewiki-app/src/app/render.rs` — module `codewiki_app::app::render`
 
 ## How it works
 
-1. `open_main_window` in [[codewiki-app]] calls `title_bar`. `title_bar` calls `window_title`, then `Levels::for_window` in [[Glass Module]], then `indicator_shown` in [[Zoom Module]], then `tinted` in [[Glass Module]], then `label`, then `percent` (both in [[Zoom Module]]).
+`render` runs once per frame in this order. `start_frame` picks the diagram palette from the theme and redraws diagram pages when the palette or scale changed. It returns focus to the app when a layer closed, and carries out start arguments such as a palette query, an edit or a command. `sync_frame` then lets the views read what they need: the settings, the note's view, find, the outline, the zoom, the glass levels and the panes' slide. A zoom change closes every menu, since menus hang from where their button was.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+The layers (palette, theme menu, recent menu, diagram viewer) each use a `Presence` so they stay drawn while they fade out. `body` builds the layout. Pages that fill the window (Home, settings, early messages) have no chrome. Other pages get a sidebar and details pane whose widths follow their slide progress, with the toolbar, busy line, tabs and page between them.
+
+`root_keys` handles Escape, Up and Down for whichever layer is on top. `finish_frame` clears the shell's slots for a page, margins or pane that this frame did not place.
+
+`title_bar` is drawn by the shell, not by the view. It shows the logo, `window_title` and a zoom chip that fades in for a moment after the zoom changes.
 
 ## Items
 
@@ -37,6 +45,14 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- The title bar must not be part of the cached view: its buttons stop answering there. The shell draws it.
+- A press on the title bar suppresses text selection. Windows keeps the release of a window-drag press, so the page's selection would otherwise never end.
+- Notifies made while a frame is built ask for no frame. `start_frame` calls `notify_after_draw` when a start argument ran, or nothing would move until the next input.
+- A pane keeps its width inside a frame that narrows, so its text does not wrap anew while it slides; a hidden pane at rest is not built.
+- The tests only cover `window_title`: the repository name appears except on Home.
 
 ## See also
 

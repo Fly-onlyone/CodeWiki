@@ -8,7 +8,7 @@ tags: [core, cw-wiki]
 
 ## What it does
 
-A file is a test file when it is test code by name or by its Gradle source set (`src/test`, `src/commonTest`, `src/jvmTest`). One command runs a module's tests of both languages, so the two share this entry.
+`JvmTests` is the Java and Kotlin entry of the test map. A file is a test file when it is test code by name or sits in a Gradle source set such as `src/test`, `src/commonTest` or `src/jvmTest`. One command runs a module's tests of both languages, so the two share this entry. It tells a developer which command runs the tests that a change can break.
 
 ## Source
 
@@ -16,13 +16,9 @@ A file is a test file when it is test code by name or by its Gradle source set (
 
 ## How it works
 
-What the functions of this type call:
+`module` walks up from the file to the nearest folder with a build file. `classes` finds the outermost type above each test and writes its dotted name. It adds `*` when a nested class also holds tests, and drops a plain name that a starred one already covers.
 
-1. `is_test_file` calls `is_jvm_test_file` in [[Detect Module]].
-2. `command` calls `module`, then `classes`, then `is_gradle`, then `gradle`, then `maven`. `module` calls `parent_dir`, then `join_path` (both in [[Testmap Module]]). `classes` calls `is_jvm_test` in [[Jvm Module]].
-3. `commands` calls `split_jvm_command` in [[Jvm Module]].
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+If the module has a Gradle file, `gradle` finds the build root (the folder of `settings.gradle`), uses `./gradlew` when the wrapper exists, and builds the project path with `:`. The task follows the source set: `test`, a target set like `jvmTest`, or `allTests` for `commonTest`, which takes no filter. Each class becomes a `--tests` option. Otherwise `maven` looks for an aggregator `pom.xml` with `<modules>` above the module and picks it with `-pl`; classes become `-Dtest=` simple names. With more than `MAX_JVM_CLASSES` classes the module runs whole. `commands` merges per-file commands into one run per module and task.
 
 ## Items
 
@@ -62,6 +58,17 @@ Members:
 cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
+
+## What the tests protect
+
+The JVM testmap tests check that tests map to the command that runs them and that a change lists the tests it can break. Not pinned down by a test I could find: multiplatform source sets, Maven aggregators, and the starred nested class form.
+
+## Gotchas
+
+- Gradle wins when a module has both Gradle and Maven files.
+- A `projectDir` set in `settings.gradle` is not read; the project path comes from folders.
+- `commonTest` runs through `allTests` with no class filter.
+- Maven filters by simple class name, so two classes with one name in different packages both run.
 
 ## See also
 

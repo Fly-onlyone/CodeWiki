@@ -6,13 +6,21 @@ tags: [core, codewiki-app, module]
 
 > Module `codewiki_app::app::find_card` defining 14 items, including `FindCard`, `FIND_CARD_TOP`, and `FIND_ICON_BUTTON`.
 
+## What it does
+
+This file is find in note, opened with Ctrl+F. It owns the find bar: a small card that floats in the top right corner of a note page and holds a field, a match counter, previous and next buttons, and close. It also marks every match in the note, keeps the current one apart, and scrolls it into view.
+
 ## Source
 
 - `crates/codewiki-app/src/app/find_card.rs` — module `codewiki_app::app::find_card`
 
 ## How it works
 
-1. `AppView::find_bar` in [[codewiki-app]] calls `find_card`. `find_card` calls `FindCard::rest`.
+`open_find` opens the bar and puts the focus in the field. If one short line is selected in the note, it fills the field with that text. `refresh_find` runs the search when the note, the view, its text or the query changed. The same query on the same note keeps its place among the matches, so a diagram being drawn does not move you back to the first one. `mark_finds` paints the matches with range highlights and, when asked, reveals the current one. `find_step` moves to the next or previous match. `close_find` clears the marks and returns focus to the page. `sync_find` runs before each frame: it closes the bar on a page that is not a note and searches again when the view changed.
+
+`space_for_find` gives the note's view room above its start, as tall as the bar, so the title is not stuck under the card.
+
+`find_bar` draws the card. `find_card(room)` decides which parts fit: with room it keeps all of them, with less it gives up the two step buttons first, then the counter, and only then shrinks the field down to `FIND_FIELD_LEAST`.
 
 ## Items
 
@@ -39,6 +47,15 @@ tags: [core, codewiki-app, module]
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- Enter and Shift+Enter still step through matches when the step buttons are gone, so the layout must never be the only way to reach them.
+- A note over 4 KB is parsed off the UI thread. Until the parse lands the view has no text, so `refresh_find` waits instead of showing a false "No results".
+- `FIND_REVEAL_INSET` must stay in step with the card's height, or a revealed match hides under the card.
+- The card uses `occlude` so clicks on it do not reach the note.
+- `FIND_FIELD_MIN_WIDTH` is 150 because at 120 the seventh letter of a word was cut.
+- No test file reaches this code through the index, although tests of `find_card` sit in the app's own test file.
 
 ## See also
 

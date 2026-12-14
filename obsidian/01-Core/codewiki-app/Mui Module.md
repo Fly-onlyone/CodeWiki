@@ -20,7 +20,7 @@ The crate does not live in this workspace. It has its own repository (https://gi
 
 The file is one line of code, `pub use gpui_mui::*`, plus the tests that need the app's bundled themes. There is no logic here. Screens such as settings and the report pages import the pieces they need from the crate's submodules through `crate::mui`.
 
-The crate cannot know the app, so the app lends it things at start, in `main`: the motion speed (`mui::motion::speed::set`, fed by `mui::motion::parse_scale` from `CODEWIKI_MOTION_SCALE`), then a `Host` with the app's glass, brand colors, name and logo (set by `glass::lend` and `themes::lend`), and the zoom factor. Without a `Host`, the crate draws plain defaults. The one test kept here walks the app's bundled dark themes and checks that the lifted suggestion list keeps its text readable.
+The crate cannot know the app, so the app lends it things at start. `main` sets the motion speed first, before anything of GPUI: `mui::motion::speed::set`, fed by `mui::motion::parse_scale` from `CODEWIKI_MOTION_SCALE`. Then `init_app`, inside the run loop, builds a `Host` with the app's name and logo, lets `glass::lend` and `themes::lend` add the app's glass and brand colors, and registers it with `Host::set`. The zoom factor reaches the crate through the app's zoom module. Without a `Host`, the crate draws plain defaults. The one test kept here walks the app's bundled dark themes and checks that the lifted suggestion list keeps its text readable.
 
 ## Tested by
 
@@ -42,7 +42,7 @@ What they leave unprotected: everything else the crate draws. The crate's own te
 
 - Components are not edited here. A change is made in the `gpui-mui` repository, released there, and taken by raising the version in `crates/codewiki-app/Cargo.toml`. The lock file pins the version the app builds with.
 - GPUI cannot scale an element, blur what is behind it, or space letters apart. Components that look different from Material UI there are working around these limits, not making mistakes.
-- Order at start: `gpui_kit::init(cx)` first, before a window opens, then the motion speed and the `Host`. A control drawn before `Host::set` runs gets the plain defaults, so `main` sets it early.
+- Order at start: `main` sets the motion speed, then inside the run loop `init_app` calls `gpui_kit::init(cx)` and `Host::set`, before the window opens. A control drawn before `Host::set` runs gets the plain defaults.
 - Version 0.2 renamed some motion names: the motion scale is now `motion::speed::set` with `motion::parse_scale`, and `Enter::dialog()` and `Enter::toast()` are functions.
 - Some behaviour is opt-in or differs from a plain port: `IconButton::tab_stop(false)` takes a button out of the Tab order, `Select::typeahead` lets typing on a closed select choose, and tabs keep one tab stop with arrow keys moving between them.
 

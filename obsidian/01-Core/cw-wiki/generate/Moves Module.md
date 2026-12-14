@@ -6,16 +6,23 @@ tags: [core, cw-wiki, module]
 
 > Notes that follow their subject to another place in the code.
 
+## What it does
+
+When code moves, its note should move with it. A note's id names its subject and place, so a moved type or module gets a new id, and the old note would look like a note of something gone. This module matches such old notes to the new planned notes, so that what an agent or a person wrote is kept. It also moves the notes of a unit (a crate, package or project) that was renamed or whose folder changed.
+
 ## Source
 
 - `crates/cw-wiki/src/generate/moves.rs` — module `cw_wiki::generate::moves`
 
 ## How it works
 
-1. `Run::carry` in [[Sync Module]] calls `follow_units`. `follow_units` calls `unit_subfolder`, then `read_optional` in [[Adopt Module]], then `body_hash` in [[Manifest Module]], then `file_for` in [[cw-illustrate]].
-2. `Run::carry` in [[Sync Module]] calls `carry_moves`. `carry_moves` calls `movable`, then `file_stem_lower`, then `planned_path`, then `read_optional` (both in [[Adopt Module]]), then `body_hash` in [[Manifest Module]], then `file_for` in [[cw-illustrate]].
+`Run::carry` in the sync step calls both functions. They do not touch files. They change the manifest and return a list of renames, old and new vault path, for the run to apply later.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`follow_units` handles units. For each generated note whose planned folder under `01-Core/` differs from its recorded folder, and whose old folder no planned note still uses, it plans a move to the new folder. The file name stays. If the target path is taken, the note is left alone. A picture file moves with its note. A move is reported only when someone wrote in the note.
+
+`carry_moves` handles subjects. It collects fresh planned notes of kind type, mod or pattern that the manifest lacks, and generated entries that are no longer planned. It groups both by kind and bare name (`movable`). An old entry matches a fresh note in one of two ways: git saw one of its source files move to that note's file, or there is exactly one old and one new candidate. Anything else is ambiguous and carries nothing; if written work would be left behind, the path is added to `report.possible_moves`.
+
+The entry takes the new id. It takes the new planned file name only when no other note has that name, ignoring case. Otherwise it keeps its own file name in the new folder. An explained note gets a `CARRIED` line in `behind`, so a writer checks it against the new place.
 
 ## Items
 
@@ -51,6 +58,19 @@ cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+The moves and gone pipeline tests protect these promises: an explanation follows its subject to a new place; a type that moves between crates leaves the vault consistent; a move with two possible ends carries nothing; git can name the right end among several; a moved note keeps a name that is unique in the vault. The unit test checks that notes follow their unit when its folder changes, and another that an explained Python module survives a change of module path.
+
+The tests do not cover the pattern kind or the picture rename on a unit move in detail. Neither do they cover the case where the target place is occupied by a file outside the manifest.
+
+## Gotchas
+
+- Nothing moves on the ambiguous case. Two old notes and one new, or the reverse, with no git evidence, carry nothing.
+- Names are unique across the vault because links resolve by name. A moved note may therefore keep an old name like `Motion Module (mui)` instead of the new planned one.
+- A target path that exists on disk but is unknown to the manifest blocks the move.
+- The functions return renames only. If the run fails before it writes, no file has moved.
 
 ## See also
 

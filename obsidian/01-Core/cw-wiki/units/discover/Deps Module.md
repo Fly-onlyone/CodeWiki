@@ -6,16 +6,19 @@ tags: [core, cw-wiki, module]
 
 > The last step of discovery: which unit depends on which.
 
+## What it does
+
+Once the units are known, CodeWiki must say which unit depends on which. These links feed the crate flow note and the dependency views. This module is the last step of discovery. It reads each language's own declarations first (project references, `go.mod`, CMake links, `package.json`) and falls back to imports between files.
+
 ## Source
 
 - `crates/cw-wiki/src/units/discover/deps.rs` — module `cw_wiki::units::discover::deps`
 
 ## How it works
 
-1. `Ctx::link_units` in [[cw-wiki]] calls `csharp_deps`. `csharp_deps` calls `parent_dir` in [[Units Module]], then `xml_elements`, then `xml_attribute` (both in [[Xml Module]]), then `resolve_relative` in [[Units Module]].
-2. `Ctx::link_units` in [[cw-wiki]] calls `go_deps`. `go_deps` calls `parse_go_mod` in [[Gomod Module]], then `resolve_relative` in [[Units Module]].
+`Ctx::link_units` runs the steps. `csharp_deps` reads `ProjectReference` elements of each `.csproj` and resolves the relative path to another unit's project. `go_deps` parses `go.mod` and matches `require` paths and `replace` entries to the Go modules of the repository, including replaces by a local path. `c_deps` follows CMake target links to other targets' units. Units found this way are collected in a `referencing` set and take their declared dependencies.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`js_deps` then adds package dependencies from `package.json` when the dependency name is another package of the repository. Last, `import_deps` adds an edge for each import between files of different units, but only for units that are not in `referencing`: a unit with declared dependencies is not guessed at from its imports. `link_units` also sets `c_tests` when CMake lists tests or a test file is C family.
 
 ## Items
 
@@ -36,6 +39,13 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- A unit that declares dependencies gets no import-based ones. A C# project that references nothing is read from imports like other languages.
+- Self-references are dropped and names are deduplicated.
+- Go `replace` entries count only when they point to a path inside the repository.
+- No test file reaches this code within three steps, as the index sees it.
 
 ## See also
 

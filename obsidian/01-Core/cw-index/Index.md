@@ -102,7 +102,7 @@ The inline tests use an in-memory `Index` and one temporary file. They hold in p
 - `set_meta` replaces an earlier value, `meta` is `None` before any write, and metrics round-trip.
 - An index file in a folder that did not exist is created, and its data is still there when it is opened again.
 
-The analysis tests of [[Tests of cw-wiki]] use `Index` only as a fixture: they fill an in-memory index and check the reports built on it. A failure there points at the report code before it points at the store.
+The analysis tests of [[Tests of cw-wiki]], including the health, security, test-map and briefing tests, use `Index` only as a fixture: they fill an in-memory index and check the reports built on it. A failure there points at the report code before it points at the store.
 
 What no test protects: the wipe when `SCHEMA_VERSION` differs, the WAL setting, the silent loss of a symbol with a repeated qualified name, the read-back of an unknown symbol or edge kind, a stored external-use row that does not decode, and `%` in a search needle.
 

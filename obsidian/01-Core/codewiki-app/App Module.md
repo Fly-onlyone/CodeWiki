@@ -6,9 +6,19 @@ tags: [core, codewiki-app, module]
 
 > The app's view, `AppView`, by part: each file holds one group of its methods.
 
+## What it does
+
+The app's main view, `AppView`, is large. This module is its table of contents: it holds no logic of its own and only splits the view's methods over files, one file for each group: the toolbar, the tabs, the find card, the menus, the page, the graph, diagram drawing and so on. A developer looking for where a window feature lives starts here and opens the file with the matching name.
+
 ## Source
 
 - `crates/codewiki-app/src/app/mod.rs` — module `codewiki_app::app`
+
+## How it works
+
+The file declares every part as a private submodule (`commands`, `connect`, `find_card`, `toolbar`, `tabs` and the rest). Each part is an `impl AppView` block, so Rust joins them into one type. Only four parts are re-exported to the rest of the crate with `pub(crate) use`: `diagram_draw`, `menus`, `render` and `repos`, plus `tabs`. The other parts keep their free functions private or reach callers through `AppView` methods.
+
+The tests sit in `tests` next to this file, under `#[cfg(test)]`. They check pure helpers that live in the parts, such as the find card layout, the toolbar fitting, the repository list and the window title.
 
 ## Items
 
@@ -32,6 +42,17 @@ Submodules: [[Diagram Draw Module]], [[Find Card Module]], [[Graph View Module]]
 ```sh
 cargo test -p codewiki-app app::tests::
 ```
+
+## What the tests protect
+
+The tests check the window's measures that do not need a screen: the layout rules hold at every zoom, the find card gives up its parts in a fixed order to stay inside its page, and the toolbar drops labels before it runs past its edge. They also hold the search hint short enough never to be cut, the zoom key parsing, the first window staying inside the free part of the screen, how the repository list splits present from missing, and how a linked worktree is recognised. Further cases check that closing stops only a local backend and not during an update, that the title names the repository except on Home, and that the Open Recent list is newest first, leaves out the open project and has as many rows as the tray.
+
+Nothing here draws a window or runs a GPUI event loop. The methods of `AppView` that touch focus, menus, tabs or the page are not covered by these tests; the guest test script covers them.
+
+## Gotchas
+
+- The list of submodules is the only place that decides what the rest of the crate can see. A new part that other files need must be added to the `pub(crate) use` lines.
+- A method may sit in a part that does not match its name. Search for the method name, not the file name.
 
 ## See also
 

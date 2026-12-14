@@ -109,6 +109,7 @@ What they leave unprotected: spawning the real `codewiki serve`, the missing con
 - An unparsable version counts as not older, so that backend is kept.
 - The backend child is started with no console window on Windows.
 - `check_remote` needs a token: passed in, or saved for the same address.
+- `is_loopback_url` only reads the address text; it looks nothing up, so a name that points to this machine but is not `localhost` does not count as loopback.
 - Error answers are not turned into transport errors. The agent is built with `http_status_as_error(false)` so the JSON message reaches the caller.
 - Log only what `noted` logs. The HTTP client's own Debug lines hold the full address, the token and the bytes sent; `cw_core::logs` drops every Debug and Trace line of other crates for that reason, and a test checks that a request leaves no token, query or body in the log.
 

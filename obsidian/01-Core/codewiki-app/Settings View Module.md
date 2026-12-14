@@ -16,15 +16,13 @@ This is the live Settings page: categories on the left, the chosen category's pa
 
 ## How it works
 
-`State` holds what the page remembers between frames: one text input per `FieldId`, what the backend last said each field holds, news beside each field, the open select menu, the embedding job and models, the kept-folders list, the auto explain switch with its count, and the two agent switches (`agents_open`, `agents_close`).
+`State` holds what the page remembers between frames: one text input per `FieldId`, what the backend last said each field holds, news beside each field, the open select menu, the embedding job and models, the kept-folders list, the auto explain switch with its count, the proposal review mode, and the agent switches (`agents_open`, `agents_close`, `agents_facts`).
 
-`open_settings` shows the page, resets connect news, re-reads the kept-folder list, the auto explain files and the two agent switches (another program may change them), fills the remote address field, and loads the backend settings. On the Search category it also loads the embedding job and models. Moving between categories does not add history, so Back leaves Settings in one step.
+`open_settings` shows the page, resets connect news, re-reads the kept-folder list, the auto explain files, the review mode and the agent switches (another program may change them), fills the remote address field, and loads the backend settings. On the Search category it also loads the embedding job and models. Moving between categories does not add history, so Back leaves Settings in one step.
 
-`settings_frame` builds the page model each frame. Themes come from `themes::entries`, dark ones first. The model also carries zoom, motion, backdrop, tab switches, the sidebar memory, the log level and the state of error reports. `run_settings_action` runs the controls. `Action::LogLevel` saves the level in the app's preferences and applies it at once. The auto explain switch and count, and `Action::AgentsOpen` and `Action::AgentsClose`, are saved to files in the data folder (`agent_projects::save_open` and `save_close`), not through the backend. A failed save logs a warning and shows an error line.
+`settings_frame` builds the page model each frame. Themes come from `themes::entries`, dark ones first. `run_settings_action` runs the controls. `Action::LogLevel` saves the level in the app's preferences and applies it at once. The auto explain switch and count, the review mode and the agent switches are saved to files in the data folder, not through the backend. A review choice goes through `settings_pages::review_step`: Approve everything is first only armed. A failed save logs a warning and shows an error line.
 
 A saved backend change is a `PUT /v1/settings` with a small body from `change`, sent by `put_settings`. `changes_the_embedder` tells whether the embedder is touched. While an embedding job runs, the app asks again every second, and `job_ended` notices when it stops. The list of embedding models is probed with a retry that backs off. A backend on another machine is not asked for the job or models. Its address and token are checked together by `connect_remote` before `switch_backend` uses them.
-
-The app reads the list of folders kept from coding agents itself (`read_agents_off`).
 
 ## Items
 

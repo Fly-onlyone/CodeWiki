@@ -22,7 +22,7 @@ There are three public ways to take text from a comment.
 - `doc_body` gives the whole comment for a note. With `after_first_sentence` it leaves the summary out, for a note whose summary already is that sentence.
 - `item_text` gives a comment as the text of one list item. Paragraphs run on as one, nested lists follow as indented items, and code blocks are dropped.
 
-`doc_body` and `item_text` both call `blocks`. It reads the comment line by line into parts: running text, a label, a list, a code block or a table. A heading such as `# Errors` becomes a label, since a note takes headings only from its template. `doc_tag` turns Javadoc and JSDoc tags such as `@param` and `@returns` into list items. `clean_line` then runs `inline_tags` and `clean_inline` over each line, and rewrites any code span that would read as a line reference.
+`doc_body` and `item_text` both call `blocks`. It reads the comment line by line into parts: running text, a label, a list, a code block or a table. A heading such as `# Errors` becomes a label, since a note takes headings only from its template; `underline` does the same for a heading written with an underline on the next line. `push_tag` and `doc_tag` turn Javadoc and JSDoc tags such as `@param` and `@returns` into list items, and drop the tags that say nothing, with their following lines. `push_body` handles table rows, list items and paragraph lines. `clean_line` then runs `inline_tags` and `clean_inline` over each line, and rewrites any code span that would read as a line reference.
 
 `clean_inline` keeps code spans as written. It turns rustdoc links into plain text, and Markdown links keep only their text. It defuses wikilink brackets, drops a `#` that would read as a tag, and squeezes whitespace.
 

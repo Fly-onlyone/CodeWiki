@@ -8,9 +8,9 @@ tags: [core, codewiki-mcp]
 
 ## What it does
 
-`codewiki-mcp` is the program a coding agent starts to use CodeWiki. It speaks the Model Context Protocol (MCP) over standard input and output, with the `rmcp` library. It holds no data of its own. Each of its 29 tools, such as `get_context`, `search_codebase` or `submit_note`, becomes an HTTP call to the CodeWiki backend through [[cw-client]]. The answer is turned into text an agent reads easily. Two tools manage the project list itself: `open_project` and `close_project`.
+`codewiki-mcp` is the program a coding agent starts to use CodeWiki. It speaks the Model Context Protocol (MCP) over standard input and output, with the `rmcp` library. It holds no data of its own. Each of its tools, such as `get_context`, `search_codebase` or `submit_note`, becomes an HTTP call to the CodeWiki backend through [[cw-client]]. The answer is turned into text an agent reads easily. Two tools manage the project list itself: `open_project` and `close_project`.
 
-Standard output carries the protocol, so nothing else may be printed there. Logs go to the log file and to standard error.
+Standard output carries the protocol, so nothing else may be printed there. Logs go to the log file `mcp.log` and to standard error.
 
 ## Source
 

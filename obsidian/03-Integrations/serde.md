@@ -54,6 +54,7 @@ No sign-in. serde holds no secret and talks to no service.
 - On the MCP side, a doc comment on a parameter field is the text an agent reads, and every optional parameter needs `default`. Editing a comment changes the tool's description. This holds for the parameter structs of `open_project` and `close_project` as for the others.
 - An unknown field in a request body is ignored unless the type says otherwise, so a misspelled option fails silently.
 - In the index store, a crate that fails to decode is an error, but the column of symbol `attrs` and a dependency name list fall back to empty.
+- The workflow reader in `cw-parse` does not derive its YAML tree. It writes `Deserialize` by hand with visitors, so every scalar key and value becomes text with its byte position, and it reads through `serde_saphyr` with size limits and duplicate keys refused.
 
 ## See also
 

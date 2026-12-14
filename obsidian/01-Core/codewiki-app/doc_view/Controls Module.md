@@ -6,21 +6,23 @@ tags: [core, codewiki-app, module]
 
 > The controls of a settings page as `doc_view` draws them: a row with its label, help and note, a select and a secret.
 
+## What it does
+
+This file draws the controls of a settings page: a setting's row, a select, and a secret field such as a token. A row has the setting's name and help text on the left and its control on the right, with a line under the control for a lock reason or the result of the last change.
+
 ## Source
 
 - `crates/codewiki-app/src/doc_view/controls.rs` — module `codewiki_app::doc_view::controls`
 
 ## How it works
 
-1. `draw` in [[Doc View Module]] calls `under`.
-2. `choices_row` and `draw` in [[Doc View Module]] call `setting_row`. `setting_row` calls `row`.
-3. `draw_setting` in [[Doc View Module]] calls `row`. `row` calls `caption`.
-4. `draw` in [[Doc View Module]] calls `select_control`. `select_control` calls `choice_tint`.
-5. `AppView::settings_menu_view` in [[codewiki-app]] calls `choice_tint`. `choice_tint` calls `entries`, then `glyph_tint` (both in [[Themes Module]]), then `tint` in [[Icons Module]].
+`setting_row` and `row` lay out one setting. The name is pushed down so it sits on the middle line of a 40 px control. With `fill`, the control side takes all the room left, for a long value such as a folder.
 
-1 more entry point: `secret_control`.
+`under` decides the line below a control: first the reason it is locked, else the news of its last change ("Saving…", "Saved", or the error), each in its own tone. `caption` draws that line.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`select_control` draws a closed select. Without page controls it shows plain text. Otherwise it records where the control is on screen, so the list can hang under it, and a click asks the owner to open the list with a `SelectRequest`. With `typeahead`, typing on the closed select picks the matching option and runs its action. `choice_tint` colors an option's icon: a theme's icon takes a color of that theme, other icons take the hue of their kind.
+
+`secret_control` has four states. Locked shows the reason. A saved secret shows what is known of it with Replace and Remove buttons. Otherwise a text field appears, with Cancel while typing over a saved one.
 
 ## Items
 
@@ -52,6 +54,13 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- The secret's row keeps the control's height in every state, so the page does not jump when it changes.
+- A select's list is not drawn here. The control only asks for it, and a missing `controls` handle falls back to read-only text.
+- Widths come from the settings layout constants, so changing them changes every settings row.
+- No test file reaches this code.
 
 ## See also
 

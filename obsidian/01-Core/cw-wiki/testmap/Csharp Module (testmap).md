@@ -6,18 +6,21 @@ tags: [core, cw-wiki, module]
 
 > C# tests: the methods that carry a test framework's attribute, run by `dotnet test` on the project nearest above the file, narrowed to the file's test classes under VSTest.
 
+## What it does
+
+This is the C# entry of the test map. It finds test methods, which are methods that carry a test framework attribute. It names them `Class.method`, and it builds the `dotnet test` command that runs them. A developer uses the result to know which tests to run after a change.
+
 ## Source
 
 - `crates/cw-wiki/src/testmap/csharp.rs` — module `cw_wiki::testmap::csharp`
 
 ## How it works
 
-What the functions of this module call:
+`is_test_file` accepts a file named or placed like tests, or a file below a project that the scan marked as a test project. `project` finds the project file by walking up from the file's folder.
 
-1. `CSharpTests::is_test_file` calls `is_test_file` in [[Detect Module]], then `CSharpTests::project`.
-2. `CSharpTests::command` calls `CSharpTests::project`, then `xml_elements`, then `xml_attribute` (both in [[Xml Module]]), then `CSharpTests::test_types`. `CSharpTests::test_types` calls `is_csharp_test`.
+`command` starts with `dotnet test <project>`. When the project uses VSTest (it references `Microsoft.NET.Test.Sdk` and `global.json` does not name Microsoft.Testing.Platform), it adds `--filter` with `FullyQualifiedName~<Type>` for each outermost test type of the file, joined by `|`. `test_types` walks up the parent chain to the outermost type, because a filter on it matches nested types too. Under Microsoft.Testing.Platform the filter syntax differs, so the project runs whole.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`commands` merges the per-file commands: one run per project, with the union of the classes. One file with no filter makes the whole project run.
 
 ## Items
 
@@ -46,6 +49,16 @@ Calls are listed in the order of the source; a condition or a loop around a call
 cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
+
+## What the tests protect
+
+The C# testmap tests check that tests are mapped and named, that the right `dotnet test` command comes out, and that a change lists the tests it can break. They leave open the Microsoft.Testing.Platform branch and the merge of several files into one run, which no test I read names.
+
+## Gotchas
+
+- Nested test classes are covered by the filter on the outermost type only.
+- The project is the nearest project file above the file. A solution-level run is never produced.
+- The `--filter` text is parsed back apart in `commands`, so its format must stay as written.
 
 ## See also
 

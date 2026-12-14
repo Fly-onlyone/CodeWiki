@@ -8,7 +8,7 @@ tags: [core, cw-parse]
 
 ## What it does
 
-What a component provides is its own first segments and what the components it leads to provide, up to `GLOB_HOPS` away. A component with one link holds that link and no copy of its names, so a chain of targets costs a little for each; one with several links holds the union, which is then shared by every target that leads to it.
+A `Comp` stands for a set of glob targets that can all reach each other, plus the targets they lead to. It answers one question for the resolver: may a glob import provide a name that starts with this segment? It stores each name set once and shares it, so large barrels of globs stay cheap in memory.
 
 ## Source
 
@@ -16,12 +16,9 @@ What a component provides is its own first segments and what the components it l
 
 ## How it works
 
-What the functions of this type call:
+A component has `own` names, an `open` flag, `links` to other components, and optionally `all`, the union of everything within `GLOB_HOPS`. With one link it stores no copy of names. With several links it stores `all` and the walk stops there.
 
-1. `provides` calls `names`.
-2. `closure` calls `walk`, then `names`.
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`provides` checks `open` and the names, then follows the first link, one line of components. `walk` visits breadth-first, nearest first, with a seen set so cycles end, until the visitor returns true. `closure` uses `walk` to collect names. It returns `Closure::Open` when it meets an open component, or `Closure::TooMany` when the set grows past `room`. Otherwise it returns `Closure::Names`. `names` returns `all` when present, else `own`.
 
 ## Items
 
@@ -61,6 +58,16 @@ cargo test -p cw-wiki --test gitintel
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+No test targets `Comp` directly. The cw-wiki integration tests run the whole indexer on fixture repositories, so this code runs only when a fixture uses glob imports. I found no check I could name for hop limits, open components, the `TooMany` cutoff, or the iterative drop. A bug here could pass these tests unnoticed.
+
+## Gotchas
+
+- `provides` assumes a component without `all` has at most one link. It only asserts this in debug builds, and in release it follows the first link only.
+- `walk` does not go past a component that holds `all`, since that already holds the union.
+- `Drop` is written by hand to avoid deep recursion on long chains. Keep that when changing the fields.
 
 ## See also
 

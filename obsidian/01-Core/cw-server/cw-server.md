@@ -19,11 +19,11 @@ cw-server is the HTTP API of the CodeWiki backend. It serves data only, with no 
 
 ## How it works
 
-`serve` binds the address, tells the caller the bound port through `on_bound` (useful for port 0), and builds the shared state with `state`. It then points semantic search at the embedder named in the settings and sets a one second inline embedding budget (`INLINE_BUDGET`). On a blocking task it takes the write lock and tidies the repository list with `mark_worktrees` and `prune_worktrees`, then starts `embed_job::resume`. At last it runs axum with `api::routes`.
+`serve` binds the address, tells the caller the bound port through `on_bound` (useful for port 0), and builds the shared state with `state`. It then makes the settings in effect the embedder of semantic search through `Host::configure_embedder`, and sets a one second inline embedding budget (`INLINE_BUDGET`). On a blocking task it takes the write lock and tidies the repository list with `mark_worktrees` and `prune_worktrees`, then starts `embed_job::resume`. At last it runs axum with `api::routes`.
 
 The stop future ends on the caller's `shutdown` future or on the `stop` notify of `POST /v1/shutdown`. It also closes the embedding job, so a background job does not keep the process alive. Running requests finish first.
 
-`router` builds the same router without a socket, for tests. `ServerConfig` holds the data folder, token, optional webhook secret, whether settings are writable, an environment reader and a `Host`. Tests replace `Host` and the reader, so no model server is called. The status route also reports pending proposals by their ids, counted in the background by the [[Pending Module]]. See [[Api Module]] for routes and [[Inner]] for shared state.
+`router` builds the same router without a socket, for tests, and skips the start-up steps. `ServerConfig` holds the data folder, token, optional webhook secret, whether settings are writable, an environment reader and a `Host`. `Host` holds two hooks: `embedder`, which the background job asks for the embedder, and `configure_embedder`, which applies the settings to the process. Tests replace the `Host` and the reader, so no model server is called. The status route also reports pending proposals by their ids, counted in the background by the [[Pending Module]]. See [[Api Module]] for routes and [[Inner]] for shared state.
 
 ## Items
 
@@ -88,9 +88,9 @@ The API suite holds:
 - The repository flow: register, update, read notes, test and analysis routes, workspace and contracts views, linked worktrees, proposals approved or rejected, and the git webhook (off without a secret, signed when on).
 - Agents explain a note through the routes, and claims on waiting notes are lent to one agent, freed on save, and kept after a refused submit.
 
-The job suite holds the background embedding job: one job at a time, cancel, failure with a reason, retry after a successful Test, and one try at start.
+The job suite is a program of its own, since it sets the process's embedder. It holds the background embedding job: one job at a time, cancel, failure with a reason, retry after a successful Test, and one try at start.
 
-Unprotected: the one second inline budget, the startup tidying of worktrees under the write lock, the bridge client header handling beyond the status count, and `serve` failing to bind.
+Unprotected: the one second inline budget, the start-up tidying of worktrees under the write lock, the default `Host` (tests always replace it), the bridge client header beyond the status count, and `serve` failing to bind.
 
 ## Gotchas
 

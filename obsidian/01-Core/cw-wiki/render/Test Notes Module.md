@@ -16,13 +16,13 @@ This module writes the facts about tests into the wiki. Three places use it: the
 
 ## How it works
 
-`tested` runs once when the render context is made. For each module and type note it takes the nearest test files from the test map, plus the files with inline tests, and records them. For a crate it uses the tests of the crate's own unit: suite notes and inline tests, with the commands from the commands module (`cargo test -p` for a crate). A crate with no test of its own reads like a module note. The result is a map from note id to what reaches it.
+`tested` runs once when the render context is made. For each module and type note it takes the nearest test files from the test map, plus the files with inline tests. For a crate it uses the tests of the crate's own unit: suite notes and inline tests, with the commands from the commands module (`cargo test -p` for a crate). A crate with no test of its own reads like a module note, over all the files of its unit. The result is a map from note id to what reaches it.
 
-The `Tested by` text then depends on that record. With tests it lists them, links the suite notes and gives the commands. With none within the near distance it says either that no test reaches the code at all, or that no test file reaches it within three steps, when a test reaches it only from farther away.
+`tested_by` writes the `Tested by` text from that record. With tests it lists them (files grouped under the suite that holds them, or suite links for a crate) and gives the commands in a `sh` fence. With none within the near distance it says either that no test reaches the code at all, or that no test file reaches it within three steps, when a test reaches it only from farther away.
 
-The suite note renderer lists the first files of the suite with their test names up to a cap, adds the command that runs each file, links the notes of the code it protects up to a cap, and counts the rest. The Testing guide holds the test commands of the operations note, the counts, and the files no test reaches up to a cap, and it links every suite.
+`render_suite` lists the first files of a suite with their test names and the command that runs each file. `protects` links the code notes whose `Tested by` names a file of the suite, up to a cap, and counts the rest. `render_testing` writes the Testing guide: the test commands of the operations note, the counts, and the files no test reaches up to a cap, with a link to every suite.
 
-Every file path and unit name that goes into a note passes through `path_span`, so an odd name cannot break the text. `code` serves test names and commands: it puts text in a code span only when a span can hold it as written, and refuses empty text, a backtick, a line break, or text that reads like a file with a line number.
+Every file path and unit name that goes into a note passes through `path_span`, so an odd name cannot break the text. `code` serves test names and commands: it refuses empty text, a backtick, a line break, or text that reads like a file with a line number.
 
 ## Items
 

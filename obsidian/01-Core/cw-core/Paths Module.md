@@ -74,13 +74,13 @@ cargo test -p cw-wiki --test briefing
 
 The unit tests inside `crates/cw-core/src/paths.rs` hold these promises:
 
-- `repo_id` is stable and safe as a file name.
-- `data_dir` takes the variable first, then the app folder.
-- A development build keeps folders and a name of its own, and a release build uses the installed folders and name. This is what keeps a run from the sources away from an installed CodeWiki's backend and index.
+- `repo_id` is stable (a path written with backslashes, capitals or a trailing slash gives the same id), safe as a file name, and differs for different folders.
+- `data_dir` takes the variable first, then the app folder. An empty variable counts as unset, and `XDG_DATA_HOME` is used when `LOCALAPPDATA` is missing.
+- A development build keeps folders and a name of its own, and a release build uses the installed folders and name. This keeps a run from the sources away from an installed CodeWiki's backend and index.
 
-The integration suites that list this module (for example `crates/cw-wiki/tests/briefing.rs` and `crates/cw-server/tests/api.rs`) reach it because they set `CODEWIKI_DATA_DIR` to a temporary folder and let the code find indexes and settings there. That shows the override works in practice, but they check their own behaviour, not the paths.
+The suites that list this module (`crates/cw-server/tests/api/settings.rs`, `crates/cw-server/tests/embed_job.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/codewiki/tests/proposals_cli.rs` and others) reach it indirectly. They pass a temporary folder as the data folder, as `CODEWIKI_DATA_DIR` or as a field of the server's state, and then code finds its index and files there. That shows the override works in practice. They check their own behaviour, not the paths.
 
-Left unprotected: the fallback chain below the first two choices (`XDG_DATA_HOME`, `~/.local/share`, `.codewiki-data`), the empty variable counting as unset, the case folding in `repo_id`, the fallback when `canonicalize` fails, and the exact location of `index_path`.
+Left unprotected: the last fallbacks (`HOME`, then `.codewiki-data`), the fallback when `canonicalize` fails, and the exact location of `index_path`.
 
 ## Gotchas
 

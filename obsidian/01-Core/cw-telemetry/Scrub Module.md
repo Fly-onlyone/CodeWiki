@@ -22,7 +22,7 @@ The log integration adds a context of free-form fields (`Context::Other`) to eac
 
 At last `event` tags the event with the program name. `breadcrumb` scrubs one breadcrumb message.
 
-`paths` scans the text and, at each position, asks `path_at` whether an absolute Windows path starts there. Three forms count: a drive (`C:\` or `D:/`), a share (`\\server\`) and the verbatim prefix (`\\?\`). The path runs until a quote, colon, pipe, angle bracket or space. Past a space, `continued` looks at the next three words. If one of them holds the path's separator, the path goes on. Trailing sentence punctuation stays outside the path. If nothing matches, `paths` returns the input without copying.
+`paths` scans the text and, at each position, asks `path_at` whether an absolute Windows path starts there. Three forms count: a drive (`C:\` or `D:/`), a share (`\\server\`) and the verbatim prefix (`\\?\`). The path runs until a quote, colon, pipe, angle bracket or space. Past a space, `continued` looks ahead. If one of the next three words holds the path's separator, the path goes on. If one of the next eight words ends in a file extension, the path goes on to that word, so a file name with spaces is not left behind. Trailing sentence punctuation stays outside the path. If nothing matches, `paths` returns the input without copying.
 
 ## Items
 
@@ -58,18 +58,20 @@ cargo test -p cw-telemetry --lib scrub::
 The inline tests hold the privacy promise of a report:
 
 - `paths` replaces absolute Windows paths with the placeholder: drive paths with either slash, shares, the verbatim prefix, quoted and escaped paths, paths in brackets or tuples, and a folder name with a space inside it. Sentence punctuation after a path stays outside it.
+- A file name with spaces, such as a note title, does not leak its tail. A path with no extension in reach ends at the space.
 - Text that only looks like a path is returned untouched and uncopied: URLs, clock times, ratios, a lone backslash, empty text. Text around a path in other scripts keeps its characters.
 - `event` drops the host name, the user, and the request's query, cookies, body, headers and the URL's query and fragment. It scrubs the message, log entry, exception values and breadcrumb messages, cuts loaded program names to file names, and tags the program.
 - The source file of a log record keeps only its name, while other fields of that context are scrubbed and numbers stay.
 - `breadcrumb` loses its paths.
 
-Unprotected: Unix-style paths (the module does not handle them, and no test says so), the three-word look-ahead limit for a path with spaces, the culprit field, the request environment, and anything a log message holds that is not a path, such as a secret.
+Unprotected: Unix-style paths (the module does not handle them, and no test says so), the limits of the look-ahead, the culprit field, the request environment, and anything a log message holds that is not a path, such as a secret.
 
 ## Gotchas
 
 - Only Windows-style absolute paths are found. A Unix path such as `/home/me/x` is not replaced.
 - A path that follows a letter, digit or underscore is not taken as a path start. This keeps text such as `abC:\` from matching.
-- A space inside a path is only followed when a separator shows up within three words. A path with a long space-filled name can be cut short, leaving the tail.
+- A space inside a path is only followed when a separator shows up within three words, or a word with a file extension within eight. A path whose folder name has many spaces and no separator nearby can be cut short, leaving the tail.
+- A word that ends in a dot and letters, such as a sentence that follows a path after a space, can be taken as the file name and swallowed with the path.
 - Scrubbing is a text rule, not a guarantee. Keep secrets out of log messages in the first place.
 
 ## See also

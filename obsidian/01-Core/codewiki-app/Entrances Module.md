@@ -59,6 +59,7 @@ They leave the playing of an entrance unprotected: no test draws a page, checks 
 - `Enter::dialog()` and `Enter::toast()` are not here. They are functions of the crate, used by the palette, the diagram viewer and the toasts. Only page, card and row are the app's.
 - `AppEntrances` must be in scope (`use ... as _`) for `Enter::page()` to resolve.
 - The motion speed setting (`CODEWIKI_MOTION_SCALE`) stretches these entrances through the crate; nothing here reads it.
+- In the doc view only the first strips (fewer than `STAGGER_CAP`) get a card entrance, and only the title, whole blocks and a long table's head. Table rows make their own, quicker entrance.
 
 ## See also
 

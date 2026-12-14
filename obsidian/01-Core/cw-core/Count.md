@@ -61,7 +61,7 @@ The inline tests in the auto-explain file use a temporary data folder and hold t
 - A saved count reads back as saved.
 - `of` caps the waiting notes: `Notes(n)` gives n or fewer, and `All` gives all of them.
 
-The briefing tests in the wiki crate run the session briefing against real git repositories. They show that the batch order the briefing gives follows the count and that the waiting line orders a batch for each host.
+The briefing tests in the wiki crate run the session briefing against real git repositories and use `DEFAULT`. They show that the batch order the briefing gives follows the count and that the waiting line orders a batch for each host.
 
 What they leave unprotected: the settings page and its presets, which no test here reads, and the rule that `save_count` never writes a number below 1, which the round trip does not exercise with zero.
 

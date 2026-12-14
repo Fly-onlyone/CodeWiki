@@ -6,23 +6,19 @@ tags: [core, cw-server, module]
 
 > Settings and the embedding job.
 
+## What it does
+
+This module holds the HTTP routes for the backend's settings and for the background embedding job. The app's settings page reads and changes settings, tests whether the embedder answers, lists the models the embedder's server offers, and starts, watches or cancels an embedding job.
+
 ## Source
 
 - `crates/cw-server/src/api/settings.rs` — module `cw_server::api::settings`
 
 ## How it works
 
-What the functions of this module call:
+`read_settings` returns the settings in effect with each value's origin and no secret. `write_settings` answers 403 when the server is not writable, otherwise calls `settings::change`. `test_embedder` and `embed_models` always answer 200: a failure is reported in the body, so the page can show it.
 
-1. `read_settings` calls `blocking` in [[Api Module]], then `describe` in [[Settings Module (cw-server)]].
-2. `write_settings` calls `blocking` in [[Api Module]], then `change` in [[Settings Module (cw-server)]].
-3. `test_embedder` calls `blocking` in [[Api Module]], then `test_embedder` in [[Settings Module (cw-server)]].
-4. `embed_models` calls `blocking` in [[Api Module]], then `embed_models` in [[Settings Module (cw-server)]].
-5. `read_embed_job` calls `embed_closed`.
-
-2 more entry points: `reembed`, `cancel_embed_job`.
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+The three job routes, `read_embed_job`, `reembed` and `cancel_embed_job`, first call `embed_closed`, which answers 403 when settings are not writable. `reembed` calls `embed_job::start` and answers 202 with the job as it starts, and a refusal when a job already runs. `cancel_embed_job` asks the running job to stop and returns the snapshot. Stored vectors stay and the next job goes on from there.
 
 ## Items
 
@@ -56,6 +52,16 @@ Calls are listed in the order of the source; a condition or a loop around a call
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
+
+## What the tests protect
+
+The embed job tests check that a backend that listens beyond this machine answers no job route, that a job can be started, cancelled and started again after a failure, and that only one runs at a time. The settings route tests (a change of embedder clears the model, unknown embedder names, the embedder test) live in a settings test file beside the listed ones. The always-200 answer of the model list route is not checked in the files listed.
+
+## Gotchas
+
+- A server that listens beyond this machine is read-only for settings and closed for the job routes, because both decide which model server the machine calls, and a holder of the token could otherwise redirect the API key.
+- `test_embedder` and `embed_models` answer 200 even on failure; read the body, not the status.
+- Cancelling keeps the vectors already stored.
 
 ## See also
 

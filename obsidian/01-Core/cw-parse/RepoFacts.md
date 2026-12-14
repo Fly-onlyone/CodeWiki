@@ -6,9 +6,17 @@ tags: [core, cw-parse]
 
 > `RepoFacts` struct defined in `cw_parse::scan`.
 
+## What it does
+
+`RepoFacts` is everything the scanner learned about a repository in one pass: the crates or packages, every file with its hash and size, the symbols, the edges between them, the uses of external packages, the files whose syntax had errors, and the workflow files of GitHub Actions. It is the raw material of the whole wiki. The index, the analyses, the test map and the note generators all start from one `RepoFacts`.
+
 ## Source
 
 - `crates/cw-parse/src/scan.rs` — definition of `RepoFacts`
+
+## How it works
+
+`scan_repo` lists the files of the repository, then builds a `Scan` that first reads what must be known about the whole repository before any file is parsed: crate manifests, JavaScript and TypeScript configuration, Python source roots, Go modules and package names, and the plan for C and C++ headers. Then each file is parsed in turn. A file bigger than the source size limit is recorded with an empty hash and no lines and is not parsed. Symbols are added once for each qualified name, and parts of one C# partial type or one Go package are merged into one symbol. After all files, the scan settles the C family, resolves the edges, and reads the workflow files in `.github/workflows` (sorted by path; a file that cannot be read gets an entry with a problem). The `RepoFacts` is returned.
 
 ## Items
 
@@ -52,6 +60,19 @@ cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 cargo test -p cw-wiki --test testmap
 ```
+
+## What the tests protect
+
+The scan tests inside `crates/cw-parse/src/scan.rs` are split by language (C and C++, C#, Go, JavaScript and TypeScript, JVM, Python) and guard how files, symbols and edges are found. The `cw-wiki` pipeline, health and test-map tests build wikis from small repositories, so they check that the facts produce the expected notes, JavaScript and Python units, and test maps.
+
+They check the effects of the facts more than the struct itself. Very large repositories and unusual layouts are not covered.
+
+## Gotchas
+
+- `files_with_errors` means the facts of those files may be partial, not that the scan failed.
+- Workflow files are read only directly in `.github/workflows`, with a `.yml` or `.yaml` ending, not in subfolders.
+- The struct has no `Clone`; users take what they need from it.
+- Order matters: symbols and edges are resolved only after every file was parsed, so partial scans of a single file do not give the same edges.
 
 ## See also
 

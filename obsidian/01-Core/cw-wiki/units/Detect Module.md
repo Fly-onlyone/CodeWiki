@@ -6,21 +6,21 @@ tags: [core, cw-wiki, module]
 
 > Telling test code and entry points from the rest, in the languages other than Rust.
 
+## What it does
+
+CodeWiki must tell test code from product code, and find where a program starts, in languages other than Rust. Both depend on naming habits and folder layouts, and this module holds those rules. Its answers decide which files count as tests, which functions count as entry points (so they are not reported as dead code), and which files the test map considers.
+
 ## Source
 
 - `crates/cw-wiki/src/units/detect.rs` — module `cw_wiki::units::detect`
 
 ## How it works
 
-1. `python_commands` in [[Commands Module]] and `is_test_symbol` in [[Health Module]], and 10 more, call `is_test_file`. `is_test_file` calls `is_c_test_name`, then `in_jvm_test_set`.
-2. `is_test_symbol` in [[Health Module]] and `is_csharp_test` in [[Csharp Module (testmap)]], and 1 more, call `is_csharp_test_attribute`.
-3. `Ctx::c_tests_target` in [[Discover Module]] and `CTests::is_test_file` in [[CTests]] call `links_a_test_framework`.
-4. `dead_code` in [[Health Module]] and `Ctx::entries_of` in [[Discover Module]] call `is_kotlin_entry`. `is_kotlin_entry` calls `is_test_file`.
-5. `gather` in [[Testmap Module]] and `Ctx::add_group` in [[Discover Module]] call `references_a_test_framework`. `references_a_test_framework` calls `xml_elements`, then `xml_attribute` (both in [[Xml Module]]).
+`is_test_file` is the main check. A path is test code when a folder is named `tests`, `test`, `__tests__`, `spec`, `e2e` or `testing`; when it is a Go file under `testdata`; when it is in a C# project folder like `Core.Tests`; or when its name fits a convention: `test_`, `_test`, `.test.`, `.spec.`, `conftest.py`, Java `Test`/`Tests`/`IT`, C# `Test`/`Tests`, Kotlin with `Spec` or in a test source set, and C or C++ names from `is_c_test_name`.
 
-5 more entry points: `is_c_entry`, `is_jvm_test_file`, `is_test_name`, `is_csharp_entry`, `is_go_entry`.
+`is_jvm_test_file` goes further for the test map and also accepts Gradle source sets such as `src/commonTest`. `is_test_file` leaves them out for Java, because a Java repository's notes must not change.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+Entry checks: `is_c_entry` accepts `main`, `wmain`, `WinMain` and `wWinMain` as free functions outside headers and tests. `is_kotlin_entry`, `is_csharp_entry` and `is_go_entry` do the same for their languages. For C and C# tests, `links_a_test_framework` checks CMake link names and `references_a_test_framework` checks a project file for `IsTestProject` or a test package.
 
 ## Items
 
@@ -69,6 +69,19 @@ cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
+
+## What the tests protect
+
+The test-file tests check that C and C++, C# and Go test files are recognised, and the test map tests rely on this for every language. The briefing and health tests use the same checks to leave test code out of what they report.
+
+Not pinned down one by one: each Kotlin and Java suffix rule, the Kotlin and C# entry signatures, and the list of linked C test libraries.
+
+## Gotchas
+
+- The rules are name-based. A file called `latest.py` is not a test, but a folder called `spec` makes everything under it one.
+- Java source sets are deliberately excluded from `is_test_file`, so old Java notes do not change. Use `is_jvm_test_file` for the test map.
+- `DllMain` is not an entry point: a library calls it.
+- C# attribute names are matched without package prefix and without the `Attribute` suffix.
 
 ## See also
 

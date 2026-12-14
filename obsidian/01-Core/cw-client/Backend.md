@@ -111,6 +111,7 @@ What they leave unprotected: starting a real `codewiki serve` and its console wi
 - `shutdown` limits connecting to 100 ms. The app asks as it quits and GPUI waits only 200 ms; a refused Windows connection otherwise takes about 2 seconds.
 - `stop` waits up to 30 seconds, because the backend finishes running requests first.
 - `hold_starts(true)` makes `start` fail while an update replaces the programs.
+- A start that finds its own child ended says so at once, with the exit status and the path of the backend log, instead of waiting out the 30 seconds. A start that waited for another caller's child starts one new backend, once.
 - The spawned backend gets no console window on Windows. A console made it wait 147 s to serve in a clean-Windows test.
 - Requests time out after 600 seconds, since generation on a large repository can take minutes. `status` uses 3 seconds.
 - Keep tokens out of the log. `noted` logs no query, token or body, and the logger in `cw_core::logs` keeps no Debug or Trace line from other crates, because `ureq` writes the full address with its query and every byte there. A test checks that a request leaves none of them in the log. Do not log a request path without `route`.

@@ -22,15 +22,13 @@ Small helpers read the JSON. `string` gives an empty text for a missing field, `
 
 Search hits go through `hit_groups`, which sorts them under Notes, Symbols and Files. `hit_target` decides what a hit opens, and `plain_snippet` strips Markdown from a snippet.
 
-`proposal_page` shows one review proposal as a diff, and says whether a sync or a coding agent proposed it. A retire proposal goes to `retire_page`, which warns that approving deletes the ticked notes.
+`proposal_page` shows one review proposal as a diff, and says whether a sync or a coding agent proposed it. A proposal that a reviewer agent held opens with a warning that says who held it and why. A retire proposal goes to `retire_page`, which warns that approving deletes the ticked notes.
 
 `sync_page` shows what a sync did. When notes wait it adds stats for notes behind the code, never explained, and without the section about their tests, and an alert with the count. Notes behind but edited by hand are counted apart: no agent's queue lists them.
 
-`waiting_page` shows the queue in the backend's order, each row with why it waits. `kept_by` checks the file system for folders kept from agents.
+`waiting_page` shows the queue in the backend's order, each row with why it waits and whether an agent is writing it. A first alert says whether auto explaining is on.
 
-`home_page` puts the logo first. It adds an alert when a newer release waits, and another when the open repository has no wiki yet. The search block appears only when a project is listed. Then come the Open folder row and the Recent projects list, newest first.
-
-Home's search filters that list in place. With a non-blank query the list is `home_matches`: projects whose name holds the query, then those whose folder matches it (`path_matches`, which uses `word_start` of the [[Find Module]]). The row at `highlight` is the one Enter opens. The Folder not found list is left out.
+`home_page` puts the logo first, then alerts for a newer release or an open repository with no wiki, the search block (only when a project is listed), the Open folder row and the Recent projects list, newest first. Home's search filters that list in place: with a non-blank query the list is `home_matches`, projects whose name holds the query, then those whose folder matches it. The row at `highlight` is the one Enter opens.
 
 ## Items
 

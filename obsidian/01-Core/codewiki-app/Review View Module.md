@@ -10,7 +10,7 @@ tags: [core, codewiki-app, module]
 
 A proposal is a change to a note that the owner edited by hand. A sync makes one when the code under the note changed, and a coding agent makes one when it explains such a note. The text waits until the owner approves or rejects it. This module is the review page of the app: it draws the queue of waiting proposals and runs the decisions.
 
-The queue is at the left, each row with a checkbox, the note, its kind and why it was made. The open proposal is at the right, with the Approve and Reject buttons above it. A click on a row shows its proposal in place, with no history entry. After a decision the queue loads again quietly and the next proposal opens.
+The queue is at the left, each row with a checkbox, the note, its kind and why it was made. A proposal that a reviewer agent held for the owner carries a Held chip. The open proposal is at the right, with the Approve and Reject buttons above it. While the mode is Approve everything, a red alert above them says new proposals are applied without review. A click on a row shows its proposal in place, with no history entry. After a decision the queue loads again quietly and the next proposal opens.
 
 The status poll names what waits in every repository, and new proposals are told to the user (`take_proposal_counts`). What is selected, what opens next and what the user is told is worked out in [[Review Module]].
 
@@ -64,6 +64,7 @@ No test file reaches this code within three steps.
 - The Approve and Reject buttons wrap onto two lines in a narrow window. Without that, Reject ran under the details pane where no click reached it (found at 1024x768 in the clean-Windows test).
 - A proposal that fails to load sets an error, and the error is cleared again once a later proposal loads.
 - With nothing waiting, the queue is not drawn at all and its width is zero.
+- The review mode is read when the page opens, not on every frame, so a change made elsewhere shows after the page is opened again.
 
 ## See also
 

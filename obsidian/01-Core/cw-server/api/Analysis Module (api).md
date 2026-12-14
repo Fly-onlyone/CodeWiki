@@ -6,23 +6,21 @@ tags: [core, cw-server, module]
 
 > Analysis of the history, the health, the tests and the security of a repository.
 
+## What it does
+
+This module holds the HTTP handlers for analysing a repository: commit history and hotspots, file and change risk, blast radius, dead code, documentation drift, file health, decisions, test maps and impacted tests, coverage, security findings and refactoring suggestions. Each handler is thin. It opens the repository, calls the matching function in `cw_wiki`, and returns the result as JSON.
+
 ## Source
 
 - `crates/cw-server/src/api/analysis.rs` — module `cw_server::api::analysis`
 
 ## How it works
 
-What the functions of this module call:
+Every handler runs its work through `blocking`, off the async runtime, and opens the repository with `Repo::open`. Query values are clamped: `limit` is at most 200. Paths from clients have backslashes turned to slashes before use.
 
-1. `history` calls `blocking` in [[Api Module]], then `load` in [[Gitintel Module]], then `Repo::open` in [[Repo (api)]].
-2. `hotspots` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `load`, then `hotspots` (both in [[Gitintel Module]]).
-3. `file_risk` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `load`, then `file_risk` (both in [[Gitintel Module]]).
-4. `blast_radius` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `blast_radius` in [[Gitintel Module]].
-5. `change_risk` calls `blocking` in [[Api Module]], then `Repo::open` in [[Repo (api)]], then `load`, then `working_tree_changes`, then `change_risk` (all in [[Gitintel Module]]).
+`change_risk` and `impacted_tests` take a list of files; when it is empty they use `working_tree_changes` of the repository. `test_map` and `impacted_tests` try to load the vault metadata and add suite note names; if the vault cannot be read the files stay without a note.
 
-12 more entry points: `dead_code`, `doc_drift`, `file_health`, `list_decisions`, `create_decision`, `why`, and 6 more.
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`coverage` returns the stored report, or reads one from a conventional place without storing it. `import_coverage` takes the write lock, reads inline `text` or a `report` path and stores the result. It refuses a path that is not inside the repository. `security` parses `level` and drops findings below it. `create_decision` also takes the write lock.
 
 ## Items
 
@@ -73,6 +71,16 @@ And 3 more items.
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
+
+## What the tests protect
+
+The api tests include tests of the test map, coverage, security and refactor routes. They check coverage import and the stored report, the level filter on security including a bad level, an empty refactor plan and the limit, and suite note names in test routes. The history, hotspots, risk, blast radius, dead code, drift and decision routes have no check I could find in the listed files, so a break there would pass unnoticed.
+
+## Gotchas
+
+- `import_coverage` accepts only paths made of normal parts; `..` or an absolute path gives an invalid error.
+- A fetch of `coverage` with no imported report reads a file but does not save it.
+- Updating the wiki holds the write lock for minutes, so `import_coverage` and `create_decision` wait for it.
 
 ## See also
 

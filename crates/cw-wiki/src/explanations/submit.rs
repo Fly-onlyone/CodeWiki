@@ -140,13 +140,20 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
         return review.file_proposal(&current, &woven.text, offer);
     }
 
+    // What to put back when the record cannot be saved: a note whose file
+    // changed and whose record did not would look edited by hand, and every
+    // later write of it would wait for the owner as a proposal.
+    let undo = Undo::take(&vault, &entry.path, &meta)?;
     let full = vault.join(&entry.path);
     std::fs::write(&full, &woven.text).map_err(|e| Error::io(&full, e))?;
     let saved = meta
         .notes
         .get_mut(&entry.id)
         .ok_or_else(|| Error::not_found(format!("note '{}'", entry.path)))?;
-    record(root, saved, &woven.text, explained, model, &pictures_file)?;
+    if let Err(e) = record(root, saved, &woven.text, explained, model, &pictures_file) {
+        undo.apply(&vault, &entry.path, &current);
+        return Err(e);
+    }
     let sections = saved
         .explained
         .as_ref()
@@ -161,7 +168,10 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
         kept_sections
     };
     let message = (!behind.is_empty()).then(|| still_behind(&behind, &kept));
-    meta.save(&vault)?;
+    if let Err(e) = meta.save(&vault) {
+        undo.apply(&vault, &entry.path, &current);
+        return Err(e);
+    }
     Ok(Outcome::Saved {
         path: entry.path,
         sections,
@@ -171,6 +181,41 @@ pub fn submit(root: &Path, path_or_name: &str, submission: &Submission) -> Resul
         kept,
         message,
     })
+}
+
+/// The state a submission changes, kept so that a submission whose record
+/// cannot be saved puts it all back: the note's pictures and the record.
+struct Undo {
+    pictures: Option<String>,
+    meta: VaultMeta,
+}
+
+impl Undo {
+    fn take(vault: &Path, note_path: &str, meta: &VaultMeta) -> Result<Self> {
+        let pictures = vault.join(cw_illustrate::file_for(note_path));
+        let pictures = match std::fs::read_to_string(&pictures) {
+            Ok(text) => Some(text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(Error::io(&pictures, e)),
+        };
+        Ok(Self {
+            pictures,
+            meta: meta.clone(),
+        })
+    }
+
+    /// Put the note, its pictures and the record back as they were. Each
+    /// step is tried whatever the others do: the error the caller returns
+    /// is the one that made the submission fail.
+    fn apply(&self, vault: &Path, note_path: &str, note: &str) {
+        let _ = std::fs::write(vault.join(note_path), note);
+        let pictures = vault.join(cw_illustrate::file_for(note_path));
+        let _ = match &self.pictures {
+            Some(text) => std::fs::write(&pictures, text),
+            None => std::fs::remove_file(&pictures),
+        };
+        let _ = self.meta.save(vault);
+    }
 }
 
 /// The note as it is on disk, when the agent wrote from it and the code

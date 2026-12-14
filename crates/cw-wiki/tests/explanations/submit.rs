@@ -94,6 +94,36 @@ fn a_submission_is_woven_into_the_note_and_recorded() {
     assert!(!queue.notes.iter().any(|n| n.path == PRICE));
 }
 
+/// When the record of a submission cannot be saved, the note goes back to
+/// what it was: a note whose file changed and whose record did not would
+/// look edited by hand, and no agent could write it again.
+#[test]
+fn a_submission_whose_record_cannot_be_saved_leaves_the_note_as_it_was() {
+    let dir = repo();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    let before = read(&vault, PRICE);
+    let meta_before = VaultMeta::load(&vault).unwrap();
+    let mut sent = submission(root, PRICE, &[("How it works", WORKS), ("Gotchas", GOTCHA)]);
+    sent.pictures = vec![picture("Gotchas", CALLOUT)];
+
+    // A folder where the registry goes: the save of the record fails.
+    let registry = vault.join(".codewiki/registry.json");
+    fs::remove_file(&registry).unwrap();
+    fs::create_dir(&registry).unwrap();
+    assert!(explanations::submit(root, PRICE, &sent).is_err());
+
+    assert_eq!(read(&vault, PRICE), before);
+    assert!(!vault.join(PRICE_PICTURES).exists());
+    fs::remove_dir(&registry).unwrap();
+    let meta_after = VaultMeta::load(&vault).unwrap();
+    assert_eq!(meta_after.notes, meta_before.notes);
+    assert_eq!(entry(root, PRICE).body_hash, cw_vault::body_hash(&before));
+
+    // The same submission goes through once the record can be saved.
+    assert!(matches!(submit(root, PRICE, &sent), Outcome::Saved { .. }));
+}
+
 #[test]
 fn a_note_that_is_behind_comes_first_and_is_cleared_by_writing_again() {
     let dir = repo();

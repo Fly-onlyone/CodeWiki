@@ -52,9 +52,9 @@ Some tests reach spans directly.
 
 - A symbol link shows only the last part of the qualified name, keeps the full name in its `Action::Symbol`, and is set in the code font. A name with no `::` shows whole.
 - `rich` turns backticks into code spans: code between two backticks, plain text around it, no empty spans, an empty string gives an empty line, and an unclosed backtick still shows its text.
-- `plain`, the test helper, reads a line as text without its styling, for text, strong, code, file links and the like. The helper is compiled only for tests, so it is not a promise of the product.
+- `plain`, the test helper, reads a line as text without its styling, for text, strong, code and file links. The helper is compiled only for tests, so it is not a promise of the product.
 
-Another test builds a page with a file link and a note link and checks that the page lists both as actions, so links inside a table cell and a card are found.
+Two page tests reach spans through the page helpers. One builds a page with a file link in a table cell and a note link in a card and checks that `Doc::actions` lists both, so links inside a table cell and a card are found. The other checks that a row's own action comes before its aside actions.
 
 Not protected: `strong`, `code` and `text` themselves (they are used by the others but not checked alone), the `file` link's code flag, the `note` link's non-code flag, and the `From` conversions into table cells beyond what the page test uses. How a span is drawn is the doc view's job, and no test here looks at it.
 

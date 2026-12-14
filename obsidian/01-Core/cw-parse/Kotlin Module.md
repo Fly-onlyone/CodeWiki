@@ -71,19 +71,20 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests call `parse_kotlin` on short sources and check the symbols and facts. They hold these promises:
+The tests in `crates/cw-parse/src/kotlin/tests.rs` call `parse_kotlin` on a sample source and check the symbols and facts. They hold these promises:
 
-- Declarations become the right kinds: classes, interfaces, enums with entries, objects, type aliases, functions and methods. A companion object is no symbol, and a property of a class gives none.
-- Imports are recorded as written.
+- Declarations become the right kinds: classes, interfaces, enums with entries, objects, type aliases, functions and methods. A `fun interface` with a body is an interface and the file stays whole, which is the case `blank_fun_interfaces` exists for. A companion object is no symbol, and a property of a class gives none.
+- An extension function carries `EXTENSION_ATTR`.
+- Imports are recorded as written, including a path through `Companion`.
 - Calls and inheritance are found, and a call knows where it stands. What the grammar reads as a comparison (a generic call shape) is still a call.
 - A signature is one line.
 - A file with no `package` is named after its directory.
 - Tests are found both by annotation and by a class that extends a Kotest spec style.
 - A `.kts` script is parsed, and error nodes keep their parts.
 
-The `pipeline`, test map and health tests of `cw-wiki` scan Kotlin and mixed Java and Kotlin Gradle repositories. They check the written notes, that Java and Kotlin share packages, that a Kotlin test file links to the code it covers, and that dead-code and health checks treat test symbols right. The briefing and explanation tests do not depend on Kotlin parsing.
+The `pipeline`, test map and health tests of `cw-wiki` scan Kotlin and mixed Java and Kotlin Gradle repositories. They check the written notes, that Java and Kotlin share packages, that a Kotlin test file links to the code it covers, and that dead-code and health checks treat test symbols right. The briefing, explanation and JavaScript and Python unit tests that also run this code do not check anything about Kotlin.
 
-Left unprotected: `blank_fun_interfaces` has no test named for it that I found, so the case of a `fun interface` with a body is checked only if the fixtures hold one. Extension functions and `EXTENSION_ATTR`, import aliases, the visibility mapping and destructuring declarations have no test of their own. A grammar update could change node kinds without any inline test noticing for those.
+Left unprotected: the visibility mapping, destructuring declarations and the other grammar limits beyond `fun interface` have no test of their own that I found. A grammar update could change node kinds in a corner the sample does not hold without any test noticing.
 
 ## Gotchas
 

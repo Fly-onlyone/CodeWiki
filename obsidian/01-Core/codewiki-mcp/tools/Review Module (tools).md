@@ -6,17 +6,21 @@ tags: [core, codewiki-mcp, module]
 
 > The tools of the agent that reviews wiki proposals.
 
+## What it does
+
+A proposal is a change to a note that its owner edited by hand, which waits for review instead of being written. When the user turns on auto review, an agent may decide those proposals. This module holds the two tools for that agent: `get_proposals` to list or read proposals, and `decide_proposal` to approve one or hold it for the user. It also holds the text builders for their answers.
+
 ## Source
 
 - `crates/codewiki-mcp/src/tools/review.rs` — module `codewiki_mcp::tools::review`
 
 ## How it works
 
-1. `Bridge::decide_proposal` in [[codewiki-mcp]] calls `one_line`.
-2. `Bridge::get_proposals` in [[codewiki-mcp]] calls `proposals_text`. `proposals_text` calls `pending_rows`, then `held_text`, then `field` in [[Format Module]], then `proposal_subject`. `held_text` calls `field` in [[Format Module]]. `proposal_subject` calls `field`, then `rows` (both in [[Format Module]]).
-3. `Bridge::get_proposals` in [[codewiki-mcp]] calls `proposal_text`. `proposal_text` calls `field` in [[Format Module]], then `proposal_subject`, then `held_text`, then `rows` in [[Format Module]].
+`get_proposals` without an id lists the pending proposals, one line each: id, kind, the note, and the reason. Proposals a reviewer already held come last, marked to skip. With an id it shows the proposal in full: what a retire proposal would delete, who wrote it, and the diff, cut at 400 lines.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`decide_proposal` reads the owner's switch at every call, so a change in the app reaches a reviewer that is running. If auto review is not on, it answers that the user decides. It requires the agent's own model id, trims it to one line and 80 characters, and records the decision as auto review with that id.
+
+On approve, it first reads the proposal. A retire proposal (which deletes notes) is never approved: the agent is told to hold it. Otherwise it asks the backend to approve, which writes the text into the note. On hold, a one-line reason is required, and the user reads it later. Any other decision word is refused: a reviewer never rejects.
 
 ## Items
 
@@ -43,6 +47,13 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- Refusals are normal text, not errors, so the agent reads them and goes on.
+- Deleting notes always waits for the user, even with auto review on.
+- Held proposals still count as pending, but the list tells the agent to skip them.
+- A proposal with no kind is shown as the sync kind.
 
 ## See also
 

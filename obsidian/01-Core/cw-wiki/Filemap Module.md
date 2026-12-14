@@ -96,8 +96,9 @@ Left unprotected: the exact one-line summaries of units and folders, the file li
 
 - A folder note id names the place only, so a change in a neighbour never renames it.
 - Unit slugs must not clash with folders parsed units already use; `unique` adds `-2`, `-3` and so on, ignoring case.
-- A note lists at most `MAX_FILES_LISTED` files, the largest by lines, and ends with a line that counts the rest. It cites at most `MAX_SOURCES` source files, so the rest are only counted.
+- A note lists at most 40 files (`MAX_FILES_LISTED`), the largest by lines, and ends with a line that counts the rest. It cites at most 10 source files (`MAX_SOURCES`), so the rest are only counted.
 - A file with no lines read shows its size in bytes, or `empty`.
+- At most 300 folders get a note (`MAX_FOLDER_NOTES`); the smallest in lines go first, except those an agent explained.
 
 ## See also
 

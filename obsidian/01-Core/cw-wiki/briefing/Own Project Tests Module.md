@@ -6,9 +6,17 @@ tags: [core, cw-wiki, module]
 
 > Module `cw_wiki::briefing::own_project_tests` defining 27 items, including `note`, `card`, and `NOTE`.
 
+## What it does
+
+This is the unit test module for the briefing code that works on a project's own wiki: the edit and search detection of the [[Edit Module]] and the card text of the [[Card Module]]. It holds only tests and their helpers, and no production code.
+
 ## Source
 
 - `crates/cw-wiki/src/briefing/own_project_tests.rs` — module `cw_wiki::briefing::own_project_tests`
+
+## How it works
+
+Helpers build the inputs. `call` makes a hook input from a tool name and its input. `note` makes a `NoteEntry` with given sources, and `ids` lists the ids a choice picked. `card` makes a `Card` from text, other notes and importers. `project_with_notes` writes a vault in a temporary folder with a note that cites a source file and a crate note that cites it too, with a given hash. The tests then call the public functions of the two modules and compare the result. Run one test with `cargo test -p cw-wiki --lib briefing::own_project_tests::` followed by its name.
 
 ## Items
 
@@ -41,6 +49,15 @@ And 19 more private items with no comment.
 ```sh
 cargo test -p cw-wiki --lib briefing::own_project_tests::
 ```
+
+## What the tests protect
+
+These tests hold in place: patch parsing; which tools edit for each host; which commands count as a search; the search reminder; path resolution that never looks at another machine; which note is chosen for a file; the card layout, with the label first, what the note says, a line when the note is older than the file, and facts-only notes; the cut order at the cap, `Tested by` first and the label never cut; protection against a note that mimics the hook's lines; the importers from the backend; and a vault that gives or does not give a note, stale or not. They do not exercise the hook through a real agent.
+
+## Gotchas
+
+- The tests that touch the vault write to a temporary folder and hash real files, so they depend on the file hash function; a change of hashing breaks the stale tests.
+- The note text used is a fixed constant; changing a card section name in the code changes these results.
 
 ## See also
 

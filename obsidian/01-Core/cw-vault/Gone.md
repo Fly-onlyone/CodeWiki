@@ -25,6 +25,8 @@ The four values:
 
 The verdict functions in [[Gone Module]] choose a value. Approving a retire proposal deletes a note only if it is `Pending`. Rejecting a proposal, or listing a note under keep, turns it into `History`.
 
+A note with any of these values is in the vault but not in the wiki: `live_notes` in [[VaultMeta]] counts only notes whose `gone` is empty, and the waiting queue skips them.
+
 ## Items
 
 Declared as `pub enum Gone`.
@@ -41,7 +43,7 @@ Declared as `pub enum Gone`.
 
 ## Tested by
 
-8 tests inline in `crates/cw-vault/src/manifest.rs`.
+9 tests inline in `crates/cw-vault/src/manifest.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
@@ -58,9 +60,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-An inline test saves a note that is gone and loads it back, and loads an older line written before the field existed. So a kept note keeps its reason across saves, and a manifest from an older version still opens.
+Inline tests save a note that is gone and load it back, and load an older line written before the field existed. So a kept note keeps its reason across saves, and a manifest from an older version still opens.
 
-The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] drive each value through a real sync: a note about deleted code waits in one retire proposal, approving deletes all but the notes left out, rejecting keeps every note as history, written work waits until the deletion is committed, and a note git cannot bring back stays. The API and briefing tests check that the value shows up in the answers an agent and the app read.
+The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] drive the values through a real sync: a note about deleted code waits in one retire proposal, approving deletes all but the notes left out, rejecting keeps every note as history, written work waits until the deletion is committed, a note nobody wrote in goes at once, and a note git cannot bring back stays. The briefing tests check that a note waiting to be retired is not counted as a note of the wiki, and the API tests check that the value reaches the answers the app reads.
 
 Unprotected: that each value is shown the same way everywhere. A new fifth value would load and save fine and fall into no branch of the tests until someone adds one.
 

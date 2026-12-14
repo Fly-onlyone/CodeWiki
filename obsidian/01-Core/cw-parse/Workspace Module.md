@@ -91,7 +91,7 @@ They hold in place:
 - `package_description` folds a multi-line description to one line and gives nothing when there is none.
 - `module_path` maps `lib.rs`, `mod.rs`, plain files, `main.rs`, `tests`, a root crate, `src/bin` files and `build.rs` to the module names.
 
-The `cw-wiki` test files scan fixtures and check the wiki built from these facts. They would show a changed description or version, but not why.
+The `cw-wiki` tests scan fixture repositories and check the wiki built from these facts, so a wrong module path or package list would show there as a wrong note. The briefing, health and submit tests use the scan as setup and assert little about Cargo files themselves.
 
 Left unprotected: `owning_crate` is tested only through `module_path`. A path that is not repo-relative, a crate nested inside another crate's folder, and a dependency table with both a version and a git source are not checked.
 

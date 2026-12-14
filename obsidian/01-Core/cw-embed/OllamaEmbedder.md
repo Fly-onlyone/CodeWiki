@@ -69,7 +69,7 @@ The wire tests start a stand-in server on a local port and let the embedder talk
 
 Inline tests check the response parser and the first-call timeout, which is longer until one call has succeeded.
 
-The server tests use other embedders, not this one, so they say nothing about Ollama.
+`crates/cw-server/tests/embed_job.rs` uses stand-in embedders, not this one, so it says nothing about Ollama.
 
 What they leave unprotected: a batch over 64 texts is never sent, so the splitting is not checked. Clipping of long texts is tested only on the clip helper. No test runs a real Ollama, and the fixtures are written from its documentation.
 

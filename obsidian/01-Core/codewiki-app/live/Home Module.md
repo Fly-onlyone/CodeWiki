@@ -6,18 +6,23 @@ tags: [core, codewiki-app, module]
 
 > Home: the page the app starts on, with every registered project, and what it lists, matches and says of each.
 
+## What it does
+
+This file builds Home, the page the app starts on. It lists every registered project, with a way to open a folder, a search field, offers to update or sync, and a list of projects whose folders went missing. It also decides whether coding agents are kept out of each project's folder, which Home shows with a shield.
+
 ## Source
 
 - `crates/codewiki-app/src/live/home.rs` — module `codewiki_app::live::home`
 
 ## How it works
 
-1. `AppView::refresh_agents_off` in [[codewiki-app]] calls `kept_by`. `kept_by` calls `normalize`, then `covering`, then `blocking` (all in [[Agents Off Module]]).
-2. `AppView::home_shows_search` in [[codewiki-app]] calls `home_has_search`.
-3. `AppView::home_doc` in [[codewiki-app]] calls `home_page`. `home_page` calls `Doc::new` in [[Doc]], then `home_has_search`, then `Row::new` in [[Row]], then `home_matches`, then `by_recency`, then `project_row`, and 1 more. `project_row` calls `Row::new` in [[Row]], then `Aside::new` in [[Doc Module]].
-4. `AppView::home_matches` in [[codewiki-app]] calls `home_matches`. `home_matches` calls `by_recency`, then `path_matches`. `path_matches` calls `word_start` in [[Find Module]].
+`home_page` turns a `HomeInput` into a `Doc`. It adds an update alert when a newer version waits, a sync alert when the open project has no wiki, the search block when any project is listed, and an Open folder row. Under "Recent projects" it lists `by_recency`, which puts opened projects first in the order of the recent list, then the others by name. With a query, `home_matches` filters instead: names that contain the text first, then folders where a folder name or a word in it starts with it (`path_matches`). The highlighted row, which a key would open, shows only while filtering.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`project_row` writes each row's detail line: Open now, worktree marks, the kept-from-agents state, then the path. The marks come first because a long path is cut at its end. Two asides sit on the row: keep agents out or let them in, and remove from list.
+
+Missing projects get their own "Folder not found" section, with a Remove button, and hide while the list is filtered.
+
+`kept_by` works out the `Kept` state from the agents-off entries and the folder.
 
 ## Items
 
@@ -52,6 +57,14 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- A parent entry wins over the folder's own entry: removing the own entry would still leave the folder kept. In that case the button sends the user to Settings.
+- `kept_by` reads the file system and follows links, so the app calls it when Home's data is refreshed, never while a page is built.
+- Home shows the search field only if some project is listed. The app asks the same question before it focuses the field, since an undrawn field would take the keys from everything.
+- A missing folder stays on the list until the user removes it. A drive may only be unplugged.
+- No test file reaches this code through the index, although tests of Home sit in the live module's own tests.
 
 ## See also
 

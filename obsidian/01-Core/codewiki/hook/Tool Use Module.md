@@ -6,15 +6,21 @@ tags: [core, codewiki, module]
 
 > `codewiki hook tool-use`: what an agent is told before a tool call.
 
+## What it does
+
+`codewiki hook tool-use` runs before a coding agent's file or shell tool call. It gives the agent a little context from the wiki at the moment it matters. When the agent works in another project that has a wiki, it says so once. When the agent first edits a file of its own project, it gives a card: what the wiki's note says about that file. At the agent's first search, it reminds it of the search tools. It never refuses a call and never opens the index.
+
 ## Source
 
 - `crates/codewiki/src/hook/tool_use.rs` — module `codewiki::hook::tool_use`
 
 ## How it works
 
-1. `run` in [[Hook Module]] calls `tool_use_hook`. `tool_use_hook` calls `host_of`, then `hook_input_up_to` in [[Hook Module]], then `OwnCall::of`, then `HookPlace::at` in [[HookPlace]], then `tool_place`, then `other_project` (both in [[Briefing Module]]), and 2 more. `OwnCall::of` calls `edit_paths`, then `is_search` (both in [[Edit Module]]).
+`tool_use_hook` runs the cheap checks first. Claude Code with no `CLAUDE_PROJECT_DIR` ends at once. The input (up to 8 MB, because it holds a file's new text) must be a JSON object with a session id. `OwnCall::of` sorts the call into an edit with paths, a search, or other; Codex ends on other. `HookPlace::at` finds the place and ends if the folder is closed to agents.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+For Claude Code, if the call's folder is another project, `other_project_hook` runs and the hook ends. That function checks the closed list, marks the root as judged for this agent before any slow work, skips linked worktrees and the main checkout of the session's own worktree, and prints the briefing from `other_project_briefing`.
+
+Otherwise `own_project_hook` runs, only when the project has a wiki and the owner's facts switch is on. For an edit, `edit_facts` resolves each path, skips files outside the project, in closed folders, in the vault, or already seen, and opens the wiki once for each root. Under the session's lock, `update` chooses again: a file with no note is kept as `none`, the first fifteen cards get full cards (three at most in a call), later files get one line. The backend is then asked who imports each file, within a time budget, in a helper thread. A search gets `search_facts`. The result is printed as hook context and logged with sizes and time only.
 
 ## Items
 
@@ -54,6 +60,15 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test reaches this code.
+
+## Gotchas
+
+- Silence is the answer to everything unclear, including a state that cannot be written, or every call would repeat the text.
+- The state is written before the backend is asked, so a slow backend cannot cause the same card twice.
+- The backend is never started and never called when it is on another machine or the session is in a linked worktree (`backend_skipped`); a loopback address counts as this machine.
+- Cards, lines and reminders are kept for each agent, so a subagent gets its own.
+- A file with no note is kept too, so its later edits stop at the state check; a note added later shows only in another session.
+- Only Claude Code gets the other-project briefing; Codex names no project folder, so its `cwd` is taken from the input.
 
 ## See also
 

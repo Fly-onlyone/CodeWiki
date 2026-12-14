@@ -6,17 +6,23 @@ tags: [core, cw-wiki, module]
 
 > Notes found in the vault that CodeWiki did not write.
 
+## What it does
+
+A vault is a folder of Markdown notes. Some notes in it were not written by CodeWiki: a person wrote them, or an older run did. This module finds those notes on disk and registers them in the manifest (the vault's list of notes) as adopted, so a later run knows them and does not overwrite them. It also holds two small helpers that other generate modules share: `read_optional` and `planned_path`.
+
 ## Source
 
 - `crates/cw-wiki/src/generate/adopt.rs` — module `cw_wiki::generate::adopt`
 
 ## How it works
 
-1. `Run::input_of` in [[cw-wiki]] and `keep_placed_pictures` in [[Generate Module]], and 6 more, call `read_optional`. `read_optional` calls `Error::io` in [[Error]].
-2. `carry_moves` in [[Moves Module]] and `freeze_names` in [[Sync Module]], and 1 more, call `planned_path`. `planned_path` calls `sanitize_name` in [[Registry Module]].
-3. `generate_with` in [[Generate Module]] calls `adopt_existing`. `adopt_existing` calls `list_notes`, then `NoteKind::from_file_name` in [[NoteKind]], then `Error::io` in [[Error]], then `Note::parse` in [[Note Module]], then `adopted_kind`, then `cited_sources`, and 1 more. `list_notes` calls `walk`. `adopted_kind` calls `NoteKind::from_file_name` in [[NoteKind]].
+`adopt_existing` is called once per run from `generate_with`. It builds three lookups: file hashes from the scan, the paths the manifest already knows (lowercased), and the file names already taken. Then it walks the vault with `list_notes`. That walk skips folders that start with a dot, `_Templates` and `_Attachments`, and returns sorted vault-relative paths.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+For each path it skips `README.md` and anything the manifest knows. Wikilinks resolve by note title, so two notes cannot share a name. If a second note has a name that is already taken, it is not adopted. It goes into `report.skipped` and the run goes on. A note whose file name belongs to a special kind (home, index) is exempt from this check.
+
+A note that passes is parsed and entered as `adopted:<path>`. `adopted_kind` picks its kind from the file name first, then from its tags: pattern, integration, decision, glossary, test-suite, ci-workflow, operations, flow. With no match it is a concept. `cited_sources` reads the backticked spans of its `## Source` section and keeps those that name a scanned repository file, once each, with the scan's hash.
+
+`read_optional` turns a missing file into `None` and any other read error into an error. `planned_path` builds the vault path of a planned note from its folder and sanitized title; home and index notes get fixed names.
 
 ## Items
 
@@ -56,6 +62,19 @@ cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+No test here targets adoption alone. The pipeline tests run whole syncs against fixture repositories, and these call `adopt_existing` on every run. The retire tests use hand-written vaults, and one of them checks that duplicate names in an existing vault do not abort the run. The moves tests exercise `planned_path` and `read_optional` through note moves.
+
+What is not pinned down: the tag-to-kind mapping in `adopted_kind`, which folders `list_notes` skips, and the exact sources `cited_sources` keeps. A change to any of these could pass without a test noticing.
+
+## Gotchas
+
+- A duplicate name is skipped, not adopted. It is only reported, so a hand-written note can stay unmanaged without an error.
+- `README.md` at the vault root is never adopted.
+- Adopted notes start with an empty `input_hash`. It is filled when a planned note is first matched to them.
+- `cited_sources` reads every second backtick span of the `Source` section. A stray backtick in that section shifts the pairing.
 
 ## See also
 

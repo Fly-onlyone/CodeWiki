@@ -20,6 +20,8 @@ A small scanner for Rust source, not a parser. The main parser skips unit-test m
 
 `find_tests` then scans the masked code for attributes. `classify` sorts them: a test attribute (`test`, `tokio::test`, `rstest`, `test_case`), a `cfg(test)` attribute, or other. For a hit it skips further attributes, walks the item header to its body or semicolon using `matching` for brackets, and records the byte range as a test region. For test attributes it also finds the function name with `fn_name` and saves a [[TestFn]]. An inner attribute `#![cfg(test)]` marks the rest of the file.
 
+The module also holds a few helpers about paths, which need no scan. `is_test_path` says whether a path is test code: a `tests`, `benches` or `examples` folder, or a unit-test file. `is_unit_test_file` finds Rust unit tests kept apart from their module (`src/net/tests.rs`, or any file under `src/net/tests/`), using `tested_module_dir`. `unit_test_parent` names the file of the module such a file tests, given a function that says which files exist: `net.rs`, else `net/mod.rs`, and the crate root for `src/tests.rs`. `build_script` gives the path of a crate's `build.rs`.
+
 ## Items
 
 - [[Literal]] — one string literal.
@@ -84,18 +86,20 @@ The inline tests hold the promises of the scanner:
 - comments and the insides of literals are blanked while the length, the line count and every offset stay the same; nested block comments, raw strings with hashes, byte strings and character literals are handled, and a lifetime survives;
 - test functions and test-only regions are found: `#[test]`, an async test with an extra attribute, items under `cfg(test)`, and `cfg(all(test, ...))`; code under `cfg(not(test))` and an ordinary function are not in a test;
 - a test attribute written inside a string is no test;
-- whole words and statement ends are found, so `unsafe_thing` is not a hit for `unsafe`.
+- whole words and statement ends are found, so `unsafe_thing` is not a hit for `unsafe`;
+- unit-test files are test paths and credit the module they test (`net/tests.rs` to `net.rs`, a folder module to `mod.rs`, `src/tests.rs` to the crate root), while look-alikes such as `contests.rs` or a `src` folder inside `tests` are not, and the build script path is built for the root and for a crate folder.
 
-The contracts, coverage, refactor, security and test-map tests run the scanner indirectly. Each of them would fail if a comment or a string were taken for code, or a test region were missed, because they check what is found in fixture sources and what is skipped as test code. They name no scanner rule.
+The contracts, coverage, refactor, security, health, briefing and test-map tests run the scanner indirectly. Each of them would fail if a comment or a string were taken for code, or a test region were missed, because they check what is found in fixture sources and what is skipped as test code. The test-file tests check that unit-test files are classed as tests. They name no scanner rule.
 
-Unprotected: `is_test_path` (the folders `tests`, `benches`, `examples`) has no direct case here, an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the test attributes `rstest` and `test_case` are not asserted. The scanner is lexical, so macros that generate tests are outside what any test claims.
+Unprotected: the folders `tests`, `benches` and `examples` in `is_test_path` have no direct case here, an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the attributes `rstest` and `test_case` are not asserted. The scanner is lexical, so macros that generate tests are outside what any test claims.
 
 ## Gotchas
 
 - `cfg(not(test))` is not counted as a test region.
 - After a hit the scan steps past the attribute only, not the item, so tests nested in a test module are found too. Duplicate name and line pairs are skipped.
 - Literal values keep escapes as written, and the masked code only blanks ASCII bytes, so non-ASCII text stays valid.
-- `is_test_path` here matches `tests`, `benches` and `examples` folders. The planner has its own version that also matches `test` and works on module paths.
+- `is_test_path` here matches `tests`, `benches` and `examples` folders and unit-test files (`tests.rs`, or files under `src/**/tests/`). A `src` folder inside a `tests`, `benches` or `examples` folder is no crate's, so its `tests.rs` is not a unit-test file. The planner has its own version that also matches `test` and works on module paths.
+- `unit_test_parent` returns `None` when the module file does not exist, so a caller must handle a unit-test file with no parent.
 - An unclosed bracket makes `matching` return the end of the file.
 
 ## See also

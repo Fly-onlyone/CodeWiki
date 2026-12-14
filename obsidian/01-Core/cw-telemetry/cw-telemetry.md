@@ -23,7 +23,7 @@ The log layer maps records. An Error record becomes a report. Info and Warn beco
 
 Two kinds of Error record are only trail, because the app is not broken. One is a recovered graphics device loss (code 0x887A0005 and the errors that follow). A device that hung or was reset still gives a report. The other is gpui failing to read the pointer's place while Windows shows another desktop, such as the sign-in screen, the lock screen or a UAC prompt (code 0x80070005). Any other failure of that read stays a report. `map_record` makes both choices.
 
-Every event passes `before_send`, which asks `allowed` again and then calls `scrub::event`. In switch mode `allowed` reads the consent file, but at most every five seconds. `set_consent` writes or removes the file. `sending` tells whether this process reports now, and the backend traces a request only then. `task_hub` gives each request its own Sentry hub.
+Every event passes `before_send`, which asks `allowed` again, then calls `scrub::event`, then sets the grouping fingerprint (see [[Group Module]]). Each breadcrumb passes `scrub::breadcrumb`. In switch mode `allowed` reads the consent file, but at most every five seconds. `set_consent` writes or removes the file. `sending` tells whether this process reports now, and the backend traces a request only then. `task_hub` gives each request its own Sentry hub.
 
 ## Items
 
@@ -100,10 +100,11 @@ Unprotected: `init` and the real client setup, so a wrong release name or option
 
 - Turning reports on takes effect at the next start of each program. Turning them off holds within about five seconds, with no restart.
 - `SENTRY_DSN` needs no switch. Whoever sets it chose to report, and the Settings switch does not stop it.
-- The release workflow may set the built-in DSN empty. An empty value counts as no DSN.
+- The release workflow may set the built-in DSN empty. An empty or blank value counts as no DSN.
 - Hold the `Guard` until `main` ends. A program that exits another way should call `flush` first, which waits up to two seconds.
 - Development builds keep the consent file under a separate folder name, so they never share the choice of an installed copy.
 - `consent_path` needs `APPDATA`. Without it there is no switch, and `set_consent` fails.
+- Scrubbing handles Windows paths only, see [[Scrub Module]].
 
 ## See also
 

@@ -6,14 +6,19 @@ tags: [core, cw-wiki, module]
 
 > Java and Kotlin tests: annotated test methods and Kotest specs, run by Gradle or Maven in the module that owns the file.
 
+## What it does
+
+This module holds the shared rules for Java and Kotlin tests in the test map: what counts as a test, which build files make a folder a module, and how a written command is taken apart again. [[JvmTests]] uses them to build and merge Gradle and Maven commands.
+
 ## Source
 
 - `crates/cw-wiki/src/testmap/jvm.rs` — module `cw_wiki::testmap::jvm`
 
 ## How it works
 
-1. `JvmTests::classes` in [[JvmTests]] calls `is_jvm_test`.
-2. `JvmTests::commands` in [[JvmTests]] calls `split_jvm_command`.
+`is_jvm_test` accepts a method whose annotation, with its package prefix cut off, is one of `Test`, `ParameterizedTest`, `RepeatedTest`, `TestFactory` or `TestTemplate`. It also accepts a class that extends a Kotest spec style, because Kotest tests are written in the constructor and have no annotation. `JVM_BUILD_FILES` names `build.gradle`, `build.gradle.kts` and `pom.xml`: the nearest folder above a file that holds one is its module.
+
+`split_jvm_command` reverses what `JvmTests::command` wrote. A command with ` --tests "` is Gradle and yields the class list. One with ` -Dtest=` is Maven. Anything else is a whole-module run, `None`. `commands` in [[JvmTests]] uses the parts to merge many files into one run. More than `MAX_JVM_CLASSES` classes makes the run whole.
 
 ## Items
 
@@ -41,6 +46,15 @@ tags: [core, cw-wiki, module]
 cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
+
+## What the tests protect
+
+The JVM testmap tests check that Java and Kotlin tests map to the command that runs them and that a change lists the tests it can break. They do not pin down the Kotest branch of `is_jvm_test` or the cut-off of eight classes, as far as I could find.
+
+## Gotchas
+
+- Annotation names are compared after dropping the package, so a custom annotation named `Test` counts.
+- `split_jvm_command` depends on the exact flag text that [[JvmTests]] writes.
 
 ## See also
 

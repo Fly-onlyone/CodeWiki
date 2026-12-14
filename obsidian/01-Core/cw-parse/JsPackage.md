@@ -18,9 +18,9 @@ Holds one `package.json` of the repository that has a name: its folder, its name
 
 `dependencies` reads four tables in order: `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies`. A spec that is not a string becomes an empty string.
 
-`entry_specs` lists the files an import of the package name may mean, best first. First the targets of `exports` for `.`, found by `export_targets`. If `exports` has no key starting with a dot, the whole value counts as the root. Then come `source`, `module`, `main`, `types` and `typings`.
+`entry_specs` lists the files an import of the package name may mean, best first. First the targets of `exports` for `.`, found by `export_targets`. If `exports` has no key starting with a dot, the whole value counts as the root. Then come `source`, `module`, `main`, `types` and `typings`. `export_targets` walks an `exports` value and puts the conditions a bundler or runtime picks first before the rest: `source`, `import`, `module`, `default`, `require`, `node`, `types`, `browser`.
 
-`subpath_specs` does the same for `./sub`. It matches every `exports` key with `match_pattern`, and a `*` in the key is replaced in the target by what the pattern captured. The results are paths as written in the file, often into build output. `resolve_js_entry` in [[Jsbuild Module]] later maps them to source files.
+`subpath_specs` does the same for `./sub`. It matches every `exports` key with `match_pattern`, and a `*` in the key is replaced in the target by what the pattern captured. The results are paths as written in the file, often into build output. `resolve_js_entry` in [[Jsbuild Module]] later maps them to source files, trying `src` when a path points into `dist`, `build`, `lib` or `out`.
 
 ## Items
 
@@ -61,7 +61,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-No test builds a `JsPackage` alone. The inline tests reach it through `JsRepo::read`:
+No test builds a `JsPackage` alone. The tests in `crates/cw-parse/src/jsbuild/tests.rs` reach it through `JsRepo::read`:
 
 - A workspace test reads a root `package.json` with `workspaces`, with an exclusion, and as an object. The members are named, and `resolve_member` finds the source file behind `exports` for `.`, behind the subpath `./button`, and behind `main`. It returns `None` for an excluded or unknown package, and for a name that only shares a prefix with a member.
 - A second test holds that a specifier names the longest member name, and that of two members with one name the later one wins. Empty names never match.
@@ -70,7 +70,7 @@ No test builds a `JsPackage` alone. The inline tests reach it through `JsRepo::r
 
 The `pipeline`, test map, health and explanation tests of `cw-wiki` scan JavaScript and TypeScript workspaces. They check that the written notes name a dependency with its declared and locked version, and that the units follow the workspace. They check notes, not the order of the tables.
 
-Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main`, `types` and `typings`, and a `*` pattern in `exports` have no direct test that I found. A string `exports` giving no subpaths is not pinned either.
+Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main`, `types` and `typings`, the condition order of `export_targets`, and a `*` pattern in `exports` have no direct test that I found. A string `exports` giving no subpaths is not pinned either.
 
 ## Gotchas
 

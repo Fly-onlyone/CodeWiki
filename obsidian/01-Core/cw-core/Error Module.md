@@ -50,7 +50,7 @@ cargo test -p cw-wiki --test coverage
 
 ## What the tests protect
 
-No test targets this module directly; it is reached from the code that uses it. The coverage test in `crates/cw-wiki/tests/coverage.rs` checks that importing a coverage report from a missing folder or a missing file gives the `NotFound` case, and that text which is not a coverage report gives the `Invalid` case. So callers can rely on those two cases for those inputs. The embed job test in `crates/cw-server/tests/embed_job.rs` only builds an `Invalid` error inside a test helper that reports a server that did not answer; it does not check anything about the type.
+No test targets this module directly; it is reached from the code that uses it. The coverage test in `crates/cw-wiki/tests/coverage.rs` checks that importing a coverage report from a missing folder or a missing file gives the `NotFound` case, and that text which is not a coverage report gives the `Invalid` case. So callers can rely on those two cases for those inputs. The embed job test in `crates/cw-server/tests/embed_job.rs` uses `Error::invalid` only inside a stand-in embedder that counts its calls and fails like a server that is down; it checks nothing about the type itself.
 
 Left unprotected: the message text of each case, the `Io` path, the `External` wrapper that keeps only the error's text, and the `Result` alias. A change to a `thiserror` message would break no test.
 

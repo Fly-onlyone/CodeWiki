@@ -8,11 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-`codewiki hook tool-use` adds one line to `hook-facts.log` in the data directory for each card, one-line note and reminder of the search tools it prints: the UTC date, the host, the kind, how many characters, how many milliseconds the hook took, and whether the card holds a part from the backend. No path, no note name and no text is written, and nothing is ever sent anywhere. `codewiki hook stats` prints the totals.
-
-The file is moved aside to `hook-facts.log.old` (one generation) when it grows over `MAX_BYTES`. A failure to write is the caller's to ignore: it never changes what the hook says.
-
-A line is `2026-12-10 claude-code card 1534 87 yes`.
+This module is a small local log that lets the owner see what the tool-use hook costs. For each card, one-line note and search reminder the hook prints, it adds one line to `hook-facts.log` in the data folder: the UTC date, the host, the kind, the number of characters, the milliseconds the hook took, and whether the card had a part from the backend. No path, note name or text is written, and nothing is sent anywhere. `codewiki hook stats` reads the log back and prints totals.
 
 ## Source
 
@@ -20,11 +16,9 @@ A line is `2026-12-10 claude-code card 1534 87 yes`.
 
 ## How it works
 
-1. `own_project_hook` in [[Tool Use Module]] calls `record`. `record` calls `record_on`, then `utc_date`. `record_on` calls `Error::io` in [[Error]], then `file`, then `line`.
-2. `stats_hook` in [[Hook Module]] calls `stats_text`. `stats_text` calls `totals`.
-3. `stats_hook` in [[Hook Module]] calls `read_all`.
+`record` takes the entries of one hook answer, dates them with today's UTC date (`utc_date` turns seconds since the Unix epoch into a calendar date) and calls `record_on`. That does nothing for an empty list. It creates the data folder, and when the log is over `MAX_BYTES` (one million bytes) it renames it to `hook-facts.log.old`, replacing the older generation. Then all the lines are written in one append, so lines of two hooks never mix.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`read_all` returns the old file and the current one as one text, oldest first; a missing file adds nothing. `totals` groups the lines by host and kind and gives count, characters, median and maximum milliseconds, and how many lines had the backend part. Lines that do not match the format, such as a wrong word, a bad number or an extra field, are skipped. `stats_text` formats these as a table with the percentage of cards that had the backend part, or `nothing logged yet`.
 
 ## Items
 
@@ -61,6 +55,19 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ```sh
 cargo test -p cw-core --lib hook_log::
 ```
+
+## What the tests protect
+
+The tests check the date arithmetic against known dates, including a leap day and the day boundary. They check the exact line format, which holds only numbers and words. They check that lines append, that the log moves aside once over the limit, that only one old generation is kept, and that a failed move aside still writes the line. A log that cannot be written is an error the caller may ignore, while writing nothing never fails. The totals test checks grouping, the upper median, the maximum, the backend count, and that malformed lines are left out.
+
+They do not test two hooks writing at the same moment, or how the hook uses the log.
+
+## Gotchas
+
+- A write failure is returned as an error, but the caller (the hook) must ignore it: the log must never change what the hook says.
+- The median is the upper median for an even count.
+- The log keeps one old generation only, so at most about two megabytes of history remain.
+- A line with extra words is dropped by `totals`, so adding a field to the format needs a change in the parser too.
 
 ## See also
 

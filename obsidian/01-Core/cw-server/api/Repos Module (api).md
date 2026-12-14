@@ -6,15 +6,19 @@ tags: [core, cw-server, module]
 
 > Repositories: the list, the update, the git hook and the workspace views.
 
+## What it does
+
+This module holds the routes that manage the registered repositories: list, add, get and remove; update a wiki; reindex; the push webhook from a git host; and the workspace and contract views across repositories. It also holds `Repo`, the handle other routes use, and `approve_everything`, which applies waiting proposals when the user chose to approve all.
+
 ## Source
 
 - `crates/cw-server/src/api/repos.rs` — module `cw_server::api::repos`
 
 ## How it works
 
-1. `write_explanation` in [[Notes Module (api)]] calls `approve_everything`. `approve_everything` calls `load_in` in [[Proposal Review Module]], then `approve_waiting` in [[Explanations Module]], then `index_notes` in [[Service Module]].
+`list_repos` first forgets linked worktrees whose folder is gone, under the write lock, then lists the rest with a `present` flag worked out on each request and never saved. `run_update` records that an update is running, takes the write lock, calls `service::update_in`, and after a success calls `approve_everything` and marks the approved notes in the report. It then calls `embed_job::after_update` and signals that notes changed.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`git_hook` needs a configured webhook secret, or answers 404. It checks a GitHub HMAC signature or a GitLab token with constant time comparison, parses the JSON, and finds the registered repository whose name matches a pushed name, in lower case. It answers 202 at once and runs the update in a detached task. `approve_everything` does nothing unless the review mode is approve all. It approves each waiting proposal, logs and leaves failures to a person, and indexes the notes written.
 
 ## Items
 
@@ -64,6 +68,17 @@ And 1 more private item with no comment.
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 ```
+
+## What the tests protect
+
+The api tests check that the repository list says whether each folder exists, that a line from a newer version of the list does not hide the others, and that a linked worktree is filed under its repository and forgotten when gone and left out of the status. They also drive the full repository flow, including update. The webhook signature checks, the name matching, the body limit and `approve_everything` have no check I could find in the listed files.
+
+## Gotchas
+
+- The hook answers before the update runs; the outcome shows only in the repository status and the log.
+- `approve_everything` must be called with the write lock held, and it never fails the request: a fault is logged and the proposal waits.
+- Webhook body is limited to 25 MB.
+- `run_update` marks the update as running before it waits for the lock, so a queued update looks active.
 
 ## See also
 

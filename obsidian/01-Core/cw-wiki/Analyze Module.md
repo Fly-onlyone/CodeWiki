@@ -71,7 +71,7 @@ cargo test -p cw-wiki --test pipeline
 
 Nothing in this file has a test of its own, and no test asserts a metric value. No test calls `analyze` by name. The test files named here reach it through a sync: they scan a fixture repository, the sync computes the metrics, and the tests then check the notes, health scores or briefings that come out.
 
-So the tests protect one thing in practice: `analyze` runs on small fixture repositories without a panic and returns metrics that the generator and the health code can use. If it failed or returned nothing for a node the generator needs, many of those tests would fail with a message about the notes, not about this module.
+So the tests protect one thing in practice: `analyze` runs on small fixture repositories without a panic and returns metrics that the generator and the health code can use. The health tests also check results that sit on the same graph, such as dead code with no false alarms and a cycle made of two sibling files, so a graph that lost its edges would fail there. If `analyze` returned nothing for a node the generator needs, many tests would fail with a message about the notes, not about this module.
 
 Unprotected: which edge kinds count as dependencies, the PageRank damping, the sampling of betweenness, the grouping into communities, the layout positions, the sorting of the result by name and the finding of loops. A change to any of these would pass every test unless it changed a visible note.
 

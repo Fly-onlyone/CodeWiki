@@ -60,11 +60,11 @@ cargo test -p codewiki --test plugins
 
 ## What the tests protect
 
-The inline tests pin the token rules on small inputs. A whole statement is tokenized into the expected tokens, with a comment dropped and a JSON escape decoded. A minus is a negative number only when a digit follows and no value comes before it, so `a -5` stays subtraction, and `1.` gives a number and then a `Dot`. Strings are held to the rules in the Gotchas: single-quoted escapes, an unterminated string, a surrogate pair, and the raw text kept after a bad escape. State variables, `@` function names, `#` comments, a single `|` as `Or`, and skipped unknown characters are checked too.
+The inline tests pin the token rules on small inputs. A whole statement is tokenized into the expected tokens, with a comment dropped and a JSON escape decoded. A minus is a negative number only when a digit follows and no value comes before it, so `a -5` stays subtraction, and `1.` gives a number and then a `Dot`. A number with an exponent such as `-1.5e2` is read whole. Strings are held to the rules in the Gotchas: single-quoted escapes, an unterminated string, a surrogate pair, and the raw text kept after a bad escape. State variables, `@` function names, `#` comments, `&&` as `And`, a single `|` as `Or`, and skipped unknown characters are checked too.
 
 The plugin and explanation tests reach the lexer only through the evaluator, with picture programs. They show that valid pictures go through, not how the lexer treats odd input.
 
-Left unprotected: the two-character operators `==`, `!=`, `>=` and `<=`, `//` comments, a `$` or `@` with no word after it (it is skipped), a number with a bare exponent such as `1e`, an escape cut short, and a lone high surrogate. A change in these would pass.
+Left unprotected: the two-character operators `==`, `!=`, `>=` and `<=`, `//` comments, a `$` or `@` with no word after it (it is skipped), a number with a bare exponent such as `1e` (it becomes NaN), an escape cut short, and a lone high surrogate. A change in these would pass.
 
 ## Gotchas
 

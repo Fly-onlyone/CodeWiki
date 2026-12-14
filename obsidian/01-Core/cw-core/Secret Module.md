@@ -60,22 +60,21 @@ cargo test -p codewiki --test hook
 
 ## What the tests protect
 
-The unit tests inside `crates/cw-core/src/secret.rs`; which run depends on the system.
+The unit tests inside `crates/cw-core/src/secret.rs` hold the promises; which run depends on the system.
 
 On Windows:
 - A protected secret reads back, is stored as hex, and does not appear in clear or as plain hex of itself. Text beyond ASCII survives.
 - Hex that the system did not encrypt, or a stored secret with one byte changed, does not read back.
 
-On other systems:
-- `available` is false, and `protect` and `unprotect` fail.
+On other systems, `available` is false and `protect` and `unprotect` fail.
 
-On every system:
-- An empty secret and an empty or non-hex stored text are refused.
-- The hint is the last four characters of a long secret, counted in characters not bytes, and empty for a secret shorter than twelve characters.
+On every system, an empty secret and an empty or non-hex stored text are refused. The hint is the last four characters of a long secret, counted in characters not bytes, and empty for a secret shorter than twelve characters.
 
-The server tests in `crates/cw-server/tests/api.rs` save an API key through the settings endpoint and check that the key never appears in an answer or in a later read, and that the settings file holds no plain key. The other larger suites (`crates/codewiki/tests/hook.rs` and others) reach this module only through saving or loading settings.
+One test of the hook suite, in `crates/codewiki/tests/hook/worktree_backend.rs`, uses `protect` on Windows to write a saved backend token, then checks that the hook reads it back and asks that backend. It shows the token round trip works for a caller outside the module. It is not compiled on other systems.
 
-Left unprotected: the fixed mix-in text of the Windows call, decryption by another user or machine (not testable in one run), and memory freeing after the system call.
+The server tests in `crates/cw-server/tests/api/settings.rs` save an API key through the settings endpoint and check that it never appears in an answer or in the file in clear.
+
+Left unprotected: the fixed mix-in text of the Windows call, decryption by another user or machine (not testable in one run), and the freeing of the system buffer.
 
 ## Gotchas
 

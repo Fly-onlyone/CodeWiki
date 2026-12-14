@@ -17,14 +17,14 @@ The model of an Obsidian vault for CodeWiki. It knows what a note is and how to 
 
 ## How it works
 
-The crate is a library with seven modules, all declared in its root. The root re-exports their main types, so callers write `cw_vault::NoteEntry` or `cw_vault::Proposal`, including `Retired`, `Inferred` and `Offer` of the proposal queue.
+The crate is a library with seven modules, all declared in its root. The root re-exports their main types, so callers write `cw_vault::NoteEntry` or `cw_vault::Proposal`, including `Retired`, `Inferred`, `Offer` and `Held` of the proposal queue.
 
 1. [[Note Module]] parses a note into title, summary, sections and links, and defines [[NoteKind]].
 2. [[Manifest Module]] stores the bookkeeping for every note, loaded as [[VaultMeta]].
 3. [[Registry Module]] holds the unique note names and resolves links.
 4. [[Lint Module]] checks a note's style.
 5. [[Lifecycle Module]] turns a note's state into an action: keep, regenerate, merge or propose.
-6. [[Proposal Module]] stores proposals for notes a person edited, and retire proposals for notes whose code is gone.
+6. [[Proposal Module]] stores proposals for notes a person edited, and retire proposals for notes whose code is gone. A reviewer can hold a pending proposal for a person.
 7. [[Explanation Module]] splits a note between the rules' sections and an agent's sections and weaves them back together.
 
 A typical update asks `state` and `action` about each note, writes or merges the note if allowed, runs the linter, and records the result in the manifest.
@@ -48,7 +48,7 @@ Modules:
 
 ## Tested by
 
-67 tests inline in the crate's source files.
+68 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-vault
@@ -59,16 +59,16 @@ cargo test -p cw-vault
 The tests sit inside each module and use temporary vault folders and small notes held in the test code. No network or model is needed.
 
 - Notes: a note splits into sections and joins again, and parsing finds structure and links outside code.
-- Manifest: metadata saves and loads equal, an empty vault loads as default, and older lines still load.
+- Manifest: metadata saves and loads equal, an empty vault loads as default, older lines still load, and a line of an unknown kind blocks changes while a garbled line fails the load.
 - Registry: names, paths and maps resolve, a duplicate name is refused, titles are cleaned, and the registry survives a round trip.
 - Lint: a good note passes, banned constructs are caught outside code, and tolerant mode keeps a broken link an error.
 - Lifecycle: every state and action is covered, and a human-edited note never gets `Regenerate`.
-- Proposals: creating a proposal does not touch the note, approving writes it, approval refuses when the note changed, only pending ones are counted, a newer one replaces the pending one, a retire proposal names every note and touches none, and ids with path traversal are refused.
+- Proposals: creating a proposal does not touch the note, approving writes it, approval refuses when the note changed, only pending ones are counted, a newer one replaces the pending one, a retire proposal names every note and touches none, a hold and a decider are recorded, and ids with path traversal are refused.
 - Explanation: weaving keeps the facts and the agent's text in their places.
 
 The end to end suites in [[Tests of cw-wiki (pipeline.rs)]] run these modules together through a real sync.
 
-Unprotected: two writers using one vault at once, a manifest with another schema number, and a corrupt line in the metadata files.
+Unprotected: two writers using one vault at once and a manifest with another schema number.
 
 ## Gotchas
 

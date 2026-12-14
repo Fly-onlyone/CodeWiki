@@ -90,20 +90,20 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests hold the readers of build files, each on literal text:
+The tests in `crates/cw-parse/src/jsbuild/tests.rs` hold the readers of build files, each on literal text:
 
-- `parse_jsonc` drops comments, trailing commas and a byte-order mark, keeps `//` inside a string, and gives `None` for broken JSON.
-- `TsConfig::lookup` picks the `paths` pattern with the longest prefix, tries every target in order, honours `baseUrl` for bare names, and gives no candidate for a relative specifier.
-- `read_tsconfig` follows `extends` through a file, a package in `node_modules` and a missing parent that is skipped. The file's own `paths` replace inherited ones, and targets are relative to the right config.
+- `parse_jsonc` drops comments and trailing commas, keeps `//` inside a string, and gives `None` for broken JSON.
+- `TsConfig::lookup` picks the `paths` pattern with the longest prefix, tries every target in order, and honours `baseUrl` for bare names.
+- `read_tsconfig` follows `extends` through a file and a package in `node_modules`, and skips a missing parent. The file's own `paths` replace inherited ones.
 - The nearest config applies to a file, and `references` change nothing.
-- Workspace members come from arrays, objects and exclusions. A package that two workspaces list belongs to the first. A specifier names the longest member name, and of two members with one name the later one. Entries come from `exports`, a subpath and `main`, with a build-output path (`dist`) mapped to its file under `src`.
-- `parse_pnpm_workspace` with `glob_matches` for `*` and `**`.
-- The package manager comes from the field, then the lock, then npm, with the strict install command of each. A `bun.lockb` names bun and is not read.
-- `JsLock` reads the pinned version from npm, pnpm, Yarn (classic and Berry) and Bun locks, and gives `None` for a format version it does not know.
+- Workspace members come from arrays, objects and exclusions. A package that two workspaces list belongs to the first. A specifier names the longest member name, and of two members with one name the later one. Entries come from `exports`, a subpath and `main`.
+- `parse_pnpm_workspace` reads the block and flow forms.
+- The package manager comes from the field, then the lock, then npm, with the strict install command of each.
+- `JsLock` reads the pinned version from npm, pnpm, Yarn (classic and Berry) and Bun locks, and gives `None` for a format it does not know.
 
-The `cw-wiki` tests (health, pipeline and test map) run JavaScript and TypeScript repositories through a scan. They check the notes show declared and locked versions, workspace packages and commands. The explanation tests do not reach this code.
+The `cw-wiki` tests (health, pipeline, test map and test files) run JavaScript and TypeScript repositories through a scan. They check the notes show declared and locked versions, workspace packages and commands. The explanation tests only run a scan and check nothing about build files.
 
-Left unprotected: `resolve_source` alone, the Yarn rule that falls back to the only version present, the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, and `strip_jsonc` on odd quotes have no direct test I found.
+Left unprotected: `resolve_source`, `resolve_js_entry` and `resolve_import` have no direct test that I found, nor does the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, or `strip_jsonc` on odd quotes.
 
 ## Gotchas
 

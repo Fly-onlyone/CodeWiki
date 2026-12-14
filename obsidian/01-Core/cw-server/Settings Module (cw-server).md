@@ -18,7 +18,7 @@ Backs the settings routes. It describes the settings in effect, changes the save
 
 `resolved` merges the saved settings file with the environment into a `Resolved`. `describe` walks every known key and reports its value, its source and its default. It also adds the provider options and the name of the embedder the settings select, or the problem that stops one.
 
-`change` takes the settings lock and reads the body as sections that hold fields. For each field it checks the key exists and the environment does not set it, then `apply` does the work. `null` or empty text clears a setting. Plain text goes through `checked`: a provider must be on the known list, and an address must start with http:// or https://, with the end slash removed. A secret takes `{"set": ...}` or `{"remove": true}`. All changes happen inside `settings::update`, so one bad field leaves everything unchanged. If an embedder key changed, semantic search is configured again.
+`change` takes the settings lock and reads the body as sections that hold fields. For each field it checks the key exists and the environment does not set it, then `apply` does the work. `null` or empty text clears a setting. Plain text goes through `checked`: a provider must be on the known list, and an address must start with http:// or https://, with the end slash removed. A secret takes `{"set": ...}` or `{"remove": true}`. All changes happen inside `settings::update`, so one bad field leaves everything unchanged. If an embedder key changed, the new settings are handed to `Host::configure_embedder`, which makes them the embedder of semantic search. A test replaces that hook, so a test's change does not reach another test's backend.
 
 `test_embedder` embeds one word with `probe`. On success it calls `resume`, so documents that wait for vectors get embedded. `embed_models` lists the provider's models and never fails: an unreachable server shows as `reachable: false` with a problem.
 
@@ -65,7 +65,7 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The settings routes are tested through the in-process router, with a stand-in HTTP server for the embedder and a closed port for the "down" case.
+The settings routes are tested through the in-process router, with a stand-in HTTP server for the embedder and a closed port for the "down" case. The routes tests give the server a host whose `configure_embedder` does nothing, so a saved setting is checked in what the routes report, not in what the process embeds with.
 
 What the tests hold in place:
 
@@ -75,11 +75,11 @@ What the tests hold in place:
 - A change that cannot be applied changes nothing, even if other fields in the same body were fine.
 - A setting given by the environment cannot be changed, and a built-in embedder named by the environment says it was removed.
 - A server that listens beyond this machine takes no changes.
-- An address must be http, and a change of embedder clears the model unless the body names one. A local server without a model says to choose one.
+- An address must be http, and a change of embedder clears the model unless the body names one.
 - The embedder test reports whether the embedder answers. In the job suite, a successful test makes a failed job run again and end done.
-- The model list comes from the chosen server and says when the server does not answer; the local provider lists no models.
+- The model list comes from the chosen server and says when it does not answer.
 
-What they leave unprotected: the hint shown when the system cannot store secrets, the slash trimming of an address, and the settings lock staying apart from the write lock during a long update.
+Left unprotected: the hint shown when the system cannot store secrets, the slash trimming of an address, that `configure_embedder` really receives the new settings (tests replace it), and the settings lock staying apart from the write lock during a long update.
 
 ## Gotchas
 

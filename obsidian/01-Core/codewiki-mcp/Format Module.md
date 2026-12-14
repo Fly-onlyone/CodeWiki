@@ -6,21 +6,21 @@ tags: [core, codewiki-mcp, module]
 
 > What the tools answer, in words: the text made of a backend's JSON answer.
 
+## What it does
+
+The backend answers the bridge in JSON, but an agent reads words. This module turns each JSON answer into the plain text a tool returns: project lists, contracts, impacted tests, sync reports, the queue of waiting notes, a note's brief, and the result of a submission. Keeping the wording here means the texts agents are told can be read and changed in one place.
+
 ## Source
 
 - `crates/codewiki-mcp/src/format.rs` — module `codewiki_mcp::format`
 
 ## How it works
 
-1. `Bridge::get_workspace` and `Bridge::decide_proposal` in [[codewiki-mcp]], and 8 more, call `field`.
-2. `Bridge::get_workspace` in [[codewiki-mcp]] and `proposal_subject` in [[Review Module (tools)]], and 2 more, call `rows`.
-3. `Bridge::open_project` in [[codewiki-mcp]] calls `open_text`. `open_text` calls `field`.
-4. `Bridge::close_project` in [[codewiki-mcp]] calls `close_text`. `close_text` calls `field`.
-5. `Bridge::get_contracts` in [[codewiki-mcp]] calls `repo_contracts_text`. `repo_contracts_text` calls `rows`, then `field`.
+Two small helpers carry the rest: `field` gives a string under a key or an empty one, and `rows` gives an array's items or none. A missing key never fails, which also lets a newer bridge work with an older backend.
 
-7 more entry points: `workspace_contracts_text`, `impacted_file_text`, `sync_text`, `waiting_text`, `brief_text`, `outcome_text`, and 1 more.
+`sync_text` builds a one-paragraph report: notes written, kept, proposed, removed and adopted, lint warnings by rule, and how many notes now wait. `waiting_line` counts the waiting notes. `waiting_text` lists them with the reason each waits, and says when other agents hold some. With a claim, it adds how long the notes are kept.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`brief_text` shows the note's path and `base`, a STOP line if a sync is needed first, a warning if the owner edited the note by hand, the sections to write, the files to read, and the limits. `outcome_text` maps a submission result (saved, issues, proposed, sync first, changed) to the next step the agent should take. `note_text` warns that a note describes code that is gone, and names which sections were left out. The contract, project, and impacted-test functions format their lists as lines.
 
 ## Items
 
@@ -53,6 +53,12 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- Agents act on exact phrases here, for example the STOP line, or Call get_note_brief again. Reword with care.
+- `workspace_contracts_text` shows at most 80 matched calls, `impacted_file_text` at most 12 tests per file. The rest is only counted.
+- An older backend may omit counters such as lint rules or the incomplete count. They default to nothing, and the lines are left out.
 
 ## See also
 

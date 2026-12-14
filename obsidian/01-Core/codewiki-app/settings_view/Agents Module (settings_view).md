@@ -6,15 +6,21 @@ tags: [core, codewiki-app, module]
 
 > The agents' part of the settings: their switches, who decides proposals, and the folders kept from them.
 
+## What it does
+
+This module holds the app's handling of the agents' settings: the switches for auto explaining, who decides wiki proposals, whether agents may open or close projects, and whether they get a file's wiki facts before an edit. It also manages the list of folders kept from coding agents. Each change is saved to a file in the data folder, and the settings state is updated to match.
+
 ## Source
 
 - `crates/codewiki-app/src/settings_view/agents.rs` — module `codewiki_app::settings_view::agents`
 
 ## How it works
 
-1. `AppView::refresh_agents_off` in [[codewiki-app]] and `State::new` in [[Settings View Module]] call `read_agents_off`. `read_agents_off` calls `data_dir` in [[Paths Module]], then `load`, then `unreadable`, then `file` (all in [[Agents Off Module]]).
+`run_agent_settings_action` matches an action. For a switch it calls the matching `save` function from the settings files. On success it logs the change and updates `self.settings`. On failure it logs a warning and sets a short error text for the settings page. It returns false for any other action, so the caller can try other handlers.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+The proposal review is two steps. `review_step` says whether to arm a risky choice or to save it. Saving also disarms the confirmation.
+
+The list of kept folders is a file the app reads itself, so no backend is needed. `read_agents_off` loads it, marks each folder as missing when it is gone from disk, and turns a read error into a message for the page. `refresh_agents_off` runs it and works out, for every project of Home, whether agents are kept out, so no file is touched while a page is drawn. `keep_agents_out` and `let_agents_in` add or remove a folder. They tell the user when an existing entry already covers the folder. `pick_agents_folder` opens a folder dialog and sends the result back as a `KeepAgentsOut` action. The `reload_*` functions re-read files that another program, such as the backend, may change.
 
 ## Items
 
@@ -34,6 +40,13 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- An unreadable list counts as empty when kept projects are worked out, and Settings shows the error.
+- A failed change to the list reads the list again, so the page shows what is on disk.
+- Removing a folder that is only covered by a parent entry does nothing but explain; the parent must be removed instead.
+- Each switch saves to disk first and changes the state only on success.
 
 ## See also
 

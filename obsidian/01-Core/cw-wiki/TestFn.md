@@ -48,7 +48,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-`TestFn` has no logic, so no test checks the struct itself. The inline tests of `crates/cw-wiki/src/rustscan.rs` check the records it holds: a `#[test]` and a `#[tokio::test]` function are found with the right names and lines, in source order, an `#[ignore]` attribute does not hide one, and a `#[test]` written inside a string literal produces no record. The test map and the security, coverage, contract and refactor tests run through it, and they would fail if tests stopped being found or were found in the wrong place.
+`TestFn` has no logic, so no test checks the struct itself. The inline tests of `crates/cw-wiki/src/rustscan.rs` check the records it holds: a `#[test]` and a `#[tokio::test]` function are found with the right names and lines, in source order, an `#[ignore]` attribute does not hide one, and a `#[test]` written inside a string literal produces no record. The test map, the test-file, security, coverage, contract and refactor tests run through it, and they would fail if tests stopped being found or were found in the wrong place.
 
 Left unprotected: the `rstest` and `test_case` attributes, a function with the same name on one line, and the rule that the line is that of `fn` and not of the attribute. No test names them.
 

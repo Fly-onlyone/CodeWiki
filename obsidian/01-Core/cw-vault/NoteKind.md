@@ -68,7 +68,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests of [[Note Module]] pin the templates: the sections each kind has, which of them an agent writes, that a concept opens with its purpose and lists its tests after its users, and that a suite and a workflow have sections of their own. They also check that a suite and a workflow have no fenced facts and that a workflow has no `Tested by`.
 
-A test in the `codewiki` crate, in [[Tests of codewiki]], reads the skill texts and checks that the templates of every kind appear in the note style skill and that the write-notes skill follows these agent sections. So a section renamed here fails that test until the skills follow. The pipeline and explanation tests of [[Tests of cw-wiki (pipeline.rs)]] build real notes of each kind and check that every explainable note splits and joins to itself, and that a command block is accepted in a workflow note's `Run it locally` but refused in the guide's `How it works`.
+A test in the `codewiki` crate, in [[Tests of codewiki]], reads the skill texts and checks that the templates of every kind appear in the note style skill and that the write-notes skill follows these agent sections. So a section renamed here fails that test until the skills follow. The pipeline, queue, brief and submit tests of [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] build real notes of each kind and check that every explainable note splits and joins to itself, and that a command block is accepted in a workflow note's `Run it locally` but refused in the guide's `How it works`.
 
 Unprotected: the snake case names written into `notes.jsonl` for each kind, and `from_file_name` for names other than the two map files.
 

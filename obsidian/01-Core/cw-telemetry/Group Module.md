@@ -6,13 +6,17 @@ tags: [core, cw-telemetry, module]
 
 > How reports are grouped into issues.
 
+## What it does
+
+This module decides how error reports are grouped into issues in the error tracker. Logged failures all carry the stack of the logging call site, so the tracker would put every failure from one place into one issue, and resolving it would hide new, different failures. Here the message text adds to the grouping key, so each kind of failure gets its own issue.
+
 ## Source
 
 - `crates/cw-telemetry/src/group.rs` — module `cw_telemetry::group`
 
 ## How it works
 
-1. `start` in [[cw-telemetry]] calls `fingerprint`. `fingerprint` calls `shape`.
+`fingerprint` runs on each outgoing event after scrubbing. An event with an exception, such as a panic, is left alone. For any other event it takes the message, or the log entry message when there is none, and sets the fingerprint to the default plus the `shape` of the message. `shape` replaces every run of ASCII digits with a single N, so messages that differ only in numbers such as line or column fall into one issue. An event with no message keeps the default.
 
 ## Items
 
@@ -30,6 +34,16 @@ tags: [core, cw-telemetry, module]
 ```sh
 cargo test -p cw-telemetry --lib group::
 ```
+
+## What the tests protect
+
+The inline tests check that messages differing only in digits group together, that different failures group apart and keep the default first, that an exception or an empty message keeps the default, that the log entry stands in for a missing message, and that `shape` changes digit runs only. They do not check that scrubbing happens first; the module relies on its caller for that.
+
+## Gotchas
+
+- Call `fingerprint` after the scrubber, so only scrubbed text becomes part of a key.
+- Only digits are normalised. Ids, paths or hashes in a message still split issues.
+- A letter between digits, as in a2b, splits the run: the result is aNb.
 
 ## See also
 

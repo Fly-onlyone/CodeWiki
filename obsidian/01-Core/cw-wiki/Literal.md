@@ -54,7 +54,7 @@ An inline test holds the promise of `Literal` on a sample with plain, raw, byte 
 
 Another inline test shows that a test attribute written inside a string is no test, which is the reason literals are cut out first.
 
-The contracts, coverage, refactor, security and test-map tests use literals indirectly, when they read the first argument of a call or a route path. They would fail if a literal were missed or misplaced, but they name no `Literal` rule.
+The contracts, coverage, refactor, security, test-map, health and briefing tests use literals only as a side effect, when they read the first argument of a call or a route path, or scan test files. They would fail if a literal were missed or misplaced, but they name no `Literal` rule.
 
 Unprotected: an unterminated string that ends at the end of the file, C strings, escaped quotes in a plain string beyond the one byte-string case, and offsets after non-ASCII text have no case of their own.
 

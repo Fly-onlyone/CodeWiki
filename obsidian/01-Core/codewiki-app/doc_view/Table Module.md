@@ -6,21 +6,23 @@ tags: [core, codewiki-app, module]
 
 > The tables of a generated page, and the rows of a list.
 
+## What it does
+
+This file draws the tables of a generated page (health, coverage, hotspots and the like) and the clickable rows of a list. Its hard problem is column width: a table must stay inside its card, yet no head word, path or progress bar may be cut or drawn over its neighbour.
+
 ## Source
 
 - `crates/codewiki-app/src/doc_view/table.rs` — module `codewiki_app::doc_view::table`
 
 ## How it works
 
-1. `draw_strip` in [[Doc View Module]] calls `table_text`.
-2. `draw_strip` in [[Doc View Module]] calls `measured_floors`. `measured_floors` calls `column_floors`. `column_floors` calls `holds_shares`, then `wanted_floors`.
-3. `draw_strip` in [[Doc View Module]] calls `table_head`. `table_head` calls `table_cell`.
-4. `draw_strip` in [[Doc View Module]] calls `table_row`. `table_row` calls `table_cell`, then `draw_cell`. `draw_cell` calls `line` in [[Doc View Module]].
-5. `draw` in [[Doc View Module]] calls `draw_table`. `draw_table` calls `measured_floors`, then `table_text`, then `table_head`, then `table_row`.
+`draw_table` measures the columns, draws the head and each row, and wraps them in one card. `measured_floors` measures words in the fonts the table uses, and caches the widths by font, weight, zoom and text, because a hover redraws the table every frame. `column_floors` then sets each column's least width. A floor makes room for the longest word in the head, the longest part of a path in the column (paths break only after a `/`, and are capped at 24 characters), and a share cell's bar and label.
 
-2 more entry points: `row_keys`, `draw_row`.
+If the floors together ask for more than the room, they give way by the same share, down to a hard minimum: padding, or a share column's bar and label. So the table stays in its card.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`table_cell` gives each column a flex share by weight, never under its floor. `table_row` fades a row in for the first few rows, and shows a hover bar and tint. `draw_cell` draws a line, a chip, or a share bar.
+
+`draw_row` draws a list row as a button with its aside icon buttons. A press on an aside does not open the row. `row_keys` names each row by its action, adding a count for a second row with the same action.
 
 ## Items
 
@@ -56,6 +58,14 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- Rows are keyed by what they do, not by place. GPUI keeps element state, a tooltip included, under the id. With place keys, a removed row's tooltip "Remove from list" stayed behind on the row that took its place.
+- Each floor has a pixel to spare, because a sum of character advances can come out a hair short of the shaped text.
+- The head wraps as text, not as a flex item. A flex item is as wide as its text unwrapped and ran over the column before it.
+- Old bugs the floors prevent: "CoveredUncovered lines", a path broken inside a name, and a share label cut to "Scor" / "e".
+- No test file reaches this code through the index, although a test of the path cap sits in the doc view's own test file.
 
 ## See also
 

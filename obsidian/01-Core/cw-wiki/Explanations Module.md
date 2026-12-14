@@ -97,7 +97,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cw-wiki/tests/explanations.rs` run the whole queue-and-submit cycle against a temporary repository with a real vault. They hold these promises:
+The tests under `crates/cw-wiki/tests/explanations/` run the whole queue-and-submit cycle against a temporary repository with a real vault. They hold these promises:
 
 - The queue lists what waits, in the order behind, never explained, incomplete, and counts the whole vault whatever the filter, limit or claims.
 - A brief gives the tests section only for a note a test reaches, and a submit with that section for any other note is refused.
@@ -106,10 +106,11 @@ The tests in `crates/cw-wiki/tests/explanations.rs` run the whole queue-and-subm
 - A note its owner edited gets a proposal and is not written.
 - Pictures follow the sections that are sent.
 - CRLF line endings and raw byte hashes do not make a note look behind.
+- A batch decision by a reviewer records who decided.
 
 The briefing, health, pipeline and plugin tests check that the counts and limits reach the briefing, the health report, a sync and the plugin texts.
 
-Left unprotected: `approve`, `reject` and `decide_all` are reached mostly through the server and the app, so a mistake in what a rejected proposal records would need a test elsewhere to show.
+Left unprotected: `approve`, `reject` and `hold` are reached mostly through the server and the app, so a mistake in what a rejected proposal records would need a test elsewhere to show.
 
 ## Gotchas
 

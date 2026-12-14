@@ -8,9 +8,9 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-The `PreToolUse` hook, `codewiki hook tool-use`, runs before every file and shell call of an agent. When a call works in another project that has a wiki, the hook tells the agent about that project once. This module is the hook's memory. Without it the hook would repeat the same message at every call.
+The `PreToolUse` hook, `codewiki hook tool-use`, runs before every file and shell call of an agent. It speaks only once about a thing: once for another project that has a wiki, once with a full card for a file of the session's own project, once with one line, and once with a reminder of the search tools. This module is the hook's memory. Without it the hook would repeat the same message at every call.
 
-Each session has one small JSON file in the `hook-briefed` folder of the data directory. It lists, for the main agent and for each subagent, the project roots already judged. A subagent has its own context, so it is briefed on its own.
+Each session has one small JSON file in the `hook-briefed` folder of the data directory. It lists, for the main agent and for each subagent, what was already judged. A subagent has its own context, so it is briefed on its own.
 
 ## Source
 
@@ -18,11 +18,13 @@ Each session has one small JSON file in the `hook-briefed` folder of the data di
 
 ## How it works
 
-The hook finds the agent's key with `agent_key`: its `agent_id`, or `main` when it has none. It turns the project root into a stable text with `folder_key`, so two spellings of one folder match: slashes, no `\\?\` prefix, no trailing slash, lower case on Windows. Then `seen` asks whether this agent of this session was judged for that root. If it was, the hook stays silent.
+The hook finds the agent's key with `agent_key`: its `agent_id`, or `main` when it has none. `folder_key` turns a project root into a stable text, so two spellings of one folder match: slashes, no `\\?\` prefix, no trailing slash, lower case on Windows. `kept` reads what this agent of this session was given, once and without a lock. If the root or file is there, the hook stays silent.
 
-If not, the hook judges the root, speaks or not, and calls `mark`. `mark` adds the root to the agent's list and writes the file through a draft that it renames, so a reader never sees half a file. When the session file is new, `prune` deletes drafts older than a day and the oldest session files beyond `MAX_SESSIONS` (50), never the current one.
+Otherwise the hook speaks or not and then keeps the value through `update`, or `mark` for a root. Values for the session's own project carry a prefix, so that a root, a file and the reminder do not mix: `CARD` for a full card, `LINE` for one line, `NONE` for a file no note describes, and `SEARCH` for the reminder. `Kept::cards` counts the `CARD` values, which is how the hook caps the cards.
 
-`within` tells whether a path is a folder or lies below it, by whole names, so `app2` is not inside `app`. `file` names the session file. A session id that is not a plain name (letters, digits, `-`, `_`, up to 80 characters) is hashed, so it cannot name another folder.
+`update` makes the change under a lock, because hooks of parallel tool calls run at the same moment. It makes a file `<session>.lock` with `create_new`, reads the file, lets the caller's closure choose the values to add, and writes them in one write through a draft that it renames, so a reader never sees half a file. Nothing is written when nothing is new. After `LOCK_TRIES` failed tries, a hook keeps nothing and its caller says nothing. A lock older than `LOCK_STALE` is taken over.
+
+When the session file is new, `prune` deletes drafts and locks older than a day and the oldest session files beyond `MAX_SESSIONS` (50), never the current one. `within` tells whether a path is a folder or lies below it, by whole names. A session id that is not a plain name is hashed by `file`, so it cannot name another folder.
 
 ## Items
 
@@ -79,25 +81,27 @@ cargo test -p cw-wiki --test briefing
 
 The tests inside `crates/cw-core/src/hook_briefed.rs` hold these promises:
 
-- Two spellings of one folder give one key, and on Windows case does not tell folders apart.
+- Two spellings of one folder give one key, and `within` compares whole names, so `app2` is not inside `app`.
 - A session name cannot lead out of the `hook-briefed` folder.
 - Each agent of a session is judged on its own, so a subagent is briefed even when the main agent was.
-- Only the newest sessions are kept.
-- A draft left over for a day is deleted.
-- A folder that cannot be made gives an error from `mark`.
+- A file, a line and the search reminder are kept apart from project roots, and a file written before the prefixes existed still reads.
+- A root is marked once, and the second mark says so. Nothing new writes nothing.
+- Parallel changes lose no value, and a lock that stays held keeps nothing and gives up soon.
+- Only the newest sessions are kept, a draft left for a day is deleted, and a folder that cannot be made gives an error.
 - A broken file reads as nothing judged, not as an error.
 
-The file `crates/cw-wiki/tests/briefing.rs` tests the briefing text that the hook says, and does not call this module by name, so it adds no check of the memory itself.
+The file `crates/cw-wiki/tests/briefing.rs` tests the briefing text of the session start and the end of a turn. It does not call this module, so it adds no check of the memory.
 
-Left unprotected: `within` has no test of its own (`app2` not inside `app`), nor has the lost update when two hooks write at once, nor the rule that `prune` never deletes the current session.
+Left unprotected: that `prune` never deletes the current session, and two hooks that both find a stale lock at the same instant.
 
 ## Gotchas
 
 - A root is marked even when the hook said nothing, for example for a linked worktree. Judging it again would cost a git call at every tool call.
-- There is no lock. Two parallel hooks can both brief the same root, or the later write can lose the earlier root so that project is briefed twice. The damage is one repeated message.
-- A missing, unreadable or broken file reads as nothing judged, so the agent may be briefed again. It is never an error.
-- `mark` fails when the folder cannot be made, but `seen` just says no.
-- A hook killed between write and rename leaves a `*.tmp` draft. It is deleted after a day, and only when a new session starts.
+- A hook that cannot take the lock within its tries keeps nothing, so the card or briefing may come again at the next call. It is never an error for the agent.
+- Two hooks that both find a stale lock at the same instant may both take it. The worst result is one lost value and one repeated message.
+- A missing, unreadable or broken file reads as nothing judged, so the agent may be briefed again. `mark` and `update` fail when the folder cannot be made, but `seen` just says no.
+- A hook killed between write and rename leaves a `*.tmp` draft, and one killed with the lock leaves a `*.lock`. Both are deleted after a day, and only when a new session starts.
+- Older versions read the prefixed values as roots that match no folder, so the format stays readable both ways.
 - The `folder_key` path should already be canonical. Case folding happens on Windows only.
 
 ## See also

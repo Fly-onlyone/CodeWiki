@@ -6,16 +6,23 @@ tags: [core, codewiki-app, module]
 
 > Module `codewiki_app::app::menus` defining 2 items, including `recent_menu_entries` and `theme_menu_item`.
 
+## What it does
+
+This file holds the app's popup menus: the theme menu, the Open recent menu and the right-click menu of tabs and sidebar notes. It opens and closes them, moves the focus in and out, and builds each menu's rows. Two helpers are shared with other parts: `recent_menu_entries` and `theme_menu_item`.
+
 ## Source
 
 - `crates/codewiki-app/src/app/menus.rs` — module `codewiki_app::app::menus`
 
 ## How it works
 
-1. `AppView::recent_menu_rows` in [[codewiki-app]] calls `recent_menu_entries`. `recent_menu_entries` calls `recent_label` in [[Tray Module]].
-2. `AppView::theme_menu_view` and `AppView::settings_menu_view` in [[codewiki-app]] call `theme_menu_item`. `theme_menu_item` calls `for_theme` in [[Icons Module]], then `glyph_tint` in [[Themes Module]].
+Each menu has an open flag, a highlighted row and its own focus handle. Opening one first closes the palette and the other menus, so only one layer is open. A menu closes when its focus handle loses focus (Tab, for example), and then `restore_focus` is false because the focus already went elsewhere.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`theme_menu_view` hangs the menu under the toolbar's theme button. On a page that fills the window there is no toolbar, so it hangs from the top right corner under the title bar. It splits themes into Dark and Light sections and builds each row with `theme_menu_item`.
+
+`recent_menu_view` lists projects from `recent_menu_rows`, then an Open folder row. `recent_menu_entries` takes the recent paths, keeps those that are registered, drops the open project, and stops at the tray's row count.
+
+`context_items` decides the rows for a tab or a note. `run_context_command` runs one: close tabs, open in a new tab, reveal in the sidebar, or copy the note's file path. `reveal_note` opens the sidebar and folder, empties a filter that may hide the note, and `follow_reveal` keeps scrolling to the row while its folder opens.
 
 ## Items
 
@@ -38,6 +45,15 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- A right-click on a target with nothing to offer opens no menu.
+- Copy path strips the Windows `\\?\` prefix so the pasted path is usable.
+- Middle click closes a tab, and opens a sidebar note in a new tab only when tabs are enabled.
+- Opening one menu while another is open must close the other, or two layers would fight for focus.
+- The Open recent list is capped at the tray's row count so the two lists agree.
+- No test file reaches this code through the index, although tests of `recent_menu_entries` sit in the app's own test file.
 
 ## See also
 

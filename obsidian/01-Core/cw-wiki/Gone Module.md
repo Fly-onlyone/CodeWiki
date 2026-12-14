@@ -16,9 +16,9 @@ Decides what a sync does with a note whose subject is gone from the repository. 
 
 ## How it works
 
-For a note CodeWiki wrote, `of_generated` gives `Remove` or `Keep`. It keeps with `Uncommitted` when a source file is still changed in the working tree. It keeps with `Unsaved` when git does not hold the note. Else it removes.
+For a note CodeWiki wrote, `of_generated` gives `Remove` or `Keep`. It keeps a note its owner chose to keep as history (`History`). It keeps with `Uncommitted` when a source file is still changed in the working tree, and with `Unsaved` when git does not hold the note. A note an agent explained is then kept as `Pending`: a sync never deletes it, and it waits in the retire proposal. Any other note is removed.
 
-For a note its owner wrote, `cited` reads every code span that has the shape of a path (`path_in`) and sorts the paths into alive, moved, dead, and inferred (never in git, but under a folder git held that is gone). `of_adopted` then gives a `Hand`: `Unjudged` (names no path and has no dangling links), `Alive`, `PartlyGone`, `Gone` with a reason, or `Dangling`.
+For a note its owner wrote, `cited` reads every code span that has the shape of a path (`path_in`) and sorts the paths into alive, moved, dead, and inferred (never in git, but under a folder git held that is gone). `of_adopted` then gives a `Hand`: `Unjudged`, `Alive`, `PartlyGone`, `Gone` with a reason, or `Dangling`.
 
 `dangling` covers a note that names no path. It collects the notes the text links to when none of them exists. It skips embeds, files and attachments, the home note, maps (`_index`), the note itself, and notes the sync is about to write. One link that resolves means no verdict. `Gone` and `Dangling` take a reason: `History` if the owner already chose to keep the note, `Uncommitted` if a dead path is still at HEAD (`Gone` only), `Pending` if git holds the note, else `Unsaved`. `repath` rewrites moved paths inside code spans.
 

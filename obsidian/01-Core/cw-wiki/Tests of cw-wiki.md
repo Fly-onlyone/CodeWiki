@@ -10,12 +10,12 @@ tags: [core, cw-wiki, test-suite]
 
 These are the tests of the wiki engine, outside the large pipeline file that has a note of its own. They guard, in groups:
 
-- The agents' queue: what waits, in which order (behind the code, never explained, incomplete), claims between agents, how a submission is woven into a note, which faults refuse it, and that a note its owner edited gets a proposal instead of a write. The same tests guard the rules for the notes about CI: a command block is accepted in `Run it locally` of a workflow note and a code block in `How it works` of the push-to-release guide is refused. They also guard how an explanation is judged behind: a file with Windows line endings holds up no note, and a hash recorded from raw bytes is renewed by a sync.
-- What a submit remembers about the files an explanation was written from: a section sent alone keeps what the others were written from, a partial submit that leaves the note behind says so and the queue agrees, a gone file is named in the answer and clears when the writer names it in `read`.
-- The test map: which test files reach which source files, for Rust, C#, Go, Java and Kotlin, C and C++, Python and JavaScript projects, the command that runs them, and the tests a change can break.
-- The briefing a session gets, including when a sync is ordered.
+- The agents' queue: what waits, in which order (behind the code, never explained, incomplete), claims between agents, how a submission is woven into a note, which faults refuse it, and that a note its owner edited gets a proposal instead of a write. The same tests guard the rules for the notes about CI: a command block is accepted in `Run it locally` of a workflow note and a code block in `How it works` of the push-to-release guide is refused. A file with Windows line endings holds up no note.
+- What a submit remembers about the files an explanation was written from: a section sent alone keeps what the others were written from, and a gone file clears when the writer names it in `read`.
+- The test map: which test files reach which source files, in seven languages, the command that runs them, the tests a change can break, and that unit tests kept apart from their module run with it.
+- The briefing a session gets: the state of the wiki, when a sync is ordered, the line about waiting notes for each host, and the line that orders a review of proposals, only for proposals no reviewer held and only when auto review is on.
 - Git facts: history across moves and deletions, and what is recoverable.
-- Analysis: dead code, health, hotspots, blast radius, change risk, coverage import, contracts, decisions, refactoring hints and security findings.
+- Analysis: dead code, health, hotspots, blast radius, change risk, coverage import, contracts, decisions, refactoring hints and security findings. Test files and build scripts are not reported as dead or risky code.
 - The agent documents the wiki writes into a repository.
 
 They are mostly end to end tests of a function against a fixture repository.
@@ -35,7 +35,7 @@ They are mostly end to end tests of a function against a fixture repository.
 
 ## How it works
 
-Each file builds its own small fixture repository in a temporary folder, writes source files, often runs `git` to make history, then calls the engine function under test (a scan and generate, the queue, the brief, the submit, the test map) and asserts on the result or on the notes written. The explanation tests run a sync first and then work through the queue functions, as an agent would. The test map tests build one fixture per language and check both the map and the command text. Run one file with its command in `Tests`, and one test by adding its name.
+Each file builds its own small fixture repository in a temporary folder, writes source files, often runs `git` to make history, then calls the engine function under test (a scan and generate, the queue, the brief, the submit, the test map, the briefing) and asserts on the result or on the notes written. The explanation tests run a sync first and then work through the queue functions, as an agent would. The briefing tests make repositories with a given number of proposals and read the text a session would get. The test map tests build one fixture per language and check both the map and the command text. Run one file with its command in `Tests`, and one test by adding its name.
 
 ## Tests
 

@@ -6,15 +6,19 @@ tags: [core, cw-wiki, module]
 
 > C and C++ tests: the test macros the parser recorded (`TEST`, `TEST_CASE`, `BOOST_AUTO_TEST_CASE`) and what CMake registers with CTest, run by the test executable or by `ctest`.
 
+## What it does
+
+The test map answers: after a change, which tests should I run, and with which command? This module is the C and C++ part. It reads the tests the parser found (macros of GoogleTest, Catch2, Boost.Test, doctest) and what CMake registers with CTest. It builds the run command for a test file, and it merges the commands of many files into as few runs as possible. It also makes a change to a C source reach the tests that include its header.
+
 ## Source
 
 - `crates/cw-wiki/src/testmap/c.rs` — module `cw_wiki::testmap::c`
 
 ## How it works
 
-1. `gather` in [[Testmap Module]] calls `add_c_pair_dependents`. `add_c_pair_dependents` calls `c_module_map` in [[Cfamily Module]].
-2. `CTests::command` and `CTests::ctest_alternative` in [[CTests]] call `regex_escape`.
-3. `CTests::commands` in [[CTests]] calls `split_c_command`.
+`add_c_pair_dependents` groups files into modules with `c_module_map`: a header and its source of the same name are one module. Every file of such a module then gets the dependents of all the others, so a test that reaches the header also reaches the source.
+
+`CTests` (see [[CTests]]) writes one command per test file. `commands` first calls `split_c_command` to take each command apart: the base that runs (`ctest --test-dir build` or a test executable), the filter kind (`CFilter`), and the chosen names. Commands with the same base are merged. A name from a file with no filter makes the whole run unfiltered. When the merged names pass `MAX_C_TESTS`, the base alone runs, because a long list would cost more than it saves. `regex_escape` makes CTest regexes literal. `Registration` says whether CMake discovers tests by name, registers a plain executable, or does neither.
 
 ## Items
 
@@ -43,6 +47,18 @@ tags: [core, cw-wiki, module]
 cargo test -p cw-wiki --test test_files
 cargo test -p cw-wiki --test testmap
 ```
+
+## What the tests protect
+
+The C and C++ test map tests check that C++ tests are mapped to the command that runs them, that a change lists the C++ tests it can break, and that many tests in one run fall back to the whole run. The shared test map tests check the nearest-test logic that all languages use.
+
+Not pinned down: each framework's filter spelling beyond what the fixtures use, and `split_c_command` on unusual names (a comma or a quote in a Catch name).
+
+## Gotchas
+
+- `split_c_command` parses text that `CTests::command` wrote. If the command format changes in one place, the other must follow.
+- The folder `build` is assumed. It is where `cmake -S . -B build` puts a build.
+- More than eight names in one run means the whole executable or the whole CTest run.
 
 ## See also
 

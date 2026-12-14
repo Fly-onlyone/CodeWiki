@@ -65,7 +65,7 @@ The tests inside `crates/cw-core/src/settings.rs` hold the table of settings in 
 - The embedding servers each have their own address and key.
 - Order of lookup: the variable wins, then the file, then the default.
 
-The larger test files, for example `crates/cw-server/tests/api.rs`, `crates/codewiki/tests/hook.rs` and `crates/cw-wiki/tests/briefing.rs`, reach `Key` only because they read or change settings on the way; they check the product's behaviour, not the table.
+The test files of the `codewiki` crate (the hook tests, the agents tests, the plugin tests and the proposals tests) reach `Key` only through the graph of dependencies. None of them names a `Key`, a setting or the settings file: they start the real program with a temporary data folder and check the hook's output, the list of closed folders, the plugin files and the proposals. The same holds for the larger suites of the other crates, for example `crates/cw-server/tests/api.rs` and `crates/cw-wiki/tests/briefing.rs`, which read or change settings on the way and check the product's behaviour, not the table.
 
 Left unprotected: that `ALL` lists every constant (a new `Key` left out of it is not caught unless it clashes with another), the exact text of `path`, and the default of each setting.
 

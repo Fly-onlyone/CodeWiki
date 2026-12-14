@@ -52,7 +52,9 @@ The inline tests pin the matching table. Each family matches the names its serve
 
 The wire tests reach the module through the embedders. They check that a known model gets its document and query prefixes in the request, that the vector name carries the rule id, and that a retry for a too long text keeps the prefix.
 
-What they leave unprotected: only the qwen3 prefix strings are checked exactly in this module. The other prefix texts are checked only for the gemma and nomic families through the wire tests, so a typo in the mxbai, bge or e5 text would pass. Rule order is not tested.
+`crates/cw-server/tests/embed_job.rs` uses stand-in embedders with no prefix rule, so it does not reach the rules.
+
+What they leave unprotected: the prefix texts are checked exactly only for qwen3, gemma and nomic, so a typo in the mxbai, bge or e5 text would pass. Rule order is not tested.
 
 ## Gotchas
 

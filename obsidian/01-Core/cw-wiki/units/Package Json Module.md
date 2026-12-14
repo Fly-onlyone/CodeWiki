@@ -6,13 +6,17 @@ tags: [core, cw-wiki, module]
 
 > What a `package.json` says about its package.
 
+## What it does
+
+A JavaScript or TypeScript package describes itself in a `package.json`. This module reads that file and keeps what the unit finder needs: the package name, its description, the files where the code starts, and the names of its scripts.
+
 ## Source
 
 - `crates/cw-wiki/src/units/package_json.rs` — module `cw_wiki::units::package_json`
 
 ## How it works
 
-1. `Ctx::part_of` in [[Discover Module]] calls `parse_package_json`.
+`parse_package_json` parses the text as JSON. If that fails it returns an empty `PackageJson` instead of an error. Entry paths are collected in a fixed order: `main`, then `bin` (a single string, or every value of an object), then every word of the `start` script that ends in a JavaScript or TypeScript extension (`ts`, `tsx`, `mts`, `cts`, `js`, `jsx`, `mjs`, `cjs`). Empty entries are dropped. The script names are the keys of `scripts`. `Ctx::part_of` in [[Discover Module]] calls it.
 
 ## Items
 
@@ -28,6 +32,13 @@ tags: [core, cw-wiki, module]
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- A broken `package.json` gives an empty result, silently. The unit then has no name or entries from it.
+- Entries are paths as written, not resolved. Resolving them is the job of the JavaScript build reader.
+- Only the `start` script is searched for entry files; `dev` or `serve` scripts are ignored.
+- No test reaches this file within three steps.
 
 ## See also
 

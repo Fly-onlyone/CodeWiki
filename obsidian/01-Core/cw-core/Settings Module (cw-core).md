@@ -87,13 +87,15 @@ The unit tests inside `crates/cw-core/src/settings.rs` hold these promises:
 - The variable wins, then the file, then the default; with nothing saved and nothing set, the defaults apply.
 - A secret from the environment is used and not described. On Windows a saved secret is encrypted in the file and read back, and one that cannot be decrypted counts as missing.
 - An update keeps what it does not touch, and a failed change writes nothing.
-- A missing or damaged file loads as nothing saved.
-- The settings of the note writer that CodeWiki once had leave the file.
-- A built-in embedder choice becomes the word forms once, only what the model store wrote is deleted, and other choices are left alone.
+- A missing or damaged file loads as nothing saved, and the next save keeps the damaged one as `settings.broken.json`.
+- The settings of the writer that CodeWiki once had leave the file.
+- A built-in embedder choice becomes `local` once, only what the model store wrote is deleted, and other choices are left alone.
 
-The server tests in `crates/cw-server/tests/api.rs` check the same settings from the outside, through the settings endpoint: a fresh data folder shows the defaults and writes no file, a saved provider and model show as saved, a cleared or blank value falls back to the default, no retired writer settings are reported, and an API key is never returned. The other larger suites (`crates/codewiki/tests/hook.rs`, `crates/cw-wiki/tests/briefing.rs` and others) only use settings from a temporary data folder as a side effect.
+The server tests in `crates/cw-server/tests/api/settings.rs` check the same settings from outside, through the settings endpoint: a fresh data folder shows the defaults and writes no file, a saved provider and model show as saved, a blank value falls back to the default, no retired settings are reported, and an API key is never returned.
 
-Left unprotected: moving a damaged file to `settings.broken.json`, the stamped version, `drop_retired` for the old `llm`, `anthropic` and `cliproxy` sections beyond the writer test, and the warning for retired environment variables.
+The hook suite (`crates/codewiki/tests/hook.rs` and its files) and the other CLI suites only start the binary on a temporary data folder. They do not check settings.
+
+Left unprotected: the stamped version number and the log line for retired environment variables.
 
 ## Gotchas
 

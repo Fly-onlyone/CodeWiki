@@ -6,18 +6,22 @@ tags: [core, codewiki, module]
 
 > `reindex`, `status`, `search` and `symbol`: the index as it is.
 
+## What it does
+
+This module holds the command handlers that work on the code index itself: `reindex` rebuilds it, `status` summarises the repository and wiki, `search` queries it and `symbol` looks up a name. They are the plain commands behind the same data that the MCP tools serve.
+
 ## Source
 
 - `crates/codewiki/src/commands/index.rs` — module `codewiki::commands::index`
 
 ## How it works
 
-1. `run` in [[Commands Module (codewiki)]] calls `reindex`. `reindex` calls `open_index`, then `reindex` (both in [[Service Module]]).
-2. `run` in [[Commands Module (codewiki)]] calls `status`. `status` calls `open_index` in [[Service Module]], then `VaultMeta::load` in [[VaultMeta]], then `list` in [[Proposal Module]], then `is_stale` in [[Service Module]].
-3. `run` in [[Commands Module (codewiki)]] calls `search`. `search` calls `open_index` in [[Service Module]].
-4. `run` in [[Commands Module (codewiki)]] calls `symbol`. `symbol` calls `open_index` in [[Service Module]].
+Each handler opens the index with `service::open_index`.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+- `reindex` runs `service::reindex` and prints how many files, symbols and edges were indexed, plus how many files had syntax errors when any did.
+- `status` loads the vault metadata and counts proposals whose status is pending. It prints the repository path (without the Windows `\\?\` prefix), the numbers of indexed files, symbols and notes, pending proposals, the last indexed commit (or `none`), and whether the wiki is stale.
+- `search` calls the index's full-text search with an optional kind filter and a limit, and prints one line for each hit, as JSON when `--json` is given. Newlines in snippets become spaces.
+- `symbol` prints up to 20 symbols whose name matches, with kind, file, line and signature.
 
 ## Items
 
@@ -41,6 +45,13 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test reaches this code.
+
+## Gotchas
+
+- `status` needs the vault folder as well as the repository; it fails if the vault metadata cannot be loaded.
+- `symbol` always caps at 20 matches and has no JSON mode.
+- `search` prints nothing, not even a message, when there are no hits.
+- No test reaches this module.
 
 ## See also
 

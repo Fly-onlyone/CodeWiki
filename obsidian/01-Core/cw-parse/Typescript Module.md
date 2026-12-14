@@ -18,6 +18,8 @@ This module reads one TypeScript, TSX, JavaScript or JSX file and turns it into 
 
 `parse_typescript` calls `parse_typescript_with` with an alias check that always says no. The function picks a grammar by file extension. `.tsx`, `.js`, `.jsx`, `.mjs` and `.cjs` use the TSX grammar, which also accepts plain JavaScript. Any other file uses the plain TypeScript grammar. It then collects the roots (names bound by imports and top-level declarations), records the module symbol, and walks each top-level statement with `item`.
 
+The handling of `import`, `export` and re-exports lives in the submodule `crates/cw-parse/src/typescript/modules.rs`, as methods of the same `Extractor`.
+
 The caller passes two functions. `resolve` takes an import specifier such as `"./util/text"` and returns the module that file defines, or nothing when no such file is indexed. `is_alias` says that a specifier matches a path alias of the repository's tsconfig. `Extractor::target` uses both to sort each import into three kinds: a repository module, an outside package, or unknown. The order is: `resolve` first, then the alias check (unknown, so it is not an outside package), then `ts_package` from [[Lang Module]], which names the package or returns nothing for a Node built-in or an unknown alias. Repository imports go to the [[Sink]] as paths. Package imports go through `import_package` and record the names taken.
 
 After the walk, any name listed in an `export { a, b }` clause is made public.
@@ -64,19 +66,19 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests parse a sample TypeScript file with a stand-in import resolver and check what comes out of `parse_typescript`.
+The tests in `crates/cw-parse/src/typescript/tests.rs` parse a sample TypeScript file with a stand-in import resolver and check what comes out of `parse_typescript`.
 
 They hold in place:
 
-- Symbols: functions with signature, doc text and line span, nested functions as private, symbols exported by a trailing `export { }` clause, constants, statics, arrow functions, interfaces with `extends`, type aliases, enums and their members, classes with `abstract`, `extends` and `implements`, methods and fields with their visibility, and namespaces whose inner exports stay private when the namespace is not exported.
-- Imports: a package keeps one segment, built-ins and unresolved paths vanish, a resolved path is recorded with its alias, a default import and a re-export are recorded, and local export aliases such as `default` are recorded.
-- Calls: a name bound locally hides an import of the same name, a call on `this` carries the enclosing class, an arrow-function field keeps `this`, a call on a local value is a method call of unknown type, and calls keep source order.
+- Symbols: functions with signature, doc text and line span, nested functions as private, symbols exported by a trailing `export { }` clause, constants, arrow functions, interfaces with `extends`, type aliases, enums and their members, classes with `abstract`, `extends` and `implements`, methods and fields with their visibility, and namespaces whose inner exports stay private when the namespace is not exported.
+- Imports: a package keeps one segment, built-ins and unresolved paths vanish, a resolved path is recorded with its alias, a default import and a re-export are recorded.
+- Calls: a name bound locally hides an import of the same name, a call on `this` carries the enclosing class, a call on a local value is a method call of unknown type, and calls keep source order.
 - Inheritance, type mentions (generic parameters excluded) and value uses.
 - A TSX file parses and a component used as an element counts as a reference.
 
-The `cw-wiki` tests only scan fixtures and check the wiki. A scan test in `crates/cw-parse/src/scan.rs` covers TypeScript path aliases and a pnpm workspace package end to end.
+The `cw-wiki` pipeline tests (`crates/cw-wiki/tests/pipeline/js_python_units.rs`) run a React project and check that imports through tsconfig aliases become links between its modules and not outside packages. The test map, health and explanation tests only scan fixtures.
 
-Left unprotected: the `is_alias` rule has no direct test here, and a plain `.ts` file with a type cast is not tested against the TSX grammar. Doc-comment fallbacks (a run of `//` lines) and broken source have no check.
+Left unprotected: `parse_typescript_with` with a true `is_alias` is tested only through that scan, not on its own. A plain `.ts` file with a type cast is not tested against the TSX grammar. Doc-comment fallbacks (a run of `//` lines) and broken source have no check.
 
 ## Gotchas
 

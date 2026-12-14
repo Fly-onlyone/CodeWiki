@@ -46,7 +46,7 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The inline tests drive `Claims` with a fixed clock, so no test waits for real time. The API tests drive it through the explanations routes.
+The inline tests drive `Claims` with a fixed clock, so no test waits for real time. The API tests drive it through the explanation routes, in the agents test file of the API suite.
 
 They hold in place:
 
@@ -54,11 +54,11 @@ They hold in place:
 - A claim lasts exactly the period: one second before the deadline it stays, at the deadline it goes, and a second `expire` reports nothing.
 - `renew` extends only the claims of that agent in that repository.
 - `release` frees a held note and says false for one that was not held.
-- Over HTTP: two agents asking get different notes, the same agent asking again keeps its own, `?all=true` marks the held ones, and bad `agent` values (empty, blank, too long, or `all` together with an agent) are refused. A saved note frees its claim and moves `notes_rev`. A submission with faults keeps its claim.
+- Over HTTP: two agents asking get different notes, the same agent asking again keeps its own, `?all=true` marks the held ones, and bad `agent` values are refused. A saved note frees its claim and moves `notes_rev`. A submission with faults keeps its claim.
 
-The embedding job tests do not reach this module.
+The repository tests of the API suite and the embedding job tests only read `/v1/status`, which tries to expire claims, so they run this module without asserting on it.
 
-Left unprotected: nothing checks that a claim survives no restart, since it is memory only. Expiry through the route (a stale claim freeing a note for another agent) is held only by the unit test, not by an API test. `renew` is checked at the unit level, not as part of a listing request.
+Left unprotected: nothing checks that claims vanish at a restart, since they are memory only. Expiry through a real request, a stale claim freeing a note for another agent, is held only by the unit test. `renew` is not checked as part of a listing request.
 
 ## Gotchas
 

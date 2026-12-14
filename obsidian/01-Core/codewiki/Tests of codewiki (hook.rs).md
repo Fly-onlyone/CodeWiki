@@ -6,6 +6,17 @@ tags: [core, codewiki, test-suite]
 
 > Tests of the `codewiki` crate in `crates/codewiki/tests/hook.rs` and the files it holds as modules: 5 files, 63 tests.
 
+## What it protects
+
+These are end to end tests of the `codewiki hook` commands, run as the real binary the way Claude Code and Codex run it. They guard four promises.
+
+- A hook never fails and never breaks a session. Bad arguments, a broken manifest, a broken list of closed folders, a stdin that stays open or holds bad JSON all end in exit code 0, and in silence where silence is right.
+- A folder closed to coding agents, a parent of one, or a folder that holds one gets no output.
+- The briefing and the end-of-turn order follow the rules: a fresh session is ordered to launch the note writer (or use the skill on Codex), other sessions get plain facts, linked worktrees never get an order, and an order to sync comes once for each commit and only for changes a sync would read.
+- The tool-use hook gives a card (the wiki's note about a file) once for each file, agent and session, caps the cards per call, stays silent for other projects, kept folders and files with no note, and never calls a backend that belongs to another machine.
+
+The tests do not check the exact wording of every briefing, nor the hook on a real agent host.
+
 ## Source
 
 - `crates/codewiki/tests/hook.rs` — test file
@@ -13,6 +24,14 @@ tags: [core, codewiki, test-suite]
 - `crates/codewiki/tests/hook/other_project.rs` — test file
 - `crates/codewiki/tests/hook/worktree_backend.rs` — test file
 - `crates/codewiki/tests/hook/turn_end.rs` — test file
+
+## How it works
+
+`crates/codewiki/tests/hook.rs` holds the helpers and includes the four other files as modules. Each test makes its own temporary project folder and its own data folder, and passes the data folder in `CODEWIKI_DATA_DIR`. The developer's real settings and closed-folder list are never read. `bin()` removes `CODEWIKI_URL` and `CODEWIKI_TOKEN`, and the helpers remove `CLAUDE_PROJECT_DIR`, so the machine's environment cannot leak in.
+
+Three kinds of project are built. `project_with_wiki` runs `codewiki init` on a tiny crate. `project_in_git` also commits, syncs and commits again, so the wiki is current. `hand_made` writes notes and a `notes.jsonl` by hand, with no scan, which is fast and exact for card tests. Helpers like `hook_with_stdin`, `tool_use` and `hook_run` pipe a host's JSON into the hook and return what it printed. `stand_in_backend` is a small TCP server on a local port that answers health, project list and file context, or accepts connections and never answers.
+
+To run one test alone, pass its name: `cargo test -p codewiki --test hook <name>`.
 
 ## Tests
 
@@ -43,6 +62,14 @@ tags: [core, codewiki, test-suite]
 - [[Units Module]]
 - [[Workflow]]
 - [[Workflows Module]]
+
+## Gotchas
+
+- Git must be installed. Many tests make repositories, commits and linked worktrees, with a fixed author.
+- Some tests wait on purpose: `assert_no_backend_started` sleeps a second, and the open-stdin test allows 30 seconds, because the hook gives stdin one second and a loaded machine builds slowly.
+- `warm_up` runs the binary once before timed tests, since the first run of a fresh build can be slow.
+- The address `ANOTHER_MACHINE` is in a range kept for documentation; nothing answers there, so a test that wrongly calls it would hang and exceed its budget instead of failing cleanly.
+- Tests that read the hook's log file or the kept-session files depend on exact file names in the data folder, so renaming those files breaks them.
 
 ## See also
 

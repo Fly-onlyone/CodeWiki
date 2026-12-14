@@ -18,11 +18,11 @@ Answers three questions about tests, in seven languages: Rust, C#, Go, Java and 
 
 Reachability is the same for every language. Two things differ, and a `TestLanguage` entry holds both: what a test is, and the command that runs it. The static `LANGUAGES` list holds one entry per language.
 
-`gather` reads the facts of a repository (from the index, or straight from a scan through `test_map_of`) and builds an `Env`: crates, symbols by file, C# projects, Go modules, CMake targets, JavaScript and Python project facts. For each file whose language is known, the entry says whether it is test code and which tests it holds. Files kept apart from the code (a `tests` folder, a test project, `_test.go`) are integration tests; other files with tests are unit tests. The entry then derives a command. Rust scans the text lexically; the other languages read the symbols and attributes the parser recorded, and JavaScript reads the titled calls of `test`, `it` and `describe`.
+`gather` reads the facts of a repository (from the index, or straight from a scan through `test_map_of`) and builds an `Env`: crates, symbols by file, C# projects, Go modules, CMake targets, JavaScript and Python project facts. For each file whose language is known, the entry says whether it is test code and which tests it holds. Files kept apart from the code (a `tests` folder, a test project, `_test.go`) are integration tests; other files with tests are unit tests. A Rust unit-test file kept beside its module (`src/net/tests.rs`) is test code but stays a unit test, and `credits_of` credits it to the module file it tests. The entry then derives a command.
 
 `gather` also adds edges the import graph lacks: every non-test file of a Go folder is a dependency of that folder's tests, and a C header and its source merge into one module.
 
-`map_of` numbers the files in path order and runs `TestReach`, a breadth-first search over the numbered graph that finds, for each source file, every test file that depends on it with its step count. One step is direct, more is indirect. The search also keeps the nearest `Integration` test files. A file with functions, no unit tests and no test reaching it goes into `untested`. `TestMap::nearest` answers for a set of files, up to `NEAR_HOPS` steps, listing at most eight files.
+`map_of` numbers the files in path order and runs `TestReach`, a breadth-first search that finds, for each source file, every test file that depends on it with its step count. One step is direct, more is indirect. The search also keeps the nearest `Integration` test files. A file with functions, no unit tests and no test reaching it goes into `untested`. `TestMap::nearest` answers for a set of files, up to `NEAR_HOPS` steps, listing at most eight files, and adds the unit-test files kept apart from those files.
 
 `impacted_tests` walks from each changed file, keeps each test file with its smallest distance, sorts nearest first, and asks each language to fold its files into distinct commands.
 
@@ -89,16 +89,16 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The tests in `crates/cw-wiki/tests/testmap.rs` build a small fixture repository for each language and hold the promises the wiki and the impact tool rely on:
+The tests in `crates/cw-wiki/tests/testmap.rs` and its language files build a small fixture repository for each language and hold the promises the wiki and the impact tool rely on:
 
 - Each test file is found with its tests, its kind and the right command to run it, in Rust, C#, Go, the JVM languages, C++, Python and JavaScript, including the package managers' own commands.
 - Source files are mapped to the tests that reach them directly or through other files, and a file no test reaches is listed as untested.
-- The tests a change can break are listed nearest first, with commands folded per language, and many tests in one file or run fall back to running the whole file.
+- The tests a change can break are listed nearest first, with commands folded per language.
+- Unit tests kept in a file beside their module are credited to that module and run with it.
 - The map built from a scan equals the map built from the index, and a test file carries no suite note in its JSON.
 - The nearest test files are the ones fewest steps away.
-- A check run notes each file no test reaches.
 
-The inline tests pin the breadth-first helper and show that the numbered search finds exactly what it finds.
+The inline tests pin the Rust command for each kind of file and the breadth-first helper.
 
 Left unprotected: only the languages and layouts the fixtures use are covered, and the cap of eight names per filter is tested only for a few languages. A test the parser cannot see, or one started by a script, is invisible to every test here.
 

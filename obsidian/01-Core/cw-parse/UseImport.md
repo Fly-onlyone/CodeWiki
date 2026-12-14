@@ -50,20 +50,11 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-`UseImport` is plain data, so it has no test of its own. It is held through the Rust extractor's test of `use` declarations and the import tests of the other extractors.
+`UseImport` is plain data, so no test targets it alone. The Rust extractor's inline test of `use` declarations holds the shape: a braced `use` becomes one `UseImport` for each name with its full path, and a glob import has `glob` set with the module as its path.
 
-The Rust test parses a sample with braces, an alias, a glob and a `pub use`, and checks:
+The `cw-wiki` tests reach this type only through whole scans. The pipeline tests index small JavaScript, TypeScript and Python projects and check that imports through tsconfig aliases, a Python `src` layout without `__init__` files, and renamed module paths still link to the file that defines the name. The test-map tests follow imports from a test file to the code it reaches. The briefing and health tests build a wiki over a fixture and check the notes it writes.
 
-- A braced `use` becomes one `UseImport` for each name, with the full path.
-- An `as` alias is the bound name, and the path keeps the original name.
-- A glob import has `glob` set and its path is the module.
-- A `pub use` has `public` set, so the resolver can follow a re-export.
-
-The Python and TypeScript tests check the same fields for their imports: alias, glob and the relative-import path made absolute.
-
-The `cw-wiki` tests only scan fixtures and check the wiki.
-
-Left unprotected: the `external` field has no check in these tests. The step that rewrites an import of an outside package into a package name plus what the file takes (`link_imports`) is held only by scan tests that look at outside uses. An empty-alias import that binds nothing is checked in the Python test only by what it records, not by what the resolver does with it.
+Left unprotected: the `external` field has no direct check; the rewrite of an outside package into a package name plus what the file takes is only seen through scan results. The `public` flag of a re-export and an alias import in the non-Rust languages are not asserted field by field.
 
 ## Gotchas
 

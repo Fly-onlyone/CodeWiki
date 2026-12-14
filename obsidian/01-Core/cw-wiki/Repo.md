@@ -84,11 +84,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-`Repo` has no test of its own. It is held by the suites that generate whole wikis for fixture repositories (pipeline, explanations, health, decisions and agent docs), and by an inline test of the module that defines it.
+`Repo` has no test of its own beyond an inline test in `crates/cw-wiki/src/plan.rs`. It is held by the suites that generate whole wikis for fixture repositories (pipeline, explanations, health, decisions and agent docs).
 
-Through them, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, test code and generated Go code getting no notes, a Python package's `__init__` not counted as a module, units outside Rust named from their layout and manifests, notes that follow their unit when it changes folder, and suite and workflow notes planned only when the repository has tests or workflow files. They would fail if `Repo` put a symbol in the wrong unit or let test code rank as a concept.
+Through them, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, test code and generated Go code getting no notes, a Python package's `__init__` not counted as a module, units outside Rust named from their layout and manifests, notes that follow their unit when it changes folder, and suite and workflow notes planned only when the repository has tests or workflow files. They would fail if `Repo` put a symbol in the wrong unit or let test code rank as a concept. The health suite uses the same lookups for dead code and cycles, so a wrong parent or child table shows there too.
 
-Left unprotected: no test checks `rank_of` for an unknown symbol, the order of `children` (the code never sorts), or `top_modules` for a unit that has no root beyond the cases the fixtures happen to build. The test map held by `Repo::at` is checked through the test notes, not here.
+Left unprotected: no test checks `rank_of` for an unknown symbol, the order of `children_of` (the code never sorts), or `top_modules` for a unit that has no root beyond the cases the fixtures happen to build. The test map held by `Repo::at` is checked through the test notes, not here.
 
 ## Gotchas
 

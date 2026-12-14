@@ -82,7 +82,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests feed `CMakeLists.txt` text and a list of file paths to `read_cmake` (or to `commands`) and check the `Cmake` value. They hold these promises:
+The inline tests (in `crates/cw-parse/src/cmake/tests.rs`) feed `CMakeLists.txt` text and a list of file paths to `read_cmake` (or to `commands`) and check the `Cmake` value. They hold these promises:
 
 - `commands` drops line comments and `#[[ ]]` block comments, lowercases the command name, and keeps a quoted or bracket argument as one item.
 - Targets get their sources through `set`, `list(APPEND)` and `${VAR}`, and their include directories and links. An executable sees the include directories of the library it links.
@@ -92,7 +92,7 @@ The inline tests feed `CMakeLists.txt` text and a list of file paths to `read_cm
 
 The `pipeline` and `testmap` tests of `cw-wiki` use small C and C++ projects with a real `CMakeLists.txt`. They check that the build file shows up in the written unit and operations notes as a CMake build file, that the build commands (configure, build, `ctest`) are written, and that the test executable is not a unit and CTest runs it.
 
-Left unprotected: `GLOB_RECURSE`, `list(PREPEND)` and `REMOVE_ITEM`, the depth limit of 16 for subdirectories, and `declared_packages` on its own have no test I found. `normalize` for paths that leave the repository is also untested here.
+Left unprotected: `GLOB_RECURSE`, `list(PREPEND)` and `REMOVE_ITEM`, the depth limit of 16 for subdirectories, and `declared_packages` on its own have no test. `normalize` for paths that leave the repository is also untested here.
 
 ## Gotchas
 

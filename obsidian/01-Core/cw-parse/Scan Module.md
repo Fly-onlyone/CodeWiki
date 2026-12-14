@@ -97,16 +97,16 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests write fixture repositories into temporary folders and run `scan_repo` or `list_files` on them. They are the broadest tests of the parser crate, because they cross every language and the resolver.
+The tests in `crates/cw-parse/src/scan/tests/`, one file per language group, write fixture repositories into temporary folders and run `scan_repo` or `list_files` on them. They are the broadest tests of the parser crate, because they cross every language and the resolver.
 
-In a test build, `scan_repo` can resolve a second time with the glob search switched to visit every glob target (`COMPARE_WITH_FULL_GLOBS`), and it asserts that both runs give the same edges and outside uses. A fixture that turns this on also proves that the glob index of the [[Resolver]] changes no answer. A normal run has no second pass.
+In a test build, `scan_repo` can resolve a second time with the glob search switched to visit every glob target (`COMPARE_WITH_FULL_GLOBS`), and it asserts that both runs give the same edges and outside uses. A fixture that turns this on proves that the glob index of the [[Resolver]] changes no answer. A normal run has no second pass.
 
 They hold in place:
 
 - What the walk lists: files named by `.codewikiignore`, the vault at the root, `target`, `node_modules` and similar are left out, and a nested folder called `obsidian` or a file called `target` is kept. `Unlisted::covers` never covers a path the walk lists.
 - A Rust fixture with two crates gives the right crates, symbols, doc text, edges with confidence, and the outside use of `serde`.
 - Scanning twice gives the same facts.
-- Per language, a fixture checks that names, packages and imports link: Python, JavaScript, TypeScript, Java, Kotlin, C#, Go, and C and C++.
+- Per language, a fixture checks that names, packages and imports link, and that clean fixtures leave `files_with_errors` empty.
 - Names do not match across languages, and a call edge keeps its first place.
 - Workflow files are found only directly in `.github/workflows` with a `.yml` or `.yaml` ending, come back in path order, and a non-UTF-8 file gets a problem. A file over the size limit gets the same sentence in LF and CRLF form.
 

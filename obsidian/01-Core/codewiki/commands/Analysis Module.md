@@ -6,21 +6,25 @@ tags: [core, codewiki, module]
 
 > The analyses that print findings: dead code, documentation drift, health, hotspots, risk, security and refactoring.
 
+## What it does
+
+This module holds the command line handlers for the analysis commands of `codewiki`: dead code, documentation drift, file health, hotspots, risk, security findings and the refactoring plan. Each one opens the index of the repository, asks the analysis code in `cw-wiki` for its result, and prints it for a person or, for two of them, as JSON. The analysis itself lives elsewhere; this file only chooses the output.
+
 ## Source
 
 - `crates/codewiki/src/commands/analysis.rs` — module `codewiki::commands::analysis`
 
 ## How it works
 
-1. `run` in [[Commands Module (codewiki)]] calls `dead_code`. `dead_code` calls `open_index` in [[Service Module]], then `dead_code` in [[Health Module]].
-2. `run` in [[Commands Module (codewiki)]] calls `doc_drift`. `doc_drift` calls `open_index` in [[Service Module]], then `doc_drift` in [[Health Module]].
-3. `run` in [[Commands Module (codewiki)]] calls `health`. `health` calls `open_index` in [[Service Module]], then `file_health` in [[Health Module]].
-4. `run` in [[Commands Module (codewiki)]] calls `hotspots`. `hotspots` calls `open_index` in [[Service Module]], then `load`, then `hotspots` (both in [[Gitintel Module]]).
-5. `run` in [[Commands Module (codewiki)]] calls `risk`. `risk` calls `open_index` in [[Service Module]], then `load`, then `file_risk`, then `working_tree_changes`, then `change_risk` (all in [[Gitintel Module]]).
+Every handler starts with `service::open_index`, then calls one analysis function and prints the rows.
 
-2 more entry points: `security`, `refactor`.
-
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+- `dead_code` prints one line for each symbol: certainty, place, name, kind, size and reason.
+- `doc_drift` prints the share of source files that a note cites, then each drift item, then each undocumented path.
+- `health` prints a score out of ten with the detector messages, and skips files with no findings.
+- `hotspots` loads the git statistics and prints the top 25 files with score, commits, lines and bus factor (how few people hold the knowledge).
+- `risk` has two modes. With a file, it prints that file's level, score and reasons, and turns backslashes into slashes first. Without one, it takes the uncommitted changes of the working tree and prints the risk of the change as a whole: files that usually change together but are missing, and how many outside files depend on it.
+- `security` parses `--level` first, scans, drops findings below that level, and prints them, as JSON when asked, with a count.
+- `refactor` builds the plan, cuts it to `--limit`, and prints numbered suggestions with their evidence and steps, or `nothing to suggest`.
 
 ## Items
 
@@ -50,6 +54,14 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test reaches this code.
+
+## Gotchas
+
+- Only `security` and `refactor` accept `--json`; the other handlers always print text.
+- An unknown `--level` for `security` is an invalid-input error, raised before the index opens, so a typo fails fast.
+- `hotspots` has a fixed limit of 25; `refactor` takes its limit from the caller.
+- `risk` without a file reads the working tree, so its answer changes as soon as files change; with no changes it reports zero changed files.
+- No test reaches this module.
 
 ## See also
 

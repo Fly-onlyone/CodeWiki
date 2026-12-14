@@ -73,7 +73,7 @@ The inline tests are pure: they build a manifest entry in memory and call `state
 - A note a person edited is never given `Regenerate`, for any state and input.
 - An unchanged input keeps a note, a changed one regenerates it, merges it when an agent explained it, or proposes when a person edited it, unless that input was rejected before.
 
-The pipeline and explanation tests of [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] run the same decisions through a real sync on a fixture repository and check what lands on disk.
+The pipeline, explanation, briefing and health tests of [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] run the same decisions through a real sync on a fixture repository and check what lands on disk. The health tests read the state to check only the agent's sections of an explained note for drift.
 
 Unprotected: that `Merge` really leaves the agent's text alone (that is the weave step's tests), and a state this module has no name for, such as a note edited by hand after an agent explained it, which is only `HumanEdited` and never has its own case.
 

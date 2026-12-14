@@ -28,9 +28,11 @@ Two paths matter.
 
 ### The VM test
 
-`test-release.ps1` is the main program of the rig. It restores the guest from a checkpoint, copies the zip and setup program in, then runs numbered cases (such as A1, C1, IS1 to IS8) that install, use and uninstall the release. It saves screenshots, a recording and `results.json` under a report folder. Switches pick the checkpoint and the extras: a graphics card, Windows hardening, self-update, the Claude Code plugin (cases CC0 and on, which also try the plugin's hooks), and the guide's pictures. `-NoGpuSubset` runs the list of cases that suit a guest without a card. `Vm.ps1` is dot-sourced by it and drives the guest: PowerShell Direct for files and commands, a scheduled task for programs on the desktop, and the Hyper-V WMI provider for screenshots, keyboard and mouse. It also writes a timing log and has `Wait-Until` for condition polls.
+`test-release.ps1` is the main program of the rig. It restores the guest from a checkpoint, copies the zip and setup program in, then runs numbered cases (such as A1, C1, IS1 to IS8) that install, use and uninstall the release. It saves screenshots, a recording and `results.json` under a report folder. Switches pick the checkpoint and the extras: a graphics card, Windows hardening, self-update, the Claude Code plugin (cases CC0 and on) and the guide's pictures. `-NoGpuSubset` runs the cases that suit a guest without a card; `-Only` given too adds to that list. Case ER9, which judges the Error lines of whatever ran, is added to every selection.
 
-Inside the guest, `guest/agent.ps1` is a long-running helper that runs the scripts the host sends, so each call does not start a new PowerShell. `guest/probe.ps1` prints one JSON document of what the machine has and what CodeWiki left on it (install files, PATH, shortcut, processes, backend health, registry values, crash events). The test calls it between cases.
+`Vm.ps1` is dot-sourced by it and drives the guest: PowerShell Direct for files and commands, a scheduled task for programs on the desktop, and the Hyper-V WMI provider for screenshots, keyboard and mouse. It also writes a timing log and has `Wait-Until` for condition polls.
+
+Inside the guest, `guest/agent.ps1` is a long-running helper that runs the scripts the host sends, so each call does not start a new PowerShell. `guest/probe.ps1` prints one JSON document of what the machine has and what CodeWiki left on it. The test calls it between cases.
 
 ## Items
 

@@ -8,7 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-A proposal is a change to a note its owner edited by hand, and it waits for a decision. One small text file in the data directory says who makes that decision. `codewiki hook session-start`, the backend and the desktop app read it; the app changes it. A file that is missing, cannot be read or cannot be understood means `Mode::Ask`, so a damaged file never turns approval on.
+When a person edits a wiki note by hand, CodeWiki does not overwrite it. It queues its own change as a proposal that waits for a decision. This module holds the single setting that says who decides: a person (`Ask`), a reviewing coding agent (`Auto`), or the backend itself as soon as a proposal is made (`ApproveAll`). The desktop app changes the setting. The session-start hook, the backend and `codewiki update` read it.
 
 ## Source
 
@@ -16,11 +16,9 @@ A proposal is a change to a note its owner edited by hand, and it waits for a de
 
 ## How it works
 
-1. `AppView::show_page` and `AppView::reload_proposal_review` in [[codewiki-app]], and 3 more, call `load`. `load` calls `load_in`, then `data_dir` in [[Paths Module]].
-2. `session_start_hook` in [[Hook Module]] and `approve_everything` in [[Repos Module (api)]] call `load_in`. `load_in` calls `file`, then `Mode::parse`. `Mode::parse` calls `Mode::as_str`.
-3. `AppView::run_agent_settings_action` in [[codewiki-app]] calls `save`. `save` calls `save_in`, then `data_dir` in [[Paths Module]]. `save_in` calls `file`, then `Error::io` in [[Error]].
+The setting is one word in `proposal-review.txt` in the data folder: `ask`, `auto` or `all`, in any case and with blanks around. `Mode::parse` reads it, `as_str` writes it. `load_in` reads a folder's file and returns `Ask` for a missing file, an unreadable one, binary bytes, or any other word, so a damaged file can never switch approval on. `load` and `save` use the default data folder. `save_in` creates the folder if needed and writes through a draft file renamed over the real one.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+The readers act on the mode. The session-start hook only reads its input when auto review is on, so it can order a review. `codewiki update` and the backend call `approve_waiting` in approve-everything mode right after an update, and mark such proposals as decided by `APPROVE_ALL_BY`. In `Auto` mode a reviewing agent approves only what it can check, never rejects, and always holds a proposal that retires notes.
 
 ## Items
 
@@ -64,6 +62,21 @@ cargo test -p codewiki --test proposals_cli
 cargo test -p cw-server --test api
 cargo test -p cw-wiki --test briefing
 ```
+
+## What the tests protect
+
+The unit tests in the module guard the parsing and the safe default: every word in any case maps to its mode, anything else, a missing file, a folder in the file's place and non-text bytes all mean `Ask`, saved modes read back, and a missing folder is created without leaving a draft.
+
+The command line and server tests guard the behaviour built on it: an update queues a proposal for a hand-edited note and `approve` applies it, `reject` leaves the note as its owner wrote it, approve everything approves what an update or an agent proposes, and without it the proposal keeps waiting. A retire proposal deletes its notes except those kept, and the help text says so.
+
+Nothing tests the app's settings page writing the mode, or the Auto review path end to end.
+
+## Gotchas
+
+- `ApproveAll` approves proposals that retire (delete) notes too. Nobody looks at what changes, so it is dangerous.
+- The hook approves nothing itself; `Auto` only changes what the session-start briefing orders an agent to do.
+- Decisions made under `ApproveAll` are recorded with the text `approve everything`, so they can be told from a person's.
+- A word with a typo, such as `autoo`, silently means `Ask`.
 
 ## See also
 

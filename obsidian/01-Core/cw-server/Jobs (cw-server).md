@@ -67,7 +67,7 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The job tests drive the whole background job in-process, through the routes, with stand-in embedders. No model server is called, so they run on every platform.
+The job tests in `crates/cw-server/tests/embed_job.rs` drive the whole background job in-process, through the routes, with stand-in embedders. No model server is called, so they run on every platform. A gate holds a job inside its first batch so a test can look at it while it runs.
 
 What they hold in place:
 
@@ -79,7 +79,7 @@ What they hold in place:
 - The status route shows a job to the tray only while it is not over.
 - A backend that listens beyond this machine answers no job route.
 
-What they leave unprotected: the three-pass repeat when an update finishes meanwhile, a repository skipped because its index cannot be read, the `closing` flag ending a job at shutdown, and semantic search switched off. The route tests in the API suite only touch the status line.
+Left unprotected: the three-pass repeat when an update finishes meanwhile, a repository skipped because its index cannot be read, the `closing` flag ending a job at shutdown, and semantic search switched off. The route tests in the API suite only touch the status line.
 
 ## Gotchas
 

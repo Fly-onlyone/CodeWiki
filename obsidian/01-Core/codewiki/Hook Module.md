@@ -6,16 +6,23 @@ tags: [core, codewiki, module]
 
 > The three hooks of a coding agent's lifecycle, `codewiki hook ...`, and what they share.
 
+## What it does
+
+A coding agent host such as Claude Code or Codex can run a command at set points of a session. This module is what those commands run: `codewiki hook session-start`, `stop`, `tool-use` and `stats`. They give the agent a briefing about the wiki, hold it to a sync when the wiki is behind a commit, and (in [[Tool Use Module]]) tell it what the wiki says about a file before an edit. They also hold the code the hooks share.
+
 ## Source
 
 - `crates/codewiki/src/hook.rs` — module `codewiki::hook`
 
 ## How it works
 
-1. `tool_use_hook` in [[Tool Use Module]] calls `hook_input_up_to`.
-2. `main` in [[codewiki]] calls `run`. `run` calls `session_start_hook`, then `stop_hook`, then `tool_use_hook` in [[Tool Use Module]], then `stats_hook`. `session_start_hook` calls `HookPlace::of` in [[HookPlace]], then `load` in [[Auto Explain Module]], then `load_in` in [[Proposal Review Module]], then `hook_input`, then `load_count` in [[Auto Explain Module]], then `explain_for` in [[Briefing Module]], and 3 more. `stop_hook` calls `HookPlace::of` in [[HookPlace]], then `load` in [[Auto Explain Module]], then `hook_input`, then `load` in [[Hook Head Module]], then `load_count` in [[Auto Explain Module]], then `stop` in [[Briefing Module]], and 1 more.
+`run` picks the handler by event. Each hook first asks [[HookPlace]] where it runs. That finds the project folder, the folder with the wiki, the owner's data folder and the list of kept folders. It returns nothing, and the hook then says nothing, when the folder cannot be found, is kept from agents, or the kept list cannot be read.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`session_start_hook` reads the owner's auto explain and proposal review switches, reads the host's input only when one of them is on, and works out whether to order a batch of notes or a review. A linked worktree never gets an order. It prints the briefing, and saves the commit it ordered for.
+
+`stop_hook` runs only for Claude Code at the end of a turn. When auto explaining is on and the wiki is behind a commit not yet judged, it prints a block decision with a reason, once per commit. It stays silent in plan mode, when already held, or in a worktree.
+
+`hook_input` reads the JSON the host pipes in, on a helper thread, with a one second wait.
 
 ## Items
 
@@ -50,6 +57,13 @@ Submodules: [[Tool Use Module]].
 ## Tested by
 
 No test reaches this code.
+
+## Gotchas
+
+- A hook must never break a session: every failure is swallowed, and the answer is silence.
+- `hook_input` gives up after one second, so a host that keeps stdin open cannot hold the session start. A too long input is drained and dropped, since cut text is not JSON.
+- The stop order is saved before it prints. If the save fails, nothing prints, or every turn would end in the same order.
+- With no project folder given, Claude Code's environment variable names it; Codex gives its working folder in the input, and remote folders are never looked up.
 
 ## See also
 

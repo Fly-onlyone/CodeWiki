@@ -6,17 +6,21 @@ tags: [core, cw-wiki, module]
 
 > What the vault records of the files a note is written from.
 
+## What it does
+
+An explanation is written from certain repository files. The vault records a hash of each. This module answers one question: does a recorded file still read the same? The answer decides whether a note is behind the code. A sync and a submission both ask it, so the queue, the counts and the next sync agree.
+
 ## Source
 
 - `crates/cw-wiki/src/generate/sources.rs` — module `cw_wiki::generate::sources`
 
 ## How it works
 
-1. `Run::update_behind` in [[cw-wiki]] and `record` in [[Explanations Module]] call `changed_sources`. `changed_sources` calls `file_hash`, then `hash_holds`.
-2. `changed_since_sync` in [[Explanations Module]] and `Review::explained` in [[Submit Module]] call `file_hash`. `file_hash` calls `file_bytes`, then `source_hash` in [[Hash Module]].
-3. `OwnWiki::file_note` in [[Edit Module]] and `brief` in [[Explanations Module]], and 1 more, call `hash_holds`. `hash_holds` calls `file_bytes`, then `source_hash`, then `sha256_hex` (both in [[Hash Module]]).
+`file_bytes` reads a repository file, but only if the path stays inside the repository: it refuses empty paths, a colon, a leading slash or backslash, and any `..` part. `file_hash` hashes those bytes the way a scan does.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`changed_sources` walks the sources of one note. It takes the hash from the scan's `known` map, or hashes the file from disk when the scan lacks it. A matching hash is fine. An empty recorded hash (a file too large to read) holds while the file exists. A different hash still holds when `hash_holds` says the raw bytes match what was recorded; the record is then upgraded to the new hash. Otherwise the note gets a line ending in `CHANGED`, or in `GONE` when the file is missing.
+
+`hash_holds` accepts two hash kinds: the scan's `source_hash` and the plain SHA-256 of the raw bytes.
 
 ## Items
 
@@ -53,6 +57,19 @@ cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test explanations
 ```
+
+## What the tests protect
+
+The explanation tests check that a note becomes behind when a source changes or vanishes, that a submit against old facts is refused, and that CRLF files and notes with pictures keep working. A pipeline test checks that a second sync of a tested repository writes nothing. A source recorded without a hash holds while the file exists, and a scan without a hash keeps the hash a writer recorded.
+
+Not protected: the path guard in `file_bytes` (colon, absolute and `..` paths) has no direct test I could find.
+
+## Gotchas
+
+- A hash recorded before scans normalised CRLF to LF is of raw bytes. If `hash_holds` did not accept it, every CRLF file would read as changed.
+- An empty recorded hash means "too large to hash", so it never marks a note behind while the file exists.
+- `changed_sources` rewrites `source.hash` when the old raw-bytes hash still holds. Callers pass sources by mutable slice for that reason.
+- The `CHANGED` and `GONE` endings are matched as text elsewhere. Do not change them.
 
 ## See also
 

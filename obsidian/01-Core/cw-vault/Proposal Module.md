@@ -101,19 +101,21 @@ The inline tests work on a temporary vault and hold the queue's promises:
 - Only pending proposals count. A newer proposal for the same note replaces the pending one, and a replacement keeps the count but changes the ids.
 - An agent's proposal carries what it explained and its pictures. A sync's and an agent's proposals do not replace each other. An old proposal written before agents existed reads as a sync's.
 - One retire proposal names every note and touches none. The same notes give one proposal, other notes replace it, and a decided retire proposal stays decided.
+- Who decided is recorded for a rejection and a retire decision. A reviewer's hold and a decider survive a save and load, only a pending proposal can be held, and an identical resubmission keeps the hold while a different one clears it.
 - Ids that try to leave the proposals folder are refused.
 
-The wiki suites add the flows around it: a note its owner edited gets a proposal and is not written, a fault the owner wrote is not held against the agent, and notes about gone code wait to be retired. The API suite adds the status counts and the approve, reject and retire routes.
+The wiki suites add the flows around it: a note its owner edited gets a proposal and is not written, a fault the owner wrote is not held against the agent, and notes about gone code wait to be retired. The briefing tests check that a pending retire note is not counted as a note of the wiki, the CLI tests check approving from the command line, and the API suite adds the status counts and the approve, reject and retire routes.
 
-Unprotected: that approving also updates the note's manifest entry (the caller does that, and it is the caller's tests that would notice), a proposal file that is damaged or half written, and two people deciding at once.
+Unprotected: that approving also updates the note's manifest entry (the caller does that), a proposal file that is damaged or half written, and two people deciding at once.
 
 ## Gotchas
 
 - A sync proposal and an agent proposal for the same note live side by side. A new one replaces only a pending proposal of its own kind.
 - Only pending proposals can be approved or rejected. Any other state is an error.
-- A retire proposal can be neither approved nor rejected with `approve` or `reject`; both refuse it. Use `close_retire`.
+- A retire proposal can be neither approved nor rejected with `approve` or `reject` in this module; use `close_retire`, which the caller wraps with the deletion.
 - A decided retire proposal is never replaced or removed by a later sync.
 - Compare `pending_ids`, not `pending_count`, to see whether the queue changed. A replacement keeps the count.
+- `hold` marks a proposal as looked at by a reviewer who left it for a person. It stays pending and can still be approved.
 - `check_id` allows only letters, digits, dash and underscore. Ids come from API callers, so one must never name a path outside the folder.
 - A new note has an empty `base_hash`. Approval then expects that the file does not exist yet.
 - `approve` writes the text but does not update the note's manifest entry. The caller, for example `approve` in [[Explanations Module]], does that.

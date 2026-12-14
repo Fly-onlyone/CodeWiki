@@ -16,19 +16,17 @@ This module is the state and rules behind the review queue, with no UI. A propos
 
 ## How it works
 
-`pending` reads the backend's proposal list and keeps only items with status pending. A proposal with no kind counts as a sync.
+`pending` reads the backend's proposal list and keeps only items with status pending. A proposal with no kind counts as a sync. `held_in` reads the `held` field: a reviewer agent can leave a proposal for the person, and the page then says who held it and why. `approve_all_notice` heads the review page while the mode is Approve everything.
 
 Selection works like a file list. A plain click selects one row and opens it. Ctrl toggles a row. Shift selects the range from the last clicked row (Shift wins over Ctrl). The header checkbox shows all, none or some.
 
-The buttons act on `targets`: the selection if it holds anything, else the open proposal. After a decision, `after_decision` keeps the open proposal if it still waits, else `next_after` picks the next undecided one, then the nearest one before it, then the first of the queue.
+The buttons act on `targets`: the selection if it holds anything, else the open proposal. After a decision, `after_decision` keeps the open proposal if it still waits, else `next_after` picks the next undecided one, then the nearest one before it, then the first.
 
 A retire proposal names no note of its own. `retire_notes` lists the notes it would delete, the user can leave some out, and `retire_label` words the approve button by the count.
 
-`decided_notices` turns results into toasts: one success notice, one warning that lists each failure. `clash_warning` warns when a sync and an agent proposal for one note are both selected.
+`decided_notices` turns results into toasts: one success notice, one warning that lists each failure. `clash_warning` warns when a sync and an agent proposal for one note are both selected. An approval changes note text on disk: `written` lists the notes written, `forget_written` removes their old pages from tab history, and `to_reload` marks other tabs to reload.
 
-An approval changes note text on disk. `written` lists the notes written, `forget_written` removes their old pages from tab history, and `to_reload` marks other tabs to reload.
-
-News is told by proposal id, not by count. `State::ids` holds which proposals wait in each repository. `arrivals` reports a repository when the newest status answer names an id that the earlier one did not. Unlike the older count rule (`news`, used when the backend only counts), it also sees a proposal that replaced another for the same note. `stale` tells the app to reload the queue when the status names other ids than the queue holds, once for each answer. `loaded` and `take_counts` keep the baseline. `Told` adds up rises while a notice is on screen.
+News is told by proposal id. `arrivals` reports a repository when the newest status answer names an id the earlier one did not, so it also sees a proposal that replaced another. `news` is the older count rule. `stale` tells the app to reload the queue when the status names other ids than the queue holds, once for each answer. `loaded` and `take_counts` keep the baseline.
 
 ## Items
 

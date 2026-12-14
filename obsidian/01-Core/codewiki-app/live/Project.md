@@ -6,9 +6,17 @@ tags: [core, codewiki-app]
 
 > A registered repository, as Home lists it.
 
+## What it does
+
+`Project` is one registered repository as Home lists it. It is a small borrowed record: id, name, folder, the `Kept` state, how many linked worktrees it has, and, for a worktree, the name of the project it belongs to. Home's list, its search and its keys all work on this type.
+
 ## Source
 
 - `crates/codewiki-app/src/live/home.rs` — definition of `Project`
+
+## How it works
+
+`listed` in the app's repository code builds the projects from the registered repositories. A linked worktree is no project of its own, so it is left out, unless it is the open repository. A project's `worktrees` field counts the registered worktrees that point at it. For the open worktree, `worktree_of` holds the main project's name, or its id if that is not registered. `project_row` turns a `Project` into a row of Home.
 
 ## Items
 
@@ -27,6 +35,12 @@ Declared as `pub struct Project<'a>`.
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- The struct borrows its text and is `Copy`, so it lives only as long as the lists it was built from. Build it at the moment of drawing.
+- The same `listed` result must be used for the list, the search and the keys, or the highlighted row would not match the row a key opens.
+- No test file reaches this code through the index.
 
 ## See also
 

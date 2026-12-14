@@ -6,21 +6,25 @@ tags: [core, codewiki-app, module]
 
 > Module `codewiki_app::app::repos` defining 8 items, including `parse_repos`, `listed`, and `read_auto_explain`.
 
+## What it does
+
+This file handles the projects of the app: the repositories the backend knows, which one is open, and its notes. It opens a folder, registers it, forgets one, switches repository, reloads notes and proposals, and decides which page a launch lands on. It also holds the functions that turn the backend's JSON into the app's lists.
+
 ## Source
 
 - `crates/codewiki-app/src/app/repos.rs` — module `codewiki_app::app::repos`
 
 ## How it works
 
-1. `AppView::forget_repo` and `AppView::open_repo_folder` in [[codewiki-app]] call `registered_repos`. `registered_repos` calls `parse_repos`.
-2. `AppView::connect` and `AppView::supervise` in [[codewiki-app]] call `reach`. `reach` calls `Backend::connect`, then `Backend::find` (both in [[Backend]]), then `registered_repos`.
-3. `AppView::reload_notes` and `AppView::refresh` in [[codewiki-app]] call `load_notes`.
-4. `AppView::assemble` and `AppView::show_page` in [[codewiki-app]], and 1 more, call `read_auto_explain`. `read_auto_explain` calls `data_dir` in [[Paths Module]], then `load`, then `load_count` (both in [[Auto Explain Module]]).
-5. `AppView::take_notes` in [[codewiki-app]] calls `parse_notes`.
+`reach` connects to a backend (a full start, or a probe only), optionally registers the folder the app was started on, and lists the repositories with `registered_repos`. `parse_repos` splits the list into those whose folders exist and those that are missing. A backend too old to say counts every folder as present.
 
-1 more entry point: `listed`.
+`open_folder` shows the folder prompt, and `open_repo_folder` registers the path off the UI thread, takes the new list and opens the repository. `select_repo` is the switch: it checks `can_leave`, remembers the repository as recent, loads its folder state, clears the old notes, filters, history and extra tabs, then calls `refresh`. `refresh` loads notes and proposals with `load_notes` and lands as `Landing` says: stay, wiki map, the launch's view, or review. A repository with no notes lands on Home, which offers a sync.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+`open_startup_view` maps the launch argument (`graph:`, `review:`, `edit:`, `settings:`, `file:` and others) to a page or command, so other tools can open the app on a view.
+
+`listed` builds Home's project rows. A worktree is no project, except the open one, and a project row counts its worktrees.
+
+`read_auto_explain` reads the auto explain switch files in the data folder.
 
 ## Items
 
@@ -52,6 +56,15 @@ Calls are listed in the order of the source; a condition or a loop around a call
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- `registered_repos`, `reach` and `load_notes` block. Run them off the UI thread.
+- Forgetting a repository deletes nothing on disk, and opening the folder again registers it under the same id. A missing folder is kept in the recent list so it keeps its place when the folder comes back.
+- Leaving a page with unsaved edits is refused with "Save or discard your edits first." for open, switch and forget.
+- A launch that names only the open repository changes nothing, and clears `asked` so the next launch is not mistaken for it.
+- New proposals are counted from what was just loaded, so those of the app's own sync are no news.
+- No test file reaches this code through the index, although tests of `parse_repos` sit in the app's own test file.
 
 ## See also
 

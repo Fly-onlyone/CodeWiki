@@ -27,7 +27,7 @@ It guards secrets (a saved key is never shown) and refusals that change nothing 
 
 ## How it works
 
-A `Harness` makes a temporary data folder and a temporary repository with a small Rust crate in it, builds the `cw_server::router` with a fixed token, a stub environment and the default host hooks, and sends requests straight to the router with `tower::ServiceExt::oneshot`, no network involved. Helpers (`get`, `post`, `put`, `call`, `call_as`, `hook`) add the token or the webhook headers and read the JSON answer. `with_config` builds a server whose settings may not be changed, or whose environment names a provider. A stand-in TCP server on a free port plays an embedding server for the model list and probe tests. The shutdown test starts `cw_server::serve` for real and calls it over a socket. The worktree tests run real `git` commands in a temporary folder. The claim tests register the repository, run an update so that notes wait, and then list and submit notes through the explanation routes.
+A `Harness` makes a temporary data folder and a temporary repository with a small Rust crate in it, builds the `cw_server::router` with a fixed token, a stub environment and a `Host` from the helper `host()`, and sends requests straight to the router with `tower::ServiceExt::oneshot`, no network involved. The `Host` keeps the process's embedder but replaces `configure_embedder` with a no-op, so a settings change in one test cannot change the embedder another test uses. Helpers (`get`, `post`, `put`, `call`, `call_as`, `hook`) add the token or the webhook headers and read the JSON answer. `with_config` builds a server whose settings may not be changed, or whose environment names a provider. A stand-in TCP server on a free port plays an embedding server for the model list and probe tests. The shutdown test starts `cw_server::serve` for real and calls it over a socket. The worktree tests run real `git` commands in a temporary folder. The claim tests register the repository, run an update so that notes wait, and then list and submit notes through the explanation routes.
 
 Run one test alone by adding its name to the command in `Tests`.
 
@@ -69,6 +69,7 @@ Run one test alone by adding its name to the command in `Tests`.
 
 - The worktree and webhook tests need `git` on the path.
 - Settings tests pass a fake environment function, so the real process environment is not read. A test that wants an env value must say so through that function. Each harness also calls `no_model_server` first, so an update never calls an embedding server named by the machine's environment.
+- The embedder is one slot for the whole process and the tests run in parallel. That is why `host()` turns `configure_embedder` off: a test that pointed it at a stand-in would change what another test's search or update sees. A search test therefore asserts only text mode strictly.
 - The full flow test is long and covers many routes in one function, so a failure there may come from an earlier step.
 - The stand-in embedding server serves a fixed reply, so the tests do not show how a real server behaves.
 - Tests that write the repository must wait for the index to be ready through the routes; a route that answers before indexing ends may make a test flaky.

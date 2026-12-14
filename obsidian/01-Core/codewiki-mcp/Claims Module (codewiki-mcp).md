@@ -6,14 +6,17 @@ tags: [core, codewiki-mcp, module]
 
 > The ids this bridge lists notes under, and the notes each id holds.
 
+## What it does
+
+This module lets the bridge name itself to the backend, and track which wiki notes each of its listings claimed. [[ClaimIds]] holds the table; `agent_id` is the bridge's own name; `held_key` finds a note in the table.
+
 ## Source
 
 - `crates/codewiki-mcp/src/claims.rs` — module `codewiki_mcp::claims`
 
 ## How it works
 
-1. `ClaimIds::agent_for` and `ClaimIds::settle` in [[ClaimIds]] call `held_key`.
-2. `ClaimIds::agent_for` and `ClaimIds::next` in [[ClaimIds]] call `agent_id`.
+`agent_id` is made once per process from the process id and the time, and kept in a `OnceLock`. `ClaimIds::next` adds a count to it for each claiming listing. `held_key` looks for a note first by the exact key. If that fails, it compares the last path part of every held note of the same repository with the wanted name, ignoring case and `.md`.
 
 ## Items
 
@@ -29,6 +32,11 @@ tags: [core, codewiki-mcp, module]
 ## Tested by
 
 No test file reaches this code within three steps.
+
+## Gotchas
+
+- `agent_id` stays the same for the whole process; do not use it to tell two listings apart. Use the counted ids.
+- Name matching returns the first match, so two notes with the same file name in different folders of one repository could be confused.
 
 ## See also
 

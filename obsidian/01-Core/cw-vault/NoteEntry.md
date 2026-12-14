@@ -54,7 +54,7 @@ Declared as `pub struct NoteEntry`.
 
 ## Tested by
 
-8 tests inline in `crates/cw-vault/src/manifest.rs`.
+9 tests inline in `crates/cw-vault/src/manifest.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`

@@ -50,7 +50,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-This module has no test of its own. The pipeline tests build whole vaults from fixture repositories and look at the paths of the notes, so they hold the folder names in place: a note lands under its zone folder, suite notes beside their unit, workflow notes and the guide under operations, and the home note reaches every folder. Pipeline tests protect the pinned part of `cut`: an explained note keeps its place when the ranking would drop it, for a type note and for a folder note.
+This module has no test of its own. The pipeline tests build whole vaults from fixture repositories and look at the paths of the notes, so they hold the folder names in place: a note lands under its zone folder (the first test reads `01-Core/engine/OrderBook.md` and the home note), JavaScript and Python units land under `01-Core`, outside packages under `03-Integrations`, and build and test guides under `05-Operations`. Pipeline tests also protect the pinned part of `cut`: an explained note keeps its place when the ranking would drop it, for a type note and for a folder note.
 
 Left unprotected: the exact text of the folder constants beyond what a path assertion happens to show, and `cut` with a limit of zero, with nothing pinned, or with a list that is not ranked. A renamed constant moves every note and only the path tests would notice. The explanation, health, decisions and agent-docs suites only generate a wiki and check nothing about zones.
 

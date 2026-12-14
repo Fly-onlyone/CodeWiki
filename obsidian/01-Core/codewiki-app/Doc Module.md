@@ -101,7 +101,7 @@ What they leave unprotected: most of the block kinds. No test builds a `Switch`,
 - `Row::highlighted` is not `selected`. Home sets it only while its list is filtered.
 - `plain`, `Cell::plain` and the `Doc` read-back helpers exist only in tests.
 - `Doc::actions` skips locked switches, selects and secrets, and disabled buttons. A row's aside actions come right after the row's own. `Doc::fields` still lists a locked field.
-- A page that adds a switch needs a matching `Action` variant that carries the state the click asks for, as `AgentsOpen` and `AgentsClose` do.
+- A page that adds a switch needs a matching `Action` variant that carries the state the click asks for, as `AgentsOpen` and `AgentsClose` do. A mode that needs a second click, such as Approve everything, uses a separate confirming variant.
 
 ## See also
 

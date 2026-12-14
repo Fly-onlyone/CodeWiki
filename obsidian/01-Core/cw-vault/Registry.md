@@ -89,7 +89,7 @@ Small unit tests in the same file hold the promises of the registry in place on 
 - Name cleaning: `sanitize_name` strips characters that are unsafe in file names and collapses spaces.
 - Saving: a registry written as JSON reads back equal.
 
-The larger tests in `crates/cw-wiki/tests/` only reach the registry by building and linting whole vaults. They would notice a registry that breaks links in a generated vault, but they check no registry rule by itself. The plugin and API suites do not exercise the registry's rules.
+The larger tests in `crates/cw-wiki/tests/` and `crates/cw-server/tests/` only reach the registry by building, linting and submitting to whole vaults. They would notice a registry that breaks links in a generated vault, or a submit that no longer refuses a link to a missing note, but they check no registry rule by itself. The plugin tests do not exercise the registry's rules.
 
 Unprotected: lookups that differ only in letter case, `by_name` and `contains_name` on their own, the order of `entries`, and the reading of a registry file that is damaged or from an older version.
 

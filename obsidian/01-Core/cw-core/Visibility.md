@@ -53,11 +53,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-I found no test that checks `Visibility` itself. The unit tests in `crates/cw-core/src/model.rs` cover language detection, display names and the text of other enums, and leave `as_str` and `parse` of this one out.
+No test checks `as_str` or `parse` of `Visibility` itself. The unit tests in `crates/cw-core/src/model.rs` leave this enum out.
 
-`crates/cw-wiki/tests/health.rs` runs the dead-code and other health checks on fixture repositories, and `crates/cw-wiki/tests/pipeline.rs` indexes fixtures end to end. Both run code that reads visibility, so a parser that marked everything private would probably change their results. Neither names the field in an assertion.
+`crates/cw-wiki/tests/health.rs` uses visibility through the dead-code check, and its fixtures state the rules: a public function of a library is never reported dead, a public function in a binary crate is only a possible dead one, and private unused items are likely dead. Private items reached through a trait object or a constant are alive. A parser that marked everything private or everything public would fail these. `crates/cw-wiki/tests/pipeline/explained.rs` prints private items as private in notes. Neither suite names the stored text.
 
-Left unprotected: the three stored names, the fall back to `Private` for unknown text, and each language's own rules for what counts as public.
+Left unprotected: the three stored names, the fall back to `Private` for unknown text, `Crate` as a level, and each language's own rules for what counts as public.
 
 ## Gotchas
 

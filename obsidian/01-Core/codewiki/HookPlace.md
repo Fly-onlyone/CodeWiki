@@ -6,16 +6,21 @@ tags: [core, codewiki]
 
 > Where a hook runs.
 
+## What it does
+
+`HookPlace` answers one question for every `codewiki hook ...` run: where am I, and may I speak here? A hook is a small command that a coding agent (Claude Code or Codex) runs at session start, at the end of a turn, and before a tool call. It prints text that goes into the agent's context. `HookPlace` finds the project folder, the folder that holds its wiki, and the user's switches, and it refuses (returns `None`) when the hook must stay silent.
+
 ## Source
 
 - `crates/codewiki/src/hook.rs` — definition of `HookPlace`
 
 ## How it works
 
-1. `session_start_hook` and `stop_hook` in [[Hook Module]] call `of`. `of` calls `at`.
-2. `tool_use_hook` in [[Tool Use Module]] calls `at`. `at` calls `is_remote`, then `vault_root` (both in [[Briefing Module]]), then `data_dir` in [[Paths Module]], then `load`, then `blocking` (both in [[Agents Off Module]]).
+`HookPlace::at` picks the start folder. When the repository argument is `.`, it takes `CLAUDE_PROJECT_DIR` from the environment if set. Otherwise it takes the `cwd` that the host put in its JSON input (Codex names no project folder). That `cwd` is used only when it is absolute, not blank, and not a path on another machine (`is_remote`), because looking up such a path can stall the host for seconds. With neither, it uses the folder the hook runs in. Any other repository argument is used as given.
 
-Calls are listed in the order of the source; a condition or a loop around a call is not shown.
+The start folder is canonicalized; failure gives `None`. Then `vault_root` looks for a wiki at or above it. `root` is that vault's folder, or `start` when there is none, and `wiki` records which. Next the data folder and the list of folders closed to agents are loaded. If the list cannot be read, or `start` or `root` is blocked by it (a listed folder, a parent of one, or a folder that holds one), the result is `None`.
+
+`of` is `at` with no `cwd`. `in_worktree` asks git whether `start` is a linked worktree, and also whether `root` is one when it differs from `start`. This catches a worktree nested in the main checkout that has no vault of its own and so borrows the checkout's vault. The session-start and stop hooks use it to downgrade an order to plain facts, and the tool-use hook uses it to pick the right vault.
 
 ## Items
 
@@ -42,6 +47,14 @@ Members:
 ## Tested by
 
 No test reaches this code.
+
+## Gotchas
+
+- `None` means silence, not error. Every failure path returns `None` so a hook never breaks the agent's session: when in doubt, say nothing.
+- `root` may sit above `start`. Code that keeps state (such as the last judged commit) must key it on `root`, not `start`.
+- `wiki` is false when `root` is only `start` for want of a vault; do not read notes then.
+- `cwd` from the host input is ignored for a non-absolute or remote path, and it only applies when the repository argument is `.`.
+- `CLAUDE_PROJECT_DIR` wins over `cwd`; tests remove it from the environment so the developer's own value cannot leak in.
 
 ## See also
 

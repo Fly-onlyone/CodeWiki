@@ -6,9 +6,19 @@ tags: [core, cw-parse, module]
 
 > The components of the graph of glob targets, and the index of a barrel.
 
+## What it does
+
+When a module does `use other::*`, the resolver must know which names that glob can supply without opening every target again for each lookup. This module holds the data types for that: `Comp`, a group of mutually reachable glob targets with the names they provide, `Closure`, the answer of a full search, and `GlobIndex`, the per-module lookup table for globs. It keeps a lookup cheap even for a barrel module with many globs.
+
 ## Source
 
 - `crates/cw-parse/src/resolve/comp.rs` — module `cw_parse::resolve::comp`
+
+## How it works
+
+`Comp` nodes form a graph. Each holds its own first segments, a flag `open` for any name, and links to the components it leads to. `Comp::provides` follows a single chain of links and answers whether a first segment may be provided. `Comp::closure` walks the graph with `Comp::walk`, collects names, and stops early. It gives `Closure::Names`, `Closure::Open` or `Closure::TooMany` when the names pass the room given.
+
+`GlobIndex` has two shapes. `Few` keeps the component of each target in order. `Many` is for a barrel: `by_name` maps a first segment to the groups that can provide it, `groups` lists target positions with the same component, and `open` lists the targets that may provide anything. `Follows` carries the next segments after each path prefix, and the paths it cannot tell apart.
 
 ## Items
 
@@ -45,6 +55,16 @@ cargo test -p cw-wiki --test gitintel
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 ```
+
+## What the tests protect
+
+No test in this module's own file. The listed cw-wiki integration tests index small fixture repositories end to end, so they run this code only through the resolver when a fixture has glob imports. I found no check that names this module's behaviour. Nothing pins the hop limit, the `TooMany` cutoff, the `Many` index shape, or the drop of long chains.
+
+## Gotchas
+
+- The search depth is `GLOB_HOPS`, equal to `MAX_REEXPORT_DEPTH`. A name further away is not found.
+- `Comp` has a custom `Drop` so a long chain is freed in a loop, not by recursion that could overflow the stack.
+- `Follows::ambiguous` exists because a colon at the end of a segment makes some path texts impossible to tell apart.
 
 ## See also
 

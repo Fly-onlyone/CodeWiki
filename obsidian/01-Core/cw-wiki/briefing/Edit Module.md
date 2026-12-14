@@ -6,19 +6,19 @@ tags: [core, cw-wiki, module]
 
 > What the wiki says about a file the agent is about to edit, and what an edit or a search is.
 
+## What it does
+
+A hook runs before a coding agent edits a file or searches. This module decides what such a call is and what the wiki can say about it. It finds which files an edit tool call is about to change, for Claude Code and for Codex. It tells whether a call is a search that CodeWiki's tools could do better. It picks the best note for a file, and reads that note from the vault of the project without the index, so the hook stays fast.
+
 ## Source
 
 - `crates/cw-wiki/src/briefing/edit.rs` — module `cw_wiki::briefing::edit`
 
 ## How it works
 
-1. `OwnCall::of` in [[Tool Use Module]] and `each_host_has_its_own_tools_that_edit` in [[Own Project Tests Module]] call `edit_paths`.
-2. `OwnCall::of` in [[Tool Use Module]] and `a_search_is_a_search_tool_or_a_command_that_starts_with_one` in [[Own Project Tests Module]] call `is_search`.
-3. `search_facts` in [[Tool Use Module]] and `the_search_reminder_names_both_tools_and_says_it_is_information` in [[Own Project Tests Module]] call `search_reminder`.
-4. `edit_facts` in [[Tool Use Module]] and `a_file_is_read_against_the_call_and_never_on_another_machine` in [[Own Project Tests Module]] call `resolve_file`. `resolve_file` calls `is_remote` in [[Briefing Module]].
-5. `edit_facts` in [[Tool Use Module]] and `a_file_is_read_against_the_call_and_never_on_another_machine` in [[Own Project Tests Module]] call `repo_path`.
+`edit_paths` reads the tool name and input of the hook call. Claude Code's `Edit`, `Write` and `NotebookEdit` carry a path. Codex's `apply_patch` carries patch text, and `patch_files` takes the paths of its `*** Update File:` headers, once each. `is_search` accepts `Grep` and `Glob`, and shell calls whose command line starts with a search program. `search_command` splits the line with `pieces`, skips leading `cd dir &&`, `NAME=value` and `&`, and tests the program word.
 
-5 more entry points: `OwnWiki::open`, `patch_files`, `search_command`, `choose_note`, `in_vault`.
+`resolve_file` makes a path absolute against the working folder and canonical for the part that exists. It gives `None` for a path on another machine. `repo_path` gives the path below the root with slashes. `OwnWiki::file_note` loads the vault, finds the notes that cite the file, and `choose_note` picks the one that says the most: a note that cites the whole file first, then fewest sources, then module, type, crate, then path. It marks the note stale when the file hash no longer matches.
 
 ## Items
 
@@ -68,6 +68,19 @@ And 1 more item.
 ```sh
 cargo test -p cw-wiki --test briefing
 ```
+
+## What the tests protect
+
+Inline tests in the own project tests module check patch parsing, which tools edit per host, which commands count as a search, the reminder text, path resolution including other machines, the order in which `choose_note` picks, and `file_note` for fresh, stale and missing wikis. The briefing test file listed here runs the hook end to end. The Codex input shape is only checked against what the code assumes, not against Codex itself.
+
+## Gotchas
+
+- A new or deleted file has no card: only `Update File` headers count.
+- Windows `find` with a switch or quoted text first is not a search of files.
+- `search_command` reads at most 32 pieces, and no escapes, variables or nested shells.
+- Paths on another machine are never looked up, because the host may wait seconds.
+- A file that lies in the vault itself has no note.
+- An empty recorded hash means the file was too large, so it is never called stale.
 
 ## See also
 

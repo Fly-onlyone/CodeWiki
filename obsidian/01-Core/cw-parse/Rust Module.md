@@ -89,7 +89,7 @@ They hold in place:
 - Impl facts (trait and inherent), inline and file module declarations, type mentions in fields and signatures, and the names a constant's value uses.
 - Broken source gives the good symbols and sets `has_errors`.
 
-The `cw-wiki` tests reach this module through a scan of fixtures and check the generated wiki. A failing one there points at a wiki result, not at an extractor rule.
+The `cw-wiki` tests (briefing, health, test files, pipeline and test map) reach this module through a scan of fixtures and check the generated wiki; the health and test files tests also rely on the `cfg(test)` marker to tell test code from live code. A failing one there points at a wiki result, not at an extractor rule. The explanation tests only run a scan.
 
 Left unprotected: a signature cut at its limit, doc text with attributes between lines, a `mod tests` body being skipped, odd macro token shapes, inline format captures like `{name}`, and unions or macro definitions as symbols have no named check.
 

@@ -75,7 +75,7 @@ They hold in place:
 - Plain base classes become inheritance facts, in order.
 - Broken source sets `has_errors`.
 
-The `cw-wiki` tests reach this code through a full scan of fixtures and assert on the generated wiki, not on Python facts. Scan tests in `crates/cw-parse/src/scan.rs` check a Python package end to end through the resolver.
+The `cw-wiki` tests reach this code through a full scan of fixtures. The pipeline tests (`crates/cw-wiki/tests/pipeline/js_python_units.rs`) check a Python `src` layout end to end, and the test map tests find pytest and unittest files. They assert on the generated wiki, not on Python facts. Scan tests in `crates/cw-parse/src/scan/tests/python.rs` check a Python package through the resolver.
 
 Left unprotected: a metaclass or `Generic[T]` giving no base, the duplicate import for `import a.b.c`, a name rebound at module level, async functions, lambdas, comprehensions and `match` statements are not checked by name.
 

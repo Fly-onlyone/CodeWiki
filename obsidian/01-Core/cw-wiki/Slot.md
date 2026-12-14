@@ -53,9 +53,9 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-An inline test targets the slot directly: the slot takes another embedder while the old one is in use, and work that already holds the old embedder finishes with it. Other inline tests of [[Semantic Module]] use the slot only as a way to pass an embedder; the newer one about a note titled like the query does not use the slot at all, since it passes an embedder to the search function.
+An inline test targets the slot directly: the slot takes another embedder while the old one is in use, and work that already holds the old embedder finishes with it. Other inline tests of [[Semantic Module]] use the slot only as a way to pass an embedder.
 
-The server tests start a backend with stand-in embedders: one held on a gate, one that fails, one that is down and then up, one that is off. They show that a change of embedder reaches running jobs and that a failure is reported with its reason. The API tests read the embedder name that the saved settings give.
+The server tests in `crates/cw-server/tests/embed_job.rs` start a backend with stand-in embedders: one held on a gate, one that fails, one that is down and then up, one that is off. They use the slot as the place the job reads its embedder from, and show that a failure is reported with its reason and that a job can be started again. They do not swap the embedder in the middle of a job.
 
 Left unprotected: the first `get` that fills the slot from the environment alone, a lock poisoned by a panic, and a build that fails and is stored as none. No test names them.
 

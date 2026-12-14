@@ -1628,6 +1628,7 @@ dependencies = [
  "serde_json",
  "similar 3.2.1",
  "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

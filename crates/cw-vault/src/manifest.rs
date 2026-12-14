@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use cw_core::{Error, MANIFEST_DIR, Result, normalize_text, sha256_hex};
 use serde::{Deserialize, Serialize};
@@ -245,16 +246,19 @@ impl VaultMeta {
 
     /// Write metadata. `registry.json` is derived from the note entries so the
     /// two can never disagree.
+    ///
+    /// Each file is written whole under another name and then put in place of
+    /// the old one; it is never cut short and written again. Another program
+    /// may be reading the old file: git maps a file over 32 KB to hash it,
+    /// and Windows refuses to cut a mapped file short (os error 1224). All
+    /// drafts are written before any file is replaced, so a failed write
+    /// leaves the old files whole, and `manifest.json` goes last, so it never
+    /// records a sync that the notes lack.
     pub fn save(&self, vault: &Path) -> Result<()> {
         self.refuse_if_unreadable()?;
         let dir = Self::dir(vault);
         std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
-        let write = |name: &str, text: String| {
-            let path = dir.join(name);
-            std::fs::write(&path, text).map_err(|e| Error::io(path, e))
-        };
         let pretty = |value: &dyn erased::Json| value.pretty();
-        write("manifest.json", pretty(&self.manifest)? + "\n")?;
         let mut lines = String::new();
         for entry in self.notes.values() {
             lines.push_str(
@@ -263,9 +267,40 @@ impl VaultMeta {
             );
             lines.push('\n');
         }
-        write("notes.jsonl", lines)?;
         let registry: Vec<RegistryEntry> = self.registry()?.entries().cloned().collect();
-        write("registry.json", pretty(&registry)? + "\n")
+        let files = [
+            ("notes.jsonl", lines),
+            ("registry.json", pretty(&registry)? + "\n"),
+            ("manifest.json", pretty(&self.manifest)? + "\n"),
+        ];
+
+        // A name of its own for each save, so two saves at once never write
+        // into one draft.
+        static SAVES: AtomicU64 = AtomicU64::new(0);
+        let save = SAVES.fetch_add(1, Ordering::Relaxed);
+        let process = std::process::id();
+        let discard = |drafts: &[(PathBuf, PathBuf)]| {
+            for (draft, _) in drafts {
+                let _ = std::fs::remove_file(draft);
+            }
+        };
+        let mut drafts = Vec::with_capacity(files.len());
+        for (name, text) in files {
+            let draft = dir.join(format!(".{name}.{process}-{save}.draft"));
+            let path = dir.join(name);
+            drafts.push((draft.clone(), path));
+            if let Err(e) = std::fs::write(&draft, text) {
+                discard(&drafts);
+                return Err(Error::io(draft, e));
+            }
+        }
+        for (done, (draft, path)) in drafts.iter().enumerate() {
+            if let Err(e) = std::fs::rename(draft, path) {
+                discard(&drafts[done..]);
+                return Err(Error::io(path, e));
+            }
+        }
+        Ok(())
     }
 
     /// Build the name registry from the note entries.
@@ -444,6 +479,91 @@ mod tests {
             "empty fields are omitted"
         );
         assert!(dir.path().join(".codewiki/registry.json").exists());
+    }
+
+    /// git maps a file over 32 KB to hash it for `git status`, and Windows
+    /// refuses to cut a mapped file short (os error 1224). A save while
+    /// another program holds such a view must still go through.
+    #[cfg(windows)]
+    #[test]
+    fn saves_while_another_program_maps_the_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut meta = VaultMeta::default();
+        let e = entry("a", "01-Core/A.md", "src/a.rs");
+        meta.notes.insert(e.id.clone(), e);
+        meta.save(dir.path()).unwrap();
+        let files = dir.path().join(".codewiki");
+        let views = ["manifest.json", "notes.jsonl", "registry.json"]
+            .map(|name| mapped::View::new(&files.join(name)));
+
+        meta.manifest.last_indexed_commit = Some("abc".into());
+        meta.notes.get_mut("a").unwrap().tested = true;
+        meta.save(dir.path()).unwrap();
+        assert_eq!(VaultMeta::load(dir.path()).unwrap(), meta);
+        drop(views);
+        let names: Vec<_> = std::fs::read_dir(&files)
+            .unwrap()
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(names.len(), 3, "no draft is left behind: {names:?}");
+    }
+
+    /// A read-only view of a whole file, made the way git makes one.
+    #[cfg(windows)]
+    #[allow(unsafe_code)]
+    mod mapped {
+        use std::fs::File;
+        use std::os::windows::io::AsRawHandle;
+        use std::path::Path;
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Memory::{
+            CreateFileMappingW, FILE_MAP_READ, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile,
+            PAGE_READONLY, UnmapViewOfFile,
+        };
+
+        pub struct View {
+            _file: File,
+            address: MEMORY_MAPPED_VIEW_ADDRESS,
+        }
+
+        impl View {
+            pub fn new(path: &Path) -> Self {
+                let file = File::open(path).unwrap();
+                // SAFETY: the handle is that of `file`, open for reading;
+                // null attributes and a null name are allowed, and a size of
+                // 0 maps the whole file.
+                let mapping = unsafe {
+                    CreateFileMappingW(
+                        file.as_raw_handle(),
+                        std::ptr::null(),
+                        PAGE_READONLY,
+                        0,
+                        0,
+                        std::ptr::null(),
+                    )
+                };
+                assert!(!mapping.is_null(), "{}", std::io::Error::last_os_error());
+                // SAFETY: `mapping` is the valid read-only mapping made above.
+                let address = unsafe { MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0) };
+                let error = std::io::Error::last_os_error();
+                // SAFETY: `mapping` is valid and closed once; the view keeps
+                // the section alive without it.
+                unsafe { CloseHandle(mapping) };
+                assert!(!address.Value.is_null(), "{error}");
+                Self {
+                    _file: file,
+                    address,
+                }
+            }
+        }
+
+        impl Drop for View {
+            fn drop(&mut self) {
+                // SAFETY: `address` is the view mapped in `new`, unmapped
+                // only here.
+                unsafe { UnmapViewOfFile(self.address) };
+            }
+        }
     }
 
     #[test]

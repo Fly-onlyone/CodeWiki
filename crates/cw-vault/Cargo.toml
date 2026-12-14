@@ -17,3 +17,7 @@ similar = "3.2.1"
 
 [dev-dependencies]
 tempfile = "3"
+
+# A test maps a file the way git does to hash it.
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Memory"] }

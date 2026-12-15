@@ -61,7 +61,7 @@ The inline tests hold what a stored document promises. Documents come back for t
 
 The tests also hold the order of the hits. A note titled like the query comes first, however the query is cased, spaced or ended with `.md`. A symbol name or a file path typed exactly keeps its place at the top. Notes whose titles hold the words come before matches in text only. A title with non-ASCII letters is still found among many other title matches, and a one-letter query reads only a bounded number of rows.
 
-The server and wiki test files, such as `crates/cw-server/tests/embed_job.rs` and `crates/cw-wiki/tests/briefing.rs`, build real indexes from small repositories, so they fill and read documents through the same calls. Their checks are about what the API and the notes show, not about the table.
+The embedding job tests in `crates/cw-server/tests/embed_job.rs` run an update on a small repository and then a background job that reads every stored document and embeds it with a stand-in embedder. They check that all documents get a vector, that a cancelled job leaves the rest to the next one, and that a failing embedder leaves documents waiting. The wiki test files build indexes from small repositories, so they fill the table through the same calls, but their checks are about notes, briefings, contracts, coverage and git history, not about the table.
 
 What they leave unprotected: a kind that is written but not listed in the first argument of `replace_documents` (the gotcha in this note) has no test, and neither does a document with an odd character in its key.
 

@@ -60,9 +60,17 @@ cargo test -p cw-wiki --test explanations
 
 ## What the tests protect
 
-The explanation tests check that a note becomes behind when a source changes or vanishes, that a submit against old facts is refused, and that CRLF files and notes with pictures keep working. A pipeline test checks that a second sync of a tested repository writes nothing. A source recorded without a hash holds while the file exists, and a scan without a hash keeps the hash a writer recorded.
+The explanation tests check, end to end, the promises this module makes:
 
-Not protected: the path guard in `file_bytes` (colon, absolute and `..` paths) has no direct test I could find.
+- A note becomes behind when a file it was written from changes, and the line says `changed`. When such a file is deleted, the line says it is gone, and naming it in `read` clears the note.
+- A file named in `read` that is outside the repository (`../outside.rs`) or missing is not recorded as a source, while a path with backslashes is read as the same file.
+- A submit against old facts is refused until a sync. A sync that changes no fact lets the note be written, because the sync reads the file as it is now.
+- A file with CRLF line endings holds up no note. A hash of raw bytes still holds while the bytes are the same, is behind once they change, and a sync renews it to the hash every checkout makes, so a checkout with LF endings agrees.
+- A source recorded without a hash holds while its file exists, and goes behind once the file is gone.
+
+The plugin, briefing, decisions and agent-docs tests reach it only through syncs.
+
+Unprotected: the path guard in `file_bytes` is tested only for a `..` part, an absent file and a path that leaves nothing to read; a colon or a leading slash or backslash has no test of its own. No test names a file that cannot be read for a reason other than being absent.
 
 ## Gotchas
 

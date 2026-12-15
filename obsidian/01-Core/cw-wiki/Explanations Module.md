@@ -22,14 +22,16 @@ The agent never sends a whole note, only its own sections, so it cannot change a
 
 `brief` returns the note text, the agent's sections, the files to read, the limits, and a `base`: the body hash of the note as it is now.
 
-`submit` goes through gates in order:
+`submit` (see [[Submit Module]]) checks in order:
 
 - The note file must exist, `base` must equal the hash of the current text, and no source file may have changed since the last sync. Otherwise the answer is `SyncFirst` or `Changed`.
-- Each section must be one the agent owns, sent once, non-empty, within the word limit, with no `#` or `##` heading.
-- The woven note must pass the strict linter. A fault the note already had is ignored.
-- Pictures must name an owned section, at most one per section, and pass `cw_illustrate::review`.
+- Each section must be one the agent owns, sent once, non-empty and within the word limit.
+- The woven note must pass the strict linter, ignoring faults it already had.
+- Pictures must name an owned section and pass `cw_illustrate::review`.
 
-If all pass, the text is woven in and `record` stores who explained it and the hashes of the sources and of the files named in `read`. Sections not sent are kept, with the earlier hashes of the files they were written from, so a note whose kept sections stand on a changed file stays behind. `Saved` then carries `behind`, `kept` and a message that names the files and says how to clear it. A note edited by its owner is not written: `create_agent` files a proposal, and the outcome is `Proposed`.
+If all pass, the text is woven in and `record` stores who explained it, the pictures and the hashes of the sources and files named in `read`. Sections not sent keep their earlier file hashes, so a note whose kept sections stand on a changed file stays behind. If the record or the metadata cannot be saved, the note, its pictures and the metadata are put back and the call fails. A note edited by its owner is not written: `create_agent` files a proposal, and the outcome is `Proposed`.
+
+An approved agent proposal restores the owner's body hash, so the note stays the owner's.
 
 ## Items
 
@@ -101,26 +103,25 @@ The tests under `crates/cw-wiki/tests/explanations/` run the whole queue-and-sub
 
 - The queue lists what waits, in the order behind, never explained, incomplete, and counts the whole vault whatever the filter, limit or claims.
 - A brief gives the tests section only for a note a test reaches, and a submit with that section for any other note is refused.
-- A submission is woven into the note and recorded. A section sent alone completes an incomplete note and keeps what the other sections were written from. A faulty submission writes nothing and names each fault. A submission against an older note or older facts is turned back.
+- A submission is woven into the note and recorded, and the facts stay as the rules wrote them. A section sent alone completes an incomplete note and keeps what the other sections were written from. A faulty submission writes nothing and names each fault. A submission against an older note or older facts is turned back.
+- A submission whose record cannot be saved (the test makes the registry file a folder) fails and leaves the note, its pictures and its record as they were; the same submission then goes through.
 - A command block is accepted in `Run it locally` of a workflow note and refused in `How it works` of the guide from push to release.
 - A note its owner edited gets a proposal and is not written.
 - Pictures follow the sections that are sent.
 - CRLF line endings and raw byte hashes do not make a note look behind.
 - A batch decision by a reviewer records who decided.
 
-The briefing, health, pipeline and plugin tests check that the counts and limits reach the briefing, the health report, a sync and the plugin texts.
-
-Left unprotected: `approve`, `reject` and `hold` are reached mostly through the server and the app, so a mistake in what a rejected proposal records would need a test elsewhere to show.
+Unprotected: `approve`, `reject` and `hold` are reached mostly through the server and the app. The undo is tested for the registry save only; a failure while writing the note or the pictures file has no test.
 
 ## Gotchas
 
-- Every refusal is an `Outcome`, not an error. The agent is expected to act on each one.
-- A submit that sends only some sections of a note that is behind can still leave it behind: the kept sections stand on their old file hashes. `Saved` says so, with the files and what to do. Name every changed file you read in `read`, or send every section that is yours.
+- Every refusal of a submission is an `Outcome`, not an error. A real failure (the metadata cannot be saved, or this version cannot write a newer wiki) is an error, and the note is put back.
+- A submit that sends only some sections of a note that is behind can still leave it behind: the kept sections stand on their old file hashes. Name every changed file you read in `read`, or send every section that is yours.
 - One submit names at most `MAX_READ` files in `read`. When more files changed, send every section again.
-- A section sent again without a picture loses its old picture, since that picture explained the old text. Pictures of sections not sent stay.
-- Files the agent names as read are hashed and added as sources. Changing one later marks the note behind. A file named as read that is gone is not added.
+- A section sent again without a picture loses its old picture. Pictures of sections not sent stay.
+- Files the agent names as read are hashed and added as sources. A file named as read that is gone is not added.
 - A tests section for a note no test reaches is refused. A note that lacks it when a test does reach it waits as incomplete.
-- An approved agent proposal leaves the note in its owner's hands: `approve` restores the owner's body hash. The next change of its facts becomes a proposal again, never an overwrite.
+- An approved agent proposal leaves the note in its owner's hands: the next change of its facts becomes a proposal again, never an overwrite.
 - A rejected sync proposal records its input hash, so the same change is not proposed again. A rejected agent proposal records nothing.
 - Only `approve_keeping` may take a `keep` list, and only for a retire proposal.
 - The caller must refresh the search index after `Saved`; this module does not.

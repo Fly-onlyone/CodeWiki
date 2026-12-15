@@ -42,7 +42,7 @@ Members:
 
 ## Tested by
 
-13 tests inline in `crates/cw-wiki/src/semantic.rs`.
+18 tests inline in `crates/cw-wiki/src/semantic.rs`.
 
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 

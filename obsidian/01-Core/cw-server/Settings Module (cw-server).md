@@ -65,7 +65,7 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The settings routes are tested through the in-process router, with a stand-in HTTP server for the embedder and a closed port for the "down" case. The routes tests give the server a host whose `configure_embedder` does nothing, so a saved setting is checked in what the routes report, not in what the process embeds with.
+The settings routes are tested through the in-process router, with a stand-in HTTP server for the embedder and a closed port for the "down" case. The routes tests give the server a host whose `configure_embedder` does nothing, so a saved setting is checked in what the routes report, not in what the process embeds with. The repository test file of the API suite does not touch settings; the job suite does, through the Test route.
 
 What the tests hold in place:
 

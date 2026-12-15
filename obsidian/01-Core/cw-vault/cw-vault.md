@@ -59,22 +59,24 @@ cargo test -p cw-vault
 The tests sit inside each module and use temporary vault folders and small notes held in the test code. No network or model is needed.
 
 - Notes: a note splits into sections and joins again, and parsing finds structure and links outside code.
-- Manifest: metadata saves and loads equal, an empty vault loads as default, older lines still load, and a line of an unknown kind blocks changes while a garbled line fails the load.
+- Manifest: metadata saves and loads equal, entries are written sorted, an empty vault loads as default, older lines still load, and a line of an unknown kind blocks changes while a garbled line fails the load. On Windows a test saves while another program holds a mapped view of the three files, as git does, and checks that the save goes through and leaves no draft behind.
 - Registry: names, paths and maps resolve, a duplicate name is refused, titles are cleaned, and the registry survives a round trip.
 - Lint: a good note passes, banned constructs are caught outside code, and tolerant mode keeps a broken link an error.
 - Lifecycle: every state and action is covered, and a human-edited note never gets `Regenerate`.
-- Proposals: creating a proposal does not touch the note, approving writes it, approval refuses when the note changed, only pending ones are counted, a newer one replaces the pending one, a retire proposal names every note and touches none, a hold and a decider are recorded, and ids with path traversal are refused.
+- Proposals: creating a proposal does not touch the note, approving writes it, approval refuses when the note changed, only pending ones are counted, a newer one replaces the pending one, a retire proposal names every note and touches none, a hold and a decider are recorded, an identical resubmission keeps a reviewer's hold, and ids with path traversal are refused.
 - Explanation: weaving keeps the facts and the agent's text in their places.
 
 The end to end suites in [[Tests of cw-wiki (pipeline.rs)]] run these modules together through a real sync.
 
-Unprotected: two writers using one vault at once and a manifest with another schema number.
+Unprotected: two writers using one vault at once, a manifest with another schema number, and a proposal file cut short by a crash: proposal files are still written in place, not by rename, and no test checks that.
 
 ## Gotchas
 
 - This crate does not generate note text or call a model. It only decides, parses, checks and records.
 - Rules and agents share one note, divided by section. A person who edits any part makes the whole note human-owned, and later changes go through the proposal queue.
 - Metadata sits in plain sorted files so that git diffs stay small. Hand edits to them change how CodeWiki sees a note.
+- The metadata is saved by writing drafts and renaming them over the old files, never by cutting a file short, because git may hold a view of the file open on Windows. The test that proves it needs `windows-sys`, which the crate lists only as a Windows dev dependency: it does not build or run on other systems.
+- A save and a load of a wiki written by a newer CodeWiki differ: a load shows what it can read, but a save is refused while any line of `notes.jsonl` is unreadable.
 
 ## See also
 

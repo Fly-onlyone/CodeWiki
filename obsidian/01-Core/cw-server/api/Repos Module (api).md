@@ -71,7 +71,11 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The api tests check that the repository list says whether each folder exists, that a line from a newer version of the list does not hide the others, and that a linked worktree is filed under its repository and forgotten when gone and left out of the status. They also drive the full repository flow, including update. The webhook signature checks, the name matching, the body limit and `approve_everything` have no check I could find in the listed files.
+The api tests drive these routes through a real router and a fixture repository. They check that the repository list says whether each folder exists, that this flag is never written to `repos.json`, and that removing an entry keeps the repository's vault. Adding a path twice gives the same entry, and a path that does not exist is refused. A linked worktree is filed under its repository, is forgotten with its index when its folder goes, and a repository whose folder is gone is left out of the status. The status shows an update only while it runs, also when the update fails. The full flow runs update, notes, search, symbol, graph, ask, edit, proposal and approval end to end. A line from a newer version of the notes list does not hide the other notes.
+
+The embedding job tests in `crates/cw-server/tests/embed_job.rs` check that an update leaves the embedding to a background job, since `run_update` calls `embed_job::after_update`.
+
+Left unprotected: the webhook route (its signatures, the name matching and the 25 MB limit), `approve_everything`, the workspace and contract views, and the reindex route have no check in these files.
 
 ## Gotchas
 

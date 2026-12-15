@@ -66,11 +66,13 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of [[Note Module]] pin the templates: the sections each kind has, which of them an agent writes, that a concept opens with its purpose and lists its tests after its users, and that a suite and a workflow have sections of their own. They also check that a suite and a workflow have no fenced facts and that a workflow has no `Tested by`.
+The inline tests of [[Note Module]] pin the templates: the sections each kind has, which of them an agent writes, that every agent section is also a section of its kind and never `See also`, that a concept opens with its purpose and lists its tests after its users, and that a suite and a workflow have sections of their own. They also check that a suite and a workflow have no fenced facts, that a workflow has no `Tested by`, and that the suite and workflow kinds are written as `suite` and `workflow`.
 
-A test in the `codewiki` crate, in [[Tests of codewiki]], reads the skill texts and checks that the templates of every kind appear in the note style skill and that the write-notes skill follows these agent sections. So a section renamed here fails that test until the skills follow. The pipeline, queue, brief and submit tests of [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] build real notes of each kind and check that every explainable note splits and joins to itself, and that a command block is accepted in a workflow note's `Run it locally` but refused in the guide's `How it works`.
+In [[Tests of codewiki]], the plugin tests match `has_template` against every kind, so a new kind does not compile there until it is sorted in. They check that the note style skill carries the section template of each kind and its word limits, and that the write-notes skill describes every agent section of every explainable kind. A section renamed here fails those tests until the skills follow.
 
-Unprotected: the snake case names written into `notes.jsonl` for each kind, and `from_file_name` for names other than the two map files.
+The pipeline, queue, brief and submit tests of [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] build real notes of each kind. They check that every explainable note splits and joins to itself, that a brief lists a concept's agent sections (with the tests section only when a test reaches the code), that a section outside the kind is refused, and that a command block is accepted in a workflow note's `Run it locally` but refused in the guide's `How it works`.
+
+Unprotected: the snake case names written into `notes.jsonl` for the other kinds, and `from_file_name` for names other than the two map files.
 
 ## Gotchas
 

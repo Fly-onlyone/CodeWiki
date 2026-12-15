@@ -20,7 +20,7 @@ Each handler opens the index with `service::open_index`.
 
 - `reindex` runs `service::reindex` and prints how many files, symbols and edges were indexed, plus how many files had syntax errors when any did.
 - `status` loads the vault metadata and counts proposals whose status is pending. It prints the repository path (without the Windows `\\?\` prefix), the numbers of indexed files, symbols and notes, pending proposals, the last indexed commit (or `none`), and whether the wiki is stale.
-- `search` calls the index's full-text search with an optional kind filter and a limit, and prints one line for each hit, as JSON when `--json` is given. Newlines in snippets become spaces.
+- `search` calls `cw_wiki::semantic::search_with` with no embedder, so it matches by words alone and sends nothing to a model server. It passes the optional kind filter and the limit. With no kind, the search ranks notes, symbols and files each by themselves and deals the places out in turns, after the hits named exactly like the query. It prints one line for each hit, or JSON when `--json` is given. Newlines in snippets become spaces.
 - `symbol` prints up to 20 symbols whose name matches, with kind, file, line and signature.
 
 ## Items
@@ -36,6 +36,7 @@ Each handler opens the index with `service::open_index`.
 - [[Index]] — uses `files`, `find_symbols`, `symbols`
 - [[Error Module]] — uses `Result`
 - [[Proposal Module]] — uses `list`
+- [[Semantic Module]] — uses `search_with`
 - [[VaultMeta]] — uses `load`
 
 ## Used by
@@ -51,7 +52,7 @@ No test reaches this code.
 - `status` needs the vault folder as well as the repository; it fails if the vault metadata cannot be loaded.
 - `symbol` always caps at 20 matches and has no JSON mode.
 - `search` prints nothing, not even a message, when there are no hits.
-- No test reaches this module.
+- `search` never uses the embedder, so a word in another form finds less here than in the app or the MCP tools, which embed the query too.
 
 ## See also
 

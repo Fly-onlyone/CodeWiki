@@ -22,9 +22,11 @@ Three files are written under the metadata folder:
 - `notes.jsonl` holds one JSON line per [[NoteEntry]], sorted by note id. Empty fields are left out.
 - `registry.json` is derived from the entries on every save, so it can never disagree with them. It feeds the [[Registry]] that resolves links.
 
-`VaultMeta::load` reads these. A missing file is not an error: a vault with no metadata loads as the empty default. A line that is not valid JSON fails the load with its line number. A line that is valid JSON but is not a note this version knows (an unknown kind, a missing field, as a newer CodeWiki may write) is left out of `notes` and listed in `unreadable`, so a reader still shows the rest. `save` and `load_for_change` refuse while any such line exists, because writing back would lose it.
+`VaultMeta::load` reads these. A missing file is not an error: a vault with no metadata loads as the empty default. A line that is not valid JSON fails the load with its line number. A line that is valid JSON but not a note this version knows (an unknown kind, a missing field, as a newer CodeWiki may write) is left out of `notes` and listed in `unreadable`. `save` and `load_for_change` refuse while any such line exists, because writing back would lose it.
 
-Each entry has an `Origin` (`Generated` or `Adopted`), its [[SourceRef]] list, a `body_hash` and an `input_hash`. `body_hash` hashes the note text after normalizing it, so line-ending changes do not count as edits. `Explained` records what an agent wrote and the files and hashes it wrote from. `behind` holds the reasons an explanation may be out of date. `cited` and `gone` serve notes that CodeWiki did not write: `cited` lists the repository paths such a note names, and `gone` says why a note stays although what it describes has left the repository. `tested` and `test_sources` record whether a test reaches the note's code and which test files its `Tested by` section listed. `live_notes` counts only notes that are not gone. [[Lifecycle Module]] reads these fields to decide what may be rewritten.
+`save` writes each file whole under a draft name of its own, then renames it over the old file. All drafts are written first and `manifest.json` is replaced last. So a failed write leaves the old files whole, the manifest never records a sync that the notes lack, and a program that has a file mapped (git does for files over 32 KB) cannot block the save on Windows.
+
+Each entry has an `Origin`, its [[SourceRef]] list, a `body_hash` (of the normalized text, so line endings do not count as edits) and an `input_hash`. `Explained` records what an agent wrote and the files it wrote from. `behind`, `cited`, `gone`, `tested` and `test_sources` serve the notes' explanations and tests. [[Lifecycle Module]] reads these fields to decide what may be rewritten.
 
 ## Items
 
@@ -75,20 +77,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests use a temporary folder as the vault. They hold in place that saved metadata loads back equal, that entries are written sorted by id with empty fields left out, that a vault with no metadata loads as the empty default, that lookups by path and by source find the right entries, and that `body_hash` ignores line endings. A gone note is remembered across a save and an older line without the field still loads. The `tested` flag is written only when set. A line of an unknown kind is left out and listed with its line number, loading for change is refused and the file stays untouched, while a line that is not JSON still fails the load.
+The inline tests use a temporary folder as the vault. They hold in place that saved metadata loads back equal, that entries are written sorted by id with empty fields left out, that a vault with no metadata loads as the empty default, that lookups by path and by source find the right entries, and that `body_hash` ignores line endings. A gone note is remembered across a save and an older line without the field still loads. The `tested` flag is written only when set. A line of an unknown kind is left out and listed with its line number, loading for change is refused and the file stays untouched, while a line that is not JSON still fails the load. On Windows a save goes through while another program maps all three files, and leaves no draft behind.
 
-The other tests reach this module only through its users. [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] run whole syncs, submits and briefs and read the manifest back, so they prove that `explained`, `behind` and the hashes are written at the right moment. The API tests do the same through the HTTP routes.
+The other tests reach this module through its users. The wiki tests run whole syncs, submits and briefs and read the manifest back, so they prove that `explained`, `behind` and the hashes are written at the right moment. One makes the save of the record fail, by putting a folder where `registry.json` goes, and expects the note and its pictures to be put back as they were. The API tests read the manifest through the HTTP routes, including a line from a newer version that must not hide the other notes.
 
-Unprotected: the rewrite of `registry.json` on each save, `rejected_inputs`, `illustration` and `test_sources` on their own, and a manifest with another schema number.
+Unprotected: the content of `registry.json` on its own, `rejected_inputs`, `illustration` and `test_sources` on their own, a failure on the rename of the second or third file, and a manifest with another schema number.
 
 ## Gotchas
 
-- Loading and saving rewrite the whole file set each time. Save writes `registry.json` too, even though nobody edits it by hand.
+- A save rewrites the whole file set each time, `registry.json` too, even though nobody edits it by hand.
 - `body_hash` ignores CRLF versus LF. A note saved with Windows line endings is not seen as edited.
 - `rejected_inputs` is permanent memory: an input a person rejected is never proposed again.
 - Setting `explained` changes how the note is rewritten later. Rules then write only the sections the agent did not write.
-- `Explained` keeps, for each file a writer read, the hash it had then. A submit of only some sections keeps the files of the sections it leaves alone, as they read then, so `behind` can list a file even straight after a submit.
-- A file too large to hash is recorded without a hash. It counts as changed only once it is gone.
+- `Explained` keeps, for each file a writer read, the hash it had then. A submit of only some sections keeps the files of the sections it leaves alone, so `behind` can list a file straight after a submit.
 - A line that is not valid JSON stops the whole load, so a bad merge in git must be fixed by hand.
 - A line written by a newer CodeWiki that this version cannot read is skipped on load but blocks every change. Update CodeWiki to change that wiki.
 - Newer fields such as `gone`, `cited` and `tested` are optional on load, so an older line still reads.

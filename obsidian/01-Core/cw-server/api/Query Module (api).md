@@ -16,7 +16,11 @@ This module holds the read-only lookup routes of a repository's index: the file 
 
 ## How it works
 
-Each handler opens the repository, runs the matching index or `cw_wiki::query` call inside `blocking`, and returns JSON. `find_symbols` lists the symbols of one file when `file` is given, otherwise searches by name with the limit capped at 500. `graph` joins the symbols with their metrics (position, rank, community) into nodes, keeps only edges of dependency kinds whose two ends are nodes, and sorts and removes duplicates, giving index pairs into the node list. `search` caps the limit at 100. With `mode=text` it searches words only through `search_with` and no embedder. Otherwise `semantic::search` merges embedder matches. `ask` returns the summaries of the best matching notes.
+Each handler opens the repository, runs the matching index or `cw_wiki::query` call inside `blocking`, and returns JSON. `find_symbols` lists the symbols of one file when `file` is given, otherwise searches by name with the limit capped at 500. `graph` joins the symbols with their metrics (position, rank, community) into nodes, keeps only edges of dependency kinds whose two ends are nodes, and sorts and removes duplicates, giving index pairs into the node list.
+
+`search` caps the limit at 100 and has two modes. With `mode=text` it calls `cw_wiki::semantic::search_with` with no embedder, so it matches words alone. Any other value, or none, calls `semantic::search`, which merges in the embedder's matches. With no `kind`, both modes rank notes, symbols and files each by themselves and deal the places out in turns, after the hits named exactly like the query, so one kind cannot crowd out the others. A kind that runs out gives its places away.
+
+`ask` returns the summaries of the best matching notes.
 
 ## Items
 
@@ -48,8 +52,8 @@ And 1 more private item with no comment.
 - [[Semantic Module]] — uses `search`, `search_with`
 - [[Repo (api)]] — uses `index`, `open`
 - [[Model Module]] — uses `FileRecord`
-- [[Search Module]] — uses `Hit`
 - [[Analyze Module]] — uses `DEPENDENCY_KINDS`
+- [[Symbol]] — uses `Symbol`
 
 ## Used by
 
@@ -68,14 +72,25 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The api tests ask a repository for what it knows in one flow, covering the lookups of symbols, context and search, and they check that the default mode finds an inflected word through the word-form embedder while the text mode keeps its own order. The graph route and the dependency path route have no check I could find in the listed files. Limits for symbols and search are also unchecked.
+The repository flow test of the API suite asks a registered demo repository for what it knows, and the other API tests use search after a write.
+
+They hold in place:
+
+- A search finds a symbol by a word of its doc comment, and in text mode a word typed half-way finds it while another form of the word does not.
+- The text typed as a note's title lists that note first, in text mode and in the default mode.
+- A search with no kind answers with notes, symbols and files together.
+- A `kind=note` search finds a note after it was written, approved or explained, and no longer finds one that was retired.
+- The symbol route gives the definition and its users, the context route names the notes of a file, the path route gives the chain of two symbols, the graph route gives nodes and the one edge, and `ask` answers with the note that matches.
+
+Left unprotected: the default mode finding another form of a word through the embedder is not asserted, because the embedder is one slot for the whole process and other tests change it. The limits of symbols and search, the listing by file, the listing of files, and the dealing of places between kinds when one kind runs out have no check in these files. The embedding job tests do not reach this code.
 
 ## Gotchas
 
 - Default limits differ: symbols 50 (max 500), search 20 (max 100). `default_search_limit` is shared with the analysis module.
 - `mode=text` skips the embedder, so it is fast enough for each pause in typing; any other mode value, or none, uses the embedder.
 - Nodes without a symbol record are dropped from the graph, and edges to them go too.
-- The embedder slot is shared by the whole process, so search results depend on which embedder is configured.
+- The embedder slot is shared by the whole process, so search results in the default mode depend on which embedder is configured.
+- `codewiki search` on the command line also matches by words alone, like `mode=text`.
 
 ## See also
 

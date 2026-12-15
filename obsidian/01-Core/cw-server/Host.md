@@ -52,7 +52,7 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The api and embed job tests build servers with their own `Host`, so they hold in place that the backend takes its embedder only through `Host`: a stand-in is used by the job, and no real model server is called. They check the behaviour of the server on top of it, not `Host::default` itself. The default wiring to `cw_wiki::semantic` is never exercised by a test, because every test replaces or disables it.
+The api and embed job tests build servers with their own `Host`, so they hold in place that the backend takes its embedder only through `Host`: a stand-in is used by the job, and no real model server is called. The shutdown test in the repository file of the API suite builds a `Host` for a real `serve` too. They check the behaviour of the server on top of it, not `Host::default` itself. The default wiring to `cw_wiki::semantic` is never exercised by a test, because every test replaces or disables it.
 
 ## Gotchas
 

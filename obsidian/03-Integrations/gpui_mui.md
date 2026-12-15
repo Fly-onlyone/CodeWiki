@@ -41,13 +41,13 @@ No sign-in. It is a local library with no network access.
 
 ## Gotchas
 
-- The crate is a separate repository. A change to a control or to motion is made there, published, and then the version in the app's manifest is raised. The lock file holds `gpui-mui` 0.2.0 and `gpui-kinetic` 0.1.0.
+- The crate is a separate repository. A change to a control or to motion is made there, published, and then the version in the app's manifest is raised. The lock file holds `gpui-mui` 0.2.0 and `gpui-kinetic` 0.1.0, both from crates.io: the workspace patches only `gpui-base`, so these two are never a local copy.
 - Without a registered `Host` the controls draw plain opaque surfaces and a nameless toast header, with no error.
 - The crate keeps the zoom factor and the motion speed. Two versions of it in one build would each hold their own copy, so zoom or motion speed would split.
 - Some names moved in 0.2: the old motion scale is now `mui::motion::speed::set` with `mui::motion::parse_scale`, and `Enter::DIALOG` and `Enter::TOAST` became the functions `Enter::dialog()` and `Enter::toast()`. Code written for 0.1 does not compile.
 - The find card's layout depends on `mui::text_field::HEIGHT`, and a test ties `FIND_ICON_BUTTON` to the small icon button's padding. A new crate version that changes these sizes breaks the card until the constants follow.
 - `mui::motion::drawer` is driven by the call itself: call it in each frame for each drawer, or the value stops moving.
-- Tests that need the app's bundled themes stay in `crates/codewiki-app/src/mui.rs`, since the published crate cannot see them.
+- Tests that need the app's bundled themes stay in `crates/codewiki-app/src/mui.rs`, since the published crate cannot see them. They check the lifted suggestion list stays readable in every bundled dark theme.
 - The crate depends on `gpui_kit`; keep both on versions that fit each other.
 
 ## See also

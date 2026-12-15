@@ -750,6 +750,11 @@
     "kind": "concept"
   },
   {
+    "id": "type:cw_index::search::Hit",
+    "path": "01-Core/cw-index/Hit.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codewiki_app::live::home",
     "path": "01-Core/codewiki-app/live/Home Module.md",
     "kind": "concept"

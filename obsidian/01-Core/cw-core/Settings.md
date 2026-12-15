@@ -54,7 +54,7 @@ Members:
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/plugins.rs`, `crates/codewiki/tests/proposals_cli.rs`
 - [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/hook/cards.rs`, `crates/codewiki/tests/hook/other_project.rs`, `crates/codewiki/tests/hook/turn_end.rs`, `crates/codewiki/tests/hook/worktree_backend.rs`
-- and 40 more
+- and 41 more
 
 ```sh
 cargo test -p cw-core --lib settings::

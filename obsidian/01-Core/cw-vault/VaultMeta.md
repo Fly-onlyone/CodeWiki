@@ -20,7 +20,7 @@ The loaded state of a vault's metadata folder: the manifest plus a map of every 
 
 `load_for_change` is `load` plus a refusal while `unreadable` holds anything, and `save` refuses too, because writing back would drop those lines. Code that changes the wiki therefore loads with `load_for_change`.
 
-`save` creates the folder, writes the manifest, writes the entries one per line sorted by id, and writes `registry.json`, derived from the entries by `registry` so the two cannot disagree. `by_path` and `notes_for_source` search the entries; `notes_for_source` returns the notes that cite a given source file, which is how a code change finds the notes it affects. `live_notes` counts the notes that describe something: those without a `gone` mark. `dir` gives the metadata folder path and is also the base of the proposals folder.
+`save` works in two steps. First it builds the text of all three files in memory: the entries one per line sorted by id, `registry.json` derived from the entries by `registry`, and `manifest.json`. A clash of two names fails here, before anything is written. Then it writes each text to a draft file of its own name in the metadata folder, and only when every draft is written does it rename the drafts over the old files, `notes.jsonl` and `registry.json` first and `manifest.json` last. A failed write or rename removes the drafts not yet used. `by_path` and `notes_for_source` search the entries; `notes_for_source` returns the notes that cite a given source file, which is how a code change finds the notes it affects. `live_notes` counts the notes without a `gone` mark. `dir` gives the metadata folder path and is also the base of the proposals folder.
 
 ## Items
 
@@ -78,20 +78,23 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of [[Manifest Module]] use a temporary folder as the vault. They hold in place that `save` then `load` returns an equal `VaultMeta`, that a vault with no metadata loads as empty, that `by_path` and `notes_for_source` find the right entries, and that a gone note and an older line without newer fields both load. They also check that a line of an unknown kind is left out and listed, that `load_for_change` and `save` then refuse and leave the file as it was, and that a garbled line fails the load.
+The inline tests of [[Manifest Module]] use a temporary folder as the vault. They hold in place that `save` then `load` returns an equal `VaultMeta`, that entries are written sorted by id with empty fields left out, that a vault with no metadata loads as empty, that `by_path` and `notes_for_source` find the right entries, and that a gone note and an older line without newer fields both load. They also check that a line of an unknown kind is left out and listed, that `load_for_change` and `save` then refuse and leave the file as it was, and that a garbled line fails the load. On Windows one test saves while another program holds a read-only mapped view of all three files, as git does, and checks that the save goes through and leaves no draft file behind.
 
-Every sync, brief, submit, proposal and API test of [[Tests of cw-wiki (pipeline.rs)]], [[Tests of cw-wiki]] and [[Tests of cw-server (api.rs)]] loads and saves this state, so a broken save shows up as a wrong note state in many places at once. The pipeline and explanation tests also hold that a changed source marks the notes that cite it, which depends on `notes_for_source`.
+The submit tests of [[Tests of cw-wiki]] rely on the same save from the other side: one makes `registry.json` a folder so the save fails, and checks that the note and its entry then stay as they were. Every sync, brief, submit, proposal and API test of [[Tests of cw-wiki (pipeline.rs)]], [[Tests of cw-wiki]] and [[Tests of cw-server (api.rs)]] loads and saves this state, so a broken save shows up as a wrong note state in many places at once. The API tests also check that a future-kind line does not hide the other notes from a listing, and that `live_notes` is the count the briefing and status show.
 
-Unprotected: the failure of `save` when two entries clash in name (and the files already written before it), two writers at once, and that `live_notes` leaves out gone notes in the numbers the app shows.
+Unprotected: two writers at once (no test saves from two threads), the order of the renames when one fails half-way, a name clash inside `save` itself, and the drafts of a crashed process that stay in the folder.
 
 ## Gotchas
 
-- The whole set of entries is held in memory, and `save` rewrites all three files each time. Two writers at once can overwrite each other.
+- The whole set of entries is held in memory, and `save` rewrites all three files each time. Two writers at once can overwrite each other, although each save uses draft names of its own, so they never write into one draft.
+- Files are replaced by rename, never cut short and written again. On Windows a program that maps a file blocks cutting it short (git does this for files over 32 KB); a rename over it still works.
+- A failure while writing drafts leaves the old files whole. A failed rename part-way can leave some files new and some old, which is why `manifest.json` goes last: it never records a sync that the notes lack.
+- A crash can leave `.draft` files in the metadata folder.
 - `by_path` and `notes_for_source` scan every entry, so they are linear in the number of notes.
-- `registry` can fail if two entries clash in name, and then `save` fails too, after `manifest.json` and `notes.jsonl` are already written.
+- `registry` fails if two entries clash in name, and then `save` fails before writing anything.
 - `load` shows a wiki written by a newer CodeWiki with some notes missing, but nothing can change it until CodeWiki is updated.
 - `live_notes` leaves out notes kept after their code is gone, so it is smaller than the entry count.
-- Entries are written sorted, which keeps git diffs small and stable. Lines written before newer fields existed still load, because those fields default.
+- Lines written before newer fields existed still load, because those fields default.
 
 ## See also
 

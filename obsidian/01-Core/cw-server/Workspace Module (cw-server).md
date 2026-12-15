@@ -62,11 +62,19 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The only test of this module's views is in the API suite: the workspace view and contracts test, in the analysis test file. It registers repositories in a temporary data folder and calls the workspace and contracts routes. It holds that the workspace view lists each repository with its counts, that the contracts view matches a call in one repository against a route in another, and that the single-repository contracts route answers.
+The views of this module are held by one test of the API suite, in its analysis file: the workspace view and contracts test. It registers a server repository, a client repository and one whose folder it deletes, in a temporary data folder, and calls the routes in-process.
 
-The repository tests and the job tests only register and list repositories around it. The repository test for a gone folder covers the status route, not this view, and the job suite does not reach this code in any way that checks it.
+It holds in place:
 
-What they leave unprotected: the shared-package list for two or more repositories as a rule, the top-hotspot cut, a repository whose folder is gone being listed with zero counts and an error, and contracts built from paths made at run time.
+- The workspace view lists every registered repository with its counts and at most three hotspots, and a repository whose folder is gone is listed with zero counts and an `error` instead of failing the call.
+- A package that two repositories declare (`serde`) is shared, one that only one uses is not, and the shared entry names both repositories.
+- The single-repository contracts route lists the provided routes with method, path, file and line, nest prefixes included, and the client's calls as consumed.
+- The workspace contracts view pairs the client's calls with the server's routes, reports a call nobody answers, a route nobody calls, and the repository that could not be read under `errors`.
+- All three routes need the token, and an unknown repository id is not found.
+
+The repository tests and the job tests only register and list repositories around it. The gone-folder test of the repository file covers the status route, not this view.
+
+Left unprotected: the top-hotspot cut with real history, crates that the source imports without declaring them, and contracts from paths built at run time, which the scan does not see by design.
 
 ## Gotchas
 

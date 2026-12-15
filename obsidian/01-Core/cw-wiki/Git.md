@@ -74,16 +74,15 @@ No test builds this view alone. It is reached through the sync decisions of [[Go
 
 Inline tests in `crates/cw-wiki/src/gone.rs` hold the folder search (`nearest_held_folder` gives the first parent folder in the history set), the shape a code span needs to count as a path, and that a move changes only the moved path and only inside a code span.
 
-The pipeline and explanation tests make real git repositories and pin the results that depend on these answers:
+The pipeline and briefing tests make real git repositories and pin the results that depend on these answers:
 
 - a hand-written note about deleted code waits in one retire proposal, and a note whose links all lead nowhere waits too;
-- a note about a placeholder in a gone folder waits, also when the deletion is not committed yet;
 - written work outlives its subject until the deletion is committed, and goes once it is;
 - without git the written work stays;
 - a note that git cannot bring back stays;
 - when a file moves, the note follows it, and git names the end of a move that had several possible ends.
 
-The plugin, briefing, health and agent-docs suites reach it only as a side effect of a sync.
+The plugin, agent-docs, decisions, health and explanation suites run syncs and submits on repositories where no subject is gone, so they reach this view without asking it anything that matters: a break in it would not show there. In particular the submit tests, which write explained notes and pictures, do not check that git holds a note's picture.
 
 Unprotected: the once-only caching of each answer (a test would not notice a git command run twice), the condition that a note's picture must also be held by git, and `changed` being `None` outside a repository are not asserted alone.
 

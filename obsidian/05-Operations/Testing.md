@@ -17,8 +17,8 @@ cargo test --workspace
 ```
 
 ```text
-Files with tests: 218
-Tests: 1764
+Files with tests: 219
+Tests: 1770
 Source files no test reaches: 18
 crates/codewiki-app/src/app/init.rs
 crates/codewiki-mcp/src/server.rs
@@ -51,7 +51,7 @@ The commands, the counts and the list of unreached files above are facts written
 
 ## Depends on
 
-- [[Tests of codewiki]] — 36 tests
+- [[Tests of codewiki]] — 37 tests
 - [[Tests of codewiki (hook.rs)]] — 63 tests
 - [[Tests of cw-client]] — 1 test
 - [[Tests of cw-embed]] — 20 tests

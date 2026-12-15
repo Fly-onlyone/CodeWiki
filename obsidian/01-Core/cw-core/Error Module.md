@@ -35,8 +35,8 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 - [[cw-index]] — from `document_opening`, `documents`, `matches`, `nearest`
 - [[Explanations Module]] — from `approve`, `approve_keeping`, `approve_keeping_by`, `brief`
 - [[Sync Module]] — from `apply_renames`, `carry`, `choose_leaving`, `describe_packages`
+- [[Semantic Module]] — from `behind`, `built`, `embed_documents`, `embed_documents_with`
 - [[Service Module]] — from `built`, `index_notes`, `is_stale`, `open_existing_index_in`
-- [[cw-embed]] — from `checked`, `finish`, `from_config`, `from_env`
 
 ## Tested by
 

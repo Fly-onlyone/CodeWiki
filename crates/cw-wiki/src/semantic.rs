@@ -4,9 +4,10 @@
 //! Full-text search finds the words typed. Vectors also find documents that
 //! use other forms of those words, or (with a neural embedder) other words
 //! for the same idea. Results of both are merged by rank, so neither side's
-//! score scale matters.
+//! score scale matters. Notes, symbols and files are ranked apart and share
+//! the places of a result, so the many short symbols do not hide the notes.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
@@ -23,6 +24,11 @@ const MIN_SIMILARITY: f64 = 0.18;
 const RRF_K: f64 = 60.0;
 /// Characters of a document's opening shown when full-text search gave no snippet.
 const OPENING_CHARS: usize = 160;
+/// The kinds of search document, in the order a search of all of them asks.
+const KINDS: [&str; 3] = ["note", "symbol", "file"];
+/// Whose turn each place of a search of all kinds is: of every five places,
+/// two go to notes, two to symbols and one to files.
+const ROUND: [&str; 5] = ["note", "symbol", "note", "symbol", "file"];
 /// Start of the index's meta key that names the embedder which made the
 /// vectors of one kind of document.
 const MADE_BY: &str = "vectors_embedder:";
@@ -384,45 +390,143 @@ fn embed_within(
     })
 }
 
-/// The stored vectors closest to `text`, among the kinds of document whose
-/// vectors `embedder` made. Nothing is sent to the embedder when it made
-/// none of them.
-fn nearest(
-    index: &Index,
-    embedder: &dyn Embedder,
-    text: &str,
-    kind: Option<&str>,
-    limit: usize,
-) -> Result<Vec<Hit>> {
-    let name = embedder.name();
-    let kinds: Vec<String> = match kind {
-        Some(kind) => vec![kind.to_string()],
-        None => index.vector_kinds()?,
+/// The text of a search as a vector, with the kinds of document whose stored
+/// vectors it can be compared with: those the same embedder made.
+struct QueryVector {
+    vector: Vec<f32>,
+    kinds: Vec<String>,
+}
+
+impl QueryVector {
+    /// The vector of `text` for a search of `kind`, or of every kind. `None`
+    /// when `embedder` made none of the stored vectors, and then nothing is
+    /// sent to it, or when it could not embed the text. One search embeds its
+    /// text once, however many kinds it covers.
+    fn of(
+        index: &Index,
+        embedder: &dyn Embedder,
+        text: &str,
+        kind: Option<&str>,
+    ) -> Result<Option<Self>> {
+        let name = embedder.name();
+        let kinds: Vec<String> = match kind {
+            Some(kind) => vec![kind.to_string()],
+            None => index.vector_kinds()?,
+        }
+        .into_iter()
+        .filter(|kind| made_by(index, kind, &name))
+        .collect();
+        if kinds.is_empty() {
+            return Ok(None);
+        }
+        match embedder.embed_query(text) {
+            Ok(vector) => Ok(Some(Self { vector, kinds })),
+            Err(error) => {
+                log::warn!("semantic search skipped: {error}");
+                Ok(None)
+            }
+        }
     }
-    .into_iter()
-    .filter(|kind| made_by(index, kind, &name))
-    .collect();
-    if kinds.is_empty() {
-        return Ok(Vec::new());
-    }
-    let query = match embedder.embed_query(text) {
-        Ok(vector) => vector,
-        Err(error) => {
-            log::warn!("semantic search skipped: {error}");
+
+    /// The stored vectors of `kind` closest to the query, best first.
+    fn nearest(&self, index: &Index, kind: &str, limit: usize) -> Result<Vec<Hit>> {
+        if !self.kinds.iter().any(|k| k == kind) {
             return Ok(Vec::new());
         }
-    };
-    let mut hits = Vec::new();
-    for kind in &kinds {
-        hits.extend(index.nearest(&query, Some(kind), limit)?);
+        index.nearest(&self.vector, Some(kind), limit)
     }
-    hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.key.cmp(&b.key)));
-    hits.truncate(limit);
-    Ok(hits)
+}
+
+/// The hits of one kind for one search.
+struct Ranked {
+    /// The hits that answer the query by name (a note with that title, a
+    /// symbol or file with that name), in their order.
+    pinned: Vec<Hit>,
+    /// The others, best first.
+    rest: Vec<Hit>,
+}
+
+/// The hits of `kind` for `text`: full-text matches, merged with the vector
+/// matches by reciprocal rank fusion when the search has a `query` vector.
+fn ranked(
+    index: &Index,
+    query: Option<&QueryVector>,
+    text: &str,
+    kind: &str,
+    limit: usize,
+) -> Result<Ranked> {
+    let pool = limit.saturating_mul(3).max(10);
+    let tiered = index.search_tiered(text, Some(kind), pool)?;
+    // Rank fusion only orders the hits that do not answer the query by name.
+    let (pinned, lexical): (Vec<_>, Vec<_>) = tiered
+        .into_iter()
+        .partition(|(tier, _)| *tier < cw_index::PINNED_TIERS);
+    let pinned: Vec<Hit> = pinned.into_iter().map(|(_, hit)| hit).collect();
+    let lexical: Vec<Hit> = lexical.into_iter().map(|(_, hit)| hit).collect();
+    let Some(query) = query else {
+        return Ok(Ranked {
+            pinned,
+            rest: lexical,
+        });
+    };
+    let semantic = query.nearest(index, kind, pool)?;
+    let mut merged: HashMap<String, (f64, Hit)> = HashMap::new();
+    for (rank, hit) in lexical.into_iter().enumerate() {
+        let score = 1.0 / (RRF_K + rank as f64 + 1.0);
+        merged.insert(hit.key.clone(), (score, hit));
+    }
+    for (rank, hit) in semantic
+        .into_iter()
+        .filter(|h| h.score >= MIN_SIMILARITY)
+        .filter(|h| !pinned.iter().any(|p| p.key == h.key))
+        .enumerate()
+    {
+        let score = 1.0 / (RRF_K + rank as f64 + 1.0);
+        merged
+            .entry(hit.key.clone())
+            .and_modify(|(total, _)| *total += score)
+            .or_insert((score, hit));
+    }
+    let mut rest: Vec<Hit> = merged
+        .into_values()
+        .map(|(score, mut hit)| {
+            hit.score = score;
+            hit
+        })
+        .collect();
+    rest.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.key.cmp(&b.key)));
+    Ok(Ranked { pinned, rest })
+}
+
+/// Up to `places` hits taken from the lists of the kinds in the order of
+/// [`ROUND`], each list from its best hit on. A kind whose list is used up is
+/// passed over, so the others take its places.
+fn shared(mut lists: Vec<(&str, VecDeque<Hit>)>, places: usize) -> Vec<Hit> {
+    let mut hits = Vec::new();
+    while hits.len() < places && lists.iter().any(|(_, list)| !list.is_empty()) {
+        for kind in ROUND {
+            if hits.len() == places {
+                break;
+            }
+            let next = lists
+                .iter_mut()
+                .find(|(of, _)| *of == kind)
+                .and_then(|(_, list)| list.pop_front());
+            hits.extend(next);
+        }
+    }
+    hits
 }
 
 /// Search with full-text and vector matches merged by reciprocal rank
 /// fusion. Without an embedder this is plain full-text search.
+///
+/// A search of one `kind` lists the best hits of that kind. A search of every
+/// kind ranks each kind by itself and shares the places between them (see
+/// [`ROUND`]): a short document, such as a symbol, outscores a long note on
+/// the same words and the same meaning, so one ranking of all kinds would
+/// list symbols alone wherever many of them match. The hits that answer the
+/// query by name come first in both. A score compares hits of one kind only.
 pub fn search_with(
     index: &Index,
     embedder: Option<&dyn Embedder>,
@@ -430,46 +534,32 @@ pub fn search_with(
     kind: Option<&str>,
     limit: usize,
 ) -> Result<Vec<Hit>> {
-    let pool = limit.saturating_mul(3).max(10);
-    let tiered = index.search_tiered(text, kind, pool)?;
-    let Some(embedder) = embedder else {
-        return Ok(tiered.into_iter().map(|(_, hit)| hit).take(limit).collect());
+    let query = match embedder {
+        Some(embedder) => QueryVector::of(index, embedder, text, kind)?,
+        None => None,
     };
-    // The hits that answer the query by name (a note with that title, a symbol
-    // or file with that name) stay on top in their order; rank fusion only
-    // orders the others.
-    let (pinned, lexical): (Vec<_>, Vec<_>) = tiered
-        .into_iter()
-        .partition(|(tier, _)| *tier < cw_index::PINNED_TIERS);
-    let pinned: Vec<Hit> = pinned.into_iter().map(|(_, hit)| hit).collect();
-    let lexical: Vec<Hit> = lexical.into_iter().map(|(_, hit)| hit).collect();
-    let semantic = nearest(index, embedder, text, kind, pool)?;
-    let mut merged: HashMap<(String, String), (f64, Hit)> = HashMap::new();
-    for (rank, hit) in lexical.into_iter().enumerate() {
-        let score = 1.0 / (RRF_K + rank as f64 + 1.0);
-        merged.insert((hit.kind.clone(), hit.key.clone()), (score, hit));
-    }
-    for (rank, hit) in semantic
-        .into_iter()
-        .filter(|h| h.score >= MIN_SIMILARITY)
-        .filter(|h| !pinned.iter().any(|p| p.kind == h.kind && p.key == h.key))
-        .enumerate()
-    {
-        let score = 1.0 / (RRF_K + rank as f64 + 1.0);
-        merged
-            .entry((hit.kind.clone(), hit.key.clone()))
-            .and_modify(|(total, _)| *total += score)
-            .or_insert((score, hit));
-    }
-    let mut hits: Vec<Hit> = merged
-        .into_values()
-        .map(|(score, mut hit)| {
-            hit.score = score;
-            hit
-        })
-        .collect();
-    hits.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.key.cmp(&b.key)));
-    hits.splice(0..0, pinned);
+    let mut hits = match kind {
+        Some(kind) => {
+            let Ranked { mut pinned, rest } = ranked(index, query.as_ref(), text, kind, limit)?;
+            pinned.extend(rest);
+            pinned
+        }
+        None => {
+            let mut pinned = Vec::new();
+            let mut lists = Vec::new();
+            for kind in KINDS {
+                let of_kind = ranked(index, query.as_ref(), text, kind, limit)?;
+                pinned.extend(of_kind.pinned);
+                lists.push((kind, VecDeque::from(of_kind.rest)));
+            }
+            // A pinned hit's score holds its tier: a note titled like the
+            // text, then a symbol or file named like it.
+            pinned.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.key.cmp(&b.key)));
+            let places = limit.saturating_sub(pinned.len());
+            pinned.extend(shared(lists, places));
+            pinned
+        }
+    };
     hits.truncate(limit);
     for hit in &mut hits {
         if hit.snippet.is_empty() {
@@ -888,5 +978,191 @@ mod tests {
         assert!(slot.get().is_none());
         slot.configure(&resolved("local"));
         assert!(slot.get().is_some());
+    }
+
+    fn of_kind(kind: &str, key: &str, title: &str, body: &str) -> Document {
+        Document {
+            kind: kind.into(),
+            key: key.into(),
+            title: title.into(),
+            body: body.into(),
+        }
+    }
+
+    /// A note as long as a real one: many times the text of a symbol.
+    fn long_note(key: &str, title: &str) -> Document {
+        let body = format!(
+            "How the tests of the repository run. {}",
+            "It covers parsing, indexing and rendering of the wiki. ".repeat(60)
+        );
+        of_kind("note", key, title, &body)
+    }
+
+    /// A repository whose symbols crowd its notes out of a pool the kinds
+    /// share: 40 short symbols named for tests, `notes` long notes about
+    /// tests and `files` test files.
+    fn crowded(notes: usize, files: usize) -> Vec<Document> {
+        let titles = [
+            "Testing",
+            "Tests of demo",
+            "Test Notes",
+            "Test Map",
+            "Tests of core",
+        ];
+        let mut docs: Vec<Document> = (0..40)
+            .map(|i| {
+                of_kind(
+                    "symbol",
+                    &format!("demo::tests::test_{i:02}"),
+                    &format!("test_{i:02}"),
+                    &format!("demo::tests::test_{i:02}\nfn test_{i:02}()\n"),
+                )
+            })
+            .collect();
+        docs.extend(
+            titles
+                .iter()
+                .take(notes)
+                .map(|title| long_note(&format!("01/{title}.md"), title)),
+        );
+        docs.extend((0..files).map(|i| {
+            of_kind(
+                "file",
+                &format!("crates/demo/tests/test_{i}.rs"),
+                &format!("test_{i}.rs"),
+                &format!("crates demo tests test_{i} rs"),
+            )
+        }));
+        docs
+    }
+
+    const KINDS_STORED: [&str; 3] = ["note", "symbol", "file"];
+
+    /// An index of `docs`, with their vectors when `embedded`.
+    fn index_of(docs: &[Document], embedded: bool) -> Index {
+        let mut index = Index::open_in_memory().unwrap();
+        index.replace_documents(&KINDS_STORED, docs).unwrap();
+        if embedded {
+            embed_documents(&mut index, &LocalEmbedder::default(), &KINDS_STORED, docs).unwrap();
+        }
+        index
+    }
+
+    /// How many notes, symbols and files `hits` holds.
+    fn kinds_of(hits: &[Hit]) -> [usize; 3] {
+        KINDS_STORED.map(|kind| hits.iter().filter(|hit| hit.kind == kind).count())
+    }
+
+    /// A search of `index` over all kinds, by words alone or with vectors.
+    fn all_kinds(index: &Index, embedded: bool, text: &str, limit: usize) -> Vec<Hit> {
+        let embedder = LocalEmbedder::default();
+        let embedder = embedded.then_some(&embedder as &dyn Embedder);
+        search_with(index, embedder, text, None, limit).unwrap()
+    }
+
+    #[test]
+    fn each_kind_keeps_its_share_of_the_places() {
+        for embedded in [false, true] {
+            let index = index_of(&crowded(5, 3), embedded);
+            // Of every five places, two for notes, two for symbols, one for
+            // files, however many symbols match.
+            let hits = all_kinds(&index, embedded, "test", 10);
+            assert_eq!(kinds_of(&hits), [4, 4, 2], "embedded: {embedded}");
+            let hits = all_kinds(&index, embedded, "test", 5);
+            assert_eq!(kinds_of(&hits), [2, 2, 1], "embedded: {embedded}");
+        }
+    }
+
+    #[test]
+    fn a_kind_that_runs_out_gives_its_places_away() {
+        for embedded in [false, true] {
+            let no_files = index_of(&crowded(5, 0), embedded);
+            let hits = all_kinds(&no_files, embedded, "test", 10);
+            assert_eq!(kinds_of(&hits), [5, 5, 0], "embedded: {embedded}");
+
+            let one_note = index_of(&crowded(1, 0), embedded);
+            let hits = all_kinds(&one_note, embedded, "test", 10);
+            assert_eq!(kinds_of(&hits), [1, 9, 0], "embedded: {embedded}");
+        }
+    }
+
+    #[test]
+    fn hits_named_like_the_query_stay_above_the_shared_places() {
+        let mut docs = crowded(5, 3);
+        docs.push(of_kind(
+            "symbol",
+            "demo::test",
+            "test",
+            "demo::test\nfn test()\n",
+        ));
+        docs.push(long_note("01/Test.md", "Test"));
+        for embedded in [false, true] {
+            let index = index_of(&docs, embedded);
+            let hits = all_kinds(&index, embedded, "test", 12);
+            let keys: Vec<&str> = hits.iter().map(|hit| hit.key.as_str()).collect();
+            assert_eq!(keys[..2], ["01/Test.md", "demo::test"], "{keys:?}");
+            assert_eq!(kinds_of(&hits[2..]), [4, 4, 2], "{keys:?}");
+        }
+    }
+
+    #[test]
+    fn a_search_of_one_kind_is_not_shared() {
+        let index = index_of(&crowded(5, 3), false);
+        let hits = search_with(&index, None, "test", Some("symbol"), 10).unwrap();
+        assert_eq!(kinds_of(&hits), [0, 10, 0]);
+        let keys = |hits: &[Hit]| -> Vec<String> { hits.iter().map(|h| h.key.clone()).collect() };
+        assert_eq!(
+            keys(&hits),
+            keys(&index.search("test", Some("symbol"), 10).unwrap())
+        );
+    }
+
+    /// The local embedder, counting the queries it is asked to embed.
+    struct Counting {
+        inner: LocalEmbedder,
+        name: Option<&'static str>,
+        queries: std::sync::atomic::AtomicUsize,
+    }
+
+    impl Counting {
+        fn named(name: Option<&'static str>) -> Self {
+            Self {
+                inner: LocalEmbedder::default(),
+                name,
+                queries: std::sync::atomic::AtomicUsize::new(0),
+            }
+        }
+
+        fn queries(&self) -> usize {
+            self.queries.load(Ordering::Relaxed)
+        }
+    }
+
+    impl Embedder for Counting {
+        fn name(&self) -> String {
+            self.name.map_or_else(|| self.inner.name(), str::to_string)
+        }
+
+        fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
+            self.inner.embed(texts)
+        }
+
+        fn embed_query(&self, text: &str) -> Result<Vec<f32>> {
+            self.queries.fetch_add(1, Ordering::Relaxed);
+            Ok(self.inner.embed_one(text))
+        }
+    }
+
+    #[test]
+    fn a_search_over_all_kinds_embeds_its_text_once() {
+        let index = index_of(&crowded(5, 3), true);
+        let embedder = Counting::named(None);
+        let hits = search_with(&index, Some(&embedder), "test", None, 10).unwrap();
+        assert_eq!(kinds_of(&hits), [4, 4, 2]);
+        assert_eq!(embedder.queries(), 1);
+        // An embedder that made none of the stored vectors is asked nothing.
+        let stranger = Counting::named(Some("stranger"));
+        search_with(&index, Some(&stranger), "test", None, 10).unwrap();
+        assert_eq!(stranger.queries(), 0);
     }
 }

@@ -314,6 +314,16 @@ async fn the_repository_answers_what_is_asked_of_it(h: &Harness, id: &str) {
         .get(&format!("/v1/repos/{id}/search?q=Math%20Module"))
         .await;
     assert_eq!(hybrid[0]["key"], "01-Core/demo/Math Module.md", "{hybrid}");
+    // A search of no one kind answers with every kind that matches.
+    let mixed = h
+        .get(&format!("/v1/repos/{id}/search?q=math&mode=text"))
+        .await;
+    for kind in ["note", "symbol", "file"] {
+        assert!(
+            mixed.as_array().unwrap().iter().any(|x| x["kind"] == kind),
+            "no {kind} in {mixed}"
+        );
+    }
 
     let symbol = h.get(&format!("/v1/repos/{id}/symbol?name=double")).await;
     assert_eq!(symbol["symbol"]["qualified"], "demo::math::double");

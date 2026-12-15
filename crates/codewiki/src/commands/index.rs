@@ -57,7 +57,8 @@ pub(super) fn search(
     limit: usize,
 ) -> Result<()> {
     let index = service::open_index(root)?;
-    let hits = index.search(&query, kind.as_deref(), limit)?;
+    // By words alone: the command sends nothing to an embedder.
+    let hits = cw_wiki::semantic::search_with(&index, None, &query, kind.as_deref(), limit)?;
     if json {
         println!(
             "{}",

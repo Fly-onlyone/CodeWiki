@@ -36,6 +36,7 @@ The manifest turns merman's default features off and names only what is used: SV
 
 Defined at the crate root:
 
+- `fn renderer() -> Renderer` — the renderer, laying graphs out with Dagre as merman did before 0.12. Mermaid 12 picks ELK by default, which needs the `layout-elk` feature and its EPL-2.0 notices in every package; Dagre keeps the diagrams as they were.
 - [[Palette]] — diagram palette.
 - `fn themed(source: &str, palette: Palette) -> String` — apply a palette with Mermaid's own `init` directive, unless the diagram already carries one.
 - `pub fn lenient(source: &str) -> String` — repair a mistake common in hand-written flowcharts: a node label that is a URL path, `Agent[/ws/agent]`. Mermaid reads `[/` as the start of a slanted shape and rejects the diagram when no `/]` or `\]` closes it. Such labels are quoted, `Agent["/ws/agent"]`; real slanted shapes and other diagram types are left alone.

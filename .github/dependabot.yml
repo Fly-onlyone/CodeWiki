@@ -23,7 +23,8 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
     ignore:
-      # GPUI is pre-1.0 and exact-pinned (AGENTS.md); it is bumped by hand.
+      # Exact-pinned: it pins a pre-1.0 gpui exactly (AGENTS.md). It is bumped by
+      # hand; the weekly upstream.yml opens an issue when a newer one is out.
       - dependency-name: gpui-kit
     commit-message:
       prefix: chore

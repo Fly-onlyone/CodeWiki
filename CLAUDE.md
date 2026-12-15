@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Read `AGENTS.md` first; it holds the project rules, commands, architecture and how to check the app. `ROADMAP.md` records what is built and what is verified.
+Read `AGENTS.md` first; it holds the project's rules, commands and pointers. How the code works is in the wiki (`obsidian/`, through the CodeWiki tools). `ROADMAP.md` records what is built and what is verified.
 
 ## IDE
 
@@ -14,4 +14,4 @@ The project is opened in RustRover. Its MCP server is `mcp__rustrover__execute_t
 
 ## Wiki sync before a push
 
-A push that changes code carries its `docs(wiki)` commit (`AGENTS.md`, "CI"). Make the last sync with `cargo run --locked -p codewiki -- update` at the repository root: the MCP tool `sync_wiki` asks the backend that is already running, which may be an older build than this commit's code. If the sync prints `proposal queued for …`, CI's `wiki-check` will fail on it. Read the proposal's `.patch` in `obsidian/.codewiki/proposals/`; when it only refreshes generated facts (kind `sync`), apply it with `cargo run --locked -p codewiki -- approve <id>`, sync again until nothing is queued, and commit the tracked files of `obsidian/` (`git add -u obsidian`). Any other proposal is the owner's to decide.
+A push that changes code carries its `docs(wiki)` commit. `AGENTS.md`, "CI", has the rule and what to do when the sync queues a proposal. Make the last sync with `cargo run --locked -p codewiki -- update` at the repository root, not with the MCP tool `sync_wiki`: the tool asks the backend that is already running, which may be an older build than this commit's code. Commit with `git add -u obsidian`.

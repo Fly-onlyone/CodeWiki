@@ -101,7 +101,7 @@ Unprotected: `install` itself, the whole sequence of download, stage, version ch
 - `relaunch` starts the new app with the installation folder as working directory. The app treats a working folder that is a repository as the one to open, so the old app's folder must not be passed on.
 - `install` takes the backend stop as a closure, so this crate does not know how the backend runs.
 - `PROGRAMS` lists the three programs a package must hold. A package missing one is rejected before any file is replaced.
-- The download uses `ureq`, the zip is read with deflate only, and the Apps entry needs `windows-registry`, which is built on Windows only. On other systems the entry step finds nothing to update.
+- The download uses `ureq`, the zip is read with deflate only, and the Apps entry needs `windows-registry` (version 0.6, the same as the desktop app uses), which is built on Windows only. On other systems the entry step finds nothing to update.
 
 ## See also
 

@@ -68,6 +68,7 @@ To run one test alone, pass its name: `cargo test -p codewiki --test hook <name>
 - Git must be installed. Many tests make repositories, commits and linked worktrees, with a fixed author.
 - Some tests wait on purpose: `assert_no_backend_started` sleeps a second, and the open-stdin test allows 30 seconds, because the hook gives stdin one second and a loaded machine builds slowly.
 - `warm_up` runs the binary once before timed tests, since the first run of a fresh build can be slow.
+- The hook gives a backend 300 ms in all. On a loaded machine the stand-in backend can miss it, and the card then comes without importers. So `a_backend_that_runs_adds_who_imports_the_file` runs up to three times, each with its own data folder, and checks the run whose backend answered in time. If all three miss, it fails.
 - The address `ANOTHER_MACHINE` is in a range kept for documentation; nothing answers there, so a test that wrongly calls it would hang and exceed its budget instead of failing cleanly.
 - Tests that read the hook's log file or the kept-session files depend on exact file names in the data folder, so renaming those files breaks them.
 

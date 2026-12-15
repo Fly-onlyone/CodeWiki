@@ -65,7 +65,7 @@ The briefing tests of `cw-wiki` do not exercise `Kept` itself. They leave unprot
 - `Kept` is a snapshot: another hook may add values after it was read. Decisions that must be exact belong inside `update`, which re-reads under the lock.
 - A `Kept` from a missing or broken file is empty, which means nothing was judged, so the hook may speak again.
 - The prefixed values look like roots to older versions of the program but match no folder, so they do no harm there.
-- A lock that cannot be taken in about 80 ms keeps nothing, and the caller says nothing; the card then comes at the next edit.
+- A lock that cannot be taken in 8 tries keeps nothing, and the caller says nothing; the card then comes at the next edit. The tries are 10 ms apart: 80 ms of pauses, or about 125 ms where the system timer ticks every 15.6 ms.
 
 ## See also
 

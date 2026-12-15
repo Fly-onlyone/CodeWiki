@@ -235,6 +235,11 @@
     "kind": "workflow"
   },
   {
+    "id": "workflow:.github/workflows/upstream.yml",
+    "path": "05-Operations/CI Workflow (upstream.yml).md",
+    "kind": "workflow"
+  },
+  {
     "id": "type:codewiki_mcp::claims::ClaimIds",
     "path": "01-Core/codewiki-mcp/ClaimIds.md",
     "kind": "concept"
@@ -272,6 +277,11 @@
   {
     "id": "unit:root-files",
     "path": "01-Core/codewiki-files/CodeWiki (codewiki-files).md",
+    "kind": "concept"
+  },
+  {
+    "id": "crate:root-python",
+    "path": "01-Core/codewiki-python/CodeWiki (codewiki-python).md",
     "kind": "concept"
   },
   {
@@ -2042,6 +2052,11 @@
   {
     "id": "index:01-Core/codewiki-mcp/tools",
     "path": "01-Core/codewiki-mcp/tools/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codewiki-python",
+    "path": "01-Core/codewiki-python/_index.md",
     "kind": "index"
   },
   {

@@ -103,16 +103,28 @@ fn a_worktree_nested_in_the_checkout_gets_its_own_cards_and_leaves_the_checkout_
 #[test]
 fn a_backend_that_runs_adds_who_imports_the_file() {
     warm_up();
-    let data = tempfile::tempdir().unwrap();
     let project = hand_made(1);
     let importers: Vec<String> = (0..13).map(|n| format!("src/user{n}.rs")).collect();
     let importers: Vec<&str> = importers.iter().map(String::as_str).collect();
-    fake_backend(data.path(), project.path(), &importers, false);
-    let card = context(&tool_use(
-        project.path(),
-        data.path(),
-        &edit_of("s1", project.path(), 0),
-    ));
+    // The hook gives the backend 300 ms in all. A loaded machine (a build
+    // beside the tests, a scan of the new binary) can miss that, and the card
+    // then comes without the importers, as the test below wants of a backend
+    // that does not answer. So up to three runs, each with a data folder of
+    // its own, and the one whose backend answered in time is checked.
+    let mut runs = 0;
+    let (data, card) = loop {
+        runs += 1;
+        let data = tempfile::tempdir().unwrap();
+        fake_backend(data.path(), project.path(), &importers, false);
+        let card = context(&tool_use(
+            project.path(),
+            data.path(),
+            &edit_of("s1", project.path(), 0),
+        ));
+        if runs == 3 || log_lines(data.path()).last().unwrap().ends_with(" yes") {
+            break (data, card);
+        }
+    };
     println!("{card}");
     assert!(
         card.contains("Imported by 13 files: src/user0.rs, "),

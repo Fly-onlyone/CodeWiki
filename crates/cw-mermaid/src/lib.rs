@@ -4,7 +4,19 @@
 //! one place. Flowcharts, sequence diagrams and state diagrams are supported;
 //! any other diagram type returns an error and the caller shows the source.
 
-use merman::{OperationControl, PngRequest, RenderOutput, RenderRequest, Renderer, SvgRequest};
+use merman::{
+    LayoutBackend, OperationControl, PngRequest, RenderOutput, RenderRequest, Renderer, SvgRequest,
+};
+
+/// The renderer, laying graphs out with Dagre as merman did before 0.12.
+/// Mermaid 12 picks ELK by default, which needs the `layout-elk` feature and
+/// its EPL-2.0 notices in every package; Dagre keeps the diagrams as they were.
+fn renderer() -> Renderer {
+    Renderer::builder()
+        .with_default_layout(LayoutBackend::Dagre)
+        .build()
+        .expect("the builder fails only on unbounded limits, and none are set")
+}
 
 /// Diagram palette. Chosen to match the surface the diagram is drawn on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,7 +80,7 @@ pub fn render_svg(source: &str) -> Result<String, String> {
 
 /// The SVG of Mermaid source that is ready to render.
 fn svg_of(source: &str) -> Result<String, String> {
-    let output = Renderer::new()
+    let output = renderer()
         .render(RenderRequest::svg(
             source,
             OperationControl::new(),
@@ -96,7 +108,7 @@ pub fn render_png_scaled(source: &str, palette: Palette, scale: f32) -> Result<V
         options: Default::default(),
     };
     request.options.scale = scale;
-    let output = Renderer::new()
+    let output = renderer()
         .render(RenderRequest::png(source, OperationControl::new(), request))
         .map_err(|e| e.to_string())?;
     match output {

@@ -14,7 +14,7 @@ tags: [moc, core, codewiki]
 - [[Hook Module]] — the three hooks of a coding agent's lifecycle, `codewiki hook ...`, and what they share.
 - [[HookPlace]] — where a hook runs.
 - [[Serve Module]] — `codewiki serve`: run the backend HTTP server.
-- [[Tests of codewiki]] — tests of the `codewiki` crate in `crates/codewiki/tests`: 5 files, 36 tests.
+- [[Tests of codewiki]] — tests of the `codewiki` crate in `crates/codewiki/tests`: 6 files, 37 tests.
 - [[Tests of codewiki (hook.rs)]] — tests of the `codewiki` crate in `crates/codewiki/tests/hook.rs` and the files it holds as modules: 5 files, 63 tests.
 
 ## Folders

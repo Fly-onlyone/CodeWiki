@@ -90,18 +90,17 @@ cargo test -p cw-wiki --test explanations
 
 The inline tests hold the small rules: the nearest held folder is the first parent in the set, a code span names a path only when it has the shape of one, and a move changes only the moved path and only inside a code span.
 
-The pipeline and explanation tests run real syncs on git repositories and pin the promises that matter most, that written work is never lost:
+The pipeline and briefing tests run real syncs on git repositories and pin the promises that matter most, that written work is never lost:
 
 - a note nobody wrote in goes with its subject at once;
 - without git, written work outlives its subject;
 - written work waits until the deletion is committed, and goes once it is;
 - a note that git cannot bring back stays;
-- hand-written notes about deleted code wait together in one retire proposal; a note with only dead links waits; a note with a live link, or with nothing to judge, stays;
-- a hand-written note follows a file that moved;
-- approving a retire proposal deletes all notes but those left out; rejecting keeps every note as history; a note changed after the proposal is not deleted by it; a file that comes back leaves the proposal;
-- links to retired notes become plain words, attachments go with them, and empty folders are swept.
+- a note an agent explained is never deleted by a sync: it waits in a retire proposal with the file it was written from, and approving deletes the note and its pictures;
+- a hand-written note about deleted code waits in one retire proposal, and a note whose links all lead nowhere waits too;
+- a note follows a file that moved, and when the move had several possible ends it carries nothing unless git names one.
 
-The plugin, briefing, health, decisions and agent-docs suites reach this code only through a sync.
+The explanation tests (queue, submit, tests section, line endings) run syncs and submits on repositories where nothing is gone; they show only that notes with an explanation are not touched by a sync. The plugin, decisions, agent-docs and health suites reach this code only through a sync.
 
 Unprotected: the order of reasons given to a `Gone` verdict is only partly asserted, the skipped link kinds (embeds, attachments, the home note and maps) have no case of their own, and an unreadable or locked note during removal is not tested. The dot folders and `_Templates` that the sweep must not touch have no check here.
 

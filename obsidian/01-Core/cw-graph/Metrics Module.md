@@ -57,14 +57,14 @@ cargo test -p cw-wiki --test refactor
 
 The inline tests, one for each function, hold the main promises on tiny graphs.
 
-- PageRank scores add up to 1, a node that many others depend on ranks above those that depend on it, and equal nodes get equal scores.
-- Components group cycles: three nodes in a loop are one component, a second loop is another, and ids start at 0 for the lowest node.
-- Betweenness peaks at the node every route passes through, and is zero elsewhere.
+- PageRank scores add up to 1, rank flows to what is depended on (a leaf that the hub depends on outranks the hub, and the hub outranks its callers), and equal nodes get equal scores.
+- Components group cycles: three nodes in a loop are one component, a second loop is another, and the component of the lowest node has id 0.
+- Betweenness peaks at the node every route passes through (with an exact value of 4 in the test) and is zero elsewhere.
 - The shortest path picks the route with fewer edges, and returns `None` when no route exists in that direction.
 
-The wiki tests, mainly `crates/cw-wiki/tests/refactor.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/submit.rs` and `crates/cw-wiki/tests/pipeline.rs`, run these metrics as part of a whole analysis of small repositories, for example to break cycles and rank hotspots. They show that the analysis runs; they do not check metric values closely.
+The wiki tests run these metrics as part of a whole analysis of small repositories: `crates/cw-wiki/tests/refactor.rs` and `crates/cw-wiki/tests/health.rs` rely on the components to find cycles, and `crates/cw-wiki/tests/pipeline.rs` runs the full analysis. `agentdocs.rs`, `briefing.rs`, `decisions.rs` and `explanations/submit.rs` only run an update first and never check a metric value.
 
-What they leave unprotected: the sampling used for graphs over `max_pivots` nodes, weights in PageRank, the damping and tolerance values, and an out-of-range node number in `shortest_path`. Deep graphs are not tried, so the claim that Tarjan runs without recursion is not checked by a test.
+What they leave unprotected: the sampling used for graphs over `max_pivots` nodes, the weights in PageRank, the damping and tolerance values, and an out-of-range node number in `shortest_path`. No deep graph is tried, so nothing tests that Tarjan runs without recursion.
 
 ## Gotchas
 

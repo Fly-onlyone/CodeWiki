@@ -4,7 +4,7 @@ tags: [core, codewiki, test-suite]
 
 # Tests of codewiki
 
-> Tests of the `codewiki` crate in `crates/codewiki/tests`: 5 files, 36 tests.
+> Tests of the `codewiki` crate in `crates/codewiki/tests`: 6 files, 37 tests.
 
 ## What it protects
 
@@ -23,6 +23,7 @@ What they leave open: they compare words. A skill that holds every required sent
 - `crates/codewiki/tests/proposals_cli.rs` — test file
 - `crates/codewiki/tests/tests_command.rs` — test file
 - `crates/codewiki/tests/no_engine.rs` — test file
+- `crates/codewiki/tests/search_command.rs` — test file
 
 ## How it works
 
@@ -39,6 +40,7 @@ To run one test alone, add its name to the command, for example `cargo test -p c
 - `crates/codewiki/tests/proposals_cli.rs` — 5 tests: `an_update_queues_the_proposal_and_approve_applies_it`, `reject_leaves_the_note_as_its_owner_wrote_it`, `approve_everything_approves_what_an_update_queues`, `approving_a_retire_proposal_deletes_its_notes_except_those_kept`, `approve_says_in_its_help_what_a_retire_proposal_deletes`. Run: `cargo test -p codewiki --test proposals_cli`.
 - `crates/codewiki/tests/tests_command.rs` — 2 tests: `tests_and_impacted_tests_carry_the_suite_note`, `without_a_vault_the_text_and_the_json_carry_no_note`. Run: `cargo test -p codewiki --test tests_command`.
 - `crates/codewiki/tests/no_engine.rs` — 1 test: `the_workspace_carries_no_model_engine`. Run: `cargo test -p codewiki --test no_engine`.
+- `crates/codewiki/tests/search_command.rs` — 1 test: `a_search_lists_notes_beside_the_many_symbols_that_match`. Run: `cargo test -p codewiki --test search_command`.
 
 ## Protects
 

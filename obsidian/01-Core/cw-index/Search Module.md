@@ -27,7 +27,7 @@ A `Probe` then puts each hit in a tier. Tier 0 is a note titled like the query (
 ## Items
 
 - [[Document]] — one searchable unit.
-- `pub struct Hit` — public struct; used by `Answer`, `Index::matches`, `Index::nearest`, `Index::search` and 5 more.
+- [[Hit]] — struct
 - `fn fts_query(text: &str) -> Option<String>` — turn free text into an FTS5 query: each word becomes a quoted prefix term, joined with OR so partial matches still rank. Quoting keeps user input from being read as FTS5 syntax.
 - `fn words(text: &str) -> Vec<String>` — the words of a text as the full-text index reads them, in lower case.
 - `fn normalized(text: &str) -> String` — A title or query compared without case, surrounding blanks and a trailing `.md`.
@@ -36,12 +36,14 @@ A `Probe` then puts each hit in a tier. Tier 0 is a note titled like the query (
 - `pub const PINNED_TIERS: u8` — the tiers below this one (0 and 1) answer a query by name; a merge with other matches keeps them on top.
 - `struct Probe<'a>` — the query as the tiers read it.
 
+## Depends on
+
+- [[Hit]] — uses `Hit`
+
 ## Used by
 
-- [[cw-index]] — from `matches`, `nearest`, `search`, `search_tiered`
-- [[Semantic Module]] — from `nearest`, `search`, `search_with`
-- [[Query Module (api)]] — from `search`
-- [[Query Module]] — from `Answer`
+- [[cw-index]] — from `matches`, `search_tiered`
+- [[Semantic Module]] — from `ranked`
 
 ## Tested by
 
@@ -77,7 +79,7 @@ Inline tests run real searches on an in-memory index. They hold these promises:
 - A one-letter query reads only as many rows as the limits allow.
 - Replacing one kind leaves the others searchable.
 
-The server tests, such as `crates/cw-server/tests/embed_job.rs`, and the wiki tests, such as `crates/cw-wiki/tests/briefing.rs`, build the documents this module reads, so a break in the table or the query would show there as wrong or missing hits.
+The other test files only use search as a side effect. The embedding job tests in `crates/cw-server/tests/embed_job.rs` and the wiki tests such as `crates/cw-wiki/tests/briefing.rs`, `contracts.rs`, `coverage.rs` and `gitintel.rs` fill the index through an update, so a break in the table would show there as a failed update. They check no ranking.
 
 What they leave unprotected: the snippet text, the exact weight of five and of `TIER_BONUS` (only the order is checked), and very long queries.
 

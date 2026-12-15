@@ -16,11 +16,13 @@ This module takes what a coding agent wrote for one wiki note and decides whethe
 
 ## How it works
 
-`submit` loads the vault, finds the note and refuses kinds that cannot be explained. `check_base` then compares the base hash the agent sent with the body on disk. A mismatch gives `Changed`, a file gone or code changed since the last sync gives `SyncFirst`.
+`submit` loads the metadata with `load_for_change`, so a wiki written by a newer CodeWiki is refused. It finds the note and refuses kinds that cannot be explained. `check_base` compares the base hash the agent sent with the body on disk. A mismatch gives `Changed`; a file gone or code changed since the last sync gives `SyncFirst`.
 
-The `Review` checks follow. `sections` allows only the sections an agent owns in that kind of note, rejects a duplicate, an empty text, more than the word cap, a `#` or `##` heading, an unclosed code fence, and code blocks in a section of facts. The tests section is refused when no test reaches the code. `weave` merges the sections. `faults` runs the strict lint on the result and reports only faults that were not there before, so an owner's old fault is not blamed on the agent. `pictures` checks each picture's section, one per section, the picture review and the total cap, and keeps old pictures of sections not resent.
+The `Review` checks follow. `sections` allows only the sections an agent owns in that kind of note, and rejects a duplicate, an empty text, more than the word cap, a `#` or `##` heading, an unclosed code fence, and code blocks in a section of facts. The tests section is refused when no test reaches the code. `weave` merges the sections. `faults` runs the strict lint and reports only faults that were not there before. `pictures` checks each picture, one per section, and keeps old pictures of sections not resent.
 
-If there are issues, they are returned. If the note was adopted or edited by its owner, `file_proposal` creates a proposal. Otherwise the file is written, `record` stores the hashes, and `Saved` reports waiting notes and sections still behind.
+If there are issues, they are returned. If the note was adopted or edited by its owner, `file_proposal` creates a proposal and writes nothing else.
+
+Otherwise `Undo::take` copies the old pictures file and the whole metadata, then the note is written and `record` stores the pictures, the body hash and the hashes of what the explanation was written from. The metadata is saved last. If `record` or the save fails, `Undo::apply` writes the old note text back, restores or removes the pictures file, saves the old metadata, and the original error is returned. Without this, a note whose file changed but whose record did not would look edited by hand, and every later write of it would wait for its owner as a proposal. On success `Saved` reports the waiting notes and the sections kept from before that stand on changed files.
 
 ## Items
 
@@ -65,13 +67,18 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The explanation tests check the submit path end to end on fixture wikis: what is refused and why, the base check, the line endings and pictures, the tests section being allowed only where tests reach, and the queue. The plugin, briefing, health and pipeline tests use submit to make explained notes and then check what the rest of the wiki does with them, such as notes behind the code or moved. The exact wording of each issue message is less likely to be pinned.
+The explanation tests check the submit path end to end on fixture wikis. They hold in place what is refused and why (each fault named, nothing written), the base check, the sync-first answer when code changed, the line endings and pictures, the tests section being allowed only where tests reach, a note its owner edited becoming a proposal, and a submit that sends only some sections leaving the note behind with a message that names the files. One test breaks the save of the registry file and checks that the submit fails with the note, its pictures file and its record exactly as they were, and that the same submission goes through once the save works.
+
+The plugin, briefing, health and pipeline tests use submit to make explained notes and then check what the rest of the wiki does with them, such as notes behind the code, moved or retired.
+
+Unprotected: the exact wording of most issue messages, and the undo for a failure while writing the note file or the pictures file, which the tests do not cause. A crash between the note write and the metadata save is not tested either.
 
 ## Gotchas
 
 - A submit must name the files read beyond the note's sources; a later change to one marks the explanation behind.
 - A section sent again without a picture loses its picture; the pictures of sections not sent stay.
 - Files named as read that are gone are not recorded, and kept sections are not marked as written from them.
+- A failed save is an error, not an `Outcome`, and the note is put back. The undo is best effort: each step is tried whatever the others do, and only the first error is returned.
 - The agent name is cut to 80 characters with control characters removed.
 - The search index is not refreshed here; the caller does it after `Saved`.
 

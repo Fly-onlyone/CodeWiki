@@ -64,7 +64,7 @@ They hold in place:
 
 - An update is listed from `begin_update` until its guard is dropped. Two updates of one repository are two entries, and dropping one guard removes only its own.
 - With no bridge call, `last_call` is null. After `bridge_called` it is a positive time that is not later than the report's own `now`, and the report carries the program version.
-- Through the HTTP routes: `/v1/status` needs the token, starts with no updates and no bridge call, and counts a bridge call only for a request with the bridge's client name and a valid token. The app's calls, a wrong token and the open health check do not count. A finished update is no longer listed, even one that failed because the repository is unknown.
+- Through the HTTP routes: `/v1/status` needs the token, starts with no updates and no bridge call, and counts a bridge call only for a request with the bridge's client name and a valid token. The app's calls, a wrong token and the open health check do not count. The health answer stays as it was, with nothing added. A finished update is no longer listed, even one that failed because the repository is unknown.
 - `notes_rev` rises after an update, after notes are claimed, and after a note is saved. The claim tests of the API suite check this.
 
 The embedding job tests read `/v1/status` for the `model_job` field, not for this module.

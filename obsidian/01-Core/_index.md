@@ -17,7 +17,7 @@ tags: [moc, core]
 - [[01-Core/cw-embed/_index|cw-embed]] — 9 notes
 - [[01-Core/cw-graph/_index|cw-graph]] — 6 notes
 - [[01-Core/cw-illustrate/_index|cw-illustrate]] — 2 notes
-- [[01-Core/cw-index/_index|cw-index]] — 7 notes
+- [[01-Core/cw-index/_index|cw-index]] — 8 notes
 - [[01-Core/cw-mermaid/_index|cw-mermaid]] — 2 notes
 - [[01-Core/cw-parse/_index|cw-parse]] — 43 notes
 - [[01-Core/cw-server/_index|cw-server]] — 28 notes

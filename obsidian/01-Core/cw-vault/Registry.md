@@ -82,16 +82,16 @@ cargo test -p cw-wiki --test explanations
 
 ## What the tests protect
 
-Small unit tests in the same file hold the promises of the registry in place on a sample vault (home map, two folder maps, one ordinary note).
+The inline tests work on a sample vault (home map, two folder maps, one ordinary note) and hold the naming promises.
 
-- Resolution: a name resolves from any note; `_index` means the note's own folder map, and from a map note the parent's map; `_HOME` means the root map; a path target with a slash resolves by path; an unknown name and a bare `_index` from a note outside any folder give nothing.
-- Uniqueness: a second ordinary note with the same name in another folder is refused. `reserve` hands out the title, then the title with the folder's last segment, then a counter, and records each choice so the next call sees it. `by_id` finds a reserved entry.
+- Resolution: a name resolves from any note; `_index` means the note's own folder map, and from a map note the parent's map; `_HOME` means the root map; a path with a slash resolves by path; an unknown name and a bare `_index` from a note outside any folder give nothing.
+- Uniqueness: a second ordinary note with the same name in another folder is refused. `reserve` hands out the title, then the title with the folder's last segment, then a counter, and records each choice. `by_id` finds a reserved entry.
 - Name cleaning: `sanitize_name` strips characters that are unsafe in file names and collapses spaces.
 - Saving: a registry written as JSON reads back equal.
 
-The larger tests in `crates/cw-wiki/tests/` and `crates/cw-server/tests/` only reach the registry by building, linting and submitting to whole vaults. They would notice a registry that breaks links in a generated vault, or a submit that no longer refuses a link to a missing note, but they check no registry rule by itself. The plugin tests do not exercise the registry's rules.
+The larger suites reach the registry only as a side effect. The manifest save derives `registry.json` from the note entries, so every test that saves a vault runs it, and the submit tests rely on it to refuse a link to a missing note. One submit test makes the save fail by putting a folder where `registry.json` belongs, and checks that the note is put back as it was. None of them checks a registry rule by itself. The plugin tests do not touch the registry's rules.
 
-Unprotected: lookups that differ only in letter case, `by_name` and `contains_name` on their own, the order of `entries`, and the reading of a registry file that is damaged or from an older version.
+Unprotected: lookups that differ only in letter case, `by_name` and `contains_name` alone, the order of `entries`, and reading a damaged or older registry file.
 
 ## Gotchas
 

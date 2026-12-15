@@ -38,6 +38,7 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[Embedder]]
 - [[Error]]
 - [[Error Module]]
+- [[Hit]]
 - [[Host]]
 - [[Inner]]
 - [[Job (cw-server)]]
@@ -45,8 +46,7 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[LocalEmbedder]]
 - [[Notes Module (api)]]
 - [[OllamaEmbedder]]
-- [[OpenAiEmbedder]]
-- and 22 more
+- and 23 more
 
 ## Gotchas
 

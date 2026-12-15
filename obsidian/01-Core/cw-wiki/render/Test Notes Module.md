@@ -37,11 +37,11 @@ Every file path and unit name that goes into a note passes through `path_span`, 
 
 ## Depends on
 
-- [[Testmap Module]] — uses `NearTests`, `nearest`
 - [[Lint Module]] — uses `is_line_ref`
 - [[Commands Module]] — uses `unit_tests`
 - [[Plan Module]] — uses `Plan`
 - [[Suites Module]] — uses `unit_of_file`
+- [[Testmap Module]] — uses `NearTests`
 - [[Repo]] — uses `Repo`
 
 ## Used by

@@ -10,6 +10,8 @@ tags: [core, cw-server, test-suite]
 
 This suite guards the HTTP API of the backend as a client sees it. It checks that every route except the health check needs the bearer token, and that settings, repositories, notes, analysis, proposals, the git webhook and the repository status behave as documented.
 
+It guards what a search returns. A search with no kind answers with notes, symbols and files together, and the text typed as a note's title lists that note first, in text mode and in the default mode that merges in the embedder's matches. Text mode matches the start of a word and nothing more.
+
 It also guards the lending of waiting notes to agents: a note listed for one agent is held back from another, the same agent asking again keeps its notes, a bad agent name is refused, a saved note frees its claim and moves the notes revision shown in the status, and a submission with faults keeps its claim.
 
 It guards secrets (a saved key is never shown) and refusals that change nothing (a setting the environment sets cannot be changed; a server open beyond this machine takes no changes), and the model lists and probe of the embedder. These are in-process tests of the whole router with real files in temporary folders, plus a few with a real listening socket. The background embedding job is not tested here; `crates/cw-server/tests/embed_job.rs` does that.
@@ -67,12 +69,12 @@ Run one test alone by adding its name to the command in `Tests`.
 
 ## Gotchas
 
-- The worktree and webhook tests need `git` on the path.
+- The worktree, retire-proposal and webhook-related tests need `git` on the path.
 - Settings tests pass a fake environment function, so the real process environment is not read. A test that wants an env value must say so through that function. Each harness also calls `no_model_server` first, so an update never calls an embedding server named by the machine's environment.
-- The embedder is one slot for the whole process and the tests run in parallel. That is why `host()` turns `configure_embedder` off: a test that pointed it at a stand-in would change what another test's search or update sees. A search test therefore asserts only text mode strictly.
+- The embedder is one slot for the whole process and the tests run in parallel. That is why `host()` turns `configure_embedder` off: a test that pointed it at a stand-in would change what another test's search or update sees. A search test therefore asserts a word-form match only in text mode. The default mode is asserted only for what no embedder can move: a note whose title was typed stays first.
 - The full flow test is long and covers many routes in one function, so a failure there may come from an earlier step.
-- The stand-in embedding server serves a fixed reply, so the tests do not show how a real server behaves.
-- Tests that write the repository must wait for the index to be ready through the routes; a route that answers before indexing ends may make a test flaky.
+- The stand-in embedding server answers one request with a fixed reply, so the tests do not show how a real server behaves.
+- The webhook test waits for the background update by polling the status; a slow machine can make it take seconds.
 - The claim tests lean on an update leaving notes waiting. If the wiki rules change so that none wait, they fail for that reason, not a bug in claims.
 
 ## See also

@@ -16,18 +16,19 @@ Adds meaning-based search on top of full-text search. An embedder turns a docume
 
 ## How it works
 
-A process-wide [[Slot]] holds the embedder. Programs call `configure` at start, and the backend calls it again when settings change, so no restart is needed. `embedder` returns the current one, or `None` when semantic search is off.
+A process-wide [[Slot]] holds the embedder. Programs call `configure` at start, and the backend calls it again when settings change. `embedder` returns the current one, or `None` when semantic search is off.
 
-Updating vectors is done by [[Run]]. `embed_documents_with` plans a run, embeds batch by batch, stores each batch, and asks `on_batch` whether to go on. `refresh` does this with the process embedder inside a time budget set by `set_inline_budget`. The run stops after the batch in which the budget ran out. The rest waits, and `behind` reports that.
+Updating vectors is done by [[Run]]. `embed_documents_with` plans a run, embeds batch by batch, stores each batch, and asks `on_batch` whether to go on. `refresh` does this with the process embedder inside a time budget set by `set_inline_budget`. The rest waits, and `behind` reports that. Two meta keys per kind record the state: `MADE_BY` names the embedder that made the vectors, `WAITING` is 1 while documents still need one.
 
-Two meta keys per document kind record the state. `MADE_BY` names the embedder that made the stored vectors. `WAITING` is set to 1 when documents still need a vector.
+`search_with` first builds a `QueryVector` when it has an embedder: the query is embedded once, however many kinds are searched, and only for kinds whose vectors the same embedder made. If none qualifies, or the embedder fails, the search is full-text alone.
 
-`search_with` asks the index for full-text hits in tiers. Without an embedder, that list is the answer. With one, the hits of the pinned tiers, which answer the query by name (a note with that title, a symbol or file with that name), are set aside and stay on top in their order. The other full-text hits and the vector hits from `nearest` are merged with reciprocal rank fusion: each hit scores 1 divided by 60 plus its rank, and scores add up when a hit is in both lists. So the two score scales never need to match. Vector hits below 0.18 similarity are dropped, and so is a vector hit that is already pinned. The pinned hits go in front of the fused list, then the list is cut to the limit. `nearest` only looks at kinds whose vectors the current embedder made. A hit with no snippet gets the opening of its document.
+`ranked` works on one kind. It sets aside the pinned full-text hits, which answer the query by name. The other full-text hits and the vector hits are merged with reciprocal rank fusion: each hit scores 1 divided by 60 plus its rank, and scores add up when a hit is in both lists. Vector hits below 0.18 similarity are dropped, and so is one that is already pinned.
+
+A search of one kind lists the pinned hits, then the fused list. A search of every kind ranks notes, symbols and files each by itself. The pinned hits of all kinds go first. `shared` deals out the remaining places in turns of `ROUND`: of every five, two to notes, two to symbols, one to files. A kind that runs out gives its places away. The list is cut to the limit, and a hit with no snippet gets the opening of its document.
 
 ## Items
 
 - `const MADE_BY: &str` — start of the index's meta key that names the embedder which made the vectors of one kind of document.
-- `const WAITING: &str` — start of the meta key that says whether documents of one kind wait for their vector: "1" from the plan of a run until the run is done.
 - `fn built(embedder: Result<Option<Box<dyn Embedder>>>) -> Option<Arc<dyn Embedder>>` — an embedder, or the fact that semantic search is off. A bad setting is reported once and turns semantic search off rather than failing every index update.
 - [[Slot]] — the place that holds the embedder in use.
 - `pub fn embedder() -> Option<Arc<dyn Embedder>>` — the embedder this process uses; `None` when semantic search is off.
@@ -42,23 +43,24 @@ Two meta keys per document kind record the state. `MADE_BY` names the embedder t
 - `static INLINE_BUDGET: AtomicU64` — milliseconds `refresh` embeds for before it leaves the rest to a later run; `u64::MAX` is no limit.
 - `pub fn set_inline_budget(budget: Option<Duration>)` — let `refresh` embed for about `budget` and leave the rest waiting (`behind` then says so); `None` takes the limit away. The backend sets this: an update holds its lock and its client's patience while it embeds, and a first embedding with a neural model takes minutes. The embedder that needs no model is through thousands of documents within any budget, so for it nothing changes. A program that sets nothing embeds everything where it stands. It is time and not a count of documents, because a document takes one model a hundred times as long as another.
 - `pub fn refresh(index: &mut Index, kinds: &[&str], documents: &[Document])` — `embed_documents_with` with the process embedder, within the inline budget. A failing embedder (for example an unreachable Ollama) is reported and leaves full-text search working.
-- `embed_within` — `embed_documents_with` that stops after the batch during which `budget` ran out; `None` is no limit. It embeds at least one batch.
-- `nearest` — the stored vectors closest to `text`, among the kinds of document whose vectors `embedder` made. Nothing is sent to the embedder when it made none of them.
-- `search_with` — search with full-text and vector matches merged by reciprocal rank fusion. Without an embedder this is plain full-text search.
+- `struct QueryVector` — the text of a search as a vector, with the kinds of document whose stored vectors it can be compared with: those the same embedder made.
+- `ranked` — the hits of `kind` for `text`: full-text matches, merged with the vector matches by reciprocal rank fusion when the search has a `query` vector.
+- `fn shared(mut lists: Vec<(&str, VecDeque<Hit>)>, places: usize) -> Vec<Hit>` — up to `places` hits taken from the lists of the kinds in the order of `ROUND`, each list from its best hit on. A kind whose list is used up is passed over, so the others take its places.
+- `search_with` — search with full-text and vector matches merged by reciprocal rank fusion. Without an embedder this is plain full-text search. A search of one `kind` lists the best hits of that kind. A search of every kind ranks each kind by itself and shares the places between them (see `ROUND`): a short document, such as a symbol, outscores a long note on the same words and the same meaning, so one ranking of all kinds would list symbols alone wherever many of them match. The hits that answer the query by name come first in both. A score compares hits of one kind only.
 - `pub fn search(index: &Index, text: &str, kind: Option<&str>, limit: usize) -> Result<Vec<Hit>>` — `search_with` using the process embedder.
 
-And 6 more items.
+And 11 more items.
 
 ## Depends on
 
 - [[Run]] — uses `finish`, `is_done`, `plan`, `progress`
 - [[cw-index]] — uses `document_opening`, `search_tiered`, `vector_kinds`
 - [[Slot]] — uses `Slot`, `configure`, `new`
-- [[Search Module]] — uses `Hit`, `PINNED_TIERS`
 - [[Index]] — uses `Index`, `meta`
 - [[Error Module]] — uses `Result`
-- [[Testmap Module]] — uses `nearest`
+- [[Search Module]] — uses `PINNED_TIERS`
 - [[Resolved]] — uses `Resolved`
+- [[Embedder]] — uses `Embedder`
 
 ## Used by
 
@@ -69,11 +71,11 @@ And 6 more items.
 - [[Slot]] — from `configure`, `get`
 - [[cw-wiki]] — from `no_model_server`
 - [[Commands Module (codewiki)]] — from `run`
-- [[Serve Module]] — from `run`
+- [[Commands Module (commands)]] — from `search`
 
 ## Tested by
 
-13 tests inline in `crates/cw-wiki/src/semantic.rs`.
+18 tests inline in `crates/cw-wiki/src/semantic.rs`.
 
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 
@@ -84,11 +86,13 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The inline tests hold the promises of the vector index. Only new and changed documents are embedded again. Vectors find word forms that full-text search misses, and a hit found by both sides ranks first. A note titled like the query stays above vector matches and appears once. Vectors made by an earlier embedder are never compared with a query from another one. A run that is stopped, by a callback or by a budget that ran out, leaves the rest waiting and goes on where it stopped. A stopped switch of embedder never counts as current. An update with the same embedder keeps search working meanwhile. A run refuses vectors that do not match its batch. A search embeds its text as a query. An index written before the embedder was recorded still matches. The slot takes another embedder while the old one is in use.
+The inline tests hold the promises of the vector index. Only new and changed documents are embedded again. Vectors find word forms that full-text search misses, and a hit found by both sides ranks first. A note titled like the query stays above vector matches and appears once. Vectors made by an earlier embedder are never compared with a query from another one. A stopped run, by a callback or a spent budget, leaves the rest waiting and goes on where it stopped. A stopped switch of embedder never counts as current. An update with the same embedder keeps search working meanwhile. A run refuses vectors that do not match its batch. A search embeds its text as a query, once for all kinds, and asks an embedder that made none of the vectors nothing. An old index without a recorded embedder still matches. The slot takes another embedder while the old one is in use.
 
-The server tests in `crates/cw-server/tests/embed_job.rs` drive this through a backend with stand-in embedders. They show that an update leaves the embedding to a background job that covers every repository, that one job runs at a time and can be cancelled, that a failing embedder says why and can be started again, that a backend starting behind tries once, and that a backend listening beyond this machine answers no job route.
+The sharing of places is tested with and without vectors, on a repository where many short symbols crowd out long notes. Each kind keeps its share, a kind that runs out gives its places away, hits named like the query stay on top, and a search of one kind equals plain full-text.
 
-Left unprotected: a real neural model, since stand-ins are used. The 0.18 similarity cut-off and the rank fusion constant have no test that pins the number. A bad embedder setting that is reported once and turns search off is not checked here. The pinning is tested for a title match only; a symbol or file name match in a lower pinned tier has no test here.
+The server tests in `crates/cw-server/tests/embed_job.rs` drive embedding through a backend with stand-in embedders: a background job covers every repository, one job runs at a time and can be cancelled, a failing embedder says why and can be retried, a backend starting behind tries once, and a backend listening beyond this machine answers no job route.
+
+Left unprotected: a real neural model, the exact 0.18 cut-off and fusion constant, a bad embedder setting turning search off, and a file name match in a pinned tier.
 
 ## Gotchas
 

@@ -45,7 +45,7 @@ No sign-in. It is a local library with no network access.
 
 ## Gotchas
 
-- The version is pinned with `=`. Upgrade on purpose, and check that the published `gpui-mui` crate supports the new kit version first.
+- The version is pinned with `=`. Upgrade on purpose, and check that the published `gpui-mui` crate supports the new kit version first. The lock file holds `gpui-kit` 0.9.1 from crates.io, and `gpui-base` as the local copy: it has no registry source.
 - The outline, link hover, reveal inset and top space depend on the patched `gpui-base` in `vendor`: `headings`, `block_top`, `LinkHoverStyle`, `set_reveal_inset` and `set_top_space` do not exist in the published crate. After a kit upgrade, drop the patch or port it again.
 - `set_top_space` is drawn only by a scrollable text view, and the app asks for a redraw after it changes (`doc_view::notify_after_draw`). The room is handed back when find closes or the body becomes another view.
 - A font family the text system does not list falls back to the system font silently. `fonts::register` warns only in debug builds.
@@ -53,7 +53,7 @@ No sign-in. It is a local library with no network access.
 - The toolkit cannot blur content. The glass look comes from the window backdrop plus partly transparent colors, so check text contrast against each theme. `BACKDROP_STRENGTH` is asserted at most 0.3 at compile time.
 - The kit's own components draw a few Lucide icons. They load only because the asset chain ends in the kit's assets. An unknown icon path is an error, not a blank.
 - A window started for the tray waits for its first activation before the app shows it.
-- A kit input hands on `Search` (Ctrl+F) and `Escape` when it has no use for them. The root's key handlers in the app's `render` code take them. The note's view has no Escape action, so Escape comes there as a plain key.
+- A kit input hands on `Search` (Ctrl+F) and `Escape` when it has no use for them. The root's key handlers take them.
 - The find card never leaves its box: when narrow, `find_card` gives up the step buttons first and the counter second. Then the field narrows down to `FIND_FIELD_LEAST`.
 
 ## See also

@@ -73,13 +73,13 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, that `parse` finds title, summary, sections, fenced code and tags, that a multi-line summary and a missing title do not fail, that links are found outside code and not inside it, that embeds are marked, and that only prose counts as words.
+The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, with a `## ` line inside a fence starting no section and a byte order mark and Windows line ends read the same, that `parse` finds title, summary, sections, fenced code and tags (both list forms), that a multi-line summary and a missing title do not fail, that links are found outside code and not inside it, that embeds are marked, and that only prose counts as words.
 
-They also pin the layout rules of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users, that a suite note has sections of its own, and that a workflow note has its own sections, is explainable, has no test list and no fact fences. Since the linter and the weaver both read these templates, a change to a template shows up there.
+They also pin the layout of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users and its tests section comes before `Gotchas`, and that suite and workflow notes have sections of their own, are explainable, and have no fact fences.
 
-Tests in [[Tests of codewiki]] check that the plugin skills quote the same agent sections as the templates. The tests of [[Tests of cw-wiki]] and [[Tests of cw-wiki (pipeline.rs)]] use this module through the sync, the brief, the queue and the submit. One of them checks that every explainable note splits and joins to itself.
+The plugin tests in `crates/codewiki/tests/plugins.rs` check that the skills quote every kind's template, the section names and the word limits. A new kind does not compile there until it is sorted in. The pipeline tests check that every explainable note of two fixtures splits and joins to itself, that the explanation order of a module note is as written, and that the tests section is the agent's only for a note a test reaches. The explanation tests check the same through the brief and the queue.
 
-Unprotected: the byte order mark and CRLF handling in `parse` and `split` as a rule of their own, a `## ` line inside a fenced block in the middle of a section, a tags block list in the YAML form, and the loss of an empty section by `join`, which no test names as intended.
+Unprotected: a `## ` line inside a fence in the middle of a section as a rule of its own, and the loss of an empty section by `join`, which no test names as intended.
 
 ## Gotchas
 

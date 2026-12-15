@@ -16,7 +16,7 @@ tags: [core, cw-parse]
 
 ## How it works
 
-`parse_manifest` in [[Workspace Module]] fills one `CrateInfo` from a `Cargo.toml`. `dependency_names` reads the three dependency tables (normal, dev, build), at the top level and in target tables, and turns each name into its path form. `owning_crate` and `module_path` use `dir` to find which crate a file belongs to. An empty `dir` means the crate sits at the repository root.
+`parse_manifest` in [[Workspace Module]] fills one `CrateInfo` from a `Cargo.toml`. It reads the three dependency tables (normal, dev, build), at the top level and in target tables, and turns each name into its path form. `has_lib` is true when the file list holds `src/lib.rs` in the crate's folder. `has_bin` is true for `src/main.rs`, any file under `src/bin/`, or a `bin` key in the manifest. `owning_crate` and `module_path` use `dir` to find which crate a file belongs to. An empty `dir` means the crate sits at the repository root.
 
 ## Items
 
@@ -55,13 +55,13 @@ cargo test -p cw-wiki --test health
 
 `CrateInfo` is plain data, so the tests hold the code that fills and reads it, in `crates/cw-parse/src/workspace.rs`:
 
-- `parse_manifest` turns a `Cargo.toml` into a `CrateInfo`: dashes become underscores in `name`, `package` keeps the manifest form, `deps` holds only `[dependencies]`, and `code_deps` adds dev, build and target-table dependencies, sorted and without duplicates. A workspace-only manifest gives no crate.
+- `parse_manifest` turns a `Cargo.toml` into a `CrateInfo`: dashes become underscores in `name`, `package` keeps the manifest form, `deps` holds only `[dependencies]`, and `code_deps` adds dev and target-table dependencies, sorted and without duplicates. A workspace-only manifest gives no crate.
 - `module_path` maps a file to its Rust path for `lib.rs`, `mod.rs`, `main.rs`, `tests/`, `src/bin/` and `build.rs`, for a crate in a folder and for one at the repository root.
-- Dependency specs, lock files and descriptions are read in neighbouring tests. They cover the `CrateInfo` neighbours, not the struct itself.
+- Dependency specs, lock files and descriptions are read in neighbouring tests. They cover the neighbours, not the struct itself.
 
-The `cw-wiki` tests (agent docs, briefing, contracts, coverage, decisions, explanations, git intelligence, health and others) scan small Rust repositories, so a crate with the wrong name, folder or dependencies shows up as a wrong note, a missing link or a wrong test command there. They check those notes, not the struct's fields.
+The `cw-wiki` tests scan small Rust repositories, so a crate with the wrong name, folder or dependencies shows up as a wrong note, a missing link or a wrong test command there. They check those notes, not the struct's fields. Those that only run an update first (agent docs, briefing, submit, decisions) would notice a broken scan only by accident.
 
-Left unprotected: `has_bin` and `has_lib` are only checked once each, and `description` only through the neighbouring test. The serde default that lets old saved data load with an empty `code_deps` has no test. No test checks that `deps` and `code_deps` stay apart in a caller: a caller that picks the wrong one is caught only if a scan test happens to cover the case.
+Left unprotected: `has_bin` is never checked as true by the parse test, and neither is `has_bin` from a `src/bin/` folder or a `bin` key. `description` is not asserted by the manifest test. The serde default that lets old saved data load with an empty `code_deps` has no test. No test checks that a caller picks `deps` or `code_deps` correctly.
 
 ## Gotchas
 

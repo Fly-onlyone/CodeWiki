@@ -22,13 +22,15 @@ One record in the vault's bookkeeping: everything CodeWiki remembers about a sin
 - `input_hash` is the hash of everything that fed the last generation. If new inputs hash the same, nothing is rewritten.
 - `sources` lists the cited files as [[SourceRef]] items with the hash seen at that time. A different hash now means the note is stale.
 - `explained` is set once an agent explained the note. After that, rules write only their own sections. It records the files the explanation was written from, with their hashes.
-- `behind` holds one line per reason the explanation may be behind the code. A sync rewrites it, and so does a submit, by the same rule. Sections a submit leaves alone stay tied to the files their writer read, so a partial submit can leave lines in `behind` until those sections are sent again or the changed files are named in `read`.
+- `behind` holds one line per reason the explanation may be behind the code. A sync rewrites it, and so does a submit, by the same rule. A partial submit can leave lines in `behind`, since the sections it leaves alone stay tied to the files their writer read.
 - `model` names the agent that explained the note, and `illustration` points to the file that keeps its pictures.
 - `rejected_inputs` lists inputs for which a person rejected a proposal.
 - `cited` lists the repository paths a note that CodeWiki did not write names.
-- `gone` is set while the note stays although what it describes is gone from the repository, see [[Gone]].
+- `gone` is set while the note stays although what it describes is gone, see [[Gone]].
 - `tested` is set at every sync: whether a test reaches the note's code. It decides whether the note has `What the tests protect`.
 - `test_sources` lists the test files that `Tested by` named at the last sync.
+
+A submit fills `explained`, `model`, `illustration`, `body_hash` and `behind` in one step. Approving an agent's proposal for a hand-edited note keeps the owner's `body_hash`, so the note stays the owner's.
 
 ## Items
 
@@ -73,7 +75,7 @@ cargo test -p cw-wiki --test pipeline
 
 Inline tests save entries and load them back equal, and check that `tested` is written only when it is set, so an entry for untested code has no extra field. They also check that an older line loads and that a gone note keeps its reason across a save.
 
-The tests of [[Tests of cw-wiki (pipeline.rs)]], [[Tests of cw-wiki]] and [[Tests of cw-server (api.rs)]] use entries through real syncs, briefs, submits and API answers. They prove that `explained`, `behind`, `gone`, `tested` and `test_sources` are set and cleared at the right moments, for example that a test file which starts to reach a note puts a written tests section behind, and that a section sent alone keeps what the other sections were written from.
+The wiki and API tests use entries through real syncs, briefs, submits and answers. They prove that `explained`, `model`, `illustration` and `behind` are set and cleared at the right moments: a submit records who explained the note and from which files, a changed file puts the note behind, and naming it in `read` clears that. A section sent alone keeps what the other sections were written from. A file with CRLF line endings, or a hash taken from raw bytes in an older version, does not put a note behind. A submit whose record cannot be saved puts the note back as it was. A note its owner edited gets a proposal, and approving it keeps the owner's `body_hash`. A test file that starts to reach a note makes it wait as incomplete, using `tested`. `gone` is checked through the retire and move cases.
 
 Unprotected: `rejected_inputs`, `cited`, `illustration` and `model` as fields on their own, and a hand-edited `body_hash`.
 
@@ -83,7 +85,7 @@ Unprotected: `rejected_inputs`, `cited`, `illustration` and `model` as fields on
 - `path` is relative to the vault, not to the repository.
 - `origin` `Adopted` means the note existed before CodeWiki. It is treated as human-owned from the start.
 - Changing the `body_hash` by hand makes CodeWiki think the note was edited.
-- A note with `gone` set is not rewritten by the updater and is not counted as part of the wiki.
+- A note with `gone` set is not counted as part of the wiki.
 
 ## See also
 

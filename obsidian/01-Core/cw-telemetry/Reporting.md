@@ -50,13 +50,9 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-Inline tests in the crate hold the rule of who may report:
+Inline tests in the crate hold the rule of who may report. The environment DSN always wins. The built-in DSN is used only while the user's switch is on. With neither, nothing is chosen. The switch is a file that says `on`: a missing file or other text means off, surrounding spaces and a line break are fine, turning it off removes the file, and turning off what is already off is no error. A process that never started reports sends nothing. The log filter is also tested, though it is another part of the crate.
 
-- The environment DSN always wins. The built-in DSN is used only while the user's switch is on. With neither, nothing is chosen.
-- The switch is a file that says `on`: a missing file or other text means off, surrounding spaces and a line break are fine, turning it off removes the file, and turning off what is already off is no error.
-- A process that never started reports sends nothing.
-
-The server test suites (`crates/cw-server/tests/api/repos.rs` and `crates/cw-server/tests/embed_job.rs`) do not check reporting. They only run code that is linked to this crate's type, and no check in them names it.
+The server test files (`crates/cw-server/tests/api/repos.rs` and `crates/cw-server/tests/embed_job.rs`) are linked here only because the backend depends on this crate. No check in them names reporting.
 
 Unprotected: `reporting` itself, because it reads the real environment and the compile-time DSN. The five second re-read of the switch, the effect of turning it on only at the next start, and the real send path to Sentry are not tested.
 

@@ -82,17 +82,17 @@ Two layers of tests reach this module.
 
 The inline tests use temporary folders and check the matching rules:
 
-- An entry covers itself and everything below it. Case, separators and a trailing slash do not matter, and a sibling that shares a name prefix is not covered.
+- An entry covers itself and everything below it. Case, separators and a trailing slash do not matter on Windows, and a sibling that shares a name prefix is not covered.
 - A folder that holds an entry is blocked too, and a covering entry is named before one inside.
 - A drive root holds every entry on its drive and covers only that drive. Relative and drive-relative paths are made absolute. A linked folder matches its target.
-- A missing file is an empty list. A broken file is an error and is not overwritten, and a relative entry is named in the error.
+- A missing file is an empty list. A broken file is an error, `add` and `remove` leave it as it is, and only `reset` clears it. A relative entry is named in the error.
 - Adding, loading and removing round trip, and the fixed refusal texts are exact.
 
-The end to end tests run the real `codewiki agents` command against a temporary data folder. They check that `off` lists a folder and status sees it, that a second `off` names the entry, that `on` removes it, that `on` for a child of a listed parent exits with 1 and says the parent still covers it, that a failed write says what failed, and that a broken list is reported and left alone.
+The end to end tests run the real `codewiki agents` command against a temporary data folder. They check that `off` lists a folder and status sees it, that a second `off` names the entry, that `on` removes it, that `on` for a child of a listed parent exits with 1 and says the parent still covers it, that status says a folder holds a listed one, that a failed write says what failed, and that a broken list is reported and left alone.
 
-One plugin test ties the two refusal texts, for a whole session and for one repository, to the skills and the agent text. Each refusal must start with its fixed phrase, and the write-notes skills, the note-writer agent and the Codex skills must carry the matching sentence that tells an agent to stop. Reword a refusal and that test fails until the plugin texts follow.
+One plugin test ties the two refusal texts to the skills and agent texts of both plugins. Each refusal must start with its fixed phrase, and every skill and agent must carry the matching sentence. Reword a refusal and that test fails until the plugin texts follow.
 
-What they leave unprotected: the hook, MCP bridge and app that read the list. No test here proves that each of them treats an unreadable list as closed.
+What they leave unprotected: the hook, MCP bridge and app that read the list. No test here proves that each treats an unreadable list as closed.
 
 ## Gotchas
 

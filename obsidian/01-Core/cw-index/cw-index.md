@@ -42,15 +42,16 @@ Modules:
 
 ## Depends on
 
-- [[Search Module]] — uses `EXACT_TITLES`, `Hit`, `Probe`, `TIER_BONUS`
+- [[Search Module]] — uses `EXACT_TITLES`, `Probe`, `TIER_BONUS`, `fts_query`
 - [[Vectors Module]] — uses `VectorRow`, `delete`, `from_blob`, `upsert`
 - [[Error Module]] — uses `Result`
 - [[Store Module]] — uses `db`
 - [[Document]] — uses `Document`
+- [[Hit]] — uses `Hit`
 
 ## Used by
 
-- [[Semantic Module]] — from `nearest`, `search_with`
+- [[Semantic Module]] — from `of`, `ranked`, `search_with`
 - [[Service Module]] — from `index_notes`, `reindex`
 - [[Run]] — from `plan`, `store`
 - [[Embed Job Module]] — from `embed_repo`

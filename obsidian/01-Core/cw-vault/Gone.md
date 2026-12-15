@@ -62,14 +62,17 @@ cargo test -p cw-wiki --test pipeline
 
 Inline tests save a note that is gone and load it back, and load an older line written before the field existed. So a kept note keeps its reason across saves, and a manifest from an older version still opens.
 
-The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] drive the values through a real sync: a note about deleted code waits in one retire proposal, approving deletes all but the notes left out, rejecting keeps every note as history, written work waits until the deletion is committed, a note nobody wrote in goes at once, and a note git cannot bring back stays. The briefing tests check that a note waiting to be retired is not counted as a note of the wiki, and the API tests check that the value reaches the answers the app reads.
+The pipeline tests in `crates/cw-wiki/tests/pipeline/moves_and_gone.rs` drive the values through a real sync with git. A note nobody wrote in goes with its subject at once. Written work outside git stays as `Unsaved`. Written work waits as `Uncommitted` until the deletion is committed, and comes back to normal when the file returns. Once the deletion is committed, a hand-edited note goes, and an explained note is never deleted by a sync: it waits as `Pending` in one retire proposal, and approving that proposal deletes the note and its pictures. A note edited after the last commit stays as `Unsaved`. A type that moves between crates carries its explanation instead of being retired, and when the move is ambiguous the old note is kept as `Unsaved`.
 
-Unprotected: that each value is shown the same way everywhere. A new fifth value would load and save fine and fall into no branch of the tests until someone adds one.
+The API tests check that a retire proposal is approved with chosen notes left out, and that a line of a newer kind in `notes.jsonl` does not hide the other notes. The briefing test checks that a note waiting to be retired is not counted as a note of the wiki and is read as gone. The explanation tests reach `Gone` only through the entries they load and save.
+
+Unprotected: that each value is shown the same way everywhere, and `History` after a rejected retire proposal, which no test here sets directly. A new fifth value would load and save fine and fall into no branch of the tests until someone adds one.
 
 ## Gotchas
 
 - `History` is final: a note with it is not judged again and its links are left alone.
 - `Uncommitted` and `Unsaved` are not decisions. A later sync can change them once the deletion is committed or the note is saved in git.
+- A note with any value is left out of `live_notes`, so it is not counted as a note of the wiki.
 
 ## See also
 

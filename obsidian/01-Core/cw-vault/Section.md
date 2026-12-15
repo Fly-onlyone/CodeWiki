@@ -49,11 +49,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-`Section` is plain data, so no test targets it. The inline tests of [[Note Module]] touch it through parsing: a note splits into sections and joins again, the sections come out with the right heading and a trimmed body, and a `## ` line inside a fenced block starts no section.
+`Section` is plain data, so no test targets it. The inline tests of [[Note Module]] touch it through parsing: a note splits into sections and joins again, `parse` and `split` find the same sections, the sections come out with the right heading and a trimmed body, a section with no body is left out by `join`, and a `## ` line inside a fenced block starts no section.
 
-The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] check that explainable notes split and join to themselves, so sections travel through a sync without change. The explanation tests use sections as the unit an agent sends and a note receives, including a section sent alone that leaves the others as they were.
+The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] check that every explainable note splits and joins to itself, so sections travel through a sync without change. The explanation tests in `crates/cw-wiki/tests/explanations/submit.rs` and the queue test use sections as the unit an agent sends and a note receives: a submit keeps the facts as the rules wrote them, replaces only the sections sent, and refuses a heading that is not the agent's.
 
-Unprotected: the dropping of a section whose body is empty when notes are joined, and the difference between the two readers, `Note::parse` and `split`, on odd input such as a heading with trailing spaces.
+Unprotected: the difference between the two readers, `Note::parse` and `split`, on odd input such as a heading with trailing spaces, and the dropping of an empty section when notes are joined, which no test names as intended.
 
 ## Gotchas
 

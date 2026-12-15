@@ -69,13 +69,13 @@ cargo test -p cw-wiki --test test_files
 The inline tests are pure: they build a manifest entry in memory and call `state` and `action` for every case. They hold in place that:
 
 - A note whose subject is gone is `Gone` for any origin and any text, `Keep` for any input, except that a missing file is `Missing`, the stronger fact.
-- Every state is told apart: missing, generated, stale, human edited and human edited stale. A CRLF copy of the body is still generated.
+- Every state is told apart: missing, generated, stale, human edited and human edited stale. A CRLF copy of the body is still generated, and an adopted note counts as edited.
 - A note a person edited is never given `Regenerate`, for any state and input.
 - An unchanged input keeps a note, a changed one regenerates it, merges it when an agent explained it, or proposes when a person edited it, unless that input was rejected before.
 
-The pipeline, explanation, briefing and health tests of [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] run the same decisions through a real sync on a fixture repository and check what lands on disk. The health tests read the state to check only the agent's sections of an explained note for drift.
+The pipeline tests (`crates/cw-wiki/tests/pipeline.rs`) run the same decisions through a real sync on a fixture repository and check what lands on disk: a second run writes nothing, a source change rewrites only the affected notes, and a hand-edited note gets a proposal and is left untouched. The explanation tests in `crates/cw-wiki/tests/explanations/submit.rs` check that a sync leaves an explained note alone and that a note its owner edited gets a proposal. `crates/cw-wiki/tests/health.rs` and `crates/cw-wiki/tests/briefing.rs` use the states when they count drift and stale wikis. `crates/cw-wiki/tests/test_files.rs` runs an update as setup and checks the test map, not notes.
 
-Unprotected: that `Merge` really leaves the agent's text alone (that is the weave step's tests), and a state this module has no name for, such as a note edited by hand after an agent explained it, which is only `HumanEdited` and never has its own case.
+Unprotected: that `Merge` really leaves the agent's text alone (the weave step's tests hold that), and the state of a note edited by hand after an agent explained it, which is only `HumanEdited` and has no case of its own.
 
 ## Gotchas
 

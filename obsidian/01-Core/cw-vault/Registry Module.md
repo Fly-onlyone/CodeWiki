@@ -63,14 +63,14 @@ cargo test -p cw-wiki --test explanations
 
 The inline tests work on a small registry in memory and hold the naming promises:
 
-- A link target resolves by name, by vault path, and for map notes by their folder. A bare `_index` means the folder's own map, or the parent's map when written from a map note.
+- A link target resolves by name, by vault path, and for map notes by their folder. A bare `_index` means the folder's own map, or the parent's map when written from a map note, and a loose note has no map.
 - A name used twice is refused on insert. `reserve` hands out a unique name when a title is taken: first with the folder's last segment added, then with a counter.
 - Titles are made safe as file names and link targets.
 - A registry written out and read back is the same.
 
-Other suites reach the registry only as a side effect: the wiki pipeline, briefing, explanation and decision tests and the API tests create vaults and notes through it, and the submit tests rely on it to refuse a link to a note that does not exist. If the naming rules broke, they would likely fail on a wrong note path or link, but none of them is written to check the rules themselves. The plugin tests do not use the registry's rules directly.
+Other suites reach the registry only as a side effect. The manifest save derives `registry.json` from the entries, so every test that saves a vault runs it, and the submit tests rely on the registry to refuse a link to a note that does not exist. The move test in `crates/cw-wiki/tests/pipeline/moves_and_gone.rs` is the one that checks a naming outcome: a note that moves keeps a name that is unique in the vault, instead of failing with a duplicate name. The API, briefing, decision and plugin tests do not check the naming rules.
 
-Unprotected: lookups that differ only in letter case, the exact set of forbidden characters (the test uses only a few), and the case where a folder-qualified name is taken as well, or where `reserve` is called with an empty folder.
+Unprotected: lookups that differ only in letter case, the exact set of forbidden characters (the test uses only a few), and `reserve` with an empty folder or when the folder-qualified name is taken as well.
 
 ## Gotchas
 

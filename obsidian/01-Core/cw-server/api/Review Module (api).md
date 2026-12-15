@@ -63,7 +63,9 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The api tests cover one proposal path: an edited note is proposed and approved in the full flow. They do not check the reviewer route (hold, the retire refusal, the length limits), rejection, `keep` or the batch route in the listed files, so those can change unseen.
+The two listed test files do not reach the review routes. The full repository flow in `crates/cw-server/tests/api/repos.rs` edits a note, sees the update propose a change, reads the proposal with its patch and approves it through the plain approve route, and checks that the note then holds the text and that the next update proposes nothing. The embedding job tests are about another module.
+
+Left unprotected in these files: the reviewer route (hold, the refusal to approve a proposal that deletes notes, the length limits of `by` and `reason`), rejection, `keep` on a retire proposal and the batch route. Check for tests of those in the other api test files before changing them.
 
 ## Gotchas
 

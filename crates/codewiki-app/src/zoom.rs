@@ -346,14 +346,6 @@ impl FixedRem {
     }
 }
 
-impl IntoElement for FixedRem {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
 impl Element for FixedRem {
     type RequestLayoutState = ();
     type PrepaintState = ();

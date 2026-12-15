@@ -21,10 +21,10 @@ cw-illustrate = { version = "0.9.0", path = "../cw-illustrate" }
 cw-mermaid = { version = "0.9.0", path = "../cw-mermaid" }
 # Updates its own installation; see AGENTS.md.
 cw-update = { path = "../cw-update" }
-gpui-kit = "=0.9.1"
+gpui-kit = "=1.0.0"
 # The controls, drawn to Material UI's measurements; see AGENTS.md.
 # The controls' crate, released from its own repository; the lock file pins the version.
-gpui-mui = "0.2.0"
+gpui-mui = "0.3.0"
 log = "0.4"
 openui-lang = { version = "0.9.0", path = "../openui-lang" }
 serde_json = "1"
@@ -43,7 +43,7 @@ tray-icon = { version = "0.28.0", default-features = false }
 windows = { version = "0.101", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
 # Already in the tree through GPUI. Reads and writes the one registry value
 # that starts the app with Windows.
-windows-registry = "0.101"
+windows-registry = "0.6"
 # Already in the tree through GPUI. The Win32 calls GPUI has no way to make;
 # all of them are in `win32.rs`.
 windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }

@@ -6,7 +6,8 @@ exclude = ["spikes", "vendor"]
 [workspace.package]
 version = "0.9.0"
 edition = "2024"
-rust-version = "1.95"
+# GPUI 0.3.0 calls `str::trim_prefix`, which Rust 1.100 made stable.
+rust-version = "1.100"
 license = "Apache-2.0"
 
 [workspace.lints.rust]
@@ -34,11 +35,13 @@ lto = "thin"
 codegen-units = 1
 strip = true
 
-# gpui-base 0.9.1 with a hover look for links in a TextView (`LinkHoverStyle`),
-# and a TextViewState that reports its headings and where a block starts (for
-# the outline), which the release lacks. The copy is the published crate with
-# its tests and benches left out; NOTICE lists the files changed. Drop it, or
-# copy the new release and patch it again, when gpui-kit is bumped. The link
-# look is asked of gpui-kit in https://github.com/longbridge/gpui-kit/issues/4116.
+# gpui-base 1.0.0 with a hover look for links in a TextView (`LinkHoverStyle`:
+# the release colors the link under the pointer, and this adds its underline),
+# a TextViewState that reports its headings and where a block starts (for the
+# outline), a reveal that keeps its line below an inset (`set_reveal_inset`)
+# and room above the first block (`set_top_space`), which the release lacks.
+# The copy is the published crate with its tests and benches left out; NOTICE
+# lists the files changed. Drop it, or copy the new release and patch it
+# again, when gpui-kit is bumped.
 [patch.crates-io]
 gpui-base = { path = "vendor/gpui-base" }

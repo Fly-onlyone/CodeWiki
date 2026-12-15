@@ -12,7 +12,7 @@ Zoom makes the whole app larger or smaller, as a browser zooms a page. Ctrl+whee
 
 GPUI cannot change a window's scale: the display decides it. What GPUI offers is the rem, the size its `text_sm`, `p_2` and the like are measured in, which GPUI Kit's root sets from the theme's font size on every frame. Most of the app is measured in pixels, though. So zoom works in two places:
 
-- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number is then in design units too, so measuring and drawing agree at every level. The factor and `px` come from the `scale` module of the `gpui-mui` crate (GPUI MUI), published on crates.io, version 0.2.0. This module re-exports `factor` and `px` and sets the factor with the crate's `set_scale`, so the crate's controls zoom together with the app's own sizes, and so do the entrances of [[Entrances Module]].
+- The app's own sizes. A size written as an `f32` is in design units, and `px` is the one way to turn it into GPUI's pixels: it multiplies by the zoom. The app's modules use this `px` in place of GPUI's. A pixel value turned back into a number is then in design units too, so measuring and drawing agree at every level. The factor and `px` come from the `scale` module of the `gpui-mui` crate (GPUI MUI, version 0.3.0 from crates.io). This module re-exports `factor` and `px` and sets the factor with the crate's `set_scale`, so the crate's controls zoom together with the app's own sizes, and so do the entrances of [[Entrances Module]].
 - The theme. `sync_theme` scales its font sizes and radii, which moves the rem and with it every GPUI Kit control.
 
 The title bar stays as it is, as a browser's does: it is built at 100% (`unscaled`) and laid out in the unzoomed rem (`FixedRem`).
@@ -103,7 +103,7 @@ What they leave unprotected: the parts that need GPUI. No test calls `set`, `ini
 - `sync_theme` must run per frame: gpui-kit can write the theme file's sizes back after zoom scaled them.
 - `unscaled` restores the factor even when the builder panics (a drop guard does it).
 - A wheel set to one screen per notch reports `u32::MAX` lines; `notches` still gives 1. Scrolling turned off gives 0 and zooms nothing.
-- The title bar is built unscaled and laid out in `FixedRem`. Rems resolve at layout and paint time, not when the element is built, so the fixed rem must wrap layout and paint.
+- The title bar is built unscaled and laid out in `FixedRem`. Rems resolve at layout and paint time, not when the element is built, so the fixed rem must wrap layout and paint. `FixedRem` implements GPUI's `Element` only; it becomes an `IntoElement` through GPUI's own blanket impl for every element, so it has no impl of its own.
 
 ## See also
 

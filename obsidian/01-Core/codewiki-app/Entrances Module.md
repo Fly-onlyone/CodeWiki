@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-This module holds the app's own choices for how things appear: how far a page rises, how far a card or a row travels, and how long each item of a group waits for the one before. The motion engine itself, the springs and the `Enter` type, comes from the `gpui-mui` crate (GPUI MUI 0.2, which builds on GPUI Kinetic) and is reached as `mui::motion`. Here the app only names its numbers and gives `Enter` three presets through the `AppEntrances` trait: `Enter::page()`, `Enter::card(index)` and `Enter::row(index)`. [[Doc View Module]] and the app's own page frame call them when they draw.
+This module holds the app's own choices for how things appear: how far a page rises, how far a card or a row travels, and how long each item of a group waits for the one before. The motion engine itself, the springs and the `Enter` type, comes from the `gpui-mui` crate (GPUI MUI 0.3, which builds on GPUI Kinetic 0.2) and is reached as `mui::motion`. Here the app only names its numbers and gives `Enter` three presets through the `AppEntrances` trait: `Enter::page()`, `Enter::card(index)` and `Enter::row(index)`. [[Doc View Module]] and the app's own page frame call them when they draw.
 
 ## Source
 

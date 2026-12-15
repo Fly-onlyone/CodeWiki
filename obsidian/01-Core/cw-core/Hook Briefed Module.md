@@ -39,7 +39,7 @@ When the session file is new, `prune` deletes drafts and locks older than a day 
 - `pub const LINE: &str` — prefix of a file that was given one line.
 - `pub const SEARCH: &str` — the value kept once the agent was reminded of the search tools.
 - `pub const NONE: &str` — prefix of a file of the session's project that no note describes: the hook said nothing about it, and says nothing at its next edits either. Never counted as a card.
-- `pub const LOCK_TRIES: u32` — how many times a hook tries to take a session's lock, `LOCK_WAIT` apart: well under 200 ms in all.
+- `pub const LOCK_TRIES: u32` — how many times a hook tries to take a session's lock, `LOCK_WAIT` apart: 80 ms of pauses, or about 125 ms where the system timer ticks every 15.6 ms, and far below `LOCK_STALE`.
 - `pub const LOCK_WAIT: std::time::Duration` — the pause between two tries to take the lock.
 - `pub const LOCK_STALE: std::time::Duration` — how old a lock must be to be taken for one left by a hook that was killed. A hook holds it for a few milliseconds, and the host kills one after 5 s.
 - `pub fn value(prefix: &str, file: &Path) -> String` — the value kept for `file` with `prefix` (`CARD`, `LINE`, `NONE`).
@@ -86,7 +86,7 @@ The tests inside `crates/cw-core/src/hook_briefed.rs` hold these promises:
 - Each agent of a session is judged on its own, so a subagent is briefed even when the main agent was.
 - A file, a line and the search reminder are kept apart from project roots, and a file written before the prefixes existed still reads.
 - A root is marked once, and the second mark says so. Nothing new writes nothing.
-- Parallel changes lose no value, and a lock that stays held keeps nothing and gives up soon.
+- Parallel changes lose no value. A lock that stays held keeps nothing, is left alone, and the hook gives up within a second, far before the 5 s stale age. The bound is loose on purpose: the pauses add up to 80 ms, but Windows sleeps in timer steps and a loaded runner slows file calls. A lock older than the stale age is taken over.
 - Only the newest sessions are kept, a draft left for a day is deleted, and a folder that cannot be made gives an error.
 - A broken file reads as nothing judged, not as an error.
 

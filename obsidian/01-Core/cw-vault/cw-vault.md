@@ -72,7 +72,7 @@ Unprotected: two writers using one vault at once, a manifest with another schema
 
 ## Gotchas
 
-- This crate does not generate note text or call a model. It only decides, parses, checks and records.
+- This crate does not generate note text or call a model. It only decides, parses, checks and records. Its normal dependencies are small: `cw-core`, `serde`, `serde_json` and `similar`, the last one for diffs of proposals.
 - Rules and agents share one note, divided by section. A person who edits any part makes the whole note human-owned, and later changes go through the proposal queue.
 - Metadata sits in plain sorted files so that git diffs stay small. Hand edits to them change how CodeWiki sees a note.
 - The metadata is saved by writing drafts and renaming them over the old files, never by cutting a file short, because git may hold a view of the file open on Windows. The test that proves it needs `windows-sys`, which the crate lists only as a Windows dev dependency: it does not build or run on other systems.

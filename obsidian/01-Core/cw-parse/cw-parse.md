@@ -94,8 +94,8 @@ Left unprotected: the grammar versions are not pinned by a test, so a grammar up
 - Resolution works without a compiler. It is a best guess from imports and names, so macros, trait dispatch and generated code can stay unresolved.
 - Each language module extracts what it can from the syntax tree. Code that fails to parse well gives fewer facts, not an error.
 - Build files and workflow files are only read, never run. A value that a build script computes is not seen.
-- Each tree-sitter grammar is a separate dependency with its own version, so a grammar upgrade can change which node kinds the extractors see.
-- Workflow files are read with a YAML library, `serde-saphyr`, so the YAML rules of that library decide what a workflow file is.
+- Each tree-sitter grammar is a separate dependency with its own version (see [[tree_sitter]]), so a grammar upgrade can change which node kinds the extractors see.
+- Workflow files are read with `serde-saphyr` 3, default features off and only `deserialize` on, so the YAML rules of that library decide what a workflow file is. Version 3 keeps the key `on` as text, where 2.x read it as the boolean true; `crates/cw-parse/src/actions.rs` still accepts the key `true` as well.
 
 ## See also
 

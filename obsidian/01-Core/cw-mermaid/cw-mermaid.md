@@ -28,9 +28,9 @@ The entry points all take the source text and return `Result<_, String>`.
 
 Every path first calls `lenient`. It repairs one common mistake in hand-written flowcharts: a label that is a URL path, such as `Agent[/ws/agent]`. Mermaid reads `[/` as the start of a slanted shape and rejects it. `lenient` quotes such labels. It touches only `flowchart` and `graph` sources, and leaves real slanted shapes alone.
 
-The PNG paths then call `themed` to apply the [[Palette]], and hand the text to the `merman` renderer (version 0.11). If the renderer finds no diagram, the error is `no Mermaid diagram detected`.
+The PNG paths then call `themed` to apply the [[Palette]]. Every path builds its renderer with `renderer()`, which hands the text to the `merman` library (version 0.12) and asks for the Dagre layout. Mermaid 12 would pick ELK by default, so the layout is named explicitly to keep diagrams as they were. If the renderer finds no diagram, the error is `no Mermaid diagram detected`.
 
-The manifest turns merman's default features off and names only what is used: SVG, PNG, system fonts, and the flowchart, sequence and state diagram kinds.
+The manifest turns merman's default features off and names only what is used: SVG, PNG, system fonts, the Dagre layout, and the flowchart, sequence and state diagram kinds.
 
 ## Items
 
@@ -84,7 +84,7 @@ What they leave unprotected: how a diagram looks, other flowchart shapes, and th
 - Errors are plain strings, not a typed error.
 - `render_svg` has no palette, so it is always light.
 - Unsupported kinds, such as a pie chart, are errors. They never panic.
-- merman's default features stay off on purpose: they pull in the EPL-2.0 ELK layout.
+- merman's default features stay off on purpose: they pull in the EPL-2.0 ELK layout. The layout is Dagre, set in `renderer()` and enabled by the `layout-dagre` feature; drop either and graphs are laid out differently or not at all.
 - Since merman 0.10, a PNG needs the `system-fonts` feature. Without it every raster render fails with a message that the font catalog has no usable source. Keep it in the manifest when the version is raised.
 
 ## See also

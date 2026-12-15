@@ -50,7 +50,8 @@ What they leave unprotected: no test looks at the colours, so a dark drawing tha
 
 - If the source already starts with a `%%{` directive, `themed` leaves it alone, even for `Dark`. The diagram's own theme wins.
 - Only the first non-blank text is checked. A directive placed later in the source does not stop the dark one from being added.
-- The palette only changes PNG output. SVG output has no palette.
+- The palette only changes PNG output. SVG output has no palette, so `render_svg` is always light.
+- The palette sets Mermaid's theme only. The layout does not depend on it: every render uses the Dagre layout.
 
 ## See also
 

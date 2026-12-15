@@ -40,7 +40,7 @@ What they leave unprotected: everything else the crate draws. The crate's own te
 
 ## Gotchas
 
-- Components are not edited here. A change is made in the `gpui-mui` repository, released there, and taken by raising the version in `crates/codewiki-app/Cargo.toml`. The lock file pins the version the app builds with, and a weekly check (see [[From Push to Release]]) opens an issue when crates.io has a newer one.
+- Components are not edited here. A change is made in the `gpui-mui` repository, released there, and taken by raising the version in `crates/codewiki-app/Cargo.toml` (now `gpui-mui` 0.3.0, next to `gpui-kit` pinned to exactly 1.0.0). The lock file pins the version the app builds with, and a weekly check (see [[From Push to Release]]) opens an issue when crates.io has a newer one.
 - GPUI cannot scale an element, blur what is behind it, or space letters apart. Components that look different from Material UI there are working around these limits, not making mistakes.
 - Order at start: `main` sets the motion speed, then inside the run loop `init_app` calls `gpui_kit::init(cx)` and `Host::set`, before the window opens. A control drawn before `Host::set` runs gets the plain defaults.
 - Since version 0.2 the motion scale is `motion::speed::set` with `motion::parse_scale`, and `Enter::dialog()` and `Enter::toast()` are functions.

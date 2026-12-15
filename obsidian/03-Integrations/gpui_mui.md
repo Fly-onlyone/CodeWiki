@@ -49,7 +49,7 @@ No sign-in. It is a local library with no network access.
 - The find card's layout depends on `mui::text_field::HEIGHT`, and a test ties `FIND_ICON_BUTTON` to the small icon button's padding. A new crate version that changes these sizes breaks the card until the constants follow.
 - `mui::motion::drawer` is driven by the call itself: call it in each frame for each drawer, or the value stops moving.
 - Tests that need the app's bundled themes stay in `crates/codewiki-app/src/mui.rs`, since the published crate cannot see them.
-- The crate depends on `gpui_kit`; keep both on versions that fit each other. `FixedRem` in [[Zoom Module]] relies on GPUI's own `IntoElement` impl for elements.
+- The crate depends on `gpui_kit`; keep both on versions that fit each other (`gpui-kit` is pinned to exactly 1.0.0 in the app's manifest). `FixedRem` in [[Zoom Module]] relies on GPUI's own `IntoElement` impl for elements.
 
 ## See also
 

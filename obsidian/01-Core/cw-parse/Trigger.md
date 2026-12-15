@@ -16,7 +16,9 @@ tags: [core, cw-parse]
 
 ## How it works
 
-`workflow_of` finds `on`, and also `true`, because YAML 1.1 reads the key `on` as the boolean true. `triggers_of` accepts three forms: a single event name, a list of names (each gives a plain `Trigger`) and a mapping from event to settings, which `trigger_of` reads. For `schedule`, each `cron` text is gathered into one filter named `cron`. For other events, the keys `branches`, `branches-ignore`, `tags`, `tags-ignore`, `paths`, `paths-ignore` and `types` become filters with their values as written. For `workflow_dispatch` and `workflow_call` the names under `inputs` are listed, and for `workflow_call` the names under `secrets` as well. Values of inputs and secrets are never kept.
+`workflow_of` looks for the key `on`, and falls back to the key `true`. The fallback is a leftover of YAML 1.1, which reads the bare word `on` as the boolean true. The parser, `serde-saphyr` 3, now keeps `on` as text with the options used here, so the first lookup is the one that normally hits.
+
+`triggers_of` accepts three forms: a single event name, a list of names (each gives a plain `Trigger`) and a mapping from event to settings, which `trigger_of` reads. For `schedule`, each `cron` text is gathered into one filter named `cron`. For other events, the keys `branches`, `branches-ignore`, `tags`, `tags-ignore`, `paths`, `paths-ignore` and `types` become filters with their values as written. For `workflow_dispatch` and `workflow_call` the names under `inputs` are listed, and for `workflow_call` the names under `secrets` as well. Values of inputs and secrets are never kept.
 
 ## Items
 
@@ -50,9 +52,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The parser tests in `crates/cw-parse/src/actions/tests.rs` guard the three shapes of `on:` (a string, a list, a mapping), the quirk that the key reads as `true`, the filters and the cron schedule, and the input and secret names of dispatch and call events. They also guard that no value of `with` or `secrets` is kept.
+The parser tests in `crates/cw-parse/src/actions/tests.rs` guard the three shapes of `on:` (a string, a list, a mapping), the filters and the cron schedule, and the input and secret names of dispatch and call events. They also guard that no value of `with` or `secrets` is kept, and that an input's default value never reaches the output.
 
-The other test files that reach this type, such as the briefing, hook and pipeline tests, run the code that uses it but do not check its shape. A filter on an event not in the list of filter keys is silently left out, and no test says that this is wanted.
+One test pins how the key `on` is read: the plain key, the quoted key and the key `true` all give the same event, and the parser, with its default options and with strict booleans, keeps `on` as text. If a parser upgrade went back to reading `on` as a boolean, the plain case would still pass through the `true` fallback, but this test would flag the change.
+
+The other test files that reach this type, such as the briefing, hook and pipeline tests, run the code that uses it but do not check its shape. A filter on an event outside the list of filter keys is silently left out, and one test uses such a key (`other`) to show it is dropped.
 
 ## Gotchas
 

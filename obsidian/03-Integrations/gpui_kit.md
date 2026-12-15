@@ -45,7 +45,7 @@ No sign-in. It is a local library with no network access.
 
 ## Gotchas
 
-- The version is pinned with `=`. Upgrade on purpose, and check that the published `gpui-mui` crate supports the new kit version first. The lock file holds `gpui-kit` 1.0.0 from crates.io and GPUI 0.3.0, and `gpui-base` as the local copy: it has no registry source. A weekly workflow opens an issue when crates.io has a newer kit, because Dependabot ignores it.
+- The version is pinned with `=`. Upgrade on purpose, and check that the published `gpui-mui` crate supports the new kit version first. The lock file holds `gpui-kit` 1.0.0 from crates.io, GPUI 0.3.0 and `gpui-mui` 0.3.0, and `gpui-base` as the local copy: it has no registry source. A weekly workflow opens an issue when crates.io has a newer kit, because Dependabot ignores it.
 - The workspace needs Rust 1.100 for GPUI 0.3.0.
 - The kit's release colors a hovered link but does not underline it. `LinkHoverStyle` in the patched `gpui-base` adds the underline. The outline calls (`headings`, `block_top`), `set_reveal_inset` and `set_top_space` are the patch's too. After a kit upgrade, drop the patch or port it again.
 - `set_top_space` is drawn only by a scrollable text view, and the app asks for a redraw after it changes (`doc_view::notify_after_draw`). The room is handed back when find closes or the body becomes another view.

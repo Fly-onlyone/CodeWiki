@@ -55,9 +55,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests of the parser in `crates/cw-parse/src/actions/tests.rs` guard how jobs read. They cover `needs` as a string and a list, the order of jobs, every shape of `runs-on`, the forms of a matrix, a job that calls a reusable workflow, steps with `run` and `uses`, secrets and env names in file order, working directories from defaults, jobs and steps, and that no value of `env`, `with` or `secrets` is kept. They also check that aliases copy a scalar as YAML says.
+The tests of the parser in `crates/cw-parse/src/actions/tests.rs` guard how jobs read. They cover `needs` as a string and a list, the order of jobs, every shape of `runs-on` (including one with no usable value), the forms of a matrix with numbers kept as written, a job that calls a reusable workflow, steps with `run` and `uses`, secrets read only from expressions, env names in file order, working directories from defaults, jobs and steps, and that no value of `env`, `with` or `secrets` is kept. They also check that aliases and merge keys work as YAML says, that a name which is a number or a boolean reads as text, and that a job with tens of thousands of names reads at once.
 
-The other test files that reach this type, such as the briefing, pipeline and hook tests, only run the code around it. They do not pin down the shape of a `Job`. Running a real workflow with unusual expressions in `runs-on` is not covered beyond the cases above.
+The other test files that reach this type, such as the briefing, pipeline and hook tests, only run the code around it. They do not pin down the shape of a `Job`. Real workflows with unusual expressions in `runs-on` are not covered beyond the cases above.
 
 ## Gotchas
 

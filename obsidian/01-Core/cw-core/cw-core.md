@@ -89,7 +89,7 @@ This crate sits under every other one, so a break here often shows first in a su
 - Changing `CLAIM_MINUTES` changes how long other agents wait for a claimed note.
 - The switches in `agent_projects` and the other agent files are plain files in the data folder, read by other programs (the MCP bridge, the hooks) at each use. Opening is on by default, closing is off.
 - The shared logger keeps every record at Info and above, but below that only records from CodeWiki's own crates and GPUI. Debug and Trace lines of other crates, such as the HTTP client, are never written, because they hold request addresses with their query, bytes sent and the backend token. Raising the log level does not bring them back.
-- The crate must stay light: a heavy dependency added here is paid for by every other crate.
+- The crate must stay light. Its manifest holds only `hex`, `log`, `serde`, `serde_json`, `sha2` and `thiserror`, plus `windows-sys` on Windows for encrypting secrets. A heavy dependency added here is paid for by every other crate.
 
 ## See also
 

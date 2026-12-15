@@ -86,13 +86,20 @@ And 28 more items.
 cargo test -p codewiki-app backdrop::
 ```
 
+## What the tests protect
+
+The tests check the arithmetic of the drift and of the soft shapes. The drift closes its loop, so a shape ends each period where it began. Every shape moves and stays within its reach. A long stalled frame moves things by one capped step and time never runs backwards. Each shape rests behind the chrome and not behind the page. The discs of a shape shrink toward its middle, and stacked together they reach the strength asked for, which is what the glass module assumes. The software-adapter check is tested for a Hyper-V guest without the flag, for a flagged adapter and for real cards.
+
+Nothing tests `Shell`, the cached views, the title bar drawn in every frame, Ctrl+wheel zoom, or the painting of the sky: those need a window. A mistake there, such as the title bar buttons dying again, shows only in the running app. The setting's read and write and `CODEWIKI_BACKDROP` are not tested either.
+
 ## Gotchas
 
 - The title bar must stay out of the cached app view. GPUI keeps the hit areas of a cached view but clears the window control areas each frame, so the buttons and the drag area died in every frame where only the shapes moved.
 - `STRENGTH` is asserted at most 0.3 at compile time. `glass` widens what it expects behind the chrome by this amount, and a stronger backdrop would force the chrome nearly opaque.
 - 48 rings is deliberate. With 18 the steps showed as faint rings.
 - The sky's alphas and widths were chosen by eye on 2026-11-24. The margins carry no text, so no contrast limit applies to them.
-- Ctrl+wheel is taken by the shell before anything under the pointer, for zoom. The title bar is drawn at 100 percent whatever the zoom.
+- Ctrl+wheel is taken by the shell before anything under the pointer, for zoom. The title bar is drawn at 100 percent whatever the zoom, through `zoom::FixedRem`.
+- The shapes show only because the app clears gpui-kit's opaque root background when it opens the window (`open_main_window` in `main.rs`). Without that, the shell's shapes would sit under an opaque layer.
 - With software drawing, an idle window once kept both cores of a clean-Windows test machine busy, which is why the drift stands still there.
 - With the backdrop off, the page is as dense as its column and plain Mica is behind the glass.
 

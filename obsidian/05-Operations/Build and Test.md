@@ -13,6 +13,7 @@ tags: [operations]
 - `.github/workflows/docker.yml` — CI workflow
 - `.github/workflows/release.yml` — CI workflow
 - `.github/workflows/security.yml` — CI workflow
+- `.github/workflows/upstream.yml` — CI workflow
 - `Cargo.toml` — workspace manifest
 - `Dockerfile` — container image
 - `deny.toml` — license and advisory policy
@@ -26,23 +27,26 @@ cargo test --workspace
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo deny check
+python .github/scripts/upstream_check.py
 ```
 
-Five GitHub workflows run the checks.
+Six GitHub workflows run the checks.
 
-- CI runs on pushes to main and on pull requests. The `check` job runs on Windows: `cargo fmt --all -- --check`, then clippy with warnings as errors, then the tests, the last two with `--locked`. The `deny` job runs on Linux in two parts, `advisories` and `bans sources`, and neither cancels the other. The `wiki-check` job runs on Linux with the full git history. It runs CodeWiki's own `check` and uploads the SARIF result to code scanning, which never fails the build. Then it runs `update` and fails when the committed `obsidian/` folder differs from what the code generates, or when the sync would add notes. Only the commit named in the manifest may differ. Dependabot pull requests skip that step.
-- Action tests `action.yml` as another repository would use it. It makes a small repository in three languages, runs the action to write its wiki, then checks that a synced wiki passes and that code changed without its wiki fails. It runs on Ubuntu and Windows, only when the action or its workflow changes.
-- Security runs gitleaks, which scans for committed secrets, on pushes and pull requests, and weekly on Mondays with the RustSec advisory check.
+- CI runs on pushes to main and on pull requests. The `check` job runs on Windows: `cargo fmt --all -- --check`, then clippy with warnings as errors, then the tests, the last two with `--locked`. The `deny` job runs on Linux in two parts, `advisories` and `bans sources`, and neither cancels the other. The `wiki-check` job runs on Linux with the full git history. It runs CodeWiki's own `check` and uploads the SARIF result to code scanning, which never fails the build. Then it runs `update` and fails when the committed `obsidian/` folder differs from what the code generates, or when the sync would add notes. Dependabot pull requests skip that step.
+- Action tests `action.yml` as another repository would use it, on Ubuntu and Windows, only when the action or its workflow changes.
+- Security runs gitleaks on pushes and pull requests, and weekly with the RustSec advisory check.
 - Docker builds the backend image. A version tag pushes it to the GitHub Container Registry. A pull request that touches the image inputs builds it without pushing.
-- Release runs on a version tag. It builds the Windows package, writes checksums and release notes, and publishes. It uploads debug files to Sentry when a token is set. A pull request that changes packaging runs it as a dry run.
+- Release runs on a version tag. It builds the Windows package, writes checksums and release notes, and publishes. A pull request that changes packaging runs it as a dry run.
+- Upstream runs every Monday and on demand. `upstream_check.py` compares the `gpui-kit`, `gpui-mui` and `gpui-kinetic` in `Cargo.lock` with crates.io, and keeps one open issue labelled `upstream` while any is newer. With `DRY_RUN=1` it prints the issue body and calls no `gh`, so it can be tried locally.
 
-The toolchain is `stable`. The workspace needs Rust 1.95 and edition 2024. A release build uses thin LTO and one codegen unit. The `spikes` and `vendor` folders are outside the workspace.
+The toolchain is `stable`. The workspace needs Rust 1.100, because GPUI 0.3.0 calls an API that release made stable, and edition 2024. A release build uses thin LTO and one codegen unit. The `spikes` and `vendor` folders are outside the workspace.
 
 ## Depends on
 
 - [[codewiki-app]] — builds a binary
 - [[codewiki-mcp]] — builds a binary
 - [[codewiki]] — builds a binary
+- [[CodeWiki (codewiki-python)]] — runs from `upstream_check.py`
 
 ## Gotchas
 
@@ -53,10 +57,10 @@ The toolchain is `stable`. The workspace needs Rust 1.95 and edition 2024. A rel
 - A release tag must match the workspace version in `Cargo.toml` (now 0.9.0), or the Release job stops. A tag with a pre-release part, such as `-rc.1`, is published as a pre-release.
 - The Release job fails if the setup program was not built. It needs the Inno Setup compiler.
 - Dev builds keep only line tables for our crates, no debug information for dependencies, and no incremental cache. Debug builds once grew past 40 GB.
-- The vendored `gpui-base` is a patch of one release (`[patch.crates-io]` in the root manifest). It adds the link hover look and the heading and block position calls the outline uses. When `gpui-kit` is bumped, drop the patch or copy the new release and patch it again; otherwise those calls stop compiling.
+- `vendor/gpui-base` is `gpui-base` 1.0.0 plus a patch (`[patch.crates-io]` in the root manifest). Upstream colors the hovered link; the patch adds its underline and keeps the outline calls, `set_reveal_inset` and `set_top_space`. When `gpui-kit` is bumped, drop the patch or copy the new release and patch it again.
 - The Dockerfile copies `vendor`, because Cargo reads every `[patch]` of the workspace. The server in the image refuses to start on a public address without `CODEWIKI_TOKEN`.
 - Runs on a pull request cancel older runs of the same branch. Runs on main are never cancelled.
-- Clippy warns on an `unsafe` block with no `// SAFETY:` comment, and with `-D warnings` that fails CI.
+- Clippy warns on an `unsafe` block with no `// SAFETY:` comment; with `-D warnings` that fails CI.
 
 ## See also
 

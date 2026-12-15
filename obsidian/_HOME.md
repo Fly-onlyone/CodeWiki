@@ -4,13 +4,13 @@ tags: [moc, home]
 
 # CodeWiki — Knowledge Vault
 
-A graph-linked tour of the codebase. **Start with the architecture flows**, then drill into crates, modules and patterns.
+A graph-linked tour of the codebase. **Start with the architecture flows**, then drill into packages, modules and patterns.
 
-> **CodeWiki** is a Rust codebase of 17 crates and 574 source files. 24 source files in PowerShell and Batch are mapped at file level: CodeWiki has no parser for them yet. This vault maps its architecture, modules and conventions.
+> **CodeWiki** is a Rust and Python codebase of 17 crates, 1 Python package and 576 source files. 24 source files in PowerShell and Batch are mapped at file level: CodeWiki has no parser for them yet. This vault maps its architecture, modules and conventions.
 
 ## 🧭 Start here — Architecture flows
 
-- [[Crate Dependency Flow]] — how the 17 workspace crates depend on each other, from entry points down to shared foundations.
+- [[Crate Dependency Flow]] — how the 18 packages of the repository depend on each other, from entry points down to shared foundations.
 - [[codewiki Startup Flow]] — call sequence from the `main` entry point of `codewiki` across 9 parts of the codebase.
 - [[codewiki-app Startup Flow]] — call sequence from the `main` entry point of `codewiki-app` across 13 parts of the codebase.
 - [[codewiki-mcp Startup Flow]] — call sequence from the `main` entry point of `codewiki-mcp` across 5 parts of the codebase.
@@ -36,6 +36,7 @@ A graph-linked tour of the codebase. **Start with the architecture flows**, then
 - [[01-Core/cw-vault/_index|cw-vault/]] — Obsidian vault model for CodeWiki: notes, manifest, name registry, linter, lifecycle and proposals.
 - [[01-Core/cw-wiki/_index|cw-wiki/]] — concept selection and wiki generation pipeline for CodeWiki.
 - [[01-Core/openui-lang/_index|openui-lang/]] — parser and static evaluator for OpenUI Lang.
+- [[01-Core/codewiki-python/_index|CodeWiki/]] — weekly check: is a newer release out of what this repository follows?
 - [[01-Core/codewiki-files/_index|CodeWiki/]] — PowerShell and Batch source of the repository with 24 source files, mapped at file level.
 
 ## 🔌 External Integrations
@@ -48,7 +49,7 @@ A graph-linked tour of the codebase. **Start with the architecture flows**, then
 
 ## 🛠️ Operations
 
-→ [[05-Operations/_index|All operations]] — Build and Test, CI Workflow (action-test.yml), CI Workflow (ci.yml), CI Workflow (docker.yml), CI Workflow (release.yml), CI Workflow (security.yml), From Push to Release, Testing.
+→ [[05-Operations/_index|All operations]] — Build and Test, CI Workflow (action-test.yml), CI Workflow (ci.yml), CI Workflow (docker.yml), CI Workflow (release.yml), CI Workflow (security.yml), CI Workflow (upstream.yml), From Push to Release, Testing.
 
 ## 🎯 Reading paths
 

@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-`gpui-mui` is an unofficial port of Material UI components to GPUI: buttons, checkboxes, tabs, menus, selects, autocomplete, snackbars, icons and motion helpers, drawn to Material UI's measurements on top of `gpui_kit`. Its springs and entrance animations come from a second published crate, `gpui-kinetic` (GPUI Kinetic 0.1), which `gpui-mui` 0.2 depends on. The app does not name `gpui-kinetic` in its manifest. The crate used to live in this workspace. It now has its own repository (https://github.com/Fly-onlyone/gpui-mui) and is published on crates.io, and `codewiki-app` depends on version 0.2.0. Inside the app it is reached as `mui`, because `crates/codewiki-app/src/mui.rs` re-exports it.
+`gpui-mui` is an unofficial port of Material UI components to GPUI: buttons, checkboxes, tabs, menus, selects, autocomplete, snackbars, icons and motion helpers, drawn to Material UI's measurements on top of `gpui_kit`. Its springs and entrance animations come from a second published crate, `gpui-kinetic` (GPUI Kinetic 0.2.1), which `gpui-mui` 0.3 depends on. The app does not name `gpui-kinetic` in its manifest. The crate lives in its own repository (https://github.com/Fly-onlyone/gpui-mui) and is published on crates.io, and `codewiki-app` depends on version 0.3.0, built for `gpui-kit` 1.0.0 on GPUI 0.3.0. Inside the app it is reached as `mui`, because `crates/codewiki-app/src/mui.rs` re-exports it.
 
 ## Used for
 
@@ -21,7 +21,7 @@ Imported by 4 source files. Main users:
 
 ## Configuration
 
-- `crates/codewiki-app/Cargo.toml` — declares the dependency: version `0.2.0`, locked `0.2.0`
+- `crates/codewiki-app/Cargo.toml` — declares the dependency: version `0.3.0`, locked `0.3.0`
 
 ## Wire-up
 
@@ -41,14 +41,15 @@ No sign-in. It is a local library with no network access.
 
 ## Gotchas
 
-- The crate is a separate repository. A change to a control or to motion is made there, published, and then the version in the app's manifest is raised. The lock file holds `gpui-mui` 0.2.0 and `gpui-kinetic` 0.1.0, both from crates.io: the workspace patches only `gpui-base`, so these two are never a local copy.
+- The crate is a separate repository. A change to a control or to motion is made there, published, and then the version in the app's manifest is raised. The lock file holds `gpui-mui` 0.3.0 and `gpui-kinetic` 0.2.1, both from crates.io. The workspace patches only `gpui-base`, so these two are never a local copy.
+- A weekly workflow compares the locked `gpui-mui` with crates.io and keeps one issue open while a newer one exists.
 - Without a registered `Host` the controls draw plain opaque surfaces and a nameless toast header, with no error.
 - The crate keeps the zoom factor and the motion speed. Two versions of it in one build would each hold their own copy, so zoom or motion speed would split.
-- Some names moved in 0.2: the old motion scale is now `mui::motion::speed::set` with `mui::motion::parse_scale`, and `Enter::DIALOG` and `Enter::TOAST` became the functions `Enter::dialog()` and `Enter::toast()`. Code written for 0.1 does not compile.
+- Since 0.2 the motion scale is `mui::motion::speed::set` with `mui::motion::parse_scale`, and `Enter::dialog()` and `Enter::toast()` are functions.
 - The find card's layout depends on `mui::text_field::HEIGHT`, and a test ties `FIND_ICON_BUTTON` to the small icon button's padding. A new crate version that changes these sizes breaks the card until the constants follow.
 - `mui::motion::drawer` is driven by the call itself: call it in each frame for each drawer, or the value stops moving.
-- Tests that need the app's bundled themes stay in `crates/codewiki-app/src/mui.rs`, since the published crate cannot see them. They check the lifted suggestion list stays readable in every bundled dark theme.
-- The crate depends on `gpui_kit`; keep both on versions that fit each other.
+- Tests that need the app's bundled themes stay in `crates/codewiki-app/src/mui.rs`, since the published crate cannot see them.
+- The crate depends on `gpui_kit`; keep both on versions that fit each other. `FixedRem` in [[Zoom Module]] relies on GPUI's own `IntoElement` impl for elements.
 
 ## See also
 

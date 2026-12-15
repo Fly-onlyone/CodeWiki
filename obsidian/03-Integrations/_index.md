@@ -4,7 +4,7 @@ tags: [moc, integration]
 
 # Integrations — Map of Content
 
-> External crates and services the codebase depends on.
+> External packages and services the codebase depends on.
 
 ## Notes
 

@@ -122,7 +122,8 @@ fn read(data_dir: &Path, session: &str) -> Roots {
 pub const NONE: &str = "none:";
 
 /// How many times a hook tries to take a session's lock, [`LOCK_WAIT`] apart:
-/// well under 200 ms in all.
+/// 80 ms of pauses, or about 125 ms where the system timer ticks every
+/// 15.6 ms, and far below [`LOCK_STALE`].
 pub const LOCK_TRIES: u32 = 8;
 
 /// The pause between two tries to take the lock.
@@ -556,8 +557,12 @@ mod tests {
         std::fs::write(&lock, "").unwrap();
         let started = std::time::Instant::now();
         assert!(add(data.path(), "s1", MAIN, vec!["d:/b".into()]).is_err());
+        // It gives up long before the lock could grow stale. The pauses add up
+        // to 80 ms, but Windows sleeps in steps of its timer (often 15.6 ms)
+        // and a loaded test runner slows the file calls, so the bound is a
+        // second, not the pauses' sum.
         assert!(
-            started.elapsed() < std::time::Duration::from_millis(200),
+            started.elapsed() < std::time::Duration::from_secs(1),
             "{:?}",
             started.elapsed()
         );

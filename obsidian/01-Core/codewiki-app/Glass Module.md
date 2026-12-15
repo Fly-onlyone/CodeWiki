@@ -69,6 +69,14 @@ And 12 more items.
 cargo test -p codewiki-app glass::
 ```
 
+## What the tests protect
+
+The tests hold the numbers that make the glass look right and stay readable. The default dark and light themes, and every bundled theme, get the clearest glass on a matching system: pane at `PANE_FLOOR`, chrome at `CHROME_MATCHED_FLOOR`, margin at `MARGIN_MATCHED`. On a mismatched system the chrome is at least `CHROME_FLOOR`. The chrome is never denser than the pane, the margin follows the chrome on the other side, and a theme with weak text gets denser glass than a strong one. A tinted surface moves toward the primary color and stays opaque.
+
+For the sky, the tests check that every bundled text stays readable behind the chrome at the share `sky_share` returns, and that a sky color no lighter than the backdrop is drawn in full while white must give way. `side` is tested for a wide gutter, a narrow one, the point where the fade starts to shrink, and a gutter too narrow for any side.
+
+Not tested: `Levels::for_window` and `sky_behind_chrome` with a real window and system mode, `reading_surface`, `lend` and `hairline`. These need a window or the app's globals, so how they look is checked by eye.
+
 ## Gotchas
 
 - Chrome is never denser than the pane, by design. A test checks it for both modes.

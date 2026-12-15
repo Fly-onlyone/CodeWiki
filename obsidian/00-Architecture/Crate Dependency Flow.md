@@ -4,7 +4,7 @@ tags: [architecture, flow]
 
 # Crate Dependency Flow
 
-> How the 17 workspace crates depend on each other, from entry points down to shared foundations.
+> How the 18 packages of the repository depend on each other, from entry points down to shared foundations.
 
 ## Source
 
@@ -47,6 +47,7 @@ flowchart LR
     n14[cw-vault]
     n15[cw-wiki]
     n16[openui-lang]
+    n17[CodeWiki]
     n0 --> n3
     n0 --> n4
     n0 --> n7
@@ -97,44 +98,47 @@ The middle layer holds the engine. [[cw-server]] is the HTTP API of the backend.
 
 The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and errors. Twelve crates use it. [[cw-mermaid]], [[cw-update]] and [[openui-lang]] have no workspace dependencies.
 
-The app's Material UI port, the `gpui-mui` crate (GPUI MUI: controls, icons and the zoom scale), is not part of this workspace. It lives in its own repository (https://github.com/Fly-onlyone/gpui-mui) and is published on crates.io. Its springs and entrance animations come from a second published crate, `gpui-kinetic` (GPUI Kinetic), which `gpui-mui` pulls in itself. `crates/codewiki-app/Cargo.toml` names only `gpui-mui`, at version 0.2.0, not a path, and `crates/codewiki-app/src/mui.rs` re-exports it as `crate::mui`. So the diagram shows no arrow to either crate. The app's glass, brand colors, name and logo reach the crate at run time through a `Host` value.
+The app's UI comes from crates.io, so the diagram shows no arrow to it. `crates/codewiki-app/Cargo.toml` pins `gpui-kit` to exactly 1.0.0, which runs on Zed's published GPUI 0.3.0. It takes `gpui-mui` 0.3.0, the Material UI port, which `crates/codewiki-app/src/mui.rs` re-exports as `crate::mui`. `gpui-mui` pulls in `gpui-kinetic` 0.2.1 for springs and entrances. The app's glass, brand colors, name and logo reach `gpui-mui` at run time through a `Host` value.
 
-The app and the MCP bridge do not link the engine. Both reach the backend through [[cw-client]], which finds it, starts it if needed and makes the HTTP calls. [[cw-telemetry]] gives the programs and the server opt-in error reports. The app also uses [[cw-update]] for self-update, [[cw-mermaid]] for diagrams and [[openui-lang]] for model-written UI, which [[cw-illustrate]] uses too.
+The app and the MCP bridge do not link the engine. Both reach the backend through [[cw-client]]. [[cw-telemetry]] gives the programs and the server opt-in error reports. The app also uses [[cw-update]] for self-update, [[cw-mermaid]] for diagrams and [[openui-lang]] for model-written UI, which [[cw-illustrate]] uses too.
 
-The app has Windows-only outside dependencies: the tray icon, the autostart registry value, raw Win32 calls kept in one file, and the `windows` crate for toast notifications. The diagram leaves out dev-dependencies.
+The diagram leaves out dev-dependencies.
 
 ## Depends on
 
-- [[codewiki-app]] — used by 0 workspace crates
-- [[codewiki-mcp]] — used by 0 workspace crates
-- [[codewiki]] — used by 0 workspace crates
-- [[cw-client]] — used by 3 workspace crates
-- [[cw-core]] — used by 12 workspace crates
-- [[cw-embed]] — used by 2 workspace crates
-- [[cw-graph]] — used by 1 workspace crates
-- [[cw-illustrate]] — used by 3 workspace crates
-- [[cw-index]] — used by 3 workspace crates
-- [[cw-mermaid]] — used by 1 workspace crates
-- [[cw-parse]] — used by 2 workspace crates
-- [[cw-server]] — used by 1 workspace crates
-- [[cw-telemetry]] — used by 4 workspace crates
-- [[cw-update]] — used by 1 workspace crates
-- [[cw-vault]] — used by 3 workspace crates
-- [[cw-wiki]] — used by 2 workspace crates
-- [[openui-lang]] — used by 2 workspace crates
+- [[codewiki-app]] — used by 0 other packages
+- [[codewiki-mcp]] — used by 0 other packages
+- [[codewiki]] — used by 0 other packages
+- [[cw-client]] — used by 3 other packages
+- [[cw-core]] — used by 12 other packages
+- [[cw-embed]] — used by 2 other packages
+- [[cw-graph]] — used by 1 other packages
+- [[cw-illustrate]] — used by 3 other packages
+- [[cw-index]] — used by 3 other packages
+- [[cw-mermaid]] — used by 1 other packages
+- [[cw-parse]] — used by 2 other packages
+- [[cw-server]] — used by 1 other packages
+- [[cw-telemetry]] — used by 4 other packages
+- [[cw-update]] — used by 1 other packages
+- [[cw-vault]] — used by 3 other packages
+- [[cw-wiki]] — used by 2 other packages
+- [[openui-lang]] — used by 2 other packages
+- [[CodeWiki (codewiki-python)]] — used by 0 other packages
 
 ## Gotchas
 
-- Keep the arrows pointing down. The app must not depend on the engine crates. It goes through [[cw-client]] over HTTP. The app takes [[cw-core]] only for paths and log files.
+- Keep the arrows pointing down. The app must not depend on the engine crates. It goes through [[cw-client]] over HTTP, and takes [[cw-core]] only for paths and log files.
 - [[cw-core]] is the base of most crates. A change to it rebuilds nearly the whole workspace.
-- [[cw-vault]] depends on [[cw-core]] alone, plus `serde`, `serde_json` and `similar` (text diffs for proposals). Do not add an engine crate to it: [[cw-wiki]], [[cw-server]] and [[codewiki]] sit above it. Its Windows-only test dependency `windows-sys` maps a file the way git does.
-- [[cw-parse]] reads GitHub Actions workflow files with the YAML crate `serde-saphyr`, with its default features off and only `deserialize` on. Keep it that way: it is the only YAML reader in the engine, and `crates/cw-parse/src/actions.rs` sets its own size and alias limits on it.
-- [[openui-lang]] has no dependencies on purpose, and [[cw-illustrate]] builds on it. Do not add a UI dependency to it.
-- A change to the controls or the motion is made in the `gpui-mui` or `gpui-kinetic` repository and released there. The app takes it by raising the `gpui-mui` version in `crates/codewiki-app/Cargo.toml`. The app pins `gpui-kit` to one exact version.
-- A dependency with both a path and a version must keep that version equal to the target crate's own version, which `Cargo.toml` at the root sets for the whole workspace. Raise them together, or a publish build fails to resolve.
-- [[cw-mermaid]] turns merman's default features off on purpose: they pull in the EPL-2.0 ELK layout. A PNG render needs the `system-fonts` feature, or every raster render fails.
-- The app's `windows`, `windows-sys` and `windows-registry` crates are already in the tree through GPUI. Keep their versions and features in line with GPUI, or the build pulls in a second copy.
-- The app's `markdown` parser is a dev-dependency only and does not ship.
+- [[cw-vault]] depends on [[cw-core]] alone, plus `serde`, `serde_json` and `similar`. Do not add an engine crate to it.
+- [[cw-parse]] reads workflow files with `serde-saphyr`, default features off and only `deserialize` on. `crates/cw-parse/src/actions.rs` sets its own size and alias limits on it.
+- [[openui-lang]] has no dependencies on purpose. Do not add a UI dependency to it.
+- A change to the controls or the motion is made in the `gpui-mui` or `gpui-kinetic` repository and released there. The app takes it by raising the `gpui-mui` version. A weekly check keeps one issue open while crates.io holds a newer `gpui-kit`, `gpui-mui` or `gpui-kinetic` than the lock file; Dependabot ignores `gpui-kit`. See [[From Push to Release]].
+- The workspace needs Rust 1.100, because GPUI 0.3.0 calls `str::trim_prefix`, stable since that release.
+- The root `Cargo.toml` patches `gpui-base` to `vendor/gpui-base`: version 1.0.0 plus a link underline on hover (`LinkHoverStyle`), the outline's data, `set_reveal_inset` and `set_top_space`. Drop or re-patch it when `gpui-kit` is bumped.
+- A dependency with both a path and a version must keep that version equal to the target crate's own. Raise them together.
+- [[cw-mermaid]] turns merman's default features off on purpose, to avoid the EPL-2.0 ELK layout. A PNG render needs `system-fonts`.
+- The app's `windows`, `windows-sys` and `windows-registry` (0.6, also used by [[cw-update]]) are already in the tree through GPUI. Keep versions in line, or the build pulls in a second copy.
+- The app's `markdown` parser is a dev-dependency only.
 
 ## See also
 

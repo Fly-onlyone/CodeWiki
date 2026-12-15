@@ -879,8 +879,18 @@ fn open_main_window(
     inbox: async_channel::Receiver<Event>,
     cx: &mut App,
 ) {
-    let (window, _) = gpui_kit::open_window(window_options(cx), cx, |window, cx| {
+    let opened = gpui_kit::open_window(window_options(cx), cx, move |window, cx| {
         window.set_window_title(cw_core::APP_NAME);
+        // gpui-kit paints the theme background over the whole window, which
+        // hides the backdrop. Clear it; the app's own surfaces are the glass.
+        // gpui-kit makes its root once this returns, and the window shows no
+        // frame before what is deferred here has run.
+        window.defer(cx, |window, cx| {
+            gpui_kit::base::Root::update(window, cx, |root, _, cx| {
+                root.style().background = Some(gpui_kit::transparent_black().into());
+                cx.notify();
+            });
+        });
         // Windows 11 backdrop; older systems ignore it.
         window.set_background_appearance(WindowBackgroundAppearance::MicaBackdrop);
         let slot = Rc::new(doc_view::PageSlot::default());
@@ -957,16 +967,11 @@ fn open_main_window(
             Box::new(move |window: &mut Window, cx: &mut App| title_bar(&app, window, cx))
         };
         cx.new(|cx| backdrop::Shell::new(app, bar, page, slot, margins, window, cx))
+    });
+    // The window opens once this frame is done; dropping the task would
+    // cancel it.
+    cx.spawn(async move |_| {
+        opened.await.expect("failed to open the main window");
     })
-    .expect("failed to open the main window");
-    // gpui-kit paints the theme background over the whole window, which
-    // hides the backdrop. Clear it; the app's own surfaces are the glass.
-    window
-        .update(cx, |_, window, cx| {
-            gpui_kit::base::Root::update(window, cx, |root, _, cx| {
-                root.style().background = Some(gpui_kit::transparent_black().into());
-                cx.notify();
-            });
-        })
-        .expect("the main window was just opened");
+    .detach();
 }

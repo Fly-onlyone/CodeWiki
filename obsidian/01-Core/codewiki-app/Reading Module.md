@@ -22,7 +22,7 @@ Notes are drawn by gpui-kit's base `TextView`, whose style can color a heading. 
 
 `style` builds a `TextViewStyle`: heading sizes from `heading_scale`, colors for levels 1 to 3 from `heading_hue`, tinted code blocks and table heads, cyan inline code, and sideways scrolling for wide tables.
 
-Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link color lifted by the link knob from Interaction Module (lighter, or darker in a light theme) with a solid underline of the knob's thickness. `sync_link_hover` wraps it in `LinkHoverStyle` and stores it as a global for gpui-base's text view; the app calls it each render, and it sets the global only when the value changed. [[Doc View Module]] calls `link_hover` directly for its own linked lines.
+Link hover has two steps. gpui-base now colors the link under the pointer itself. `link_hover` returns the rest of the look as a `HighlightStyle`: the link color lifted by the link knob from Interaction Module (lighter, or darker in a light theme) with a solid underline of the knob's thickness. `sync_link_hover` wraps it in `LinkHoverStyle` and stores it as a global for gpui-base's text view; the app calls it each render, and it sets the global only when the value changed. [[Doc View Module]] calls `link_hover` directly for its own linked lines.
 
 ## Items
 
@@ -64,10 +64,16 @@ Link hover has two steps. `link_hover` returns a `HighlightStyle`: the link colo
 cargo test -p codewiki-app reading::
 ```
 
+## What the tests protect
+
+The tests hold the layout numbers of the pane. A code block's text is as large as inline code (0.875 of the body) at every zoom level and follows the body size. The gutter centres the measure in a wide pane and never drops below the minimum in a narrow one. Heading sizes shrink with depth and never fall under the body size, and the top three heading levels each take a different hue while deeper ones take none.
+
+Not tested: `style`, `frame`, `link_hover` and `sync_link_hover`. They need the app's theme and globals, so the colors, the quote look, the table scrolling and the hover look are not checked by any test. The fill values were chosen by eye.
+
 ## Gotchas
 
-- `LinkHoverStyle` exists only in the patched copy of gpui-base in `vendor/gpui-base` (see its NOTICE and the root Cargo.toml patch section for crates-io). The upstream request is longbridge/gpui-kit issue 4116. Without the patch this module does not build.
-- `sync_link_hover` must run during render. If it is skipped, notes keep the plain link look.
+- `LinkHoverStyle` exists only in the patched copy of gpui-base in `vendor/gpui-base` (see its NOTICE and the root Cargo.toml patch section). The copy is gpui-base 1.0.0 plus a patch. Upstream colors the hovered link itself; `LinkHoverStyle` adds the rest, the underline. Without the patch this module does not build.
+- `sync_link_hover` must run during render. If it is skipped, the hovered link gets upstream's color and no underline.
 - Deeper headings (level 4 and below) keep the body color. Only levels 1 to 3 have a hue, and the bundled themes hold those hues to AA contrast.
 - The style is whole: a field you do not set here falls back to the text view's default, not to the component theme's.
 - The quote fill was picked by eye on 2026-11-13.

@@ -4,7 +4,7 @@ tags: [moc, core]
 
 # Core — Map of Content
 
-> Crates, modules and key types that make up the codebase.
+> Packages, modules and key types that make up the codebase.
 
 ## Folders
 
@@ -12,6 +12,7 @@ tags: [moc, core]
 - [[01-Core/codewiki-app/_index|codewiki-app]] — 84 notes
 - [[01-Core/codewiki-files/_index|codewiki-files]] — 4 notes
 - [[01-Core/codewiki-mcp/_index|codewiki-mcp]] — 17 notes
+- [[01-Core/codewiki-python/_index|codewiki-python]] — 1 notes
 - [[01-Core/cw-client/_index|cw-client]] — 4 notes
 - [[01-Core/cw-core/_index|cw-core]] — 28 notes
 - [[01-Core/cw-embed/_index|cw-embed]] — 9 notes

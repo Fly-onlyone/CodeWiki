@@ -21,7 +21,7 @@ The app also owns the text view of the note on show (`Reader`) and the one of th
 
 ## How it works
 
-`main` runs these steps before any window opens: it reads the log level and starts logging and, if the user allowed it, error reports (`cw_telemetry::init`). It makes the channel for events from outside GPUI. `instance::acquire` decides whether this launch is the main app; a second launch hands its request over and returns with no window. `win32::on_console_stop` sends `Event::Quit` on Ctrl+C. Inside the GPUI run come the module inits, the key bindings and the window with its `Shell`. The [[codewiki-app Startup Flow]] shows the order.
+`main` runs these steps before any window opens: it reads the log level and starts logging and, if the user allowed it, error reports (`cw_telemetry::init`). It makes the channel for events from outside GPUI. `instance::acquire` decides whether this launch is the main app; a second launch hands its request over and returns with no window. `win32::on_console_stop` sends `Event::Quit` on Ctrl+C. Inside the GPUI run, `init_app` does the module inits and the key bindings, and `open_main_window` opens the window with its `Shell` (as a detached task). The [[codewiki-app Startup Flow]] shows the order.
 
 After that, `AppView` runs the app. `AppView::new` starts four jobs: `connect` reaches the backend, `start_updates` looks for new releases, `start_tray` puts the icon in the notification area, and `start_status_poll` asks the backend every 5 seconds what it does. The poll feeds the tray, the backdrop and the toolbar, re-reads the waiting notes when the note revision changes, and drives `supervise`, which tries to reach a lost backend again. While an update installs, nothing is asked.
 
@@ -145,16 +145,25 @@ And 33 more items.
 cargo test -p codewiki-app
 ```
 
+## What the tests protect
+
+`main.rs` holds no tests of its own. The crate's tests sit in its modules and reach the root through them, mostly through [[App Module]]. They hold in place the small decisions made at the root: a quit stops the backend only when it is a local one and no update is installing, Open recent lists as many projects as the tray's menu, and the first window stays inside the free part of the screen.
+
+They do not open a window. `init_app`, `open_main_window`, the deferred clearing of gpui-kit's root background, the close-hides-to-tray handler and the order of the module inits run only in the real app, so a mistake there shows up on a launch and not in a test.
+
 ## Gotchas
 
 - `zoom::init` must come after `themes::init`, so the theme is still at 100% when zoom takes its sizes as the base.
 - Hiding and showing the window call back into GPUI. They run only in `listen`, never inside an update. The close handler therefore sends `Event::Hide` and does not hide the window itself.
+- The root background of gpui-kit is cleared in a `window.defer` inside the build closure, because gpui-kit makes its root only after that closure returns. Skip it and the backdrop stays hidden behind an opaque window.
+- The task that `gpui_kit::open_window` returns must be spawned and detached. If it is dropped, the window never opens.
 - A release build has no console. Logs and panics go to the app log file, so look there.
 - The window's minimum size and first bounds are in screen pixels and do not change with zoom.
 - Ctrl+Shift+= and the keypad plus arrive as "+", so zoom in has two bindings.
 - A launch with the tray option never shows its window until something asks for it; `placed` stops the app from showing a window GPUI has not yet positioned.
 - The backend is asked to stop with a short timeout, because GPUI waits only 200 ms for the quit hook.
 - The app must not gain a dependency on an engine crate. In the manifest, cw-core is for paths and logs only, and the backend is reached through cw-client.
+- The manifest pins gpui-kit to an exact version (`=1.0.0`), with gpui-mui from crates.io. The workspace needs Rust 1.100.
 - Keep small shared pieces in modules of their own, as the bundled theme list, the motion scale and the backdrop check already are. The app's modules had call cycles, and these were split out to break them.
 
 ## See also

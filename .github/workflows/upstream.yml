@@ -1,0 +1,27 @@
+name: Upstream
+
+# Every Monday, and on demand: is a newer GPUI Kit, GPUI MUI or GPUI Kinetic
+# out than the app is built on? Dependabot leaves gpui-kit alone (it is
+# exact-pinned and bumped by hand), so this keeps one issue labelled
+# `upstream` in step with the answer. Builds against newer compatible
+# versions come from Dependabot's weekly pull requests, which run the full CI.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 .github/scripts/upstream_check.py --crate gpui-kit --crate gpui-mui --crate gpui-kinetic
+        env:
+          GH_TOKEN: ${{ github.token }}

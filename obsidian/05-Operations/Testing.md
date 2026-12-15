@@ -19,7 +19,8 @@ cargo test --workspace
 ```text
 Files with tests: 219
 Tests: 1770
-Source files no test reaches: 18
+Source files no test reaches: 19
+.github/scripts/upstream_check.py
 crates/codewiki-app/src/app/init.rs
 crates/codewiki-mcp/src/server.rs
 crates/codewiki-mcp/src/tools/notes.rs

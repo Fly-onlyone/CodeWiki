@@ -46,16 +46,17 @@ fn the_key_on_arrives_as_text_and_the_key_true_reads_the_same() {
     assert_eq!(events(&quoted), ["push"]);
     let boolean = parse_workflow("true: push\n");
     assert_eq!(events(&boolean), ["push"]);
-    // `strict_booleans` keeps `on` and `y` text, as YAML 1.2 does; the
-    // parser's default reads the key `on` as the boolean `true`.
+    // `strict_booleans` keeps `on` and `y` text, as YAML 1.2 does, and
+    // serde-saphyr 3 does the same by default; the parser of 2.x read the
+    // key `on` as the boolean `true`.
     let strict: Node = serde_saphyr::from_str_with_options(
         "on: push\n",
         serde_saphyr::options! { strict_booleans: true },
     )
     .unwrap();
     assert_eq!(strict.keys(), ["on"]);
-    let loose: Node = serde_saphyr::from_str("on: push\n").unwrap();
-    assert_eq!(loose.keys(), ["true"]);
+    let default: Node = serde_saphyr::from_str("on: push\n").unwrap();
+    assert_eq!(default.keys(), ["on"]);
 }
 
 #[test]

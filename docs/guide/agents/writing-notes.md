@@ -32,10 +32,21 @@ A note about a module, a package of your own or a type has these sections:
 
 Other kinds of note divide the same way. In an integration note the agent writes **What it does**, **Wire-up**, **Auth mode** and **Gotchas**. In a flow or operations note it writes **How it works** and **Gotchas**, under the diagram or the commands that rules write. In a pattern note it writes **Why** and **Don't**.
 
-Other kinds of note divide the same way. Two kinds are about how the code is tested and built:
+Two more kinds are about how the code is tested and built. You find them in the sidebar like any note.
 
-* **Notes about tests.** A **Tested by** section in a note of code lists the inline tests, the suites and test files that reach it, and the commands that run them, or says that no test does. A **suite note** is written for each folder of tests. It lists the test files and their tests, and the notes they protect. The agent writes **What it protects**, **How it works** and **Gotchas**. The note **Testing** says how the tests run and which source files no test reaches.
-* **Notes about CI workflows.** A note **CI Workflow (\<file>)** is written for each file in `.github/workflows`. It lists the events that start the workflow and its jobs with their steps, and links the code and scripts they point at. The agent writes **What it checks**, **When it fails** and **Run it locally**. The note **From Push to Release** draws the events and the workflows they start, and the agent explains the path from a push to a release.
+* **Notes about tests.** A note of code has a **Tested by** section. It lists the inline tests, the suites and the test files that reach the code, and the commands that run them, or says that no test does. A note that a test reaches also has **What the tests protect**, which the agent writes. A note that waits only for that section is listed last among the waiting notes.
+* **Suite notes.** A suite note is written for each group of test files and sits beside the notes of its unit. It lists the test files and their tests, and links the notes they protect. The agent writes **What it protects**, **How it works** and **Gotchas**.
+
+<!-- picture: suite note -->
+
+* **The Testing note.** It is in the folder **05-Operations**. It says how the tests run, counts the test files and the tests, lists source files that no test reaches and links the suites.
+* **Notes about CI workflows.** A note **CI Workflow (\<file>)** is written for each file in `.github/workflows`, in **05-Operations**. It lists the events that start the workflow (**Triggers**) and its **Jobs** with their steps, and links the code and scripts they point at. The agent writes **What it checks**, **When it fails** and **Run it locally**.
+
+<!-- picture: workflow note -->
+
+* **From Push to Release.** This note, also in **05-Operations**, draws the events and the workflows they start. The agent explains the path from a push to a release.
+
+<!-- picture: diagram -->
 
 Three things to know when you read a note:
 

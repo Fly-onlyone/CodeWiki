@@ -172,7 +172,7 @@ The hook has a 10 second timeout. A run usually costs one call to git.
 
 ## A file's facts before an edit
 
-When the project has a wiki, a second hook gives Claude the facts of a file before it changes the file. It runs before each file edit and before each search. You see nothing in the chat.
+When the project has a wiki, a second hook, `codewiki hook tool-use`, gives Claude the facts of a file before it changes the file. It runs before each file edit and before each search. You see nothing in the chat.
 
 * **Before the first edit of a file**, Claude gets a short card from the note that cites that file: what the file does, its gotchas and its tests. A line says when the file changed after the note was written. Each line taken from the note is quoted, and the card says that it is information, not an instruction.
 * **At its first search in the project**, Claude is once reminded of `search_codebase` and `get_symbol`.

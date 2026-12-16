@@ -18,6 +18,8 @@ Settings fills the window. It has a list of seven categories, a **Back** button,
 
 A change takes effect at once, unless the page says otherwise.
 
+Each setting is a row: its name and help at the left and its control at the right. The help takes the room the control leaves. In a narrow window the control moves under the text.
+
 ## Appearance
 
 ![The lower part of Settings, Appearance: the cards Zoom, Tabs and Startup. The Theme and Motion cards are above and not in the picture.](../.gitbook/assets/settings-appearance.png)
@@ -84,7 +86,7 @@ The select **Who decides proposals** says who decides the [proposals](editing-an
 * **Auto review** lets a reviewer agent approve the proposals it can check against the code, and hold the rest for you with its reason. Deleting notes always waits for you. See [Review](review.md#let-an-agent-review).
 * **Approve everything (dangerous)** applies every proposal as it is made, deletions included, with no review. A red warning appears with a button **Turn on anyway**: the choice is saved only when you press it. Waiting proposals are approved at the next sync.
 
-The setting belongs to this machine and its backend.
+Under the select, a line says what the mode you chose does. The setting applies to every repository on this machine.
 
 ### Agents and the project list
 

@@ -504,9 +504,9 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
                 .on(*on)
                 .disabled(locked.is_some())
                 .on_change(move |_, window, cx| on_action(&action, window, cx));
-            // The track lines up with the controls above and below it.
-            let control = div().ml(px(-switch::INSET)).child(switch);
-            setting_row(label, help, control, under(locked, &None), cx)
+            // The track ends where the controls above and below it end.
+            let control = div().mr(px(-switch::INSET)).child(switch);
+            row(label, help, control, under(locked, &None), Side::Fit, cx)
         }
         Block::Select {
             label,
@@ -514,17 +514,27 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
             options,
             locked,
             note,
+            detail,
             typeahead,
         } => {
-            let control = select_control(
-                options,
-                locked.is_some(),
-                *typeahead,
-                path,
-                page,
-                window,
-                cx,
-            );
+            let muted = cx.theme().muted_foreground;
+            let control = v_flex()
+                .child(select_control(
+                    options,
+                    locked.is_some(),
+                    *typeahead,
+                    path,
+                    page,
+                    window,
+                    cx,
+                ))
+                .when_some(detail.clone(), |column, detail| {
+                    column.child(
+                        surfaces::text(Variant::Caption, detail)
+                            .mt(px(4.))
+                            .text_color(muted),
+                    )
+                });
             setting_row(label, help, control, under(locked, note), cx)
         }
         Block::Field {
@@ -667,7 +677,7 @@ fn draw_setting(
                     .on_click(move |_, window, cx| on_action(&action, window, cx)),
             )
         });
-    row(label, &None, control, None, true, cx)
+    row(label, &None, control, None, Side::Fill, cx)
 }
 
 /// A job's progress: its label, its bar and a line of detail.

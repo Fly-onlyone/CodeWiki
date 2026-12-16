@@ -378,7 +378,9 @@ fn repositories_offers_the_auto_explaining_switch() {
         "{words}"
     );
     assert!(
-        words.contains("explain waiting notes in the background when a session starts, one agent for each 20 notes"),
+        words.contains(
+            "explain waiting notes in the background when a session starts, 20 notes per agent"
+        ),
         "{words}"
     );
     assert!(!words.contains("up to 20"), "{words}");
@@ -426,9 +428,12 @@ fn repositories_offers_the_proposal_review_select() {
         "{words}"
     );
     assert!(
-        words.contains("belongs to this machine and its backend"),
+        words.contains("applies to every repository on this machine"),
         "{words}"
     );
+    // Under the select: what the mode in effect does, and only that one.
+    assert!(words.contains("Every proposal waits for you."), "{words}");
+    assert!(!words.contains("reviewer agent"), "{words}");
     let actions = ask.actions();
     for mode in [Mode::Ask, Mode::Auto, Mode::ApproveAll] {
         assert!(actions.contains(&Action::ProposalReview(mode)), "{mode:?}");
@@ -444,6 +449,13 @@ fn repositories_offers_the_proposal_review_select() {
         "{}",
         auto.words()
     );
+    assert!(
+        auto.words()
+            .contains("a reviewer agent approves what it can check against the code"),
+        "{}",
+        auto.words()
+    );
+    assert!(!auto.words().contains("Every proposal waits for you."));
     assert!(alert_texts(&auto).is_empty());
 }
 

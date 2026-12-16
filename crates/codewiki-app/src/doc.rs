@@ -568,6 +568,9 @@ pub enum Block {
         options: Vec<Choice>,
         locked: Option<String>,
         note: Option<Note>,
+        /// What the chosen option does, drawn under the control, so the help
+        /// keeps only what is true whatever is chosen.
+        detail: Option<String>,
         /// Typing on the closed control chooses, running the action of each
         /// choice it finds, one per key (`mui::select::Select::typeahead`).
         /// Only for a setting whose action takes effect at once, on this
@@ -795,6 +798,13 @@ impl Doc {
             } = block
             {
                 out.push(help.clone());
+            }
+            if let Block::Select {
+                detail: Some(detail),
+                ..
+            } = block
+            {
+                out.push(detail.clone());
             }
         }
         out.join("\n")

@@ -192,6 +192,7 @@ fn appearance(model: &Model) -> Vec<Block> {
                         .collect(),
                     locked: None,
                     note: None,
+                    detail: None,
                     // A theme applies in this process, at once.
                     typeahead: true,
                 },
@@ -307,6 +308,7 @@ fn zoom_card(model: &Model) -> Block {
                     .collect(),
                 locked: None,
                 note: None,
+                detail: None,
                 // The zoom is set in this process, at once.
                 typeahead: true,
             },
@@ -482,6 +484,7 @@ fn select(
             .collect(),
         locked: lock(model, settings, entry),
         note: None,
+        detail: None,
         // A choice is a request to the backend.
         typeahead: false,
     }
@@ -528,7 +531,7 @@ fn repositories(model: &Model) -> Vec<Block> {
 fn auto_explain_card(model: &Model) -> Block {
     let mut body = vec![Block::Switch {
         label: "Explain waiting notes at the start of a session".into(),
-        help: Some("Coding agents with the CodeWiki plugin explain waiting notes in the background when a session starts, one agent for each 20 notes. Folders kept from coding agents are left out.".into()),
+        help: Some("Coding agents with the CodeWiki plugin explain waiting notes in the background when a session starts, 20 notes per agent. Folders kept from coding agents are skipped.".into()),
         on: model.auto_explain,
         action: Action::AutoExplain(!model.auto_explain),
         locked: None,
@@ -540,6 +543,7 @@ fn auto_explain_card(model: &Model) -> Block {
             options: count_choices(model.auto_explain_count),
             locked: None,
             note: None,
+            detail: None,
             // A small file this process writes before the next key.
             typeahead: true,
         });
@@ -571,6 +575,17 @@ pub fn review_step(current: Mode, armed: bool, action: &Action) -> Option<Review
     }
 }
 
+/// What a proposal review mode does, shown under its select.
+fn review_detail(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Ask => "Every proposal waits for you.",
+        Mode::Auto => {
+            "When a session with the CodeWiki plugin starts, a reviewer agent approves what it can check against the code and holds the rest for you, with its reason."
+        }
+        Mode::ApproveAll => "Every proposal is applied as it is made, with no review.",
+    }
+}
+
 /// Who decides the proposals of the wiki. Approve everything shows its
 /// warning with a second button while it is chosen but not yet saved, and an
 /// alert while it is in effect.
@@ -583,7 +598,7 @@ fn proposal_review_card(model: &Model) -> Block {
     };
     let mut body = vec![Block::Select {
         label: "Who decides proposals".into(),
-        help: Some("Proposals are changes to notes you edited. Auto review: when a coding agent with the CodeWiki plugin starts a session, a reviewer agent approves what it can check against the code and holds the rest for you, with its reason. Deleting notes always waits for you. This setting belongs to this machine and its backend.".into()),
+        help: Some("Proposals are changes to notes you edited. Deleting notes always waits for you. It applies to every repository on this machine.".into()),
         options: vec![
             choice("Ask me", Mode::Ask),
             choice("Auto review", Mode::Auto),
@@ -591,6 +606,7 @@ fn proposal_review_card(model: &Model) -> Block {
         ],
         locked: None,
         note: None,
+        detail: Some(review_detail(model.proposal_review).into()),
         // A dangerous choice is never picked by a key that happens to match.
         typeahead: false,
     }];
@@ -617,7 +633,7 @@ fn agent_projects_card(model: &Model) -> Block {
         vec![
             Block::Switch {
                 label: "Agents may open new projects".into(),
-                help: Some("When off, the CodeWiki tools answer only in projects that are in your list. A folder that is not in it is not added until you open it from Home.".into()),
+                help: Some("When off, the CodeWiki tools answer only in projects that are in your list. Open a new folder from Home to add it.".into()),
                 on: model.agents_open,
                 action: Action::AgentsOpen(!model.agents_open),
                 locked: None,
@@ -639,7 +655,7 @@ fn agent_facts_card(model: &Model) -> Block {
         "Agents and edits",
         vec![Block::Switch {
             label: "Give agents a file's wiki facts before an edit".into(),
-            help: Some("Right before an agent's first edit of a file, CodeWiki gives it a short card with what the wiki note says about that file. It also reminds each agent once of CodeWiki's search tools.".into()),
+            help: Some("Before an agent's first edit of a file, CodeWiki gives it a short card of what the wiki note says about that file, and reminds it once of CodeWiki's search tools.".into()),
             on: model.agents_facts,
             action: Action::AgentsFacts(!model.agents_facts),
             locked: None,
@@ -815,6 +831,7 @@ fn diagnostics(model: &Model) -> Vec<Block> {
                         .log_level_locked
                         .then(|| "Set by CODEWIKI_LOG".to_string()),
                     note: None,
+                    detail: None,
                     // The level is set in this process, at once.
                     typeahead: true,
                 },

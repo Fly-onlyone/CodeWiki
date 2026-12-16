@@ -23,6 +23,18 @@ pub(super) fn caption(text: String, tone: Tone, cx: &App) -> Div {
         .text_color(tone.color(cx))
 }
 
+/// How wide the control's side of a setting row is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Side {
+    /// [`layout::CONTROL_WIDTH`], for a select or a field.
+    Fixed,
+    /// All the room the name leaves, for a value that is shown and may be
+    /// long, such as a folder.
+    Fill,
+    /// The control's own width, for a switch: the name and help take the rest.
+    Fit,
+}
+
 /// The row of one setting: its name, with a line of help under it, and its
 /// control beside them.
 pub(super) fn setting_row(
@@ -32,32 +44,42 @@ pub(super) fn setting_row(
     under: Option<(String, Tone)>,
     cx: &App,
 ) -> AnyElement {
-    row(label, help, control, under, false, cx)
+    row(label, help, control, under, Side::Fixed, cx)
 }
 
-/// [`setting_row`], with the choice of how wide the control's side is:
-/// `fill` gives it all the room that is left, for a value that is shown and
-/// may be long, such as a folder.
+/// [`setting_row`], with the choice of how wide the control's side is. The
+/// name and help take the room the control leaves, and never less than
+/// [`layout::LABEL_WIDTH`]: in a pane too narrow for both, the control moves
+/// to a line of its own under them.
 pub(super) fn row(
     label: &str,
     help: &Option<String>,
     control: impl IntoElement,
     under: Option<(String, Tone)>,
-    fill: bool,
+    side: Side,
     cx: &App,
 ) -> AnyElement {
     let muted = cx.theme().muted_foreground;
     // A control is 40 px high and the name one line of 22: this puts the
     // name on the middle line of the control.
     let name_top = (text_field::HEIGHT - 14.0 * 1.57) / 2.0;
+    // Under a control that is only as wide as itself, a long caption would
+    // widen that side: it goes under the help instead.
+    let (beside_name, beside_control) = match side {
+        Side::Fit => (under, None),
+        Side::Fixed | Side::Fill => (None, under),
+    };
     h_flex()
+        .flex_wrap()
         .items_start()
         .gap(px(layout::ROW_GAP))
         .py(px(layout::ROW_SPACING / 2.0))
         .child(
             v_flex()
-                .w(px(layout::LABEL_WIDTH))
-                .flex_shrink_0()
+                // A value that fills its side takes the room the name would.
+                .flex_grow(if side == Side::Fill { 0. } else { 1. })
+                .flex_basis(px(layout::LABEL_WIDTH))
+                .min_w(px(layout::LABEL_WIDTH))
                 .pt(px(name_top))
                 .gap(px(2.))
                 .child(
@@ -66,20 +88,20 @@ pub(super) fn row(
                 )
                 .when_some(help.clone(), |name, help| {
                     name.child(surfaces::text(Variant::Caption, help).text_color(muted))
+                })
+                .when_some(beside_name, |name, (text, tone)| {
+                    name.child(caption(text, tone, cx))
                 }),
         )
         .child(
             v_flex()
-                .map(|side| {
-                    if fill {
-                        side.flex_1()
-                    } else {
-                        side.w(px(layout::CONTROL_WIDTH))
-                    }
+                .map(|column| match side {
+                    Side::Fill => column.flex_1().min_w_0(),
+                    Side::Fixed => column.w(px(layout::CONTROL_WIDTH)).flex_shrink_0(),
+                    Side::Fit => column.flex_none(),
                 })
-                .min_w_0()
                 .child(control)
-                .when_some(under, |column, (text, tone)| {
+                .when_some(beside_control, |column, (text, tone)| {
                     column.child(caption(text, tone, cx))
                 }),
         )

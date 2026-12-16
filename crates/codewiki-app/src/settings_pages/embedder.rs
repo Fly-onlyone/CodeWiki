@@ -183,6 +183,7 @@ pub(super) fn model_rows(model: &Model, settings: &Value) -> Vec<Block> {
                     .collect(),
                 locked: lock(model, settings, entry),
                 note: None,
+                detail: None,
                 // A choice is a request to the backend.
                 typeahead: false,
             });

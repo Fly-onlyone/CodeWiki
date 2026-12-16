@@ -18,7 +18,9 @@ pub const PANE_PADDING: f32 = 32.0;
 pub const PANE_MEASURE: f32 = 760.0;
 
 /// A row of one setting: its name and help at the left, its control at the
-/// right, and the room between the two.
+/// right, and the room between the two. The name and help take what the
+/// control leaves and never less than `LABEL_WIDTH`; below that, the control
+/// moves under them.
 pub const LABEL_WIDTH: f32 = 240.0;
 pub const CONTROL_WIDTH: f32 = 360.0;
 pub const ROW_GAP: f32 = 24.0;

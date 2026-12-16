@@ -383,7 +383,7 @@ fn checks_only_the_agents_sections_of_an_explained_note() {
         base: explanations::brief(root, note).unwrap().base,
         sections: vec![Written {
             heading: "How it works".into(),
-            text: "A file imports another as `./util/text`. The shapes once lived in `crates/lib/src/gone.rs`. A build writes `dist/x.js`.".into(),
+            text: "A file imports another as `./util/text`. The shapes once lived in `crates/lib/src/gone.rs`. A build writes `dist/x.js`. A test of another repository reads its note `01-Core/engine/OrderBook.md`, as this one lands in `01-Core/shapes/shapes.md`.".into(),
         }],
         model: Some("test-agent".into()),
         ..Submission::default()
@@ -400,7 +400,9 @@ fn checks_only_the_agents_sections_of_an_explained_note() {
         .collect();
     // The rules' sections still say what the source's comment says
     // (`crates/lib/shapes.toml`, a file a user may add): no drift there. Nor
-    // is `dist/x.js`, in a folder the scan skips.
+    // is `dist/x.js`, in a folder the scan skips, nor a note's path in the
+    // vault, which names an example when no such note is there: notes are
+    // linked with `[[...]]`, which the broken-link rule checks.
     assert_eq!(
         dead,
         ["`crates/lib/src/gone.rs` is not in the repository"],

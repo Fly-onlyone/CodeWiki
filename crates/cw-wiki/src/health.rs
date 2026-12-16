@@ -547,10 +547,13 @@ pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
                 // computer and not on another, and a note must get the same
                 // answer on each.
                 let first = path.split('/').next().unwrap_or(path);
-                if (dirs.contains(first)
-                    || hashes.contains_key(first)
-                    || first == VAULT_DIR
-                    || vault.join(first).exists())
+                let in_repo = dirs.contains(first) || hashes.contains_key(first);
+                // A path from a folder of the vault to a note that is not
+                // there names an example (a fixture's `01-Core/engine/x.md`):
+                // a note is linked with `[[...]]`, which the broken-link rule
+                // checks, not quoted.
+                let example_note = !in_repo && path.ends_with(".md");
+                if (in_repo || first == VAULT_DIR || (vault.join(first).exists() && !example_note))
                     && !hashes.contains_key(path)
                     && !dirs.contains(path)
                     // Ignored paths (the vault, build output) are not indexed

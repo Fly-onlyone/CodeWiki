@@ -10,7 +10,6 @@
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-graph/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-illustrate/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-index/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-llm/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-mermaid/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-parse/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-server/src" isTestSource="false" />
@@ -23,9 +22,9 @@
       <sourceFolder url="file://$MODULE_DIR$/crates/codewiki/tests" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-embed/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-embed/tests" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/crates/cw-llm/tests" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-update/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-telemetry/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cw-client/tests" isTestSource="true" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />

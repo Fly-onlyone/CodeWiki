@@ -1,4 +1,4 @@
-# Install the packaged release into a clean Windows guest, use it the way a
+﻿# Install the packaged release into a clean Windows guest, use it the way a
 # user would, uninstall it, and keep the evidence. Run after
 # scripts\package.ps1 and (once) scripts\vm\provision.ps1:
 #   pwsh scripts\vm\test-release.ps1
@@ -92,13 +92,18 @@ param(
     # parts, and the setup they stand on (the list is $NoGpuCases below;
     # -Only given too adds to it). A case outside the list is not run.
     [switch]$NoGpuSubset,
-    # Also photograph the app for the user guide (cases GS1 to GS14, off by
+    # Also photograph the app for the user guide (cases GS1 to GS14, GS11 to GS13 among them, off by
     # default so that an ordinary pass is no longer): window client area
     # 1536x820, cropped to the window, as PNG under screenshots\guide\. The
     # cases need what the ones they stand on make; run them with
     # -Only "<those>,GS*". Pictures that are taken inside another case
     # (RV1, RC1, RC2, TT1, DV1, AV1, RV2) are taken only when this is set.
-    [switch]$GuideShots
+    [switch]$GuideShots,
+    # Case SC1: how many source files its TypeScript repository has (a quarter as many test files
+    # and one barrel are added), and the seconds `codewiki update` may take on it. A budget of 0
+    # only records the time; set it from the time measured on the fixed build.
+    [int]$ScanFiles = 2000,
+    [int]$ScanBudgetSeconds = 0
 )
 $ErrorActionPreference = "Stop"
 # The pass without a graphics card runs these. Each id has been run outside
@@ -116,12 +121,16 @@ $ErrorActionPreference = "Stop"
 # ids above it and not yet run on a guest: prove it with -Only first. The cases of 0.9.0 that
 # draw nothing (NV1, PV4 to PV6, MC1, EH1 to EH7, DT1), the tray menu (TR8) and the diagram
 # dialog's motion (MT6, inside DV1) are for the full pass.
+# 0.9.1 adds what it draws: the settings rows (SS1), the notes about tests and CI (TN1, CN1), the diagram
+# after a zoom or a theme change (PF1), the search by title (PF2), To explain, the Tests page and a code
+# block (PF3), the keys (KY1) and the find card in a narrow pane (FC1). VM1, SK1 and SC1 draw nothing.
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
     "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "WT1", "LK1", "TT1", "PN1", "Z1", "G3", "TH1",
     "HM3", "HM4", "HS1", "HS2", "HS3", "OU1", "ER1",
-    "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1"
+    "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1",
+    "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1"
 )
 # "pwsh -File ... -Only A1,C1" hands the list over as one text.
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
@@ -4692,11 +4701,16 @@ $global:LASTEXITCODE = 0
     # drifts, the window then never matches its earlier picture, and every
     # closed viewer looked like a link that had been followed.
     Invoke-GuestScript -Script 'New-Item -ItemType Directory -Force "$env:APPDATA\CodeWiki" | Out-Null; Set-Content "$env:APPDATA\CodeWiki\sidebar.txt" hidden -NoNewline; Set-Content "$env:APPDATA\CodeWiki\details.txt" hidden -NoNewline; Set-Content "$env:APPDATA\CodeWiki\backdrop.txt" off -NoNewline' | Out-Null
+    $dvMark = Get-AppLogMark
     Start-GuestApp -Arguments $demo, $flowName
     # The diagram is drawn off the UI thread: a placeholder shows first, and
     # the app writes a line when the drawn diagrams have arrived.
     Wait-AppPage -TimeoutSec 25 -AndFilled diagrams
     Hold-For 1.5 -Reason "the page's entrance animation"
+    # merman 0.12 follows Mermaid 12 and picks the ELK layout, which was left out of the build: every
+    # flowchart failed with "render session lacks capability layout-elk" (fix cefc3af, Dagre as the
+    # layout). A line of the app's log with those words fails the case, drawn or not.
+    $layoutLines = @(Get-AppLogSince $dvMark "capability layout")
     $info = Get-GuestWindowInfo "codewiki-app"
     if (-not $info) { throw "the app has no window" }
     $note = Shot "diagram-note"
@@ -4729,8 +4743,8 @@ $global:LASTEXITCODE = 0
         if ($found) { break }
     }
     if (-not $found) {
-        Add-Result -Id "DV1" -Title "Open a diagram in the viewer, and close it" -Expect "a click on the diagram opens the viewer" -Status note -Shots @($note) `
-            -Observed "$attempts clicks down the note's column found nothing that opens over the window and closes with Escape; read the screenshot: whether the note shows a drawn diagram (a placeholder or the source means it was not drawn in time)"
+        Add-Result -Id "DV1" -Title "Open a diagram in the viewer, and close it" -Expect "a click on the diagram opens the viewer; no 'capability layout' line in the app's log" -Status $(if ($layoutLines.Count) { "fail" } else { "note" }) -Shots @($note) `
+            -Observed "$attempts clicks down the note's column found nothing that opens over the window and closes with Escape; lines of the app's log with 'capability layout': $($layoutLines.Count)$(if ($layoutLines.Count) { ' (' + $layoutLines[0] + ')' }); read the screenshot: whether the note shows a drawn diagram (a placeholder or the source means it was not drawn in time)"
     } else {
         Send-Click -X $found[0] -Y $found[1]
         Wait-ScreenSettled -TimeoutSec 8
@@ -4740,8 +4754,8 @@ $global:LASTEXITCODE = 0
         $closed = Shot "diagram-viewer-closed"
         $after = Get-ImageChange $base (Join-Path $shots $closed)
         Add-Result -Id "DV1" -Title "Open a diagram in the viewer, and close it" -Expect "the viewer opens over the note and Escape closes it" `
-            -Status $(if ($after -lt 0.005) { "pass" } else { "fail" }) -Shots @($note, $open, $closed) `
-            -Observed "the flow note '$flowName' of a three-crate workspace built in the guest; a click at ($($found[0]),$($found[1])) after $attempts tries opened something that covers the window, and Escape brought back the note (change from before: $([math]::Round($after * 100, 2)) percent of sampled pixels); read the screenshots: the second must be the diagram viewer (header 'Scroll to zoom, drag to move', a percentage, zoom buttons), sharp after the wait, the third the note"
+            -Status $(if ($after -lt 0.005 -and $layoutLines.Count -eq 0) { "pass" } else { "fail" }) -Shots @($note, $open, $closed) `
+            -Observed "the flow note '$flowName' of a three-crate workspace built in the guest; lines of the app's log with 'capability layout' (the layout engine missing from the build): $($layoutLines.Count)$(if ($layoutLines.Count) { ' (' + $layoutLines[0] + ')' }); a click at ($($found[0]),$($found[1])) after $attempts tries opened something that covers the window, and Escape brought back the note (change from before: $([math]::Round($after * 100, 2)) percent of sampled pixels); read the screenshots: the second must be the diagram viewer (header 'Scroll to zoom, drag to move', a percentage, zoom buttons), sharp after the wait, the third the note"
 
         # MT6, the diagram dialog's entrance: the viewer rises when the diagram is clicked. The app is
         # started again with every motion stretched eight times and the click at the point that opened
@@ -6978,6 +6992,1202 @@ $update | ForEach-Object { 'update says: ' + $_ }
         -Status $(if ($kept -and $all) { "pass" } else { "fail" }) -Output $run.Output `
         -Observed "retire proposal '$(& $line 'retire id')': after 'codewiki approve <id> --keep 06-Notes/Text Only.md' Old Service kept: $(& $line 'Old Service kept'), Text Only kept: $(& $line 'Text Only kept'), proposals waiting: $(& $line 'waiting after'); with the mode all, a hand-edited note and a changed file synced by 'codewiki update': a line 'Approved N proposals (approve everything is on).': $(& $line 'approved line'), waiting after: $(& $line 'waiting under all'), the note carries the new text: $(& $line 'note carries the new text')"
 }
+
+# ---------------------------------------------------------------- 0.9.1: the fixes of 0.9.0, and the cases owed since 0.8
+# Cases VM1, SK1, SS1, SC1 (and the check added to DV1) each fail on a 0.9.0 package and pass on
+# 0.9.1: they use only what 0.9.0 has (the command line, the MCP tools, the app's views) besides the
+# behaviour that was fixed. TN1, CN1, PF1 to PF3, KY1 and FC1 were owed by earlier releases (ROADMAP,
+# "P5 Notes about tests", "P5 Notes about CI", and the findings of PR #21 that no case saw). They sit
+# here, after the cases that install git (WK1 to NV1), because VM1 needs git; none of the others does.
+#
+# What each case needs from the others (an -Only list keeps these): the install and the first start
+# (C1, C5, E1; with -Hardened also S1, SX, S3 before them), D2 for the wiki of cw-core ($noteName,
+# $guestRepo), E3 so that cw-core is the registered repository; the rest build their own repository
+# in the guest, and the first of them that runs also brings git and the backend.
+#   VM1  C1 C5          (the package; git is installed by the case)
+#   SK1  C1 C5
+#   SS1  C1 C5 D2
+#   SC1  C1 C5
+#   TN1, CN1, PF1, PF2  C1 C5 (a repository of their own: tn-demo, made by the first that runs)
+#   PF3, KY1, FC1       C1 C5 D2
+#   GS11 to GS13        C1 C5, with -GuideShots
+
+# ---------------------------------------------------------------- host helpers for pictures
+# The share of a region's sampled pixels that differ clearly from the region's commonest colour:
+# how much is drawn in it. A region that went blank has none. -Region is left, top, width, height
+# in the screenshot's pixels.
+function Get-RegionInk {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int[]]$Region)
+    Add-Type -AssemblyName System.Drawing
+    $bitmap = New-Object System.Drawing.Bitmap $Path
+    try {
+        $x0 = [math]::Max(0, $Region[0]); $y0 = [math]::Max(0, $Region[1])
+        $x1 = [math]::Min($bitmap.Width, $Region[0] + $Region[2]); $y1 = [math]::Min($bitmap.Height, $Region[1] + $Region[3])
+        $counts = @{}
+        $represent = @{}
+        $samples = New-Object System.Collections.Generic.List[System.Drawing.Color]
+        for ($y = $y0; $y -lt $y1; $y += 3) {
+            for ($x = $x0; $x -lt $x1; $x += 3) {
+                $pixel = $bitmap.GetPixel($x, $y)
+                $key = (($pixel.R -shr 4) * 256) + (($pixel.G -shr 4) * 16) + ($pixel.B -shr 4)
+                $counts[$key] = 1 + [int]$counts[$key]
+                if (-not $represent.ContainsKey($key)) { $represent[$key] = $pixel }
+                $samples.Add($pixel)
+            }
+        }
+        if ($samples.Count -eq 0) { return 0 }
+        $commonest = ($counts.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Key
+        $base = $represent[$commonest]
+        $ink = 0
+        foreach ($pixel in $samples) {
+            if ([math]::Abs($pixel.R - $base.R) + [math]::Abs($pixel.G - $base.G) + [math]::Abs($pixel.B - $base.B) -gt 60) { $ink += 1 }
+        }
+        $ink / $samples.Count
+    } finally {
+        $bitmap.Dispose()
+    }
+}
+
+# The box of what differs between two screenshots in a region (left, top, width, height): left,
+# top, right and bottom of the pixels that differ clearly, or $null when none does. With -Band, only
+# the first -Band rows from the topmost row that differs count: the topmost thing that changed (a
+# card at the top of a pane) without what changed below it.
+function Get-ChangedBounds {
+    param([Parameter(Mandatory)][string]$A, [Parameter(Mandatory)][string]$B, [Parameter(Mandatory)][int[]]$Region, [int]$Band = 0)
+    Add-Type -AssemblyName System.Drawing
+    $first = New-Object System.Drawing.Bitmap $A
+    $second = New-Object System.Drawing.Bitmap $B
+    try {
+        $x0 = [math]::Max(0, $Region[0]); $y0 = [math]::Max(0, $Region[1])
+        $x1 = [math]::Min([math]::Min($first.Width, $second.Width), $Region[0] + $Region[2])
+        $y1 = [math]::Min([math]::Min($first.Height, $second.Height), $Region[1] + $Region[3])
+        $differs = {
+            param($x, $y)
+            $p = $first.GetPixel($x, $y); $q = $second.GetPixel($x, $y)
+            [math]::Abs($p.R - $q.R) + [math]::Abs($p.G - $q.G) + [math]::Abs($p.B - $q.B) -gt 60
+        }
+        $top = -1
+        for ($y = $y0; $y -lt $y1 -and $top -lt 0; $y += 3) {
+            for ($x = $x0; $x -lt $x1; $x += 3) { if (& $differs $x $y) { $top = $y; break } }
+        }
+        if ($top -lt 0) { return $null }
+        $limit = if ($Band -gt 0) { [math]::Min($y1, $top + $Band) } else { $y1 }
+        $left = $x1; $right = -1; $bottom = $top
+        for ($y = $top; $y -lt $limit; $y += 3) {
+            for ($x = $x0; $x -lt $x1; $x += 3) {
+                if (& $differs $x $y) {
+                    if ($x -lt $left) { $left = $x }
+                    if ($x -gt $right) { $right = $x }
+                    $bottom = $y
+                }
+            }
+        }
+        [pscustomobject]@{ Left = $left; Top = $top; Right = $right; Bottom = $bottom; Width = $right - $left; Height = $bottom - $top }
+    } finally {
+        $first.Dispose()
+        $second.Dispose()
+    }
+}
+
+# How far the help text of each lit switch of a Settings page reaches. A lit switch is found by its
+# track (a run of blue pixels about 34 px wide, where the card's right edge is); the help text is
+# what stands under the label of that row, left of the track. Returns, for each switch, where its
+# label and help start and end (in the app's own pixels) and the Extent of the help: how wide its
+# longest line is. Before 0.9.1 a row's name and help sat in a column fixed at 240 px; since then
+# they take what the control leaves. -Info is the window as Get-GuestWindowInfo gives it.
+function Get-SwitchHelpExtent {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Info)
+    Add-Type -AssemblyName System.Drawing
+    $s = $Info.Scale
+    $bitmap = New-Object System.Drawing.Bitmap $Path
+    try {
+        # The tracks are in the right part of the card, which is 760 px wide at most.
+        $xFrom = $Info.Left + [int](500 * $s)
+        $xTo = [math]::Min($bitmap.Width - 1, $Info.Left + [int]([math]::Min($Info.Width / $s - 8, 1100) * $s))
+        $yFrom = $Info.Top + [int](50 * $s)
+        $yTo = [math]::Min($bitmap.Height - 1, $Info.Top + $Info.Height - 1)
+        $rows = @()
+        for ($y = $yFrom; $y -le $yTo; $y += 2) {
+            $run = 0; $best = 0; $bestStart = 0; $start = 0
+            for ($x = $xFrom; $x -le $xTo; $x += 2) {
+                $p = $bitmap.GetPixel($x, $y)
+                if ($p.B -gt 130 -and ($p.B - $p.R) -gt 70 -and ($p.B - $p.G) -gt 25) {
+                    if ($run -eq 0) { $start = $x }
+                    $run += 1
+                    if ($run -gt $best) { $best = $run; $bestStart = $start }
+                } else { $run = 0 }
+            }
+            if ($best * 2 -ge [int](24 * $s) -and $best * 2 -le [int](46 * $s)) { $rows += [pscustomobject]@{ Y = $y; Start = $bestStart } }
+        }
+        # Rows that follow each other are one switch.
+        $found = @()
+        $group = @()
+        foreach ($row in $rows) {
+            if ($group.Count -and $row.Y - $group[-1].Y -gt 4) { $found += , @($group); $group = @() }
+            $group += $row
+        }
+        if ($group.Count) { $found += , @($group) }
+        $isText = {
+            param($p, $bg)
+            [math]::Abs($p.R - $bg.R) + [math]::Abs($p.G - $bg.G) + [math]::Abs($p.B - $bg.B) -gt 90
+        }
+        foreach ($rowsOfSwitch in $found) {
+            $height = $rowsOfSwitch.Count * 2
+            if ($height -lt [int](8 * $s) -or $height -gt [int](20 * $s)) { continue }
+            $yc = [int](($rowsOfSwitch[0].Y + $rowsOfSwitch[-1].Y) / 2)
+            $trackLeft = ($rowsOfSwitch | Measure-Object Start -Minimum).Minimum
+            $bg = $bitmap.GetPixel($trackLeft - [int](8 * $s), $yc)
+            $limitX = $trackLeft - [int](12 * $s)
+            $labelLeft = $null
+            for ($x = $Info.Left + [int](284 * $s); $x -lt $limitX -and $null -eq $labelLeft; $x++) {
+                for ($y = $yc - [int](9 * $s); $y -le $yc + [int](9 * $s); $y++) {
+                    if (& $isText $bitmap.GetPixel($x, $y) $bg) { $labelLeft = $x; break }
+                }
+            }
+            if ($null -eq $labelLeft) { continue }
+            $helpRight = $null
+            for ($x = $limitX; $x -gt $labelLeft -and $null -eq $helpRight; $x--) {
+                for ($y = $yc + [int](14 * $s); $y -le $yc + [int](62 * $s); $y++) {
+                    if ($y -ge $bitmap.Height) { break }
+                    if (& $isText $bitmap.GetPixel($x, $y) $bg) { $helpRight = $x; break }
+                }
+            }
+            if ($null -eq $helpRight) { continue }
+            [pscustomobject]@{
+                SwitchY = $yc - $Info.Top; TrackLeft = [int](($trackLeft - $Info.Left) / $s)
+                TextLeft = [int](($labelLeft - $Info.Left) / $s); HelpRight = [int](($helpRight - $Info.Left) / $s)
+                Extent = [int](($helpRight - $labelLeft) / $s)
+            }
+        }
+    } finally {
+        $bitmap.Dispose()
+    }
+}
+
+# ---------------------------------------------------------------- VM1, the wiki's metadata under git readers
+# 0.9.0 saved notes.jsonl, registry.json and manifest.json in place. git maps a file over 32 KB to
+# hash it, and Windows refuses to cut a mapped file short: a note's submit failed with "os error
+# 1224" while a `git status` ran (Sentry CODEWIKI-M), and the failure left the note's file changed
+# and its record not, so that the note looked edited by hand and every later write of it waited for
+# the owner as a proposal (fixes 837d646 and bc9d7b7: the files are written whole under another name
+# and put in place, and a submit that cannot save its record puts the note back). The case makes a
+# repository whose wiki has 200 module notes (notes.jsonl about 150 KB), commits it to git, runs a
+# loop of `git status` in a process of its own, has 12 bridges submit 6 notes each at the same time
+# and read the brief and submit again, and holds a mapped view of the three files across one more
+# submit. Needs git (it installs it), the backend and the bridge; no window.
+Test-Case "VM1" "Wiki metadata while git reads it" "12 bridges submit 72 notes at once under a loop of git status and one more with the three files mapped: no 'os error 1224', no 'Not saved', every note saved and saved again, no proposal queued, no draft file left" {
+    Confirm-GuestGit
+    Initialize-GuestBackend
+    Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-flood.ps1") -GuestDirectory $script:Vm.GuestDir
+    Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-tool.ps1") -GuestDirectory $script:Vm.GuestDir
+    $dir = "$guestHome\repos\vm-vault"
+    $out = "$guestHome\repos\vm-vault-out"
+    try {
+        $made = Invoke-GuestScript -TimeoutSec 1200 -Script ((Get-PvGuestScript) + (@'
+$dir = '{{DIR}}'
+$out = '{{OUT}}'
+Remove-Item -Recurse -Force $dir, $out -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $out | Out-Null
+Write-Text (Join-Path $dir 'Cargo.toml') "[package]`nname = `"vm-vault`"`nversion = `"0.1.0`"`nedition = `"2021`"`n"
+$lib = New-Object System.Text.StringBuilder
+[void]$lib.Append("//! A crate of many small modules, so that its wiki has many notes.`n")
+foreach ($n in 1..200) {
+    $name = 'm{0:d3}' -f $n
+    [void]$lib.Append("pub mod $name;`n")
+    Write-Text (Join-Path $dir "src\$name.rs") ("//! Module $n of the crate.`n`n/// Adds $n to a number.`npub fn add_$n(x: u64) -> u64 { x + $n }`n`n/// Multiplies a number by $n.`npub fn mul_$n(x: u64) -> u64 { x * $n }`n")
+}
+Write-Text (Join-Path $dir 'src\lib.rs') $lib.ToString()
+Invoke-Cli $dir @('init') | Out-Null
+Invoke-Cli $dir @('update') | Out-Null
+$vault = Join-Path $dir 'obsidian'
+$notes = @(Get-ChildItem $vault -Recurse -File -Filter '* Module.md')
+"module notes: $($notes.Count)"
+"notes.jsonl bytes: $((Get-Item (Join-Path $vault '.codewiki\notes.jsonl')).Length)"
+# The wiki is committed, so that a git status has to read its files when they change.
+Invoke-Git $dir @('init', '-q', '-b', 'main')
+Invoke-Git $dir @('add', '-A')
+Invoke-Git $dir @('commit', '-q', '-m', 'code and wiki')
+$paths = @($notes | Sort-Object Name | ForEach-Object { $_.FullName.Substring($vault.Length + 1).Replace('\', '/') })
+foreach ($w in 0..11) { Set-Content -LiteralPath (Join-Path $out "list$w.txt") @($paths[($w * 6)..($w * 6 + 5)]) }
+Set-Content -LiteralPath (Join-Path $out 'list-map.txt') @($paths[100])
+'built'
+'@).Replace('{{DIR}}', $dir).Replace('{{OUT}}', $out))
+        if ($made.Output -notmatch "built") { throw "the vault repository could not be made: $($made.Output) $($made.Stderr)" }
+        $moduleNotes = if ($made.Output -match "module notes: (\d+)") { [int]$Matches[1] } else { 0 }
+        $bytes = if ($made.Output -match "notes\.jsonl bytes: (\d+)") { [int64]$Matches[1] } else { 0 }
+        if ($moduleNotes -lt 150 -or $bytes -le 32768) {
+            Add-Result -Id "VM1" -Title "Wiki metadata while git reads it" -Expect "a wiki of at least 150 notes whose notes.jsonl is over 32 KB" -Status fail -Output $made.Output `
+                -Observed "the fixture is too small to be a test: $moduleNotes module notes, notes.jsonl $bytes bytes"
+            return
+        }
+        $run = Invoke-GuestScript -TimeoutSec 1800 -Script (@'
+$dir = '{{DIR}}'
+$out = '{{OUT}}'
+$mcp = '{{MCP}}'
+$tools = '{{TOOLS}}'
+$flood = Join-Path $tools 'mcp-flood.ps1'
+$vault = Join-Path $dir 'obsidian'
+function Quote($path) { '"' + $path + '"' }
+$stop = Join-Path $out 'stop.txt'
+Remove-Item $stop, (Join-Path $out 'gitloop.txt') -ErrorAction SilentlyContinue
+$logs = Join-Path $env:LOCALAPPDATA 'CodeWiki\logs'
+function Count-1224 { @(Get-ChildItem $logs -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object { Select-String -Path $_.FullName -Pattern 'os error 1224' -SimpleMatch -ErrorAction SilentlyContinue }).Count }
+$before1224 = Count-1224
+# A loop of git status in a process of its own, from before the first submit to after the last.
+$loop = Join-Path $out 'gitloop.ps1'
+Set-Content -LiteralPath $loop @(
+    'param($Dir, $Stop, $Log)',
+    '$git = "$env:ProgramFiles\Git\cmd\git.exe"',
+    '$runs = 0; $failed = 0',
+    'while (-not (Test-Path -LiteralPath $Stop)) { $text = & $git -C $Dir status --porcelain 2>&1; $runs += 1; if ($LASTEXITCODE -ne 0) { $failed += 1 } }',
+    'Set-Content -LiteralPath $Log "runs=$runs failed=$failed"'
+)
+$reader = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote $loop), '-Dir', (Quote $dir), '-Stop', (Quote $stop), '-Log', (Quote (Join-Path $out 'gitloop.txt'))) -WindowStyle Hidden -PassThru
+Start-Sleep -Milliseconds 1500
+$workers = @(foreach ($w in 0..11) {
+    $spec = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote $flood), '-Mcp', (Quote $mcp), '-Repo', (Quote $dir), '-List', (Quote (Join-Path $out "list$w.txt")), '-Tag', "w$w", '-Again')
+    Start-Process powershell.exe -ArgumentList $spec -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $out "w$w.txt") -RedirectStandardError (Join-Path $out "w$w.err")
+})
+$workers | Wait-Process -Timeout 900 -ErrorAction SilentlyContinue
+"workers still running: $(@($workers | Where-Object { -not $_.HasExited }).Count)"
+foreach ($worker in $workers) { if (-not $worker.HasExited) { $worker.Kill() } }
+# One more submit while the three files are mapped, as git maps one.
+$streams = @(); $maps = @(); $views = @()
+try {
+    foreach ($name in 'manifest.json', 'notes.jsonl', 'registry.json') {
+        $stream = New-Object System.IO.FileStream((Join-Path $vault ".codewiki\$name"), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]'ReadWrite, Delete'))
+        $streams += $stream
+        $map = [System.IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, $null, 0, [System.IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read, [System.IO.HandleInheritability]::None, $true)
+        $maps += $map
+        $view = $map.CreateViewAccessor(0, 0, [System.IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read)
+        [void]$view.ReadByte(0)
+        $views += $view
+    }
+    "mapped files: $($views.Count)"
+    $spec = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote $flood), '-Mcp', (Quote $mcp), '-Repo', (Quote $dir), '-List', (Quote (Join-Path $out 'list-map.txt')), '-Tag', 'map', '-Again')
+    $mapped = Start-Process powershell.exe -ArgumentList $spec -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $out 'map.txt') -RedirectStandardError (Join-Path $out 'map.err')
+    [void]$mapped.WaitForExit(300000)
+} catch {
+    "mapping failed: $($_.Exception.Message)"
+} finally {
+    foreach ($item in @($views) + @($maps) + @($streams)) { try { $item.Dispose() } catch { } }
+}
+New-Item -ItemType File -Force $stop | Out-Null
+[void]$reader.WaitForExit(60000)
+if (-not $reader.HasExited) { $reader.Kill() }
+$loopText = if (Test-Path (Join-Path $out 'gitloop.txt')) { (Get-Content (Join-Path $out 'gitloop.txt') -Raw).Trim() } else { 'runs=0 failed=0' }
+"git status loop: $loopText"
+foreach ($file in Get-ChildItem $out -Filter '*.txt' | Where-Object { $_.Name -match '^w\d+\.txt$' }) {
+    Get-Content -LiteralPath $file.FullName | ForEach-Object { "worker: $_" }
+}
+if (Test-Path (Join-Path $out 'map.txt')) { Get-Content -LiteralPath (Join-Path $out 'map.txt') | ForEach-Object { "mapped: $_" } }
+foreach ($file in Get-ChildItem $out -Filter '*.err' | Where-Object { (Get-Item $_.FullName).Length -gt 0 }) {
+    "worker stderr: $($file.Name): $((Get-Content -LiteralPath $file.FullName -TotalCount 2) -join ' | ')"
+}
+"log lines about the error 1224, new: $((Count-1224) - $before1224)"
+$left = @(Get-ChildItem (Join-Path $vault '.codewiki') -Recurse -Force -File | Where-Object { $_.Name -match '\.(draft|tmp)$' })
+"draft files left: $($left.Count)$(if ($left.Count) { ' (' + (($left | ForEach-Object Name) -join ', ') + ')' })"
+"files in .codewiki: $((Get-ChildItem (Join-Path $vault '.codewiki') -File -Force | ForEach-Object Name) -join ', ')"
+$proposals = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $(Join-Path $tools 'mcp-tool.ps1') -Mcp $mcp -Repo $dir -Tool get_proposals 2>&1 | ForEach-Object { "$_" }) -join ' '
+"get_proposals: $($proposals -replace '\s+', ' ')"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{OUT}}', $out).Replace('{{MCP}}', "$guestTarget\codewiki-mcp.exe").Replace('{{TOOLS}}', $script:Vm.GuestDir)
+        $text = $run.Output
+        $lines = @($text -split "`r?`n" | Where-Object { $_.Trim() })
+        $submits = @($lines | Where-Object { $_ -match '^worker: submit: ' })
+        $saved = @($submits | Where-Object { $_ -match '=> Saved ' })
+        $again = @($lines | Where-Object { $_ -match '^worker: resubmit: ' })
+        $againSaved = @($again | Where-Object { $_ -match '=> Saved ' })
+        $mappedLines = @($lines | Where-Object { $_ -match '^mapped: (submit|resubmit): ' })
+        $mappedSaved = @($mappedLines | Where-Object { $_ -match '=> Saved ' })
+        $notSaved = @($lines | Where-Object { $_ -match '^(worker|mapped): (submit|resubmit|brief): ' -and $_ -notmatch '=> Saved ' })
+        $line = { param($key) if ($text -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $logged = [int]("0" + ((& $line "log lines about the error 1224, new") -replace '^(\d+).*', '$1'))
+        $has1224 = @($lines | Where-Object { $_ -match '^(worker|mapped)' -and $_ -match '1224' }).Count -gt 0 -or $logged -gt 0
+        $refused = @($lines | Where-Object { $_ -match 'Not saved' })
+        $drafts = [int]("0" + ((& $line "draft files left") -replace '^(\d+).*', '$1'))
+        $proposalsWait = (& $line "get_proposals") -notmatch '^No proposal waits'
+        $loopRuns = if ((& $line "git status loop") -match 'runs=(\d+)') { [int]$Matches[1] } else { 0 }
+        $mapped = (& $line "mapped files") -eq "3"
+        $ok = $submits.Count -ge 72 -and $saved.Count -eq $submits.Count -and $again.Count -eq $saved.Count -and $againSaved.Count -eq $again.Count -and
+            $mappedLines.Count -ge 2 -and $mappedSaved.Count -eq $mappedLines.Count -and
+            $notSaved.Count -eq 0 -and -not $has1224 -and $refused.Count -eq 0 -and $drafts -eq 0 -and -not $proposalsWait -and $loopRuns -ge 10 -and $mapped
+        Add-Result -Id "VM1" -Title "Wiki metadata while git reads it" -Expect "every submit and every submit again answers Saved; no os error 1224 anywhere; no proposal; no draft file left" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Output $text `
+            -Observed "a wiki of $moduleNotes module notes, notes.jsonl $bytes bytes, committed to git; a loop of git status ran $loopRuns times in its own process; submits answered Saved: $($saved.Count) of $($submits.Count) (72 asked: 12 bridges, 6 notes each), submits again: $($againSaved.Count) of $($again.Count); with the three files mapped across one more note: $($mappedSaved.Count) of $($mappedLines.Count) answers Saved (mapped: $mapped); lines that did not answer Saved: $($notSaved.Count)$(if ($notSaved.Count) { ' (first: ' + $notSaved[0] + ')' }); '1224' in a worker's answer or a new log line: $has1224; get_proposals: '$(& $line 'get_proposals')'; draft files left: $drafts; workers still running at the end: $(& $line 'workers still running')"
+    } finally {
+        Remove-GuestProjects "vm-vault"
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$out' -ErrorAction SilentlyContinue" | Out-Null
+    }
+}
+
+# ---------------------------------------------------------------- SK1, a search of every kind lists notes
+# 0.9.0 read one pool of candidates for notes, symbols and files together; a symbol's text is short
+# and a note's long, so the symbols won on both rankings and filled the pool: a search for a word
+# that 70 symbols and 3 notes have listed no note at all, in the command line, in search_codebase
+# and in the toolbar's suggestions (fix 678d0f6: each kind is ranked alone and the places dealt out
+# in turns, two notes, two symbols, one file of every five).
+Test-Case "SK1" "A search of every kind lists notes" "'codewiki search quartz' and search_codebase with no kind list at least one note among their first 10 hits, though 70 symbols carry the word" {
+    Initialize-GuestBackend
+    Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-tool.ps1") -GuestDirectory $script:Vm.GuestDir
+    $dir = "$guestHome\repos\sk-demo"
+    $arguments = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"query":"quartz","limit":10}'))
+    try {
+        $run = Invoke-GuestScript -TimeoutSec 900 -Script ((Get-PvGuestScript) + (@'
+$dir = '{{DIR}}'
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+Write-Text (Join-Path $dir 'Cargo.toml') "[package]`nname = `"sk-demo`"`nversion = `"0.1.0`"`nedition = `"2021`"`ndescription = `"Demo crate`"`n"
+Write-Text (Join-Path $dir 'src\lib.rs') "//! Demo crate.`npub mod probes;`npub mod quartz;`npub mod quartz_cutter;`npub mod quartz_polish;`n"
+$probes = New-Object System.Text.StringBuilder
+[void]$probes.Append("//! Probes of the quartz kit.`n")
+foreach ($n in 1..70) { [void]$probes.Append("`n/// Probe $n of the quartz kit.`npub fn quartz_probe_$n() {}`n") }
+Write-Text (Join-Path $dir 'src\probes.rs') $probes.ToString()
+Write-Text (Join-Path $dir 'src\quartz.rs') "//! Quartz, the stone this crate is about.`n`n/// How hard quartz is.`npub fn hardness() -> u32 { 7 }`n"
+Write-Text (Join-Path $dir 'src\quartz_cutter.rs') "//! Cutting quartz.`n`n/// The angle a quartz cutter holds.`npub fn angle() -> u32 { 45 }`n"
+Write-Text (Join-Path $dir 'src\quartz_polish.rs') "//! Polishing quartz.`n`n/// The grit used to polish quartz.`npub fn grit() -> u32 { 800 }`n"
+Invoke-Cli $dir @('init') | Out-Null
+Invoke-Cli $dir @('update') | Out-Null
+Push-Location $dir
+$json = (& '{{EXE}}' --json search quartz --limit 10 2>&1 | ForEach-Object { "$_" }) -join "`n"
+"cli exit: $LASTEXITCODE"
+Pop-Location
+$kinds = @([regex]::Matches($json, '"kind"\s*:\s*"(\w+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 10)
+"cli kinds: $($kinds -join ',')"
+$tool = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '{{TOOLS}}\mcp-tool.ps1' -Mcp '{{MCP}}' -Repo $dir -Tool search_codebase -Arguments '{{ARGS}}' 2>&1 | ForEach-Object { "$_" }) -join "`n"
+$kinds = @([regex]::Matches($tool, '"kind"\s*:\s*"(\w+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 10)
+"mcp kinds: $($kinds -join ',')"
+"mcp error: $(if ($tool -match '^tool error') { $tool } else { '' })"
+$symbols = @(Select-String -Path (Join-Path $dir 'src\probes.rs') -Pattern 'pub fn quartz_probe_' -SimpleMatch).Count
+"symbols with the word: $symbols"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\codewiki.exe").Replace('{{MCP}}', "$guestTarget\codewiki-mcp.exe").Replace('{{TOOLS}}', $script:Vm.GuestDir).Replace('{{ARGS}}', $arguments))
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $cli = @((& $line "cli kinds") -split ',' | Where-Object { $_ })
+        $mcpKinds = @((& $line "mcp kinds") -split ',' | Where-Object { $_ })
+        $symbols = [int]("0" + (& $line "symbols with the word"))
+        $ok = $symbols -ge 60 -and ($cli -contains "note") -and ($mcpKinds -contains "note")
+        Add-Result -Id "SK1" -Title "A search of every kind lists notes" -Expect "at least one note among the first 10 hits of 'codewiki search quartz' and of search_codebase without a kind" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
+            -Observed "$symbols symbols named for the word and 3 notes with it in their title; the command line's first $($cli.Count) hits by kind: $($cli -join ', '); search_codebase's first $($mcpKinds.Count): $($mcpKinds -join ', ')$(if (& $line 'mcp error') { '; the tool said: ' + (& $line 'mcp error') })"
+    } finally {
+        Remove-GuestProjects "sk-demo"
+    }
+}
+
+# ---------------------------------------------------------------- SS1, a setting's help uses the room
+# Until 0.9.0 the name and help of a settings row sat in a column fixed at 240 px: a switch row
+# wrapped its help into five to eight lines beside empty room. Fix 60f3b32: the text takes what the
+# control leaves (240 px at least), a switch sits flush right, in a narrow pane the control moves
+# under the text, and Proposal review keeps in its help only what holds for every mode while a line
+# under the select tells what the chosen mode does. The app shows no row geometry, so the script
+# finds each lit switch in the picture by its track (blue, about 34 px wide) and measures how far
+# the help text under its label reaches: more than 290 px where it was 240 at most. The caption is
+# found by what differs between the page with the mode Ask me and with Auto review: before 0.9.1
+# only the select's own text, a box about as high as the select; with the caption, the lines under
+# it, and what stands below them moves. The window is 992 px wide and as wide as the screen allows
+# up to 1400 (a screen of 1024 px has no wider window: the two then differ in nothing).
+Test-Case "SS1" "A setting's help uses the room its control leaves" "in a narrow and in a wide window the help under a lit switch's label reaches over 290 px from it, and the Proposal review select has a caption under it that changes with its mode" {
+    $kept = @{}
+    foreach ($name in "agents-facts.txt", "agents-open.txt", "agents-close.txt", "proposal-review.txt", "auto-explain.txt") { $kept[$name] = Get-GuestSetting $name }
+    $backdropBefore = Get-GuestSetting "backdrop.txt" prefs
+    $themeBefore = Get-GuestSetting "theme.txt" prefs
+    $taken = @()
+    try {
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "theme.txt" "(none)" prefs
+        foreach ($name in "agents-facts.txt", "agents-open.txt", "agents-close.txt", "proposal-review.txt", "auto-explain.txt") { Set-GuestSetting $name "(none)" }
+        $sizes = @()
+        $measured = @()
+        foreach ($case in @(@{ Name = "narrow"; Wide = $false }, @{ Name = "wide"; Wide = $true })) {
+            Stop-GuestApp
+            Start-GuestApp -Arguments $guestRepo, "settings:repositories"
+            Wait-AppPage -TimeoutSec 15
+            Hold-For 1.5 -Reason "the page's entrance animation"
+            $screen = (Get-GuestWindowInfo "codewiki-app").Screen
+            $width = if ($case.Wide) { [math]::Max(992, [math]::Min(1400, $screen.Width - 32)) } else { 992 }
+            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width $width -Height 688
+            if (-not $info) { throw "the app has no window" }
+            Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
+            Wait-ScreenSettled -TimeoutSec 1
+            Send-Scroll -30; Wait-ScreenSettled -TimeoutSec 3
+            Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+            Wait-ScreenSettled -TimeoutSec 2
+            $shot = Shot "settings-room-$($case.Name)"; $taken += $shot
+            $switches = @(Get-SwitchHelpExtent -Path (Join-Path $shots $shot) -Info $info)
+            $widest = if ($switches) { ($switches | Measure-Object Extent -Maximum).Maximum } else { 0 }
+            $sizes += "$($case.Name) window $width px: $($switches.Count) lit switches found$(if ($switches) { ', help reaching ' + (($switches | ForEach-Object { "$($_.Extent) px (label at $($_.TextLeft), switch at $($_.TrackLeft))" }) -join '; ') })"
+            $measured += [pscustomobject]@{ Name = $case.Name; Widest = $widest; Count = $switches.Count }
+        }
+        # The select's caption: the page with each mode, scrolled the way PV1 scrolls it.
+        $modes = @()
+        foreach ($mode in @(@{ Name = "ask"; File = "(none)" }, @{ Name = "auto"; File = "auto" })) {
+            Set-GuestSetting "proposal-review.txt" $mode.File
+            Stop-GuestApp
+            Start-GuestApp -Arguments $guestRepo, "settings:repositories"
+            Wait-AppPage -TimeoutSec 15
+            Hold-For 1.5 -Reason "the page's entrance animation"
+            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width $width -Height 688
+            Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
+            Wait-ScreenSettled -TimeoutSec 1
+            Send-Scroll (-$settingsNotches); Wait-ScreenSettled -TimeoutSec 3
+            Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+            Wait-ScreenSettled -TimeoutSec 2
+            $shot = Shot "proposal-review-mode-$($mode.Name)"; $taken += $shot
+            $modes += $shot
+        }
+        $page = @(($info.Left + [int](280 * $info.Scale)), ($info.Top + [int](40 * $info.Scale)), [int](($info.Width - 300) * $info.Scale), [int](($info.Height - 40) * $info.Scale))
+        $bounds = Get-ChangedBounds -A (Join-Path $shots $modes[0]) -B (Join-Path $shots $modes[1]) -Region $page
+        $caption = $bounds -and $bounds.Height -ge [int](70 * $info.Scale)
+        $room = @($measured | Where-Object { $_.Count -gt 0 -and $_.Widest -ge 290 }).Count -eq 2
+        $none = @($measured | Where-Object { $_.Count -eq 0 })
+        Add-Result -Id "SS1" -Title "A setting's help uses the room its control leaves" -Expect "the help text under a lit switch's label reaches over 290 px in both windows (240 at most before 0.9.1); the pages of Ask me and Auto review differ over more than the select's own box" `
+            -Status $(if ($room -and $caption) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "$($sizes -join '; '); Proposal review, Ask me against Auto review at $width px: the changed box is $(if ($bounds) { "$($bounds.Width) x $($bounds.Height) px (a caption and what moves below it: 70 px or more high)" } else { 'empty' })$(if ($none) { '; a window in which no lit switch was found: ' + (($none | ForEach-Object Name) -join ', ') + ', read its picture' }); read the screenshots: the first two are Settings > Repositories scrolled to its end at 992 px and at the wide width: in the cards 'Agents and the project list' and 'Agents and edits' the help under each switch's label runs wide, in two or three lines, with the switch at the right edge of the card, never a narrow column of five to eight lines; the last two are the same page scrolled to Proposal review with the mode Ask me and Auto review: the select reads Ask me, then Auto review, with a caption under it ('Every proposal waits for you.' in the first, 'When a session with the CodeWiki plugin starts, a reviewer agent approves what it can check ...' in the second) and the help above it holding only what is true for every mode"
+    } finally {
+        Stop-GuestApp
+        foreach ($name in $kept.Keys) { Set-GuestSetting $name $kept[$name] }
+        Set-GuestSetting "backdrop.txt" $backdropBefore prefs
+        Set-GuestSetting "theme.txt" $themeBefore prefs
+    }
+}
+
+# ---------------------------------------------------------------- SC1, a large TypeScript repository is scanned in time
+# 4,000 files that import one barrel took 570 s to scan on 0.9.0 and about 1.3 s after the fix of
+# the resolver's glob search (PR #21 and its follow-up: a glob index instead of a search for each
+# import). The case makes $ScanFiles source files in folders of 50 (each importing two lower
+# ones), a barrel src/index.ts that re-exports them all, and a quarter as many tests that import the
+# barrel, and times `codewiki update` from a wiki that does not exist yet. With
+# $ScanBudgetSeconds 0 the time is only recorded (a note); above 0 it is the limit.
+Test-Case "SC1" "A large TypeScript repository is scanned in time" "codewiki update of $ScanFiles source files, a barrel and a quarter as many tests finishes, within the budget when there is one" {
+    $dir = "$guestHome\repos\scan-demo"
+    try {
+        $run = Invoke-GuestScript -TimeoutSec 3000 -Script ((Get-PvGuestScript) + (@'
+$dir = '{{DIR}}'
+$count = {{COUNT}}
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force (Join-Path $dir 'src'), (Join-Path $dir 'tests') | Out-Null
+Write-Text (Join-Path $dir 'package.json') "{ `"name`": `"scan-demo`", `"version`": `"1.0.0`", `"private`": true }`n"
+Write-Text (Join-Path $dir 'tsconfig.json') "{ `"compilerOptions`": { `"target`": `"es2020`", `"module`": `"commonjs`", `"strict`": true } }`n"
+function Rel($k) { 'd{0:d3}/m{1:d5}' -f [int][math]::Floor($k / 50), $k }
+$barrel = New-Object System.Text.StringBuilder
+$clock = [System.Diagnostics.Stopwatch]::StartNew()
+for ($i = 0; $i -lt $count; $i++) {
+    $imports = ''
+    $body = "  return $i;"
+    if ($i -ge 2) {
+        $a = ($i * 13 + 1) % $i; $b = ($i * 29 + 5) % $i
+        if ($b -eq $a) { $b = ($a + 1) % $i }
+        $imports = "import { f$a } from `"../$(Rel $a)`";`nimport { f$b } from `"../$(Rel $b)`";`n`n"
+        $body = "  return f$a(x) + f$b(x) + $i;"
+    }
+    $folder = Join-Path (Join-Path $dir 'src') ('d{0:d3}' -f [int][math]::Floor($i / 50))
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    $file = Join-Path $folder ('m{0:d5}.ts' -f $i)
+    [IO.File]::WriteAllText($file, "${imports}export function f$i(x: number): number {`n$body`n}`n", $plain)
+    [void]$barrel.Append("export * from `"./$(Rel $i)`";`n")
+}
+[IO.File]::WriteAllText((Join-Path $dir 'src\index.ts'), $barrel.ToString(), $plain)
+for ($t = 0; $t -lt [int][math]::Floor($count / 4); $t++) {
+    $k = ($t * 4) % $count
+    [IO.File]::WriteAllText((Join-Path $dir ('tests\t{0:d4}.test.ts' -f $t)), "import { f$k } from `"../src/index`";`n`ndescribe(`"t$t`", () => {`n  it(`"calls f$k`", () => {`n    expect(f$k(1)).toBeGreaterThan(0);`n  });`n});`n", $plain)
+}
+"files written: $(@(Get-ChildItem $dir -Recurse -File -Filter '*.ts').Count) in $([math]::Round($clock.Elapsed.TotalSeconds, 1)) s"
+Invoke-Cli $dir @('init') | Out-Null
+"init exit: $LASTEXITCODE"
+$clock = [System.Diagnostics.Stopwatch]::StartNew()
+Push-Location $dir
+& '{{EXE}}' update 2>&1 | Out-Null
+$exit = $LASTEXITCODE
+Pop-Location
+"update exit: $exit"
+"update seconds: $([math]::Round($clock.Elapsed.TotalSeconds, 1))"
+"notes: $(@(Get-ChildItem (Join-Path $dir 'obsidian') -Recurse -File -Filter '*.md' -ErrorAction SilentlyContinue).Count)"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $dir).Replace('{{COUNT}}', "$ScanFiles").Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+        $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $seconds = if ((& $line "update seconds") -match '^[\d\.]+$') { [double](& $line "update seconds") } else { -1 }
+        $exit = & $line "update exit"
+        $status = if ($seconds -lt 0 -or $exit -ne "0") { "fail" } elseif ($ScanBudgetSeconds -gt 0) { if ($seconds -le $ScanBudgetSeconds) { "pass" } else { "fail" } } else { "note" }
+        Add-Result -Id "SC1" -Title "A large TypeScript repository is scanned in time" -Expect "update of $ScanFiles files finishes with exit 0$(if ($ScanBudgetSeconds -gt 0) { " within $ScanBudgetSeconds s" } else { ' (no budget set: the time is recorded)' })" `
+            -Status $status -Output $run.Output `
+            -Observed "$ScanFiles source files in folders of 50 (each importing two lower ones), src/index.ts re-exporting all of them and $([int][math]::Floor($ScanFiles / 4)) test files importing it; 'codewiki update' exit $exit in $seconds s ($(& $line 'files written')); $(& $line 'notes') notes written; budget $(if ($ScanBudgetSeconds -gt 0) { "$ScanBudgetSeconds s" } else { 'none yet: set -ScanBudgetSeconds from the time measured on the fixed build' })"
+    } finally {
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
+    }
+}
+
+# ---------------------------------------------------------------- tn-demo, the repository of TN1, CN1, PF1, PF2 and GS11 to GS13
+# A Rust crate with two modules and two integration test files, and two workflows: ci.yml has three
+# jobs, two of which `needs` the first (a Jobs flowchart), release.yml starts on a tag. Its wiki is
+# made with init and update, then two notes are explained through the bridge, as an agent does:
+# "Math Module" with all its sections (the tests section too), "Text Module" with its first section
+# only, so that it waits as `incomplete`. It is made once and taken away after the last of these
+# cases that runs (the way PV1 to PV3 share their crate). The app registers it when it opens it.
+$tnDir = "$guestHome\repos\tn-demo"
+$tnReady = $false
+$tnNames = @{}
+function Initialize-TnDemo {
+    if ($script:tnReady) { return }
+    Initialize-GuestBackend
+    Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-flood.ps1") -GuestDirectory $script:Vm.GuestDir
+    Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-tool.ps1") -GuestDirectory $script:Vm.GuestDir
+    $made = Invoke-GuestScript -TimeoutSec 900 -Script ((Get-PvGuestScript) + (@'
+$dir = '{{DIR}}'
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+Write-Text (Join-Path $dir 'Cargo.toml') "[package]`nname = `"tn-demo`"`nversion = `"0.1.0`"`nedition = `"2021`"`ndescription = `"Demo crate with tests and CI`"`n"
+Write-Text (Join-Path $dir 'src\lib.rs') "//! Demo crate with tests and CI.`npub mod math;`npub mod text;`n"
+Write-Text (Join-Path $dir 'src\math.rs') "//! Arithmetic helpers.`n`n/// Doubles a number.`npub fn double(x: u64) -> u64 { x * 2 }`n`n/// Adds two numbers.`npub fn add(a: u64, b: u64) -> u64 { a + b }`n"
+Write-Text (Join-Path $dir 'src\text.rs') "//! Text helpers.`n`n/// Shouts a word.`npub fn shout(word: &str) -> String { word.to_uppercase() }`n"
+Write-Text (Join-Path $dir 'tests\math.rs') "use tn_demo::math::{add, double};`n`n#[test]`nfn doubles() { assert_eq!(double(2), 4); }`n`n#[test]`nfn adds() { assert_eq!(add(1, 2), 3); }`n"
+Write-Text (Join-Path $dir 'tests\text.rs') "use tn_demo::text::shout;`n`n#[test]`nfn shouts() { assert_eq!(shout(`"a`"), `"A`"); }`n"
+$ci = @(
+    'name: ci', 'on:', '  push:', '    branches: [main]', '  pull_request:', 'jobs:',
+    '  build:', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v4', '      - run: cargo build',
+    '  test:', '    needs: build', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v4', '      - run: cargo test',
+    '  lint:', '    needs: build', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v4', '      - run: cargo clippy'
+) -join "`n"
+Write-Text (Join-Path $dir '.github\workflows\ci.yml') ($ci + "`n")
+$release = @(
+    'name: release', 'on:', '  push:', '    tags: [''v*'']', 'jobs:',
+    '  publish:', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v4', '      - run: cargo build --release'
+) -join "`n"
+Write-Text (Join-Path $dir '.github\workflows\release.yml') ($release + "`n")
+Invoke-Cli $dir @('init') | Out-Null
+Invoke-Cli $dir @('update') | Out-Null
+$vault = Join-Path $dir 'obsidian'
+$fence = [string][char]96 * 3 + 'mermaid'
+$find = { param($filter) Get-ChildItem $vault -Recurse -File -Filter $filter | Sort-Object Name | Select-Object -First 1 }
+$suite = & $find 'Tests of *.md'
+$math = & $find 'Math Module.md'
+$text = & $find 'Text Module.md'
+$testing = & $find 'Testing.md'
+$ciNote = & $find 'CI Workflow (ci.yml).md'
+$releaseNote = & $find 'CI Workflow (release.yml).md'
+$guide = & $find 'From Push to Release.md'
+"suite note: $(if ($suite) { $suite.BaseName } else { 'none' })"
+"code note: $(if ($math) { $math.BaseName } else { 'none' })"
+"text note: $(if ($text) { $text.BaseName } else { 'none' })"
+"testing note: $(if ($testing) { $testing.BaseName } else { 'none' })"
+"workflow note: $(if ($ciNote) { $ciNote.BaseName } else { 'none' })"
+"release note: $(if ($releaseNote) { $releaseNote.BaseName } else { 'none' })"
+"guide note: $(if ($guide) { $guide.BaseName } else { 'none' })"
+"math tested by: $(if ($math) { (Get-Content $math.FullName -Raw).Contains('## Tested by') } else { $false })"
+"workflow jobs diagram: $(if ($ciNote) { (Get-Content $ciNote.FullName -Raw).Contains($fence) } else { $false })"
+"guide diagram: $(if ($guide) { (Get-Content $guide.FullName -Raw).Contains($fence) } else { $false })"
+$rel = { param($file) $file.FullName.Substring($vault.Length + 1).Replace('\', '/') }
+if ($math) { Set-Content -LiteralPath '{{TOOLS}}\tn-math.txt' (& $rel $math) }
+if ($text) { Set-Content -LiteralPath '{{TOOLS}}\tn-text.txt' (& $rel $text) }
+'built'
+'@).Replace('{{DIR}}', $tnDir).Replace('{{TOOLS}}', $script:Vm.GuestDir))
+    if ($made.Output -notmatch "built") { throw "the demo repository could not be made: $($made.Output) $($made.Stderr)" }
+    $explained = Invoke-GuestScript -TimeoutSec 900 -Script (@'
+$flood = '{{TOOLS}}\mcp-flood.ps1'
+foreach ($step in @(@('tn-math.txt', 'math', $true), @('tn-text.txt', 'text', $false))) {
+    $list = Join-Path '{{TOOLS}}' $step[0]
+    if (-not (Test-Path -LiteralPath $list)) { "explained $($step[1]): no list"; continue }
+    $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $flood, '-Mcp', '{{MCP}}', '-Repo', '{{DIR}}', '-List', $list, '-Tag', $step[1])
+    if ($step[2]) { $arguments += '-AllSections' }
+    & powershell.exe @arguments 2>&1 | ForEach-Object { "explained $($step[1]): $_" }
+}
+$vault = '{{DIR}}\obsidian'
+$math = Get-ChildItem $vault -Recurse -File -Filter 'Math Module.md' | Select-Object -First 1
+$text = Get-ChildItem $vault -Recurse -File -Filter 'Text Module.md' | Select-Object -First 1
+"math has the tests section: $(if ($math) { (Get-Content $math.FullName -Raw).Contains('## What the tests protect') } else { $false })"
+"text has the tests section: $(if ($text) { (Get-Content $text.FullName -Raw).Contains('## What the tests protect') } else { $false })"
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $tnDir).Replace('{{TOOLS}}', $script:Vm.GuestDir).Replace('{{MCP}}', "$guestTarget\codewiki-mcp.exe")
+    $text = $made.Output + "`n" + $explained.Output
+    $line = { param($key) if ($text -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+    $script:tnNames = @{
+        Suite = & $line "suite note"; Code = & $line "code note"; Text = & $line "text note"; Testing = & $line "testing note"
+        Workflow = & $line "workflow note"; Release = & $line "release note"; Guide = & $line "guide note"
+        MathTestedBy = (& $line "math tested by") -eq "True"; JobsDiagram = (& $line "workflow jobs diagram") -eq "True"; GuideDiagram = (& $line "guide diagram") -eq "True"
+        MathTests = (& $line "math has the tests section") -eq "True"; TextTests = (& $line "text has the tests section") -eq "True"
+        Output = $text
+    }
+    $script:tnReady = $true
+}
+function Complete-TnCase {
+    param([string]$Id)
+    $order = @("TN1", "CN1", "PF1", "PF2")
+    if ($GuideShots) { $order += @("GS11", "GS12", "GS13") }
+    $later = @($order | Select-Object -Skip ([array]::IndexOf($order, $Id) + 1) | Where-Object { Test-Selected $_ })
+    if ($later.Count -eq 0 -and $script:tnReady) {
+        Stop-GuestApp
+        Remove-GuestProjects "tn-demo"
+        $script:tnReady = $false
+    }
+}
+
+# Start the app on a note or a view of a repository, wait for its page and place the window (992
+# wide unless -Width says otherwise) with the pointer out of the way; returns the screenshot's
+# name, whether the log said the page was drawn (and its diagrams, with -Diagrams) and the window.
+function Show-DemoPage {
+    param(
+        [Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string]$View, [Parameter(Mandatory)][string]$Kind,
+        [Parameter(Mandatory)][string]$Name, [switch]$Diagrams, [int]$Width = 992, [int]$Notches = 0
+    )
+    Stop-GuestApp
+    Start-GuestApp -Arguments $Dir, $View
+    $line = Wait-AppPage -Kind $Kind -TimeoutSec 25 -AndFilled $(if ($Diagrams) { "diagrams" } else { "" }) -PassThru
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width $Width -Height 688
+    if (-not $info) { throw "the app has no window" }
+    if ($Notches) {
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
+        Wait-ScreenSettled -TimeoutSec 1
+        Send-Scroll (-$Notches); Wait-ScreenSettled -TimeoutSec 3
+    }
+    Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+    Wait-ScreenSettled -TimeoutSec 3
+    [pscustomobject]@{ Shot = (Shot $Name); Drawn = [bool]$line; Info = $info }
+}
+
+# ---------------------------------------------------------------- TN1, the notes about tests
+# 0.9.0 wrote them (a suite note for each folder of test files, "Tested by" and "What the tests
+# protect" in the notes of tested code, the operations note "Testing", the Tests page with a link
+# from each test file to its suite note, the stat "Without the section about their tests" on the
+# page of notes that wait), and no case read them in the running app. The script decides that each
+# page was drawn (the app's log), that the files hold the sections, that a click on a test file of
+# the Tests page opens the suite note, and that the queue lists the note whose explanation lacks
+# the tests section. What each page looks like is for the pictures.
+Test-Case "TN1" "The notes about tests, in the app" "the suite note, a tested code note, the Testing note, the Tests page and the page of waiting notes are drawn; a click on a test file of the Tests page opens its suite note; a note explained without the tests section waits as incomplete" {
+    Initialize-TnDemo
+    $tn = $script:tnNames
+    $panesBefore = Get-GuestPanes
+    $taken = @(); $drawn = @()
+    try {
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "sidebar.txt" "shown" prefs
+        Set-GuestSetting "details.txt" "shown" prefs
+        if ($tn.Suite -eq "none" -or -not $tn.Suite) {
+            Add-Result -Id "TN1" -Title "The notes about tests, in the app" -Expect "the demo wiki has a suite note" -Status fail -Output $tn.Output `
+                -Observed "the wiki of the demo crate (two test files in tests/) has no note 'Tests of ...'; see the output for the notes it has"
+            return
+        }
+        foreach ($item in @(@{ Name = $tn.Suite; Slug = "suite-note" }, @{ Name = $tn.Code; Slug = "code-note-tested-by" }, @{ Name = $tn.Testing; Slug = "testing-note" })) {
+            $page = Show-DemoPage -Dir $tnDir -View $item.Name -Kind "note $($item.Name)" -Name $item.Slug
+            $taken += $page.Shot; $drawn += "$($item.Name): $($page.Drawn)"
+        }
+        # The Tests page; the first column of its table links each test file to its suite note.
+        $page = Show-DemoPage -Dir $tnDir -View "tests:" -Kind "generated" -Name "tests-page"
+        $taken += $page.Shot; $drawn += "Tests page: $($page.Drawn)"
+        $info = $page.Info
+        $mark = Get-AppLogMark
+        $opened = $null; $clicked = $null
+        $step = [int](26 * $info.Scale)
+        for ($y = $info.Top + [int](230 * $info.Scale); $y -lt $info.Top + [int](560 * $info.Scale) -and -not $opened; $y += $step) {
+            Send-Click -X ($info.Left + [int](345 * $info.Scale)) -Y $y
+            $opened = Wait-AppPage -Navigated -Kind "note $($tn.Suite)" -Since $mark -TimeoutSec 2 -PassThru
+            if ($opened) { $clicked = $y - $info.Top }
+        }
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "tests-link-opened"
+        # The page of notes that wait, in a narrow window: the stat for notes without their tests section.
+        $page = Show-DemoPage -Dir $tnDir -View "waiting:" -Kind "waiting" -Name "waiting-narrow"
+        $taken += $page.Shot; $drawn += "To explain: $($page.Drawn)"
+        $queue = Invoke-GuestScript -TimeoutSec 300 -Script (@'
+(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '{{TOOLS}}\mcp-tool.ps1' -Mcp '{{MCP}}' -Repo '{{DIR}}' -Tool list_waiting_notes -Arguments '{{ARGS}}' 2>&1 | ForEach-Object { "$_" }) -join "`n"
+'@).Replace('{{TOOLS}}', $script:Vm.GuestDir).Replace('{{MCP}}', "$guestTarget\codewiki-mcp.exe").Replace('{{DIR}}', $tnDir).Replace('{{ARGS}}', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"files":["src/text.rs"],"limit":5}')))
+        $incompleteListed = $queue.Output -match "What the tests protect"
+        $ok = (-not ($drawn | Where-Object { $_ -match ": False$" })) -and $tn.MathTestedBy -and $tn.MathTests -and -not $tn.TextTests -and [bool]$opened -and $incompleteListed
+        Add-Result -Id "TN1" -Title "The notes about tests, in the app" -Expect "every page drawn; the code note holds 'Tested by' and 'What the tests protect'; the Tests page's link opens the suite note; the queue names the note without its tests section" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken -Output ($tn.Output + "`n" + $queue.Output) `
+            -Observed "pages drawn by the app's log: $($drawn -join '; '); '$($tn.Code)' holds 'Tested by': $($tn.MathTestedBy) and 'What the tests protect' (explained with every section): $($tn.MathTests); '$($tn.Text)' (explained with its first section only) holds the tests section: $($tn.TextTests); a click in the first column of the Tests page at y=$clicked opened the suite note '$($tn.Suite)': $([bool]$opened); list_waiting_notes names the missing tests section: $incompleteListed; read the screenshots in order: 1 '$($tn.Suite)' is a note of the kind suite (title, Source listing the test files, the commands that run them, a link to Testing); 2 '$($tn.Code)' has 'Tested by' naming the test files with their suite and command, and 'What the tests protect' with its text; 3 'Testing' tells how the tests run; 4 the Tests page, its stat tiles then a table whose first column holds the test files as links in the code font, the widest column; 5 the suite note opened by that click; 6 'To explain' at 992 px: its stat tiles include 'Without the section about their tests' with the count 1 and no tile is cut or overlaps another"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "backdrop.txt" "(none)" prefs
+        Restore-GuestPanes $panesBefore
+        Complete-TnCase "TN1"
+    }
+}
+
+# ---------------------------------------------------------------- CN1, the notes about CI
+# A workflow file has a note "CI Workflow (<file>)" whose Jobs section draws the jobs that `needs`
+# another as a flowchart, and "From Push to Release" draws events and workflows. The palette
+# and the sidebar's filter find a workflow's note by its whole name.
+Test-Case "CN1" "The notes about CI, in the app" "the workflow note's Jobs flowchart and the From Push to Release diagram are drawn with no layout error; the palette and the sidebar's filter find 'CI Workflow (...)' by its whole name and open it" {
+    Initialize-TnDemo
+    $tn = $script:tnNames
+    $panesBefore = Get-GuestPanes
+    $taken = @(); $notes = @()
+    try {
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "sidebar.txt" "shown" prefs
+        Set-GuestSetting "details.txt" "shown" prefs
+        if ($tn.Workflow -eq "none" -or -not $tn.Workflow -or $tn.Guide -eq "none" -or -not $tn.Guide) {
+            Add-Result -Id "CN1" -Title "The notes about CI, in the app" -Expect "the demo wiki has a workflow note and From Push to Release" -Status fail -Output $tn.Output `
+                -Observed "the wiki of the demo crate has no note for .github/workflows/ci.yml or no From Push to Release; see the output"
+            return
+        }
+        $mark = Get-AppLogMark
+        $workflow = Show-DemoPage -Dir $tnDir -View $tn.Workflow -Kind "note $($tn.Workflow)" -Name "workflow-note" -Diagrams
+        $taken += $workflow.Shot
+        Move-Pointer -X ($workflow.Info.Left + [int]($workflow.Info.Width / 2)) -Y ($workflow.Info.Top + [int]($workflow.Info.Height / 2))
+        Send-Scroll -5; Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "workflow-note-scrolled"
+        $guide = Show-DemoPage -Dir $tnDir -View $tn.Guide -Kind "note $($tn.Guide)" -Name "push-to-release" -Diagrams
+        $taken += $guide.Shot
+        $layout = @(Get-AppLogSince $mark "capability layout|(diagram|mermaid).*(fail|error)")
+        # The palette, by the whole name: from the wiki map, Enter opens the first row.
+        Stop-GuestApp
+        Start-GuestApp -Arguments $tnDir, "_HOME"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        Wait-ScreenSettled -TimeoutSec 3
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text $tn.Release; Wait-ScreenSettled -TimeoutSec 2
+        $taken += Shot "palette-whole-name"
+        $mark = Get-AppLogMark
+        Send-Keys "enter"
+        $byPalette = [bool](Wait-AppPage -Navigated -Kind "note $($tn.Release)" -Since $mark -TimeoutSec 5 -PassThru)
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $taken += Shot "palette-opened"
+        # The sidebar's filter, by the whole name; a click on the filtered row opens the note.
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "filter notes"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 3
+        Send-Text $tn.Workflow; Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "filter-whole-name"
+        $mark = Get-AppLogMark
+        $byFilter = $false; $rowY = $null
+        foreach ($dy in 0, 1, 2, 3, 4, 5, 6) {
+            $rowY = $info.Top + [int]((190 + 28 * $dy) * $info.Scale)
+            Send-RestedClick -X ($info.Left + [int](124 * $info.Scale)) -Y $rowY -RestSeconds 0.5
+            if (Wait-AppPage -Navigated -Kind "note $($tn.Workflow)" -Since $mark -TimeoutSec 3 -PassThru) { $byFilter = $true; break }
+        }
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "filter-opened"
+        $ok = $workflow.Drawn -and $guide.Drawn -and $layout.Count -eq 0 -and $byPalette -and $byFilter -and $tn.JobsDiagram -and $tn.GuideDiagram
+        Add-Result -Id "CN1" -Title "The notes about CI, in the app" -Expect "both diagrams drawn (the log says so, with no layout error); the palette and the filter open the workflow note by its whole name" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken -Output ($tn.Output + "`n" + ($layout -join "`n")) `
+            -Observed "'$($tn.Workflow)' drawn with its diagrams: $($workflow.Drawn) (its file holds a Mermaid flowchart of the jobs: $($tn.JobsDiagram)); '$($tn.Guide)' drawn with its diagram: $($guide.Drawn) (file holds one: $($tn.GuideDiagram)); log lines about a layout or diagram error since the start: $($layout.Count); the palette, typed '$($tn.Release)', Enter, opened it: $byPalette; the sidebar's filter, typed '$($tn.Workflow)', a click on a row (y=$rowY) opened it: $byFilter; read the screenshots in order: 1 the workflow note ci.yml with its Triggers (push to main, pull request) and the start of Jobs; 2 the same scrolled: the Jobs flowchart drawn, three boxes build, test and lint with arrows from build to test and to lint, then each job's text; 3 'From Push to Release' with a drawn diagram from the events (push, tags) to the workflows ci and release; 4 the palette with the whole name typed, the note as its first row; 5 the note it opened; 6 the sidebar filtered to the workflow notes; 7 the note a click on the row opened"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "backdrop.txt" "(none)" prefs
+        Restore-GuestPanes $panesBefore
+        Complete-TnCase "CN1"
+    }
+}
+
+# ---------------------------------------------------------------- PF1 to PF3, the findings of PR #21
+# 0.9.0 drew a note's diagram at the app's zoom and the display's scale, freed replaced diagram
+# pictures but kept the old one while a new scale draws, ranked a note named like the query first,
+# opened "To explain" scrolled to its top, gave the Tests page's file path the widest column, and set a
+# note's code blocks as large as inline code. The host check of 2026-12-10 did not see a theme change
+# with a diagram open, nor a display scale other than 100%, and no case looked at any of them.
+#
+# PF1: a diagram stays drawn when the zoom changes and when the theme changes with the note open.
+# The state after the live change is compared with the state of a fresh start at that zoom or in
+# that theme (a region of the page, with the background graph off and the pointer out of the way):
+# a diagram that went blank or kept the old size differs over a large part of it. A display scale of
+# 125% cannot be set in the guest without a sign-out (Windows applies it to a running session only
+# for apps that follow the change, and the rig has no sign-out step), so that part of the check is
+# not made: the zoom of the app is the nearest thing, and the record says so.
+Test-Case "PF1" "A diagram stays drawn after a zoom and after a theme change" "with a note's diagram open, Ctrl+wheel to a higher zoom and back, and a theme change from the palette, leave the diagram drawn: the page equals a fresh start at that zoom and in that theme" {
+    Initialize-TnDemo
+    $tn = $script:tnNames
+    $panesBefore = Get-GuestPanes
+    $themeBefore = Get-GuestSetting "theme.txt" prefs
+    $taken = @()
+    try {
+        if ($tn.Guide -eq "none" -or -not $tn.Guide) { throw "the demo wiki has no From Push to Release: $($tn.Output)" }
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "sidebar.txt" "hidden" prefs
+        Set-GuestSetting "details.txt" "hidden" prefs
+        Set-GuestSetting "theme.txt" "(none)" prefs
+        Set-GuestZoom "100"
+        $name = $tn.Guide
+        $first = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-100" -Diagrams
+        $info = $first.Info
+        $body = @(($info.Left + [int](0.1 * $info.Width)), ($info.Top + [int](60 * $info.Scale)), [int](0.8 * $info.Width), ($info.Height - [int](80 * $info.Scale)))
+        $at = { param($file) Join-Path $shots $file }
+        $park = { Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17) }
+        $taken += $first.Shot
+        $inkStart = Get-RegionInk (& $at $first.Shot) $body
+        # Zoom in with Ctrl+wheel, the pointer over the page.
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
+        Wait-ScreenSettled -TimeoutSec 1
+        Send-CtrlWheel 2
+        & $park
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the diagram is drawn again at the new zoom" -PassThru)
+        $zoomed = Get-GuestSetting "zoom.txt" prefs
+        $liveZoom = Shot "diagram-zoomed-live"; $taken += $liveZoom
+        $inkZoom = Get-RegionInk (& $at $liveZoom) $body
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
+        Send-CtrlWheel -2
+        & $park
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the diagram is drawn again at 100%" -PassThru)
+        $liveBack = Shot "diagram-back-live"; $taken += $liveBack
+        # The theme, with the note open: the palette's entry for it.
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "Theme: GitHub Light"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"
+        $themed = [bool](Wait-Until -What "theme.txt holds GitHub Light after the palette's choice" -TimeoutSec 8 -IntervalMs 500 { (Get-GuestSetting "theme.txt" prefs) -eq "GitHub Light" })
+        & $park
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the diagram is drawn again in the new theme" -PassThru)
+        $liveTheme = Shot "diagram-light-live"; $taken += $liveTheme
+        $inkTheme = Get-RegionInk (& $at $liveTheme) $body
+        # Fresh starts at that zoom and in that theme.
+        $level = 0
+        $zoomedUp = [int]::TryParse($zoomed, [ref]$level) -and $level -gt 100
+        Stop-GuestApp
+        Set-GuestSetting "theme.txt" "(none)" prefs
+        Set-GuestZoom $(if ($zoomedUp) { "$level" } else { "125" })
+        $zoomRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-zoom-fresh" -Diagrams
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the fresh page at the zoom stands still" -PassThru)
+        $refZoom = Shot "diagram-zoomed-fresh"; $taken += $refZoom
+        Stop-GuestApp
+        Set-GuestZoom "100"
+        Set-GuestSetting "theme.txt" "GitHub Light" prefs
+        $themeRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-light-fresh" -Diagrams
+        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the fresh page in the theme stands still" -PassThru)
+        $refTheme = Shot "diagram-light-fresh-still"; $taken += $refTheme
+        $changeZoom = Get-ImageChange (& $at $liveZoom) (& $at $refZoom.Shot) -Region $body
+        $changeBack = Get-ImageChange (& $at $first.Shot) (& $at $liveBack) -Region $body
+        $changeTheme = Get-ImageChange (& $at $liveTheme) (& $at $refTheme) -Region $body
+        $lightChanged = (Get-ImageChange (& $at $first.Shot) (& $at $liveTheme) -Region $body) -ge 0.2
+        $ink = $inkZoom -ge 0.5 * $inkStart -and $inkTheme -ge 0.5 * $inkStart
+        $ok = $first.Drawn -and $zoomedUp -and $themed -and $lightChanged -and $changeZoom -le 0.04 -and $changeBack -le 0.04 -and $changeTheme -le 0.04 -and $ink
+        Add-Result -Id "PF1" -Title "A diagram stays drawn after a zoom and after a theme change" -Expect "after a live zoom the page equals a fresh start at that zoom; back at 100% it equals the first picture; after the palette's theme it equals a fresh start in that theme; none of them lost its diagram" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "'$name' with both panes hidden, 992x688, the background graph off. Zoom by Ctrl+wheel two notches: zoom.txt '$zoomed' (above 100: $zoomedUp); the page differs from a fresh start at that zoom over $(Format-Share $changeZoom) of its body (at most 4 percent allowed); back at 100% it differs from the first picture over $(Format-Share $changeBack); theme by the palette's 'Theme: GitHub Light' written: $themed, the picture is clearly another theme: $lightChanged, it differs from a fresh start in that theme over $(Format-Share $changeTheme); ink of the body (share of drawn pixels) $([math]::Round($inkStart * 100, 1)) percent at the start, $([math]::Round($inkZoom * 100, 1)) zoomed, $([math]::Round($inkTheme * 100, 1)) in the light theme (at least half the start's is required). Not made: the same at a display scale of 125%, which needs a sign-out the rig cannot do. Read the screenshots in order: 1 the note at 100% with the diagram drawn from the events to the workflows; 2 the same after zooming in, the diagram larger and sharp, not blank, not the 100% picture scaled; 3 back at 100%, as the first; 4 the light theme with the note open, the diagram drawn in light colours with its text readable; 5 a fresh start at the zoom (as the second); 6 a fresh start in the light theme (as the fourth)"
+    } finally {
+        Stop-GuestApp
+        Set-GuestZoom "100"
+        Set-GuestSetting "theme.txt" $themeBefore prefs
+        Set-GuestSetting "backdrop.txt" "(none)" prefs
+        Restore-GuestPanes $panesBefore
+        Complete-TnCase "PF1"
+    }
+}
+
+# PF2: a note titled like the query is listed first, by the command line and by the toolbar's
+# search (before PR #21 the exact title came behind other hits).
+Test-Case "PF2" "A note titled like the query is listed first" "'codewiki search' with a workflow note's whole title lists that note first, and the toolbar's search opens it with Down and Enter" {
+    Initialize-TnDemo
+    $tn = $script:tnNames
+    $panesBefore = Get-GuestPanes
+    try {
+        if ($tn.Release -eq "none" -or -not $tn.Release) { throw "the demo wiki has no workflow note for release.yml: $($tn.Output)" }
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "sidebar.txt" "shown" prefs
+        Set-GuestSetting "details.txt" "shown" prefs
+        $run = Invoke-GuestScript -TimeoutSec 300 -Script (@'
+Set-Location '{{DIR}}'
+foreach ($query in '{{RELEASE}}', '{{GUIDE}}') {
+    $json = (& '{{EXE}}' --json search $query --limit 5 2>&1 | ForEach-Object { "$_" }) -join "`n"
+    $keys = @([regex]::Matches($json, '"key"\s*:\s*"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+    "first hit of '$query': $(if ($keys) { $keys[0] } else { 'none' })"
+    "hits of '$query': $($keys.Count)"
+}
+$global:LASTEXITCODE = 0
+'@).Replace('{{DIR}}', $tnDir).Replace('{{EXE}}', "$guestTarget\codewiki.exe").Replace('{{RELEASE}}', $tn.Release).Replace('{{GUIDE}}', $tn.Guide)
+        $releaseFirst = $run.Output -match [regex]::Escape("first hit of '$($tn.Release)': ") + "[^\r\n]*" + [regex]::Escape($tn.Release)
+        $guideFirst = $run.Output -match [regex]::Escape("first hit of '$($tn.Guide)': ") + "[^\r\n]*" + [regex]::Escape($tn.Guide)
+        Stop-GuestApp
+        Start-GuestApp -Arguments $tnDir, "_HOME"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $x, $y = Get-LayoutPoint -Info $info -Name "searchField"
+        Send-RestedClick -X $x -Y $y; Wait-ScreenSettled -TimeoutSec 1
+        Send-Text $tn.Release; Wait-ScreenSettled -TimeoutSec 3
+        $listed = Shot "search-whole-title"
+        Send-Keys "down"; Wait-ScreenSettled -TimeoutSec 1
+        $mark = Get-AppLogMark
+        Send-Keys "enter"
+        $opened = [bool](Wait-AppPage -Navigated -Kind "note $($tn.Release)" -Since $mark -TimeoutSec 6 -PassThru)
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $page = Shot "search-whole-title-opened"
+        $ok = $releaseFirst -and $guideFirst -and $opened
+        Add-Result -Id "PF2" -Title "A note titled like the query is listed first" -Expect "the command line's first hit is the note named like the query, for both titles; the toolbar's first suggestion opens it" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($listed, $page) -Output $run.Output `
+            -Observed "the command line: first hit for '$($tn.Release)' is that note: $releaseFirst; for '$($tn.Guide)': $guideFirst; the toolbar's field typed '$($tn.Release)', Down, Enter opened that note: $opened; read the screenshots: 1 the suggestions under the field with the note '$($tn.Release)' as the first row under 'Notes', the other workflow note and the other hits behind it; 2 the note it opened"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "backdrop.txt" "(none)" prefs
+        Restore-GuestPanes $panesBefore
+        Complete-TnCase "PF2"
+    }
+}
+
+# PF3: "To explain" opens scrolled to its top; the Tests page's file column is the widest; a note's
+# code block text is as large as inline code. The last two are for the eye; the first is decided by
+# the picture not moving when the wheel turns up. On cw-core, whose list of waiting notes is long.
+Test-Case "PF3" "To explain opens at its top; the Tests page and a code block" "'Show waiting notes' from a note scrolled down opens the page at its top; the Tests page and a note's code blocks are drawn for the eye" {
+    if (-not $noteName) { throw "D2 produced no note to open" }
+    $panesBefore = Get-GuestPanes
+    try {
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "sidebar.txt" "shown" prefs
+        Set-GuestSetting "details.txt" "shown" prefs
+        $at = { param($file) Join-Path $shots $file }
+        $code = Show-DemoPage -Dir $guestRepo -View "Build and Test" -Kind "note Build and Test" -Name "code-blocks"
+        $info = $code.Info
+        $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](120 * $info.Scale)), [int](380 * $info.Scale), [int](400 * $info.Scale))
+        # Down the long note, then the palette's page of waiting notes.
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
+        Wait-ScreenSettled -TimeoutSec 1
+        Send-Scroll -12; Wait-ScreenSettled -TimeoutSec 3
+        $scrolledDown = Shot "note-scrolled-down"
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "show waiting notes"; Wait-ScreenSettled -TimeoutSec 2
+        $mark = Get-AppLogMark
+        Send-Keys "enter"
+        $drawn = [bool](Wait-AppPage -Navigated -Kind "waiting" -Since $mark -TimeoutSec 10 -PassThru)
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
+        Wait-ScreenSettled -TimeoutSec 3
+        $opened = Shot "waiting-opened"
+        Send-Scroll 20; Wait-ScreenSettled -TimeoutSec 3
+        $top = Shot "waiting-wheel-up"
+        $stayed = (Get-ImageChange (& $at $opened) (& $at $top) -Region $body) -le 0.005
+        Send-Scroll -6; Wait-ScreenSettled -TimeoutSec 3
+        $down = Shot "waiting-wheel-down"
+        $scrolls = (Get-ImageChange (& $at $top) (& $at $down) -Region $body) -ge 0.01
+        # The Tests page, from the palette.
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "show tests"; Wait-ScreenSettled -TimeoutSec 2
+        $mark = Get-AppLogMark
+        Send-Keys "enter"
+        $testsDrawn = [bool](Wait-AppPage -Navigated -Kind "generated" -Since $mark -TimeoutSec 10 -PassThru)
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        Wait-ScreenSettled -TimeoutSec 3
+        $tests = Shot "tests-page-columns"
+        $status = if ($drawn -and $testsDrawn -and $stayed -and $scrolls) { "pass" } elseif ($drawn -and $testsDrawn -and $stayed) { "note" } else { "fail" }
+        Add-Result -Id "PF3" -Title "To explain opens at its top; the Tests page and a code block" -Expect "the page of waiting notes opens at its top after the note was scrolled down: a turn of the wheel up changes nothing; the Tests page and the code blocks are drawn" `
+            -Status $status -Shots @($code.Shot, $scrolledDown, $opened, $top, $down, $tests) `
+            -Observed "palette 'show waiting notes' from 'Build and Test' scrolled down 12 notches: the page was drawn $drawn; a turn of the wheel up (20 notches) left the page as it opened: $stayed; the list scrolls (6 notches down changed it): $scrolls$(if (-not $scrolls) { ' (it is not long enough to scroll here, so the check is weaker: the status is note)' }); the Tests page drawn: $testsDrawn; read the screenshots in order: 1 'Build and Test' at its top, its code blocks in a monospace text as large as the inline code of the sentences around them (the same height of letter, not smaller); 2 the note scrolled down; 3 the page of waiting notes just opened, its heading and stat tiles in view (the top of the page, not the middle of the list); 4 the same after the wheel up, the same picture as the third; 5 the list scrolled a little; 6 the Tests page: the first column (the test file's path, in the code font) is the widest, with no path cut off or wrapped, then Kind, Tests and Run with"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "backdrop.txt" "(none)" prefs
+        Restore-GuestPanes $panesBefore
+    }
+}
+
+# ---------------------------------------------------------------- KY1, keys: tabs and typeahead
+# 0.9.0 keeps one tab stop for the tab bar and the keys Ctrl+Tab and Ctrl+Shift+Tab walk through the
+# tabs; a closed select whose choices apply at once (Theme, Zoom, App log level, Notes per session)
+# picks the choice that the typed letters start. G2 only sent Ctrl+Tab and left it to the eye. The keys
+# are the VM's own keyboard, as a hand's. The tabs differ in what they hold (the wiki map in the
+# first, the page of code health in the second), so a switch shows in the picture.
+Test-Case "KY1" "Ctrl+Tab between tabs, and typeahead in a select" "Ctrl+Tab and Ctrl+Shift+Tab switch between two tabs; typing 'Ayu Mi' and then 'GitHub L' on the closed Theme select picks Ayu Mirage and GitHub Light" {
+    $themeBefore = Get-GuestSetting "theme.txt" prefs
+    $tabsBefore = Get-GuestSetting "tabs.txt" prefs
+    $panesBefore = Get-GuestPanes
+    $taken = @()
+    try {
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "tabs.txt" "(none)" prefs
+        Set-GuestSetting "theme.txt" "(none)" prefs
+        Set-GuestSetting "sidebar.txt" "shown" prefs
+        Set-GuestSetting "details.txt" "shown" prefs
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "_HOME"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](130 * $info.Scale)), [int](($info.Width - 580) * $info.Scale), [int](($info.Height - 150) * $info.Scale))
+        $at = { param($file) Join-Path $shots $file }
+        $park = { Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17) }
+        # A second tab holding another page.
+        Send-Keys "ctrl+t"; Wait-ScreenSettled -TimeoutSec 3
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "show code health"; Wait-ScreenSettled -TimeoutSec 2
+        $mark = Get-AppLogMark
+        Send-Keys "enter"
+        [void](Wait-AppPage -Navigated -Kind "generated" -Since $mark -TimeoutSec 10 -PassThru)
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        & $park; Wait-ScreenSettled -TimeoutSec 3
+        $second = Shot "tabs-second"; $taken += $second
+        Send-Keys "ctrl+tab"; Wait-ScreenSettled -TimeoutSec 3
+        & $park; Wait-ScreenSettled -TimeoutSec 2
+        $first = Shot "tabs-ctrl-tab"; $taken += $first
+        Send-Keys "ctrl+shift+tab"; Wait-ScreenSettled -TimeoutSec 3
+        & $park; Wait-ScreenSettled -TimeoutSec 2
+        $backTo = Shot "tabs-ctrl-shift-tab"; $taken += $backTo
+        $moved = (Get-ImageChange (& $at $second) (& $at $first) -Region $body) -ge 0.03
+        $returned = (Get-ImageChange (& $at $second) (& $at $backTo) -Region $body) -le 0.01
+        # Typeahead on the closed Theme select of Settings > Appearance (its list opens at the
+        # select's middle: the card ends 47 px inside a narrow window and the select is 360 wide).
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "settings:appearance"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $cardRight = [math]::Min(1040, $info.Width / $info.Scale - 47)
+        $selectX = $info.Left + [int](($cardRight - 17 - 180) * $info.Scale); $selectY = $info.Top + [int](198 * $info.Scale)
+        & $park; Wait-ScreenSettled -TimeoutSec 2
+        $closed = Shot "theme-select-closed"; $taken += $closed
+        Send-RestedClick -X $selectX -Y $selectY; Wait-ScreenSettled -TimeoutSec 2
+        $listed = Shot "theme-select-open"; $taken += $listed
+        $opens = (Get-ImageChange (& $at $closed) (& $at $listed)) -ge 0.01
+        $picked = @()
+        foreach ($typed in @(@("Ayu Mi", "Ayu Mirage"), @("GitHub L", "GitHub Light"))) {
+            if (-not $opens) { break }
+            # The list is open after the first click; shut it, then type on the closed select.
+            if ($typed[0] -ne "Ayu Mi") { Send-RestedClick -X $selectX -Y $selectY; Wait-ScreenSettled -TimeoutSec 2 }
+            Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
+            Send-Text $typed[0]
+            $got = [bool](Wait-Until -What "theme.txt holds '$($typed[1])' after typing '$($typed[0])' on the closed select" -TimeoutSec 5 -IntervalMs 500 { (Get-GuestSetting "theme.txt" prefs) -eq $typed[1] })
+            Wait-ScreenSettled -TimeoutSec 2
+            $taken += Shot ("theme-typeahead-" + ($typed[1] -replace ' ', '-').ToLower())
+            $picked += "'$($typed[0])' -> $(if ($got) { $typed[1] } else { Get-GuestSetting 'theme.txt' prefs })"
+        }
+        $typeahead = $opens -and @($picked | Where-Object { $_ -match "-> (Ayu Mirage|GitHub Light)$" }).Count -eq 2
+        $ok = $moved -and $returned -and $typeahead
+        Add-Result -Id "KY1" -Title "Ctrl+Tab between tabs, and typeahead in a select" -Expect "Ctrl+Tab shows the other tab, Ctrl+Shift+Tab the first again; typing a theme's first letters on the closed select writes that theme" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "two tabs (the wiki map, and the code health page opened in the second): Ctrl+Tab changed the page body: $moved; Ctrl+Shift+Tab brought the second tab's page back: $returned; the Theme select opened by a click at ($selectX,$selectY): $opens$(if (-not $opens) { ' (it did not: read the picture for where the select is now)' }); typed on the closed select (after Escape): $($picked -join '; '); read the screenshots in order: 1 the second tab's page (code health table); 2 after Ctrl+Tab the first tab (the wiki map), its tab lit; 3 after Ctrl+Shift+Tab the second tab again, as the first picture; 4 Settings > Appearance with the Theme select closed; 5 the select's list open; 6 the theme Ayu Mirage applied after typing 'Ayu Mi' (a dark blue-grey window), the select reading Ayu Mirage; 7 GitHub Light applied after 'GitHub L'"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "theme.txt" $themeBefore prefs
+        Set-GuestSetting "tabs.txt" $tabsBefore prefs
+        Set-GuestSetting "backdrop.txt" "(none)" prefs
+        Restore-GuestPanes $panesBefore
+    }
+}
+
+# ---------------------------------------------------------------- FC1, the find card in a narrow pane
+# In Edit mode the find card floats over the preview, and the preview is narrow while both side panes
+# are open (at 992 px) or the editor has half the window: the card must stay inside the preview and
+# hold the field and the close button only; as the pane widens, the counter comes back first and then
+# the step buttons. The card is found as the topmost thing that differs between the page with the card
+# open and with it closed (a band 40 px high from its top edge), so that its width can be measured
+# and compared; FB1 left all of it to the eye. The wide state is a window of 1400 px where the
+# screen has room, else both panes hidden, as FB1 does it. Enter and Shift+Enter step.
+Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the card stays inside the preview and is narrower than when the pane is wide, where the counter and the step buttons are back; Enter and Shift+Enter step" {
+    if (-not $noteName) { throw "D2 produced no note to open" }
+    $panesBefore = Get-GuestPanes
+    $taken = @()
+    $at = { param($file) Join-Path $shots $file }
+    try {
+        Stop-GuestApp
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "sidebar.txt" "shown" prefs
+        Set-GuestSetting "details.txt" "shown" prefs
+        Start-GuestApp -Arguments $guestRepo, "edit:$noteName"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        $screenWidth = $info.Screen.Width
+        $measure = {
+            param($label)
+            $info = Get-GuestWindowInfo "codewiki-app"
+            Send-Click -X ($info.Left + [int]($info.Width - 120 * $info.Scale)) -Y ($info.Top + [int](300 * $info.Scale))
+            Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+            Wait-ScreenSettled -TimeoutSec 2
+            $closed = Shot "find-$label-closed"
+            Send-Keys "ctrl+f"; Wait-ScreenSettled -TimeoutSec 2
+            $open = Shot "find-$label-open"
+            $region = @(($info.Left + [int](280 * $info.Scale)), ($info.Top + [int](34 * $info.Scale)), [int](($info.Width - 280) * $info.Scale), [int](($info.Height - 34) * $info.Scale))
+            $box = Get-ChangedBounds -A (& $at $closed) -B (& $at $open) -Region $region -Band ([int](40 * $info.Scale))
+            Send-Text "the"; Wait-ScreenSettled -TimeoutSec 2
+            $typed = Shot "find-$label-typed"
+            Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 2
+            $next = Shot "find-$label-enter"
+            Send-Keys "shift+enter"; Wait-ScreenSettled -TimeoutSec 2
+            $previous = Shot "find-$label-shift-enter"
+            $steps = (Get-ImageChange (& $at $typed) (& $at $next) -Region $region) -ge 0.0005
+            $steps = $steps -and (Get-ImageChange (& $at $typed) (& $at $previous) -Region $region) -le 0.003
+            Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
+            [pscustomobject]@{ Shots = @($open, $typed, $next, $previous); Box = $box; Steps = $steps; Info = $info }
+        }
+        $narrow = & $measure "narrow"
+        $taken += $narrow.Shots
+        $wideBy = "a window of 1400 px"
+        if ($screenWidth -ge 1432) {
+            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 1400 -Height 688
+            Wait-ScreenSettled -TimeoutSec 3
+        } else {
+            # A screen of 1024 px has no room for a wider window: hide both panes instead.
+            $wideBy = "both panes hidden (the screen is $screenWidth px wide)"
+            Send-Keys "ctrl+alt+b"; Wait-ScreenSettled -TimeoutSec 3
+            Send-Keys "ctrl+b"; Wait-ScreenSettled -TimeoutSec 3
+        }
+        $wide = & $measure "wide"
+        $taken += $wide.Shots
+        $s = $narrow.Info.Scale
+        $inside = $narrow.Box -and $narrow.Box.Right -le ($narrow.Info.Left + $narrow.Info.Width - [int](260 * $s) + [int](4 * $s))
+        $grows = $narrow.Box -and $wide.Box -and $wide.Box.Width -ge $narrow.Box.Width + [int](50 * $s)
+        $ok = $inside -and $grows -and $narrow.Steps -and $wide.Steps
+        Add-Result -Id "FC1" -Title "The find card in a narrow pane" -Expect "narrow: the card ends before the details pane; wide: the card is at least 50 px wider; Enter and Shift+Enter step in both" `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
+            -Observed "'$noteName' in Edit mode; narrow (992 px, both panes open): the card is $(if ($narrow.Box) { "$($narrow.Box.Width) px wide, its right edge $($narrow.Box.Right - $narrow.Info.Left) px from the client's left (the details pane starts $([int]($narrow.Info.Width - 260 * $s)) px)" } else { 'not found' }), inside the preview: $inside; wide ($wideBy): $(if ($wide.Box) { "$($wide.Box.Width) px wide" } else { 'not found' }), wider by at least 50 px: $grows; Enter and Shift+Enter stepped the marks: narrow $($narrow.Steps), wide $($wide.Steps); read the screenshots, four of each state (open and empty, typed 'the', Enter, Shift+Enter): at 992 px the card is the field and the close button only, at the preview's top right, inside the preview, never over the editor or the details pane; in the wide state it also holds the counter (such as 3/12) and then the step buttons; Enter lights the next mark, Shift+Enter the one before"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "backdrop.txt" "(none)" prefs
+        Restore-GuestPanes $panesBefore
+    }
+}
+
+# ---------------------------------------------------------------- GS11 to GS13, pictures for the guide (0.9.1)
+# The guide's new pages: a suite note, a workflow note with its Jobs list, a note with a diagram. Each
+# is taken at 1536x820 like the others, from the demo repository of TN1; the workflow note is taken
+# at its top and scrolled to Jobs.
+if ($GuideShots) {
+    Test-Case "GS11" "Guide picture: a suite note" "suite-note.png shows a suite note" {
+        Initialize-TnDemo
+        try {
+            $tn = $script:tnNames
+            if (-not $tn.Suite -or $tn.Suite -eq "none") { throw "the demo wiki has no suite note: $($tn.Output)" }
+            $info = Start-GuidePage -Arguments $tnDir, $tn.Suite
+            $shot = Shot "guide-suite-note"
+            Save-GuideShot -Name "suite-note.png" -Frame (Join-Path $shots $shot) -Info $info
+            Stop-GuestApp
+            Add-Result -Id "GS11" -Title "Guide picture: a suite note" -Expect "screenshots\guide\suite-note.png" -Status note -Shots @($shot) `
+                -Observed "the note '$($tn.Suite)' of the demo crate at 1536x820; read the picture: the suite note's title, the test files it covers, the commands that run them and the link to Testing"
+        } finally {
+            Complete-TnCase "GS11"
+        }
+    }
+
+    Test-Case "GS12" "Guide picture: a workflow note with its Jobs list" "workflow-note.png and workflow-note-jobs.png show a workflow note at its top and scrolled to its Jobs" {
+        Initialize-TnDemo
+        try {
+            $tn = $script:tnNames
+            if (-not $tn.Workflow -or $tn.Workflow -eq "none") { throw "the demo wiki has no workflow note: $($tn.Output)" }
+            $info = Start-GuidePage -Arguments $tnDir, $tn.Workflow
+            [void](Wait-AppPage -Filled diagrams -Since $script:appMark -TimeoutSec 15 -PassThru)
+            Wait-ScreenSettled -TimeoutSec 3
+            $top = Shot "guide-workflow-top"
+            Save-GuideShot -Name "workflow-note.png" -Frame (Join-Path $shots $top) -Info $info
+            Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
+            Wait-ScreenSettled -TimeoutSec 1
+            Send-Scroll -5; Wait-ScreenSettled -TimeoutSec 3
+            $jobs = Shot "guide-workflow-jobs"
+            Save-GuideShot -Name "workflow-note-jobs.png" -Frame (Join-Path $shots $jobs) -Info $info
+            Stop-GuestApp
+            Add-Result -Id "GS12" -Title "Guide picture: a workflow note with its Jobs list" -Expect "screenshots\guide\workflow-note.png, workflow-note-jobs.png" -Status note -Shots @($top, $jobs) `
+                -Observed "the note '$($tn.Workflow)' at 1536x820, at its top and after five notches down; read the pictures: the first holds the workflow's Source and Triggers; the second has the Jobs flowchart drawn (build, then test and lint) and the jobs' list under it; use the one that shows the Jobs list whole, and say in the record if neither does"
+        } finally {
+            Complete-TnCase "GS12"
+        }
+    }
+
+    Test-Case "GS13" "Guide picture: a note with a diagram" "note-diagram.png shows the note From Push to Release with its diagram drawn" {
+        Initialize-TnDemo
+        try {
+            $tn = $script:tnNames
+            if (-not $tn.Guide -or $tn.Guide -eq "none") { throw "the demo wiki has no From Push to Release: $($tn.Output)" }
+            $info = Start-GuidePage -Arguments $tnDir, $tn.Guide
+            [void](Wait-AppPage -Filled diagrams -Since $script:appMark -TimeoutSec 15 -PassThru)
+            Wait-ScreenSettled -TimeoutSec 3
+            $shot = Shot "guide-note-diagram"
+            Save-GuideShot -Name "note-diagram.png" -Frame (Join-Path $shots $shot) -Info $info
+            Stop-GuestApp
+            Add-Result -Id "GS13" -Title "Guide picture: a note with a diagram" -Expect "screenshots\guide\note-diagram.png" -Status note -Shots @($shot) `
+                -Observed "the note '$($tn.Guide)' at 1536x820; read the picture: the diagram from the events to the workflows is drawn, sharp, its labels readable"
+        } finally {
+            Complete-TnCase "GS13"
+        }
+    }
+}
+
 
 # ---------------------------------------------------------------- SE, a stand-in embedding server
 # CodeWiki runs no model: it asks a server for vectors (README, Search). The

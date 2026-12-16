@@ -84,6 +84,8 @@ codewiki check --format sarif --output codewiki.sarif --fail-on error
 
 The command exits with status 1 when a finding is at or above the `--fail-on` level.
 
+Each finding has a rule name. The rules are dead code (`dead-code`), file health (`health/...`), notes that no longer match the code (`doc-drift/...`), stale decision records (`decision/stale`) and security patterns (`security/...`). One more rule is about tests: `tests/unreached` reports a source file that has code, no unit tests and no test file that reaches it. It is a note, so `--fail-on` at its default does not fail on it. The note **Testing** lists the same files.
+
 ## Keep agents out of a folder
 
 `codewiki agents` keeps coding agents from using CodeWiki in a folder. Without a folder, the current one is used.

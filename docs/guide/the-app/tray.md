@@ -32,6 +32,8 @@ If Windows refuses a tray icon, closing the window ends the app.
 
 ### The menu
 
+The menu follows the app's theme: it is dark under a dark theme and light under a light one, whatever Windows uses.
+
 ![The tray menu of a CodeWiki window with no project open: No repository open, Idle, MCP: no calls yet, the version, then Open CodeWiki, Update wiki now, Recent repositories, Settings, Check for updates and Quit](../.gitbook/assets/tray-menu.png)
 
 | Row                     | What it says or does                                                                                                      |

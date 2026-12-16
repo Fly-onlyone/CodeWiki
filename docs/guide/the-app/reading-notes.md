@@ -53,6 +53,8 @@ Type in the search box. After a short pause, a list under the box suggests up to
 * **Enter** opens the highlighted hit.
 * **Enter** with no hit highlighted opens a Search page that lists every hit.
 
+Notes, symbols and files are ranked each among its own kind, then the places are shared: of every five hits, two are notes, two are symbols and one is a file. A kind with no hits left gives its places to the others. A note whose title is the text you typed, or a symbol or file named like it, comes first.
+
 ## Tabs
 
 Each tab holds a page and its own history. **+** opens a new tab (Ctrl+T). The cross on a tab closes it (Ctrl+W). It shows when more than one tab is open. Ctrl+Tab moves to the next tab.
@@ -97,11 +99,13 @@ The two buttons after the icon are **Collapse all folders** and **Expand all fol
 
 ## Find text in a note
 
-Press Ctrl+F. A small card appears at the top right of the note and floats over it.
+Press Ctrl+F. A small card appears at the top right of the note and floats over it. The note gets room above its start as tall as the card, so the title of a note scrolls out from under the card, and a short note moves down by that room.
 
 ![The Find card at the top right of a note, with the matches marked and counted](../.gitbook/assets/find-card.png)
 
-Every match is marked and counted. Enter goes to the next match, Shift+Enter to the one before. Escape closes the card. While you edit a note, Ctrl+F searches the source in the editor. **Find in note** in the palette searches the preview.
+Every match is marked and counted. Enter goes to the next match, Shift+Enter to the one before. Escape closes the card.
+
+In a narrow pane the card gets smaller. Its field shrinks first. Then the step buttons go, then the counter, until only the field and the close button are left. With more room the counter comes back first, then the step buttons. Enter and Shift+Enter step with or without the buttons. While you edit a note, Ctrl+F searches the source in the editor. **Find in note** in the palette searches the preview.
 
 ## The details pane
 

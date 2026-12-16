@@ -46,7 +46,7 @@ The command line decides one proposal at a time. To decide several at once, use 
 
 | Command                         | What it does                                                                                                                                   |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `codewiki search <words>`       | Searches notes, symbols and files. `--kind note`, `symbol` or `file` keeps one kind. `--limit <n>` sets how many hits to show (10 by default). |
+| `codewiki search <words>`       | Searches notes, symbols and files. `--kind note`, `symbol` or `file` keeps one kind. `--limit <n>` sets how many hits to show (10 by default). A search of every kind shares the places: of every five hits, two are notes, two are symbols and one is a file. |
 | `codewiki symbol <name>`        | Looks up symbols by name.                                                                                                                      |
 | `codewiki why <file or symbol>` | Says why something is the way it is: decision records, recorded rationale and recent commits.                                                  |
 | `codewiki decisions`            | Lists decision records. `--new <title>` creates one.                                                                                           |

@@ -53,7 +53,7 @@ The search page picks a provider, then `server_rows` shows its address, key, mod
 - `fn proposal_review_card(model: &Model) -> Block` — who decides the proposals of the wiki. Approve everything shows its warning with a second button while it is chosen but not yet saved, and an alert while it is in effect.
 - `fn updates(model: &Model) -> Vec<Block>` — the version, what the last check found, and whether the app checks by itself.
 
-And 12 more items.
+And 13 more items.
 
 Submodules: [[Backend Page Module]], [[Embedder Module]].
 

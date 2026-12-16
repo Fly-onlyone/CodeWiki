@@ -28,8 +28,9 @@ This file draws the controls of a settings page: a setting's row, a select, and 
 
 - `pub(super) fn under(locked: &Option<String>, note: &Option<Note>) -> Option<(String, Tone)>` — what stands under a control: why it cannot be changed, or else the news about its last change.
 - `pub(super) fn caption(text: String, tone: Tone, cx: &App) -> Div` — one line of small text under a control, in a tone's color.
+- `pub(super) enum Side` — how wide the control's side of a setting row is.
 - `setting_row` — the row of one setting: its name, with a line of help under it, and its control beside them.
-- `row` — `setting_row`, with the choice of how wide the control's side is: `fill` gives it all the room that is left, for a value that is shown and may be long, such as a folder.
+- `row` — `setting_row`, with the choice of how wide the control's side is. The name and help take the room the control leaves, and never less than `layout::LABEL_WIDTH`: in a pane too narrow for both, the control moves to a line of its own under them.
 - `select_control` — the closed control of a select. A click asks the owner for its list; with `typeahead`, typing on it chooses (`Block::Select::typeahead`).
 - `pub fn choice_tint(choice: &Choice, cx: &App) -> Option<Hsla>` — the color of a choice's icon. A theme's icon is in a color of that theme, as in the theme menu; any other takes the hue its kind has everywhere.
 - `secret_control` — A setting that is typed once and hidden: its input, or what is known of the saved one with the means to replace or forget it.

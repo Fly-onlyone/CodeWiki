@@ -25,7 +25,7 @@ The file is only constants, all in logical pixels. The page frame (`AppView::set
 - `pub const HEADER_HEIGHT: f32` — the line with the Back button and the word "Settings", above the list.
 - `pub const PANE_PADDING: f32` — room around a category's page, and the widest the page gets.
 - `pub const PANE_MEASURE: f32` — public constant; used by `AppView::settings_frame`.
-- `pub const LABEL_WIDTH: f32` — A row of one setting: its name and help at the left, its control at the right, and the room between the two.
+- `pub const LABEL_WIDTH: f32` — A row of one setting: its name and help at the left, its control at the right, and the room between the two. The name and help take what the control leaves and never less than `LABEL_WIDTH`; below that, the control moves under them.
 - `pub const CONTROL_WIDTH: f32` — public constant; used by `row`.
 - `pub const ROW_GAP: f32` — public constant; used by `row`.
 - `pub const ROW_SPACING: f32` — between the rows of one card.

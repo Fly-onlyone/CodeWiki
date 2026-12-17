@@ -2354,7 +2354,7 @@ Test-Case "TB1" "The toolbar in a narrow window" "at 100% and 125% zoom every to
         Set-GuestZoom "100"
     }
     Add-Result -Id "TB1" -Title "The toolbar in a narrow window" -Expect "every toolbar control inside the window at 100% and 125%; labels give way to icons first" -Status note -Shots $taken `
-        -Observed "window placed at 992x688 on _HOME, at 100% and at 125% zoom (zoom.txt); read the screenshots: the toolbar ends before the details pane with Sync, Review and To explain visible; at 125% Agent view, Edit, Ctrl+K and Sync are icons, Review and To explain show their icon and count; the search field shows its magnifier and a whole hint or none, never a cut one"
+        -Observed "window placed at 992x688 on _HOME, at 100% and at 125% zoom (zoom.txt); read the screenshots: the toolbar ends before the details pane; at this width the toolbar has already shrunk its buttons to icons, by design, so Sync is an icon (not a word) beside Review and To explain, which show their icon and count; at 125% Agent view, Edit, Ctrl+K and Sync are icons too, Review and To explain show their icon and count; the search field shows its magnifier and a whole hint or none, never a cut one"
 }
 
 Test-Case "CH1" "Code health in a narrow window" "the Score column's head stays on one line and its label does not overlap the file path" {
@@ -3172,6 +3172,26 @@ Test-Case "Z1" "Zoom the whole app with Ctrl+wheel" "two notches up zoom in, two
     Stop-GuestApp
 }
 
+# Settings pages open at their top (each category keeps its own scroll place), and the Startup card
+# is the last of Appearance, below the fold of a window this size. A picture of one of its switches
+# turns the wheel over the page first, which takes the page to its end (more notches than the page
+# has; the extra ones change nothing). -OpenThroughPalette goes to the page by the palette
+# ("Settings: Appearance") for a case whose app is on another page; it needs the app to have the keyboard.
+function Move-GuestSettingsToStartup {
+    param([switch]$OpenThroughPalette)
+    if ($OpenThroughPalette) {
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "settings appearance"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 4
+    }
+    $window = Get-GuestWindowInfo "codewiki-app"
+    if ($window) {
+        Move-Pointer -X ($window.Left + [int]($window.Width / 2)) -Y ($window.Top + [int]($window.Height / 2))
+        Wait-ScreenSettled -TimeoutSec 1
+        Send-Scroll -20; Wait-ScreenSettled -TimeoutSec 3
+    }
+}
+
 # ---------------------------------------------------------------- LR1, open the last repository
 # Settings > Appearance > Startup > "Open the last repository" is kept in
 # open_last.txt ("on") under %APPDATA%\CodeWiki (startup.rs). On, a start with
@@ -3185,12 +3205,14 @@ Test-Case "LR1" "Open the last repository, on and off" "off: a plain start shows
     Start-GuestApp -Arguments $guestRepo, "settings:appearance"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
+    Move-GuestSettingsToStartup
     $a = Shot "open-last-switch-off"
     $ended = Exit-GuestApp
     Invoke-GuestScript -Script "New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null; Set-Content $file 'on' -NoNewline" | Out-Null
     Start-GuestApp -Arguments $guestRepo, "settings:appearance"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
+    Move-GuestSettingsToStartup
     $b = Shot "open-last-switch-on"
     $endedOn = Exit-GuestApp
     # A plain start: no folder, no view, a working folder that is no repository.
@@ -3210,7 +3232,7 @@ Test-Case "LR1" "Open the last repository, on and off" "off: a plain start shows
     $ok = $ended -and $endedOn -and $exitedAgain -and $opened -eq "cw-core"
     Add-Result -Id "LR1" -Title "Open the last repository, on and off" -Expect "after Quit, a plain start opens cw-core with the switch on, and Home with it off" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $b, $c, $d) `
-        -Observed "Settings > Appearance photographed with the switch off, then on (open_last.txt written); Quit ended the app and its backend by itself: $ended, $endedOn, $exitedAgain; plain start with the switch on opened '$opened'; off, '$openedOff'; read the screenshots: the third is cw-core's wiki map, the fourth Home. open_last.txt removed again"
+        -Observed "Settings > Appearance photographed with the switch off, then on (open_last.txt written); Quit ended the app and its backend by itself: $ended, $endedOn, $exitedAgain; plain start with the switch on opened '$opened'; off, '$openedOff'; read the screenshots: the first two show the Startup card at the foot of Settings > Appearance (scrolled to the page's end) with 'Open the last repository' off, then on; the third is cw-core's wiki map, the fourth Home. open_last.txt removed again"
 }
 
 Test-Case "G3" "Edit a note and save with Ctrl+S" "the typed text reaches the file" {
@@ -3865,7 +3887,7 @@ function Get-VerticalShift {
 }
 
 # What a guest script that builds and changes a small crate with a wiki starts with
-# (Get-PvGuestScript puts the installed program in). The crate pv-demo has two files, one of
+# (Get-PvGuestScript puts the installed program in). The crate calc has two files, one of
 # them cited by the note "Math Module". Initialize-PvRepo makes it and its wiki; with -Retire
 # also two hand-written notes about files that a committed deletion then removes, which makes
 # a retire proposal (needs git, committed by the script). Add-PvProposal edits the note by hand
@@ -3888,10 +3910,12 @@ function Invoke-Git {
     & $git -C $Dir -c user.name=Tester -c user.email=tester@example.com -c commit.gpgsign=false -c core.autocrlf=false @Arguments 2>&1 | Out-Null
 }
 function Initialize-PvRepo {
-    param([string]$Dir, [switch]$Retire)
+    # -Name is the package's name: the guide's pictures show it, so a case that is photographed
+    # for the guide gives its folder's name instead of the default calc.
+    param([string]$Dir, [switch]$Retire, [string]$Name = 'calc')
     Remove-Item -Recurse -Force $Dir -ErrorAction SilentlyContinue
-    Write-Text (Join-Path $Dir 'Cargo.toml') "[package]`nname = `"pv-demo`"`ndescription = `"Demo crate`"`n"
-    Write-Text (Join-Path $Dir 'src\lib.rs') "//! Demo crate.`npub mod math;`n"
+    Write-Text (Join-Path $Dir 'Cargo.toml') "[package]`nname = `"$Name`"`ndescription = `"Small arithmetic helpers`"`n"
+    Write-Text (Join-Path $Dir 'src\lib.rs') "//! Small arithmetic helpers.`npub mod math;`n"
     Write-Text (Join-Path $Dir 'src\math.rs') "//! Arithmetic helpers.`n`n/// Doubles a number.`npub fn double(x: u64) -> u64 { x * 2 }`n"
     if ($Retire) {
         foreach ($file in 'service', 'util') { Write-Text (Join-Path $Dir "legacy\$file.cfg") "# the $file settings`nname = $file`nmode = old`nretries = 3`n" }
@@ -4825,30 +4849,31 @@ if ($GuideShots) {
             -Observed "the note '$noteName' at 1536x820 with the palette opened by Ctrl+K; read the picture: the palette's box over the note"
     }
 
-    # 0.9.0: the pictures of what the release added to the window. The scroll of the two Settings
-    # pages is a guess until a picture has been read (Notches below), as GS1's was.
+    # 0.9.0: the pictures of what the release added to the window. The Repositories page ends 462 px
+    # down: Agents and edits is a card of its foot, so its picture is taken at the end (8 notches),
+    # and Proposal review, above it, with fewer (4) so that the two pictures differ.
     Test-Case "GS5" "Guide picture: Settings, Proposal review" "settings-proposal-review.png shows the card Proposal review with the select Who decides proposals" {
         $before = Get-GuestSetting "proposal-review.txt"
         try {
             Set-GuestSetting "proposal-review.txt" "(none)"
-            $shot = Save-GuideSettingsPage -Id "GS5" -Category "repositories" -Name "settings-proposal-review.png" -Notches 6
+            $shot = Save-GuideSettingsPage -Id "GS5" -Category "repositories" -Name "settings-proposal-review.png" -Notches 4
         } finally {
             Set-GuestSetting "proposal-review.txt" $before
         }
         Add-Result -Id "GS5" -Title "Guide picture: Settings, Proposal review" -Expect "screenshots\guide\settings-proposal-review.png" -Status note -Shots @($shot) `
-            -Observed "Settings > Repositories at 1536x820 scrolled 6 notches (432 px), the mode Ask me (no file); read the picture: the card 'Proposal review' starts at the top of the page, with 'Who decides proposals' and its help text, the cards below it in view"
+            -Observed "Settings > Repositories at 1536x820 scrolled 4 notches (288 px), the mode Ask me (no file); read the picture: the card 'Proposal review' in the upper half with 'Who decides proposals' and its help text, the card above it cut at the top and 'Agents and the project list' starting below it. It must differ from settings-agents-and-edits.png: 0.9.1's third pass scrolled both pages 6 notches, which is the end of the page (462 px), and the two pictures came out the same"
     }
 
     Test-Case "GS6" "Guide picture: Settings, Agents and edits" "settings-agents-and-edits.png shows the card Agents and edits with its switch on" {
         $before = Get-GuestSetting "agents-facts.txt"
         try {
             Set-GuestSetting "agents-facts.txt" "(none)"
-            $shot = Save-GuideSettingsPage -Id "GS6" -Category "repositories" -Name "settings-agents-and-edits.png" -Notches 6
+            $shot = Save-GuideSettingsPage -Id "GS6" -Category "repositories" -Name "settings-agents-and-edits.png" -Notches 8
         } finally {
             Set-GuestSetting "agents-facts.txt" $before
         }
         Add-Result -Id "GS6" -Title "Guide picture: Settings, Agents and edits" -Expect "screenshots\guide\settings-agents-and-edits.png" -Status note -Shots @($shot) `
-            -Observed "Settings > Repositories at 1536x820 scrolled 6 notches (the page ends 462 px down, so a card this low cannot reach the top; 12 notches left the card above it cut at the top), the switch on (no file); read the picture: the card 'Agents and edits' whole, with 'Give agents a file's wiki facts before an edit' in view, between Agents and the project list and Kept from coding agents"
+            -Observed "Settings > Repositories at 1536x820 scrolled 8 notches, which is past the page's end (462 px down), so the page stands at its end and the picture is the foot of the page; the switch on (no file); read the picture: the card 'Agents and edits' whole, with 'Give agents a file's wiki facts before an edit' in view, between Agents and the project list and Kept from coding agents"
     }
 
     Test-Case "GS7" "Guide picture: the Review page with Approve everything on" "review-approve-everything.png shows the red banner above the Review page" {
@@ -4869,8 +4894,8 @@ if ($GuideShots) {
     }
 
     Test-Case "GS8" "Guide picture: the empty Coverage page" "coverage-empty.png shows the page of a repository with no coverage report" {
-        $dir = "$guestHome\repos\cv-guide"
-        $made = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + "`nInitialize-PvRepo '$dir'`n'built'")
+        $dir = "$guestHome\repos\invoices"
+        $made = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + "`nInitialize-PvRepo '$dir' -Name invoices`n'built'")
         if ($made.Output -notmatch "built") { throw "the demo crate could not be made: $($made.Output) $($made.Stderr)" }
         try {
             $info = Start-GuidePage -Arguments $dir, "coverage:"
@@ -4878,7 +4903,7 @@ if ($GuideShots) {
             Save-GuideShot -Name "coverage-empty.png" -Frame (Join-Path $shots $shot) -Info $info
             Stop-GuestApp
         } finally {
-            Remove-GuestProjects "cv-guide"
+            Remove-GuestProjects "invoices"
         }
         Add-Result -Id "GS8" -Title "Guide picture: the empty Coverage page" -Expect "screenshots\guide\coverage-empty.png" -Status note -Shots @($shot) `
             -Observed "the Coverage page of a demo crate with no report at 1536x820; read the picture: 'This repository has no coverage report yet.', the places it looks and the command line that adds one, no red alert"
@@ -4922,16 +4947,16 @@ if ($GuideShots) {
 # known to the script; it clicks down the column and tells the viewer by the
 # change in the picture (Get-ImageChange).
 Test-Case "DV1" "Open a diagram in the viewer, and close it" "a click on the flow note's diagram opens the viewer; Escape closes it and the note is as before" {
-    $demo = "$guestHome\repos\diagram-demo"
+    $demo = "$guestHome\repos\shop"
     # The workspace's files, sent as one JSON text so that no quote has to be escaped twice.
     $demoFiles = [ordered]@{
         "Cargo.toml"              = "[workspace]`nmembers = [`"crates/*`"]`nresolver = `"2`"`n"
-        "crates/alpha/Cargo.toml" = "[package]`nname = `"alpha`"`nversion = `"0.1.0`"`nedition = `"2021`"`n"
-        "crates/alpha/src/lib.rs" = "/// The base of the other two crates.`npub fn base() -> u32 { 1 }`n"
-        "crates/beta/Cargo.toml"  = "[package]`nname = `"beta`"`nversion = `"0.1.0`"`nedition = `"2021`"`n`n[dependencies]`nalpha = { path = `"../alpha`" }`n"
-        "crates/beta/src/lib.rs"  = "/// Builds on alpha.`npub fn middle() -> u32 { alpha::base() + 1 }`n"
-        "crates/gamma/Cargo.toml" = "[package]`nname = `"gamma`"`nversion = `"0.1.0`"`nedition = `"2021`"`n`n[dependencies]`nalpha = { path = `"../alpha`" }`nbeta = { path = `"../beta`" }`n"
-        "crates/gamma/src/lib.rs" = "/// Builds on alpha and beta.`npub fn top() -> u32 { beta::middle() + alpha::base() }`n"
+        "crates/catalog/Cargo.toml" = "[package]`nname = `"catalog`"`nversion = `"0.1.0`"`nedition = `"2021`"`n"
+        "crates/catalog/src/lib.rs" = "/// The prices the other two crates read.`npub fn price() -> u32 { 1 }`n"
+        "crates/cart/Cargo.toml"  = "[package]`nname = `"cart`"`nversion = `"0.1.0`"`nedition = `"2021`"`n`n[dependencies]`ncatalog = { path = `"../catalog`" }`n"
+        "crates/cart/src/lib.rs"  = "/// Adds up the catalog prices.`npub fn total() -> u32 { catalog::price() + 1 }`n"
+        "crates/checkout/Cargo.toml" = "[package]`nname = `"checkout`"`nversion = `"0.1.0`"`nedition = `"2021`"`n`n[dependencies]`ncatalog = { path = `"../catalog`" }`ncart = { path = `"../cart`" }`n"
+        "crates/checkout/src/lib.rs" = "/// Charges the cart at the catalog price.`npub fn charge() -> u32 { cart::total() + catalog::price() }`n"
     }
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($demoFiles | ConvertTo-Json -Compress)))
     $setup = Invoke-GuestScript -TimeoutSec 300 -Script (@'
@@ -5054,7 +5079,7 @@ $global:LASTEXITCODE = 0
     Wait-AppPage -TimeoutSec 12
     Hold-For 1.5 -Reason "the page's entrance animation"
     Invoke-GuestBackendScript -Script (@'
-$id = Get-RepoId 'diagram-demo'
+$id = Get-RepoId 'shop'
 if ($id) { Invoke-Backend DELETE "/v1/repos/$id" | Out-Null }
 Remove-Item -Recurse -Force '{{DEMO}}' -ErrorAction SilentlyContinue
 '@).Replace('{{DEMO}}', $demo) | Out-Null
@@ -5534,6 +5559,10 @@ function Set-GuestAutostart {
     Send-Text "start with windows"; Wait-ScreenSettled -TimeoutSec 2
     $listed = Shot "autostart-in-palette"
     Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 4
+    # The palette's setting does not leave the page the app is on, and a settings page opens at its
+    # top: go to Settings > Appearance and down to the Startup card, so that the next picture shows
+    # the switch (0.9.1's pictures showed the page without it).
+    Move-GuestSettingsToStartup -OpenThroughPalette
     $listed
 }
 $autostartCommand = "`"$guestTarget\codewiki-app.exe`" --tray"
@@ -5544,7 +5573,7 @@ Test-Case "AS1" "Turn on the start with Windows" "the palette's setting writes t
     $probe = Get-Probe "autostart-on" -Quick
     Add-Result -Id "AS1" -Title "Turn on the start with Windows" -Expect "the Run value CodeWiki is $autostartCommand" `
         -Status $(if ($probe.registry.autostart -eq $autostartCommand) { "pass" } else { "fail" }) -Shots @($a, $b) `
-        -Observed "palette: 'start with windows', Enter; the Run value is now: '$($probe.registry.autostart)'; the second screenshot must show the settings page with the setting on"
+        -Observed "palette: 'start with windows', Enter; the Run value is now: '$($probe.registry.autostart)'; the second screenshot must show Settings > Appearance scrolled to its Startup card, with 'Start with Windows' on"
 }
 
 Test-Case "AS2" "Windows starts the app in the tray" "after a restart of Windows the app runs with no window and its backend is up; a click on the tray icon shows the window" {
@@ -6438,7 +6467,7 @@ $global:LASTEXITCODE = 0
     # login but EH7. Codex is never tested (no subscription). Each builds the demo crate it needs
     # (the helpers of $pvGuest) and takes it away, so that -Only lists need no setup case but
     # the installation (C1, C5) and a backend (E3 or Start-GuestBackendOutside, which the cases
-    # that need one start themselves). The crate pv-demo has two files, src/lib.rs and
+    # that need one start themselves). The crate calc has two files, src/lib.rs and
     # src/math.rs, and a note about the second, "Math Module".
 
     # PV6 and its MCP companion: get_proposals and decide_proposal over stdio. The repository
@@ -7067,7 +7096,7 @@ Test-Case "NV1" "A wiki written by a newer CodeWiki" "suite and workflow notes o
     $made = Invoke-GuestScript -TimeoutSec 900 -Script ((Get-PvGuestScript) + (@'
 Initialize-PvRepo '{{DIR}}'
 Write-Text '{{DIR}}\.github\workflows\ci.yml' "name: ci`non: [push]`njobs:`n  test:`n    runs-on: ubuntu-latest`n    steps:`n      - uses: actions/checkout@v4`n      - run: cargo test`n"
-Write-Text '{{DIR}}\tests\math.rs' "use pv_demo::math::double;`n`n#[test]`nfn doubles() { assert_eq!(double(2), 4); }`n"
+Write-Text '{{DIR}}\tests\math.rs' "use calc::math::double;`n`n#[test]`nfn doubles() { assert_eq!(double(2), 4); }`n"
 Invoke-Cli '{{DIR}}' @('update') | Out-Null
 $jsonl = '{{DIR}}\obsidian\.codewiki\notes.jsonl'
 $kinds = @([regex]::Matches([IO.File]::ReadAllText($jsonl), '"kind":"([a-z_]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
@@ -7284,7 +7313,7 @@ $update | ForEach-Object { 'update says: ' + $_ }
 #   SK1  C1 C5
 #   SS1  C1 C5 D2
 #   SC1  C1 C5
-#   TN1, CN1, PF1, PF2  C1 C5 (a repository of their own: tn-demo, made by the first that runs)
+#   TN1, CN1, PF1, PF2  C1 C5 (a repository of their own: mathlib, made by the first that runs)
 #   PF3, KY1, FC1       C1 C5 D2
 #   GS11 to GS13        C1 C5, with -GuideShots
 
@@ -7807,14 +7836,14 @@ $global:LASTEXITCODE = 0
     }
 }
 
-# ---------------------------------------------------------------- tn-demo, the repository of TN1, CN1, PF1, PF2 and GS11 to GS13
+# ---------------------------------------------------------------- mathlib, the repository of TN1, CN1, PF1, PF2 and GS11 to GS13
 # A Rust crate with two modules and two integration test files, and two workflows: ci.yml has three
 # jobs, two of which `needs` the first (a Jobs flowchart), release.yml starts on a tag. Its wiki is
 # made with init and update, then two notes are explained through the bridge, as an agent does:
 # "Math Module" with all its sections (the tests section too), "Text Module" with its first section
 # only, so that it waits as `incomplete`. It is made once and taken away after the last of these
 # cases that runs (the way PV1 to PV3 share their crate). The app registers it when it opens it.
-$tnDir = "$guestHome\repos\tn-demo"
+$tnDir = "$guestHome\repos\mathlib"
 $tnReady = $false
 $tnNames = @{}
 function Initialize-TnDemo {
@@ -7825,12 +7854,12 @@ function Initialize-TnDemo {
     $made = Invoke-GuestScript -TimeoutSec 900 -Script ((Get-PvGuestScript) + (@'
 $dir = '{{DIR}}'
 Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
-Write-Text (Join-Path $dir 'Cargo.toml') "[package]`nname = `"tn-demo`"`nversion = `"0.1.0`"`nedition = `"2021`"`ndescription = `"Demo crate with tests and CI`"`n"
-Write-Text (Join-Path $dir 'src\lib.rs') "//! Demo crate with tests and CI.`npub mod math;`npub mod text;`n"
+Write-Text (Join-Path $dir 'Cargo.toml') "[package]`nname = `"mathlib`"`nversion = `"0.1.0`"`nedition = `"2021`"`ndescription = `"Math and text helpers with tests and CI`"`n"
+Write-Text (Join-Path $dir 'src\lib.rs') "//! Math and text helpers with tests and CI.`npub mod math;`npub mod text;`n"
 Write-Text (Join-Path $dir 'src\math.rs') "//! Arithmetic helpers.`n`n/// Doubles a number.`npub fn double(x: u64) -> u64 { x * 2 }`n`n/// Adds two numbers.`npub fn add(a: u64, b: u64) -> u64 { a + b }`n"
 Write-Text (Join-Path $dir 'src\text.rs') "//! Text helpers.`n`n/// Shouts a word.`npub fn shout(word: &str) -> String { word.to_uppercase() }`n"
-Write-Text (Join-Path $dir 'tests\math.rs') "use tn_demo::math::{add, double};`n`n#[test]`nfn doubles() { assert_eq!(double(2), 4); }`n`n#[test]`nfn adds() { assert_eq!(add(1, 2), 3); }`n"
-Write-Text (Join-Path $dir 'tests\text.rs') "use tn_demo::text::shout;`n`n#[test]`nfn shouts() { assert_eq!(shout(`"a`"), `"A`"); }`n"
+Write-Text (Join-Path $dir 'tests\math.rs') "use mathlib::math::{add, double};`n`n#[test]`nfn doubles() { assert_eq!(double(2), 4); }`n`n#[test]`nfn adds() { assert_eq!(add(1, 2), 3); }`n"
+Write-Text (Join-Path $dir 'tests\text.rs') "use mathlib::text::shout;`n`n#[test]`nfn shouts() { assert_eq!(shout(`"a`"), `"A`"); }`n"
 $ci = @(
     'name: ci', 'on:', '  push:', '    branches: [main]', '  pull_request:', 'jobs:',
     '  build:', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v4', '      - run: cargo build',
@@ -7905,7 +7934,7 @@ function Complete-TnCase {
     $later = @($order | Select-Object -Skip ([array]::IndexOf($order, $Id) + 1) | Where-Object { Test-Selected $_ })
     if ($later.Count -eq 0 -and $script:tnReady) {
         Stop-GuestApp
-        Remove-GuestProjects "tn-demo"
+        Remove-GuestProjects "mathlib"
         $script:tnReady = $false
     }
 }

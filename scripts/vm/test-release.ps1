@@ -2058,7 +2058,7 @@ Set-GuestMotion $(if ($starved) { "reduced" } else { "system" })
 # The sheet is as wide as four frames, or fewer when there are fewer; the cells a last
 # row leaves empty are gray, not black.
 function Save-ShotBurst {
-    param([Parameter(Mandatory)][string]$Name, [double]$Seconds = 30, [double]$Every = 2, [scriptblock]$Until, [double]$TailSec = 8, [scriptblock]$AfterFirst)
+    param([Parameter(Mandatory)][string]$Name, [double]$Seconds = 30, [double]$Every = 2, [scriptblock]$Until, [double]$TailSec = 8, [scriptblock]$AfterFirst, [scriptblock]$OnHit)
     $script:shotCount += 1
     $base = "{0:d2}-{1}" -f $script:shotCount, $Name
     $folder = Join-Path $shots $base
@@ -2075,7 +2075,10 @@ function Save-ShotBurst {
         Save-Screenshot (Join-Path $folder ("frame-{0:d2}.png" -f $count)) | Out-Null
         $script:BurstFrames += (Join-Path $folder ("frame-{0:d2}.png" -f $count))
         if ($count -eq 1 -and $AfterFirst) { & $AfterFirst }
-        if ($Until -and -not $tailEnd -and (& $Until)) { $tailEnd = (Get-Date).AddSeconds($TailSec * $Pace); $script:BurstHit = $count - 1 }
+        if ($Until -and -not $tailEnd -and (& $Until)) {
+            $tailEnd = (Get-Date).AddSeconds($TailSec * $Pace); $script:BurstHit = $count - 1
+            if ($OnHit) { & $OnHit }
+        }
         if ($tailEnd -and (Get-Date) -ge $tailEnd) { break }
         Start-Sleep -Milliseconds ([int]($Every * 1000))
     } while ((Get-Date) -lt $deadline)
@@ -2268,7 +2271,7 @@ function Reset-GuestSidebarFolders {
 
 # Hover, press and selection, made clearly visible in 0.4.0, are judged by eye
 # from these pictures: each is taken after the pointer has rested a second.
-Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and link each look different from at rest; a pressed row darkens; the open note's row is marked" {
+Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and link each look different from at rest; a pressed row fills, with the press's ripple over it; the open note's row is marked" {
     Reset-GuestSidebarFolders
     Start-GuestApp -Arguments $guestRepo, "_HOME"
     Wait-AppPage -TimeoutSec 15
@@ -2314,7 +2317,7 @@ Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and lin
     Hold-For 1.5 -Reason "HV1: the open row's mark settles after the button is let go"
     $taken += Shot "selected-row"
     Stop-GuestApp
-    Add-Result -Id "HV1" -Title "Hover, press and selection" -Expect "each hovered control differs from the first picture; the pressed row is darker; the open note's row carries the bar" -Status note -Shots $taken `
+    Add-Result -Id "HV1" -Title "Hover, press and selection" -Expect "each hovered control differs from the first picture; the pressed row fills, with the press's ripple over it; the open note's row carries the bar" -Status note -Shots $taken `
         -Observed "window placed at 992x688; pointer rested 1.2 s on: the title bar (rest), a sidebar row, the Home icon, the Open recent icon, the second tab (Build and Test, opened by a Ctrl+click and not the one shown) and the link 'cw-core' of _HOME; the row held down: $pressed; read the screenshots: the row fills and shifts right with its icon grown, the Home and Open recent icons grow and brighten, the second tab tints, the link gets a solid underline; the pressed row fills darker; in the last the row of the note opened by the press has a glowing bar at its left edge"
 }
 
@@ -2732,15 +2735,14 @@ do {
 "pending: $($status.proposals.$id)"
 '@).Replace('{{REPO}}', $guestRepo)
     $script:reviewRepoId = if ($run.Output -match "(?m)^repo: (\S+)") { $Matches[1] } else { $null }
-    $sheet = Save-ShotBurst "new-reviews" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast review:") }
+    # The guide's picture is taken when the burst first sees the log line, once the screen stands
+    # still: the toast rises into view after the line and stays six seconds. A burst frame missed
+    # it twice (0.9.1's passes 4 and 5: the frames are three to four seconds apart).
+    $onToast = if ($GuideShots) {
+        { Wait-ScreenSettled -TimeoutSec 2; Save-GuideShot -Name "toast-new-reviews.png" -Info (Get-GuestWindowInfo "codewiki-app") }
+    } else { $null }
+    $sheet = Save-ShotBurst "new-reviews" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast review:") } -OnHit $onToast
     if ($GuideShots) {
-        # The burst goes on for -TailSec (8 s) after the frame that saw the log line, and the toast
-        # lasts six seconds and rises into view after the line: the frame after the one that saw
-        # the line (two seconds on) has it in place. A picture taken after the burst, as 0.9.1's
-        # was, came when the toast had gone.
-        # The burst's frames are about four seconds apart, and the log line can already be there at
-        # the first check (BurstHit 0): that frame holds the toast, and the next one is past it.
-        Save-GuideBurstFrame -Name "toast-new-reviews.png" -Offset $(if ($script:BurstHit -eq 0) { 0 } else { 1 })
         # The wiki map with a lit outline entry, the toolbar showing Open recent, Review (n) and To explain (N).
         $info = Get-GuestWindowInfo "codewiki-app"
         if ($info) {
@@ -10197,6 +10199,8 @@ public static string ClassOf(IntPtr w) { System.Text.StringBuilder s = new Syste
 public static string TextOf(IntPtr w) { System.Text.StringBuilder s = new System.Text.StringBuilder(1024); IntPtr r; SendMessageTimeout(w, 0x000D, (IntPtr)1024, s, 0x0002, 2000, out r); return s.ToString(); }
 public static uint ProcessOf(IntPtr w) { uint p; GetWindowThreadProcessId(w, out p); return p; }
 public static string Place(IntPtr w) { Rect r; GetWindowRect(w, out r); return r.Left + "," + r.Top + "," + r.Right + "," + r.Bottom; }
+[DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect value, int size);
+public static string Frame(IntPtr w) { Rect r; if (DwmGetWindowAttribute(w, 9, out r, 16) != 0) { GetWindowRect(w, out r); } return r.Left + "," + r.Top + "," + r.Right + "," + r.Bottom; }
 public static System.Collections.Generic.List<IntPtr> Tops() { System.Collections.Generic.List<IntPtr> all = new System.Collections.Generic.List<IntPtr>(); EnumWindows(delegate(IntPtr w, IntPtr d) { if (IsWindowVisible(w)) { all.Add(w); } return true; }, IntPtr.Zero); return all; }
 public static System.Collections.Generic.List<IntPtr> Children(IntPtr parent) { System.Collections.Generic.List<IntPtr> all = new System.Collections.Generic.List<IntPtr>(); EnumChildWindows(parent, delegate(IntPtr w, IntPtr d) { all.Add(w); return true; }, IntPtr.Zero); return all; }
 '
@@ -10212,6 +10216,8 @@ foreach ($top in [VmTest.Wizard]::Tops()) {
     # 2026-11-26), and both belong to the uninstaller's process.
     $ofUninstaller = $class -eq '#32770' -and ($title -like '*CodeWiki*' -or $title -eq 'Uninstall' -or $process -match '^_?unins|^_iu')
     if ($class -ne 'TWizardForm' -and $title -notlike 'Setup - CodeWiki*' -and -not $ofUninstaller) { continue }
+    # The wizard's visible frame (DWM's bounds, without the unseen resize border), for its picture.
+    if ($class -eq 'TWizardForm') { "frame=$([VmTest.Wizard]::Frame($top))" }
     foreach ($child in [VmTest.Wizard]::Children($top)) {
         "control=$([VmTest.Wizard]::ClassOf($child));$([int][VmTest.Wizard]::IsWindowVisible($child));$([int][VmTest.Wizard]::IsWindowEnabled($child));$([VmTest.Wizard]::Place($child));$([VmTest.Wizard]::TextOf($child) -replace '\s+', ' ')"
     }
@@ -10226,8 +10232,11 @@ function Get-SetupWizard {
     $run = Invoke-GuestScript -TimeoutSec 90 -Script $setupWizardScript
     $tops = @()
     $controls = @()
+    $frame = $null
     foreach ($line in @($run.Output -split "`r?`n")) {
-        if ($line -match '^top=(.*)$') {
+        if ($line -match '^frame=(-?\d+),(-?\d+),(-?\d+),(-?\d+)$') {
+            $frame = [pscustomobject]@{ Left = [int]$Matches[1]; Top = [int]$Matches[2]; Right = [int]$Matches[3]; Bottom = [int]$Matches[4] }
+        } elseif ($line -match '^top=(.*)$') {
             $tops += $Matches[1].Trim()
         } elseif ($line -match '^control=([^;]*);(\d);(\d);(-?\d+),(-?\d+),(-?\d+),(-?\d+);(.*)$') {
             $controls += [pscustomobject]@{
@@ -10238,7 +10247,7 @@ function Get-SetupWizard {
             }
         }
     }
-    [pscustomobject]@{ Tops = $tops; Controls = $controls; Raw = $run.Output }
+    [pscustomobject]@{ Tops = $tops; Controls = $controls; Frame = $frame; Raw = $run.Output }
 }
 
 # One line of what the wizard showed, for a result or an error.
@@ -10390,10 +10399,16 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             }
             $ready = Shot "setup-wizard-ready"
             if ($GuideShots) {
-                # Best effort: the wizard opens in the middle of the screen; this is that part of a 1600x900 one
-                # (the picture says how large it is, and when it is the whole screen).
-                $screen = Get-GuestScreenSize
-                Save-GuideShot -Name "setup-wizard.png" -Frame (Join-Path $shots $ready) -Rect @([int]($screen.Width * 0.30), [int]($screen.Height * 0.19), [int]($screen.Width * 0.40), [int]($screen.Height * 0.56))
+                # The wizard's own visible frame, as the guest read it for its Install button; without
+                # it, the middle of the screen, where the wizard opens (0.9.1's crop, with desktop round it).
+                $frame = if ($script:setupWizardSeen) { $script:setupWizardSeen.Frame } else { $null }
+                $rect = if ($frame -and $frame.Right -gt $frame.Left -and $frame.Bottom -gt $frame.Top) {
+                    @($frame.Left, $frame.Top, ($frame.Right - $frame.Left), ($frame.Bottom - $frame.Top))
+                } else {
+                    $screen = Get-GuestScreenSize
+                    @([int]($screen.Width * 0.30), [int]($screen.Height * 0.19), [int]($screen.Width * 0.40), [int]($screen.Height * 0.56))
+                }
+                Save-GuideShot -Name "setup-wizard.png" -Frame (Join-Path $shots $ready) -Rect $rect
             }
             if (-not $install) { throw "the wizard showed no Install button within a minute; read the screenshot; $(Format-SetupWizard $script:setupWizardSeen)" }
             $readyText = Format-SetupWizard $script:setupWizardSeen
@@ -10404,23 +10419,11 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             $readyUia = @(Get-GuestElements -Class $wizardClass | Where-Object { $_.Name })
             $readyText += "`nUI Automation under class '$wizardClass': $($readyUia.Count) named elements: $(($readyUia | ForEach-Object { "$($_.Kind) '$($_.Name)'$(if (-not $_.OnScreen) { ' (off screen)' })" }) -join ', ')"
             Send-RestedClick -X $install.X -Y $install.Y
-            # Inno Setup shows "Preparing to Install" with a blank body first (0.9.1's picture was
-            # taken there, one settle after the click): wait for the Installing page, which has the
-            # progress bar, or for Finish when the install passed it in under a poll.
-            $onProgress = $null
-            [void](Wait-Until -What "the wizard shows the Installing page (its progress bar)" -TimeoutSec 10 -IntervalMs 250 {
-                    $wizard = Get-SetupWizard
-                    $script:setupWizardSeen = $wizard
-                    if (@($wizard.Controls | Where-Object { $_.Class -match 'ProgressBar' -and $_.Visible }).Count) { $script:progressState = "progress" }
-                    elseif (Find-SetupButton '^&?Finish$') { $script:progressState = "finish" }
-                    else { $script:progressState = $null }
-                    [bool]$script:progressState
-                })
-            $onProgress = $script:progressState
-            Wait-ScreenSettled -TimeoutSec 1
-            $progress = Shot "setup-wizard-progress"
-            if ($onProgress -eq "finish") { $guideLog.Add("note: IS4 - the Installing page passed in under the poll; Finish was already there, so the progress picture shows the finish page") }
-            elseif (-not $onProgress) { $guideLog.Add("note: IS4 - the Installing page was not seen within 10 s; the progress picture may show the Preparing page") }
+            # Inno Setup shows "Preparing to Install", then the Installing page with its progress bar,
+            # then Finish, all in a few seconds, and one read of the wizard takes about as long: the
+            # pages are caught as frames, one every 0.4 s for 8 s, in one contact sheet (0.9.1's single
+            # picture showed the Preparing page in pass 4 and the Finish page in pass 5).
+            $progress = Save-ShotBurst "setup-wizard-progress" -Seconds 8 -Every 0.4
             $finish = $null
             for ($try = 0; $try -lt 40 -and -not $finish; $try++) {
                 Wait-ScreenSettled -TimeoutSec 4
@@ -10454,7 +10457,7 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             Add-Result -Id "IS4" -Title "The setup wizard by mouse" -Expect "Install and Finish by click; the app starts by itself from the checked Start CodeWiki; the install is complete" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($ready, $progress, $done, $shot) `
                 -Output ("ready page: $readyText`nfinish page: $finishText") `
-                -Observed "run with no switches; clicked Install at $($install.X),$($install.Y) and Finish at $($finish.X),$($finish.Y); Start CodeWiki box named by UI Automation on the finish page: $($startBox -gt 0) (it was left as it came: the app's window appearing shows it was checked); $(Format-SetupState $state); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); read the four screenshots for the page order, the wording and the box"
+                -Observed "run with no switches; clicked Install at $($install.X),$($install.Y) and Finish at $($finish.X),$($finish.Y); Start CodeWiki box named by UI Automation on the finish page: $($startBox -gt 0) (it was left as it came: the app's window appearing shows it was checked); $(Format-SetupState $state); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); read the four screenshots for the page order, the wording and the box (the second is a contact sheet of frames after the Install click: Preparing, the Installing page with its bar when the install lasts long enough to show it, then Finish)"
         } finally {
             Reset-SetupGuest -Final
         }

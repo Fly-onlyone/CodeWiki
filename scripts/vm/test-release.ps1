@@ -556,8 +556,14 @@ function Wait-AppLog {
     $log = Get-AppLogPath
     $line = $null
     try {
-        $run = Invoke-InGuest -Reuse -TimeoutSec ([int]$limit + 60) -ArgumentList $log, ($log -replace 'app\.log$', 'app.old.log'), $Since, $Pattern, [int]($limit * 1000) -ScriptBlock {
-            param($log, $old, $mark, $pattern, $timeoutMs)
+        # The argument list is one array in parentheses: written bare, the cast
+        # "[int]($limit * 1000)" is not an expression in argument mode but the text
+        # "[int]" plus one more positional argument, which bound to -Attempts. The
+        # guest then got no number for its deadline and ended after one read. The
+        # host's own backstop is the deadline plus 30 s, not plus 60.
+        $guestArguments = @($log, ($log -replace 'app\.log$', 'app.old.log'), $Since, $Pattern, [int]($limit * 1000))
+        $run = Invoke-InGuest -Reuse -TimeoutSec ([int][math]::Ceiling($limit) + 30) -ArgumentList $guestArguments -ScriptBlock {
+            param($log, $old, [int]$mark, $pattern, [int]$timeoutMs)
             function Read-Lines($path) {
                 try {
                     $stream = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite,Delete')
@@ -568,14 +574,14 @@ function Wait-AppLog {
                 if ($text -eq '') { return @() }
                 @($text.TrimEnd([char]13, [char]10) -split "\r?\n")
             }
-            $deadline = [DateTime]::UtcNow.AddMilliseconds($timeoutMs)
+            $guestClock = [System.Diagnostics.Stopwatch]::StartNew()
             do {
                 $now = @(Read-Lines $log)
                 $lines = if ($now.Count -lt $mark) { @(@(Read-Lines $old) | Select-Object -Skip $mark) + $now } else { @($now | Select-Object -Skip $mark) }
                 $hit = $lines | Where-Object { $_ -match $pattern } | Select-Object -First 1
                 if ($hit) { 'hit=' + $hit; return }
                 Start-Sleep -Milliseconds 200
-            } while ([DateTime]::UtcNow -lt $deadline)
+            } while ($guestClock.ElapsedMilliseconds -lt $timeoutMs)
             'timeout'
         }
         $found = @($run.Output | Where-Object { "$_" -like 'hit=*' })
@@ -1209,7 +1215,10 @@ Test-Case "E3" "Open a folder from Home" "Open folder… asks for a folder, regi
     $c = Shot "folder-chosen"
     $probe = Get-Probe "folder-opened" -Quick
     if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) {
-        # The dialog may first have gone into the folder; Enter then picks it.
+        # The dialog may first have gone into the folder; Enter then picks it. On a busy guest the dialog
+        # can also take the path's first keys before its field is ready (seen: ':\Users\...'), so the
+        # path is typed again over whatever the field holds.
+        Send-Keys "ctrl+a"; Send-Text $guestRepo; Wait-ScreenSettled -TimeoutSec 1
         $mark = Get-AppLogMark
         Send-Keys "enter"
         [void](Wait-AppLog -Pattern "repository: cw-core" -Since $mark -TimeoutSec 10 -What "the app opens the folder that was chosen")
@@ -7690,11 +7699,14 @@ Test-Case "TN1" "The notes about tests, in the app" "the suite note, a tested co
         $info = $page.Info
         $mark = Get-AppLogMark
         $opened = $null; $clicked = $null
-        $step = [int](26 * $info.Scale)
-        for ($y = $info.Top + [int](230 * $info.Scale); $y -lt $info.Top + [int](560 * $info.Scale) -and -not $opened; $y += $step) {
-            Send-Click -X ($info.Left + [int](345 * $info.Scale)) -Y $y
-            $opened = Wait-AppPage -Navigated -Kind "note $($tn.Suite)" -Since $mark -TimeoutSec 2 -PassThru
-            if ($opened) { $clicked = $y - $info.Top }
+        # The link "tests/math.rs" is at client (360, 547) (22-tests-page.png). It is gpui InteractiveText,
+        # which arms its mouse-up listener in a frame painted after the mouse-down, so the button is held:
+        # Send-Click (down and up at once) loses the up. The press is tried twice.
+        foreach ($attempt in 1, 2) {
+            $linkY = $info.Top + [int](547 * $info.Scale)
+            Send-HeldClick -X ($info.Left + [int](360 * $info.Scale)) -Y $linkY
+            $opened = Wait-AppPage -Navigated -Kind "note $($tn.Suite)" -Since $mark -TimeoutSec 3 -PassThru
+            if ($opened) { $clicked = 547; break }
         }
         Wait-ScreenSettled -TimeoutSec 3
         $taken += Shot "tests-link-opened"
@@ -7768,8 +7780,11 @@ Test-Case "CN1" "The notes about CI, in the app" "the workflow note's Jobs flowc
         $taken += Shot "filter-whole-name"
         $mark = Get-AppLogMark
         $byFilter = $false; $rowY = $null
-        foreach ($dy in 0, 1, 2, 3, 4, 5, 6) {
-            $rowY = $info.Top + [int]((190 + 28 * $dy) * $info.Scale)
+        # The one filtered row is at client y 212 while the field shows (30-filter-whole-name.png). A click
+        # outside the field folds it on release and the tree moves up 48 px, so the row is then at 164
+        # (31-filter-opened.png): click where the row is, and, when that did not open it, where it moved to.
+        foreach ($rowClientY in 212, 164) {
+            $rowY = $info.Top + [int]($rowClientY * $info.Scale)
             Send-RestedClick -X ($info.Left + [int](124 * $info.Scale)) -Y $rowY -RestSeconds 0.5
             if (Wait-AppPage -Navigated -Kind "note $($tn.Workflow)" -Since $mark -TimeoutSec 3 -PassThru) { $byFilter = $true; break }
         }
@@ -7860,7 +7875,7 @@ Test-Case "PF1" "A diagram stays drawn after a zoom and after a theme change" "w
         $themeRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-light-fresh" -Diagrams
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the fresh page in the theme stands still" -PassThru)
         $refTheme = Shot "diagram-light-fresh-still"; $taken += $refTheme
-        $changeZoom = Get-ImageChange (& $at $liveZoom) (& $at $refZoom.Shot) -Region $body
+        $changeZoom = Get-ImageChange (& $at $liveZoom) (& $at $refZoom) -Region $body
         $changeBack = Get-ImageChange (& $at $first.Shot) (& $at $liveBack) -Region $body
         $changeTheme = Get-ImageChange (& $at $liveTheme) (& $at $refTheme) -Region $body
         $lightChanged = (Get-ImageChange (& $at $first.Shot) (& $at $liveTheme) -Region $body) -ge 0.2

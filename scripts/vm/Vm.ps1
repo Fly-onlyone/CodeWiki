@@ -1544,6 +1544,28 @@ function Set-MouseButton {
     Invoke-Device Mouse SetButtonState @{ ButtonIndex = [uint32]1; IsDown = $Down }
 }
 
+# A left click whose button stays down for -HoldMs: for a control that arms its
+# mouse-up listener only in a frame painted after the mouse-down (gpui's
+# InteractiveText, the links in a table or a note). Send-Click sends the down
+# and the up at once (ClickButton), and such a control drops the up. The
+# button goes up again whatever happens.
+function Send-HeldClick {
+    param(
+        [Parameter(Mandatory)][int]$X,
+        [Parameter(Mandatory)][int]$Y,
+        [int]$HoldMs = 120
+    )
+    Move-Pointer -X $X -Y $Y
+    Start-Sleep -Milliseconds 150
+    try {
+        Set-MouseButton -Down $true
+        Start-Sleep -Milliseconds $HoldMs
+    } finally {
+        Set-MouseButton -Down $false
+    }
+    Start-Sleep -Milliseconds 300
+}
+
 # Turn the mouse wheel; a positive number scrolls up.
 function Send-Scroll {
     param([Parameter(Mandatory)][int]$Notches)

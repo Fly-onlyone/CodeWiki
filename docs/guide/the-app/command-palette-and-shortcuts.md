@@ -44,22 +44,23 @@ Some entries appear only when they apply:
 
 ## Keyboard shortcuts
 
-| Keys       | Action                        |
-| ---------- | ----------------------------- |
-| Ctrl+K     | Command palette               |
-| Ctrl+,     | Settings                      |
-| Ctrl+T     | New tab                       |
-| Ctrl+W     | Close tab                     |
-| Ctrl+Tab   | Next tab                      |
-| Alt+Left   | Back                          |
-| Ctrl+B     | Hide or show the sidebar      |
-| Ctrl+F     | Find text in the note         |
-| Ctrl+Alt+B | Hide or show the details pane |
-| Ctrl+S     | Save the note being edited    |
-| Ctrl+=     | Zoom in                       |
-| Ctrl+-     | Zoom out                      |
-| Ctrl+0     | Back to 100%                  |
-| Ctrl+wheel | Zoom in or out                |
+| Keys           | Action                        |
+| -------------- | ----------------------------- |
+| Ctrl+K         | Command palette               |
+| Ctrl+,         | Settings                      |
+| Ctrl+T         | New tab                       |
+| Ctrl+W         | Close tab                     |
+| Ctrl+Tab       | Next tab                      |
+| Ctrl+Shift+Tab | Previous tab                  |
+| Alt+Left       | Back                          |
+| Ctrl+B         | Hide or show the sidebar      |
+| Ctrl+F         | Find text in the note         |
+| Ctrl+Alt+B     | Hide or show the details pane |
+| Ctrl+S         | Save the note being edited    |
+| Ctrl+=         | Zoom in                       |
+| Ctrl+-         | Zoom out                      |
+| Ctrl+0         | Back to 100%                  |
+| Ctrl+wheel     | Zoom in or out                |
 
 Esc closes the palette, a menu, or the diagram viewer. The same list is in Settings → Keyboard.
 

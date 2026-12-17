@@ -57,7 +57,7 @@ Notes, symbols and files are ranked each among its own kind, then the places are
 
 ## Tabs
 
-Each tab holds a page and its own history. **+** opens a new tab (Ctrl+T). The cross on a tab closes it (Ctrl+W). It shows when more than one tab is open. Ctrl+Tab moves to the next tab.
+Each tab holds a page and its own history. **+** opens a new tab (Ctrl+T). The cross on a tab closes it (Ctrl+W). It shows when more than one tab is open. Ctrl+Tab moves to the next tab, Ctrl+Shift+Tab to the one before.
 
 {% tabs %}
 {% tab title="Open a note in a new tab" %}

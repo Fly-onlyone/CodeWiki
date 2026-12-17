@@ -135,23 +135,22 @@ pub(super) fn select_control(
         .read(cx)
         .clone();
     let open = controls.open_select.as_deref() == Some(path);
-    // The select keeps its focus handle under the id it is drawn with; the
-    // same id reaches the same state, so this is the handle the select tracks.
-    let focus = crate::mui::base::Base::new(&page.id(path), disabled, window, cx).handle(cx);
     let request = {
         let (anchor, path, options) = (anchor.clone(), path.to_string(), options.to_vec());
-        move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
-            if let Some(bounds) = anchor.get() {
-                (controls.on_select)(
-                    SelectRequest {
-                        path: path.clone(),
-                        anchor: bounds,
-                        options: options.clone(),
-                        focus: focus.clone(),
-                    },
-                    window,
-                    cx,
-                );
+        move |focus: FocusHandle| {
+            move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
+                if let Some(bounds) = anchor.get() {
+                    (controls.on_select)(
+                        SelectRequest {
+                            path: path.clone(),
+                            anchor: bounds,
+                            options: options.clone(),
+                            focus: focus.clone(),
+                        },
+                        window,
+                        cx,
+                    );
+                }
             }
         }
     };
@@ -160,7 +159,8 @@ pub(super) fn select_control(
         .iter()
         .find(|option| option.selected)
         .and_then(|option| Some((option.icon?, choice_tint(option, cx))));
-    let select = Select::new(page.id(path), chosen)
+    let id = page.id(path);
+    let select = Select::new(id.clone(), chosen)
         .open(open)
         .disabled(disabled)
         .when_some(icon, |select, (icon, tint)| select.icon(icon, tint))
@@ -177,9 +177,43 @@ pub(super) fn select_control(
                     }
                 },
             )
-        })
-        .on_click(request);
-    anchor.track(select, |_, _| {}).w_full().into_any_element()
+        });
+    SelectFocusScope {
+        id,
+        disabled,
+        build: Box::new(move |focus| {
+            anchor
+                .track(select.on_click(request(focus)), |_, _| {})
+                .w_full()
+                .into_any_element()
+        }),
+    }
+    .into_any_element()
+}
+
+/// Draws a select and hands its owner the focus handle the select tracks, so
+/// that the focus can go back to it when its list closes.
+///
+/// A select keeps that handle in keyed state under its id. GPUI keys such
+/// state by the whole path of element ids, and draws a component such as the
+/// select inside an id named after its type, so the handle is reached only
+/// from inside a component, under that same name. Between this scope and the
+/// select there is only the anchor's tracking `div`, which adds no id.
+#[derive(IntoElement)]
+struct SelectFocusScope {
+    id: ElementId,
+    disabled: bool,
+    build: Box<dyn FnOnce(FocusHandle) -> AnyElement>,
+}
+
+impl RenderOnce for SelectFocusScope {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (id, disabled) = (self.id, self.disabled);
+        let focus = window.with_id(ElementId::from(std::any::type_name::<Select>()), |window| {
+            crate::mui::base::Base::new(&id, disabled, window, cx).handle(cx)
+        });
+        (self.build)(focus)
+    }
 }
 
 /// The color of a choice's icon. A theme's icon is in a color of that theme,

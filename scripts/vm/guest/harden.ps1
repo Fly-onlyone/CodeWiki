@@ -14,10 +14,15 @@
 # rule would have stopped.
 param(
     # Rule GUIDs, as one text with commas between them.
-    [string]$Audit
+    [string]$Audit,
+    # The offline definitions package of Microsoft (mpam-fe.exe) that the run
+    # copied into the guest. It is the last source of the definitions, used
+    # when the other three did not bring any.
+    [string]$Offline
 )
 $ErrorActionPreference = "Stop"
 $failed = New-Object System.Collections.Generic.List[string]
+$offlineResult = $null
 
 function Invoke-Step {
     param([string]$Name, [scriptblock]$Body)
@@ -71,24 +76,78 @@ if ($Audit) {
         Set-MpPreference -AttackSurfaceReductionRules_Ids $ids -AttackSurfaceReductionRules_Actions $new
     }
 } else {
+# Right after the desktop comes up Defender can still be starting, and in one
+# run (2026-12-17) it was not running at all for the whole script ("Provider
+# load failure", 0x800106ba). Give it up to two minutes, and when it is still
+# down write down what the guest knows about why, so that the run's result
+# says what was wrong and not only that every step failed.
+$defenderAtStart = New-Object System.Collections.Generic.List[string]
+function Test-DefenderUp {
+    try {
+        if ((Get-Service WinDefend -ErrorAction Stop).Status -ne "Running") { return $false }
+        return [bool](Get-MpComputerStatus -ErrorAction Stop).AMServiceEnabled
+    } catch { return $false }
+}
+$waitUntil = (Get-Date).AddSeconds(120)
+while (-not (Test-DefenderUp) -and (Get-Date) -lt $waitUntil) { Start-Sleep -Seconds 5 }
+if (-not (Test-DefenderUp)) {
+    $defenderAtStart.Add("Defender not running at start")
+    [Console]::Error.WriteLine("Defender not running at start")
+    foreach ($name in "WinDefend", "WdNisSvc") {
+        $service = Get-Service $name -ErrorAction SilentlyContinue
+        $defenderAtStart.Add("service ${name}: $(if ($service) { "$($service.Status), start type $($service.StartType)" } else { 'not found' })")
+    }
+    try {
+        $engine = Get-MpComputerStatus -ErrorAction Stop
+        $defenderAtStart.Add("AMEngineVersion $($engine.AMEngineVersion), AMServiceVersion $($engine.AMServiceVersion)")
+    } catch { $defenderAtStart.Add("Get-MpComputerStatus: $($_.Exception.Message)") }
+    $logs = @(
+        @{ LogName = "Microsoft-Windows-Windows Defender/Operational"; Id = 5008, 5000, 5001, 2001, 2003 },
+        @{ LogName = "System"; Id = 7034, 7036; ProviderName = "Service Control Manager" }
+    )
+    foreach ($filter in $logs) {
+        $events = @(Get-WinEvent -FilterHashtable $filter -MaxEvents 200 -ErrorAction SilentlyContinue)
+        if ($filter.LogName -eq "System") { $events = @($events | Where-Object { $_.Message -match "WinDefend|Defender" }) }
+        foreach ($entry in $events | Select-Object -First 6) {
+            $defenderAtStart.Add("$($filter.LogName) $($entry.Id) $($entry.TimeCreated.ToString('s')): $((($entry.Message -split "`r?`n")[0]).Trim())")
+        }
+    }
+}
 # Protection is only as good as what it knows: fetch today's definitions.
 Invoke-Step "Defender definitions" {
     # The usual source can answer "completed with errors" for a guest whose
-    # definitions are weeks old (the checkpoint "Clean" on 2026-11-30, twice):
-    # then Microsoft Update, then Microsoft's own download centre.
+    # definitions are weeks old (the checkpoint "Clean" on 2026-11-30, twice;
+    # on 2026-12-17 its definitions were those of 11/26): then Microsoft
+    # Update, then Microsoft's own download centre, and all of that up to three
+    # times with a pause, since the network of a guest that has just started can
+    # take a while. With the offline package at hand one round is enough.
     $problem = $null
-    foreach ($source in $null, "MicrosoftUpdateServer", "MMPC") {
-        try {
-            if ($source) { Update-MpSignature -UpdateSource $source -ErrorAction Stop } else { Update-MpSignature -ErrorAction Stop }
-            $problem = $null
-            break
-        } catch { $problem = $_ }
+    foreach ($round in 1..$(if ($Offline) { 1 } else { 3 })) {
+        foreach ($source in $null, "MicrosoftUpdateServer", "MMPC") {
+            try {
+                if ($source) { Update-MpSignature -UpdateSource $source -ErrorAction Stop } else { Update-MpSignature -ErrorAction Stop }
+                $problem = $null
+                break
+            } catch { $problem = $_ }
+        }
+        if (-not $problem) { break }
+        if ($round -lt 3 -and -not $Offline) { Start-Sleep -Seconds 20 }
     }
     # Every source can say "completed with errors" and still have brought the
     # definitions (seen on 2026-11-30: all three said so, and the definitions
     # were those of the same day). What the step is for decides: definitions
     # no older than a day. The age is in whole days.
-    if ($problem -and (Get-MpComputerStatus).AntivirusSignatureAge -gt 1) { throw $problem }
+    $age = try { (Get-MpComputerStatus -ErrorAction Stop).AntivirusSignatureAge } catch { $null }
+    # The fourth source: the offline package, which the run downloaded on the
+    # host. It runs silently with no arguments; its exit code and the age after
+    # it are written down.
+    if ($problem -and ($null -eq $age -or $age -gt 1) -and $Offline -and (Test-Path $Offline)) {
+        $package = Start-Process -FilePath $Offline -Wait -PassThru -WindowStyle Hidden
+        $age = try { (Get-MpComputerStatus -ErrorAction Stop).AntivirusSignatureAge } catch { $null }
+        $script:offlineResult = "mpam-fe.exe exit $($package.ExitCode), signature age after it: $(if ($null -eq $age) { 'unknown' } else { "$age days" })"
+        if ($null -ne $age -and $age -le 1) { $problem = $null }
+    }
+    if ($problem -and ($null -eq $age -or $age -gt 1)) { throw $problem }
 }
 Invoke-Step "Defender scanning" {
     Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false `
@@ -135,8 +194,14 @@ $preference = Get-MpPreference
 $actions = @($preference.AttackSurfaceReductionRules_Actions)
 $uac = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
 $smartScreen = Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System"
+$running = [bool]($status -and $status.AMServiceEnabled -and "$($status.AMRunningMode)" -notmatch "Not running")
 [pscustomobject]@{
     failed                 = @($failed)
+    defenderRunning        = $running
+    # What the guest knew when Defender was not running at the start; empty when it was.
+    defenderAtStart        = @($defenderAtStart)
+    offlineDefinitions     = $offlineResult
+    providerFailure        = [bool](@($failed) -match "Provider load failure|0x800106ba|800106ba")
     defenderMode           = $status.AMRunningMode
     realTimeProtection     = $status.RealTimeProtectionEnabled
     behaviorMonitor        = $status.BehaviorMonitorEnabled

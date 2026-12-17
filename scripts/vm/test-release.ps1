@@ -230,8 +230,47 @@ function Shot {
     param([string]$Name)
     $script:shotCount += 1
     $file = "{0:d2}-{1}.png" -f $script:shotCount, $Name
-    Save-Screenshot (Join-Path $shots $file) | Out-Null
+    $path = Join-Path $shots $file
+    Save-Screenshot $path | Out-Null
+    # An all-black frame is a screen that is asleep or has not been redrawn (02-after-install and
+    # 03-cli of the 0.9.1 pass were byte-identical black frames). Wake it with a harmless key press
+    # (Shift), then a pointer move by one pixel if that was not enough, and take it again.
+    if (Test-BlackFrame $path) {
+        foreach ($nudge in "a Shift key press", "a pointer move by one pixel") {
+            Write-Host "Shot ${file}: the frame is all black; nudging the guest with $nudge and taking it again"
+            try {
+                if ($nudge -like "*Shift*") { Send-Keys "shift" -DelayMs 50 | Out-Null } else {
+                    $size = Get-GuestScreenSize
+                    Move-Pointer -X ([int]($size.Width / 2) + 1) -Y ([int]($size.Height / 2)) | Out-Null
+                }
+            } catch { Write-Host "Shot ${file}: the nudge failed: $($_.Exception.Message)" }
+            Hold-For 1 -Exact -Reason "Shot: a black frame, the guest's screen is given a second to wake"
+            Save-Screenshot $path | Out-Null
+            if (-not (Test-BlackFrame $path)) { break }
+        }
+    }
     $file
+}
+
+# Whether a screenshot file is black everywhere: the pixels on a grid of 12 by 8 points are all
+# near black. A file that cannot be read is not called black.
+function Test-BlackFrame {
+    param([Parameter(Mandatory)][string]$Path)
+    try {
+        Add-Type -AssemblyName System.Drawing
+        $bitmap = New-Object System.Drawing.Bitmap $Path
+        try {
+            foreach ($row in 0..7) {
+                foreach ($column in 0..11) {
+                    $x = [int](($column + 0.5) * $bitmap.Width / 12)
+                    $y = [int](($row + 0.5) * $bitmap.Height / 8)
+                    $pixel = $bitmap.GetPixel($x, $y)
+                    if ($pixel.R + $pixel.G + $pixel.B -gt 6) { return $false }
+                }
+            }
+            return $true
+        } finally { $bitmap.Dispose() }
+    } catch { return $false }
 }
 
 
@@ -452,7 +491,7 @@ Set-Content $errorLinesFile "" -NoNewline
 $ExpectedReports = @(
     @{ Case = "ER1"; Program = "sentry-test"; Message = "test report from .*, sent on request"; Reason = "ER1 sends the test report" }
     @{ Case = "ER1"; Program = "sentry-test"; Message = "^panic: .*test panic, sent on request"; Reason = "ER1 sends the test panic" }
-    @{ Case = "RC2"; Program = "app"; Message = "could not start the backend \(codewiki\.exe\): program not found"; Reason = "RC2 starts the app with codewiki.exe held away" }
+    @{ Case = "RC2"; Program = "app"; Message = "backend program \(codewiki\.exe\) is missing"; Reason = "RC2 starts the app with codewiki.exe held away" }
     # Still an Error line of gpui in app.log, and no report: cw_telemetry sends
     # it as trail only (is_pointer_on_another_desktop). An event in Sentry
     # with this text is a defect.
@@ -820,6 +859,11 @@ $guestTarget = "$guestHome\AppData\Local\Programs\CodeWiki"
 $guestRepo = "$guestHome\repos\cw-core"
 # A user variable: every program the pass starts, the app's backend and an
 # agent's bridge included, then names its reports' environment (cw_telemetry).
+# A guest whose screen turns itself off shows black frames (02-after-install and 03-cli of the
+# 0.9.1 pass): the monitor and the sleep timeouts are set to never for this run.
+Measure-Step "keep the guest's screen on" {
+    Invoke-GuestScript -Script 'powercfg /change monitor-timeout-ac 0; powercfg /change monitor-timeout-dc 0; powercfg /change standby-timeout-ac 0; powercfg /change standby-timeout-dc 0' | Out-Null
+}
 Measure-Step "name the environment of the error reports" {
     Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('SENTRY_ENVIRONMENT', '$ReportsEnvironment', 'User')" | Out-Null
 }
@@ -848,18 +892,105 @@ if ($Setup) {
 # ---------------------------------------------------------------- S1, protection
 # Before anything of CodeWiki is in the guest, so that the unpacking, the
 # install and every start happen under it. Nothing is excluded or allowed.
+
+# What S1 found wrong that makes the cases after it unable to judge a rule that
+# is meant to block: Defender not running, or no attack surface reduction rule
+# in force. Null when nothing is wrong. S2, S3 and SX report a pass as a note
+# with "inconclusive: S1 found ..." while it is set.
+$script:HardeningProblem = $null
+
+# Why Defender is down according to harden.ps1's answer, or null: it is not
+# running, or a step failed with "Provider load failure" (0x800106ba).
+function Get-DefenderTrouble {
+    param($State)
+    if (-not $State) { return $null }
+    if ($State.defenderRunning -eq $false) { return "Defender not running (AMRunningMode '$($State.defenderMode)')" }
+    if (@($State.failed) -match "Provider load failure|0x800106ba|800106ba") { return "a step that failed with 'Provider load failure' (0x800106ba)" }
+    $null
+}
+
+# Microsoft's offline definitions package, downloaded on the host and copied into the
+# guest folder for harden.ps1's fourth source. Returns its path in the guest, or $null
+# (with the reason in the log) when it could not be had. Done once per run.
+$script:OfflineInGuest = $null
+function Send-OfflineDefinitions {
+    if ($script:OfflineInGuest) { return $script:OfflineInGuest }
+    $folder = Join-Path ([System.IO.Path]::GetTempPath()) "vmtest-mpam-$PID"
+    try {
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        $file = Join-Path $folder "mpam-fe.exe"
+        $ProgressPreference = "SilentlyContinue"
+        Invoke-WebRequest -UseBasicParsing -Uri "https://go.microsoft.com/fwlink/?LinkID=121721&arch=x64" -OutFile $file -TimeoutSec 900
+        if ((Get-Item $file).Length -lt 20MB) { throw "the download is only $((Get-Item $file).Length) bytes" }
+        Copy-ToGuest -Path $file -GuestDirectory $script:Vm.GuestDir
+        $script:OfflineInGuest = "$($script:Vm.GuestDir)\mpam-fe.exe"
+    } catch {
+        Write-Host "S1: the offline definitions package could not be put in the guest: $($_.Exception.Message)"
+    } finally {
+        Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $script:OfflineInGuest
+}
+
+# Run harden.ps1 once in the guest (-Offline: the package's path in the guest). Returns
+# the process result and the state it printed (null when it printed nothing).
+function Invoke-Harden {
+    param([string]$Offline)
+    $arguments = @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\harden.ps1")
+    if ($Offline) { $arguments += @("-Offline", $Offline) }
+    $run = Invoke-GuestExe -Background -TimeoutSec 900 -Exe $powershell -Arguments $arguments
+    $state = if ($run.Stdout.Trim()) { $run.Stdout | ConvertFrom-Json } else { $null }
+    [pscustomobject]@{ Run = $run; State = $state }
+}
+
+# Turn a result of S2, S3 or SX that would pass into a note when S1 found that the
+# protection it judges was not in force.
+function Resolve-HardenedResult {
+    param([string]$Status, [string]$Observed)
+    if ($Status -eq "pass" -and $script:HardeningProblem) {
+        return [pscustomobject]@{ Status = "note"; Observed = "inconclusive: S1 found $($script:HardeningProblem); $Observed" }
+    }
+    [pscustomobject]@{ Status = $Status; Observed = $Observed }
+}
+
 if ($Hardened) {
     Test-Case "S1" "Windows protection turned up" "every step of guest\harden.ps1 succeeds" {
         Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\harden.ps1") -GuestDirectory $script:Vm.GuestDir
-        $run = Invoke-GuestExe -Background -TimeoutSec 300 -Exe $powershell -Arguments "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-            "-File", "$($script:Vm.GuestDir)\harden.ps1"
-        Set-Content (Join-Path $logs "hardening.json") $run.Stdout
-        if (-not $run.Stdout.Trim()) { throw "harden.ps1 printed nothing: $($run.Stderr.Trim())" }
-        $state = $run.Stdout | ConvertFrom-Json
+        $first = Invoke-Harden
+        Set-Content (Join-Path $logs "hardening.json") $first.Run.Stdout
+        if (-not $first.State) { throw "harden.ps1 printed nothing: $($first.Run.Stderr.Trim())" }
+        $final = $first
+        $again = $null
+        $trouble = Get-DefenderTrouble $first.State
+        $needsDefinitions = @($first.State.failed) -match "^Defender definitions"
+        # Defender that is down (it was, for the whole of one run: 0x800106ba) or
+        # definitions it could not fetch get one more try: after a restart of the
+        # guest when Defender was down, and with the offline package for the definitions.
+        if ($trouble -or $needsDefinitions) {
+            Set-Content (Join-Path $logs "hardening-first.json") $first.Run.Stdout
+            $offline = if ($needsDefinitions) { Send-OfflineDefinitions } else { $null }
+            if ($trouble) {
+                "S1: $trouble; restarting the guest and running harden.ps1 once more"
+                Restart-Guest
+                Wait-Guest -TimeoutSec 900
+            } else {
+                "S1: the definitions did not come from the three sources; running harden.ps1 once more with the offline package"
+            }
+            $second = Invoke-Harden -Offline $offline
+            Set-Content (Join-Path $logs "hardening.json") $second.Run.Stdout
+            if (-not $second.State) { throw "harden.ps1 printed nothing the second time: $($second.Run.Stderr.Trim())" }
+            $final = $second
+            $again = if ($trouble) { "the first run found $trouble; the guest was restarted and harden.ps1 run a second time (this result is the second run's)" } else { "the definitions did not come from the three sources in the first run; harden.ps1 ran a second time with the offline package (this result is the second run's)" }
+        }
+        $run = $final.Run
+        $state = $final.State
         $failed = @($state.failed)
+        $remaining = Get-DefenderTrouble $state
+        $script:HardeningProblem = if ($remaining) { $remaining } elseif ($failed -and $state.reductionRulesBlocking -lt 1) { "no attack surface reduction rule in force" } else { $null }
+        $started = @($state.defenderAtStart)
         Add-Result -Id "S1" -Title "Windows protection turned up" -Expect "every step succeeds" `
-            -Status $(if ($failed) { "fail" } else { "pass" }) -Output $run.Stdout `
-            -Observed "Defender $($state.defenderMode), real-time $($state.realTimeProtection), tamper protection $($state.tamperProtection); cloud block level $($state.cloudBlockLevel) (6 is zero tolerance), all samples sent; unwanted applications $($state.unwantedApplications), network protection $($state.networkProtection), controlled folder access $($state.controlledFolderAccess) (1 is on); attack surface reduction rules blocking: $($state.reductionRulesBlocking) of $($state.reductionRules); exclusions: $(@($state.exclusions).Count); UAC prompt $($state.uacPrompt) (2 is always notify); SmartScreen '$($state.smartScreen)'; firewall $($state.firewall -join ', '); LSA protection $($state.lsaProtection); steps that failed: $(if ($failed) { $failed -join '; ' } else { 'none' })"
+            -Status $(if ($failed -or $remaining) { "fail" } else { "pass" }) -Output "$($run.Stdout)$(if ($run.Stderr.Trim()) { "`n--- stderr:`n$($run.Stderr.Trim())" })" `
+            -Observed "$(if ($again) { "$again. " })Defender $($state.defenderMode), real-time $($state.realTimeProtection), tamper protection $($state.tamperProtection), signatures $($state.signatures); cloud block level $($state.cloudBlockLevel) (6 is zero tolerance), all samples sent; unwanted applications $($state.unwantedApplications), network protection $($state.networkProtection), controlled folder access $($state.controlledFolderAccess) (1 is on); attack surface reduction rules blocking: $($state.reductionRulesBlocking) of $($state.reductionRules); exclusions: $(@($state.exclusions).Count); UAC prompt $($state.uacPrompt) (2 is always notify); SmartScreen '$($state.smartScreen)'; firewall $($state.firewall -join ', '); LSA protection $($state.lsaProtection); offline definitions: $(if ($state.offlineDefinitions) { $state.offlineDefinitions } else { 'not used' }); $(if ($started) { "at the start of the last run: $($started -join ' | '); " })steps that failed: $(if ($failed) { $failed -join '; ' } else { 'none' })"
     }
 }
 
@@ -885,9 +1016,10 @@ if ($Hardened -and $ExceptCodeWiki) {
         }
         $listed = "$($run.Output | Where-Object { $_ -like 'asr exceptions:*' })"
         $missing = @($paths | Where-Object { $listed -notlike "*$_*" })
-        Add-Result -Id "SX" -Title "Exceptions for CodeWiki" -Expect "the four paths listed as attack surface reduction exceptions; no antivirus exclusion" `
-            -Status $(if (-not $missing -and ($run.Output -match 'antivirus exclusions: 0')) { "pass" } else { "fail" }) -Output (($run.Output + $run.Errors) -join "`n") `
+        $judged = Resolve-HardenedResult -Status $(if (-not $missing -and ($run.Output -match 'antivirus exclusions: 0')) { "pass" } else { "fail" }) `
             -Observed "$listed; $(($run.Output | Where-Object { $_ -like 'antivirus exclusions:*' }) -join '')$(if ($missing) { "; not taken: $($missing -join ', ')" })"
+        Add-Result -Id "SX" -Title "Exceptions for CodeWiki" -Expect "the four paths listed as attack surface reduction exceptions; no antivirus exclusion" `
+            -Status $judged.Status -Output (($run.Output + $run.Errors) -join "`n") -Observed $judged.Observed
     }
 }
 
@@ -1078,7 +1210,8 @@ if ($Hardened) {
             "audited" { "Windows refused to start CodeWiki's programs ($($tried.Programs -join ', ')): 'Access is denied'. Set to audit so that the run can go on: $($tried.Rules -join '; '). With that the programs start. These rules are off unless an administrator turns them on; where they are on, a build that Microsoft's cloud has not known for a while does not run" }
             default { "Windows refuses to start CodeWiki's programs, and setting the rules that Defender names to audit did not change it; the cases after this cannot be judged. See the output" }
         }
-        Add-Result -Id "S3" -Title "The programs start under the protection" -Expect "recorded" -Status $status -Output $tried.Log -Observed $observed
+        $judged = Resolve-HardenedResult -Status $status -Observed $observed
+        Add-Result -Id "S3" -Title "The programs start under the protection" -Expect "recorded" -Status $judged.Status -Output $tried.Log -Observed $judged.Observed
     }
 }
 
@@ -1214,21 +1347,32 @@ Test-Case "E3" "Open a folder from Home" "Open folder… asks for a folder, regi
     Wait-ScreenStill -TimeoutSec 3 -MinSec 1.5 -QuietMs 800 -What "the opened repository is drawn"
     $c = Shot "folder-chosen"
     $probe = Get-Probe "folder-opened" -Quick
-    if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) {
-        # The dialog may first have gone into the folder; Enter then picks it. On a busy guest the dialog
-        # can also take the path's first keys before its field is ready (seen: ':\Users\...'), so the
-        # path is typed again over whatever the field holds.
-        Send-Keys "ctrl+a"; Send-Text $guestRepo; Wait-ScreenSettled -TimeoutSec 1
+    # The dialog usually goes into the folder at the first Enter; a plain Enter then picks it. On a busy
+    # guest the dialog can also lose the path's first keys before its field is ready (seen: ':\Users\...'):
+    # then the path is typed again over the field, Enter goes into the folder, and one more Enter picks it.
+    # Typing the path again over a dialog that is already inside the folder does not pick it (seen in the
+    # 0.9.1 full pass), so the plain Enter comes first.
+    $tries = @(
+        @{ Retype = $false; Name = "folder-chosen-again" },
+        @{ Retype = $true; Name = "folder-typed-again" },
+        @{ Retype = $false; Name = "folder-chosen-at-last" }
+    )
+    foreach ($try in $tries) {
+        if (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" }) { break }
+        if ($try.Retype) { Send-Keys "ctrl+a"; Send-Text $guestRepo; Wait-ScreenSettled -TimeoutSec 1 }
         $mark = Get-AppLogMark
         Send-Keys "enter"
         [void](Wait-AppLog -Pattern "repository: cw-core" -Since $mark -TimeoutSec 10 -What "the app opens the folder that was chosen")
         Wait-ScreenStill -TimeoutSec 3 -MinSec 1.5 -QuietMs 800 -What "the opened repository is drawn"
-        $c = Shot "folder-chosen-again"
-        $probe = Get-Probe "folder-opened-again" -Quick
+        $c = Shot $try.Name
+        $probe = Get-Probe $try.Name -Quick
     }
     $registered = @(Get-Registered $probe)
     $opened = Get-OpenedRepo
     $ok = [bool]($registered | Where-Object { $_.name -eq "cw-core" }) -and $opened -eq "cw-core"
+    # A folder dialog left open takes the next case's keys: in the 0.9.1 full pass H1's Alt+F4 closed
+    # it, not the app. Cancel it, so a failed E3 fails alone.
+    if (-not $ok) { Send-Keys "escape"; Wait-ScreenSettled -TimeoutSec 2 }
     Add-Result -Id "E3" -Title "Open a folder from Home" -Expect "cw-core registered and shown" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $b, $c) `
         -Observed "palette: 'open folder', Enter; typed $guestRepo, Enter; registered: $(($registered | ForEach-Object { $_.name }) -join ', '); the app's log says it opened '$opened'"
@@ -1355,9 +1499,12 @@ Test-Case "TR4" "The tray menu" "a right click opens it: what the app is doing, 
     Wait-ScreenSettled -TimeoutSec 2
     $shot = Shot "tray-menu"
     if ($GuideShots) {
-        # The menu is Windows', above the taskbar at the screen's bottom right: that corner.
+        # The menu is Windows', above the taskbar at the screen's bottom right: 215 by 272 px from
+        # 215 px left of the screen's right edge and 347 px above its bottom (measured on 0.9.1's
+        # 1600x900 pictures, where the menu is 200 px wide and 253 high), so that the picture
+        # shows the menu and little else.
         $screen = Get-GuestScreenSize
-        Save-GuideShot -Name "tray-menu.png" -Frame (Join-Path $shots $shot) -Rect @(($screen.Width - 440), ($screen.Height - 460), 440, 460)
+        Save-GuideShot -Name "tray-menu.png" -Frame (Join-Path $shots $shot) -Rect @(($screen.Width - 215), ($screen.Height - 347), 215, 272)
     }
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
     Add-Result -Id "TR4" -Title "The tray menu" -Expect "ten rows in order; the first four greyed" -Status note -Shots @($shot) `
@@ -1379,6 +1526,8 @@ Test-Case "TR8" "The tray menu follows the app's theme" "in a dark theme the men
     $was = (Invoke-GuestScript -InProcess -Script $themeFile).Output.Trim()
     $screen = Get-GuestScreenSize
     $rect = @(($screen.Width - 440), ($screen.Height - 460), 440, 460)
+    # The guide's picture is the menu alone (see TR4).
+    $guideRect = @(($screen.Width - 215), ($screen.Height - 347), 215, 272)
     # The menu's pixels: those of the corner (above the taskbar) that differ clearly between the
     # picture without the menu and the one with it; their mean brightness (0 to 255) and how many.
     $menuBrightness = {
@@ -1427,7 +1576,8 @@ Test-Case "TR8" "The tray menu follows the app's theme" "in a dark theme the men
             $open = Shot "tray-menu-$($mode[0])"
             $taken += @($plain, $open)
             $menu[$mode[0]] = & $menuBrightness $plain $open
-            if ($GuideShots -and $mode[0] -eq "dark") { Save-GuideShot -Name "tray-menu-dark.png" -Frame (Join-Path $shots $open) -Rect $rect }
+            # TR4 has the picture in the dark theme (tray-menu.png); this is the light one.
+            if ($GuideShots -and $mode[0] -eq "light") { Save-GuideShot -Name "tray-menu-light.png" -Frame (Join-Path $shots $open) -Rect $guideRect }
             Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
         }
     } finally {
@@ -1503,6 +1653,11 @@ Test-Case "TR5" "Quit from the tray menu" "the app and its backend end, and the 
         $backends = (Get-Backend $probe).Count
         if ($apps + $backends -gt 0) { Start-Sleep -Seconds 3 }
     } while ($apps + $backends -gt 0 -and (Get-Date) -lt $deadline)
+    # The overflow flyout the icon was in stays open after Quit (0.9.1: it is in 22-after-tray-quit):
+    # Esc, and the arrow's click when it is still open, so that the picture shows the taskbar as a
+    # user finds it.
+    Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
+    Close-GuestTrayFlyout
     $shot = Shot "after-tray-quit"
     $icons = @(Get-GuestTrayIcons).Count
     $ok = $apps -eq 0 -and $backends -eq 0 -and -not $probe.backend -and $icons -eq 0
@@ -1611,6 +1766,16 @@ Test-Case "W0" "The window opens clear of the taskbar" "the whole window is insi
         -Observed "screen $($info.Screen.Width)x$($info.Screen.Height) at $([int]($info.Scale * 100)) percent; free of the taskbar: ($($info.Free.Left),$($info.Free.Top)) to ($($info.Free.Right),$($info.Free.Bottom)); the window: ($($info.Outer.Left),$($info.Outer.Top)) to ($($info.Outer.Right),$($info.Outer.Bottom)); $(Format-Window $info)"
 }
 
+# The pointer rests on the title bar's button after a click on it, and a tooltip ("Minimize") then
+# hangs in the picture (0.9.1: 27-window-restored and 28-window-maximized). A move to the middle of
+# the window, and a wait until the screen is quiet, take it away.
+function Move-PointerToPage {
+    param($Info)
+    if (-not $Info -or $Info.Minimized) { return }
+    Move-Pointer -X ($Info.Left + [int]($Info.Width / 2)) -Y ($Info.Top + [int]($Info.Height / 2))
+    Wait-ScreenSettled -TimeoutSec 3
+}
+
 Test-Case "W1" "Minimize button" "a click on it, after the pointer has rested there, minimizes the window" {
     $at = Send-TitleBarClick "minimize"
     $info = Get-GuestWindowInfo "codewiki-app"
@@ -1627,6 +1792,7 @@ Test-Case "W2" "Back from minimized" "Alt+Tab brings the window back at its old 
         $info = Get-GuestWindowInfo "codewiki-app"
     }
     $same = $info -and -not $info.Minimized -and $windowAtStart -and $info.Width -eq $windowAtStart.Width -and $info.Height -eq $windowAtStart.Height
+    Move-PointerToPage $info
     Add-Result -Id "W2" -Title "Back from minimized" -Expect "the window is back at its old size; read the screenshot for the page" `
         -Status $(if ($same) { "pass" } else { "fail" }) -Shots @(Shot "window-restored") `
         -Observed "after Alt+Tab: $(Format-Window $info); at the start: $(Format-Window $windowAtStart)"
@@ -1636,6 +1802,7 @@ Test-Case "W3" "Maximize button" "a click on it fills the free part of the scree
     $at = Send-TitleBarClick "maximize"
     $info = Get-GuestWindowInfo "codewiki-app"
     $fills = $info -and $info.Maximized -and $info.Width -eq ($info.Free.Right - $info.Free.Left) -and $info.Bottom -le $info.Free.Bottom
+    Move-PointerToPage $info
     Add-Result -Id "W3" -Title "Maximize button" -Expect "maximized, as wide as the screen, not over the taskbar" `
         -Status $(if ($fills) { "pass" } else { "fail" }) -Shots @(Shot "window-maximized") `
         -Observed "pointer rested 1.5 s at $at, then one click; after it: $(Format-Window $info); free of the taskbar: ($($info.Free.Left),$($info.Free.Top)) to ($($info.Free.Right),$($info.Free.Bottom))"
@@ -1883,8 +2050,13 @@ Set-GuestMotion $(if ($starved) { "reduced" } else { "system" })
 # With -Until, the burst ends -TailSec after the condition first holds (the
 # event it is waiting to photograph has happened and has had its time on
 # screen), and at the latest after -Seconds, as it always did.
+# With -AfterFirst, the script block runs once, right after the first frame: what the burst is
+# to photograph (a backend stopped, say) happens with the burst already running, so that the
+# notice that lasts two seconds is on a frame and the contact sheet covers it too.
+# The sheet is as wide as four frames, or fewer when there are fewer; the cells a last
+# row leaves empty are gray, not black.
 function Save-ShotBurst {
-    param([Parameter(Mandatory)][string]$Name, [double]$Seconds = 30, [double]$Every = 2, [scriptblock]$Until, [double]$TailSec = 8)
+    param([Parameter(Mandatory)][string]$Name, [double]$Seconds = 30, [double]$Every = 2, [scriptblock]$Until, [double]$TailSec = 8, [scriptblock]$AfterFirst)
     $script:shotCount += 1
     $base = "{0:d2}-{1}" -f $script:shotCount, $Name
     $folder = Join-Path $shots $base
@@ -1900,14 +2072,16 @@ function Save-ShotBurst {
         $count += 1
         Save-Screenshot (Join-Path $folder ("frame-{0:d2}.png" -f $count)) | Out-Null
         $script:BurstFrames += (Join-Path $folder ("frame-{0:d2}.png" -f $count))
+        if ($count -eq 1 -and $AfterFirst) { & $AfterFirst }
         if ($Until -and -not $tailEnd -and (& $Until)) { $tailEnd = (Get-Date).AddSeconds($TailSec * $Pace); $script:BurstHit = $count - 1 }
         if ($tailEnd -and (Get-Date) -ge $tailEnd) { break }
         Start-Sleep -Milliseconds ([int]($Every * 1000))
     } while ((Get-Date) -lt $deadline)
     $ffmpeg = Find-Ffmpeg
     if (-not $ffmpeg) { return $base }
-    $rows = [math]::Ceiling($count / 4)
-    & $ffmpeg -y -loglevel error -framerate 1 -i (Join-Path $folder "frame-%02d.png") -vf "scale=640:-1,tile=4x$rows" -frames:v 1 (Join-Path $shots "$base.png") 2>&1 | Out-Null
+    $columns = [math]::Min($count, 4)
+    $rows = [math]::Ceiling($count / $columns)
+    & $ffmpeg -y -loglevel error -framerate 1 -i (Join-Path $folder "frame-%02d.png") -vf "scale=640:-1,tile=${columns}x${rows}:color=gray" -frames:v 1 (Join-Path $shots "$base.png") 2>&1 | Out-Null
     if (Test-Path (Join-Path $shots "$base.png")) { "$base.png" } else { $base }
 }
 
@@ -2385,17 +2559,13 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
     $before = Get-GuestBackendState
     if (-not $before) { throw "no backend.json while the app is open" }
     $mark = Get-AppLogMark
-    Stop-GuestBackend
-    if ($GuideShots) {
-        # The banner stays for a second or two, until the first try to reach
-        # a backend succeeds: it fell between the burst's frames, which are
-        # two seconds apart (0.8.0). The picture is taken the moment the app
-        # says its backend is lost.
-        [void](Wait-AppLog -Pattern "the backend stopped answering" -Since $mark -TimeoutSec 25 -What "the app says its backend is lost")
-        Hold-For 0.4 -Exact -Reason "RC1: the banner's entrance, before its guide picture"
-        Save-GuideShot -Name "reconnect-banner.png"
-    }
-    $sheet = Save-ShotBurst "backend-lost-and-back" -Seconds 40 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast backend") }
+    # The banner stays for about two seconds, until the first try to reach a backend
+    # succeeds. The burst is already running when the backend is stopped, one frame
+    # about each second, so that a frame has the banner (0.9.1: the picture taken after the
+    # log line came about seven seconds late). The frame just before the one that saw
+    # "toast backend" is the last with the banner up.
+    $sheet = Save-ShotBurst "backend-lost-and-back" -Seconds 40 -Every 0.4 -TailSec 3 -Until { [bool](Get-AppLogSince $mark "toast backend") } -AfterFirst { Stop-GuestBackend }
+    if ($GuideShots) { Save-GuideBurstFrame -Name "reconnect-banner.png" -Offset -1 }
     $after = Wait-NewBackend -Not $before.Pid
     $lines = Get-AppLogSince $mark "toast|Windows notification|backend"
     $toast = [bool]($lines | Where-Object { $_ -match "toast backend" })
@@ -2506,8 +2676,15 @@ foreach ($source in 'src/paths.rs', 'src/hash.rs', 'src/logs.rs') {
     if (-not $own) { "no note of its own for $source"; continue }
     $n += 1
     $note = $own[0]
-    Add-Content -LiteralPath (Join-Path $repo ('obsidian\' + ($note.path -replace '/', '\'))) -Value "`nA line written by hand in the release test.`n"
-    Add-Content -LiteralPath (Join-Path $repo ($source -replace '/', '\')) -Value "`n/// A function the release test adds, so that the note's draft changes.`npub fn vm_probe_$n() {}`n"
+    # A hand edit of the note, and a one-line change of wording in a doc comment of its source
+    # (any change of the file marks the note behind): short, and the kind a person makes. They
+    # are what the review's diff card shows (guide\review.png).
+    Add-Content -LiteralPath (Join-Path $repo ('obsidian\' + ($note.path -replace '/', '\'))) -Value "`nReviewed by hand: the wording of this note is deliberate.`n"
+    $file = Join-Path $repo ($source -replace '/', '\')
+    $text = [IO.File]::ReadAllText($file)
+    $changed = ([regex]'(?m)^(///[^\r\n]*[a-z])\.(?=\r?$)').Replace($text, '$1. Callers may rely on it.', 1)
+    if ($changed -eq $text) { $changed = $text.TrimEnd() + "`n// Kept in step with the note.`n" }
+    [IO.File]::WriteAllText($file, $changed, (New-Object System.Text.UTF8Encoding $false))
     "edited: $($note.path) for $source"
 }
 'update: ' + (Invoke-Backend POST "/v1/repos/$id/update" $null 600)
@@ -2521,10 +2698,11 @@ do {
     $script:reviewRepoId = if ($run.Output -match "(?m)^repo: (\S+)") { $Matches[1] } else { $null }
     $sheet = Save-ShotBurst "new-reviews" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast review:") }
     if ($GuideShots) {
-        # The burst stops at the frame that saw the log line, before the toast has risen into
-        # view (0.9.0: no toast in the picture): take the picture once it is in place.
-        Hold-For 1.5 -Reason "the review toast rises and fades in before its guide picture"
-        Save-GuideShot -Name "toast-new-reviews.png"
+        # The burst goes on for -TailSec (8 s) after the frame that saw the log line, and the toast
+        # lasts six seconds and rises into view after the line: the frame after the one that saw
+        # the line (two seconds on) has it in place. A picture taken after the burst, as 0.9.1's
+        # was, came when the toast had gone.
+        Save-GuideBurstFrame -Name "toast-new-reviews.png" -Offset 1
         # The wiki map with a lit outline entry, the toolbar showing Open recent, Review (n) and To explain (N).
         $info = Get-GuestWindowInfo "codewiki-app"
         if ($info) {
@@ -3003,23 +3181,46 @@ Test-Case "LR1" "Open the last repository, on and off" "off: a plain start shows
 
 Test-Case "G3" "Edit a note and save with Ctrl+S" "the typed text reaches the file" {
     if (-not $noteName) { throw "D2 produced no note to edit" }
-    Start-GuestApp -Arguments $guestRepo, "edit:$noteName"
-    Wait-AppPage -TimeoutSec 15
-    Hold-For 1.5 -Reason "the page's entrance animation"
-    $a = Shot "editor-open"
-    # The click that gave the window the focus took it from the editor; a
-    # click into the text gives it back. The marker lands in line 1.
-    Send-EditorClick
-    Send-Text "vmtestmarker "; Wait-ScreenSettled -TimeoutSec 3
-    $b = Shot "editor-typed"
-    Send-Keys "ctrl+s"; Wait-ScreenSettled -TimeoutSec 5
-    $c = Shot "editor-saved"
-    $run = Invoke-GuestScript -Script "(Get-ChildItem '$guestRepo\obsidian' -Recurse -Filter *.md | Select-String -Pattern 'vmtestmarker' -List | ForEach-Object { `$_.Path }) -join ', '"
-    $found = $run.Output.Trim()
+    # The note stays as D2 wrote it for the cases after this one (the guide's pictures of the find
+    # card and the sidebar photograph the same note, and 0.9.1's showed the marker): the wiki's notes
+    # are copied away first and the one that differs afterwards is put back.
+    Invoke-GuestScript -Script ('Remove-Item (Join-Path $env:TEMP "g3-wiki") -Recurse -Force -ErrorAction SilentlyContinue; Copy-Item "{{REPO}}\obsidian" (Join-Path $env:TEMP "g3-wiki") -Recurse -Force').Replace("{{REPO}}", $guestRepo) | Out-Null
+    $restored = ""
+    try {
+        Start-GuestApp -Arguments $guestRepo, "edit:$noteName"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $a = Shot "editor-open"
+        # The click that gave the window the focus took it from the editor; a
+        # click into the text gives it back. The marker lands in line 1.
+        Send-EditorClick
+        Send-Text "vmtestmarker "; Wait-ScreenSettled -TimeoutSec 3
+        $b = Shot "editor-typed"
+        Send-Keys "ctrl+s"; Wait-ScreenSettled -TimeoutSec 5
+        $c = Shot "editor-saved"
+        $run = Invoke-GuestScript -Script "(Get-ChildItem '$guestRepo\obsidian' -Recurse -Filter *.md | Select-String -Pattern 'vmtestmarker' -List | ForEach-Object { `$_.Path }) -join ', '"
+        $found = $run.Output.Trim()
+    } finally {
+        Stop-GuestApp
+        $put = Invoke-GuestScript -Script (@'
+$snapshot = Join-Path $env:TEMP 'g3-wiki'
+$root = '{{REPO}}\obsidian'
+$n = 0
+foreach ($file in Get-ChildItem $snapshot -Recurse -File -Filter *.md) {
+    $live = Join-Path $root $file.FullName.Substring($snapshot.Length).TrimStart('\')
+    if (-not (Test-Path -LiteralPath $live) -or (Get-FileHash -LiteralPath $live).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+        Copy-Item -LiteralPath $file.FullName -Destination $live -Force
+        $n += 1
+    }
+}
+"restored: $n"
+Remove-Item $snapshot -Recurse -Force -ErrorAction SilentlyContinue
+'@).Replace("{{REPO}}", $guestRepo)
+        $restored = "$($put.Output)".Trim()
+    }
     Add-Result -Id "G3" -Title "Edit a note and save with Ctrl+S" -Expect "the typed text reaches the file" `
         -Status $(if ($found) { "pass" } else { "fail" }) -Shots @($a, $b, $c) `
-        -Observed $(if ($found) { "marker saved in $found" } else { "marker not found in any note after Ctrl+S" })
-    Stop-GuestApp
+        -Observed "$(if ($found) { "marker saved in $found" } else { "marker not found in any note after Ctrl+S" }); afterwards the note was put back as D2 wrote it ($restored)"
 }
 
 Test-Case "H2" "Theme is remembered" "a theme chosen through the palette is still set after a restart" {
@@ -3728,9 +3929,17 @@ function Complete-PvUiCase {
 #   factsSwitch:    the switch of "Agents and edits", after twelve notches down (Y from the top).
 #                   184-agents-facts-clicked-off.png (nogpu 104): its track spans screen x 570 to
 #                   604 and y 422 to 434 (the thumb at x 586 to 604); its middle.
-$layout.proposalSelect = @(732, 358)
-$layout.proposalConfirm = @(869, 574)
-$layout.factsSwitch = @(571, 416)
+# 0.9.1 moved the controls (a setting's help takes the width its control leaves, and Proposal review
+# has a caption under its menu). Measured again on the 0.9.1 full pass, client = screen - (16, 12):
+#   proposalSelect: 176-proposal-review-ask.png, the select's border spans screen x 599 to 958 and
+#                   y 268 to 307; its middle.
+#   proposalConfirm: 180-settings-approve-everything-on.png, the alert now spans screen y 379 to 426
+#                   (it was at 561), right edge at 958; the same offset from its top as before.
+#   factsSwitch:    186-agents-facts-clicked-off.png, the track spans screen x 925 to 961 and y 408
+#                   to 421, at the right of its row after the help; its middle.
+$layout.proposalSelect = @(762, 276)
+$layout.proposalConfirm = @(869, 392)
+$layout.factsSwitch = @(927, 403)
 $settingsNotches = 4
 
 # ---------------------------------------------------------------- CV1 and CV2, the coverage page
@@ -4059,12 +4268,17 @@ Test-Case "SW1" "The agents' switches in Settings" "the card 'Agents and edits' 
 # the motion starts must differ from the one taken once the screen stands still, and the one
 # taken a moment later must be nearer to it. Motion is "full" for these cases and the
 # background graph is off. What the eye must read is said in each case's text.
+# -Scale is the factor: 8 for the cases that photograph a motion by an event that comes after
+# seconds (a toast), 24 for the ones that shoot at once after a log line or a key (MT1, MT2):
+# a screenshot takes about a second, and at 8 the entrance of a page, a note and the palette and
+# the sliding of the panes were over by the time the picture was taken (0.9.1's pass).
 function Enter-MotionTest {
+    param([string]$Scale = "8")
     $kept = @{ motion = (Get-GuestSetting "motion.txt" prefs); backdrop = (Get-GuestSetting "backdrop.txt" prefs) }
     Stop-GuestApp
     Set-GuestSetting "motion.txt" "full" prefs
     Set-GuestSetting "backdrop.txt" "off" prefs
-    Set-GuestMotionScale "8"
+    Set-GuestMotionScale $Scale
     $kept
 }
 function Exit-MotionTest {
@@ -4081,12 +4295,12 @@ function Get-SidebarRegion { param($Info) @($Info.Left, ($Info.Top + [int](34 * 
 
 Test-Case "MT1" "A page, a note and the palette come in by motion" "with the motion stretched, a picture taken as the page is drawn differs from the one taken when the screen stands still, and a later picture is nearer to it; the same when a note is opened and when the palette opens" {
     if (-not $noteName) { throw "D2 produced no note to open" }
-    $kept = Enter-MotionTest
+    $kept = Enter-MotionTest -Scale "24"
     try {
         Start-GuestApp -Arguments $guestRepo, $noteName
         Wait-AppPage -TimeoutSec 15
         $first = Shot "page-entrance-midway"
-        Hold-For 1.5 -Reason "MT1: a deliberate pause; with the motion eight times slower the page is further on 1.5 s later than in the first picture"
+        Hold-For 1.5 -Reason "MT1: a deliberate pause; with the motion 24 times slower the page is further on 1.5 s later than in the first picture"
         $later = Shot "page-entrance-later"
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the page has come in" -PassThru)
         $done = Shot "page-entrance-done"
@@ -4115,7 +4329,7 @@ Test-Case "MT1" "A page, a note and the palette come in by motion" "with the mot
         $ok = $page1 -ge 0.01 -and $page2 -lt $page1 -and $note -ge 0.01 -and $dialog -ge 0.005
         Add-Result -Id "MT1" -Title "A page, a note and the palette come in by motion" -Expect "each midway picture differs from the settled one; the page's later picture is nearer to it than its first" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($first, $later, $done, $open1, $open2, $palette1, $palette2) `
-            -Observed "CODEWIKI_MOTION_SCALE=8, motion full: the page of '$noteName' as it was drawn against settled: $(Format-Share $page1), 1.5 s later against settled: $(Format-Share $page2); the next note from the sidebar: $(Format-Share $note); the palette: $(Format-Share $dialog); read the screenshots: the first shows the page lower than the third and fainter where it has not risen (a rise of 30 px), the fourth the same for the note that was opened, the sixth the palette's box smaller or lower than in the seventh; the 'later' picture lies between"
+            -Observed "CODEWIKI_MOTION_SCALE=24, motion full: the page of '$noteName' as it was drawn against settled: $(Format-Share $page1), 1.5 s later against settled: $(Format-Share $page2); the next note from the sidebar: $(Format-Share $note); the palette: $(Format-Share $dialog); read the screenshots: the first shows the page lower than the third and fainter where it has not risen (a rise of 30 px), the fourth the same for the note that was opened, the sixth the palette's box smaller or lower than in the seventh; the 'later' picture lies between"
     } finally {
         Exit-MotionTest $kept
     }
@@ -4123,7 +4337,7 @@ Test-Case "MT1" "A page, a note and the palette come in by motion" "with the mot
 
 Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B move the sidebar and the details pane over several frames, the page taking the width as they go, and the filter row slides open under the sidebar's header" {
     if (-not $noteName) { throw "D2 produced no note to open" }
-    $kept = Enter-MotionTest
+    $kept = Enter-MotionTest -Scale "24"
     # Each pane is hidden and shown again below; should a key be lost, the files are put back as
     # they were at the end, since the app keeps the panes' state across starts (PN1).
     $panesBefore = Get-GuestPanes
@@ -4169,7 +4383,7 @@ Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B
         $ok = @($report | Where-Object { -not $_.Ok }).Count -eq 0 -and $filterOk
         Add-Result -Id "MT2" -Title "The side panes and the filter row slide" -Expect "each midway picture differs from the one before and the one after" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "CODEWIKI_MOTION_SCALE=8: $(($report | ForEach-Object { "$($_.Pane): open to midway $(Format-Share $_.Out), midway to closed $(Format-Share $_.In), closed to midway of opening $(Format-Share $_.Back)" }) -join '; '); filter row (the sidebar's part of the screen): before to midway $(Format-Share $row1), midway to open $(Format-Share $row2); read the screenshots: in each midway picture the pane is partly out and the page's text is laid out for a width between the two"
+            -Observed "CODEWIKI_MOTION_SCALE=24: $(($report | ForEach-Object { "$($_.Pane): open to midway $(Format-Share $_.Out), midway to closed $(Format-Share $_.In), closed to midway of opening $(Format-Share $_.Back)" }) -join '; '); filter row (the sidebar's part of the screen): before to midway $(Format-Share $row1), midway to open $(Format-Share $row2); read the screenshots: in each midway picture the pane is partly out and the page's text is laid out for a width between the two"
     } finally {
         Exit-MotionTest $kept
         Restore-GuestPanes $panesBefore
@@ -4513,7 +4727,8 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
 # Off unless asked for. These four stand alone (they need the wiki of cw-core
 # and an installed app); the pictures of states other cases make are taken
 # inside those cases (RV1, RV2, RC1, RC2, TT1, DV1, AV1, WK1, SE1, TR4, IS4).
-# The scroll of a settings page is a guess until a picture has been read.
+# The scroll of a settings page was read off 0.9.1's pictures: a notch scrolls 72 px of the
+# 1536x820 window, and the Repositories page ends 462 px down.
 if ($GuideShots) {
     function Save-GuideSettingsPage {
         param([string]$Id, [string]$Category, [string]$Name, [int]$Notches)
@@ -4527,10 +4742,12 @@ if ($GuideShots) {
         $shot
     }
 
-    Test-Case "GS1" "Guide picture: Settings, Appearance" "settings-appearance.png shows the Tabs, Zoom and Startup cards" {
-        $shot = Save-GuideSettingsPage -Id "GS1" -Category "appearance" -Name "settings-appearance.png" -Notches 12
+    Test-Case "GS1" "Guide picture: Settings, Appearance" "settings-appearance.png shows the Theme, Motion and Zoom cards" {
+        # 0 notches: the page's title, then Theme, Motion and Zoom (12 notches, as 0.9.1 took it, scrolled
+        # to Tabs, Sidebar and Startup, and the picture missed the cards the guide names first).
+        $shot = Save-GuideSettingsPage -Id "GS1" -Category "appearance" -Name "settings-appearance.png" -Notches 0
         Add-Result -Id "GS1" -Title "Guide picture: Settings, Appearance" -Expect "screenshots\guide\settings-appearance.png" -Status note -Shots @($shot) `
-            -Observed "Settings > Appearance at 1536x820, scrolled to the end of the page; read the picture: the Tabs and Startup cards (and Zoom, if the page is short enough) are in view"
+            -Observed "Settings > Appearance at 1536x820, not scrolled; read the picture: the page's title with the Theme, Motion and Zoom cards in view, the top of Tabs below them"
     }
 
     Test-Case "GS2" "Guide picture: Settings, Repositories" "settings-repositories.png shows Auto explaining with Notes per session, and Kept from coding agents" {
@@ -4576,24 +4793,24 @@ if ($GuideShots) {
         $before = Get-GuestSetting "proposal-review.txt"
         try {
             Set-GuestSetting "proposal-review.txt" "(none)"
-            $shot = Save-GuideSettingsPage -Id "GS5" -Category "repositories" -Name "settings-proposal-review.png" -Notches 3
+            $shot = Save-GuideSettingsPage -Id "GS5" -Category "repositories" -Name "settings-proposal-review.png" -Notches 6
         } finally {
             Set-GuestSetting "proposal-review.txt" $before
         }
         Add-Result -Id "GS5" -Title "Guide picture: Settings, Proposal review" -Expect "screenshots\guide\settings-proposal-review.png" -Status note -Shots @($shot) `
-            -Observed "Settings > Repositories at 1536x820 scrolled 3 notches, the mode Ask me (no file); read the picture: the card 'Proposal review' with 'Who decides proposals' and its help text in view; if it is not, set the Notches of GS5"
+            -Observed "Settings > Repositories at 1536x820 scrolled 6 notches (432 px), the mode Ask me (no file); read the picture: the card 'Proposal review' starts at the top of the page, with 'Who decides proposals' and its help text, the cards below it in view"
     }
 
     Test-Case "GS6" "Guide picture: Settings, Agents and edits" "settings-agents-and-edits.png shows the card Agents and edits with its switch on" {
         $before = Get-GuestSetting "agents-facts.txt"
         try {
             Set-GuestSetting "agents-facts.txt" "(none)"
-            $shot = Save-GuideSettingsPage -Id "GS6" -Category "repositories" -Name "settings-agents-and-edits.png" -Notches 12
+            $shot = Save-GuideSettingsPage -Id "GS6" -Category "repositories" -Name "settings-agents-and-edits.png" -Notches 6
         } finally {
             Set-GuestSetting "agents-facts.txt" $before
         }
         Add-Result -Id "GS6" -Title "Guide picture: Settings, Agents and edits" -Expect "screenshots\guide\settings-agents-and-edits.png" -Status note -Shots @($shot) `
-            -Observed "Settings > Repositories at 1536x820 scrolled to the end, the switch on (no file); read the picture: the card 'Agents and edits' with 'Give agents a file's wiki facts before an edit' in view"
+            -Observed "Settings > Repositories at 1536x820 scrolled 6 notches (the page ends 462 px down, so a card this low cannot reach the top; 12 notches left the card above it cut at the top), the switch on (no file); read the picture: the card 'Agents and edits' whole, with 'Give agents a file's wiki facts before an edit' in view, between Agents and the project list and Kept from coding agents"
     }
 
     Test-Case "GS7" "Guide picture: the Review page with Approve everything on" "review-approve-everything.png shows the red banner above the Review page" {
@@ -6606,8 +6823,8 @@ $global:LASTEXITCODE = 0
 Test-Case "WK1" "A git worktree on Home" "the worktree has no row on Home and its repository's row counts it; Home's search does not suggest it" {
     $install = Install-GuestGit
     if ($install.Output -notmatch "setup exit: 0" -or $install.Output -notmatch "git: git version") { throw "git is not in the guest: $($install.Output)" }
-    $main = "$guestHome\repos\wk-main"
-    $tree = "$guestHome\repos\wk-main-tree"
+    $main = "$guestHome\repos\cw-main"
+    $tree = "$guestHome\repos\cw-main-tree"
     $made = Invoke-GuestScript -TimeoutSec 120 -Script (@'
 $ErrorActionPreference = 'Continue'
 $git = "$env:ProgramFiles\Git\cmd\git.exe"
@@ -6638,8 +6855,8 @@ $global:LASTEXITCODE = 0
 $list = Invoke-Backend GET '/v1/repos' | ConvertFrom-Json
 foreach ($repo in @($list)) { "repo: $($repo.id) name=$($repo.name) worktree_of=$($repo.worktree_of)" }
 '@
-    $mainId = if ($state.Output -match "(?m)^repo: (\S+) name=wk-main worktree_of=\s*$") { $Matches[1] } else { $null }
-    $treeOf = if ($state.Output -match "(?m)^repo: \S+ name=wk-main-tree worktree_of=(\S+)") { $Matches[1] } else { $null }
+    $mainId = if ($state.Output -match "(?m)^repo: (\S+) name=cw-main worktree_of=\s*$") { $Matches[1] } else { $null }
+    $treeOf = if ($state.Output -match "(?m)^repo: \S+ name=cw-main-tree worktree_of=(\S+)") { $Matches[1] } else { $null }
     $marked = $mainId -and $treeOf -eq $mainId
     # For the guide's Home picture the main checkout is also kept from coding agents, so that its row says so
     # (codewiki agents off; put back below).
@@ -6654,19 +6871,21 @@ foreach ($repo in @($list)) { "repo: $($repo.id) name=$($repo.name) worktree_of=
     Send-RestedClick -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int](253 * $info.Scale))
     Wait-ScreenSettled -TimeoutSec 1
     $empty = Shot "home-search-before-worktree"
-    Send-Text "wk-main-tree"; Wait-ScreenSettled -TimeoutSec 3
+    Send-Text "cw-main-tree"; Wait-ScreenSettled -TimeoutSec 3
     $tree1 = Shot "home-search-worktree-name"
     $none = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $tree1)
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
-    Send-Text "wk-"; Wait-ScreenSettled -TimeoutSec 3
+    Send-Text "cw-"; Wait-ScreenSettled -TimeoutSec 3
     $one = Shot "home-search-main-only"
+    # "cw-" is the start of both names: Home's picture lists cw-core, the open project, and cw-main, the
+    # project with a worktree (the guide's home.md describes these two; 0.9.1's "wk-" hid cw-core).
     if ($GuideShots) { Save-GuideShot -Name "home.png" -Frame (Join-Path $shots $one) }
     Stop-GuestApp
     if ($GuideShots) { Invoke-GuestScript -Script "& '$guestTarget\codewiki.exe' agents on '$main' 2>&1 | Out-Null; `$global:LASTEXITCODE = 0" | Out-Null }
-    Remove-GuestProjects "wk-main-tree", "wk-main"
-    Add-Result -Id "WK1" -Title "A git worktree on Home" -Expect "the backend marks wk-main-tree as a worktree of wk-main; Home lists wk-main with '1 worktree' and no row for the worktree; its search suggests wk-main and not the worktree" `
+    Remove-GuestProjects "cw-main-tree", "cw-main"
+    Add-Result -Id "WK1" -Title "A git worktree on Home" -Expect "the backend marks cw-main-tree as a worktree of cw-main; Home lists cw-main with '1 worktree' and no row for the worktree; its search suggests cw-main and not the worktree" `
         -Status $(if ($marked) { "note" } else { "fail" }) -Shots @($rows, $empty, $tree1, $one) -Output ($made.Output + "`n" + $state.Output) `
-        -Observed "git worktree add made $tree beside $main; the backend lists the second with worktree_of = the first's id: $([bool]$marked); typing the worktree's own name changed $([math]::Round($none * 100, 1)) percent of the window; read the screenshots: the first Home lists cw-core and wk-main '1 worktree' and no wk-main-tree; the third shows no suggestion for 'wk-main-tree'; the last suggests wk-main only"
+        -Observed "git worktree add made $tree beside $main; the backend lists the second with worktree_of = the first's id: $([bool]$marked); typing the worktree's own name changed $([math]::Round($none * 100, 1)) percent of the window; read the screenshots: the first Home lists cw-core and cw-main '1 worktree' and no cw-main-tree; the third shows no suggestion for 'cw-main-tree'; the last, typed "cw-", suggests cw-core and cw-main and not cw-main-tree"
 }
 
 # 0.8.0: the Claude Code plugin has a Stop hook, `codewiki hook stop`, that
@@ -6872,9 +7091,11 @@ $global:LASTEXITCODE = 0
     Send-Text "sync wiki"; Wait-ScreenSettled -TimeoutSec 2
     Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 8
     $refused = Shot "newer-wiki-sync-refused"
-    # The refusal itself quotes serde's "unknown variant" inside the newer-version words, at Warn:
-    # that line is the expected answer. A line at Error, or "unknown variant" without those words
-    # (the kind's error let through bare), is the defect.
+    # What the user sees (the API's answer, the command line's, the banner) says "line N cannot be read
+    # by this version of CodeWiki ... newer CodeWiki" and never quotes serde. serde's "unknown variant"
+    # goes only to a Warn line of the log that begins with those words ("notes.jsonl line N cannot be
+    # read by this version of CodeWiki: <reason>"); that line is the expected answer. A line at Error,
+    # or "unknown variant" without those words (the kind's error let through bare), is the defect.
     $isBad = { param($text) $text -match " ERROR " -or ($text -match "unknown variant" -and $text -notmatch "cannot be read by this version of CodeWiki") }
     $bad = @(Get-AppLogSince $mark "unknown variant| ERROR " | Where-Object { & $isBad $_ })
     $everything = @(Get-AppLogSince 0 "unknown variant" | Where-Object { & $isBad $_ })
@@ -6888,8 +7109,10 @@ $global:LASTEXITCODE = 0
     $cliRefused = (& $line "cli sync exit") -ne "0" -and (& $line "cli sync says") -match $words
     $clean = (& $line "git status") -eq "[]"
     $kinds = & $line "kinds written"
-    $ok = $reads -and $syncRefused -and $proposalId -and $decideRefused -and $cliRefused -and $clean -and $bad.Count -eq 0 -and $everything.Count -eq 0 -and (& $line "future line differs") -eq "True"
-    Add-Result -Id "NV1" -Title "A wiki written by a newer CodeWiki" -Expect "the wiki reads without the future note; sync, approval and rejection are refused with the newer-version words; git clean; no Error and no 'unknown variant' in the app's log" `
+    # No answer to the user carries the "invalid data: " prefix or serde's words any more.
+    $leaks = @(($api.Output + "`n" + $cli.Output) -split "`n" | Where-Object { $_ -match "^(sync|approve|reject|cli sync says):" -and $_ -match "invalid data|unknown variant" })
+    $ok = $reads -and $leaks.Count -eq 0 -and $syncRefused -and $proposalId -and $decideRefused -and $cliRefused -and $clean -and $bad.Count -eq 0 -and $everything.Count -eq 0 -and (& $line "future line differs") -eq "True"
+    Add-Result -Id "NV1" -Title "A wiki written by a newer CodeWiki" -Expect "the wiki reads without the future note; sync, approval and rejection are refused with the newer-version words and without 'invalid data' or 'unknown variant'; git clean; no Error and no bare 'unknown variant' in the app's log" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($page, $refused) -Output ($made.Output + "`n" + $api.Output + "`n" + $cli.Output + "`n" + ($bad -join "`n")) `
         -Observed "kinds in the wiki this version wrote: $kinds$(if ($kinds -notmatch 'suite|workflow') { ' (neither suite nor workflow: the demo has a workflow file and a test file, so read the notes list)' }); a line of kind future_* appended and committed; the backend lists the notes without it and with _HOME: $reads; its sync: '$((& $line 'sync'))'; approving and rejecting the waiting proposal ($proposalId): refused with the words $decideRefused; the command line's sync exit $(& $line 'cli sync exit'): refused $cliRefused; git status after: $(& $line 'git status'); the app on the wiki: page drawn, lines at Error or with 'unknown variant' outside the newer-version refusal in its log: $($bad.Count) since the palette's 'sync wiki', $($everything.Count) in all; read the screenshots: the first is Home with no red banner, the second what the palette's sync wiki showed (a refusal or nothing, no banner about a variant)"
 }
@@ -10538,9 +10761,10 @@ foreach ($kind in $kinds.Keys) { "$($kinds[$kind])x $kind" }
         # protection and is excluded from nothing. A line that names it says what
         # Defender made of it.
         $helperLines = @($run.Output -split "`n" | Where-Object { $_ -match "event \d+:" -and $_ -match "agent\.ps1|vmtest-agent" })
-        Add-Result -Id "S2" -Title "What Windows protection stopped" -Expect "nothing of CodeWiki beyond what S3 recorded" `
-            -Status $(if ($new) { "fail" } elseif ($count) { "note" } else { "pass" }) -Output $run.Output `
+        $judged = Resolve-HardenedResult -Status $(if ($new) { "fail" } elseif ($count) { "note" } else { "pass" }) `
             -Observed "Defender recorded $count events in this run. Kinds that name CodeWiki: $($ours.Count), of which $($audited.Count) are rules in audit (what they would have stopped) and $($new.Count) are blocks that S3 did not record. See the output for each. Events that name the rig's helper in the guest (agent.ps1): $($helperLines.Count)$(if ($helperLines) { ', see the output' })"
+        Add-Result -Id "S2" -Title "What Windows protection stopped" -Expect "nothing of CodeWiki beyond what S3 recorded" `
+            -Status $judged.Status -Output $run.Output -Observed $judged.Observed
     }
 }
 

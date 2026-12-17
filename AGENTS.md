@@ -206,6 +206,7 @@ Rules for whoever writes or changes a case:
 - **A case's text must say what each of its pictures shows**, picture by picture: the reader checks each against it.
 - **A pause that is part of the test is `Hold-For`.** When unsure whether a pause is a test, keep it as a hold.
 - **Compare a region, not whole screenshots,** where a small change must be told from the backdrop's drift (`Get-ImageChange -Region`).
+- **Take a motion's midway picture from a burst (`Save-MidwayBurst`), and compare it with the settled picture after it as well as the one before.** A single shot after a key once came 73 s late, and a late picture differs from the one before as much as a midway one does (MT2 passed on one in 0.9.1).
 - **An `-Only` list must keep the cases that make the state another case needs** (E1, which starts the app, among them). A failure that comes of a short list belongs to the list, not to the app: say so in the record.
 - **A fix checked without `-Hardened` is said so in the record.**
 - **A change to drawing or motion runs both passes,** with and without the graphics card: they are two different user machines.

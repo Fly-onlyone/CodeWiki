@@ -32,6 +32,35 @@ fn a_missing_backend_program_is_told_in_plain_words() {
 }
 
 #[test]
+fn a_backend_that_does_not_answer_is_told_in_plain_words() {
+    use std::io::{Error, ErrorKind};
+    let plain =
+        "CodeWiki's backend is not answering. The app is reconnecting; try again in a moment.";
+    for kind in [
+        ErrorKind::ConnectionRefused,
+        ErrorKind::ConnectionReset,
+        ErrorKind::ConnectionAborted,
+        ErrorKind::TimedOut,
+        ErrorKind::BrokenPipe,
+    ] {
+        let told = request_failure(&ureq::Error::Io(Error::new(kind, "os error 10061")));
+        assert_eq!(told, plain);
+    }
+    assert_eq!(
+        request_failure(&ureq::Error::Timeout(ureq::Timeout::Global)),
+        plain
+    );
+
+    // Any other cause keeps the error text.
+    let other = request_failure(&ureq::Error::Io(Error::new(
+        ErrorKind::PermissionDenied,
+        "access denied",
+    )));
+    assert!(other.starts_with("backend request failed:"), "{other}");
+    assert!(other.contains("access denied"), "{other}");
+}
+
+#[test]
 fn encodes_query_values() {
     assert_eq!(encode("src/math.rs"), "src%2Fmath.rs");
     assert_eq!(encode("a b&c=d"), "a%20b%26c%3Dd");

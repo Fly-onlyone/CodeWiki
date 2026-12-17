@@ -393,6 +393,34 @@ fn start_failure(binary: &Path, error: &std::io::Error) -> String {
     }
 }
 
+/// What the user is told when a request to the backend failed in transport.
+/// A backend that ended or hangs is the common cause, and the operating
+/// system's words ("actively refused it", a code) say nothing a person can act
+/// on, so those cases get one plain sentence; the rest keep the error text.
+fn request_failure(error: &ureq::Error) -> String {
+    use std::io::ErrorKind;
+    let not_answering = match error {
+        ureq::Error::Io(io) => matches!(
+            io.kind(),
+            ErrorKind::ConnectionRefused
+                | ErrorKind::ConnectionReset
+                | ErrorKind::ConnectionAborted
+                | ErrorKind::TimedOut
+                | ErrorKind::BrokenPipe
+        ),
+        ureq::Error::Timeout(_) | ureq::Error::ConnectionFailed => true,
+        _ => false,
+    };
+    if not_answering {
+        // No log line here: the status poll asks every few seconds, and the
+        // app logs once when the backend stops answering.
+        "CodeWiki's backend is not answering. The app is reconnecting; try again in a moment."
+            .to_string()
+    } else {
+        format!("backend request failed: {error}")
+    }
+}
+
 /// The `codewiki` binary: beside this executable when installed together,
 /// otherwise whatever `PATH` provides.
 fn codewiki_binary() -> PathBuf {
@@ -703,7 +731,7 @@ impl Backend {
         let mut response = self
             .authorized(agent(STATUS_TIMEOUT).get(&format!("{}/v1/status", self.url)))
             .call()
-            .map_err(|e| format!("backend request failed: {e}"))?;
+            .map_err(|e| request_failure(&e))?;
         let status = response.status();
         if status == ureq::http::StatusCode::NOT_FOUND {
             return Ok(None);
@@ -730,7 +758,7 @@ impl Backend {
     fn read(
         response: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
     ) -> Result<(ureq::http::StatusCode, Value), String> {
-        let mut response = response.map_err(|e| format!("backend request failed: {e}"))?;
+        let mut response = response.map_err(|e| request_failure(&e))?;
         let status = response.status();
         let text = response
             .body_mut()

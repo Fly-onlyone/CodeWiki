@@ -44,11 +44,10 @@ impl AppView {
         let candidates = graph::label_candidates(&data, &visible, 80);
         let labels = graph::place_labels(
             &candidates,
-            |index| {
-                (
-                    graph::label_width(&data.nodes[index].name),
-                    graph::LABEL_HEIGHT,
-                )
+            |index, x, y| {
+                let node = &data.nodes[index];
+                let radius = graph::radius(node.rank, data.max_rank, camera.zoom);
+                graph::label_box(x, y, radius, graph::label_width(&node.name))
             },
             28,
         );
@@ -105,12 +104,18 @@ impl AppView {
             .absolute()
             .size_full(),
         );
-        for (index, x, y) in labels {
+        for (index, [left, top, _, _]) in labels {
             view = view.child(
                 div()
                     .absolute()
-                    .left(px(x + graph::LABEL_DX))
-                    .top(px(y - graph::LABEL_DY))
+                    .left(px(left))
+                    .top(px(top))
+                    .h(px(graph::LABEL_HEIGHT))
+                    .px(px(graph::LABEL_PAD))
+                    .flex()
+                    .items_center()
+                    .rounded(px(4.))
+                    .bg(theme.background.opacity(0.72))
                     .text_xs()
                     .text_color(theme.foreground.opacity(0.85))
                     .child(data.nodes[index].name.clone()),

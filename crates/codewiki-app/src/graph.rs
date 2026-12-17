@@ -324,12 +324,28 @@ pub fn label_candidates(
     ranked
 }
 
-/// Where a label sits against its node: right of it and centred on it, in
-/// screen pixels. The view draws the label at this offset.
-pub const LABEL_DX: f32 = 8.0;
-pub const LABEL_DY: f32 = 8.0;
+/// The room between a node's drawn edge and its label, in screen pixels.
+pub const LABEL_GAP: f32 = 4.0;
 /// Height of one label line (`text_xs`: 12 px text on a 16 px line).
 pub const LABEL_HEIGHT: f32 = 16.0;
+/// The room a label's backing keeps on each side of its text. The backing
+/// keeps the name readable over other nodes and edges: light text on a bright
+/// node lost a letter ("Key" over its cluster, VM test 2026-12-17).
+pub const LABEL_PAD: f32 = 3.0;
+
+/// The box of the label of a node at (`x`, `y`), drawn `radius` wide, whose
+/// name is `width` wide: right of the node, past its edge, and centred on it,
+/// as left, top, right and bottom in screen pixels.
+pub fn label_box(x: f32, y: f32, radius: f32, width: f32) -> [f32; 4] {
+    let left = x + radius + LABEL_GAP;
+    let top = y - LABEL_HEIGHT / 2.0;
+    [
+        left,
+        top,
+        left + width + 2.0 * LABEL_PAD,
+        top + LABEL_HEIGHT,
+    ]
+}
 
 /// Width of a label's text in pixels. The view does not measure text, so this
 /// estimates from the character count at the 12 px label size: capitals,
@@ -349,33 +365,30 @@ pub fn label_width(name: &str) -> f32 {
 }
 
 /// Picks the labels to draw so that no two overlap. `candidates` come in
-/// rank order, most important first; each is kept unless its box (`size`
-/// gives width and height) would overlap a label already kept, so the busiest
-/// nodes keep their names. At most `limit` labels are kept. The positions are
-/// screen pixels after the camera transform, so the check runs again on every
-/// pan and zoom.
+/// rank order, most important first, as a node and its place on screen;
+/// `label_box` gives the box of a node's label there (see [`label_box`]).
+/// Each is kept unless its box would overlap a label already kept, so the
+/// busiest nodes keep their names. At most `limit` labels are kept, each
+/// with its box. The positions are screen pixels after the camera
+/// transform, so the check runs again on every pan and zoom.
 pub fn place_labels(
     candidates: &[(usize, f32, f32)],
-    size: impl Fn(usize) -> (f32, f32),
+    label_box: impl Fn(usize, f32, f32) -> [f32; 4],
     limit: usize,
-) -> Vec<(usize, f32, f32)> {
-    // Boxes as (left, top, right, bottom); a small gap keeps neighbours apart.
+) -> Vec<(usize, [f32; 4])> {
+    // A small gap keeps neighbours apart.
     let gap = 2.0;
-    let mut kept: Vec<(usize, f32, f32)> = Vec::new();
-    let mut boxes: Vec<[f32; 4]> = Vec::new();
+    let mut kept: Vec<(usize, [f32; 4])> = Vec::new();
     for &(index, x, y) in candidates {
         if kept.len() >= limit {
             break;
         }
-        let (w, h) = size(index);
-        let (left, top) = (x + LABEL_DX, y - LABEL_DY);
-        let (right, bottom) = (left + w, top + h);
-        let overlaps = boxes.iter().any(|b| {
+        let [left, top, right, bottom] = label_box(index, x, y);
+        let overlaps = kept.iter().any(|(_, b)| {
             left < b[2] + gap && right + gap > b[0] && top < b[3] + gap && bottom + gap > b[1]
         });
         if !overlaps {
-            boxes.push([left, top, right, bottom]);
-            kept.push((index, x, y));
+            kept.push((index, [left, top, right, bottom]));
         }
     }
     kept
@@ -504,12 +517,28 @@ mod tests {
         // of label 0, inside its 60 px box, so it is dropped; label 2 is
         // far away and stays.
         let candidates = [(0, 100.0, 100.0), (1, 120.0, 104.0), (2, 400.0, 300.0)];
-        let kept = place_labels(&candidates, |_| (60.0, LABEL_HEIGHT), 28);
-        assert_eq!(kept, [(0, 100.0, 100.0), (2, 400.0, 300.0)]);
+        let wide = |_, x, y| label_box(x, y, 4.0, 60.0);
+        let kept: Vec<usize> = place_labels(&candidates, wide, 28)
+            .into_iter()
+            .map(|(index, _)| index)
+            .collect();
+        assert_eq!(kept, [0, 2]);
         // The cap bounds the result even when nothing overlaps.
-        assert_eq!(place_labels(&candidates, |_| (10.0, 10.0), 1).len(), 1);
+        assert_eq!(
+            place_labels(&candidates, |_, x, y| label_box(x, y, 1.0, 5.0), 1).len(),
+            1
+        );
         // A wider name needs more room than a short one.
         assert!(label_width("LEVEL_ENV") > label_width("key"));
+    }
+
+    #[test]
+    fn a_label_starts_past_its_node_and_is_centred_on_it() {
+        // A large node does not cover the start of its own name.
+        let [left, top, right, bottom] = label_box(100.0, 50.0, 9.0, 40.0);
+        assert!(left >= 100.0 + 9.0 + LABEL_GAP);
+        assert_eq!((top + bottom) / 2.0, 50.0);
+        assert_eq!(right - left, 40.0 + 2.0 * LABEL_PAD);
     }
 
     #[test]

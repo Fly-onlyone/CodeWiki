@@ -95,9 +95,20 @@ pub(super) fn row(
         )
         .child(
             v_flex()
+                // The control never gets wider than the row: stacked under
+                // the name in a narrow pane, a fixed 360 ran out of its card.
+                .max_w_full()
                 .map(|column| match side {
-                    Side::Fill => column.flex_1().min_w_0(),
-                    Side::Fixed => column.w(px(layout::CONTROL_WIDTH)).flex_shrink_0(),
+                    // A basis and a floor, not zero: with a basis of zero the
+                    // control never wrapped and took the leftovers.
+                    Side::Fill => column
+                        .flex_grow(1.)
+                        .flex_basis(px(layout::FILL_MIN))
+                        .min_w(px(layout::FILL_MIN)),
+                    Side::Fixed => column
+                        .w(px(layout::CONTROL_WIDTH))
+                        .flex_shrink_0()
+                        .min_w_0(),
                     Side::Fit => column.flex_none(),
                 })
                 .child(control)

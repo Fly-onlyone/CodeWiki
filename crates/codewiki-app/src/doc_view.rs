@@ -689,11 +689,16 @@ fn draw_setting(
         )
         .when_some(button.clone(), |row, (label, action)| {
             let on_action = page.on_action.clone();
+            // The button is not a `Styled` element, so a div holds it. In
+            // a narrow row the value gives way, never the label: "Check"
+            // was cut to "Chec".
             row.child(
-                Button::new(page.id(path))
-                    .label(label)
-                    .small()
-                    .on_click(move |_, window, cx| on_action(&action, window, cx)),
+                div().flex_shrink_0().child(
+                    Button::new(page.id(path))
+                        .label(label)
+                        .small()
+                        .on_click(move |_, window, cx| on_action(&action, window, cx)),
+                ),
             )
         });
     row(label, &None, control, None, Side::Fill, cx)
@@ -758,12 +763,14 @@ fn draw_search(path: &str, page: &Page) -> AnyElement {
 }
 
 /// A short page drawn whole, with live controls: a category of the
-/// settings. The caller scrolls it.
+/// settings. The caller scrolls it. `room` is how wide a table on it can be,
+/// in design units: a wider one scrolls sideways, as on a note.
 pub fn column(
     doc: &Doc,
     serial: usize,
     on_action: OnAction,
     controls: Rc<Controls>,
+    room: f32,
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
@@ -772,7 +779,7 @@ pub fn column(
         on_action,
         controls: Some(controls),
         search: None,
-        room: None,
+        room: Some(room),
     };
     let muted = cx.theme().muted_foreground;
     let head = v_flex()

@@ -151,6 +151,31 @@ fn a_narrow_table_gives_way_down_to_what_never_breaks() {
 }
 
 #[test]
+fn a_chip_column_keeps_its_chip_whole_and_the_table_scrolls_when_it_cannot_fit() {
+    // The Keyboard page: "Ctrl+Shift+Tab" was drawn over "Previous tab".
+    let mut table = Table::new([
+        Column::new("Keys").weight(0.6),
+        Column::new("Action").weight(1.6),
+    ]);
+    table.row([
+        Cell::chip("Ctrl+Shift+Tab", Tone::Neutral),
+        Cell::text("Previous tab"),
+    ]);
+    let measure = |word: &str| word.len() as f32 * 7.0;
+    // The chip's label, its padding and border, and the cell's own padding.
+    let chip_column = 14.0 * 7.0 + CHIP_ROOM + ROOM;
+    assert_eq!(floors_of(&table)[0], chip_column);
+    // In a pane narrower than the floors together, the floors that never
+    // break stay and the table scrolls sideways: the chip is not squeezed.
+    let narrow = column_floors(&table, measure, 8.0, Some(150.0));
+    assert!(narrow[0] >= chip_column, "{narrow:?}");
+    assert!(scrolls_sideways(&narrow, Some(150.0)), "{narrow:?}");
+    // With room for them it does not.
+    let wide = column_floors(&table, measure, 8.0, Some(600.0));
+    assert!(!scrolls_sideways(&wide, Some(600.0)), "{wide:?}");
+}
+
+#[test]
 fn a_text_column_keeps_a_soft_floor_of_a_few_words() {
     let mut table = Table::new([
         Column::new("Name"),

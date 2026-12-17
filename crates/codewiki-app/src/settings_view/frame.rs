@@ -157,7 +157,23 @@ impl AppView {
                 _ = open.update(cx, |this, cx| this.open_settings_menu(request, window, cx));
             }),
         });
-        let page = doc_view::column(&doc, self.page_serial, on_action, controls, window, cx);
+        // What a table of the page can be: the window, less the category list
+        // and the padding of the pane (and a card's border), never past the
+        // pane's measure. A table in a card has a little less than this.
+        let room = (window.viewport_size().width / zoom::px(1.)
+            - layout::CATEGORY_LIST_WIDTH
+            - 2.0 * layout::PANE_PADDING
+            - 2.0)
+            .clamp(0.0, layout::PANE_MEASURE);
+        let page = doc_view::column(
+            &doc,
+            self.page_serial,
+            on_action,
+            controls,
+            room,
+            window,
+            cx,
+        );
 
         let categories = self.settings_categories(category, cx);
 
@@ -171,7 +187,6 @@ impl AppView {
             .child(categories)
             .child(
                 div()
-                    // A category starts at its top.
                     .id(SharedString::from(format!(
                         "settings-pane:{}",
                         category.slug()
@@ -180,6 +195,14 @@ impl AppView {
                     .min_w_0()
                     .h_full()
                     .overflow_y_scrollbar()
+                    // A category starts at its top. The scrollable keeps its
+                    // scroll state under its own id, by default the place in
+                    // the code it was made at, which every category shares;
+                    // the id of the div above is replaced by it.
+                    .id(SharedString::from(format!(
+                        "settings-scroll:{}",
+                        category.slug()
+                    )))
                     .child(
                         v_flex()
                             .max_w(px(layout::PANE_MEASURE + 2.0 * layout::PANE_PADDING))

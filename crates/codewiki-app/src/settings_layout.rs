@@ -23,6 +23,11 @@ pub const PANE_MEASURE: f32 = 760.0;
 /// moves under them.
 pub const LABEL_WIDTH: f32 = 240.0;
 pub const CONTROL_WIDTH: f32 = 360.0;
+/// The least a value that fills its side gets, such as a version with its
+/// button or a folder. Below it the value moves under the name, where it
+/// has the whole row; without a floor it took what the name left, a few
+/// pixels in a narrow pane, and broke one character a line.
+pub const FILL_MIN: f32 = 200.0;
 pub const ROW_GAP: f32 = 24.0;
 /// Between the rows of one card.
 pub const ROW_SPACING: f32 = 20.0;

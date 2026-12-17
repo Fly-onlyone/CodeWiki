@@ -3162,7 +3162,10 @@ Test-Case "Z1" "Zoom the whole app with Ctrl+wheel" "two notches up zoom in, two
     $zoomed = (Invoke-GuestScript -Script $read).Output.Trim()
     $b = Shot "zoom-in"
     Send-CtrlWheel -1; Wait-ScreenSettled -TimeoutSec 1
-    Send-CtrlWheel -1; Wait-ScreenSettled -TimeoutSec 3
+    Send-CtrlWheel -1
+    # The page lays out again at 100% after the chip: without a graphics card that outlasted a
+    # 3 s settle, and the picture showed the 125% page (0.9.1's no-GPU pass).
+    [void](Wait-ScreenStill -TimeoutSec 15 -MinSec 1 -QuietMs 1500 -What "the page is back at 100%" -PassThru)
     $back = (Invoke-GuestScript -Script $read).Output.Trim()
     $c = Shot "zoom-back"
     Send-CtrlWheel 1; Wait-ScreenSettled -TimeoutSec 2

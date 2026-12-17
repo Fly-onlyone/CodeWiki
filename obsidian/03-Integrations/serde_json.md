@@ -30,17 +30,17 @@ Imported by 44 source files. Main users:
 
 ## Wire-up
 
-The app asks the backend over HTTP and gets a `Value`. A page function then reads fields by name, for example `value["nodes"].as_array()`. The functions in `live.rs`, `pages.rs`, `review.rs` and `settings_pages.rs` take a `&Value` and return a page or a list of rows. Home is the exception: `home_page` takes a typed `HomeInput` of projects the app already knows, and its search (`home_matches`) works on that typed data, not on JSON. The graph module builds `GraphData` from JSON in `from_json`.
+The app asks the backend over HTTP and gets a `Value`. A page function then reads fields by name, for example `value["nodes"].as_array()`. The functions in `live.rs`, `pages.rs`, `review.rs` and `settings_pages.rs` take a `&Value` and return a page or a list of rows. Home is the exception: `home_page` takes a typed `HomeInput`. `graph.rs` builds `GraphData` from JSON in `from_json`.
 
-The crate root keeps several answers as loose `Value`s. `parse_repos` splits the repository list into present and missing folders. `take_status` parses the status poll with `status::parse`. The queue of waiting notes is stored as a `Value` in `AppView::waiting`; `None` means it has not been read yet.
+The crate root keeps several answers as loose `Value`s. `parse_repos` splits the repository list into present and missing folders. `take_status` parses the status poll. The queue of waiting notes is a `Value` in `AppView::waiting`; `None` means it has not been read yet.
 
-Writing goes the other way with `json!`. The review view sends `{"keep": ...}` when a proposal is approved and an empty object otherwise. The settings view sends a change as `{section: {field: value}}`, where the value is `{"set": ...}` or `{"remove": true}`.
+The review queue is read from JSON too. `pending` in `review.rs` keeps the proposals whose `status` is `pending` and gives each a `Kind` from its `kind` text: `agent`, `retire`, or anything else as a sync. `held_in` reads an optional `held` object. `retire_notes` reads the paths under `proposal.retire` of a proposal's detail. The status answer's proposal ids, when the backend sends them, become sets of ids that `arrivals` compares.
 
-The theme files are JSON too. The `bundled_themes` module holds eight files that give the twelve bundled themes. Four of them (GitHub, Everforest, Solarized, Ayu) are the reference families (`REFERENCE`). `Reference::from_json` in `standard.rs` parses those four and averages the levels of each mode. A user's theme is then redrawn on those levels through `Map<String, Value>`. The contrast test in `mui.rs` also reads these files; it stays in the app because the themes are the app's.
+Writing goes the other way with `json!`. The review view sends `{"keep": ...}` when a retire proposal is approved and an empty object otherwise. The settings view sends a change as `{section: {field: value}}`, where a secret's value is `{"set": ...}` or `{"remove": true}`.
 
-The [[Instance Module]] uses `json!` to write one line of JSON per launch request. `encode` adds a protocol number, a token, the repo, the view and a tray flag. `decode` accepts a line only when the number and the token match.
+The theme files are JSON too. `Reference::from_json` in `standard.rs` parses the reference families and averages the levels of each mode.
 
-Tests build sample answers with `json!`, so page functions can be checked without a running server.
+The [[Instance Module]] uses `json!` to write one line per launch request. `encode` adds a protocol number, a token, the repo, the view and a tray flag. `decode` accepts a line only when number and token match.
 
 ## Auth mode
 
@@ -48,17 +48,17 @@ No sign-in. The token in the instance message is a random 128-bit value that pro
 
 ## Gotchas
 
-- Indexing a `Value` never panics. A missing field gives `Null`, and `as_str` on `Null` gives `None`. Code must pick a default on purpose. A renamed server field then shows as empty text, not as an error. The sync page relies on this: an older backend sends no `behind_edited`, so its count is 0 and the stat is left out.
-- `as_u64` returns `None` for a negative or fractional number, and `as_f64` accepts integers too.
+- Indexing a `Value` never panics. A missing field gives `Null`, and `as_str` on `Null` gives `None`. Code must pick a default on purpose. A renamed server field then shows as empty text, not as an error. The sync page relies on this: an older backend sends no `behind_edited`, so the stat is left out.
+- `as_u64` returns `None` for a negative or fractional number.
 - A page function given the wrong shape, such as a string where a list is expected, yields an empty page.
-- A search hit of a kind the app does not open gives `None` from `hit_target` in `live.rs` and is skipped.
-- `graph.rs` drops edges whose index is out of range or that point at themselves, so a bad answer cannot crash drawing.
+- A search hit of a kind the app does not open gives `None` from `hit_target` and is skipped.
+- `GraphData::from_json` drops edges whose index is out of range or that point at themselves, so a bad answer cannot crash drawing.
+- A proposal with no `kind` is read as a sync's. One with no `id` or `note_path` is left out of the queue. A missing or `null` `held` means nobody held it; an empty `held` object reads as held by "The reviewer" with no reason.
 - A change to the embedder section is detected by reading the settings body (`changes_the_embedder`), so a new field there needs the check kept in step.
-- A `null` or missing `job` in the embedding job means no job.
 - `decode` returns `None` for any bad line, so a wrong or old message is ignored without a log entry.
-- A setting sent to the backend gets its answer later, so its select must not choose by typing. `settings_pages.rs` sets `typeahead` only on selects whose choice stays in the app. The proposal review select has none, so the dangerous choice is never picked by a key that happens to match.
-- A setting is locked on a page when the backend runs elsewhere, reports `writable` false, or an environment variable sets it. A secret is also locked when `secrets` is `env_only`.
-- The switches for agents (project list, facts hook, auto explaining) are not part of the `PUT /v1/settings` body. The app saves them as files in the data folder.
+- A setting sent to the backend gets its answer later, so its select must not choose by typing. `settings_pages.rs` sets `typeahead` only on selects whose choice stays in the app.
+- A setting is locked when the backend runs elsewhere, reports `writable` false, or an environment variable sets it. A secret is also locked when `secrets` is `env_only`.
+- The agent switches (project list, facts hook, auto explaining) are not in the `PUT /v1/settings` body. The app saves them as files.
 
 ## See also
 

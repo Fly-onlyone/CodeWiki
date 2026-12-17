@@ -45,7 +45,7 @@ Members:
 
 ## Used by
 
-- [[Settings Module (cw-server)]] — from `change`, `describe`, `resolved`
+- [[Settings Module (cw-server)]] — from `change`, `describe`, `listing_problem`, `resolved`
 - [[cw-embed]] — from `from_settings`, `list_models_in`
 - [[cw-server]] — from `no_model_server`
 - [[cw-wiki]] — from `no_model_server`
@@ -74,16 +74,16 @@ cargo test -p codewiki --test proposals_cli
 
 The tests inside `crates/cw-core/src/settings.rs` hold the order of lookup and the secret rules in place:
 
-- The variable wins, then the saved file, then the default. A blank variable counts as not set. With nothing saved and nothing set, the defaults apply.
+- The variable wins, then the saved file, then the default. A blank variable counts as not set. With nothing saved and nothing set, the defaults apply, and a setting CodeWiki once had is no setting.
 - A secret from the environment is used and not described.
 - On Windows, a saved secret is encrypted in the file and read back, and the variable still wins over it.
 - A secret that cannot be decrypted gives no value and the state `unreadable` with its hint.
 
-The server tests in `crates/cw-server/tests/api/settings.rs` reach `Resolved` through the settings endpoint. A fresh server reports the defaults with source `default` and writes no file. A saved provider or model shows as `saved`, a blank one falls back to the default, and an API key is never echoed back.
+The server tests in `crates/cw-server/tests/api/settings.rs` reach `Resolved` through the settings endpoint. A fresh server reports the defaults with source `default` and writes no file. A saved provider or model shows as `saved`, a blank or null one falls back to the default, and a value set by the environment shows as `env` and cannot be changed through the endpoint. The same tests check that an environment that still names the removed built-in embedder gives a problem text saying it was removed, and that each local server has its default address. On Windows an API key is never echoed back, only its hint.
 
-The hook and CLI suites (`crates/codewiki/tests/hook.rs` and the files beside it, `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/plugins.rs`, `crates/codewiki/tests/proposals_cli.rs`) only start the binary with its own `CODEWIKI_DATA_DIR`, so no test reads the developer's real settings. They check their own behaviour, not the settings.
+The hook and CLI suites (`crates/codewiki/tests/hook.rs` and the files beside it, `agents.rs`, `plugins.rs`, `proposals_cli.rs`) start the binary with its own `CODEWIKI_DATA_DIR`, so no test reads the developer's real settings. They check their own behaviour, not these settings.
 
-Left unprotected: `get` for a name that is not a setting through the server, and the `unreadable` state on systems other than Windows. The saved-secret test runs on Windows only.
+Left unprotected: `get` for a name that is not a setting through the server, and the `unreadable` state on systems other than Windows. The saved-secret tests run on Windows only.
 
 ## Gotchas
 

@@ -16,7 +16,7 @@ This file builds the app's view, `AppView`, when the window opens. It creates th
 
 ## How it works
 
-`AppView::new` calls `parts`, which makes everything that needs the window and a context, and returns it as `Parts` together with the settings' subscriptions. `parts` keeps the order the view always made them in. `search_inputs` makes the toolbar search and Home's search with their subscriptions and the slot through which Home's page passes its keys back.
+`AppView::new` calls `parts`, which makes everything that needs the window and a context, and returns it as `Parts` together with the settings' subscriptions. `parts` keeps the order the view always made them in. It also makes the page view for generated pages and gives it the app's `shortcuts`, so a focused input or button on that page still reaches the app's key handlers. `search_inputs` makes the toolbar search and Home's search with their subscriptions and the slot through which Home's page passes its keys back.
 
 `assemble` then builds the view from the parts, one field at a time. The view starts as a message page with one tab, no backend, an empty note list and "Connecting" as its busy label. The panes open or closed as `panes::load` found them.
 

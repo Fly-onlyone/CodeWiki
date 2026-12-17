@@ -63,9 +63,9 @@ And 3 more items.
 
 - [[Live Module]] — from `a_held_proposal_opens_with_who_held_it_and_why`, `a_proposal_shows_its_patch_as_a_diff`, `asides_of`, `file_page`
 - [[Settings Pages Module]] — from `agents_card`, `alert_texts`, `appearance`, `choosing_approve_everything_arms_it_and_only_the_confirmation_saves_it`
+- [[Doc View Module]] — from `SelectRequest`, `a_chip_column_keeps_its_chip_whole_and_the_table_scrolls_when_it_cannot_fit`, `a_column_keeps_room_for_the_longest_word_of_its_head`, `a_command_in_a_code_span_keeps_its_whole_text_up_to_the_cap`
+- [[Table Module]] — from `code_span_chars`, `code_word_chars`, `column_floors`, `column_needs`
 - [[Pages Module]] — from `contracts_page`, `coupling_page`, `coverage_page`, `dead_code_page`
-- [[Doc View Module]] — from `SelectRequest`, `a_column_keeps_room_for_the_longest_word_of_its_head`, `a_path_breaks_only_after_a_slash`, `a_very_long_part_of_a_path_does_not_widen_the_table_without_end`
-- [[Table Module]] — from `column_floors`, `draw_cell`, `draw_table`, `holds_shares`
 - [[Embedder Module]] — from `in_use`, `model_rows`, `search`, `serve_help`
 - [[codewiki-app]] — from `find_bar`, `review_actions`, `toolbar_end`, `toolbar_page`
 - [[Controls Module]] — from `choice_tint`, `secret_control`, `select_control`

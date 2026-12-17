@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-When a user closes tabs from the tab menu (Close, Close others, Close to the right, Close to the left, Close all), the app must know which tabs stay and which one shows afterwards. This module answers that with pure functions on indexes. It has no UI, so a test can check every case without a window. `AppView::context_items` asks it which menu rows to offer, and `AppView::close_tabs` asks it what the result of a close is.
+When a user closes tabs from the tab menu (Close, Close others, Close to the right, Close to the left, Close all), the app must know which tabs stay and which one shows afterwards. When the user presses Ctrl+Tab or Ctrl+Shift+Tab, it must know which tab comes next or before. This module answers both with pure functions on indexes. It has no UI, so a test can check every case without a window. `AppView::context_items` asks it which menu rows to offer, `AppView::close_tabs` asks it what the result of a close is, and the next and previous tab commands ask it for the tab to switch to.
 
 ## Source
 
@@ -22,20 +22,23 @@ The active tab after a close follows three rules. If the active tab stays, it st
 
 `offered(count, index)` builds the menu. It tries every `Close` for that tab and keeps those for which `plan` returns something, in the fixed order One, Others, Right, Left, All. So the menu lists only rows that do something.
 
+`step(count, active, forward)` picks the tab for the tab keys: one after `active` when `forward`, one before otherwise, going round from the last tab to the first and back. With no tabs it returns 0. Ctrl+Tab (`NextTab`) goes forward and Ctrl+Shift+Tab (`PrevTab`) goes back.
+
 ## Items
 
 - `pub enum Close` — which tabs to close, named by the tab the user acted on.
 - `pub fn offered(count: usize, index: usize) -> Vec<Close>` — the ways to close tabs that the menu of the tab at `index`, of `count`, offers: those that close something.
 - `pub struct Outcome` — what is left after closing.
+- `pub fn step(count: usize, active: usize, forward: bool) -> usize` — the tab next to `active` among `count`, after it when `forward` and before it otherwise, going round from the last to the first and back.
 - `pub fn plan(count: usize, active: usize, close: Close) -> Option<Outcome>` — what closing does to `count` tabs of which `active` is shown. `None` when it would close nothing, or the last tab by itself.
 
 ## Used by
 
-- [[codewiki-app]] — from `ContextCommand`, `close_tabs`, `context_items`
+- [[codewiki-app]] — from `ContextCommand`, `close_tabs`, `context_items`, `next_tab`
 
 ## Tested by
 
-9 tests inline in `crates/codewiki-app/src/tab_ops.rs`.
+11 tests inline in `crates/codewiki-app/src/tab_ops.rs`.
 
 ```sh
 cargo test -p codewiki-app tab_ops::
@@ -43,7 +46,7 @@ cargo test -p codewiki-app tab_ops::
 
 ## What the tests protect
 
-The inline tests call `plan` and `offered` with plain numbers, so they hold the promises of the tab menu without a window.
+The inline tests call `plan`, `offered` and `step` with plain numbers, so they hold the promises of the tab menu and the tab keys without a window.
 
 - Closing a tab before the active one leaves the active tab shown, and `keep` holds old indexes in their old order.
 - Closing the active tab with `One` shows the tab that took its place, or the last one, and sets `active_closed`.
@@ -51,16 +54,19 @@ The inline tests call `plan` and `offered` with plain numbers, so they hold the 
 - `Others`, `Right` and `Left` keep the tab the user acted on and show it when the active tab was closed. A close that would remove nothing gives `None`.
 - `All` keeps nothing, even of one tab, and reports the active tab as closed.
 - `offered` lists only rows that do something, in the fixed order, for the first, a middle and the last tab, and for a single tab.
+- `step` wraps round in both directions, stays on the one tab when there is one, and returns the first index when there are none.
 - An index outside the tab count, or a count of zero, closes nothing.
 
-What they leave unprotected: the labels from `Close::label`, and the callers `context_items` and `close_tabs`, which turn an `Outcome` into real tab changes. A caller that ignores `active_closed` or reads `active` as an old index would break without any test noticing. A `plan` call whose `active` is out of range is covered only through the count-zero case.
+What they leave unprotected: the labels from `Close::label`, and the callers `context_items`, `close_tabs`, `next_tab` and `prev_tab`, which turn results into real tab changes and bind the keys. A caller that ignores `active_closed`, reads `active` as an old index, or binds Ctrl+Shift+Tab to the wrong direction would break without any test here noticing.
 
 ## Gotchas
 
 - `plan` returns `None` when nothing would close, when the index is out of range, and when it would close the last tab by itself. With one tab, only `All` is offered.
-- `All` keeps nothing, even of one tab. The caller must make a new tab. The comment on `All` says the app keeps one tab.
+- `All` keeps nothing, even of one tab. The caller must make a new tab: `AppView::close_tabs` pushes an empty one and opens the wiki map in it.
 - `keep` holds indexes from before the close, not after. Use `active` as an index into `keep`, not into the old list.
 - `active_closed` is how the caller knows to leave the old page. Ignoring it shows a page of a closed tab.
+- `step` does not check that `active` is below `count`; it only guards the empty case.
+- The keys are bound in `init_app` in `main.rs`: Ctrl+Tab to `NextTab` and Ctrl+Shift+Tab to `PrevTab`. Nothing here ties the two together, so a new binding must pass the right `forward` flag.
 
 ## See also
 

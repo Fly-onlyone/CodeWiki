@@ -110,7 +110,9 @@ Left unprotected: the exact sentences of summaries and bullets are checked only 
 - `lower_first` keeps the capital for code, acronyms, CamelCase words, one-letter words, the names in `PROPER_NOUNS`, and a sentence that starts with the name of a language unit (`Go module ...`). A new product name must be added to that list, or it will be lowered mid-list.
 - `zone_label` only strips a two-digit prefix. `cw-core` stays as it is.
 - `Doc::section` keeps empty sections until `finish`, which drops them. Do not rely on a heading being there.
-- Hand-written notes listed in the home note are capped at 8 names per folder, and the rest are counted.
+- Hand-written notes listed in the home note are capped at 8 names per folder (`MAX_HAND_NOTES`), and the rest are counted. A hand-written folder that a section of the home note already links is not listed again.
+- The operations note prints the commands of every build file in a fixed order and wording that other tools read: a pipeline test pins its whole text for a repository with every build file kind and for a plain Cargo workspace. Change the wording and that test fails by design.
+- The home note links a folder only when its map note exists in the registry. A folder with no map is silently left out.
 
 ## See also
 

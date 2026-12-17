@@ -54,7 +54,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of the commands module check that a command is labelled by its program and first word, and that lines with flags or `cd` are labelled right. The other test files run the whole wiki build on fixture projects, so they only see labels in the printed notes. A label wrongly set for a rare program is not likely to be caught.
+The inline tests of the commands module check that a command is labelled by its program and first word, and that lines with flags or `cd` are labelled right. The other test files, the hook tests among them, run the program or the whole wiki build on fixture projects, so they only see labels in the printed notes. A label wrongly set for a rare program is not likely to be caught.
 
 ## Gotchas
 

@@ -24,7 +24,7 @@ Holds the state of the one background embedding job: the one that runs, or the l
 
 The write lock is held only while a batch is stored, not while the embedder works. If an update finished in between, the run starts over from the index.
 
-When the work ends, `run` sets the phase to `Done`, `Cancelled` or `Failed`. A failure keeps the error text. `status` gives a short value for the tray only while a job is not over; otherwise null. `cancel` and `close` set the flags, and the job stops at its next batch.
+When the work ends, `run` sets the phase to `Done`, `Cancelled` or `Failed`. A failure keeps the error in the words a person reads (`user_message`). `status` gives a short value for the tray only while a job is not over; otherwise null. `cancel` and `close` set the flags, and the job stops at its next batch or its next repository. `close` also keeps `run` from setting a final phase.
 
 ## Items
 

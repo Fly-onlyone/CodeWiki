@@ -66,16 +66,16 @@ cargo test -p cw-wiki --test explanations
 Unit tests inside `crates/cw-core/src/hash.rs` hold the hash functions themselves in place:
 
 - A hash is stable for the same input.
-- A source file hashes the same with Unix or Windows line endings.
-- `hmac_sha256` matches the RFC 4231 vectors and GitHub's webhook example, so a signature GitHub sends will verify.
+- A source file hashes the same with Unix or Windows line endings; a lone CR and other bytes still count as changes.
+- `hmac_sha256` matches the RFC 4231 vectors, long keys included, and GitHub's webhook example, so a signature GitHub sends will verify.
 - `constant_time_eq` tells equal from different content and length.
-- `normalize_text` ignores line endings and trailing space.
+- `normalize_text` ignores line endings, a byte-order mark and trailing space.
 
 Integration suites guard the uses. `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs` checks that a note whose sources were hashed from raw bytes is renewed by a sync to the `source_hash` of the file, so another checkout with other line endings agrees. `crates/cw-server/tests/api/webhook.rs` signs webhook bodies with `hmac_sha256` and checks that the webhook is off without a secret, rejects a wrong or unprefixed signature, and rejects a body changed by one byte.
 
-The hook tests in `crates/codewiki/tests/hook.rs` and `crates/codewiki/tests/hook/cards.rs` only use `source_hash` to write the hash of a source file into a hand-made note, so that a card reads as fresh or stale. They check the hook's output, not the hash.
+The hook tests in `crates/codewiki/tests/hook.rs` and `crates/codewiki/tests/hook/cards.rs` only use `source_hash` in their hand-made project helper and in one test that adds a crate note, so that a card reads as fresh or stale. They check the hook's output, not the hash.
 
-Left unprotected: a key longer than the block size has no named case beyond the RFC vectors, `constant_time_eq` timing is not measured, and a lone CR or a byte-order mark in `normalize_text` is not checked by name.
+Left unprotected: `constant_time_eq` timing is not measured, and a lone CR or a byte-order mark in `normalize_text` is not checked by name.
 
 ## Gotchas
 

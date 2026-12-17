@@ -49,7 +49,7 @@ Members:
 
 ## Tested by
 
-10 tests inline in `crates/codewiki-app/src/graph.rs`.
+12 tests inline in `crates/codewiki-app/src/graph.rs`.
 
 ```sh
 cargo test -p codewiki-app graph::
@@ -72,7 +72,7 @@ What they leave unprotected: the empty graph (zoom 1 at the origin), the lower c
 
 - The zoom is clamped to `MIN_ZOOM` (0.005) and `MAX_ZOOM` (40) both in `fit` and in `zoom_at`. A graph that spans a huge area is not fitted exactly; it stops at the lower limit.
 - `width` and `height` are passed in on each call. The camera does not store the view's size, so a caller must use the same size for `to_screen` and `to_world`, or the picture jumps.
-- `fit` ignores edges and node radii, only node positions, so a node at the edge may be partly cut by the 10% margin on a small view.
+- `fit` looks only at node positions, not at edges or node radii, so a node at the edge may be partly cut by the 10% margin on a small view.
 - `Camera` is `Copy`. Changing a copy does nothing to the one the view keeps.
 
 ## See also

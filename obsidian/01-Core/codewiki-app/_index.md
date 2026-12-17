@@ -77,7 +77,7 @@ tags: [moc, core, codewiki-app]
 
 ## Folders
 
-- [[01-Core/codewiki-app/app/_index|app]] — 10 notes
+- [[01-Core/codewiki-app/app/_index|app]] — 11 notes
 - [[01-Core/codewiki-app/doc_view/_index|doc_view]] — 2 notes
 - [[01-Core/codewiki-app/live/_index|live]] — 3 notes
 - [[01-Core/codewiki-app/settings_pages/_index|settings_pages]] — 2 notes

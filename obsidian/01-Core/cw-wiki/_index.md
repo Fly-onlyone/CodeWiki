@@ -54,7 +54,7 @@ tags: [moc, core, cw-wiki]
 - [[TestKind]] — where a test is written.
 - [[Testmap Module]] — test map: which tests exist, what they exercise, and which to run after a change.
 - [[Tests of cw-wiki]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests`: 22 files, 114 tests.
-- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs` and the files it holds as modules: 11 files, 129 tests.
+- [[Tests of cw-wiki (pipeline.rs)]] — tests of the `cw-wiki` crate in `crates/cw-wiki/tests/pipeline.rs` and the files it holds as modules: 11 files, 130 tests.
 - [[Unit]] — one top-level part of the repository.
 - [[Units]] — every unit of a repository and the lookup from code to unit.
 - [[Units Module]] — units: the top-level parts of a repository, each with its own folder under `01-Core`.

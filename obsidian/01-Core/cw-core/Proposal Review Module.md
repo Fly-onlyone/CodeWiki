@@ -41,10 +41,10 @@ The readers act on the mode. The session-start hook only reads its input when au
 
 - [[Settings Pages Module]] — from `Fixture`, `Model`, `ReviewStep`, `proposal_review_card`
 - [[codewiki-mcp]] — from `a_decision_goes_to_the_review_route_on_one_line`, `a_proposal_that_deletes_notes_is_never_approved_by_a_reviewer`, `a_reviewer_may_decide_only_while_auto_review_is_on`, `decide_proposal`
+- [[codewiki-app]] — from `reload_proposal_review`, `run_agent_settings_action`, `show_page`, `take_proposal_counts`
 - [[cw-server]] — from `an_agent_submission_that_waits_is_not_marked_approved`, `approve_everything_approves_what_an_agent_proposes`, `approve_everything_approves_what_an_update_queues`, `without_approve_everything_an_update_leaves_the_proposal_waiting`
-- [[codewiki-app]] — from `reload_proposal_review`, `run_agent_settings_action`, `show_page`
+- [[Review Module]] — from `State`, `applied_at_once`, `approve_all_notice`
 - [[Update Module (commands)]] — from `approve_everything`, `run`
-- [[Review Module]] — from `State`, `approve_all_notice`
 - [[Settings View Module]] — from `State`, `new`
 - [[codewiki]] — from `approve_everything_approves_what_an_update_queues`
 

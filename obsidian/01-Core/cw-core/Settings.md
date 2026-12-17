@@ -70,11 +70,11 @@ The unit tests inside `crates/cw-core/src/settings.rs` reach `Settings` through 
 
 - An update keeps what it does not touch, so unknown parts of the file survive. A blank value clears a setting, and a section left empty goes too.
 - A failed change writes nothing.
-- A missing or damaged file loads as nothing saved.
+- A missing or damaged file loads as nothing saved, and the next save keeps the damaged file as `settings.broken.json`.
 - On Windows a saved secret is stored encrypted with its hint and read back; it is not readable as a plain value.
-- The writer settings CodeWiki once had are removed from the file.
+- The writer settings CodeWiki once had are removed from the file, and the file is not written when none are there.
 
-The server tests in `crates/cw-server/tests/api/settings.rs` add a view from outside: a saved value reads back as saved, a null or blank value clears it so the default shows again, and a saved API key is neither returned nor written in plain text.
+The server tests in `crates/cw-server/tests/api/settings.rs` add a view from outside: a saved value reads back as saved, a null or blank value clears it so the default shows again, a field that is not named stays, and a change that is refused (unknown setting, wrong type, a bad address) changes nothing. A saved API key is neither returned nor written in plain text; this test runs on Windows only.
 
 The hook suite and the other CLI suites in `crates/codewiki/tests` only run the binary on a temporary data folder and do not check settings.
 

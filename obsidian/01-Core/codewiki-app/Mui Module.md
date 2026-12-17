@@ -10,7 +10,7 @@ tags: [core, codewiki-app, module]
 
 This is the app's name for the `gpui-mui` crate (GPUI MUI), which holds the UI building blocks: buttons, switches, tabs, menus, text fields and so on. The app is native (GPUI, not a browser), so Material UI cannot be used directly. Each component copies the anatomy, sizes and behaviour of Material UI, with the app's own look where they differ, and its colors come from the active CodeWiki theme, so a theme change restyles every component.
 
-The crate does not live in this workspace. It has its own repository (https://github.com/Fly-onlyone/gpui-mui) and is published on crates.io. `crates/codewiki-app/Cargo.toml` depends on version 0.3.0, which runs on Zed's published GPUI 0.3.0 together with `gpui-kit` 1.0.0. This module re-exports the crate, so the app's screens still import from `crate::mui`. The crate takes its springs and entrances from the published GPUI Kinetic crate (0.2.1), so the app's `mui::motion` reaches those too.
+The crate does not live in this workspace. It has its own repository (https://github.com/Fly-onlyone/gpui-mui) and is published on crates.io. `crates/codewiki-app/Cargo.toml` depends on version 0.3.1, which runs on Zed's published GPUI 0.3.0 together with `gpui-kit` 1.0.0. Version 0.3.1 added a vertical scrollbar to the Menu and Autocomplete lists, so a long list no longer stops on a whole row with nothing to say that it scrolls. This module re-exports the crate, so the app's screens still import from `crate::mui`. The crate takes its springs and entrances from the published GPUI Kinetic crate (0.2.1), so the app's `mui::motion` reaches those too.
 
 ## Source
 
@@ -40,11 +40,12 @@ What they leave unprotected: everything else the crate draws. The crate's own te
 
 ## Gotchas
 
-- Components are not edited here. A change is made in the `gpui-mui` repository, released there, and taken by raising the version in `crates/codewiki-app/Cargo.toml` (now `gpui-mui` 0.3.0, next to `gpui-kit` pinned to exactly 1.0.0). The lock file pins the version the app builds with, and a weekly check (see [[From Push to Release]]) opens an issue when crates.io has a newer one.
+- Components are not edited here. A change is made in the `gpui-mui` repository, released there, and taken by raising the version in `crates/codewiki-app/Cargo.toml` (now `gpui-mui` 0.3.1, next to `gpui-kit` pinned to exactly 1.0.0). The lock file pins the version the app builds with, and a weekly check (see [[From Push to Release]]) opens an issue when crates.io has a newer one.
 - GPUI cannot scale an element, blur what is behind it, or space letters apart. Components that look different from Material UI there are working around these limits, not making mistakes.
 - Order at start: `main` sets the motion speed, then inside the run loop `init_app` calls `gpui_kit::init(cx)` and `Host::set`, before the window opens. A control drawn before `Host::set` runs gets the plain defaults.
 - Since version 0.2 the motion scale is `motion::speed::set` with `motion::parse_scale`, and `Enter::dialog()` and `Enter::toast()` are functions.
-- Some behaviour is opt-in or differs from a plain port: `IconButton::tab_stop(false)` takes a button out of the Tab order, `Select::typeahead` lets typing on a closed select choose, and tabs keep one tab stop with arrow keys moving between them.
+- Some behaviour is opt-in or differs from a plain port: `IconButton::tab_stop(false)` takes a button out of the Tab order, `Select::typeahead` lets typing on a closed select choose, and tabs keep one tab stop with arrow keys moving between them. The app's own tab bar (`tab_bar` in `crates/codewiki-app/src/app/tabs.rs`) uses the first for its close buttons and gives each tab a stable `key`, so focus and hover stay on a tab while others close.
+- The re-export is the whole crate (`pub use gpui_mui::*`), so `crate::mui` names change only when the crate's do.
 
 ## See also
 

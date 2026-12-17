@@ -72,11 +72,11 @@ Unprotected: two writers using one vault at once, a manifest with another schema
 
 ## Gotchas
 
-- This crate does not generate note text or call a model. It only decides, parses, checks and records. Its normal dependencies are small: `cw-core`, `serde`, `serde_json` and `similar`, the last one for diffs of proposals.
+- This crate does not generate note text or call a model. It only decides, parses, checks and records. Its normal dependencies are small: `cw-core`, `log`, `serde`, `serde_json` and `similar`, the last one for diffs of proposals. `log` carries the warning with the parser's reason when a newer wiki is refused.
 - Rules and agents share one note, divided by section. A person who edits any part makes the whole note human-owned, and later changes go through the proposal queue.
 - Metadata sits in plain sorted files so that git diffs stay small. Hand edits to them change how CodeWiki sees a note.
 - The metadata is saved by writing drafts and renaming them over the old files, never by cutting a file short, because git may hold a view of the file open on Windows. The test that proves it needs `windows-sys`, which the crate lists only as a Windows dev dependency: it does not build or run on other systems.
-- A save and a load of a wiki written by a newer CodeWiki differ: a load shows what it can read, but a save is refused while any line of `notes.jsonl` is unreadable.
+- A save and a load of a wiki written by a newer CodeWiki differ: a load shows what it can read, but a save is refused while any line of `notes.jsonl` is unreadable. The refusal message is plain words for a banner and holds no parser error.
 
 ## See also
 

@@ -16,7 +16,7 @@ tags: [core, cw-server]
 
 ## How it works
 
-`Jobs::begin` starts a job in `Embedding`. When `run` finishes, it sets `Done` if all repositories were handled, `Cancelled` if the job was stopped by a client, and `Failed` with an error text if the embedder failed. `Phase::over` is true for the three final phases. `Jobs::begin` uses it to allow a new job only after the last one is over, `running` uses it to tell whether a job is active, and `status` reports only unfinished jobs.
+`Jobs::begin` starts a job in `Embedding`. When `run` finishes, it sets `Done` if the work ended without a stop, which includes a job that found semantic search off, `Cancelled` if the job was stopped, and `Failed` with an error text if the embedder failed. `Phase::over` is true for the three final phases. `Jobs::begin` uses it to allow a new job only after the last one is over, `running` uses it to tell whether a job is active, and `status` reports only unfinished jobs.
 
 ## Items
 
@@ -41,7 +41,9 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The embed job tests check the phases a client sees: a job that is running blocks a second one, cancel ends it, and a failed embedder leaves a failed job that can be restarted. They do not test `over` alone. The `Done` result for a backend with semantic search switched off is only covered through the whole job.
+The embed job tests in `crates/cw-server/tests/embed_job.rs` check the phases a client sees: a job that is running shows `embedding`, blocks a second one, and a cancel ends it as `cancelled`. A finished update leaves a job in `done`, and a failed embedder leaves a `failed` job that can be restarted. The tests read the phase from the job route and do not test `over` alone.
+
+Left unprotected: the `Done` result with a note for a backend whose semantic search is off, and the phase left as `Embedding` when the backend closes mid-job.
 
 ## Gotchas
 

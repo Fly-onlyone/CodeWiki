@@ -16,13 +16,13 @@ Semantic search needs a vector for each document. This module builds them in the
 
 ## How it works
 
-`start` asks the host for the embedder, takes the one place with `Jobs::begin` and spawns `run` on a blocking task. `run` calls `embed_all`, which makes up to `PASSES` passes over the registered repositories whose folder exists. `embed_repo` skips a repository that is not indexed or not behind. Otherwise it plans a `Run`, then loops: embed a batch with no lock held, take the write lock, and store the batch.
+`start` asks the host for the embedder, takes the one place with `Jobs::begin` (which refuses with "another embedding job is running" while a job is not over) and spawns `run` on a blocking task. `run` calls `embed_all`, which makes up to `PASSES` passes over the registered repositories whose folder exists. With no embedder it ends at once as done, with a note that semantic search is off. `embed_repo` skips a repository that is not indexed or not behind. Otherwise it plans a `Run`, then loops: embed a batch with no lock held, take the write lock, and store the batch.
 
 Each `after_update` raises the `updates` counter. If the counter moved while a batch was embedded, the batch is dropped and the run starts over from the index as it is now. A new pass starts when updates ran meanwhile.
 
-Failures split in two. An index that cannot be read puts that repository in `skipped` and the job goes on. A failing embedder ends the job as failed, because it would fail for the next repository too.
+Failures split in two. An index that cannot be read puts that repository in `skipped` and the job goes on. A failing embedder ends the job as failed, because it would fail for the next repository too. The job's `error` is the person-readable `user_message` of that error, and the full text goes to the log.
 
-`after_update` and `resume` start a job only when documents wait and none runs. `resume` runs at backend start and after a successful settings Test.
+`after_update` and `resume` start a job only when documents wait and none runs. `resume` runs at backend start and after a successful settings Test. Cancel and close only set flags: the job checks them between batches and between repositories, and a closing backend ends the job without a final phase.
 
 ## Items
 
@@ -45,11 +45,11 @@ Failures split in two. An index that cannot be read puts that repository in `ski
 - [[Jobs (cw-server)]] — uses `begin`, `change`, `running`, `stopped`
 - [[Repos Module]] — uses `RepoEntry`, `load`
 - [[Service Module]] — uses `DOCUMENT_KINDS`, `open_existing_index_in`
+- [[Error]] — uses `Error`, `user_message`
 - [[Run]] — uses `is_done`, `plan`
 - [[cw-index]] — uses `documents`
 - [[Error Module]] — uses `Result`
 - [[Semantic Module]] — uses `behind`
-- [[Error]] — uses `Error`
 
 ## Used by
 

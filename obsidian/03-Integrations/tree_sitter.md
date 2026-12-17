@@ -50,7 +50,7 @@ No sign-in. Parsing is local and needs no network.
 - Signatures are cut at 300 characters.
 - Plain JavaScript is read with the TSX grammar, so it accepts JSX but also TypeScript-only syntax without complaint. Plain `.ts` files need the other grammar, because a `<T>value` cast is not valid TSX.
 - A grammar that cannot be loaded or a file that gives no tree is an error for that file only; the other extractors are not affected.
-- Each grammar is its own crate in `crates/cw-parse/Cargo.toml` (C, C#, C++, Go, Java, Kotlin, Python, Rust, TypeScript) with its own version, and all must work with the locked `tree-sitter` 0.27.2. The lock file now holds C 0.24.2, C# 0.24.0, C++ 0.23.4, Go 0.25.0, Java 0.23.5, Kotlin 1.1.0, Python 0.25.0, Rust 0.24.2 and TypeScript 0.23.2. Raise them together and rerun the extractor tests.
+- Each grammar is its own crate in `crates/cw-parse/Cargo.toml` (C, C#, C++, Go, Java, Kotlin, Python, Rust, TypeScript) with its own version, and all must work with the locked `tree-sitter` 0.27.2. The lock file holds C 0.24.2, C# 0.24.0, C++ 0.23.4, Go 0.25.0, Java 0.23.5, Kotlin 1.1.0, Python 0.25.0, Rust 0.24.2 and TypeScript 0.23.2. Raise them together and rerun the extractor tests.
 - The Rust extractor skips the bodies of `mod tests`. It records the attribute `cfg(test)` (`CFG_TEST_ATTR`) on an item whose `cfg` names `test` and has no `not(`, such as `#[cfg(all(test, windows))]`. Without that mark, an item used only by tests would look unused. A feature named like `testing` does not count.
 
 ## See also

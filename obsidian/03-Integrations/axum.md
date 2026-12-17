@@ -23,18 +23,18 @@ Imported by 4 source files. Main users:
 
 ## Wire-up
 
-`routes` in the API module builds the `Router`. Handlers are plain async functions. They take extractors such as `State`, `Path`, `Query`, `Json` and `Bytes`. Errors become JSON `{ "error": ... }` with a status chosen by `ApiError`: 404 for not found, 400 for invalid input, 500 otherwise. A 500 is also logged at error level.
+`routes` in the API module builds the `Router`. Handlers are plain async functions. They take extractors such as `State`, `Path`, `Query`, `Json` and `Bytes`. Errors become JSON `{ "error": ... }` with a status chosen by `ApiError`: 404 for not found, 400 for invalid input, 500 otherwise. A 500 is also logged at error level. The text sent is the error's `user_message`, so a 400 carries the bare reason without the `invalid data:` prefix, because a user reads it in a banner.
 
 The router has two parts.
 
-- A protected router holds every route except two: `/repos`, `/repos/{id}/...`, `/workspace`, `/status`, `/settings`, `/embed/...` and `/shutdown`. The `require_token` middleware wraps it, and it is nested under `/v1`.
+- A protected router holds `/repos`, `/repos/{id}/...`, `/workspace`, `/status`, `/settings`, `/embed/...` and `/shutdown`. The `require_token` middleware wraps it, and it is nested under `/v1`.
 - The outer router holds `/v1/health` and `/v1/hooks/git`, which sit outside the token layer. The hook route has its own body limit.
 
 Two more layers wrap the outer router: `log_request`, and outside it `trace_request`, so what the log reports joins the trace. `with_state` hands the shared [[AppState]] to all of it.
 
-`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`, so a test sends one request straight to the app. The `ServerConfig` has a `Host` field, which names the embedder the backend uses and how it is set up. A test replaces it with stand-ins so no model server is called. The embedding job tests do the same, each in a test program of its own, because `serve` sets process-wide state (the embedder and its inline budget).
+`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`, so a test sends one request straight to the app. A test replaces the `Host` field of `ServerConfig`, which names the embedder, with stand-ins so no model server is called. The embedding job tests do the same, in a test program of their own, because `serve` sets process-wide state.
 
-`serve` binds a TCP listener and publishes the bound address. It then configures semantic search and tidies the repository list: linked worktrees are marked and those whose folder is gone are forgotten. It resumes the background embedding job and runs `axum::serve` with a graceful shutdown. That shutdown ends on the caller's signal or on `POST /v1/shutdown`. Slow work such as SQLite or file access goes through `blocking`, which uses `spawn_blocking`, so the async runtime stays free.
+`serve` binds a TCP listener and publishes the bound address. It then configures semantic search, marks linked worktrees and forgets those whose folder is gone, resumes the background embedding job and runs `axum::serve` with a graceful shutdown that ends on the caller's signal or on `POST /v1/shutdown`. Slow work such as SQLite or file access goes through `blocking`, which uses `spawn_blocking`.
 
 ## Auth mode
 

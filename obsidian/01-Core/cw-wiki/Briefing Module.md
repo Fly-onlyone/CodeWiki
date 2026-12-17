@@ -22,11 +22,11 @@ When a coding agent starts a session in a repository, this module builds the sho
 
 The proposals line is a fact. When the user chose auto review, `review_for` gives `Review::ClaudeCode` or `Review::Codex` under the same rules as `explain_for`, and `review_sentence` adds an order to review the proposals no reviewer held yet.
 
-`explain_for` returns an order (`ClaudeCode` or `Codex`, each with a count) only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. Otherwise it returns `Facts`. `launch_order` caps one agent at `MAX_LIMIT` (20) notes. When the wiki is behind but no note waits, `sync_sentence` orders a sync.
+`explain_for` returns an order only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. Otherwise it returns `Facts`. `launch_order` caps one agent at `MAX_LIMIT` (20) notes. When the wiki is behind but no note waits, `sync_sentence` orders a sync, and `ordered_head` carries the commit ordered for.
 
 `stop` serves the end-of-turn hook: `Stop::Silent` with no commit, a commit judged before, or no wiki; `Stop::Judged` when the wiki is not behind; `Stop::Order` when it is.
 
-For the tool-use hook, `tool_place` returns the folder a call works in, and `other_project` its vault root unless it is the session's own. `other_project_briefing` builds facts with no order, and `other_project_text` cuts them at 9,000 characters. The handlers in `crates/codewiki/src/main.rs` call all of these.
+For the tool-use hook, `tool_place` returns the folder a call works in, and `other_project` its vault root unless it is the session's own. `other_project_briefing` builds facts with no order, and `other_project_text` cuts them at 9,000 characters. The hook handlers that call all of these are in `crates/codewiki/src/hook.rs` and `crates/codewiki/src/hook/tool_use.rs`; `crates/codewiki/src/main.rs` only routes the hook command.
 
 ## Items
 
@@ -89,15 +89,16 @@ cargo test -p cw-wiki --test briefing
 
 The integration tests run against a real temporary git repository and a generated vault. They hold these promises:
 
-- A repository with no wiki gets a briefing that points to `sync_wiki`. After a sync, the briefing names the home note and says the wiki is up to date, also after the wiki itself is committed, because that moves HEAD but no code.
+- A repository with no wiki gets a briefing that points to `sync_wiki`. After a sync, the briefing names the home note and says the wiki is up to date, also after the wiki itself is committed, because that moves HEAD but no code. A folder without git is never called stale.
 - The waiting-notes line counts what the explanation rules count, including notes that lack only the tests section. The text for another project carries the same counts but no order. When no note waits, the line is left out for every host.
-- A wiki behind the code with no waiting note orders a sync, worded for each host. With notes waiting, the batch order is kept. `stop` orders once for a commit, then stays silent.
-- The proposals line orders a review for each host, uses the singular for one proposal, orders nothing when none waits, and skips proposals a reviewer held. A review is ordered only for auto review in a fresh, plain session, and never in the other-project text.
-- A commit that touches only ignored files changes nothing. A folder without git is never called stale. A linked worktree is told from its main checkout. A note waiting to be retired does not count as live.
+- A wiki behind the code with no waiting note orders a sync, worded for each host. With notes waiting, the batch order is kept. A commit that touches only ignored files changes nothing. `stop` orders once for a commit, stays silent for one it saw, and orders nothing without a wiki or a commit.
+- The proposals line orders a review for each host, uses the singular for one proposal, orders nothing when none waits, and skips proposals a reviewer held. `review_for` orders only for auto review in a fresh, plain session, and the other-project text never orders a review.
+- A linked worktree is told from its main checkout. A note waiting to be retired does not count as live.
+- The briefing stays at five lines or fewer.
 
 The inline unit tests pin the wording of the orders, the split over several agents, and how `tool_place`, `other_project` and remote paths are read.
 
-Left unprotected: the hook handlers `session_start_hook`, `stop_hook` and `tool_use_hook` in `crates/codewiki/src/main.rs`, which decide whether an order may be given, and the character cut against a real host.
+Left unprotected: the hook handlers in `crates/codewiki/src/hook.rs`, which decide whether an order may be given at all, and the character cut against a real host.
 
 ## Gotchas
 

@@ -22,7 +22,9 @@ This module builds the Embedder card of the Search category in the settings. An 
 
 `model_rows` shows a dropdown of the models the server listed, embedding models first. When the server listed none, it shows a typed field and, if the server was unreachable, a warning that CodeWiki retries by itself. A Refresh button always follows. A list read for another server is ignored, so a stale list never shows after a switch.
 
-`lists` checks whether the chosen model is among the listed ones. `server_label` gives the short server name used in the warning.
+`lists` checks whether the chosen model is among the listed ones.
+
+Three functions name a server, each in its own way. `embedder_name` is the chooser's label, with a long name such as "Llama / llama.cpp". The address and key rows say "Llama", after Llama for Windows. `server_label` is for messages: it names llama.cpp as the backend's own messages do, and is used in the warning that a server does not list the chosen model.
 
 ## Items
 
@@ -33,7 +35,7 @@ This module builds the Embedder card of the Search category in the settings. An 
 - `pub(super) fn server_rows(model: &Model, settings: &Value, provider: &str) -> Vec<Block>` — the address and key rows of a server, then its model, then how to start it. Nothing for the word-form embedder and for none.
 - `pub(super) fn model_rows(model: &Model, settings: &Value) -> Vec<Block>` — the model of the chosen server: a choice from the list the server gave, or a typed name when it gave none, and a button to ask again.
 - `pub(super) fn lists(models: &[Value], provider: &str, chosen: &str) -> bool` — whether the models a server listed hold `chosen`. Ollama takes a name without a tag as its `latest`: "The tag is optional and, if not provided, will default to latest" (https://github.com/ollama/ollama/blob/main/docs/api.md).
-- `pub(crate) fn server_label(provider: &str) -> &str` — how the page names the server of `provider`, as its address row does.
+- `pub(crate) fn server_label(provider: &str) -> &str` — how a message names the server of `provider`, as the backend's messages do. Only the address and key rows say "Llama", after Llama for Windows.
 - `pub(super) fn serve_help(provider: &str) -> Option<Vec<Span>>` — internal function, returns `Option<Vec<Span>>`; called by `server_rows`.
 
 ## Depends on
@@ -62,6 +64,7 @@ No test file reaches this code within three steps.
 - A key is stored encrypted for the Windows user and is never shown again. The line saying so appears only for servers that have a key row (not for Ollama or mistral.rs).
 - A new embedder takes effect for search at once. Stored vectors are rebuilt at the next Sync, and search is full-text only until then.
 - The model select keeps `typeahead` off, since a choice goes to the backend.
+- The same server has three names on screen: "Llama / llama.cpp" in the chooser, "Llama" on the address and key rows, and "llama.cpp" in messages (`server_label`). Keep them in step with the backend's wording when you add a server.
 
 ## See also
 

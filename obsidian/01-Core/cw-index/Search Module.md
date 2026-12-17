@@ -28,6 +28,8 @@ A `Probe` then puts each hit in a tier. Tier 0 is a note titled like the query (
 
 - [[Document]] — one searchable unit.
 - [[Hit]] — struct
+- `const STOP_WORDS: [&str; 19]` — words that carry no meaning of their own. With the OR in `fts_query`, a query like "Tests of" would list every note that merely holds "of".
+- `fn query_words(text: &str) -> Vec<String>` — the words of a query without the stop words; a query made only of stop words keeps them all, so a search for "of" still finds something.
 - `fn fts_query(text: &str) -> Option<String>` — turn free text into an FTS5 query: each word becomes a quoted prefix term, joined with OR so partial matches still rank. Quoting keeps user input from being read as FTS5 syntax.
 - `fn words(text: &str) -> Vec<String>` — the words of a text as the full-text index reads them, in lower case.
 - `fn normalized(text: &str) -> String` — A title or query compared without case, surrounding blanks and a trailing `.md`.
@@ -47,7 +49,7 @@ A `Probe` then puts each hit in a tier. Tier 0 is a note titled like the query (
 
 ## Tested by
 
-12 tests inline in `crates/cw-index/src/search.rs`.
+13 tests inline in `crates/cw-index/src/search.rs`.
 
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/gitintel.rs`
@@ -72,23 +74,25 @@ Inline tests run real searches on an in-memory index. They hold these promises:
 - A title match ranks above a body match, with a higher score.
 - The `kind` filter works, a word prefix matches, and `sha256` finds `sha256_hex`.
 - Hostile input is safe: a lone quote and an empty text give no hits, and `vault AND (` is read as words, not as syntax. Queries with only punctuation find nothing.
+- A stop word alone makes no hit ("Tests of" does not list a note that merely holds "of"), but a query made only of stop words still finds something.
 - A note titled like the query comes first, whatever the case or spacing of the query and with or without `.md`, even with a limit of one.
 - Notes whose titles hold the query's words come before matches in text only.
 - An exact symbol name or file path keeps its place at the top, and a path typed with its extension counts as exact.
 - A title with non-ASCII letters is still found among many other title matches.
 - A one-letter query reads only as many rows as the limits allow.
-- Replacing one kind leaves the others searchable.
+- `documents` gives back only the kinds asked for, and replacing one kind leaves the others.
 
-The other test files only use search as a side effect. The embedding job tests in `crates/cw-server/tests/embed_job.rs` and the wiki tests such as `crates/cw-wiki/tests/briefing.rs`, `contracts.rs`, `coverage.rs` and `gitintel.rs` fill the index through an update, so a break in the table would show there as a failed update. They check no ranking.
+The other test files only use search as a side effect. The embedding job tests in `crates/cw-server/tests/embed_job.rs` and the wiki tests fill the index through an update and call no search, so a break in the table would show there as a failed update. They check no ranking.
 
 What they leave unprotected: the snippet text, the exact weight of five and of `TIER_BONUS` (only the order is checked), and very long queries.
 
 ## Gotchas
 
 - Quoting every word is what keeps input like `vault AND (` or a lone quote from being read as FTS5 syntax. Do not pass raw text to MATCH.
-- Words are joined with OR, so a long question matches many documents. Ranking, not filtering, decides what comes first.
+- Words are joined with OR, so a long question matches many documents. Ranking, not filtering, decides what comes first. Stop words such as "of" are dropped first, unless the query holds nothing else.
 - Underscores count as word characters, so `sha256_hex` is one term and `sha256` still finds it by prefix.
 - A hit from semantic search has an empty snippet. Use `document_opening` to fill it.
+- Each of the three queries reads at most its own limit of rows. A search for a title that is not among the best rows of the first two relies on the third, so keep `EXACT_TITLES` in mind before widening any of them.
 
 ## See also
 

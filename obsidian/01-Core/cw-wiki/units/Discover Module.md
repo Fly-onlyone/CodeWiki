@@ -70,7 +70,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests run discovery through full syncs. They check that a React project resolves its imports through `tsconfig` aliases, that a pnpm workspace gets a unit per package, that a Python source layout without init files is one unit, that an explained Python module survives a change of its module path, and that notes follow their unit when its folder changes. Other tests of the plugin and briefing run it on their fixtures.
+The pipeline tests run discovery through full syncs. They check that a React project resolves its imports through `tsconfig` aliases, that a pnpm workspace gets a unit per package, that a Python source layout without init files is one unit, that an explained Python module survives a change of its module path, and that notes follow their unit when its folder changes. The plugin, hook and briefing tests run it only on their small fixtures (the hook tests start the real program on a demo crate) and check nothing about units.
 
 Not pinned down: Go workspaces and C targets are covered by the language vault tests only broadly, and the naming collision step `unique_name` has no test I could name.
 

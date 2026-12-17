@@ -40,6 +40,7 @@ This module is the data and the matching of the command palette, the Ctrl+K box 
 ## Used by
 
 - [[codewiki-app]] — from `AppView`, `palette_matches`, `run_command`
+- [[Repos Module (app)]] — from `startup_command`
 - [[Icons Module]] — from `for_command`
 
 ## Tested by

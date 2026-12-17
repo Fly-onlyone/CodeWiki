@@ -78,7 +78,7 @@ And 10 more items.
 
 ## Tested by
 
-22 tests inline in `crates/cw-client/src/lib.rs`.
+24 tests inline in `crates/cw-client/src/lib.rs`.
 
 - [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
 
@@ -89,20 +89,20 @@ cargo test -p cw-client --test log_secrets
 
 ## What the tests protect
 
-Two kinds of tests reach `Backend`. The inline tests in the crate's root file run it against small fake backends on local sockets. They hold these promises:
+Two kinds of tests reach `Backend`. The tests in `crates/cw-client/src/tests.rs` run it against small fake backends on local sockets. They hold these promises:
 
-- The environment names the backend first, and a saved backend is used and never replaced by a local one. A dead address or a wrong token is found by a check.
-- `find` uses a running backend and starts none.
-- Only an older backend is replaced.
+- The environment names the backend first, and an address without its token is an error, never a fall back. A saved backend is used and never replaced by a local one.
+- `find` uses a running backend and starts none. Only an older backend is replaced.
 - `stop` asks with the token and waits until the backend is gone. Asking a dead backend fails at once.
 - Only a client that names itself sends the client header, and a backend without the status route has no status.
-- A backend without the decide route says so by its status, and batch results keep their order and reasons.
-- Start rules: a start waits for the backend this program is starting, a backend still starting holds up a start however long it takes, one that ends unanswered is replaced once even when two starts wait, one that listened and is silent holds up nothing, and no backend starts while starts are held.
-- A logged route has no query.
+- A backend without the decide or review route says so by its status, and one that has the route keeps its own reason. Batch results keep their order.
+- `get_optional` takes a 404 as nothing there.
+- Start rules: a start waits for the backend this program is starting, one still starting holds up a start however long it takes, one that ends unanswered is replaced once even with two callers, and one that listened and is silent holds up nothing. No backend starts while starts are held.
+- A logged route has no query. A missing backend program is told in plain words with only the file name.
 
-The second test is `log_secrets`, which runs in its own program. It sends a search and a write through `Backend`, with the log at Trace, and asserts that the log holds the method, route and status but never the token, the query, the body, an authorization header, or any line from the HTTP client libraries.
+The second test, `log_secrets`, has its own program. It sends a search and a write with the log at Trace and asserts that the log never holds the token, the query, the body, an authorization header, or a line from the HTTP client libraries.
 
-What they leave unprotected: starting a real `codewiki serve` and its console window, the 30 second wait, the 600 second request timeout, and `repo_id` with a remote backend's name fallback.
+Unprotected: a real `codewiki serve`, the 30 second wait, the 600 second timeout, and the name fallback of `repo_id`. The start-rule tests and the saved-backend test are compiled on Windows only, since they use `ping` as a stand-in process.
 
 ## Gotchas
 
@@ -111,11 +111,12 @@ What they leave unprotected: starting a real `codewiki serve` and its console wi
 - `shutdown` limits connecting to 100 ms. The app asks as it quits and GPUI waits only 200 ms; a refused Windows connection otherwise takes about 2 seconds.
 - `stop` waits up to 30 seconds, because the backend finishes running requests first.
 - `hold_starts(true)` makes `start` fail while an update replaces the programs.
-- A start that finds its own child ended says so at once, with the exit status and the path of the backend log, instead of waiting out the 30 seconds. A start that waited for another caller's child starts one new backend, once.
+- A start that finds its own child ended says so at once, with the exit status and the path of the backend log. A start that waited for another caller's child starts one new backend, once.
 - The spawned backend gets no console window on Windows. A console made it wait 147 s to serve in a clean-Windows test.
-- Requests time out after 600 seconds, since generation on a large repository can take minutes. `status` uses 3 seconds.
-- Keep tokens out of the log. `noted` logs no query, token or body, and the logger in `cw_core::logs` keeps no Debug or Trace line from other crates, because `ureq` writes the full address with its query and every byte there. A test checks that a request leaves none of them in the log. Do not log a request path without `route`.
-- `decide_proposals` turns a 404 or 405 with no error body into a message to update the backend.
+- Requests time out after 600 seconds; `status` uses 3 seconds.
+- Keep tokens out of the log. `noted` logs no query, token or body, and `cw_core::logs` keeps no Debug or Trace line from other crates, because `ureq` writes the full address with its query. Do not log a request path without `route`.
+- `decide_proposals` and `review_proposal` turn a 404 or 405 with no error body into a message to update the backend.
+- `status` does not go through `noted`, so it leaves no request line.
 
 ## See also
 

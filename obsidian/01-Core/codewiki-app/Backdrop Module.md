@@ -101,6 +101,7 @@ Nothing tests `Shell`, the cached views, the title bar drawn in every frame, Ctr
 - Ctrl+wheel is taken by the shell before anything under the pointer, for zoom. The title bar is drawn at 100 percent whatever the zoom, through `zoom::FixedRem`.
 - The shapes show only because the app clears gpui-kit's opaque root background when it opens the window (`open_main_window` in `main.rs`). Without that, the shell's shapes would sit under an opaque layer.
 - With software drawing, an idle window once kept both cores of a clean-Windows test machine busy, which is why the drift stands still there.
+- A capture taken without focusing the window sees a still window. Set `CODEWIKI_BACKDROP_DRIFT` to any value and the shell drifts while the window is inactive, and on a software adapter too (reduced motion and the setting still stop it).
 - With the backdrop off, the page is as dense as its column and plain Mica is behind the glass.
 
 ## See also

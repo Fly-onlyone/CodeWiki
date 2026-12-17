@@ -18,6 +18,8 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 
 [[Error]] has four cases: `Io` (file trouble with the path), `Invalid`, `NotFound`, and `External` (a failure from another library). Each has a constructor (`io`, `invalid`, `not_found`, `external`), so callers write `Error::invalid("...")` instead of building the variant. `external` takes the operation's name and the library error, and keeps only the error's text. The message shown is built by `thiserror`.
 
+`user_message` gives the text a person reads: an `Invalid` error without its "invalid data:" prefix, every other case as displayed.
+
 ## Items
 
 - `pub type Result<T> = std::result::Result<T, Error>` — `Result` with this crate's `Error` as the error type.
@@ -40,25 +42,31 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 
 ## Tested by
 
+1 test inline in `crates/cw-core/src/error.rs`.
+
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/coverage.rs`
 
 ```sh
+cargo test -p cw-core --lib error::
 cargo test -p cw-server --test embed_job
 cargo test -p cw-wiki --test coverage
 ```
 
 ## What the tests protect
 
-No test targets this module directly; it is reached from the code that uses it. The coverage test in `crates/cw-wiki/tests/coverage.rs` checks that importing a coverage report from a missing folder or a missing file gives the `NotFound` case, and that text which is not a coverage report gives the `Invalid` case. So callers can rely on those two cases for those inputs. The embed job test in `crates/cw-server/tests/embed_job.rs` uses `Error::invalid` only inside a stand-in embedder that counts its calls and fails like a server that is down; it checks nothing about the type itself.
+One test inside `crates/cw-core/src/error.rs` holds `user_message`: an `Invalid` error reads without its prefix for a person, `to_string` keeps the prefix for logs, and `NotFound` keeps its own.
 
-Left unprotected: the message text of each case, the `Io` path, the `External` wrapper that keeps only the error's text, and the `Result` alias. A change to a `thiserror` message would break no test.
+The coverage test in `crates/cw-wiki/tests/coverage.rs` checks that importing a coverage report from a missing folder or file gives the `NotFound` case, and that text which is not a coverage report gives the `Invalid` case. The embed job test in `crates/cw-server/tests/embed_job.rs` uses `Error::invalid` only inside a stand-in embedder that counts its calls and fails like a server that is down; it checks nothing about the type itself.
+
+Left unprotected: the message text of `Io` and `External`, the `Io` path, the `External` wrapper that keeps only the error's text, and the `Result` alias.
 
 ## Gotchas
 
 - `external` stores a string, so the original error type and its source chain are lost. Match on it before wrapping if you need it.
 - Only `Io` carries a path. Add the path to `Invalid` messages yourself.
 - `Io` is the only case that keeps its source error; `External` has just a context and a message.
+- `user_message` differs from `to_string` only for `Invalid`. Show people the first, log the second.
 
 ## See also
 

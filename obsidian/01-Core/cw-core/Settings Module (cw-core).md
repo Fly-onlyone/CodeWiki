@@ -29,10 +29,10 @@ Two cleanups run at server start. `drop_retired` removes the old `llm`, `anthrop
 - `pub const FILE: &str` — the file's name in the data directory.
 - [[Key]] — one setting: the environment variable that names it everywhere, and where it sits in the file.
 - `pub const EMBED_PROVIDER: Key` — public constant; used by `ALL`, `EMBEDDER_KEYS`, `change`, `checked` and 1 more.
-- `pub const OLLAMA_HOST: Key` — public constant; used by `ADDRESS_KEYS`, `ALL`, `EMBEDDER_KEYS`.
-- `pub const LMSTUDIO_URL: Key` — public constant; used by `ADDRESS_KEYS`, `ALL`, `EMBEDDER_KEYS`.
-- `pub const LLAMACPP_URL: Key` — public constant; used by `ADDRESS_KEYS`, `ALL`, `EMBEDDER_KEYS`.
-- `pub const LEMONADE_URL: Key` — public constant; used by `ADDRESS_KEYS`, `ALL`, `EMBEDDER_KEYS`.
+- `pub const OLLAMA_HOST: Key` — public constant; used by `ADDRESS_KEYS`, `ALL`, `EMBEDDER_KEYS`, `listing_problem`.
+- `pub const LMSTUDIO_URL: Key` — public constant; used by `ADDRESS_KEYS`, `ALL`, `EMBEDDER_KEYS`, `listing_problem`.
+- `pub const LLAMACPP_URL: Key` — public constant; used by `ADDRESS_KEYS`, `ALL`, `EMBEDDER_KEYS`, `listing_problem`.
+- `pub const LEMONADE_URL: Key` — public constant; used by `ADDRESS_KEYS`, `ALL`, `EMBEDDER_KEYS`, `listing_problem`.
 - `pub const MISTRALRS_URL: Key` — mistral.rs has no key setting: its server takes none by default.
 - `pub const ALL: [Key; 12]` — every setting, in the order a page shows them.
 - `pub fn key(env: &str) -> Option<Key>` — the setting an environment variable names.
@@ -91,9 +91,9 @@ The unit tests inside `crates/cw-core/src/settings.rs` hold these promises:
 - The settings of the writer that CodeWiki once had leave the file.
 - A built-in embedder choice becomes `local` once, only what the model store wrote is deleted, and other choices are left alone.
 
-The server tests in `crates/cw-server/tests/api/settings.rs` check the same settings from outside, through the settings endpoint: a fresh data folder shows the defaults and writes no file, a saved provider and model show as saved, a blank value falls back to the default, no retired settings are reported, and an API key is never returned.
+The server tests in `crates/cw-server/tests/api/settings.rs` check the same settings from outside, through the settings endpoint: a fresh data folder shows the defaults and the default address of each local server and writes no file, a saved provider and model show as saved, a blank or null value falls back to the default, a setting from the environment cannot be changed, a server that listens beyond this machine takes no changes, bad values are refused with nothing changed, no retired settings are reported, and an API key is never returned (Windows only).
 
-The hook suite (`crates/codewiki/tests/hook.rs` and its files) and the other CLI suites only start the binary on a temporary data folder. They do not check settings.
+The hook suite (`crates/codewiki/tests/hook.rs` and its files) and the other CLI suites only start the binary on a temporary data folder. They do not check these settings.
 
 Left unprotected: the stamped version number and the log line for retired environment variables.
 

@@ -18,9 +18,11 @@ tags: [core, codewiki, module]
 
 `tool_use_hook` runs the cheap checks first. Claude Code with no `CLAUDE_PROJECT_DIR` ends at once. The input (up to 8 MB, because it holds a file's new text) must be a JSON object with a session id. `OwnCall::of` sorts the call into an edit with paths, a search, or other; Codex ends on other. `HookPlace::at` finds the place and ends if the folder is closed to agents.
 
-For Claude Code, if the call's folder is another project, `other_project_hook` runs and the hook ends. That function checks the closed list, marks the root as judged for this agent before any slow work, skips linked worktrees and the main checkout of the session's own worktree, and prints the briefing from `other_project_briefing`.
+For Claude Code, if the call's folder is another project, `other_project_hook` runs and the hook ends. It checks the closed list, marks the root as judged for this agent before any slow work, skips linked worktrees and the main checkout of the session's own worktree, and prints the briefing.
 
-Otherwise `own_project_hook` runs, only when the project has a wiki and the owner's facts switch is on. For an edit, `edit_facts` resolves each path, skips files outside the project, in closed folders, in the vault, or already seen, and opens the wiki once for each root. Under the session's lock, `update` chooses again: a file with no note is kept as `none`, the first fifteen cards get full cards (three at most in a call), later files get one line. The backend is then asked who imports each file, within a time budget, in a helper thread. A search gets `search_facts`. The result is printed as hook context and logged with sizes and time only.
+Otherwise `own_project_hook` runs, only when the project has a wiki and the owner's facts switch is on. For an edit, `edit_facts` resolves each path, skips files outside the project, in closed folders, in the vault, or already seen, and opens the wiki once for each root. Under the session's lock, `update` chooses again: a file with no note is kept as `none`, the first fifteen cards get full cards (three at most in a call), later files get one line. The state is kept before the backend is asked.
+
+The backend is asked who imports each file, unless `backend_skipped` rules it out. `importers_from_backend` does this in a helper thread and waits for `backend_budget` in all: the default of `cw_wiki::briefing::BACKEND_BUDGET`, or the milliseconds in `CODEWIKI_HOOK_BACKEND_MS`. A file whose answer did not come in time gets a card without importers. A search gets `search_facts`. The result is printed as hook context and logged with sizes and time only.
 
 ## Items
 
@@ -38,6 +40,8 @@ Otherwise `own_project_hook` runs, only when the project has a wiki and the owne
 - `struct Edited` — A file the call edits, with what the wiki of its project says about it.
 - `edit_facts` — the cards and lines for the files `paths` that the call edits. Files that are outside the session's project, in a folder kept from agents, in the vault, or already dealt with (`kept`) get nothing. A file no note describes gets nothing and is kept as such, so that its next edits end at the state check. Which file gets a card, a line or waits is chosen again under the session's lock, from the state as it is then, and kept in one write.
 - `fn backend_skipped(own: &HookPlace, cards: &[&Edited]) -> bool` — whether the backend's part of a card is not asked for: the session works in a linked git worktree, a card is of a file of one, or the backend that is named is on another machine (it does not see this machine's folders). The last is told from `CODEWIKI_URL` and the app's settings, with no network call; a backend named by a loopback address is this machine's.
+- `const BACKEND_BUDGET_ENV: &str` — the variable that sets, in milliseconds, how long the hook waits for the backend's part of a card.
+- `fn backend_budget() -> std::time::Duration` — how long the hook waits in all for the backend's part of a card: `cw_wiki::briefing::BACKEND_BUDGET`, or the milliseconds that `BACKEND_BUDGET_ENV` names. A busy machine can miss the default, and the card then comes without the importers; the tests that check the importers set a longer wait so that they do not depend on the machine's load.
 - `importers_from_backend` — who imports each file `items` (the project's folder and the path below it), from the backend that already runs, within `budget` in all. Finds a backend and never starts one. A file whose answer did not arrive in time, or at all, has `None`.
 - `backend_worker` — the work of `importers_from_backend`: find the backend, find the project in its list, and ask for the context of each file. `backend_skipped` has ruled out a backend on another machine before.
 - `fn listed_id(listing: &serde_json::Value, root: &std::path::Path) -> Option<String>` — the id of the project at `root` in the backend's `GET /v1/repos` answer. Nothing is added to the list.
@@ -66,6 +70,7 @@ No test reaches this code.
 - Silence is the answer to everything unclear, including a state that cannot be written, or every call would repeat the text.
 - The state is written before the backend is asked, so a slow backend cannot cause the same card twice.
 - The backend is never started and never called when it is on another machine or the session is in a linked worktree (`backend_skipped`); a loopback address counts as this machine.
+- The wait for the backend is short by design. On a loaded machine it can be missed, and the card then comes without importers. `CODEWIKI_HOOK_BACKEND_MS` changes it for one run; the tests that check importers set a long one so that they do not depend on load. Do not raise the default to fix a slow test: every edit pays it when a backend hangs.
 - Cards, lines and reminders are kept for each agent, so a subagent gets its own.
 - A file with no note is kept too, so its later edits stop at the state check; a note added later shows only in another session.
 - Only Claude Code gets the other-project briefing; Codex names no project folder, so its `cwd` is taken from the input.

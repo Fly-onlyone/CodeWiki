@@ -18,11 +18,13 @@ This file draws every frame of the app's window. It lays out the body (sidebar, 
 
 `render` runs once per frame in this order. `start_frame` picks the diagram palette from the theme and redraws diagram pages when the palette or scale changed. It returns focus to the app when a layer closed, and carries out start arguments such as a palette query, an edit or a command. `sync_frame` then lets the views read what they need: the settings, the note's view, find, the outline, the zoom, the glass levels and the panes' slide. A zoom change closes every menu, since menus hang from where their button was.
 
-The layers (palette, theme menu, recent menu, diagram viewer) each use a `Presence` so they stay drawn while they fade out. `body` builds the layout. Pages that fill the window (Home, settings, early messages) have no chrome. Other pages get a sidebar and details pane whose widths follow their slide progress, with the toolbar, busy line, tabs and page between them.
+`sync_frame` also decides `details_make_way`: on the review page, when the details pane would leave the open proposal too little room, the details step aside, though the user's choice to show them is kept. From that it works out `pane_width`, the centre pane's width.
 
-`root_keys` handles Escape, Up and Down for whichever layer is on top. `finish_frame` clears the shell's slots for a page, margins or pane that this frame did not place.
+The layers (palette, theme menu, recent menu, diagram viewer) each use a `Presence` so they stay drawn while they fade out. The settings select list, the context menu, the search suggestions and the toasts are drawn when they are open. `body` builds the layout. Pages that fill the window (Home, settings, early messages) have no chrome. Other pages get a sidebar and details pane that slide, with the toolbar, busy line, tabs and page between them.
 
-`title_bar` is drawn by the shell, not by the view. It shows the logo, `window_title` and a zoom chip that fades in for a moment after the zoom changes.
+The root gets the app's `shortcuts`. `root_keys` handles Escape, Up and Down for whichever layer is on top, and closes the find bar on Escape when nothing else took it. `finish_frame` clears the shell's slots for a page, margins or pane that this frame did not place.
+
+`title_bar` is drawn by the shell, not by the view. It shows the logo, `window_title` and a zoom chip. On a light theme the pale logo tile gets a thin ring, or it would lose its edge.
 
 ## Items
 
@@ -52,6 +54,8 @@ No test file reaches this code within three steps.
 - A press on the title bar suppresses text selection. Windows keeps the release of a window-drag press, so the page's selection would otherwise never end.
 - Notifies made while a frame is built ask for no frame. `start_frame` calls `notify_after_draw` when a start argument ran, or nothing would move until the next input.
 - A pane keeps its width inside a frame that narrows, so its text does not wrap anew while it slides; a hidden pane at rest is not built.
+- The details pane can be hidden by the layout while `details_open` stays true, so `details_shown` is the truth about what is on screen.
+- The logo's ring is drawn only when the theme is not dark.
 - The tests only cover `window_title`: the repository name appears except on Home.
 
 ## See also

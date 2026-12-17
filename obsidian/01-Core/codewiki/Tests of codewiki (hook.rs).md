@@ -27,9 +27,11 @@ The tests do not check the exact wording of every briefing, nor the hook on a re
 
 ## How it works
 
-`crates/codewiki/tests/hook.rs` holds the helpers and includes the four other files as modules. Each test makes its own temporary project folder and its own data folder, and passes the data folder in `CODEWIKI_DATA_DIR`. The developer's real settings and closed-folder list are never read. `bin()` removes `CODEWIKI_URL` and `CODEWIKI_TOKEN`, and the helpers remove `CLAUDE_PROJECT_DIR`, so the machine's environment cannot leak in.
+`crates/codewiki/tests/hook.rs` holds the helpers and includes the four other files as modules. Each test makes its own temporary project folder and its own data folder, and passes the data folder in `CODEWIKI_DATA_DIR`. The developer's real settings and closed-folder list are never read. `bin()` removes `CODEWIKI_URL`, `CODEWIKI_TOKEN` and `CODEWIKI_HOOK_BACKEND_MS`, and the helpers remove `CLAUDE_PROJECT_DIR`, so the machine's environment cannot leak in.
 
 Three kinds of project are built. `project_with_wiki` runs `codewiki init` on a tiny crate. `project_in_git` also commits, syncs and commits again, so the wiki is current. `hand_made` writes notes and a `notes.jsonl` by hand, with no scan, which is fast and exact for card tests. Helpers like `hook_with_stdin`, `tool_use` and `hook_run` pipe a host's JSON into the hook and return what it printed. `stand_in_backend` is a small TCP server on a local port that answers health, project list and file context, or accepts connections and never answers.
+
+`card_with` is the helper for tests that need a backend's answer. It sets the hook's wait for the backend to ten seconds (`BACKEND_WAIT`), so a busy machine cannot make the stand-in miss the default 300 ms. A stand-in that answers does so in a few milliseconds, and one that fails ends the wait at once, so the long wait costs nothing. The test of a backend that does not answer keeps the default wait, because it measures that cost.
 
 To run one test alone, pass its name: `cargo test -p codewiki --test hook <name>`.
 
@@ -68,8 +70,9 @@ To run one test alone, pass its name: `cargo test -p codewiki --test hook <name>
 - Git must be installed. Many tests make repositories, commits and linked worktrees, with a fixed author.
 - Some tests wait on purpose: `assert_no_backend_started` sleeps a second, and the open-stdin test allows 30 seconds, because the hook gives stdin one second and a loaded machine builds slowly.
 - `warm_up` runs the binary once before timed tests, since the first run of a fresh build can be slow.
-- The hook gives a backend 300 ms in all. On a loaded machine the stand-in backend can miss it, and the card then comes without importers. So `a_backend_that_runs_adds_who_imports_the_file` runs up to three times, each with its own data folder, and checks the run whose backend answered in time. If all three miss, it fails.
-- The address `ANOTHER_MACHINE` is in a range kept for documentation; nothing answers there, so a test that wrongly calls it would hang and exceed its budget instead of failing cleanly.
+- The default wait for the backend is 300 ms and a loaded machine can miss it. Tests that check the importers therefore go through `card_with`, which sets `CODEWIKI_HOOK_BACKEND_MS`, and run once. Do not run the binary directly in such a test without that variable, or the test depends on the machine's load again.
+- The test that a silent backend costs only its budget compares the hook's own clock in its log with a run with no backend, so starting the program does not count.
+- The address `ANOTHER_MACHINE` is in a range kept for documentation; nothing answers there, so a test that wrongly calls it would wait out the long wait instead of failing cleanly.
 - Tests that read the hook's log file or the kept-session files depend on exact file names in the data folder, so renaming those files breaks them.
 
 ## See also

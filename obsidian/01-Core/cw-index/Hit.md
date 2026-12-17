@@ -16,7 +16,7 @@ tags: [core, cw-index]
 
 ## How it works
 
-`Index::search_tiered` runs up to three full-text queries: the words anywhere, the words in the title, and titles about as long as the query, so that an exact title is found among many. Each row becomes a `Hit` with a BM25 score; title matches weigh five times body matches. `Probe::tier` then grades every hit by name: tier 0 for a note titled like the query, 1 for a symbol or file whose name or path equals it, 2 for a note whose title starts with the query or holds all its words, 3 for the rest. A bonus of 1000 per tier step is added to the score, so the order is tier first, score second. `Index::search` is the same list without the tiers.
+`Index::search_tiered` runs up to three full-text queries: the words anywhere, the words in the title, and titles about as long as the query (or that long with `.md`), so that an exact title is found among many. Each row becomes a `Hit` with a BM25 score; title matches weigh five times body matches. `Probe::tier` then grades every hit by name: tier 0 for a note titled like the query, 1 for a symbol or file whose name or path equals it (as typed or by title), 2 for a note whose title starts with the query or holds all its words, 3 for the rest. A bonus of 1000 per tier step is added to the score, so the order is tier first, score second, key third. `Index::search` is the same list without the tiers.
 
 The semantic search takes the hits of tiers 0 and 1 as pinned, merges the others with vector hits, and overwrites `score` with a fusion value. After that a score only compares hits of one kind.
 
@@ -34,7 +34,7 @@ Declared as `pub struct Hit`.
 
 ## Tested by
 
-12 tests inline in `crates/cw-index/src/search.rs`.
+13 tests inline in `crates/cw-index/src/search.rs`.
 
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/gitintel.rs`
@@ -54,9 +54,9 @@ cargo test -p cw-wiki --test gitintel
 
 ## What the tests protect
 
-The inline tests of `crates/cw-index/src/search.rs` hold the order of hits. Title matches come before body matches. A note titled like the query comes first, however the query is cased, spaced or ended with `.md`. Notes whose titles hold all the words come before text-only matches. An exact symbol name or file path keeps its place, also when typed with different case. A title with letters SQLite does not fold is still found among many title matches. A one-letter query reads no more rows than its limits allow. Empty or punctuation-only queries find nothing, and user input is never read as full-text syntax.
+The inline tests of `crates/cw-index/src/search.rs` hold the order of hits. Title matches come before body matches. A note titled like the query comes first, however the query is cased, spaced or ended with `.md`. Notes whose titles hold all the words come before text-only matches. An exact symbol name or file path keeps its place, and a path typed with its extension and other case counts as tier 1. A title with letters SQLite does not fold is still found among many title matches. A one-letter query reads no more rows than its limits allow. Empty or punctuation-only queries find nothing, and user input is never read as full-text syntax.
 
-The other listed tests build real fixture repositories and call search along the way (the server embedding job, the briefing, contracts, coverage, decisions, submissions and git intelligence). They use `Hit` only as a result type, such as notes found after an update. They check no field of it beyond what the inline tests do.
+The other listed tests build real fixture repositories (the server embedding job, the briefing, contracts, coverage, decisions, submissions and git intelligence). They fill the index through an update and call no search of their own, so they check no field of `Hit`.
 
 Left unprotected: the exact bonus of 1000 per tier, the cap of 20 exact titles, and a snippet's wording.
 

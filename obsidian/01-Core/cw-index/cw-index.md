@@ -58,7 +58,7 @@ Modules:
 
 ## Tested by
 
-22 tests inline in the crate's source files.
+23 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-index
@@ -70,11 +70,11 @@ The tests sit inside the crate's modules and use an in-memory index or one tempo
 
 Store: facts written come back equal, including crates and external uses. A second write replaces the first instead of adding to it. A file reopened keeps its data, also when its folder did not exist. `find_symbols` puts exact names first and treats `_` as plain text. A symbol attribute with a comma round-trips. Metadata and metrics are replaced by key.
 
-Search: a title match ranks above a body match. A note titled like the query comes first, however it is cased or spaced, and an exact symbol name or file path keeps its place. A kind filter, prefixes and names with underscores all match. Hostile input is never read as query syntax, so a stray quote or operator cannot fail a search. A one-letter query reads only a bounded number of rows. `documents` returns only the kinds asked for, in write order. Replacing the documents of one kind keeps the others.
+Search: a title match ranks above a body match. A note titled like the query comes first, however it is cased or spaced, and an exact symbol name or file path keeps its place. A kind filter, prefixes and names with underscores all match. Hostile input is never read as query syntax. A stop word alone makes no hit. A title with non-ASCII letters is found among many title matches, and a one-letter query reads only a bounded number of rows. `documents` returns only the kinds asked for, in write order, and replacing one kind keeps the others.
 
 Vectors: stored vectors are ranked by closeness, a query of another length matches nothing, a batch leaves other vectors alone, pruning deletes only what is not kept of the kinds named, and a vector with the same key is replaced. The text used to open a document has its whitespace flattened.
 
-Unprotected: the schema version wipe (no test opens a database written with another version), the tables that exist after a version change, and any failure halfway through a write.
+Unprotected: the schema version wipe (no test opens a database written with another version), and any failure halfway through a write.
 
 ## Gotchas
 

@@ -98,7 +98,7 @@ The middle layer holds the engine. [[cw-server]] is the HTTP API of the backend.
 
 The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and errors. Twelve crates use it. [[cw-mermaid]], [[cw-update]] and [[openui-lang]] have no workspace dependencies.
 
-The app's UI comes from crates.io, so the diagram shows no arrow to it. `crates/codewiki-app/Cargo.toml` pins `gpui-kit` to exactly 1.0.0, which runs on Zed's published GPUI 0.3.0. It takes `gpui-mui` 0.3.0, the Material UI port, which `crates/codewiki-app/src/mui.rs` re-exports as `crate::mui`. `gpui-mui` pulls in `gpui-kinetic` 0.2.1 for springs and entrances. The app's glass, brand colors, name and logo reach `gpui-mui` at run time through a `Host` value.
+The app's UI comes from crates.io, so the diagram shows no arrow to it. `crates/codewiki-app/Cargo.toml` pins `gpui-kit` to exactly 1.0.0, which runs on Zed's published GPUI 0.3.0. It takes `gpui-mui` 0.3.1, the Material UI port, which `crates/codewiki-app/src/mui.rs` re-exports as `crate::mui`. Version 0.3.1 gives the Menu and Autocomplete lists a vertical scrollbar. `gpui-mui` pulls in `gpui-kinetic` 0.2.1 for springs and entrances. The app's glass, brand colors, name and logo reach `gpui-mui` at run time through a `Host` value.
 
 The app and the MCP bridge do not link the engine. Both reach the backend through [[cw-client]]. [[cw-telemetry]] gives the programs and the server opt-in error reports. The app also uses [[cw-update]] for self-update, [[cw-mermaid]] for diagrams and [[openui-lang]] for model-written UI, which [[cw-illustrate]] uses too.
 
@@ -112,14 +112,14 @@ The diagram leaves out dev-dependencies.
 - [[cw-client]] — used by 3 other packages
 - [[cw-core]] — used by 12 other packages
 - [[cw-embed]] — used by 2 other packages
-- [[cw-graph]] — used by 1 other packages
+- [[cw-graph]] — used by 1 other package
 - [[cw-illustrate]] — used by 3 other packages
 - [[cw-index]] — used by 3 other packages
-- [[cw-mermaid]] — used by 1 other packages
+- [[cw-mermaid]] — used by 1 other package
 - [[cw-parse]] — used by 2 other packages
-- [[cw-server]] — used by 1 other packages
+- [[cw-server]] — used by 1 other package
 - [[cw-telemetry]] — used by 4 other packages
-- [[cw-update]] — used by 1 other packages
+- [[cw-update]] — used by 1 other package
 - [[cw-vault]] — used by 3 other packages
 - [[cw-wiki]] — used by 2 other packages
 - [[openui-lang]] — used by 2 other packages
@@ -133,12 +133,11 @@ The diagram leaves out dev-dependencies.
 - [[cw-parse]] reads workflow files with `serde-saphyr` 3, default features off and only `deserialize` on. `crates/cw-parse/src/actions.rs` sets its own size and alias limits on it.
 - [[openui-lang]] has no dependencies on purpose. Do not add a UI dependency to it.
 - A change to the controls or the motion is made in the `gpui-mui` or `gpui-kinetic` repository and released there. The app takes it by raising the `gpui-mui` version. A weekly check keeps one issue open while crates.io holds a newer `gpui-kit`, `gpui-mui` or `gpui-kinetic` than the lock file; Dependabot ignores `gpui-kit`. See [[From Push to Release]].
-- The workspace needs Rust 1.100, because GPUI 0.3.0 calls `str::trim_prefix`, stable since that release.
+- The workspace needs Rust 1.100, because GPUI 0.3.0 calls `str::trim_prefix`.
 - The root `Cargo.toml` patches `gpui-base` to `vendor/gpui-base`: version 1.0.0 plus a link underline on hover, the outline's data, `set_reveal_inset` and `set_top_space`. Drop or re-patch it when `gpui-kit` is bumped.
 - A dependency with both a path and a version must keep that version equal to the target crate's own (0.9.1 now). Raise them together.
-- [[cw-mermaid]] turns merman's default features off on purpose, to avoid the EPL-2.0 ELK layout, and asks for the Dagre layout instead. A PNG render needs `system-fonts`.
-- `windows` and `windows-sys` are 0.101 in the app, [[cw-core]] and [[cw-vault]]; `windows-registry` 0.6 is shared by the app and [[cw-update]]. Keep versions in line, or the build pulls in a second copy.
-- The app's `markdown` parser is a dev-dependency only.
+- [[cw-mermaid]] has one dependency, `merman`, with default features off on purpose: they pull in the EPL-2.0 ELK layout. It asks for the Dagre layout, three diagram kinds, `svg`, `png` and `system-fonts`. Without `system-fonts` every PNG render fails.
+- `windows` and `windows-sys` are 0.101 in the app, [[cw-core]] and [[cw-vault]]; `windows-registry` 0.6 is shared by the app and [[cw-update]]. Keep them in line, or the build pulls in a second copy.
 
 ## See also
 

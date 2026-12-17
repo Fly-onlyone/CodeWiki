@@ -4,7 +4,7 @@ tags: [core, codewiki-app, module]
 
 # Repos Module (app)
 
-> Module `codewiki_app::app::repos` defining 8 items, including `parse_repos`, `listed`, and `read_auto_explain`.
+> Module `codewiki_app::app::repos` defining 10 items, including `startup_command`, `parse_repos`, and `listed`.
 
 ## What it does
 
@@ -20,7 +20,7 @@ This file handles the projects of the app: the repositories the backend knows, w
 
 `open_folder` shows the folder prompt, and `open_repo_folder` registers the path off the UI thread, takes the new list and opens the repository. `select_repo` is the switch: it checks `can_leave`, remembers the repository as recent, loads its folder state, clears the old notes, filters, history and extra tabs, then calls `refresh`. `refresh` loads notes and proposals with `load_notes` and lands as `Landing` says: stay, wiki map, the launch's view, or review. A repository with no notes lands on Home, which offers a sync.
 
-`open_startup_view` maps the launch argument (`graph:`, `review:`, `edit:`, `settings:`, `file:` and others) to a page or command, so other tools can open the app on a view.
+`open_startup_view` maps the launch argument to a page or command, so other tools can open the app on a view: `home:`, `graph:`, `review:`, `agent:`, `edit:`, `palette:`, `settings:`, `file:`, the names `startup_command` knows (such as `health:` or `waiting:`), or a note name. A word with a colon that names no view (`names_no_view`) opens Home with an error line, not a blank note page.
 
 `listed` builds Home's project rows. A worktree is no project, except the open one, and a project row counts its worktrees.
 
@@ -28,6 +28,8 @@ This file handles the projects of the app: the repositories the backend knows, w
 
 ## Items
 
+- `pub(crate) fn startup_command(argument: &str) -> Option<Command>` — the view a start argument such as `health:` names, if it is one that a command opens.
+- `pub(crate) fn names_no_view(argument: &str) -> bool` — whether a start argument is a view name (it ends in a colon) that no view has. `file:` and the forms with a suffix are handled before; a drive such as `C:` is a path, not a view.
 - `pub(crate) fn parse_repos(value: &Value) -> (Vec<Repo>, Vec<Repo>)` — the registered repositories, split into those whose folders are there and those whose folders are gone. A backend from before the list said so counts every folder as there.
 - `pub(crate) fn registered_repos(backend: &Backend) -> Result<(Vec<Repo>, Vec<Repo>), String>` — the registered repositories whose folders are there, and those whose folders are not found. Nothing is forgotten here: a folder can be away for a while. Blocks; run it off the UI thread.
 - `pub(crate) type Reached = (Backend, Vec<Repo>, Vec<Repo>, Option<String>)` — A backend just reached, with its registered repositories (those whose folders are there, and those whose folders are not found) and the id of the folder the app was started on.
@@ -44,14 +46,14 @@ This file handles the projects of the app: the repositories the backend knows, w
 - [[Auto Explain Module]] — uses `load`, `load_count`
 - [[Connection Module]] — uses `Attempt`
 - [[Home Module]] — uses `OPEN`
+- [[Palette Module]] — uses `Command`
 - [[Startup Module]] — uses `repo`
 - [[Paths Module]] — uses `data_dir`
-- [[Kept (live)]] — uses `Kept`
 
 ## Used by
 
 - [[codewiki-app]] — from `assemble`, `connect`, `forget_repo`, `home_doc`
-- [[App Module]] — from `a_linked_worktree_is_known_as_one`, `the_repository_list_splits_present_from_missing`
+- [[App Module]] — from `a_linked_worktree_is_known_as_one`, `a_start_argument_names_a_view_or_is_no_note`, `the_repository_list_splits_present_from_missing`
 
 ## Tested by
 
@@ -63,8 +65,9 @@ No test file reaches this code within three steps.
 - Forgetting a repository deletes nothing on disk, and opening the folder again registers it under the same id. A missing folder is kept in the recent list so it keeps its place when the folder comes back.
 - Leaving a page with unsaved edits is refused with "Save or discard your edits first." for open, switch and forget.
 - A launch that names only the open repository changes nothing, and clears `asked` so the next launch is not mistaken for it.
+- A mistyped view such as `xyz:` is told as an error on Home. A drive such as `C:` and `file:` are not taken for a mistyped view.
 - New proposals are counted from what was just loaded, so those of the app's own sync are no news.
-- No test file reaches this code through the index, although tests of `parse_repos` sit in the app's own test file.
+- The index finds no test file that reaches this code, although tests of `parse_repos`, `startup_command` and `names_no_view` sit in the app's own test file.
 
 ## See also
 

@@ -6,12 +6,12 @@ tags: [moc, home]
 
 A graph-linked tour of the codebase. **Start with the architecture flows**, then drill into packages, modules and patterns.
 
-> **CodeWiki** is a Rust and Python codebase of 17 crates, 1 Python package and 580 source files. 26 source files in PowerShell and Batch are mapped at file level: CodeWiki has no parser for them yet. This vault maps its architecture, modules and conventions.
+> **CodeWiki** is a Rust and Python codebase of 17 crates, 1 Python package and 583 source files. 29 source files in PowerShell and Batch are mapped at file level: CodeWiki has no parser for them yet. This vault maps its architecture, modules and conventions.
 
 ## 🧭 Start here — Architecture flows
 
 - [[Crate Dependency Flow]] — how the 18 packages of the repository depend on each other, from entry points down to shared foundations.
-- [[codewiki Startup Flow]] — call sequence from the `main` entry point of `codewiki` across 9 parts of the codebase.
+- [[codewiki Startup Flow]] — call sequence from the `main` entry point of `codewiki` across 10 parts of the codebase.
 - [[codewiki-app Startup Flow]] — call sequence from the `main` entry point of `codewiki-app` across 13 parts of the codebase.
 - [[codewiki-mcp Startup Flow]] — call sequence from the `main` entry point of `codewiki-mcp` across 5 parts of the codebase.
 
@@ -37,7 +37,7 @@ A graph-linked tour of the codebase. **Start with the architecture flows**, then
 - [[01-Core/cw-wiki/_index|cw-wiki/]] — concept selection and wiki generation pipeline for CodeWiki.
 - [[01-Core/openui-lang/_index|openui-lang/]] — parser and static evaluator for OpenUI Lang.
 - [[01-Core/codewiki-python/_index|CodeWiki/]] — weekly check: is a newer release out of what this repository follows?
-- [[01-Core/codewiki-files/_index|CodeWiki/]] — PowerShell and Batch source of the repository with 26 source files, mapped at file level.
+- [[01-Core/codewiki-files/_index|CodeWiki/]] — PowerShell and Batch source of the repository with 29 source files, mapped at file level.
 
 ## 🔌 External Integrations
 

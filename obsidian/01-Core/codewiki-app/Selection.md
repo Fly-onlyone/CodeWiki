@@ -8,7 +8,7 @@ tags: [core, codewiki-app]
 
 ## What it does
 
-`Selection` remembers which proposals in the review queue are ticked, by id. It makes the queue behave like a file list: a plain click opens one row, Ctrl adds or removes a row, Shift selects a range, and the checkbox above the queue selects all or none. Bulk actions such as approve or dismiss act on the ids it holds.
+`Selection` remembers which proposals in the review queue are ticked, by id. It makes the queue behave like a file list: a plain click opens one row, Ctrl adds or removes a row, Shift selects a range, and the checkbox above the queue selects all or none. The approve and reject buttons act on the ids it holds (see `targets` in [[Review Module]]).
 
 ## Source
 
@@ -52,7 +52,7 @@ Members:
 
 ## Tested by
 
-33 tests inline in `crates/codewiki-app/src/review.rs`.
+34 tests inline in `crates/codewiki-app/src/review.rs`.
 
 ```sh
 cargo test -p codewiki-app review::tests::

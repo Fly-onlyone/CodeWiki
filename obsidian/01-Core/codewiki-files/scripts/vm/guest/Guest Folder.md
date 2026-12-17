@@ -8,13 +8,13 @@ tags: [core, codewiki-files, folder]
 
 ## What it does
 
-These scripts run inside the Hyper-V test guest, not on the host. The host test in [[Vm Folder]] copies them in and calls them. They fall into four groups: the helper that runs guest scripts fast (`agent.ps1`), the inspectors (`probe.ps1`, `sampler.ps1`), the stand-in servers (`update-server.ps1` for GitHub's release API, `embed-server.ps1` for an embedding server, `serve-logged.ps1` to keep a real model server's output), and the setup tools (`harden.ps1` for Windows protection, `update-windows.ps1` for Windows Update). `mcp-brief.ps1` and `mcp-write.ps1` act as a coding agent that talks to the `codewiki-mcp` bridge.
+These scripts run inside the Hyper-V test guest, not on the host. The host test in [[Vm Folder]] copies them in and calls them. They fall into four groups: the helper that runs guest scripts fast (`agent.ps1`), the inspectors (`probe.ps1`, `sampler.ps1`), the stand-in servers (`update-server.ps1` for GitHub's release API, `embed-server.ps1` for an embedding server, `serve-logged.ps1` to keep a real model server's output), and the setup tools (`harden.ps1` for Windows protection, `update-windows.ps1` for Windows Update). The six `mcp-*.ps1` scripts act as a coding agent that talks to the `codewiki-mcp` bridge over stdio.
 
 ## Source
 
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
+- `scripts/vm/guest/harden.ps1` — PowerShell, 228 lines
 - `scripts/vm/guest/probe.ps1` — PowerShell, 203 lines
-- `scripts/vm/guest/harden.ps1` — PowerShell, 163 lines
 - `scripts/vm/guest/mcp-proposals.ps1` — PowerShell, 116 lines
 - `scripts/vm/guest/mcp-flood.ps1` — PowerShell, 111 lines
 - `scripts/vm/guest/mcp-brief.ps1` — PowerShell, 106 lines
@@ -27,31 +27,31 @@ These scripts run inside the Hyper-V test guest, not on the host. The host test 
 
 ### Run and inspect
 
-`agent.ps1` polls a folder for requests from the host, runs each script in a child `powershell.exe` or in a runspace of its own, and writes a `.done` file. `probe.ps1` prints one JSON document with the OS, runtime DLLs, PATH, shortcut, CodeWiki processes, backend health, registry values and crash events. `sampler.ps1` writes a CSV line every few seconds with the model server's memory, CPU, free memory and GPU use, tagged with the phase named in `phase.txt`.
+`agent.ps1` polls a folder for requests from the host, runs each script in a child `powershell.exe` or in a runspace of its own, and writes a `.done` file. `probe.ps1` prints one JSON document with the OS, runtime DLLs, PATH, shortcut, CodeWiki processes, backend health, registry values and crash events. `sampler.ps1` writes a CSV line every few seconds with the model server's memory, CPU, free memory and GPU use, tagged with the phase in `phase.txt`.
 
 ### Stand-ins
 
-`update-server.ps1` listens on a local port and answers the latest-release call, the package download and `/stop`, so the app's self-update can be tested before a release exists. `embed-server.ps1` answers `/v1/models` and `/v1/embeddings`. Its vectors come from hashing each word, so texts that share words lie close together, which is all search needs. Both log every request.
+`update-server.ps1` listens on a local port and answers the latest-release call, the package download and `/stop`, so self-update can be tested before a release exists. `embed-server.ps1` answers `/v1/models` and `/v1/embeddings`; its vectors come from hashing each word, so texts that share words lie close together. Both log every request.
 
 ### Setup tools
 
-`harden.ps1` runs elevated and turns protection up in named steps, each wrapped so one failure does not stop the rest. It fetches Defender definitions (default source, then Microsoft Update, then the download centre), then sets scanning, cloud protection, unwanted-app blocking, network protection, controlled folder access, all attack surface reduction rules, UAC on the secure desktop, SmartScreen in block mode, the firewall and LSA protection. It ends with one JSON document of what is in force and which steps failed. With `-Audit` and a list of rule GUIDs it only moves those rules from block to audit. `update-windows.ps1` installs the monthly Windows update through the Update Agent and logs to a file whose last line starts with DONE or FAILED.
+`harden.ps1` runs elevated and turns protection up in named steps, each wrapped so one failure does not stop the rest. It waits up to two minutes for Defender, fetches definitions (up to three rounds, and with `-Offline` the offline package as a fourth source), sets scanning, cloud protection, network protection, controlled folder access, attack surface reduction rules, UAC, SmartScreen, the firewall and LSA protection, and ends with one JSON document of what is in force and which steps failed. With `-Audit` and rule GUIDs it only moves those rules from block to audit. `update-windows.ps1` installs the monthly Windows update and logs to a file whose last line starts with DONE or FAILED.
 
 ### Agent stand-ins
 
-`mcp-brief.ps1` and `mcp-write.ps1` speak JSON-RPC over stdio to the bridge: `list_waiting_notes`, `get_note_brief`, `submit_note`. `mcp-write.ps1` also sends an old base and a wrong heading to check they are refused, then checks claims between two agents.
+Each `mcp-*.ps1` starts the bridge, speaks JSON-RPC and prints facts as text lines. `mcp-tool.ps1` calls one tool. `mcp-flood.ps1` runs get_note_brief and submit_note over a list of notes; case VM1 starts twelve copies at once. `mcp-write.ps1` also checks refusals and claims. `mcp-proposals.ps1` and `mcp-projects.ps1` change a settings file, test, and put it back.
 
 ## Items
 
 Folder `scripts/vm/guest`, inside [[Vm Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 14 source files with 1555 lines in 1 folder: 14 in PowerShell.
+Holds 14 source files with 1620 lines in 1 folder: 14 in PowerShell.
 
 Files:
 
 - `agent.ps1` — PowerShell, 300 lines
 - `embed-server.ps1` — PowerShell, 104 lines
-- `harden.ps1` — PowerShell, 163 lines
+- `harden.ps1` — PowerShell, 228 lines
 - `mcp-brief.ps1` — PowerShell, 106 lines
 - `mcp-flood.ps1` — PowerShell, 111 lines
 - `mcp-projects.ps1` — PowerShell, 97 lines
@@ -66,7 +66,7 @@ Files:
 
 ## Gotchas
 
-- Most guest scripts run under Windows PowerShell 5.1, so they avoid PowerShell 7 syntax.
+- Most guest scripts run under Windows PowerShell 5.1, so they avoid PowerShell 7 syntax. `mcp-tool.ps1` reads its arguments as base64 JSON and copies the parsed object's properties into a hashtable, since 5.1 has no `-AsHashtable`.
 - `harden.ps1` only turns protection up. It adds no exclusion and allows no program, because what Windows then stops is the finding. `-Audit` is the one exception, used after a run has recorded that a rule stops CodeWiki's programs.
 - A definitions update can report "completed with errors" from every source and still bring current definitions. The step fails only if the definitions are older than a day.
 - LSA protection set by `harden.ps1` is in force only after the next restart of Windows.

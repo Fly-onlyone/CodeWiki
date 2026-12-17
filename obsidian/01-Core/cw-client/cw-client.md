@@ -23,7 +23,7 @@ The crate answers one question: which backend does this client use? The order is
 
 `health_version` reads the version from `/v1/health`. `is_older` compares versions with semver, so `connect` can replace an older local backend left from before an update.
 
-Starting is serialized by a process-wide lock (`Starts`). It tracks the child started last, whether a start is under way, and whether starts are held. `hold_starts` lets the app block new backends during an update. `spawn_backend` runs `codewiki serve` beside this executable, or from `PATH`, with the data and log folders set in its environment.
+Starting is serialized by a process-wide lock (`Starts`). It tracks the child started last, whether a start is under way, and whether starts are held. `hold_starts` lets the app block new backends during an update. `spawn_backend` runs `codewiki serve` beside this executable, or from `PATH`, with the data and log folders set in its environment. If the program cannot be spawned, `start_failure` turns the error into one plain sentence for the user and logs the system's words.
 
 Every request is noted by `noted` at Debug level: method, route and status. `route` drops the query string first, so a search text never reaches the log.
 
@@ -54,11 +54,11 @@ Defined at the crate root:
 - `fn health_version(url: &str) -> Option<String>` — the version a backend reports, when it answers `/v1/health`. A backend that answers without a version reports an empty string.
 - `fn lock(starts: &Mutex<Starts>) -> MutexGuard<'_, Starts>` — private function, returns `MutexGuard<'_, Starts>`; called by `Backend::start_in`, `spawn_claimed`, `starts`.
 - `pub fn hold_starts(held: bool)` — keep this process from starting a backend, or let it again. The app holds starts while an update replaces the programs: a backend started then would run the program being replaced.
-- `fn spawn_backend(data_dir: &Path) -> Result<Child, String>` — start `codewiki serve` in the background.
+- `fn request_failure(error: &ureq::Error) -> String` — what the user is told when a request to the backend failed in transport. A backend that ended or hangs is the common cause, and the operating system's words ("actively refused it", a code) say nothing a person can act on, so those cases get one plain sentence; the rest keep the error text.
 - `noted` — note a request in the log at Debug: its method, its route and how it ended. Never the query string, the token or a body. The HTTP client's own lines hold all three, and the logger keeps none of them (`cw_core::logs`).
 - `pub struct DecideResult` — what the backend did with one proposal of a batch.
 
-And 19 more items.
+And 21 more items.
 
 ## Depends on
 
@@ -81,7 +81,7 @@ And 19 more items.
 
 ## Tested by
 
-25 tests inline in the crate's source files.
+27 tests inline in the crate's source files.
 
 - [[Tests of cw-client]]
 
@@ -91,20 +91,22 @@ cargo test -p cw-client
 
 ## What the tests protect
 
-The crate's tests are inline tests in its root file and in the remote module, plus one end to end test in its own program (see [[Tests of cw-client]]). They use fake backends on local sockets and temporary data folders, so they need no real backend. Together they hold these promises:
+The crate's tests are in `crates/cw-client/src/tests.rs` and in the remote module, plus one end to end test in its own program (see [[Tests of cw-client]]). They use fake backends on local sockets and temporary data folders, so they need no real backend. Together they hold these promises:
 
 - Which backend a client uses: `CODEWIKI_URL` first, then the saved backend, then the local one named by `backend.json`. A named backend that fails is never replaced by a local one, and `find` starts nothing.
 - Only an older local backend is replaced, and starts are serialized: they wait for a backend that is starting, replace one that ends unanswered once, and stop while starts are held.
 - `stop` waits for the backend to go, and a dead backend fails at once.
-- A check finds a dead address and a wrong token. Query values are encoded. Batch decisions keep their order, and an old backend without the route says so.
+- A check finds a dead address and a wrong token. Query values are encoded. `is_loopback_url` tells loopback hosts from look-alikes by text alone. Batch decisions keep their order, and an old backend without the decide or review route says so.
+- A missing backend program is reported as "missing, reinstall" with the file name only; other start failures never show the folder path.
 - Saved remote settings keep the token encrypted.
 - A request leaves no token, query or body in the log at any level.
 
-What they leave unprotected: spawning the real `codewiki serve`, the missing console window on Windows, request timeouts, and the pass-through functions `save_remote`, `use_local` and `forget_remote` beyond what the remote module's own tests cover.
+What they leave unprotected: spawning the real `codewiki serve`, the missing console window on Windows, request timeouts, and the pass-through functions `save_remote`, `use_local` and `forget_remote` beyond what the remote module's own tests cover. The start-rule tests and the saved-backend test are compiled on Windows only, so other platforms do not check them.
 
 ## Gotchas
 
 - The spawned backend's output is discarded. Its own `backend.log` has the reports. A pipe nobody reads would fill and stall it.
+- A start failure shows the user only the file name of the program. The operating system's wording and the full path are in the log (Warn), not in the banner.
 - A newer backend is never stopped by an older client.
 - An unparsable version counts as not older, so that backend is kept.
 - The backend child is started with no console window on Windows.

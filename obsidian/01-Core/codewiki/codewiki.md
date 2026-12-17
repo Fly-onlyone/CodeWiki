@@ -19,13 +19,11 @@ tags: [core, codewiki]
 
 `main` parses the command line with clap. Three kinds of command are handled before a repository is resolved, and each returns at once.
 
-`hook session-start`, `hook stop` and `hook tool-use` are run by an agent host. The first prints a short briefing at the start of a session. The second, `stop_hook`, runs at the end of a turn and may hold the agent to a sync when the wiki is behind a commit, once for each commit. The third, `tool_use_hook`, is the `PreToolUse` hook of the Claude Code plugin. When a tool call works in another project that has a wiki, it tells the agent once what CodeWiki knows of it. Wrong arguments, errors and panics are swallowed, and the program exits with success, so a hook never breaks a session. `sentry-test` sends one test error report, or panics on request. `agents` edits the list of folders closed to agents.
+`hook session-start`, `hook stop` and `hook tool-use` are run by an agent host. The first prints a short briefing at the start of a session. The second, `stop_hook`, runs at the end of a turn and may hold the agent to a sync when the wiki is behind a commit, once for each commit. The third, `tool_use_hook`, is the `PreToolUse` hook of both plugins. When a tool call works in another project that has a wiki, it tells a Claude Code agent once what CodeWiki knows of it. In the session's own project it gives a card of the wiki's note at an agent's first edit of a file, and a reminder of the search tools at its first search. The card asks a running backend who imports the file, within a short wait that `CODEWIKI_HOOK_BACKEND_MS` can change. Errors and panics are swallowed and the program exits with success. `sentry-test` sends one test error report, or panics on request. `agents` edits the list of folders closed to agents.
 
-All other commands go through `commands::run`. Before it, `main` sets up logging: `serve` starts error reports and `backend.log`; every other command prints only warnings and errors. `run` resolves the repository root, loads the saved settings so the embedder chosen in the app is the one used here, then calls the wiki service or the index and prints text or, with `--json`, pretty JSON. `serve` hands over to the [[Serve Module]]; if the backend stops with an error, the error goes to the log and the exit status is a failure.
+All other commands go through `commands::run`. Before it, `main` sets up logging: `serve` starts error reports and `backend.log`; every other command prints only warnings and errors. `run` resolves the repository root, loads the saved settings, then calls the wiki service or the index and prints text or, with `--json`, pretty JSON. `serve` hands over to the [[Serve Module]]. A failing command prints one line, `error:` and the plain-words `user_message()`, and exits with failure.
 
-`report_text` writes what an update did: notes written, kept, proposed, removed and adopted, the lint warnings, and the count of explanations behind or missing.
-
-`check` runs every analysis for CI. It prints text, SARIF or JUnit and exits with status 1 when a finding reaches `--fail-on`. `approve` and `reject` apply or discard a proposal.
+`check` runs every analysis for CI, prints text, SARIF or JUnit, and exits with status 1 when a finding reaches `--fail-on`. `approve` and `reject` apply or discard a proposal.
 
 ## Items
 
@@ -88,9 +86,10 @@ What they leave unprotected: most analysis commands (`hotspots`, `risk`, `covera
 
 - The hooks must stay silent and succeed. Wrong arguments to `hook` also exit with success. `--help` and `--version` still print.
 - The stop hook prints nothing unless it must hold the agent. Silence is also the answer for plan mode, a linked worktree, a closed folder, no wiki, an agent already held, or a commit judged before.
-- The tool-use hook is for Claude Code only and says nothing for the session's own project, a folder with no wiki, a folder kept from agents, or a linked worktree of the same repository. A state that cannot be saved means silence, or every call would repeat the text.
+- The tool-use hook runs for Claude Code and Codex, but only Claude Code gets the other-project briefing. It says nothing for a folder with no wiki or a folder kept from agents. A state that cannot be saved means silence, or every call would repeat the text.
+- The hook never starts a backend and never calls one on another machine or from a linked worktree. Its wait for a backend is short on purpose; on a busy machine a card can come without the list of importers.
 - A folder closed to coding agents, or one that holds a closed folder, gets no briefing. So does any run where the list cannot be read.
-- The hooks read stdin on a helper thread and wait one second: up to 64 KB for the first two, up to 8 MB for the tool-use hook, since a tool call can carry a whole file.
+- The hooks read stdin on a helper thread and wait one second: up to 64 KB for the first two, up to 8 MB for the tool-use hook.
 - `agents` never overwrites a list it cannot read. Every action then fails.
 - `sentry-test` fails with an error when error reports are off.
 - `coverage --report` takes a path relative to where the command runs, not to `--repo`.

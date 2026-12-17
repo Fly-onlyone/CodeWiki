@@ -16,13 +16,17 @@ This is the live Settings page: categories on the left, the chosen category's pa
 
 ## How it works
 
-`State` holds what the page remembers between frames: one text input per `FieldId`, what the backend last said each field holds, news beside each field, the open select menu, the embedding job and models, the kept-folders list, the auto explain switch with its count, the proposal review mode, and the agent switches (`agents_open`, `agents_close`, `agents_facts`).
+`State` holds what the page remembers between frames: one text input per `FieldId`, what the backend last said each field holds, news beside each field, the open select menu (`OpenMenu`), the embedding job and models, the kept-folders list, and the switches of the agents' part.
 
-`open_settings` shows the page, resets connect news, re-reads the kept-folder list, the auto explain files, the review mode and the agent switches (another program may change them), fills the remote address field, and loads the backend settings. On the Search category it also loads the embedding job and models. Moving between categories does not add history, so Back leaves Settings in one step.
+`settings_frame` (in `frame.rs`) draws the page: the category list at the left, and at the right the category's `Doc` drawn by `doc_view::column`. It tells `column` how wide a table can be: the window less the category list, the pane padding and a border, never past the pane measure. Each category has its own scroll id, so a category starts at its top.
 
-`settings_frame` builds the page model each frame. Themes come from `themes::entries`, dark ones first. `run_settings_action` runs the controls. `Action::LogLevel` saves the level in the app's preferences and applies it at once. The auto explain switch and count, the review mode and the agent switches are saved to files in the data folder, not through the backend. A review choice goes through `settings_pages::review_step`: Approve everything is first only armed. A failed save logs a warning and shows an error line.
+When a select is clicked, `open_settings_menu` stores its `SelectRequest` in an `OpenMenu`, with the select's own focus handle (`restore`), and moves the focus to the menu. `close_settings_menu` gives the focus back to that handle, not to the app's root, so typing on the select chooses again.
 
-A saved backend change is a `PUT /v1/settings` with a small body from `change`, sent by `put_settings`. `changes_the_embedder` tells whether the embedder is touched. While an embedding job runs, the app asks again every second, and `job_ended` notices when it stops. The list of embedding models is probed with a retry that backs off. A backend on another machine is not asked for the job or models. Its address and token are checked together by `connect_remote` before `switch_backend` uses them.
+`open_settings` shows the page, re-reads the kept-folder list, the auto explain files, the review mode and the agent switches (another program may change them), fills the remote address field, and loads the backend settings. On the Search category it also loads the embedding job and models. Moving between categories adds no history, so Back leaves Settings in one step.
+
+`run_settings_action` runs the controls. The log level is saved in the app's preferences. The auto explain switch and count, the review mode and the agent switches are saved to files in the data folder, not through the backend. Approve everything is first only armed.
+
+A saved backend change is a `PUT /v1/settings` sent by `put_settings`. While an embedding job runs, the app asks again every second. A backend on another machine is not asked for the job or models; `connect_remote` checks its address and token first.
 
 ## Items
 
@@ -86,6 +90,7 @@ Not protected: nearly all of the module. No test drives `open_settings`, `settin
 - The auto explain switch and count are read from files when the page opens, so a change by another program shows only after the page is opened again.
 - The log level can be fixed by the environment. The page then shows it as locked, and `CODEWIKI_LOG` wins for that run.
 - Secret inputs are masked, and a saved secret is never shown again.
+- A select's list must hand the focus back to the select that opened it (`OpenMenu::restore`). A select hears typed letters only while it has the focus, and a mouse press does not give it the focus.
 - `NOTE_HOLD` (2.5 s) is how long "Saved" stays beside a setting. The wait goes through `mui::motion::scaled`, so a run with `CODEWIKI_MOTION_SCALE` keeps the note longer for a capture.
 - `State::new` removes an old preference (model hint) left from a removed offer.
 

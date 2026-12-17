@@ -78,7 +78,7 @@ The unit tests inside `crates/cw-core/src/paths.rs` hold these promises:
 - `data_dir` takes the variable first, then the app folder. An empty variable counts as unset, and `XDG_DATA_HOME` is used when `LOCALAPPDATA` is missing.
 - A development build keeps folders and a name of its own, and a release build uses the installed folders and name. This keeps a run from the sources away from an installed CodeWiki's backend and index.
 
-The suites that list this module (`crates/cw-server/tests/api/settings.rs`, `crates/cw-server/tests/embed_job.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/codewiki/tests/proposals_cli.rs` and others) reach it indirectly. They pass a temporary folder as the data folder, as `CODEWIKI_DATA_DIR` or as a field of the server's state, and then code finds its index and files there. That shows the override works in practice. They check their own behaviour, not the paths.
+The suites that list this module (`crates/cw-server/tests/api/settings.rs`, `crates/cw-server/tests/embed_job.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/codewiki/tests/proposals_cli.rs` and others) reach it indirectly. They pass a temporary folder as the data folder, as `CODEWIKI_DATA_DIR` or as a field of the server's state, and then code finds its index and files there. The settings tests, for one, check that `settings.json` appears in that folder only after a save and never after a read. That shows the override works in practice. The suites check their own behaviour, not the paths.
 
 Left unprotected: the last fallbacks (`HOME`, then `.codewiki-data`), the fallback when `canonicalize` fails, and the exact location of `index_path`.
 

@@ -18,17 +18,17 @@ This is the HTTP face of the backend. `routes` builds one axum router with every
 
 `routes` makes two groups. The protected group sits under `/v1` behind `require_token`, which wants an `Authorization: Bearer` token and compares it in constant time. A request that also carries the MCP client header counts as a bridge call, and only after the token passed. Outside that layer sit `/v1/health` and `/v1/hooks/git`. The webhook proves itself by signature instead.
 
-The whole router is wrapped by `log_request` and `trace_request`. The log shows method, path, status and time, never the query, headers or body. `request_level` picks the level: a server error is Warn, a refused or slow request (1 second or more) is Info, and the rest, with `/v1/health`, is Debug. The trace is a Sentry transaction, started only while error reports are on. It is named by method and route, never by path, and skips `/v1/health` and `/v1/status`, which clients poll.
+The whole router is wrapped by `log_request` and `trace_request`. The log shows method, path, status and time, never the query, headers or body. `request_level` picks the level: a server error is Warn, a refused or slow request (1 second or more) is Info, and the rest, with `/v1/health`, is Debug. The trace is a Sentry transaction, only while error reports are on, named by method and route, and it skips `/v1/health` and `/v1/status`, which clients poll.
 
-Handlers do blocking work (SQLite, files, parsing) through `blocking`, which uses `spawn_blocking`. Errors become JSON `{error}` with 404, 400 or 500.
+Handlers do blocking work (SQLite, files, parsing) through `blocking`, which uses `spawn_blocking`. An error becomes JSON `{error}` through `ApiError`: not found is 404, invalid data is 400, anything else is 500 and is logged at Error. A 400 carries the bare reason, without the "invalid data:" prefix, because clients show it in a banner.
 
-Writes take the shared write lock. `run_update` registers a running update first, so a waiting update still shows as running, then takes the lock, updates, runs `embed_job::after_update`, and calls `notes_changed`. `list_repos` also forgets a linked worktree whose folder is gone.
+Writes take the shared write lock. `run_update` registers a running update first, so a waiting update still shows as running, then takes the lock, updates, runs `embed_job::after_update`, and calls `notes_changed`.
 
-`backend_status` answers `/v1/status`: the activity report, the embedding job as `model_job`, the pending proposals per repository, and `notes_rev`, a counter that tells a client when to list waiting notes again.
+`backend_status` answers `/v1/status`: the activity report, the embedding job, the pending proposals per repository, and `notes_rev`, which tells a client when to list waiting notes again.
 
-`git_hook` checks the secret (GitHub HMAC or GitLab token), matches the pushed repository name to a registered folder name, and answers 202. The update runs detached afterwards, because git hosts wait only seconds.
+`git_hook` checks the secret (GitHub HMAC or GitLab token), matches the pushed repository name to a registered folder, and answers 202. The update runs detached, because git hosts wait only seconds.
 
-The explanation routes let agents list and write waiting notes. Listing and lending happen under one claims lock, so two agents never get the same note. See [[Claims]] and [[Activity]].
+The explanation routes list and lend waiting notes under one claims lock, so two agents never get the same note. See [[Claims]] and [[Activity]].
 
 ## Items
 
@@ -58,7 +58,7 @@ Submodules: [[Analysis Module (api)]], [[Notes Module (api)]], [[Query Module (a
 - [[Settings Module (api)]] — uses `cancel_embed_job`, `embed_models`, `read_embed_job`, `read_settings`
 - [[Review Module (api)]] — uses `approve_proposal`, `decide_proposals`, `get_proposal`, `list_proposals`
 - [[cw-core]] — uses `CLIENT_HEADER`, `MCP_CLIENT`, `VAULT_DIR`, `VERSION`
-- [[Activity]] — uses `bridge_called`, `notes_changed`, `report`
+- [[Error]] — uses `Error`, `external`, `user_message`
 
 ## Used by
 
@@ -85,25 +85,26 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-Small tests inside `crates/cw-server/src/api.rs` pin the log level of a request (failures loud, polled requests quiet) and the trace name (route, never path, no trace for polls). The rest are end to end: [[Tests of cw-server (api.rs)]] and [[Tests of cw-server]] send real HTTP requests to the router with temporary repositories.
+Small tests in the `tests` submodule of `crates/cw-server/src/api.rs` pin the log level of a request (failures loud, polled requests quiet) and the trace name (route, never path, no trace for polls). The rest are end to end: [[Tests of cw-server (api.rs)]] and [[Tests of cw-server]] send real HTTP requests to the router with temporary repositories.
 
 They hold in place what the API promises:
 
 - Only `/v1/health` is open. Every other route, shutdown included, needs the token, and the status counts only bridge calls made with the token. The shutdown route also ends a running `serve`.
 - The status lists an update only while it runs, even one that failed, and leaves out a repository whose folder is gone.
-- Settings start at their defaults, a saved setting takes effect, a key is never shown, and a server that listens beyond this machine takes no changes and answers no embedding job route.
-- The repository flow works end to end: listing with a present flag, a missing note answers not found, a note from a newer version does not hide the others, a linked worktree is filed under its repository and forgotten when gone. A search with no kind answers with notes, symbols and files together, and the text typed as a note's title lists that note first.
-- The git webhook is off without a secret and updates the matching repository when the signature is right.
-- Agents are lent waiting notes one at a time. A saved note frees its claim and moves `notes_rev`.
-- Proposals are counted per repository and approved or rejected in batches.
+- A backend that listens beyond this machine takes no settings changes and answers no embedding job route (403).
+- The repository flow works end to end: listing with a present flag that is never stored, a missing note or a path outside the vault answers not found, a note from a newer version does not hide the others, and a linked worktree is filed under its repository and forgotten when gone.
+- A note is read whole by default and without its walk-through for an agent; an unknown view is a 400.
+- A search with no kind answers with notes, symbols and files together, and the text typed as a note's title lists that note first.
+- An edited note is proposed, approved, and then settles.
 - The embedding job runs one at a time, can be cancelled, reports why it failed and starts again.
 
-Unprotected: the lock order, the constant-time token comparison, the webhook size limit, the GitLab token path, and slow-request timing.
+Unprotected: the lock order, the constant-time token comparison, the webhook size limit and the GitLab token path, slow-request timing, and the 400 answer without the "invalid data:" prefix, which no test in these files asserts.
 
 ## Gotchas
 
 - Lock order matters. Take the claims lock inside the write lock, never the other way round, and hold it briefly.
 - Never add the query, headers or body to `log_request` or `trace_request`. They hold search text, notes and the bearer token.
+- A 400 answer has no "invalid data:" prefix, so a client that matches on that prefix will not find it. A 500 keeps the full text of its error.
 - `backend_status` uses `try_lock` on the claims, so it never waits. If a lister holds them, expiry is skipped.
 - `/v1/status` never fails and never waits long for the proposal count. A slow count is left out of that answer.
 - `write_explanation` answers 200 for every outcome, even a list of faults, because a client keeps only one line of an error.

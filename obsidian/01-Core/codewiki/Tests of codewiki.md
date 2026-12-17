@@ -72,6 +72,7 @@ To run one test alone, add its name to the command, for example `cargo test -p c
 - A plugin test fails when someone edits a skill, the agent text or a manifest without the matching change elsewhere. That is the point, but the failure then names a text, not a bug in Rust. Many checks look for one exact sentence, so rewording a skill can break them.
 - Both write-notes skills must stay equal in the part about CI, and the pictures reference must be the same file in both plugins.
 - The tests clear `CODEWIKI_LLM` and `CODEWIKI_EMBED` for the init step. A value set in the shell would otherwise change the result.
+- The hook binary waits only 300 ms for a backend by default, which a loaded machine can miss. The hook tests that check a backend's answer set `CODEWIKI_HOOK_BACKEND_MS` to ten seconds, and the helper that builds the binary removes it otherwise. A test that needs the default must not set it.
 - A silent hook proves nothing alone: several tests assert empty output, so they would also pass if the hook were broken in a way that prints nothing. The tests that expect a briefing guard against that.
 
 ## See also

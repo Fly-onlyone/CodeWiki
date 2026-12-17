@@ -73,7 +73,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-Inline tests save entries and load them back equal, and check that `tested` is written only when it is set, so an entry for untested code has no extra field. They also check that an older line loads and that a gone note keeps its reason across a save.
+Inline tests save entries and load them back equal, and check that `tested` is written only when it is set, so an entry for untested code has no extra field. They also check that an older line loads and that a gone note keeps its reason across a save. A line whose kind this version does not know is not turned into an entry: it is left out of the loaded notes, and the wiki cannot be changed until CodeWiki is updated.
 
 The wiki and API tests use entries through real syncs, briefs, submits and answers. They prove that `explained`, `model`, `illustration` and `behind` are set and cleared at the right moments: a submit records who explained the note and from which files, a changed file puts the note behind, and naming it in `read` clears that. A section sent alone keeps what the other sections were written from. A file with CRLF line endings, or a hash taken from raw bytes in an older version, does not put a note behind. A submit whose record cannot be saved puts the note back as it was. A note its owner edited gets a proposal, and approving it keeps the owner's `body_hash`. A test file that starts to reach a note makes it wait as incomplete, using `tested`. `gone` is checked through the retire and move cases.
 

@@ -1495,6 +1495,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::app::search",
+    "path": "01-Core/codewiki-app/app/Search Module (app).md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_core::secret",
     "path": "01-Core/cw-core/Secret Module.md",
     "kind": "concept"

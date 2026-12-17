@@ -21,13 +21,14 @@ A vault note is Obsidian Markdown: it has frontmatter, `[[wikilinks]]` and Merma
 - Frontmatter is cut off. Its `tags:` line becomes a row of inline code right under the `# ` title.
 - Each Mermaid block goes to a callback that decides what to show: a fence in the language `codewiki-diagram` (`Diagram::Image`), a line saying `*Drawing diagram…*`, or the block as code.
 - `link_line` turns `[[Target|Label]]` in prose into an ordinary link to `codewiki://note/<encoded target>`. The part after `#` is dropped, and a trailing `/` on the label is trimmed. Code spans and fences are left alone.
+- A link with no alias takes its label from `note_label`, applied to the last path part of the target: `[[_index]]` and `[[01-Core/_index]]` read "Overview", `[[_HOME]]` reads "Wiki map", as the sidebar and the tabs show them. Any other target keeps its own text. An alias always wins.
 - Under each `## ` heading named in `figures`, it puts a fence in the language `codewiki-figure`.
 
-The content of each app fence is `<nonce>:<number>`, made by `block_text`. The viewer reads a fence back with `app_block`. It answers with the number only when the fence is of the asked kind and carries the page's nonce. Any other fence is code like any other. The parser reads character references and escapes into a fence's language, so no rewriting of a note's text could tell a note's fence from the app's. The nonce is the reason this works: the note cannot know it.
+The content of each app fence is `<nonce>:<number>`, made by `block_text`. The viewer reads a fence back with `app_block`. It answers with the number only when the fence is of the asked kind and carries the page's nonce. Any other fence is code like any other. The parser reads character references and escapes into a fence's language, so no rewriting could tell a note's fence from the app's. The note cannot know the nonce.
 
-The text view keeps the parser it got with the page's first nonce. So every later text of the same page must be made with that one nonce.
+The text view keeps the parser it got with the page's first nonce, so every later text of the same page must use that one.
 
-`follow_link` calls `decode` to read the note name from a clicked link. The outline in the details pane is built from the headings the text view reports, in [[Outline Module]]. `prepare_note`, the version with no diagrams or pictures, exists for tests only.
+`follow_link` calls `decode` to read the note name from a clicked link. The outline in the details pane is built from the headings the text view reports ([[Outline Module]]). `prepare_note` exists for tests only.
 
 ## Items
 
@@ -47,6 +48,7 @@ The text view keeps the parser it got with the page's first nonce. So every late
 
 ## Depends on
 
+- [[codewiki-app]] — uses `note_label`
 - [[cw-client]] — uses `encode`
 
 ## Used by
@@ -55,7 +57,7 @@ The text view keeps the parser it got with the page's first nonce. So every late
 
 ## Tested by
 
-8 tests inline in `crates/codewiki-app/src/markdown.rs`.
+9 tests inline in `crates/codewiki-app/src/markdown.rs`.
 
 ```sh
 cargo test -p codewiki-app markdown::
@@ -63,18 +65,19 @@ cargo test -p codewiki-app markdown::
 
 ## What the tests protect
 
-The tests are unit tests inside `crates/codewiki-app/src/markdown.rs`. They feed whole notes in and compare the text that comes out. The diagram callback is a stand-in, so no diagram is drawn. Two of them parse the output with the same Markdown parser and options as the text view, to see which fences it would take for the app's.
+The tests are unit tests inside `crates/codewiki-app/src/markdown.rs`. They feed whole notes in and compare the text that comes out. The diagram callback is a stand-in, so no diagram is drawn. Some parse the output with the same Markdown parser and options as the text view, to see which fences it would take for the app's.
 
 They hold these promises:
 
 - Frontmatter is cut off and its tags become a row of inline code right under the title.
 - Wikilinks in prose become note links with an encoded target. An alias gives the label, a trailing slash on the label is trimmed, and a wikilink inside inline code or a Mermaid block stays as written.
-- A Mermaid block is replaced by an app fence when the callback says so, by the drawing line while it is being drawn, and kept as code otherwise. Other code blocks are untouched.
+- A bare link to an overview or to the wiki map is labelled "Overview" or "Wiki map", also with a folder before it or a `#` after it, while the target stays the file. An alias wins, and a name that only ends in `_index` after a `#` is not renamed.
+- A Mermaid block is replaced by an app fence when the callback says so, by the drawing line while it is being drawn, and kept as code otherwise.
 - A picture fence appears directly under the heading of its section. No picture means no fence. A heading inside a code block is skipped, and a heading met twice gets one fence.
-- A note cannot write the app's fences. Many spellings of them (tildes, escaped or entity-coded hyphens, extra words, inside a list or a quote, a wrong nonce) are all read as plain code. The app's own fences are found, and a page's parser does not read the text of another page.
+- A note cannot write the app's fences: many spellings of them are read as plain code, and a page's parser does not read the text of another page.
 - `encode` followed by `decode` returns the name, also for accents and `%`.
 
-What they leave unprotected: a byte order mark at the start, an unclosed Mermaid block, a `#` in a link target being dropped, and a bad `%` escape in `decode`. The tests use the test-only `prepare_note`, while the app calls `prepare_note_with`. How the viewer shows the output is not covered here.
+Unprotected: a byte order mark at the start, an unclosed Mermaid block, and a bad `%` escape in `decode`. The tests use the test-only `prepare_note`, while the app calls `prepare_note_with`. How the viewer shows the output is not covered.
 
 ## Gotchas
 

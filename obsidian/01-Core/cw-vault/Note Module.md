@@ -77,7 +77,7 @@ The inline tests parse small notes. They hold in place that a note splits into i
 
 They also pin the layout of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users and its tests section comes before `Gotchas`, and that suite and workflow notes have sections of their own, are explainable, and have no fact fences.
 
-The plugin tests in `crates/codewiki/tests/plugins.rs` check that the skills quote every kind's template, the section names and the word limits. A new kind does not compile there until it is sorted in. The pipeline tests check that every explainable note of two fixtures splits and joins to itself, that the explanation order of a module note is as written, and that the tests section is the agent's only for a note a test reaches. The explanation tests check the same through the brief and the queue.
+The plugin tests in `crates/codewiki/tests/plugins.rs` check that the skills quote every kind's template, the section names and the word limits. A new kind does not compile there until it is sorted in. The pipeline tests check that every explainable note of two fixtures splits and joins to itself and that the explanation order of a module note is as written. The tests about testing notes check that the tests section is the agent's only for a note that a test reaches, that it is dropped, with the other sections kept, when the tests go, and that suite notes and the `Testing` note wait as never explained. The explanation tests check the same through the brief and the queue.
 
 Unprotected: a `## ` line inside a fence in the middle of a section as a rule of its own, and the loss of an empty section by `join`, which no test names as intended.
 

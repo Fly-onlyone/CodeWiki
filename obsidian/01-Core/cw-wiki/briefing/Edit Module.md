@@ -59,7 +59,7 @@ And 1 more item.
 ## Used by
 
 - [[Own Project Tests Module]] — from `a_file_is_read_against_the_call_and_never_on_another_machine`, `a_file_that_changed_since_its_note_was_written_is_stale`, `a_note_of_the_whole_file_speaks_before_one_of_some_of_its_symbols`, `a_patch_gives_the_files_it_updates_once_and_in_order`
-- [[Tool Use Module]] — from `Edited`, `edit_facts`, `of`, `search_facts`
+- [[Tool Use Module]] — from `Edited`, `backend_budget`, `edit_facts`, `of`
 
 ## Tested by
 

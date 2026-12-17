@@ -88,13 +88,14 @@ Most of the inline tests read the bundled theme JSON files and measure them. The
 
 - The bundled set is exactly the themes on the menu, with the right dark and light split, and both defaults are bundled names.
 - Each reference family is one dark theme and one light theme named "<family> Light", so `resolve` can tell the mode of a missing theme from its name.
-- No two bundled themes of one mode have main colors closer than `MAIN_APART`.
-- Every bundled theme names the bundled fonts.
-- Colors that carry text pass WCAG AA on the reading pane, its cards and its tinted page, whatever is behind the window. Icon hues pass 3:1 on the page and the sidebar.
-- The selected row, a hovered link, a switched-on icon, and text under the yellow wash of a search match stay readable in every bundled theme.
-- `catalog` puts dark before light and bundled before user themes. `resolve` keeps a saved theme that exists, and falls back to the default of its mode when it is gone. `swatches` falls back to the primary color for a missing link or sidebar color.
+- No two bundled themes of one mode have main colors closer than `MAIN_APART`. Each theme's secondary and tertiary hues stand apart from the primary and from the status colors.
+- Every bundled theme names the bundled fonts and uses only color keys the theme schema knows, so a misspelt key cannot silently never apply.
+- Colors that carry text pass WCAG AA on the reading pane, its cards and its tinted page. Icon hues pass 3:1 on the page, the sidebar and every other theme's menu.
+- The selected row, a hovered link and a switched-on icon stay readable in every bundled theme.
+- Text under the wash of a search match stays readable, in a sidebar row, a note, a quote and for links. The other matches' wash differs from what is under it, and the current match's wash (`current_find_wash`) lies far enough from theirs to be told apart at a glance.
+- `catalog` puts dark before light and bundled before user themes. `resolve` keeps a saved theme that exists and falls back to the default of its mode. `swatches` falls back to the primary color for a missing link or sidebar color.
 
-What they leave unprotected: everything that needs a running app. No test calls `init`, `apply`, `select`, `lend`, `brand` or `glyph_tint`, so loading user theme files, the baseline reset, the win32 mode call and the saved choice are unchecked. The contrast tests check the bundled files only, not a user theme.
+Unprotected: everything that needs a running app. No test calls `init`, `apply`, `select`, `lend`, `brand` or `glyph_tint`, so user theme files, the baseline reset, the win32 mode call and the saved choice are unchecked. The contrast tests read bundled files only.
 
 ## Gotchas
 
@@ -103,8 +104,8 @@ What they leave unprotected: everything that needs a running app. No test calls 
 - A saved theme that no longer exists falls back to the default of its mode, judged only by whether its name ends with Light, and the setting is rewritten.
 - Names matter: the bundled list decides which themes skip standardizing. A user theme with the same name as a bundled one is treated as bundled.
 - `lend` only fills the `Host` it is given. Forget to call it in `main` and the controls still draw, with the kit's plain colors, so nothing fails loudly.
-- A test requires the main colors of two bundled themes of one mode to sit at least `MAIN_APART` (20 degrees of hue) apart. The nearest pair now is Ayu Mirage's orange and Gruvbox's yellow, 23 degrees. A new theme, or a changed main color, can break this.
-- Another test requires each of the four reference families to be one dark theme and one light theme named "<family> Light", and the two defaults to be bundled names.
+- `MAIN_APART` (20 degrees of hue) exists only in test builds. The nearest pair now is Ayu Mirage's orange and Gruvbox's yellow, 23 degrees. A new theme, or a changed main color, can break this.
+- The find-in-note washes are tuned in `crates/codewiki-app/src/app/find_card.rs`, but the contrast test that guards them lives here and calls `current_find_wash` and `other_find_wash`. Changing them there can fail a theme test here.
 - The bundled theme files and their menu order are in [[Bundled Themes Module]], which both this module and [[Standard Module]] read. Add a theme there, not here.
 - Theme files are embedded in the program at build time; editing them needs a rebuild.
 

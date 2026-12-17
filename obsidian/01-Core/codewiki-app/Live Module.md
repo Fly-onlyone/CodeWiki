@@ -18,23 +18,23 @@ Most pages of the app are notes that the vault holds as Markdown files. Some thi
 
 The app calls a page function after it has the backend's answer: `open_symbol` calls `symbol_page`, `run_search` calls `search_page`, `open_hotspots` calls `hotspots_page`, and `open_file` calls `file_page` with three answers: context, risk and radius. Home is built by `home_page` from a `HomeInput`, on every frame.
 
-Small helpers read the JSON. `string` gives an empty text for a missing field, `list` an empty list for a missing array, and `number` a dash for null.
+Small helpers read the JSON. `string` gives an empty text for a missing field, `list` an empty list for a missing array, and `number` a dash for null. `section` adds a heading and rows only when there are rows.
 
-Search hits go through `hit_groups`, which sorts them under Notes, Symbols and Files. `hit_target` decides what a hit opens, and `plain_snippet` strips Markdown from a snippet.
+Search hits go through `hit_groups`, which sorts them under Notes, Symbols and Files. `hit_target` decides what a hit opens; for a note it shows the snippet cleaned by `plain_snippet`, with the title cut from its start.
 
 `proposal_page` shows one review proposal as a diff, and says whether a sync or a coding agent proposed it. A proposal that a reviewer agent held opens with a warning that says who held it and why. A retire proposal goes to `retire_page`, which warns that approving deletes the ticked notes.
 
 `sync_page` shows what a sync did. When notes wait it adds stats for notes behind the code, never explained, and without the section about their tests, and an alert with the count. Notes behind but edited by hand are counted apart: no agent's queue lists them.
 
-`waiting_page` shows the queue in the backend's order, each row with why it waits and whether an agent is writing it. A first alert says whether auto explaining is on.
+`waiting_page` shows the queue in the backend's order, each row with why it waits and whether an agent is writing it. A first alert says whether auto explaining is on and has a Settings button.
 
-`home_page` puts the logo first, then alerts for a newer release or an open repository with no wiki, the search block (only when a project is listed), the Open folder row and the Recent projects list, newest first. Home's search filters that list in place: with a non-blank query the list is `home_matches`, projects whose name holds the query, then those whose folder matches it. The row at `highlight` is the one Enter opens.
+`home_page` puts the logo first, then alerts, the search block, the Open folder row and the Recent projects list, newest first. Home's search filters that list with `home_matches`: name hits first, then folder hits. The row at `highlight` is the one Enter opens.
 
 ## Items
 
 - `fn list(value: &Value) -> Vec<&Value>` — private function, returns `Vec<&Value>`; called by `file_page`, `hit_groups`, `hotspots_page`, `note_rows` and 4 more.
 - `fn string<'a>(value: &'a Value, key: &str) -> &'a str` — private function, returns `&'a str`; called by `file_page`, `hit_target`, `hotspots_page`, `proposal_page` and 3 more.
-- `fn note_stem(path: &str) -> &str` — the file name of a note's vault path, without `.md`.
+- `pub(crate) const WRITE_NOTES: &str` — the plugin's command that explains waiting notes, as the alerts name it. The line breaker may break after a `/`, which left "Run /" at a line's end in a narrow window; the invisible word joiner keeps the command whole. An alert's text cannot be selected, so it never reaches a clipboard.
 - `pub fn hit_groups(hits: &Value) -> Vec<(&'static str, Vec<HitTarget>)>` — the hits of `GET /search` that the app opens, under the heading of their kind, in the order of `HIT_GROUPS` and then of the backend's ranking. A kind with no hit has no group.
 - `pub struct HitTarget` — what a search hit opens, and how a list names it.
 - `pub fn hit_target(hit: &Value) -> Option<HitTarget>` — what `hit`, one result of `GET /search`, opens; `None` for a kind of hit the app does not open.
@@ -53,7 +53,7 @@ Search hits go through `hit_groups`, which sorts them under Notes, Symbols and F
 - `pub fn message_page(message: &str) -> Doc` — A page that only says something, such as that there is no wiki yet.
 - `pub fn offline_page(log: &str, logs: &str, remote: Option<&str>) -> Doc` — the page shown when no backend could be reached: that the app keeps looking for one, where its log is, and a button that tries again at once. `remote` is the address of the backend saved in the settings, when that is the one that did not answer. The app does not go back to a backend on this machine by itself, which would show other wikis or none; the page offers it.
 
-And 12 more items.
+And 14 more items.
 
 Submodules: [[Home Module]].
 
@@ -76,7 +76,7 @@ Submodules: [[Home Module]].
 
 ## Tested by
 
-49 tests inline in `crates/codewiki-app/src/live.rs`.
+50 tests inline in `crates/codewiki-app/src/live.rs`.
 
 ```sh
 cargo test -p codewiki-app live::tests::home::

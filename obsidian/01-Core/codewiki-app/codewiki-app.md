@@ -21,7 +21,7 @@ The app also owns the text view of the note on show (`Reader`) and the one of th
 
 ## How it works
 
-`main` runs these steps before any window opens: it reads the log level and starts logging and, if the user allowed it, error reports (`cw_telemetry::init`). It makes the channel for events from outside GPUI. `instance::acquire` decides whether this launch is the main app; a second launch hands its request over and returns with no window. `win32::on_console_stop` sends `Event::Quit` on Ctrl+C. Inside the GPUI run, `init_app` does the module inits and the key bindings, and `open_main_window` opens the window with its `Shell` (as a detached task). The [[codewiki-app Startup Flow]] shows the order.
+`main` runs these steps before any window opens: it reads `CODEWIKI_MOTION_SCALE` once (above 1 it stretches every motion for captures), then the log level, and starts logging and, if the user allowed it, error reports (`cw_telemetry::init`). It makes the channel for events from outside GPUI. `instance::acquire` decides whether this launch is the main app; a second launch hands its request over and returns with no window. `win32::on_console_stop` sends `Event::Quit` on Ctrl+C. Inside the GPUI run, `init_app` does the module inits and the key bindings, and `open_main_window` opens the window with its `Shell`. The [[codewiki-app Startup Flow]] shows the order.
 
 After that, `AppView` runs the app. `AppView::new` starts four jobs: `connect` reaches the backend, `start_updates` looks for new releases, `start_tray` puts the icon in the notification area, and `start_status_poll` asks the backend every 5 seconds what it does. The poll feeds the tray, the backdrop and the toolbar, re-reads the waiting notes when the note revision changes, and drives `supervise`, which tries to reach a lost backend again. While an update installs, nothing is asked.
 
@@ -29,7 +29,7 @@ After that, `AppView` runs the app. `AppView::new` starts four jobs: `connect` r
 
 The details pane's outline works each frame. `sync_reader` keeps one `Reader` for the note, and `body_state` picks it or the editor's preview. `outline_entries` lights an entry. `jump_to_heading` starts a glide, and `step_outline` moves it one frame.
 
-Open recent is a toolbar menu. `recent_menu_entries` lists the registered projects of the recent list, newest first, without the open one, and no more than the tray's Recent menu. Home's search field filters the same projects; `choose_recent` opens the chosen one.
+Open recent is a toolbar menu. `recent_menu_entries` lists the registered projects of the recent list, newest first, without the open one, and no more than the tray's Recent menu. Home's search field filters the same projects; `choose_recent` opens one.
 
 On quit, `on_app_quit` releases the instance lock, flushes error reports, and asks the backend to stop, unless `stops_backend_on_quit` says no (a backend from `CODEWIKI_URL`, or an update in progress).
 
@@ -98,10 +98,10 @@ Defined at the crate root:
 - `const MIN_WINDOW: (f32, f32)` — the smallest window: the sidebar, the details pane, and a reading pane about as wide as the two together.
 - `const SCREEN_MARGIN: f32` — kept free around the first window on a screen it would otherwise fill. A window as large as the free area has its unseen frame, and with it a few pixels of the title bar, outside the screen.
 - `const WIKI_MAP: &str` — the vault's map note, which the app calls "Wiki map".
+- `pub(crate) fn note_label(stem: &str) -> &str` — the name the app shows for the note whose file name, without ".md", is `stem`: the wiki map and a folder's overview have file names a reader should not see.
 - `enum Landing` — where the app goes once a repository's notes have loaded.
 - `enum Event` — what reaches the app from outside GPUI: from another thread, or from code that runs with no way to the app's state. Each is sent through a channel and carried out by one task of the app's view (`AppView::listen`), so that none of it ever runs while GPUI is in the middle of something.
 - `struct Tab` — A tab that is not on screen. The active tab's page and history live in the view itself; its slot is refreshed when the user leaves it.
-- `enum Place` — where a note that loads is shown.
 - `enum MenuTarget` — what a right-click opened a menu on.
 - `enum ContextCommand` — what a row of a right-click menu does.
 - `struct Reader` — the note's text view, kept by the app so that the outline can read its headings and scroll it.
@@ -113,7 +113,7 @@ Defined at the crate root:
 - `const FILTER_ROW_GAP: f32` — the room under the sidebar's filter field, and the height of its row: the field and that room.
 - `fn main()` — private function; called by `listed`.
 
-And 33 more items.
+And 34 more items.
 
 ## Depends on
 
@@ -139,7 +139,7 @@ And 33 more items.
 
 ## Tested by
 
-479 tests inline in the crate's source files.
+493 tests inline in the crate's source files.
 
 ```sh
 cargo test -p codewiki-app

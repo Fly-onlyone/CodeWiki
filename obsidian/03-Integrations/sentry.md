@@ -48,6 +48,7 @@ The only credential is the DSN, a project address. It comes from the `SENTRY_DSN
 - Turning the switch on takes effect at the next start. Turning it off holds within about five seconds: the file is read again at most every five seconds, and each event is checked before it is sent.
 - `send_default_pii` is false, and the scrub rules run in `before_send`. A new field on an event that holds user text needs a scrub rule.
 - The request log and the trace record method, path or route, status and time only. Never add the query, headers or body to either: they carry search text, notes and the bearer token. The trace uses the route, not the path, because the path holds ids and names.
+- A 400 answer of the backend is a refused request, not an error: only a 500 is logged at Error and so becomes a report.
 - The scrub rules cover events and breadcrumbs. The log files follow their own rules, set elsewhere.
 - A DSN that does not parse means no reports, with no error.
 - The environment name is `development` for a debug build and `production` for a release, unless `SENTRY_ENVIRONMENT` is set.

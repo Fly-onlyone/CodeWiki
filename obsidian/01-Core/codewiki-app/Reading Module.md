@@ -20,7 +20,7 @@ Notes are drawn by gpui-kit's base `TextView`, whose style can color a heading. 
 
 `frame` is the entry point for a note view. It applies `style`, a quote style with a tertiary left border and tint, a line height of 1.65, and side padding from `gutter`. `gutter` centres a column of the given measure in the pane and never goes below 24 px. `NOTE_MEASURE` (680 px) is for notes, `WIDE_MEASURE` (1040 px) for generated pages that are mostly tables.
 
-`style` builds a `TextViewStyle`: heading sizes from `heading_scale`, colors for levels 1 to 3 from `heading_hue`, tinted code blocks and table heads, cyan inline code, and sideways scrolling for wide tables.
+`style` builds a `TextViewStyle`: heading sizes from `heading_scale`, colors for levels 1 to 3 from `heading_hue`, list markers in the link color, tinted code blocks and table heads, cyan inline code, and sideways scrolling for wide tables and for long lines of a code block. A code block's text is set by `code_block_text` to the size of inline code, 0.875 of the body at the current zoom.
 
 Link hover has two steps. gpui-base now colors the link under the pointer itself. `link_hover` returns the rest of the look as a `HighlightStyle`: the link color lifted by the link knob from Interaction Module (lighter, or darker in a light theme) with a solid underline of the knob's thickness. `sync_link_hover` wraps it in `LinkHoverStyle` and stores it as a global for gpui-base's text view; the app calls it each render, and it sets the global only when the value changed. [[Doc View Module]] calls `link_hover` directly for its own linked lines.
 
@@ -32,7 +32,7 @@ Link hover has two steps. gpui-base now colors the link under the pointer itself
 - `const LINE_HEIGHT: f32` — line height as a multiple of the font size.
 - `const CODE_FILL: f32` — share of the primary color in a code block. A table head takes twice as much of the tertiary color.
 - `const INLINE_CODE_FILL: f32` — opacity of the link color behind inline code.
-- `const QUOTE_FILL: f32` — opacity of the tertiary color laid over a quote. The value was chosen by eye on 2026-11-13, when the fill was the primary color.
+- `pub(crate) const QUOTE_FILL: f32` — opacity of the tertiary color laid over a quote. The value was chosen by eye on 2026-11-13, when the fill was the primary color.
 - `const CODE_SCALE: f32` — size of the text in a code block as a multiple of the body size: that of inline code, so that code reads the same wherever it stands.
 - `fn code_size(body: Pixels) -> Pixels` — the size of a code block's text, given the body size at the current zoom.
 - `fn code_block_text(body: Pixels) -> StyleRefinement` — the text of a code block: the size of inline code, which the text view sets to 0.875 of the body (`font_size_scale` of its inline code, in gpui-base's `text` module).

@@ -61,13 +61,16 @@ cargo test -p codewiki --test proposals_cli
 
 The tests inside `crates/cw-core/src/settings.rs` hold the table of settings in place:
 
-- Every setting has its own environment variable and its own place (section and field) in the file, so no two share a name.
-- The embedding servers each have their own address and key.
-- Order of lookup: the variable wins, then the file, then the default.
+- Every setting has its own environment variable and its own place (section and field) in the file, so no two share a name, and a name that is no setting finds nothing, nor does the name of a setting CodeWiki once had.
+- The embedding servers each have their own address and key, with the default address and the secret flag as listed.
+- Order of lookup: the variable wins (a blank one counts as not set), then the file, then the default.
+- Around the table: an update keeps parts of the file it does not know, a failed change writes nothing, a damaged file loads as nothing saved and is kept aside, and a secret is never written in the clear.
 
-The test files of the `codewiki` crate (the hook tests, the agents tests, the plugin tests and the proposals tests) reach `Key` only through the graph of dependencies. None of them names a `Key`, a setting or the settings file: they start the real program with a temporary data folder and check the hook's output, the list of closed folders, the plugin files and the proposals. The same holds for the larger suites of the other crates, for example `crates/cw-server/tests/api.rs` and `crates/cw-wiki/tests/briefing.rs`, which read or change settings on the way and check the product's behaviour, not the table.
+The server tests in `crates/cw-server/tests/api/settings.rs` check the table from outside: the settings endpoint shows each setting with its variable name, default and source, a value set by the environment cannot be changed over HTTP, and the local servers come with their default addresses. The model list says in plain words that a server which refuses the connection does not answer.
 
-Left unprotected: that `ALL` lists every constant (a new `Key` left out of it is not caught unless it clashes with another), the exact text of `path`, and the default of each setting.
+The test files of the `codewiki` crate (the hook tests, the agents tests, the plugin tests and the proposals tests) do not name a `Key`. They start the real program with a temporary data folder and check the hook's output, the list of closed folders, the plugin files and the proposals. The hook tests name a backend by `CODEWIKI_URL` or a saved remote file, which is a different setting.
+
+Left unprotected: that `ALL` lists every constant (a new `Key` left out of it is caught only if it clashes with another), and the exact text of `path` for most settings.
 
 ## Gotchas
 

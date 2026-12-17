@@ -41,7 +41,7 @@ Members:
 ## Used by
 
 - [[Live Module]] — from `file_page`, `file_row`, `note_rows`, `related`
-- [[codewiki-app]] — from `details`, `palette_view`, `review_queue`, `settings_categories`
+- [[codewiki-app]] — from `details`, `palette_view`, `settings_categories`, `settings_menu_view`
 - [[Doc View Module]] — from `choices_row`, `rows_are_known_by_what_they_do_not_by_their_place`
 - [[Table Module]] — from `draw_row`, `row_keys`
 - [[Home Module]] — from `home_page`, `project_row`

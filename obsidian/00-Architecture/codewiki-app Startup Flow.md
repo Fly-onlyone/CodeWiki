@@ -44,17 +44,19 @@ sequenceDiagram
     p0->>p12: register()
 ```
 
-`main` does the setup that needs no window. Then it starts GPUI and hands the rest to two functions: `init_app` and `open_main_window`.
+`main` does the setup that needs no window. Then it starts GPUI and hands the rest to `init_app` and `open_main_window`.
 
-The first statement reads `CODEWIKI_MOTION_SCALE`, turns it into a number with `mui::motion::parse_scale` and hands it to `mui::motion::speed::set`. The motion code lives in the published `gpui-mui` crate, which does not read the environment, so the app reads it once and hands it over.
+The first statement reads `CODEWIKI_MOTION_SCALE` and hands it to `mui::motion::speed::set`. The motion code lives in the published `gpui-mui` crate, which does not read the environment, so the app reads it once.
 
 Then `main` reads the log level from the settings through the [[Prefs Module]] and the logs code of [[cw-core]]. Next it starts [[cw-telemetry]], which sends error reports only if the user turned them on.
 
 It makes a channel for events from outside GPUI. It asks the [[Instance Module]] for the single-instance slot, passing the launch request from the [[Startup Module]]. If another copy already runs, the request is handed over as an `Event::Handover` and `main` returns with no window. The [[Win32 Module]] makes a console stop (Ctrl+C) push `Event::Quit`.
 
-Inside the run loop, `init_app` runs first. It calls `gpui_kit::init`, builds a `mui::Host` with the app's name and logo, lets the [[Glass Module]] and the [[Themes Module]] lend their glass and brand colors and registers it with `host.set`. Then come the [[Motion Module]], the [[Backdrop Module]], the [[Tab Prefs Module]], the [[Fonts Module]], the Themes Module and the [[Zoom Module]]. The zoom actions and key bindings come last.
+Inside the run loop, `init_app` runs first. It calls `gpui_kit::init`, builds a `mui::Host` with the app's name and logo, lets the [[Glass Module]] and the [[Themes Module]] lend their glass and brand colors and registers it with `host.set`. Then come the [[Motion Module]], the [[Backdrop Module]], the [[Tab Prefs Module]], the [[Fonts Module]], the Themes Module and the [[Zoom Module]]. The key bindings come last.
 
-`open_main_window` calls `gpui_kit::open_window`, which returns a task. In the build closure it sets the title, defers the clearing of the root background, asks for the Mica backdrop, makes `AppView` and wraps it in a `backdrop::Shell` with the title bar. Three hooks are set: window close, notification click and app quit. On quit the app frees the instance slot, flushes telemetry and asks the backend to stop. Last, it spawns the task and detaches it.
+`open_main_window` calls `gpui_kit::open_window`, which returns a task. In the build closure it sets the title, defers the clearing of the root background, asks for the Mica backdrop and wraps `AppView` in a `backdrop::Shell`. Three hooks are set: window close, notification click and app quit. On quit the app frees the instance slot, flushes telemetry and asks the backend to stop, unless it is a remote one or an update is installing. Last, it spawns the task and detaches it.
+
+`main.rs` also holds `note_label`: `_index` reads "Overview", `_HOME` reads "Wiki map", any other name stays.
 
 ## Depends on
 

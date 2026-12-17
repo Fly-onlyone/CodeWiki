@@ -4,7 +4,7 @@ tags: [architecture, flow]
 
 # codewiki Startup Flow
 
-> Call sequence from the `main` entry point of `codewiki` across 9 parts of the codebase.
+> Call sequence from the `main` entry point of `codewiki` across 10 parts of the codebase.
 
 ## Source
 
@@ -21,23 +21,24 @@ sequenceDiagram
     participant p3 as cw-telemetry
     participant p4 as Logs Module
     participant p5 as Commands Module (codewiki)
-    participant p6 as Tool Use Module
-    participant p7 as Paths Module
-    participant p8 as Agents Off Module
+    participant p6 as Error
+    participant p7 as Tool Use Module
+    participant p8 as Paths Module
+    participant p9 as Agents Off Module
     p0->>p1: run()
     p0->>p2: run()
     p0->>p3: init()
     p0->>p4: init_console()
     p0->>p5: run()
-    p1->>p6: tool_use_hook()
+    p0->>p6: user_message()
+    p1->>p7: tool_use_hook()
     p0->>p3: sending()
-    p0->>p7: data_dir()
+    p0->>p8: data_dir()
     p0->>p3: send_test_report()
-    p2->>p8: unreadable()
-    p2->>p8: file()
-    p2->>p8: normalize()
-    p2->>p8: load()
-    p2->>p8: add()
+    p2->>p9: unreadable()
+    p2->>p9: file()
+    p2->>p9: normalize()
+    p2->>p9: load()
 ```
 
 `main` parses the command line with clap, then takes one of four paths, in this order.
@@ -45,12 +46,14 @@ sequenceDiagram
 1. **Hooks.** `hook session-start`, `hook stop` and `hook tool-use` run inside `catch_unwind` with the panic hook silenced. Each starts from `HookPlace::of`: it finds the project folder and the vault root, and reads the folders kept from agents. If a folder is blocked or the list cannot be read, the hook prints nothing. The exit status is always success.
    - `session_start_hook` asks `explain_for` whether to order a batch of notes, prints the briefing and saves the commit it ordered for.
    - `stop_hook` runs at the end of a turn, for Claude Code only. If auto explaining is on and the wiki is behind a commit not yet judged, `briefing::stop` returns an order, printed as JSON. The commit is saved first, so each commit is ordered for once.
-   - `tool_use_hook` is the `PreToolUse` hook. `briefing::tool_place` finds where the call works and `briefing::other_project` says whether that is another project. If it has a wiki, the hook prints one `additionalContext` text, once for each agent, as `hook_briefed` remembers.
+   - `tool_use_hook` is the `PreToolUse` hook. `briefing::tool_place` finds where the call works and `briefing::other_project` says whether that is another project. If it has a wiki, the hook prints one `additionalContext` text, once for each agent.
 2. **`sentry-test`.** Sends one test report, or panics on request.
 3. **`agents`.** Edits or lists the folders kept from coding agents.
 4. **Everything else, through `run`.** Only `serve` calls `cw_telemetry::init`, so only it sends error reports. Other commands call `init_console` at warning level. `run` resolves the repository root, loads the saved settings, configures semantic search and calls the matching `cw_wiki` function.
 
-`update` ends in `print_report`. It counts notes written, kept, proposed, removed and adopted, then gives the lint warning count with one line for each rule and the notes it hit. It lists notes that may be behind the code, counts notes never explained or lacking only the tests section, and points to `/codewiki:write-notes`.
+When `run` fails, `serve` logs that the backend stopped. Any other command prints one line, `error:` and `user_message()`, in plain words. Both exit with failure.
+
+`update` ends in `print_report`: counts of notes written, kept, proposed, removed and adopted, the lint warnings by rule, notes that may be behind the code, and a pointer to `/codewiki:write-notes`.
 
 ## Depends on
 
@@ -60,6 +63,7 @@ sequenceDiagram
 - [[cw-telemetry]]
 - [[Logs Module]]
 - [[Commands Module (codewiki)]]
+- [[Error]]
 - [[Tool Use Module]]
 - [[Paths Module]]
 - [[Agents Off Module]]

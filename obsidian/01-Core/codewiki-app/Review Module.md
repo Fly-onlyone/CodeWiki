@@ -16,17 +16,19 @@ This module is the state and rules behind the review queue, with no UI. A propos
 
 ## How it works
 
-`pending` reads the backend's proposal list and keeps only items with status pending. A proposal with no kind counts as a sync. `held_in` reads the `held` field: a reviewer agent can leave a proposal for the person, and the page then says who held it and why. `approve_all_notice` heads the review page while the mode is Approve everything.
+`pending` reads the backend's proposal list and keeps only items with status pending. `held_in` reads the `held` field: a reviewer agent can leave a proposal for the person, and the page says who held it and why.
 
-Selection works like a file list. A plain click selects one row and opens it. Ctrl toggles a row. Shift selects the range from the last clicked row (Shift wins over Ctrl). The header checkbox shows all, none or some.
+Selection works like a file list: a plain click selects one row and opens it, Ctrl toggles a row, Shift selects the range from the last clicked row (Shift wins over Ctrl), and the header checkbox shows all, none or some.
 
 The buttons act on `targets`: the selection if it holds anything, else the open proposal. After a decision, `after_decision` keeps the open proposal if it still waits, else `next_after` picks the next undecided one, then the nearest one before it, then the first.
 
-A retire proposal names no note of its own. `retire_notes` lists the notes it would delete, the user can leave some out, and `retire_label` words the approve button by the count.
+A retire proposal names no note of its own. `retire_notes` lists the notes it would delete, the user can leave some out, and `retire_label` words the approve button.
 
 `decided_notices` turns results into toasts: one success notice, one warning that lists each failure. `clash_warning` warns when a sync and an agent proposal for one note are both selected. An approval changes note text on disk: `written` lists the notes written, `forget_written` removes their old pages from tab history, and `to_reload` marks other tabs to reload.
 
-News is told by proposal id. `arrivals` reports a repository when the newest status answer names an id the earlier one did not, so it also sees a proposal that replaced another. `news` is the older count rule. `stale` tells the app to reload the queue when the status names other ids than the queue holds, once for each answer. `loaded` and `take_counts` keep the baseline.
+News is told by proposal id. `arrivals` reports a repository when the newest status answer names an id the earlier one did not, so it also sees a proposal that replaced another. `stale` tells the app to reload the queue when the status names other ids than it holds, once for each answer. `loaded` and `take_counts` keep the baseline.
+
+`applied_at_once` is true only under approve everything, where the backend applies each proposal just after its sync: the view then tells no new review. `approve_all_notice` heads the page in that mode.
 
 ## Items
 
@@ -48,10 +50,10 @@ News is told by proposal id. `arrivals` reports a repository when the newest sta
 - `pub fn loaded<T>(known: &mut Option<HashMap<String, T>>, open: &str, pending: T)` — take the queue the app loaded for the open repository `open` as what its news is measured from: `pending` is how many proposals it holds, for the counts, or which, for the ids. What the app loaded itself is no news, however fast its sync ran. Nothing changes before the first answer that says what waits.
 - `pub fn take_counts<T>(known: &mut Option<HashMap<String, T>>, answer: HashMap<String, T>)` — take an answer of `GET /v1/status` into what the app knows, the counts or the ids: each repository in it gets its new value, and one it leaves out keeps the value known before. On slow storage the backend leaves out what it did not count in time, rather than give a count that may be older than what the app loaded since (`loaded`).
 - `arrivals` — the repositories to tell the user about, by the ids of what waits: those where `after` names a proposal that `before` did not, less the open one while the app's own work runs. Each is its id, how many wait now and how many of them are new. Only a repository in both; with no `before`, which is the first answer that names proposals, there is nothing to compare. Unlike a count that rose (`news`), this also sees a proposal that took the place of a pending one for the same note, and one that came while another left: the count stays, and the user still has something new to review.
-- `stale` — whether the queue the app holds for the open repository must load again: `answer`, the ids the status names for it, is not what the `queue` holds, and no reload was started for this answer yet (`asked_for`). A proposal that left the queue, replaced or decided elsewhere, would otherwise stay in it and fail to open. One reload for each answer: the queue is read from whole proposal files and the status from their first fields, so a file that cannot be read would keep the two apart, and the app would load every 5 s for nothing.
+- `pub fn applied_at_once(mode: Mode) -> bool` — whether every proposal is applied as it is made, so that one a status poll sees waiting is no news for the user: under approve everything the backend applies a proposal just after the sync that made it, and a poll in between sees it wait.
 - `pub fn approve_all_notice(mode: Mode) -> Option<&'static str>` — the line the review page heads with while every proposal is approved as it is made; none in any other mode.
 
-And 14 more items.
+And 15 more items.
 
 ## Depends on
 
@@ -71,7 +73,7 @@ And 14 more items.
 
 ## Tested by
 
-33 tests inline in `crates/codewiki-app/src/review.rs`.
+34 tests inline in `crates/codewiki-app/src/review.rs`.
 
 ```sh
 cargo test -p codewiki-app review::tests::
@@ -82,18 +84,20 @@ cargo test -p codewiki-app review::tests::
 The tests are plain unit tests on data in and data out, with no window and no backend. They hold:
 
 - The queue: only pending proposals are listed, in the backend's order. A missing kind means a sync, and an entry with no id is skipped. A retire proposal has a name and a count line of its own, its notes are read from its detail, and its approve button says what is deleted and what is kept.
-- Selection: plain click, Ctrl toggle, Shift range (Shift wins over Ctrl), the header checkbox, and dropping rows that stopped waiting together with a stale anchor.
-- What a decision acts on: the selection when it holds anything, else the open proposal. A selection of only the open or the loading proposal counts as that proposal, and what no longer waits is never decided.
+- Selection: plain click, Ctrl toggle, Shift range, the header checkbox, and dropping rows that stopped waiting together with a stale anchor.
+- What a decision acts on: the selection when it holds anything, else the open proposal. What no longer waits is never decided.
 - What opens next after a decision, including failures, decisions made elsewhere, and an empty queue.
-- The clash warning for a sync and an agent proposal on one note, and the exact toasts after a decision, with the warning that lists each failure.
+- The clash warning, and the exact toasts after a decision, with the warning that lists each failure.
 - Which notes an approval wrote, that their old pages leave the history, and that other tabs on them reload.
-- News: the app's own work is not news, what the app loaded itself is the baseline, a slow status answer keeps the old value, a proposal that replaced another counts as new where a bare count would miss it, the queue reloads once for each differing answer, and rises add up only while their notice is live.
+- The mode rules: the approve everything line shows in that mode only, and `applied_at_once` is true only there.
+- News: the app's own work is not news, what the app loaded itself is the baseline, a slow status answer keeps the old value, a proposal that replaced another counts as new, the queue reloads once for each differing answer, and rises add up only while their notice is live.
 
-Not protected: the clicks and requests in `AppView` and the review view, the timing of the status poll, and real backend answers, since the tests use hand-written JSON.
+Not protected: the clicks and requests in `AppView` and the review view, and that the view really skips the toast when `applied_at_once` holds. The poll timing and real backend answers are also unchecked; the tests use hand-written JSON.
 
 ## Gotchas
 
 - Approving a sync and an agent proposal for one note writes only one. The other no longer fits, so the clash warning appears.
+- Under approve everything no new-review toast is told (`applied_at_once`), though the queue still reloads.
 - The app's own work is not news. While its own sync or note load runs (`own_work`), new proposals in the open repository are ignored, and `loaded` moves the baseline to what the app loaded itself.
 - With no earlier answer that names proposals, `arrivals` returns nothing. The first answer is only a baseline.
 - A status answer may leave a repository out on slow storage. `take_counts` keeps the old value for it rather than replace it with a guess.

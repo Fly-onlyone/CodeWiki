@@ -16,7 +16,7 @@ tags: [core, cw-server]
 
 ## How it works
 
-`Jobs::begin` creates a `Job` in the `Embedding` phase, or refuses with an error when one still runs. The job code updates the record through `Jobs::change`: `embed_all` sets the repository name and position, and `embed_repo` sets the document counts after each stored batch. When the work ends, `run` sets the phase to `Done` or `Cancelled`, or sets `Failed` with the error text. `Jobs::snapshot` clones the record for `GET /v1/embed/job`, and `Jobs::status` gives a short line for `GET /v1/status` only while the job runs. A repository whose index cannot be read is added to `skipped` with its reason, and the job goes on.
+`Jobs::begin` creates a `Job` in the `Embedding` phase, or refuses with an error when one still runs. The job code updates the record through `Jobs::change`: `embed_all` sets the repository name, its place among the repositories and their count, and `embed_repo` sets the document counts after each stored batch (and resets them when a run starts over). When the work ends, `run` sets the phase to `Done` or `Cancelled`, or sets `Failed` with the error in the words a person reads (`user_message`). `Jobs::snapshot` clones the record for `GET /v1/embed/job`, and `Jobs::status` gives a short line for `GET /v1/status` only while the job runs. A repository whose index cannot be read is added to `skipped` with its reason, and the job goes on.
 
 ## Items
 

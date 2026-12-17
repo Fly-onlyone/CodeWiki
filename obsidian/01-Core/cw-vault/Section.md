@@ -51,7 +51,7 @@ cargo test -p cw-wiki --test pipeline
 
 `Section` is plain data, so no test targets it. The inline tests of [[Note Module]] touch it through parsing: a note splits into sections and joins again, `parse` and `split` find the same sections, the sections come out with the right heading and a trimmed body, a section with no body is left out by `join`, and a `## ` line inside a fenced block starts no section.
 
-The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] check that every explainable note splits and joins to itself, so sections travel through a sync without change. The explanation tests in `crates/cw-wiki/tests/explanations/submit.rs` and the queue test use sections as the unit an agent sends and a note receives: a submit keeps the facts as the rules wrote them, replaces only the sections sent, and refuses a heading that is not the agent's.
+The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] check that every explainable note splits and joins to itself, so sections travel through a sync without change. The tests about testing notes show a written section surviving a sync: when the tests of a note go, its tests section is dropped and the sections `How it works` and `Gotchas` stay as written. The explanation tests in `crates/cw-wiki/tests/explanations/submit.rs` and the queue test use sections as the unit an agent sends and a note receives: a submit keeps the facts as the rules wrote them, replaces only the sections sent, and refuses a heading that is not the agent's.
 
 Unprotected: the difference between the two readers, `Note::parse` and `split`, on odd input such as a heading with trailing spaces, and the dropping of an empty section when notes are joined, which no test names as intended.
 

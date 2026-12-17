@@ -153,8 +153,43 @@ pub(crate) fn embed_models(state: &AppState) -> Value {
             "provider": provider,
             "reachable": false,
             "models": null,
-            "problem": error.user_message(),
+            "problem": listing_problem(provider.as_deref(), &resolved, &error),
         }),
+    }
+}
+
+/// What a person reads when the chosen server could not list its models. A
+/// request that did not get through (refused, reset, timed out) says the
+/// server does not answer, in place of the client's own words; the raw cause
+/// goes to the debug log. Any other error keeps its text.
+fn listing_problem(provider: Option<&str>, resolved: &Resolved, error: &Error) -> String {
+    let Error::External { context, message } = error else {
+        return error.user_message();
+    };
+    // ureq's own words for a request that failed on the way: `Error::Io`,
+    // `Timeout`, `ConnectionFailed` and `HostNotFound`.
+    let in_transit = ["io: ", "timeout: ", "connection failed", "host not found"]
+        .iter()
+        .any(|start| message.starts_with(start));
+    let named = match provider {
+        Some("openai") => Some(("the embeddings API", settings::OPENAI_BASE_URL)),
+        Some("ollama") => Some(("Ollama", settings::OLLAMA_HOST)),
+        Some("lmstudio") => Some(("LM Studio", settings::LMSTUDIO_URL)),
+        Some("llamacpp") => Some(("llama.cpp", settings::LLAMACPP_URL)),
+        Some("lemonade") => Some(("Lemonade", settings::LEMONADE_URL)),
+        Some("mistralrs") => Some(("mistral.rs", settings::MISTRALRS_URL)),
+        _ => None,
+    };
+    match named {
+        Some((label, key)) if in_transit && context.starts_with("calling ") => {
+            log::debug!("{label} did not answer the model listing: {message}");
+            let url = resolved
+                .get(key.env)
+                .or_else(|| key.default.map(str::to_string))
+                .unwrap_or_default();
+            format!("{label} does not answer at {}.", url.trim_end_matches('/'))
+        }
+        _ => error.user_message(),
     }
 }
 

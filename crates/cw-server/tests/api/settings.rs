@@ -518,6 +518,24 @@ async fn the_model_list_says_when_the_server_does_not_answer() {
 }
 
 #[tokio::test]
+async fn the_model_list_says_plainly_that_a_refusing_server_does_not_answer() {
+    let h = Harness::new();
+    let closed = closed_port();
+    h.put(
+        "/v1/settings",
+        json!({ "embed": { "provider": "llamacpp" }, "llamacpp": { "url": closed } }),
+    )
+    .await;
+    let list = h.get("/v1/settings/embed/models").await;
+    assert_eq!(list["reachable"], false, "{list}");
+    assert_eq!(
+        list["problem"],
+        format!("llama.cpp does not answer at {closed}."),
+        "{list}"
+    );
+}
+
+#[tokio::test]
 async fn local_lists_no_models() {
     let h = Harness::new();
     let list = h.get("/v1/settings/embed/models").await;

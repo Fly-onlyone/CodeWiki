@@ -118,7 +118,7 @@ $ErrorActionPreference = "Stop"
 # draws or moves anew: the coverage page (CV1, CV2), the proposal review (PV1 to PV3), the
 # agents' switches (SW1), the motion of the page, the panes, the rows, the glide and the toast
 # (MT1 to MT5), the find card (FB1) and the sidebar's filter (SF1), each with the setup of the
-# ids above it and not yet run on a guest: prove it with -Only first. The cases of 0.9.0 that
+# ids above it. The cases of 0.9.0 that
 # draw nothing (NV1, PV4 to PV6, MC1, EH1 to EH7, DT1), the tray menu (TR8) and the diagram
 # dialog's motion (MT6, inside DV1) are for the full pass.
 # 0.9.1 adds what it draws: the settings rows (SS1), the notes about tests and CI (TN1, CN1), the diagram

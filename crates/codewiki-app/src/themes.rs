@@ -726,7 +726,11 @@ mod tests {
             let (page, any, at) = (rgb(pane), wash(pane, false), wash(pane, true));
             for (what, distance, least) in [
                 ("a match", apart(page, any), FOUND_APART),
-                ("the current match", apart(any, at), CURRENT_APART[usize::from(dark)]),
+                (
+                    "the current match",
+                    apart(any, at),
+                    CURRENT_APART[usize::from(dark)],
+                ),
             ] {
                 if distance < least {
                     failures.push(format!(

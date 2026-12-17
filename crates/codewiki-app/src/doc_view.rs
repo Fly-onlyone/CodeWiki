@@ -404,9 +404,23 @@ fn draw_strip(
         Strip::TableHead(block) => match &doc.blocks[block] {
             Block::Table(table) => {
                 let floors = measured_floors(table, page.room, cx);
-                frame.child(
-                    table_text(card_piece(Piece::Top, cx)).child(table_head(table, &floors, cx)),
-                )
+                let head = table_head(table, &floors, cx);
+                // A table wider than the page scrolls sideways, every strip
+                // by one handle; the head carries the scrollbar.
+                let head = if scrolls_sideways(&floors, page.room) {
+                    let path = block.to_string();
+                    let id = page.id(&format!("{path}:sideways:head"));
+                    sideways(
+                        head,
+                        floors.iter().sum(),
+                        &sideways_scroll(page, &path),
+                        id,
+                        true,
+                    )
+                } else {
+                    head.into_any_element()
+                };
+                frame.child(table_text(card_piece(Piece::Top, cx)).child(head))
             }
             _ => frame,
         },
@@ -416,17 +430,18 @@ fn draw_strip(
                 let piece = if end { Piece::Bottom } else { Piece::Middle };
                 // The same floors as the head's, so that the columns line up.
                 let floors = measured_floors(table, page.room, cx);
-                frame.when(end, |frame| frame.pb(px(BLOCK_GAP))).child(
-                    table_text(card_piece(piece, cx)).child(table_row(
-                        table,
-                        &floors,
-                        row,
-                        &block.to_string(),
-                        page,
-                        window,
-                        cx,
-                    )),
-                )
+                let path = block.to_string();
+                let cells = table_row(table, &floors, row, &path, page, window, cx);
+                let cells = if scrolls_sideways(&floors, page.room) {
+                    let id = page.id(&format!("{path}.{row}:sideways"));
+                    let scroll = sideways_scroll(page, &path);
+                    sideways(cells, floors.iter().sum(), &scroll, id, false)
+                } else {
+                    cells
+                };
+                frame
+                    .when(end, |frame| frame.pb(px(BLOCK_GAP)))
+                    .child(table_text(card_piece(piece, cx)).child(cells))
             }
             _ => frame,
         },
@@ -1031,10 +1046,14 @@ fn code_block(language: &str, text: &str, window: &mut Window, cx: &mut App) -> 
                 .id(id)
                 .relative()
                 .child(
+                    // Only a sideways turn scrolls the lines: without the
+                    // restriction GPUI turned the wheel's up and down into
+                    // sideways too, and the block slid while the page went on.
                     div()
                         .id("lines")
                         .flex()
                         .overflow_x_scroll()
+                        .restrict_scroll_to_axis()
                         .track_scroll(&scroll)
                         .child(lines),
                 )

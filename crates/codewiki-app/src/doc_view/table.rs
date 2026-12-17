@@ -52,85 +52,176 @@ pub(super) fn table_cell(table: &Table, floors: &[f32], index: usize) -> Div {
 /// `head_word` measures a word in the head's font; `code_char` is the width
 /// of one character in the code font a path is set in. `room` is how wide
 /// the table can be, when known: floors that together ask for more give way,
-/// all by the same share, down to a share column's bar and label and every
-/// other column's padding. The table then stays inside its card, and a head
-/// that has to break inside a word breaks inside its own column.
+/// all by the same share, down to what never breaks (see [`column_needs`]).
+/// Those never give way: a table that needs more than its room keeps them
+/// and scrolls sideways ([`scrolls_sideways`]), as MUI's `TableContainer`
+/// does. Giving way further, down to the padding, broke the Tests page in a
+/// narrow window: the path broke inside its name ("tests" / "/" / "math." /
+/// "rs", "agent_proje" / "cts.rs"), the heads inside a word ("Ki" / "nd"),
+/// and the chip "integration" ran over the column after it.
 pub(super) fn column_floors(
     table: &Table,
     head_word: impl Fn(&str) -> f32,
     code_char: f32,
     room: Option<f32>,
 ) -> Vec<f32> {
-    let padding = 2.0 * CELL_PADDING.0;
-    let share_floor = SHARE_BAR + SHARE_GAP + SHARE_LABEL + 1.0 + padding;
-    let hard: Vec<f32> = (0..table.columns.len())
-        .map(|index| {
-            if holds_shares(table, index) {
-                share_floor
-            } else {
-                padding
-            }
-        })
-        .collect();
-    let soft = wanted_floors(table, head_word, code_char);
-    let wanted: f32 = soft.iter().sum();
-    let Some(room) = room.filter(|room| wanted > *room) else {
-        return soft;
+    let (unbroken, wanted): (Vec<f32>, Vec<f32>) = (0..table.columns.len())
+        .map(|index| column_needs(table, index, &head_word, code_char))
+        .unzip();
+    let Some(room) = room.filter(|room| wanted.iter().sum::<f32>() > *room) else {
+        return wanted;
     };
-    let needed: f32 = hard.iter().sum();
-    let spare = (room - needed).max(0.0);
-    let give = spare / (wanted - needed).max(f32::EPSILON);
-    soft.iter()
-        .zip(&hard)
-        .map(|(soft, hard)| hard + (soft - hard).max(0.0) * give.min(1.0))
+    if unbroken.iter().sum::<f32>() <= room {
+        give_way(&unbroken, &wanted, room)
+    } else {
+        unbroken
+    }
+}
+
+/// Whether a table with these floors is wider than its `room`, and so is
+/// drawn in a frame that scrolls sideways ([`sideways`]).
+pub(super) fn scrolls_sideways(floors: &[f32], room: Option<f32>) -> bool {
+    room.is_some_and(|room| floors.iter().sum::<f32>() > room + 0.5)
+}
+
+thread_local! {
+    /// The sideways scroll of each wide table, by the serial of its page and
+    /// the table's path. A long table is drawn a strip a row, each strip an
+    /// element of its own, and they share one handle, so that the head and
+    /// every row move together: GPUI keeps the offset in the handle, and
+    /// each element that tracks it reads the same one. State keyed by an
+    /// element id would give each strip its own.
+    static SIDEWAYS: std::cell::RefCell<HashMap<(usize, String), ScrollHandle>> =
+        std::cell::RefCell::new(HashMap::new());
+}
+
+/// The handle that scrolls the table at `path` of `page` sideways.
+pub(super) fn sideways_scroll(page: &Page, path: &str) -> ScrollHandle {
+    SIDEWAYS.with(|tables| {
+        let mut tables = tables.borrow_mut();
+        // Pages come and go; a few hundred handles of old ones are let go
+        // at once, and a table shown again starts at its left edge.
+        if tables.len() > 256 {
+            tables.clear();
+        }
+        tables
+            .entry((page.serial, path.to_string()))
+            .or_insert_with(ScrollHandle::new)
+            .clone()
+    })
+}
+
+/// `content`, `width` wide, in a frame as wide as its card that scrolls it
+/// sideways, with the scrollbar along its foot when `bar`. The wheel turned
+/// up or down still scrolls the page: the frame takes only a sideways turn
+/// (or Shift and the wheel), and does not turn the wheel into one.
+pub(super) fn sideways(
+    content: impl IntoElement,
+    width: f32,
+    scroll: &ScrollHandle,
+    id: ElementId,
+    bar: bool,
+) -> AnyElement {
+    let frame = div()
+        .id(id)
+        .flex()
+        .overflow_x_scroll()
+        .restrict_scroll_to_axis()
+        .track_scroll(scroll)
+        .child(div().flex_none().w(px(width)).child(content));
+    if bar {
+        div()
+            .relative()
+            .child(frame)
+            .horizontal_scrollbar(scroll)
+            .into_any_element()
+    } else {
+        frame.into_any_element()
+    }
+}
+
+/// `high` brought down toward `low` until together they fit in `room`, each
+/// column by the same share of what it asks above `low`, and never below it.
+fn give_way(low: &[f32], high: &[f32], room: f32) -> Vec<f32> {
+    let needed: f32 = low.iter().sum();
+    let wanted: f32 = high.iter().sum();
+    let give = ((room - needed).max(0.0) / (wanted - needed).max(f32::EPSILON)).min(1.0);
+    low.iter()
+        .zip(high)
+        .map(|(low, high)| low + (high - low).max(0.0) * give)
         .collect()
 }
 
-/// The floors of [`column_floors`] when there is room for them all.
-fn wanted_floors(table: &Table, head_word: impl Fn(&str) -> f32, code_char: f32) -> Vec<f32> {
-    (0..table.columns.len())
-        .map(|index| {
-            let head = table.columns[index]
-                .label
-                .split_whitespace()
-                .map(&head_word)
-                .fold(0.0, f32::max);
-            let cells = || table.rows.iter().filter_map(move |row| row.get(index));
-            // A path keeps its longest part on a line, and a plain code span
-            // such as a command keeps its whole text, both up to the cap.
-            let path = cells()
-                .map(|cell| longest_path_part(cell).max(code_span_chars(cell)))
-                .max()
-                .unwrap_or(0)
-                .min(PATH_PART_CAP) as f32
-                * code_char;
-            // A column of words keeps room for a few of them on a line. A
-            // column of numbers is narrow on purpose and keeps none.
-            let words = if table.columns[index].numeric {
-                0
-            } else {
-                cells()
-                    .map(text_chars)
-                    .max()
-                    .unwrap_or(0)
-                    .min(TEXT_FLOOR_CHARS)
-            };
-            let text = if words == 0 {
-                0.0
-            } else {
-                // A digit stands for an average character of the text font.
-                head_word(&"0".repeat(words))
-            };
-            let share = if holds_shares(table, index) {
-                SHARE_BAR + SHARE_GAP + SHARE_LABEL
-            } else {
-                0.0
-            };
-            // A pixel to spare: the text is shaped as a whole, and a sum of
-            // advances can come out a hair short of it.
-            head.max(path).max(text).max(share).ceil() + 1.0 + 2.0 * CELL_PADDING.0
+/// The room for a chip beside its label: the padding and the border of
+/// `feedback::chip` at its small size (`CHIP_SMALL` in gpui-mui).
+pub(super) const CHIP_ROOM: f32 = 2.0 * 8.0 + 2.0;
+
+/// What column `index` needs, its padding included, as two floors. The first
+/// is room for what never breaks: the longest word of its head and of its
+/// text, the longest part of a path, the longest word of a code span, a chip
+/// (it does not wrap), and a share's bar and label. The second, the floor
+/// when there is room for it, also keeps a code span such as a command whole
+/// (up to [`PATH_PART_CAP`] characters) and a few words of text on a line
+/// (up to [`TEXT_FLOOR_CHARS`]).
+fn column_needs(
+    table: &Table,
+    index: usize,
+    head_word: &impl Fn(&str) -> f32,
+    code_char: f32,
+) -> (f32, f32) {
+    let column = &table.columns[index];
+    let head = column
+        .label
+        .split_whitespace()
+        .map(head_word)
+        .fold(0.0, f32::max);
+    let cells = || table.rows.iter().filter_map(move |row| row.get(index));
+    let longest =
+        |chars: fn(&Cell) -> usize, cap: usize| cells().map(chars).max().unwrap_or(0).min(cap);
+    let code = |chars: usize| chars as f32 * code_char;
+    // A digit stands for an average character of the text font.
+    let text = |chars: usize| {
+        if chars == 0 {
+            0.0
+        } else {
+            head_word(&"0".repeat(chars))
+        }
+    };
+    let path_part = code(longest(longest_path_part, PATH_PART_CAP));
+    let code_word = code(longest(code_word_chars, PATH_PART_CAP));
+    let code_whole = code(longest(code_span_chars, PATH_PART_CAP));
+    // A column of numbers is narrow on purpose and keeps no room for its text.
+    let (text_word, text_run) = if column.numeric {
+        (0.0, 0.0)
+    } else {
+        (
+            text(longest(text_word_chars, TEXT_FLOOR_CHARS)),
+            text(longest(text_chars, TEXT_FLOOR_CHARS)),
+        )
+    };
+    // The chip's label in the head's font, a little wider than its own.
+    let chip = cells()
+        .filter_map(|cell| match cell {
+            Cell::Chip { label, .. } => Some(head_word(label) + CHIP_ROOM),
+            _ => None,
         })
-        .collect()
+        .fold(0.0, f32::max);
+    let share = if holds_shares(table, index) {
+        SHARE_BAR + SHARE_GAP + SHARE_LABEL
+    } else {
+        0.0
+    };
+    let unbroken = head
+        .max(path_part)
+        .max(code_word)
+        .max(text_word)
+        .max(chip)
+        .max(share);
+    let wanted = unbroken.max(code_whole).max(text_run);
+    // A pixel to spare: the text is shaped as a whole, and a sum of
+    // advances can come out a hair short of it.
+    let padded = |width: f32| width.ceil() + 1.0 + 2.0 * CELL_PADDING.0;
+    (padded(unbroken), padded(wanted))
 }
 
 /// The most characters a path in `cell` holds between two places it may
@@ -166,6 +257,45 @@ fn code_span_chars(cell: &Cell) -> usize {
             Span::Code(text) => Some(text.chars().count()),
             _ => None,
         })
+        .max()
+        .unwrap_or(0)
+}
+
+/// The most characters of one word of a plain code span in `cell`: a
+/// command breaks between its words, never inside one.
+fn code_word_chars(cell: &Cell) -> usize {
+    let Cell::Line(spans) = cell else {
+        return 0;
+    };
+    spans
+        .iter()
+        .filter_map(|span| match span {
+            Span::Code(text) => text
+                .split_whitespace()
+                .map(|word| word.chars().count())
+                .max(),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// The most characters of one word of `cell` set in the text font.
+fn text_word_chars(cell: &Cell) -> usize {
+    let Cell::Line(spans) = cell else {
+        return 0;
+    };
+    spans
+        .iter()
+        .filter_map(|span| match span {
+            Span::Text(text) | Span::Strong(text) => Some(text.as_str()),
+            Span::Link {
+                label, code: false, ..
+            } => Some(label.as_str()),
+            _ => None,
+        })
+        .flat_map(str::split_whitespace)
+        .map(|word| word.chars().count())
         .max()
         .unwrap_or(0)
 }
@@ -328,6 +458,14 @@ pub(super) fn draw_table(
     let mut body = table_text(v_flex().relative()).child(table_head(table, &floors, cx));
     for row_index in 0..table.rows.len() {
         body = body.child(table_row(table, &floors, row_index, path, page, window, cx));
+    }
+    if scrolls_sideways(&floors, page.room) {
+        let scroll = sideways_scroll(page, path);
+        let width = floors.iter().sum();
+        let id = page.id(&format!("{path}:sideways"));
+        return card(cx)
+            .child(sideways(body, width, &scroll, id, true))
+            .into_any_element();
     }
     card(cx).child(body).into_any_element()
 }

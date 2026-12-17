@@ -120,6 +120,37 @@ fn a_command_in_a_code_span_keeps_its_whole_text_up_to_the_cap() {
 }
 
 #[test]
+fn a_narrow_table_gives_way_down_to_what_never_breaks() {
+    // The Tests page in a 992 px window with both side panes: the floors
+    // gave way to the bare padding, the path broke inside its name
+    // ("tests" / "/" / "math." / "rs") and the chip ran over "Tests".
+    let mut table = Table::new([
+        Column::new("Test file").weight(2.0),
+        Column::new("Kind"),
+        Column::numeric("Tests"),
+        Column::new("Run with").weight(1.4),
+    ]);
+    table.row([
+        crate::doc::file("tests/math.rs").into(),
+        Cell::chip("integration", Tone::Neutral),
+        Cell::text(2),
+        crate::doc::code("cargo test -p tn-demo --test math").into(),
+    ]);
+    let fit = |room| column_floors(&table, |word| word.len() as f32 * 7.0, 8.0, Some(room));
+    let narrow = fit(400.0);
+    let total: f32 = narrow.iter().sum();
+    assert!((total - 400.0).abs() < 0.01, "{narrow:?}");
+    // "math.rs", the longest part of the path, stays on a line.
+    assert!(narrow[0] >= 7.0 * 8.0 + ROOM, "{narrow:?}");
+    // The chip keeps its label and its own padding and border.
+    assert!(narrow[1] >= 11.0 * 7.0 + CHIP_ROOM + ROOM, "{narrow:?}");
+    // The command breaks between its words, never inside "tn-demo".
+    assert!(narrow[3] >= 7.0 * 8.0 + ROOM, "{narrow:?}");
+    // With room to spare it keeps its whole text, up to the cap.
+    assert_eq!(fit(2000.0)[3], PATH_PART_CAP as f32 * 8.0 + ROOM);
+}
+
+#[test]
 fn a_text_column_keeps_a_soft_floor_of_a_few_words() {
     let mut table = Table::new([
         Column::new("Name"),
@@ -152,7 +183,7 @@ fn a_very_long_part_of_a_path_does_not_widen_the_table_without_end() {
 }
 
 #[test]
-fn floors_that_do_not_fit_give_way_but_a_share_keeps_its_bar() {
+fn floors_that_never_break_are_kept_and_the_table_scrolls_sideways() {
     // The Hotspots table: six columns in a narrow window.
     let mut table = Table::new([
         Column::new("Score").weight(0.9),
@@ -176,20 +207,27 @@ fn floors_that_do_not_fit_give_way_but_a_share_keeps_its_bar() {
     ]);
     let fit = |room| column_floors(&table, |word| word.len() as f32 * 7.0, 8.0, Some(room));
     let wanted = floors_of(&table);
-    // With room for them all, nothing changes.
+    // With room for them all, nothing changes, and the table fits.
     assert_eq!(fit(2000.0), wanted);
-    // In 404, the table stays inside its card: the floors shrink, each
-    // by the same share, and the score keeps its bar and label.
+    assert!(!scrolls_sideways(&wanted, Some(2000.0)));
+    // In 404, even the floors that keep every word and the file name's
+    // parts whole are wider than the room. They are kept, the score keeps
+    // its bar and label, and the table scrolls sideways: squeezed further,
+    // the path broke inside its parts and the author's name inside itself.
     let narrow = fit(404.0);
     let total: f32 = narrow.iter().sum();
-    assert!((total - 404.0).abs() < 0.01, "{narrow:?}");
+    assert!(total > 404.0, "{narrow:?}");
+    assert!(scrolls_sideways(&narrow, Some(404.0)));
     assert_eq!(narrow[0], wanted[0]);
-    for (index, (floor, want)) in narrow.iter().zip(&wanted).enumerate().skip(1) {
-        assert!(
-            *floor < *want && *floor >= 2.0 * CELL_PADDING.0,
-            "{index}: {floor}"
-        );
+    assert!(
+        narrow[1] >= "settings_pages.rs".len() as f32 * 8.0 + ROOM,
+        "{narrow:?}"
+    );
+    for (index, (floor, want)) in narrow.iter().zip(&wanted).enumerate() {
+        assert!(*floor <= *want, "{index}: {floor} > {want}");
     }
+    // A table drawn with no known room never scrolls.
+    assert!(!scrolls_sideways(&narrow, None));
 }
 
 #[test]

@@ -211,6 +211,17 @@ const SCREEN_MARGIN: f32 = 16.0;
 /// The vault's map note, which the app calls "Wiki map".
 const WIKI_MAP: &str = "_HOME";
 
+/// The name the app shows for the note whose file name, without ".md", is
+/// `stem`: the wiki map and a folder's overview have file names a reader
+/// should not see.
+pub(crate) fn note_label(stem: &str) -> &str {
+    match stem {
+        WIKI_MAP => "Wiki map",
+        "_index" => "Overview",
+        stem => stem,
+    }
+}
+
 /// Where the app goes once a repository's notes have loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Landing {

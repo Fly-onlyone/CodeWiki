@@ -307,11 +307,7 @@ pub(crate) fn page_title(page: &Page) -> String {
         Page::Waiting => "Waiting notes".into(),
         Page::Note { path, .. } => {
             let name = path.rsplit('/').next().unwrap_or(path);
-            match name.trim_end_matches(".md") {
-                WIKI_MAP => "Wiki map".into(),
-                "_index" => "Overview".into(),
-                title => title.to_string(),
-            }
+            note_label(name.trim_end_matches(".md")).to_string()
         }
         Page::Generated { title, .. } => title.clone(),
         Page::Review { .. } => "Review".into(),

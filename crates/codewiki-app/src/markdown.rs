@@ -200,7 +200,14 @@ fn link_line(line: &str) -> String {
             let inner = &after[..end];
             let (target, label) = match inner.split_once('|') {
                 Some((target, alias)) => (target, alias),
-                None => (inner, inner),
+                None => {
+                    // A bare link to an overview or the wiki map shows the
+                    // name the sidebar and the tab give that note.
+                    let stem = inner.split('#').next().unwrap_or("").trim();
+                    let stem = stem.rsplit('/').next().unwrap_or(stem);
+                    let named = crate::note_label(stem);
+                    (inner, if named == stem { inner } else { named })
+                }
             };
             let target = target.split('#').next().unwrap_or("").trim();
             let label = label.trim().trim_end_matches('/');
@@ -360,6 +367,19 @@ mod tests {
         assert!(out.contains("[demo](codewiki://note/01-Core%2Fdemo%2F_index)"));
         assert!(out.contains("`[[not a link]]`"));
         assert!(out.contains("A[[stays]] --> B"));
+    }
+
+    #[test]
+    fn a_link_to_an_overview_or_the_wiki_map_shows_the_name_the_app_gives_it() {
+        let out = link_line(
+            "[[_index]], [[01-Core/_index#Notes]], [[_HOME]], [[a/_index|Zone]], [[Foo#_index]]",
+        );
+        assert_eq!(
+            out,
+            "[Overview](codewiki://note/_index), [Overview](codewiki://note/01-Core%2F_index), \
+             [Wiki map](codewiki://note/_HOME), [Zone](codewiki://note/a%2F_index), \
+             [Foo#_index](codewiki://note/Foo)"
+        );
     }
 
     #[test]

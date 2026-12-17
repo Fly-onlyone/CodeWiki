@@ -8,11 +8,7 @@ impl AppView {
             .map(|note| sidebar_tree::Note {
                 path: &note.path,
                 title: &note.title,
-                label: match note.title.as_str() {
-                    "_index" => "Overview".to_string(),
-                    WIKI_MAP => "Wiki map".to_string(),
-                    title => title.to_string(),
-                },
+                label: note_label(&note.title).to_string(),
             })
             .collect()
     }

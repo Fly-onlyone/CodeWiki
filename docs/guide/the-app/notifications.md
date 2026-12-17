@@ -43,7 +43,7 @@ If the app cannot reach a backend, it shows a page **The backend is not reachabl
 * **Backend log**, with the path of the log and a **Try again** button;
 * **Logs folder**, with an **Open logs folder** button.
 
-![The page The backend is not reachable, with Try again and Open logs folder. The red line at the top appears because the test removed the backend program, so the app reports that codewiki.exe was not found.](../.gitbook/assets/offline-page.png)
+![The page The backend is not reachable, with Try again and Open logs folder. The red line at the top names the cause: here the backend program was taken away, so it says codewiki.exe is missing and asks to reinstall CodeWiki.](../.gitbook/assets/offline-page.png)
 
 When the app reaches the backend, the **Connected** notice shows and the page you wanted opens.
 

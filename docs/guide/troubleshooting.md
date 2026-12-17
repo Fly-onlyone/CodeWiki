@@ -19,7 +19,7 @@ SmartScreen warns about the setup program because the programs are not signed ye
 
 The app gets everything from a backend program, `codewiki.exe`, which it starts itself. The page says **CodeWiki keeps trying to connect.** It names the backend's log and has a **Try again** button, and an **Open logs folder** button.
 
-![The page The backend is not reachable. The red line at the top appears because the test removed the backend program.](.gitbook/assets/offline-page.png)
+![The page The backend is not reachable. The red line at the top names the cause: here the backend program was missing.](.gitbook/assets/offline-page.png)
 
 1. Press **Try again**.
 2. If the page stays, open the log it names. The last lines say why the backend stopped.

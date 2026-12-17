@@ -6979,7 +6979,7 @@ foreach ($repo in @($list)) { "repo: $($repo.id) name=$($repo.name) worktree_of=
     Remove-GuestProjects "cw-main-tree", "cw-main"
     Add-Result -Id "WK1" -Title "A git worktree on Home" -Expect "the backend marks cw-main-tree as a worktree of cw-main; Home lists cw-main with '1 worktree' and no row for the worktree; its search suggests cw-main and not the worktree" `
         -Status $(if ($marked) { "note" } else { "fail" }) -Shots @($rows, $empty, $tree1, $one) -Output ($made.Output + "`n" + $state.Output) `
-        -Observed "git worktree add made $tree beside $main; the backend lists the second with worktree_of = the first's id: $([bool]$marked); typing the worktree's own name changed $([math]::Round($none * 100, 1)) percent of the window; read the screenshots: the first Home lists cw-core and cw-main '1 worktree' and no cw-main-tree; the third shows no suggestion for 'cw-main-tree'; the last, typed "cw-", suggests cw-core and cw-main and not cw-main-tree"
+        -Observed "git worktree add made $tree beside $main; the backend lists the second with worktree_of = the first's id: $([bool]$marked); typing the worktree's own name changed $([math]::Round($none * 100, 1)) percent of the window; read the screenshots: the first Home lists cw-core and cw-main '1 worktree' and no cw-main-tree; the third shows no suggestion for 'cw-main-tree'; the last, typed 'cw-', suggests cw-core and cw-main and not cw-main-tree"
 }
 
 # 0.8.0: the Claude Code plugin has a Stop hook, `codewiki hook stop`, that

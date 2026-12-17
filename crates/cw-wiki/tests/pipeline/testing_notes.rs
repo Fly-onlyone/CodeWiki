@@ -157,6 +157,27 @@ fn the_build_and_test_note_keeps_its_text() {
     );
 }
 
+#[test]
+fn a_workspace_of_one_package_is_counted_in_the_singular() {
+    let (_dir, root) = named_repo(
+        "single",
+        &[
+            ("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n"),
+            ("crates/core/Cargo.toml", "[package]\nname = \"core\"\n"),
+            (
+                "crates/core/src/lib.rs",
+                "//! Shared types.\n\n/// Add two numbers.\npub fn add(a: u8, b: u8) -> u8 { a + b }\n",
+            ),
+        ],
+    );
+    run(&root);
+    let ops = read(&root.join("obsidian"), "05-Operations/Build and Test.md");
+    assert!(
+        ops.contains("The repository is a Cargo workspace of 1 package. Run"),
+        "{ops}"
+    );
+}
+
 const BIG_SUITE: &str = "01-Core/engine/Tests of engine (big.rs).md";
 
 #[test]

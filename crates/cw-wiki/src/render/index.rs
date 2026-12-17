@@ -34,8 +34,9 @@ impl RenderCtx<'_> {
             .map(|c| c.line)
             .collect();
         let mut body = if self.repo.units.all_rust() {
+            let packages = if crates == 1 { "package" } else { "packages" };
             format!(
-                "The repository is a Cargo workspace of {crates} packages. Run every command from the repository root."
+                "The repository is a Cargo workspace of {crates} {packages}. Run every command from the repository root."
             )
         } else {
             format!(

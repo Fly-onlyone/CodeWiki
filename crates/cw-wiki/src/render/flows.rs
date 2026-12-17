@@ -103,10 +103,11 @@ impl RenderCtx<'_> {
             .filter_map(|c| {
                 let link = self.link(&format!("crate:{}", c.name))?;
                 let count = dependents.get(c.name.as_str()).copied().unwrap_or(0);
+                let s = if count == 1 { "" } else { "s" };
                 Some(if rust {
-                    format!("- {link} — used by {count} workspace crates")
+                    format!("- {link} — used by {count} workspace crate{s}")
                 } else {
-                    format!("- {link} — used by {count} other packages")
+                    format!("- {link} — used by {count} other package{s}")
                 })
             })
             .collect();

@@ -1345,7 +1345,9 @@ Test-Case "E3" "Open a folder from Home" "Open folder… asks for a folder, regi
     # The app opens the repository it was given: its log says so.
     [void](Wait-AppLog -Pattern "repository: cw-core" -Since $mark -TimeoutSec 10 -What "the app opens the folder that was chosen")
     Wait-ScreenStill -TimeoutSec 3 -MinSec 1.5 -QuietMs 800 -What "the opened repository is drawn"
-    $c = Shot "folder-chosen"
+    # Named for the key, not the outcome: the first Enter usually only goes into the folder.
+    $c = Shot "folder-first-enter"
+    $taken = @($a, $b, $c)
     $probe = Get-Probe "folder-opened" -Quick
     # The dialog usually goes into the folder at the first Enter; a plain Enter then picks it. On a busy
     # guest the dialog can also lose the path's first keys before its field is ready (seen: ':\Users\...'):
@@ -1364,7 +1366,7 @@ Test-Case "E3" "Open a folder from Home" "Open folder… asks for a folder, regi
         Send-Keys "enter"
         [void](Wait-AppLog -Pattern "repository: cw-core" -Since $mark -TimeoutSec 10 -What "the app opens the folder that was chosen")
         Wait-ScreenStill -TimeoutSec 3 -MinSec 1.5 -QuietMs 800 -What "the opened repository is drawn"
-        $c = Shot $try.Name
+        $taken += Shot $try.Name
         $probe = Get-Probe $try.Name -Quick
     }
     $registered = @(Get-Registered $probe)
@@ -1374,7 +1376,7 @@ Test-Case "E3" "Open a folder from Home" "Open folder… asks for a folder, regi
     # it, not the app. Cancel it, so a failed E3 fails alone.
     if (-not $ok) { Send-Keys "escape"; Wait-ScreenSettled -TimeoutSec 2 }
     Add-Result -Id "E3" -Title "Open a folder from Home" -Expect "cw-core registered and shown" `
-        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $b, $c) `
+        -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
         -Observed "palette: 'open folder', Enter; typed $guestRepo, Enter; registered: $(($registered | ForEach-Object { $_.name }) -join ', '); the app's log says it opened '$opened'"
 }
 
@@ -2088,6 +2090,23 @@ function Save-ShotBurst {
     $rows = [math]::Ceiling($count / $columns)
     & $ffmpeg -y -loglevel error -framerate 1 -i (Join-Path $folder "frame-%02d.png") -vf "scale=640:-1,tile=${columns}x${rows}:color=gray" -frames:v 1 (Join-Path $shots "$base.png") 2>&1 | Out-Null
     if (Test-Path (Join-Path $shots "$base.png")) { "$base.png" } else { $base }
+}
+
+# A burst for a motion's midway picture: the keys go in after the first frame, and the midway
+# frame is the first one taken a second or more after them (the last frame if none was). Returns
+# the burst's sheet (for -Shots) and the frame's full path. A single shot after the key can come
+# seconds late: in the 0.9.1 rerun without a graphics card the host took 45 to 73 s over one
+# picture, and MT2's "opening midway" showed the sidebar all the way back.
+function Save-MidwayBurst {
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Keys, [double]$Seconds = 3)
+    $script:midwayKeysAt = $null
+    $sheet = Save-ShotBurst $Name -Seconds $Seconds -Every 0.25 -AfterFirst {
+        Send-Keys $Keys; $script:midwayKeysAt = Get-Date
+    }
+    $frames = @($script:BurstFrames)
+    $frame = @($frames | Where-Object { $script:midwayKeysAt -and (Get-Item $_).LastWriteTime -ge $script:midwayKeysAt.AddSeconds(1) }) | Select-Object -First 1
+    if (-not $frame) { $frame = $frames[-1] }
+    [pscustomobject]@{ Sheet = $sheet; Frame = $frame }
 }
 
 # The lines after a mark (Get-AppLogMark) that match a pattern (a regular
@@ -4437,49 +4456,41 @@ Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B
         $taken = @(); $report = @()
         foreach ($pane in @(@{ Name = "sidebar"; Keys = "ctrl+b" }, @{ Name = "details"; Keys = "ctrl+alt+b" })) {
             $before = Shot "drawer-$($pane.Name)-open"
-            Send-Keys $pane.Keys
-            $mid = Shot "drawer-$($pane.Name)-closing-midway"
+            $out = Save-MidwayBurst "drawer-$($pane.Name)-closing" $pane.Keys
             # At least 6 s: the drawer's leave lasts 195 ms x 24 = 4.7 s, and
             # its slow tail passed for still, so the "closed" picture kept a
             # 57 px strip (0.9.1, fourth pass).
             [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 6 -QuietMs 1500 -What "the $($pane.Name) has gone" -PassThru)
             $closed = Shot "drawer-$($pane.Name)-closed"
-            Send-Keys $pane.Keys
-            $mid2 = Shot "drawer-$($pane.Name)-opening-midway"
+            $in = Save-MidwayBurst "drawer-$($pane.Name)-opening" $pane.Keys
             [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 6 -QuietMs 1500 -What "the $($pane.Name) is back" -PassThru)
-            $taken += @($before, $mid, $closed, $mid2)
-            $outward = Get-ImageChange (& $path $before) (& $path $mid)
-            $inward = Get-ImageChange (& $path $mid) (& $path $closed)
-            $back = Get-ImageChange (& $path $closed) (& $path $mid2)
-            $report += [pscustomobject]@{ Pane = $pane.Name; Out = $outward; In = $inward; Back = $back; Ok = ($outward -ge 0.005 -and $inward -ge 0.005 -and $back -ge 0.005) }
+            $after = Shot "drawer-$($pane.Name)-back"
+            $taken += @($before, $out.Sheet, $closed, $in.Sheet, $after)
+            $outward = Get-ImageChange (& $path $before) $out.Frame
+            $inward = Get-ImageChange $out.Frame (& $path $closed)
+            $back = Get-ImageChange (& $path $closed) $in.Frame
+            $settle = Get-ImageChange $in.Frame (& $path $after)
+            $report += [pscustomobject]@{ Pane = $pane.Name; Out = $outward; In = $inward; Back = $back; Settle = $settle; Ok = ($outward -ge 0.005 -and $inward -ge 0.005 -and $back -ge 0.005 -and $settle -ge 0.005) }
         }
         # The sidebar's filter row (Filter notes in the palette): its picture is the sidebar's region.
         $start = Shot "drawer-filter-before"
         Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
         Send-Text "filter notes"; Wait-ScreenSettled -TimeoutSec 2
-        # Enter goes in as the first step of a burst, and the midway picture is the first frame a
-        # second or more after the key went in, while the row (a drawer's motion, about 5 s at this
-        # scale) still grows. A single shot after the key came before the row moved (pass 5) or,
-        # without a graphics card, where a key and a shot take seconds, after it was in.
-        $script:filterEnterAt = $null
-        $filterSheet = Save-ShotBurst "drawer-filter-coming" -Seconds 6 -Every 0.25 -AfterFirst {
-            Send-Keys "enter"; $script:filterEnterAt = Get-Date
-        }
-        $frames = @($script:BurstFrames)
-        $filterMid = @($frames | Where-Object { $script:filterEnterAt -and (Get-Item $_).LastWriteTime -ge $script:filterEnterAt.AddSeconds(1) }) | Select-Object -First 1
-        if (-not $filterMid) { $filterMid = $frames[-1] }
+        # The row is a drawer's motion, about 5 s at this scale. A single shot after Enter came
+        # before the row moved (pass 5) or, without a graphics card, after it was in.
+        $filter = Save-MidwayBurst "drawer-filter-coming" "enter" -Seconds 6
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the filter row has come in" -PassThru)
         $filterDone = Shot "drawer-filter-open"
-        $taken += @($start, $filterSheet, $filterDone)
+        $taken += @($start, $filter.Sheet, $filterDone)
         $region = Get-SidebarRegion $info
-        $row1 = Get-ImageChange (& $path $start) $filterMid -Region $region
-        $row2 = Get-ImageChange $filterMid (& $path $filterDone) -Region $region
+        $row1 = Get-ImageChange (& $path $start) $filter.Frame -Region $region
+        $row2 = Get-ImageChange $filter.Frame (& $path $filterDone) -Region $region
         $filterOk = $row1 -ge 0.005 -and $row2 -ge 0.005
         Send-Keys "esc"
         $ok = @($report | Where-Object { -not $_.Ok }).Count -eq 0 -and $filterOk
         Add-Result -Id "MT2" -Title "The side panes and the filter row slide" -Expect "each midway picture differs from the one before and the one after" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "CODEWIKI_MOTION_SCALE=24: $(($report | ForEach-Object { "$($_.Pane): open to midway $(Format-Share $_.Out), midway to closed $(Format-Share $_.In), closed to midway of opening $(Format-Share $_.Back)" }) -join '; '); filter row (the sidebar's part of the screen): before to midway $(Format-Share $row1), midway to open $(Format-Share $row2); read the screenshots: in each midway picture the pane is partly out and the page's text is laid out for a width between the two"
+            -Observed "CODEWIKI_MOTION_SCALE=24, each midway picture the first frame of its burst a second or more after the key: $(($report | ForEach-Object { "$($_.Pane): open to midway $(Format-Share $_.Out), midway to closed $(Format-Share $_.In), closed to midway of opening $(Format-Share $_.Back), midway of opening to back $(Format-Share $_.Settle)" }) -join '; '); filter row (the sidebar's part of the screen): before to midway $(Format-Share $row1), midway to open $(Format-Share $row2); read the screenshots: in each burst's sheet the frames after the first show the pane partly out, and the page's text laid out for a width between the two"
     } finally {
         Exit-MotionTest $kept
         Restore-GuestPanes $panesBefore

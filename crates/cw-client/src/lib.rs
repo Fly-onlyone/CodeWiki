@@ -371,9 +371,26 @@ fn spawn_backend(data_dir: &Path) -> Result<Child, String> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         serve.creation_flags(CREATE_NO_WINDOW);
     }
-    serve
-        .spawn()
-        .map_err(|e| format!("could not start the backend ({}): {e}", binary.display()))
+    serve.spawn().map_err(|e| start_failure(&binary, &e))
+}
+
+/// What the user is told when the backend program could not be started. The
+/// operating system's own words (`program not found`, a code) stay in the log:
+/// a banner that quotes them says nothing a person can act on.
+fn start_failure(binary: &Path, error: &std::io::Error) -> String {
+    log::warn!(
+        "could not start the backend ({}): {error}",
+        binary.display()
+    );
+    let name = binary.file_name().map_or_else(
+        || binary.display().to_string(),
+        |n| n.to_string_lossy().into(),
+    );
+    if error.kind() == std::io::ErrorKind::NotFound {
+        format!("CodeWiki's backend program ({name}) is missing. Reinstall CodeWiki.")
+    } else {
+        format!("CodeWiki's backend program ({name}) could not be started: {error}")
+    }
 }
 
 /// The `codewiki` binary: beside this executable when installed together,

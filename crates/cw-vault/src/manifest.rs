@@ -154,6 +154,16 @@ pub struct Unreadable {
     pub reason: String,
 }
 
+/// What a user is told when a line of `notes.jsonl` cannot be read: where it
+/// is, and what to do. `more` is empty or says how many other lines are left
+/// out too. It holds no parser error.
+fn refusal(line: usize, more: &str) -> String {
+    format!(
+        "notes.jsonl line {line} cannot be read by this version of CodeWiki{more}; \
+         it was likely written by a newer CodeWiki. Update CodeWiki to change this wiki."
+    )
+}
+
 /// Everything under `.codewiki/`, loaded.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VaultMeta {
@@ -235,13 +245,18 @@ impl VaultMeta {
         };
         let more = match self.unreadable.len() - 1 {
             0 => String::new(),
-            n => format!(" and {n} more"),
+            n => format!(" (and {n} more)"),
         };
-        Err(Error::invalid(format!(
-            "notes.jsonl line {} cannot be read by this version of CodeWiki ({}){more}; \
-             it was likely written by a newer CodeWiki. Update CodeWiki to change this wiki.",
-            first.line, first.reason
-        )))
+        // The parser's reason ("unknown variant ...") is for the log; the
+        // message is what the user reads in a banner. The words "cannot be
+        // read by this version of CodeWiki" stay in both, so a log line can be
+        // told from a bare parser error.
+        log::warn!(
+            "notes.jsonl line {} cannot be read by this version of CodeWiki: {}{more}",
+            first.line,
+            first.reason
+        );
+        Err(Error::invalid(refusal(first.line, &more)))
     }
 
     /// Write metadata. `registry.json` is derived from the note entries so the
@@ -442,7 +457,15 @@ mod tests {
         );
 
         match VaultMeta::load_for_change(dir.path()) {
-            Err(Error::Invalid(text)) => assert!(text.contains("line 2"), "{text}"),
+            Err(Error::Invalid(text)) => {
+                assert!(text.contains("line 2"), "{text}");
+                assert!(text.contains("written by a newer CodeWiki"), "{text}");
+                // The parser's reason is for the log, not for the banner.
+                assert!(
+                    !text.contains("future_kind") && !text.contains("unknown variant"),
+                    "{text}"
+                );
+            }
             other => panic!("expected Invalid, got {other:?}"),
         }
         assert!(loaded.save(dir.path()).is_err());

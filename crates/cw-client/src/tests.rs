@@ -13,6 +13,25 @@ fn a_logged_route_has_no_query() {
 }
 
 #[test]
+fn a_missing_backend_program_is_told_in_plain_words() {
+    let binary = Path::new("C:/Program Files/CodeWiki/codewiki.exe");
+    let missing = std::io::Error::new(std::io::ErrorKind::NotFound, "program not found");
+    assert_eq!(
+        start_failure(binary, &missing),
+        "CodeWiki's backend program (codewiki.exe) is missing. Reinstall CodeWiki."
+    );
+
+    // Any other cause keeps a short message and says what the system said.
+    let denied = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "access denied");
+    let told = start_failure(binary, &denied);
+    assert!(
+        told.contains("codewiki.exe") && told.contains("access denied"),
+        "{told}"
+    );
+    assert!(!told.contains("Program Files"), "{told}");
+}
+
+#[test]
 fn encodes_query_values() {
     assert_eq!(encode("src/math.rs"), "src%2Fmath.rs");
     assert_eq!(encode("a b&c=d"), "a%20b%26c%3Dd");

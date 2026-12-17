@@ -2256,6 +2256,14 @@ Test-Case "BG2" "The background graph in a narrow window" "at 992x688 with both 
         -Observed "window 992x688 on the wiki map: $([math]::Round($change * 100, 1)) percent of the screen changed between graph on and off; read the first screenshot: the sidebar and the details pane are both open, dots and links show in the narrow strips beside the page and faintly behind the two panes, and no text is harder to read for them; the second: none"
 }
 
+# Forget which sidebar folders are open (sidebar_tree.rs keeps them per repository in
+# sidebar_folders-<repo id>.txt), so that the sidebar starts as on a first run: a case that opened a
+# note in the cw-core folder left it open, and the layout points below it then hit other rows
+# (HV1 and TT1 Ctrl+clicked 'Error' for 'Build and Test' in 0.9.1's second pass).
+function Reset-GuestSidebarFolders {
+    Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA ''CodeWiki\sidebar_folders-*.txt'') -ErrorAction SilentlyContinue' | Out-Null
+}
+
 # Hover, press and selection, made clearly visible in 0.4.0, are judged by eye
 # from these pictures: each is taken after the pointer has rested a second.
 Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and link each look different from at rest; a pressed row darkens; the open note's row is marked" {
@@ -2580,7 +2588,6 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
     # the burst missed it in 0.9.1 (the burst stalled). With codewiki.exe held away, as
     # RC2 does, the app's tries to start a backend fail and the banner stays for the shot.
     if ($GuideShots -and $ok) {
-        $lostFrom = Get-GuestBackendState
         $held = "$guestTarget\codewiki.exe.vmhold"
         Invoke-GuestScript -Script "Rename-Item -LiteralPath '$guestTarget\codewiki.exe' -NewName 'codewiki.exe.vmhold'" | Out-Null
         try {
@@ -2597,8 +2604,10 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
         } finally {
             Invoke-GuestScript -Script "if (Test-Path -LiteralPath '$held') { Rename-Item -LiteralPath '$held' -NewName 'codewiki.exe' }" | Out-Null
         }
-        # NW1 starts from a backend that answers.
-        [void](Wait-NewBackend -Not $(if ($lostFrom) { $lostFrom.Pid } else { 0 }))
+        # A loss gets one try to start a backend, and the program was away for it; after
+        # that the app only looks for one (connection.rs, full_left). A new start gives NW1
+        # an app with a backend of its own: in 0.9.1's third pass NW1 began with none.
+        Stop-GuestApp
     }
 }
 
@@ -3785,14 +3794,6 @@ function Get-GuestSetting {
 }
 
 # Write a setting file in the guest, or take it away with "(none)".
-# Forget which sidebar folders are open (sidebar_tree.rs keeps them per repository in
-# sidebar_folders-<repo id>.txt), so that the sidebar starts as on a first run: a case that opened a
-# note in the cw-core folder left it open, and the layout points below it then hit other rows
-# (HV1 and TT1 Ctrl+clicked 'Error' for 'Build and Test' in 0.9.1's second pass).
-function Reset-GuestSidebarFolders {
-    Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA ''CodeWiki\sidebar_folders-*.txt'') -ErrorAction SilentlyContinue' | Out-Null
-}
-
 function Set-GuestSetting {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Value, [ValidateSet("data", "prefs")][string]$Where = "data")
     $root = if ($Where -eq "data") { '$env:LOCALAPPDATA' } else { '$env:APPDATA' }

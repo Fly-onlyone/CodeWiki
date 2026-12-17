@@ -31,7 +31,9 @@ fn themed(source: &str, palette: Palette) -> String {
     if palette == Palette::Light || source.trim_start().starts_with("%%{") {
         return source.to_string();
     }
-    format!("%%{{init: {{\"theme\": \"dark\"}}}}%%\n{source}")
+    // Mermaid 12 draws in "redux-color" by default; its dark twin keeps the
+    // same font and shapes.
+    format!("%%{{init: {{\"theme\": \"redux-dark-color\"}}}}%%\n{source}")
 }
 
 /// Repair a mistake common in hand-written flowcharts: a node label that
@@ -103,8 +105,11 @@ pub fn render_png(source: &str, palette: Palette) -> Result<Vec<u8>, String> {
 /// large diagram comes back smaller than `scale` asks for, in its ratio.
 pub fn render_png_scaled(source: &str, palette: Palette, scale: f32) -> Result<Vec<u8>, String> {
     let source = &themed(&lenient(source), palette);
+    // A clear canvas: a dark theme would paint a plate behind the diagram,
+    // and the note's own surface shows around the shapes in both palettes.
+    // The theme's background stays, as its line colours derive from it.
     let mut request = PngRequest {
-        svg: SvgRequest::default(),
+        svg: SvgRequest::default().with_background(merman::theme::Color::rgba(0, 0, 0, 0)),
         options: Default::default(),
     };
     request.options.scale = scale;
@@ -289,6 +294,44 @@ mod tests {
             let dark = render_png(source, Palette::Dark).unwrap();
             assert_ne!(png, dark, "the dark palette changes the image");
         }
+    }
+
+    /// The RGBA rows of a PNG and its width.
+    fn rgba(png: &[u8]) -> (usize, Vec<u8>) {
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(png));
+        decoder.set_transformations(png::Transformations::EXPAND);
+        let mut reader = decoder.read_info().unwrap();
+        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut pixels).unwrap();
+        assert_eq!(info.color_type, png::ColorType::Rgba, "{info:?}");
+        pixels.truncate(info.buffer_size());
+        (info.width as usize, pixels)
+    }
+
+    #[test]
+    fn a_dark_diagram_has_no_plate_and_the_light_ones_lines_and_size() {
+        let source = "flowchart LR\n  A[Start here] --> B[Then this]\n";
+        let light = render_png(source, Palette::Light).unwrap();
+        let dark = render_png(source, Palette::Dark).unwrap();
+        assert_eq!(size(&dark), size(&light), "the labels keep their font");
+        // The note's own surface shows around the shapes in both palettes.
+        let (width, light) = rgba(&light);
+        let (_, dark) = rgba(&dark);
+        assert_eq!(dark[3], 0, "{:?}", &dark[..4]);
+        assert_eq!(light[3], 0, "{:?}", &light[..4]);
+        // The middle row crosses both boxes and the edge between them.
+        let drawn = |pixels: &[u8]| {
+            let row = pixels.len() / (width * 4) / 2 * width * 4;
+            pixels[row..row + width * 4]
+                .chunks(4)
+                .filter(|pixel| pixel[3] >= 128)
+                .count()
+        };
+        let (light, dark) = (drawn(&light), drawn(&dark));
+        assert!(
+            light > 0 && dark.abs_diff(light) * 10 <= light,
+            "{dark} of {light}"
+        );
     }
 
     /// Width and height a PNG states in its header.

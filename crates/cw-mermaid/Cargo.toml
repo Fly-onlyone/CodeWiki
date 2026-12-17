@@ -14,3 +14,6 @@ workspace = true
 # Since 0.10 a PNG needs `system-fonts`: without it every raster render fails with
 # "retained font catalog and host font-source policy have no usable source".
 merman = { version = "0.12.2", default-features = false, features = ["svg", "png", "system-fonts", "layout-dagre", "diagram-flowchart", "diagram-sequence", "diagram-state"] }
+
+[dev-dependencies]
+png = "0.18"

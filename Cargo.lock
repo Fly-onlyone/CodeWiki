@@ -1581,6 +1581,7 @@ name = "cw-mermaid"
 version = "0.9.1"
 dependencies = [
  "merman",
+ "png",
 ]
 
 [[package]]

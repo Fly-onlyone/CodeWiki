@@ -111,6 +111,8 @@ In a narrow pane the card gets smaller. Its field shrinks first. Then the step b
 
 The pane at the right shows the note's path and state, then who explained it, then its outline and its source files.
 
+On the review page of a narrow window, the details pane makes way for the open proposal, and its toolbar button is off until there is room again. The heading of the queue still says how many proposals wait and how many are selected.
+
 ### A note's state
 
 | State                                             | Meaning                                                                                                               |

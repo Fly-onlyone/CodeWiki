@@ -49,14 +49,14 @@ try {
     [void](Invoke-Rpc "initialize" @{ protocolVersion = "2024-11-05"; capabilities = @{}; clientInfo = @{ name = "vm-test"; version = "0" } })
     $bridge.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
     $bridge.StandardInput.Flush()
-    $arguments = @{}
+    $toolArguments = @{}
     if ($Arguments) {
         $json = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Arguments))
         # Windows PowerShell 5.1 has no -AsHashtable: the object's properties become the hashtable.
         $parsed = $json | ConvertFrom-Json
-        foreach ($property in $parsed.PSObject.Properties) { $arguments[$property.Name] = $property.Value }
+        foreach ($property in $parsed.PSObject.Properties) { $toolArguments[$property.Name] = $property.Value }
     }
-    $answer = Invoke-Rpc "tools/call" @{ name = $Tool; arguments = $arguments }
+    $answer = Invoke-Rpc "tools/call" @{ name = $Tool; arguments = $toolArguments }
     if ($answer.error) { "tool error: $($answer.error.message)" }
     else { (@($answer.result.content) | ForEach-Object { $_.text }) -join "`n" }
 } finally {

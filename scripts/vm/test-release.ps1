@@ -7257,13 +7257,14 @@ try {
     foreach ($name in 'manifest.json', 'notes.jsonl', 'registry.json') {
         $stream = New-Object System.IO.FileStream((Join-Path $vault ".codewiki\$name"), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]'ReadWrite, Delete'))
         $streams += $stream
-        $map = [System.IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, $null, 0, [System.IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read, [System.IO.HandleInheritability]::None, $true)
+        $map = [System.IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, [NullString]::Value, 0, [System.IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read, [System.IO.HandleInheritability]::None, $true)
         $maps += $map
         $view = $map.CreateViewAccessor(0, 0, [System.IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read)
         [void]$view.ReadByte(0)
         $views += $view
     }
     "mapped files: $($views.Count)"
+    if ($views.Count -ne 3) { throw "only $($views.Count) of 3 files are mapped" }
     $spec = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote $flood), '-Mcp', (Quote $mcp), '-Repo', (Quote $dir), '-List', (Quote (Join-Path $out 'list-map.txt')), '-Tag', 'map', '-Again')
     $mapped = Start-Process powershell.exe -ArgumentList $spec -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $out 'map.txt') -RedirectStandardError (Join-Path $out 'map.err')
     [void]$mapped.WaitForExit(300000)
@@ -7272,6 +7273,10 @@ try {
 } finally {
     foreach ($item in @($views) + @($maps) + @($streams)) { try { $item.Dispose() } catch { } }
 }
+# The same note again with nothing mapped: a submit that failed under the map must not have left the note
+# looking edited by hand (its next write would then wait for the owner as a proposal).
+$after = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote $flood), '-Mcp', (Quote $mcp), '-Repo', (Quote $dir), '-List', (Quote (Join-Path $out 'list-map.txt')), '-Tag', 'after', '-Again') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $out 'after.txt') -RedirectStandardError (Join-Path $out 'after.err')
+[void]$after.WaitForExit(300000)
 New-Item -ItemType File -Force $stop | Out-Null
 [void]$reader.WaitForExit(60000)
 if (-not $reader.HasExited) { $reader.Kill() }
@@ -7281,6 +7286,7 @@ foreach ($file in Get-ChildItem $out -Filter '*.txt' | Where-Object { $_.Name -m
     Get-Content -LiteralPath $file.FullName | ForEach-Object { "worker: $_" }
 }
 if (Test-Path (Join-Path $out 'map.txt')) { Get-Content -LiteralPath (Join-Path $out 'map.txt') | ForEach-Object { "mapped: $_" } }
+if (Test-Path (Join-Path $out 'after.txt')) { Get-Content -LiteralPath (Join-Path $out 'after.txt') | ForEach-Object { "after: $_" } }
 foreach ($file in Get-ChildItem $out -Filter '*.err' | Where-Object { (Get-Item $_.FullName).Length -gt 0 }) {
     "worker stderr: $($file.Name): $((Get-Content -LiteralPath $file.FullName -TotalCount 2) -join ' | ')"
 }
@@ -7300,21 +7306,30 @@ $global:LASTEXITCODE = 0
         $againSaved = @($again | Where-Object { $_ -match '=> Saved ' })
         $mappedLines = @($lines | Where-Object { $_ -match '^mapped: (submit|resubmit): ' })
         $mappedSaved = @($mappedLines | Where-Object { $_ -match '=> Saved ' })
-        $notSaved = @($lines | Where-Object { $_ -match '^(worker|mapped): (submit|resubmit|brief): ' -and $_ -notmatch '=> Saved ' })
+        $afterLines = @($lines | Where-Object { $_ -match '^after: (submit|resubmit): ' })
+        $afterSaved = @($afterLines | Where-Object { $_ -match '=> Saved ' })
+        $notSaved = @($lines | Where-Object { $_ -match '^(worker|mapped|after): (submit|resubmit|brief): ' -and $_ -notmatch '=> Saved ' })
         $line = { param($key) if ($text -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
         $logged = [int]("0" + ((& $line "log lines about the error 1224, new") -replace '^(\d+).*', '$1'))
-        $has1224 = @($lines | Where-Object { $_ -match '^(worker|mapped)' -and $_ -match '1224' }).Count -gt 0 -or $logged -gt 0
+        $has1224 = @($lines | Where-Object { $_ -match '^(worker|mapped|after)' -and $_ -match '1224' }).Count -gt 0 -or $logged -gt 0
         $refused = @($lines | Where-Object { $_ -match 'Not saved' })
         $drafts = [int]("0" + ((& $line "draft files left") -replace '^(\d+).*', '$1'))
         $proposalsWait = (& $line "get_proposals") -notmatch '^No proposal waits'
         $loopRuns = if ((& $line "git status loop") -match 'runs=(\d+)') { [int]$Matches[1] } else { 0 }
         $mapped = (& $line "mapped files") -eq "3"
+        # The rig itself failed when the files were not mapped, the mapped submit did not run, or get_proposals could not be asked:
+        # then the case has tested nothing of what it claims, whatever the build does.
+        $proposalsText = & $line "get_proposals"
+        $rigFaults = @()
+        if (-not $mapped) { $rigFaults += "the three files were not mapped ($(if ((& $line 'mapping failed')) { & $line 'mapping failed' } else { 'no mapped files line' }))" }
+        if ($mapped -and $mappedLines.Count -lt 1) { $rigFaults += "the submit with the files mapped answered nothing (the bridge in the 'mapped' step gave no submit line)" }
+        if ($proposalsText -match 'mcp-tool\.ps1|Exception|^tool error|^$') { $rigFaults += "get_proposals could not be asked: '$proposalsText'" }
         $ok = $submits.Count -ge 72 -and $saved.Count -eq $submits.Count -and $again.Count -eq $saved.Count -and $againSaved.Count -eq $again.Count -and
-            $mappedLines.Count -ge 2 -and $mappedSaved.Count -eq $mappedLines.Count -and
+            $mappedLines.Count -ge 2 -and $mappedSaved.Count -eq $mappedLines.Count -and $afterLines.Count -ge 2 -and $afterSaved.Count -eq $afterLines.Count -and
             $notSaved.Count -eq 0 -and -not $has1224 -and $refused.Count -eq 0 -and $drafts -eq 0 -and -not $proposalsWait -and $loopRuns -ge 10 -and $mapped
         Add-Result -Id "VM1" -Title "Wiki metadata while git reads it" -Expect "every submit and every submit again answers Saved; no os error 1224 anywhere; no proposal; no draft file left" `
-            -Status $(if ($ok) { "pass" } else { "fail" }) -Output $text `
-            -Observed "a wiki of $moduleNotes module notes, notes.jsonl $bytes bytes, committed to git; a loop of git status ran $loopRuns times in its own process; submits answered Saved: $($saved.Count) of $($submits.Count) (72 asked: 12 bridges, 6 notes each), submits again: $($againSaved.Count) of $($again.Count); with the three files mapped across one more note: $($mappedSaved.Count) of $($mappedLines.Count) answers Saved (mapped: $mapped); lines that did not answer Saved: $($notSaved.Count)$(if ($notSaved.Count) { ' (first: ' + $notSaved[0] + ')' }); '1224' in a worker's answer or a new log line: $has1224; get_proposals: '$(& $line 'get_proposals')'; draft files left: $drafts; workers still running at the end: $(& $line 'workers still running')"
+            -Status $(if ($ok -and -not $rigFaults) { "pass" } else { "fail" }) -Output $text `
+            -Observed "$(if ($rigFaults) { 'RIG FAULT, the case did not test the build: ' + ($rigFaults -join '; ') + '. ' })a wiki of $moduleNotes module notes, notes.jsonl $bytes bytes, committed to git; a loop of git status ran $loopRuns times in its own process; submits answered Saved: $($saved.Count) of $($submits.Count) (72 asked: 12 bridges, 6 notes each), submits again: $($againSaved.Count) of $($again.Count); with the three files mapped across one more note: $($mappedSaved.Count) of $($mappedLines.Count) answers Saved (mapped: $mapped), the same note again with nothing mapped: $($afterSaved.Count) of $($afterLines.Count) Saved; lines that did not answer Saved: $($notSaved.Count)$(if ($notSaved.Count) { ' (first: ' + $notSaved[0] + ')' }); '1224' in a worker's answer or a new log line: $has1224; get_proposals: '$(& $line 'get_proposals')'; draft files left: $drafts; workers still running at the end: $(& $line 'workers still running')"
     } finally {
         Remove-GuestProjects "vm-vault"
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$out' -ErrorAction SilentlyContinue" | Out-Null

@@ -61,7 +61,8 @@ No test file reaches this code within three steps.
 - The secret's row keeps the control's height in every state, so the page does not jump when it changes.
 - A select's list is not drawn here. The control only asks for it, and a missing `controls` handle falls back to read-only text.
 - Widths come from the settings layout constants, so changing them changes every settings row.
-- No test file reaches this code.
+- A switch row uses `Side::Fit`, and its lock reason or news goes under the help, not under the control, so a long caption cannot widen the control's side.
+- A secret without a saved value and without a text input in `controls` draws nothing.
 
 ## See also
 

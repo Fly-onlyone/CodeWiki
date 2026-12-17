@@ -86,9 +86,9 @@ cargo test -p cw-wiki --test pipeline
 
 `Repo` has no test of its own beyond an inline test in `crates/cw-wiki/src/plan.rs`. It is held by the suites that generate whole wikis for fixture repositories (pipeline, explanations, health, decisions and agent docs).
 
-Through them, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, test code and generated Go code getting no notes, a Python package's `__init__` not counted as a module, units outside Rust named from their layout and manifests, notes that follow their unit when it changes folder, and suite and workflow notes planned only when the repository has tests or workflow files. They would fail if `Repo` put a symbol in the wrong unit or let test code rank as a concept. The health suite uses the same lookups for dead code and cycles, so a wrong parent or child table shows there too.
+Through them, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, the calls of a function listed in source order (a module note shows `enabled` calling `parse` before `read`), and test code getting no notes. A Python package without `__init__` files is one unit, a Python `src` layout resolves its imports, and a pnpm workspace gets a unit for each package. Units outside Rust are named from their layout and manifests, notes follow their unit when it changes folder, and suite and workflow notes are planned only when the repository has tests or workflow files. They would fail if `Repo` put a symbol in the wrong unit or let test code rank as a concept.
 
-Left unprotected: no test checks `rank_of` for an unknown symbol, the order of `children_of` (the code never sorts), or `top_modules` for a unit that has no root beyond the cases the fixtures happen to build. The test map held by `Repo::at` is checked through the test notes, not here.
+Left unprotected: no test checks `rank_of` for an unknown symbol, the order of `children_of` (the code never sorts), generated Go code, or `top_modules` for a unit that has no root beyond the cases the fixtures build. The test map held by `Repo::at` is checked through the test notes, not here.
 
 ## Gotchas
 

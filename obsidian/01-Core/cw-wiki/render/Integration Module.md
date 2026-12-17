@@ -52,7 +52,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests render integration notes for some fixtures, and one checks that an integration note says what is taken and at which version. The per-language skeletons have no test I could find that pins their exact shape. A change to the Kotlin, C# or C++ output would not be caught by a named test.
+The pipeline tests render integration notes for some fixtures, and one checks that an integration note says what is taken and at which version. The health test builds a wiki for a small fixture with an internal crate dependency only, so it produces no integration note and adds nothing here. The per-language skeletons have no test I could find that pins their exact shape. A change to the Kotlin, C# or C++ output would not be caught by a named test.
 
 ## Gotchas
 

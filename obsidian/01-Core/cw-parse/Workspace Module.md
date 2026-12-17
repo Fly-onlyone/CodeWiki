@@ -86,12 +86,12 @@ The inline tests feed manifest texts, a lock file and a list of crates to the fu
 They hold in place:
 
 - `parse_manifest` reads the package name, swaps `-` for `_`, lists `deps` from `[dependencies]` only, and lists `code_deps` with dev and target-specific tables, sorted and without repeats. A library is told by its `src/lib.rs`, and a virtual workspace manifest gives nothing.
-- `dependency_specs` returns dependencies in name order and merges one that several tables name. A `workspace = true` entry takes its version from the workspace and adds the member's features. Default features are off if any entry turns them off, a renamed package keeps its real name, a path dependency has an empty version, and without the workspace text the shared version is empty. Text that is not TOML gives an empty list.
+- `dependency_specs` returns dependencies in name order and merges one that several tables name. A `workspace = true` entry takes its version from the workspace and adds the member's features. Default features are off if any entry turns them off, a renamed package keeps its real name, a path dependency has an empty version. Text that is not TOML gives an empty list.
 - `locked_versions` keeps every version of a package in file order, and bad TOML gives an empty map.
-- `package_description` folds a multi-line description to one line and gives nothing when there is none.
+- `package_description` folds a multi-line description to one line.
 - `module_path` maps `lib.rs`, `mod.rs`, plain files, `main.rs` of a crate with a library, `tests`, a root crate, `src/bin` files and `build.rs` to the module names.
 
-The `cw-wiki` tests scan fixture repositories and check the wiki built from these facts, so a wrong module path or package list would show there as a wrong note. Several of them (briefing, submit, agent docs, decisions) use the scan only as setup.
+The `cw-wiki` tests scan fixture repositories and check the wiki built from these facts, so a wrong module path or package list would show there as a wrong note. The health tests build a workspace of two crates, one depending on the other by path, and need qualified names such as `shapes::...` to be right. Several other tests use the scan only as setup.
 
 Left unprotected: `has_bin` and the `[[bin]]` key are never asserted, `owning_crate` is tested only through `module_path`, and a crate nested inside another crate's folder, a path that is not repo-relative, and a dependency with both a version and a git source are not checked.
 

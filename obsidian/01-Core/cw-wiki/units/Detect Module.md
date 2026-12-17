@@ -72,7 +72,9 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The test-file tests check that C and C++, C# and Go test files are recognised, and the test map tests rely on this for every language. The briefing and health tests use the same checks to leave test code out of what they report.
+The test-file tests check that C and C++, C# and Go test files are recognised, and the test map tests rely on this for every language. The briefing tests use the same checks to leave test code out of what they report.
+
+The health tests reach the module through the dead-code and cycle checks, on Rust fixtures. They hold that test-only items (a `#[cfg(test)]` module and constant) are never reported dead, and that a file in a crate's `tests` folder, with its own private method of a common name, does not count as a caller of the library's method and so does not create a false cycle. They do not touch the other languages' rules.
 
 Not pinned down one by one: each Kotlin and Java suffix rule, the Kotlin and C# entry signatures, and the list of linked C test libraries.
 

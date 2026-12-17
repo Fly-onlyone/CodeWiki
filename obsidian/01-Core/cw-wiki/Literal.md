@@ -50,13 +50,13 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-An inline test holds the promise of `Literal` on a sample with plain, raw, byte and character literals, comments and a nested block comment. The literals come out in order with their values as written, and a raw string keeps its inner quotes and braces. Its `open` and `close` cut the exact text from the source, including the closing hash. The line of its opening is right, and `literal_at` finds it from its opening offset. The masked code stays the same length and line count as the source, and the text of strings and comments is blanked while a lifetime such as `'static` survives.
+An inline test holds the promise of `Literal` on a sample with plain, raw, byte and character literals, comments and a nested block comment. The literals come out in order with their values as written, and a raw string keeps its inner quotes and braces. Its `open` and `close` cut the exact text from the source, including the closing hash. The line of its opening is right, and `literal_at` finds it from its opening offset. The masked code keeps the length and line count of the source, text of strings and comments is blanked, and a lifetime such as `'static` survives.
 
-Another inline test shows that a test attribute written inside a string is no test, which is the reason literals are cut out first.
+Another inline test shows that a test attribute written inside a string is no test, which is why literals are cut out first.
 
-The contracts, coverage, refactor, security, test-map, health and briefing tests use literals only as a side effect, when they read the first argument of a call or a route path, or scan test files. They would fail if a literal were missed or misplaced, but they name no `Literal` rule.
+The contracts and security tests use literals as a side effect. The contracts test reads route paths and URLs from the first argument of a call. The security test finds a secret, a plain-HTTP URL, a SQL string and a command built with `format!`, and sees nothing in a comment. The test-map tests find test functions and test-only regions in the same scan. They would fail if a literal were missed or misplaced, but they name no `Literal` rule. The health, briefing, coverage and refactor tests reach the scan only by indexing a Rust fixture.
 
-Unprotected: an unterminated string that ends at the end of the file, C strings, escaped quotes in a plain string beyond the one byte-string case, and offsets after non-ASCII text have no case of their own.
+Unprotected: an unterminated string that ends at the end of the file, C strings, and offsets after non-ASCII text have no case of their own.
 
 ## Gotchas
 

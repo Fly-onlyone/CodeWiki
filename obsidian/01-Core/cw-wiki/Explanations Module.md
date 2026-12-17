@@ -111,7 +111,9 @@ The tests under `crates/cw-wiki/tests/explanations/` run the whole queue-and-sub
 - CRLF line endings and raw byte hashes do not make a note look behind.
 - A batch decision by a reviewer records who decided.
 
-Unprotected: `approve`, `reject` and `hold` are reached mostly through the server and the app. The undo is tested for the registry save only; a failure while writing the note or the pictures file has no test.
+Other suites touch the module from outside. A health test checks that drift looks only at the agent's sections. The plugin tests check that the skills name the limits and answers `submit` gives.
+
+Unprotected: `approve`, `reject` and `hold` are reached mostly through the server and the app. The undo is tested for the registry save only; a failed write of the note or the pictures file has no test.
 
 ## Gotchas
 

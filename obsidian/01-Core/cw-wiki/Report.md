@@ -64,11 +64,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests that run a whole sync check the report as the user sees it: what a sync wrote, removed, moved or kept, and the summary lines about gone and moved subjects, including that nothing written by a person is deleted. They also check the counts of waiting notes: notes never explained, notes behind the code, and explained notes that lack only the section about their tests (`incomplete`, which is left out when zero).
+The tests that run a whole sync check the report as the user sees it:
 
-The lint breakdown is checked on a generated fixture: the counts of the rules add up to the warning total, each rule names between one and five notes, and a report saved before the breakdown still reads, with no rules. The tests run the full generate path on sample repositories in temporary folders, so a wrong group or a missing line is noticed there. The health and decisions suites use the sync only to build their fixtures and do not read the report.
+- a first run writes notes and reports a link rate of one, with nothing proposed or removed, and a second run writes nothing;
+- a note its owner edited shows up in `proposed`, and an explanation that is behind shows up in `behind`, or in `behind_edited` when its owner changed the note;
+- notes moved with their subject are in `moved`, those with two possible ends in `possible_moves`, and those kept although their subject is gone in `kept_gone` with the reason (not committed, not saved, waiting in a retire proposal). A note nobody wrote in is in `removed`;
+- the summary line about an explained note that the plan dropped;
+- the counts of notes never explained and, when there are any, those that lack only the tests section.
 
-What they leave open: the exact wording of every summary line, and the cut at five paths of the summary, are checked only where a test happens to read them; a sentence for a rare group can change without a failing test. The `more` count of a lint rule is not checked, and neither is `mark_approved` for a path no proposal of the run was made for.
+The lint breakdown is checked on a fixture: the counts of the rules add up to the warning total, each rule names between one and five notes that end in `.md`, and a report saved before the breakdown still reads, with no rules.
+
+The health and decisions suites use the sync only to build their fixtures and do not read the report.
+
+What they leave open: the exact wording of every summary line, and the cut at five paths of the summary, are checked only where a test happens to read them. The `more` count of a lint rule is not checked, and neither is `mark_approved` for a path no proposal of the run was made for.
 
 ## Gotchas
 

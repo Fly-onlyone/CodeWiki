@@ -56,7 +56,7 @@ The parser tests in `crates/cw-parse/src/actions/tests.rs` guard the three shape
 
 One test pins how the key `on` is read: the plain key, the quoted key and the key `true` all give the same event, and the parser, with its default options and with strict booleans, keeps `on` as text. If a parser upgrade went back to reading `on` as a boolean, the plain case would still pass through the `true` fallback, but this test would flag the change.
 
-The other test files that reach this type, such as the briefing, hook and pipeline tests, run the code that uses it but do not check its shape. A filter on an event outside the list of filter keys is silently left out, and one test uses such a key (`other`) to show it is dropped.
+The other test files that reach this type, such as the briefing, hook, health and pipeline tests, run the scan that reads workflows but do not check the shape of a trigger. The health fixtures hold no workflow at all. A filter on an event outside the list of filter keys is silently left out, and one test uses such a key (`other`) to show it is dropped.
 
 ## Gotchas
 

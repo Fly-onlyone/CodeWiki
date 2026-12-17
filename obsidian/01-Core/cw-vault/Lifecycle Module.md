@@ -73,9 +73,9 @@ The inline tests are pure: they build a manifest entry in memory and call `state
 - A note a person edited is never given `Regenerate`, for any state and input.
 - An unchanged input keeps a note, a changed one regenerates it, merges it when an agent explained it, or proposes when a person edited it, unless that input was rejected before.
 
-The pipeline tests (`crates/cw-wiki/tests/pipeline.rs`) run the same decisions through a real sync on a fixture repository and check what lands on disk: a second run writes nothing, a source change rewrites only the affected notes, and a hand-edited note gets a proposal and is left untouched. The explanation tests in `crates/cw-wiki/tests/explanations/submit.rs` check that a sync leaves an explained note alone and that a note its owner edited gets a proposal. `crates/cw-wiki/tests/health.rs` and `crates/cw-wiki/tests/briefing.rs` use the states when they count drift and stale wikis. `crates/cw-wiki/tests/test_files.rs` runs an update as setup and checks the test map, not notes.
+The pipeline tests (`crates/cw-wiki/tests/pipeline.rs`) run the same decisions through a real sync on a fixture repository: a second run writes nothing, a source change rewrites only the affected notes, and a hand-edited note gets a proposal and is left untouched. The explanation tests in `crates/cw-wiki/tests/explanations/submit.rs` check that a sync leaves an explained note alone. In `crates/cw-wiki/tests/health.rs`, one test saves an agent's text into a note, then checks that the drift report looks only at the agent's sections, not at what the rules wrote. `crates/cw-wiki/tests/briefing.rs` uses the states for stale wikis. `crates/cw-wiki/tests/test_files.rs` runs an update as setup and checks the test map, not notes.
 
-Unprotected: that `Merge` really leaves the agent's text alone (the weave step's tests hold that), and the state of a note edited by hand after an agent explained it, which is only `HumanEdited` and has no case of its own.
+Unprotected: that `Merge` really leaves the agent's text alone (the weave step's tests hold that), and a note edited by hand after an agent explained it, which is only `HumanEdited` and has no case of its own.
 
 ## Gotchas
 

@@ -93,18 +93,17 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests of this file cover the path-and-text decisions that come before the parse: `looks_cpp`, the language of a `.h`, the module a file belongs to, and the meaning of an `#include`. They build a `CPlan` from in-memory files and assert on its result. Read the note [[CPlan]] for the exact promises.
+The inline tests of this file (in `crates/cw-parse/src/cfamily/tests.rs`) cover the path-and-text decisions that come before the parse: `looks_cpp`, the language of a `.h`, the module a file belongs to, and the meaning of an `#include`. They build a `CPlan` from in-memory files and assert on its result. Read the note [[CPlan]] for the exact promises.
 
-The second phase, `merge`, has no inline test. It is held by the `cw-wiki` tests (briefing, health, pipeline, test files and test map), which scan small C and C++ repositories and read the written notes. The ones that matter here:
+The second phase, `merge`, has no inline test. It is held by end to end tests in `cw-wiki`, which scan small C and C++ repositories and read the written notes. The ones that matter here are in `crates/cw-wiki/tests/pipeline/languages_b.rs` and `crates/cw-wiki/tests/testmap/c_cpp.rs`, outside the files the brief lists:
 
 - A header and its source become one module, and a class declared in a header and defined in a source becomes one type with the methods of both and both files listed.
 - A class of pure virtual members is an interface that its subclass implements.
 - A template function of a header is one symbol, and a call to it is found.
 - A typedef'd struct is one type.
-- The test map pairs a header with its source for C and C++ (`add_c_pair_dependents`).
-- The health checks see a C header's functions as the public API.
+- The C and C++ test map finds the tests a change can break.
 
-What a failing test tells you: a pipeline failure names a note whose text changed, so look at which fact vanished, a method, a file or a call, and trace it back to `merge`.
+The health, briefing and note-explaining tests listed in the brief use Rust and other fixtures, so they reach `merge` only through the dependency graph and say nothing about it. What a failing pipeline test tells you: a note's text changed, so look at which fact vanished, a method, a file or a call, and trace it back to `merge`.
 
 Left unprotected: the three-hop include reach for merging a declaration with a definition in another module has no test, and neither does the visibility lowering of macros and statics, the rewrite of calls to renamed symbols, or the `_2` suffix of module names that still collide. A bug there changes notes without any test noticing.
 

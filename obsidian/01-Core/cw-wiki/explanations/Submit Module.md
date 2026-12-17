@@ -69,7 +69,7 @@ cargo test -p cw-wiki --test pipeline
 
 The explanation tests check the submit path end to end on fixture wikis. They hold in place what is refused and why (each fault named, nothing written), the base check, the sync-first answer when code changed, the line endings and pictures, the tests section being allowed only where tests reach, a note its owner edited becoming a proposal, and a submit that sends only some sections leaving the note behind with a message that names the files. One test breaks the save of the registry file and checks that the submit fails with the note, its pictures file and its record exactly as they were, and that the same submission goes through once the save works.
 
-The plugin, briefing, health and pipeline tests use submit to make explained notes and then check what the rest of the wiki does with them, such as notes behind the code, moved or retired.
+The plugin, briefing, health and pipeline tests use submit to make explained notes and then check what the rest of the wiki does with them. The health test sends one agent section and then checks that documentation drift looks only at that section: the rules' own sections, build output the scan skips and a note path in the vault raise no dead path, while a real dead path in the agent's text does. Other tests check notes behind the code, moved or retired.
 
 Unprotected: the exact wording of most issue messages, and the undo for a failure while writing the note file or the pictures file, which the tests do not cause. A crash between the note write and the metadata save is not tested either.
 

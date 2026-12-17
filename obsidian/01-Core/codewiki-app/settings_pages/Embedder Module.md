@@ -59,8 +59,9 @@ No test file reaches this code within three steps.
 
 - Ollama accepts a model name without a tag as its latest tag, so `lists` also matches the name with `:latest` added. Other servers need an exact match.
 - If the chosen model is not in the server's list, it is still offered at the top of the dropdown, with a warning that the server does not list it. llama.cpp and mistral.rs would embed with the model they hold under the chosen name.
-- A key is stored encrypted for the Windows user and is never shown again.
-- A new embedder only takes effect for search at once. Stored vectors are rebuilt at the next Sync, and search is full-text only until then.
+- A key is stored encrypted for the Windows user and is never shown again. The line saying so appears only for servers that have a key row (not for Ollama or mistral.rs).
+- A new embedder takes effect for search at once. Stored vectors are rebuilt at the next Sync, and search is full-text only until then.
+- The model select keeps `typeahead` off, since a choice goes to the backend.
 
 ## See also
 

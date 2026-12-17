@@ -76,9 +76,9 @@ cargo test -p cw-wiki --test testmap
 
 No test calls `Sink` on its own. The inline tests in `crates/cw-parse/src/lang.rs` check the helpers beside it (module names for Python files, TypeScript specifier lookup and package names, NuGet ids and C# package names, text cleaning), not `Sink`.
 
-`Sink` is held only through the extractors that use it. Their tests parse sample files and check what comes out: symbols with their spans, calls with their place in the source and method flag, value and type references, imports with aliases and globs, and inheritance. The Python and TypeScript tests do this, and the other languages do the same in their own files. If `Sink` changed the shape of a call, a reference or an inherit fact, those tests would fail, but they would name the extractor, not `Sink`.
+`Sink` is held only through the extractors that use it. Their tests parse sample files and check what comes out: symbols with their spans, calls with their place in the source and method flag, value and type references, imports with aliases and globs, and inheritance. If `Sink` changed the shape of a call, a reference or an inherit fact, those tests would fail, but they would name the extractor, not `Sink`.
 
-The `cw-wiki` tests (health, pipeline, explanation and test map) reach it through a scan of fixtures and assert on the wiki.
+The `cw-wiki` pipeline, explanation and test map tests reach it through a scan of fixtures and assert on the wiki. The health tests scan Rust fixtures only, and Rust has its own parser, so they do not touch `Sink`.
 
 Left unprotected: no test says that the same path for the same owner is stored once, that a single uppercase letter is not a type reference, that `inherits` skips a parent outside the file's module, or that an import with an empty path does nothing. A change to any of these would pass unless some sample file happens to rely on it.
 

@@ -63,7 +63,7 @@ cargo test -p cw-wiki --test pipeline
 
 Unit tests inside `crates/cw-core/src/model.rs` hold the detection rules in place. One checks the extension table: it is case-blind, `.h` is C, the C++ extensions give C++, Kotlin scripts are Kotlin, a Gradle script (`.gradle.kts`) is `Other`, the written name reads back through `parse` for the checked languages, and `has_symbol_support` and `is_c_family` answer as described. Another checks `file_level_name`: a table of paths with their display names, and a table of paths that must give nothing (parsed languages, data, prose, images, files with no extension).
 
-End to end tests in `crates/cw-wiki/tests/pipeline.rs` run a repository of Swift and AXAML files, and a mixed repository, through the whole pipeline, so a file with a display name is mapped at file level and a Rust file keeps its notes. The health tests index small Rust repositories, so they depend on Rust detection, and the pipeline file that explains notes only passes a `Language` to a stand-in description helper without checking it.
+End to end tests in `crates/cw-wiki/tests/pipeline.rs` run a repository of Swift and AXAML files, and a mixed repository, through the whole pipeline, so a file with a display name is mapped at file level and a Rust file keeps its notes. The health tests in `crates/cw-wiki/tests/health.rs` index small Rust repositories, so they depend on Rust detection and nothing else. The pipeline file that explains notes only passes a `Language` to a stand-in description helper, which ignores it.
 
 Left unprotected: `parse` of every variant (only a few are round-tripped), Java, Python and JavaScript extension lists beyond a sample, and the rule that an unknown name reads back as `Other`.
 

@@ -45,7 +45,9 @@ The repository has these kinds of tests:
 
 - Tests inside the code: Rust unit tests next to the functions they check. They run on every commit with the workspace command above.
 - Tests in a crate's own `tests` folder: they use the crate's public surface, often through a real process, a real socket or a temporary git repository. They run with the same command, and each has a suite note listed below.
-- A script for a release in a clean Windows guest, `scripts/vm/test-release.ps1`. It restores a checkpoint of a virtual machine, installs the packaged release, uses the app as a user would, uninstalls it, and keeps screenshots, a recording and a results file under `report`. It decides only what a program can decide, such as exit codes, files and processes; whether a page was drawn right is for a person reading the screenshots. Options choose a graphics card share, a hardened guest, an older package for the update case, a published tag to download and compare, the Claude Code plugin cases, or a list of cases to run (`-Only`) or skip (`-Skip`). `-NoGpuSubset` runs the shorter pass for a guest without a graphics card: only the cases that draw or move, plus the setup they stand on. `-GuideShots` also photographs the app for the user guide. `-Previous` compares the run's timing with an earlier report.
+- A script for a release in a clean Windows guest, `scripts/vm/test-release.ps1`. It restores a checkpoint of a virtual machine, installs the packaged release, uses the app as a user would, uninstalls it, and keeps screenshots, a recording, a results file and a timing table under `report`. It decides only what a program can decide, such as exit codes, files and processes; whether a page was drawn right is for a person reading the screenshots. Options choose a graphics card share, a hardened guest, an older package for the update case, a published tag to compare, the Claude Code plugin cases, or cases to run (`-Only`) or skip (`-Skip`). `-NoGpuSubset` runs the shorter pass for a guest without a graphics card. `-GuideShots` also photographs the app for the user guide. `-Previous` compares timing with an earlier report.
+- Cases for bugs of past releases in the same script: many notes submitted at once while git reads the wiki folder, a search that must list notes, and a scan of a large generated TypeScript repository whose time is recorded (`-ScanFiles`, `-ScanBudgetSeconds`).
+- A last case reads every Error line the guest's programs logged and fails on one that no case expects.
 - Manual checks of the running app, done before a release.
 
 The commands, the counts and the list of unreached files above are facts written by rule from the code.
@@ -66,9 +68,10 @@ The commands, the counts and the list of unreached files above are facts written
 - The list of files no test reaches comes from the dependency graph. A file in it has no test that can reach it through imports. It is not a measured coverage figure.
 - A test the index cannot follow, such as a script or a process another test starts, may run a listed file anyway. A build script is the usual example.
 - A file not in the list has a test that reaches it. That says nothing about how well the test checks it. The suite notes say what each suite protects.
-- The release script needs Hyper-V, a prepared virtual machine with its checkpoint, and a built package. It cannot run on a plain build machine, and the workspace command does not run it.
+- The release script needs Hyper-V, a prepared virtual machine with its checkpoint, and a built package. The workspace command does not run it.
 - Most release script cases build on the ones before them, so running one case alone works only for those that can stand alone. A selection with `-Only` always gets the error-line check (ER9) added.
-- The no-graphics-card list in the script holds only cases proved on a guest; newer cases in it are marked as not yet run there, so prove them with `-Only` first.
+- The no-graphics-card list holds only cases proved on a guest. Cases of 0.9.0 and 0.9.1 in it are marked as not yet run there, so prove them with `-Only` first.
+- The large-repository case only records its time unless a budget is given, so by default it does not fail on slowness.
 
 ## See also
 

@@ -63,6 +63,8 @@ cargo test -p cw-wiki --test pipeline
 
 The moves and gone pipeline tests protect these promises: an explanation follows its subject to a new place; a type that moves between crates leaves the vault consistent; a move with two possible ends carries nothing; git can name the right end among several; a moved note keeps a name that is unique in the vault. The unit test checks that notes follow their unit when its folder changes, and another that an explained Python module survives a change of module path.
 
+The health test regenerates a wiki after a source edit but moves nothing, so it only shows that an unmoved note stays where it is.
+
 The tests do not cover the pattern kind or the picture rename on a unit move in detail. Neither do they cover the case where the target place is occupied by a file outside the manifest.
 
 ## Gotchas

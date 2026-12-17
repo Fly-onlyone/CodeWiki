@@ -4,7 +4,7 @@ tags: [core, codewiki-files]
 
 # CodeWiki (codewiki-files)
 
-> PowerShell and Batch source of the repository with 24 source files, mapped at file level.
+> PowerShell and Batch source of the repository with 26 source files, mapped at file level.
 
 ## What it does
 
@@ -12,7 +12,7 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 9377 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 10587 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 1895 lines
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
 - `scripts/release-notes.ps1` — PowerShell, 221 lines
@@ -36,11 +36,11 @@ Inside the guest, `guest/agent.ps1` is a long-running helper that runs the scrip
 
 ## Items
 
-Holds 24 source files with 13716 lines in 3 folders: 22 in PowerShell and 2 in Batch.
+Holds 26 source files with 15102 lines in 3 folders: 24 in PowerShell and 2 in Batch.
 
 Folders:
 
-- [[Scripts Folder]] — 24 source files, 13716 lines
+- [[Scripts Folder]] — 26 source files, 15102 lines
 
 ## Gotchas
 
@@ -49,7 +49,9 @@ Folders:
 - Only a script that ends by timeout has its child processes killed. One that ends by itself leaves its children alone, because an uninstaller returns at once while a copy of it goes on deleting.
 - The host asks the guest for state with `probe.ps1 -Quick` while the app runs. The full probe is slow.
 - The rig decides only what a program can decide, such as exit codes, files and processes. Whether a page looks right is for whoever reads the screenshots.
-- There is no fixed sleep in a case. It waits for a condition, with a deadline.
+- There is no fixed sleep in a case. It waits for a condition, with a deadline. `-Pace` multiplies every wait on a slow host.
+- The list of cases for a guest without a card (`$NoGpuCases`) is written by hand in `scripts/vm/test-release.ps1`. A new case that draws or moves must be added to it, or that pass skips it.
+- `-Skip` takes wildcards (such as `OL*`), and `-Only` adds case ER9 on its own.
 - `release-notes.ps1` warns, and does not stop, when the highlights file for the version is missing.
 - `test-release.ps1` with `-Plugin` copies the host's Claude login token into the guest and takes it back before the run ends.
 

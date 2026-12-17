@@ -63,7 +63,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The scan tests inside `crates/cw-parse/src/scan.rs` are split by language (C and C++, C#, Go, JavaScript and TypeScript, JVM, Python) and guard how files, symbols and edges are found. The `cw-wiki` pipeline, health and test-map tests build wikis from small repositories, so they check that the facts produce the expected notes, JavaScript and Python units, and test maps.
+The scan tests inside `crates/cw-parse/src/scan.rs` are split by language (C and C++, C#, Go, JavaScript and TypeScript, JVM, Python) and guard how files, symbols and edges are found. The `cw-wiki` pipeline, health and test-map tests build wikis from small repositories, so they check that the facts produce the expected notes, JavaScript and Python units, and test maps. The health tests feed the facts of a fixture crate to the dead-code, drift and file-score checks, so a wrong symbol or edge would show there as a false alarm or a missed one.
 
 They check the effects of the facts more than the struct itself. Very large repositories and unusual layouts are not covered.
 

@@ -13,9 +13,9 @@ These are the tests of the wiki engine, outside the large pipeline file that has
 - The agents' queue: what waits, in which order (behind the code, never explained, incomplete), claims between agents, how a submission is woven into a note, which faults refuse it, and that a note its owner edited gets a proposal instead of a write. A submission whose record cannot be saved leaves the note, its pictures and its record as they were. A command block is accepted in `Run it locally` of a workflow note, and a code block in `How it works` of the push-to-release guide is refused. A file with Windows line endings holds up no note.
 - What a submit remembers about the files an explanation was written from: a section sent alone keeps what the others were written from, and a gone file clears when the writer names it in `read`.
 - The test map: which test files reach which source files, in seven languages, the command that runs them, and the tests a change can break.
-- The briefing a session gets: the state of the wiki, when a sync is ordered, the line about waiting notes for each host, and the line that orders a review of proposals, only when auto review is on and no reviewer held them.
+- The briefing a session gets: the state of the wiki, when a sync is ordered, the line about waiting notes for each host, and the line that orders a review of proposals.
 - Git facts: history across moves and deletions, what is recoverable, and which commits put the wiki behind.
-- Analysis: dead code, health, hotspots, blast radius, change risk, coverage import, contracts, decisions, refactoring hints and security findings.
+- Analysis: dead code with its certainty and the cases that must not be called dead, file health scores, a cycle that means two sibling files, documentation drift and coverage, hotspots, blast radius, change risk, coverage import, contracts, decisions, refactoring hints and security findings.
 - The agent documents the wiki writes into a repository.
 
 They are mostly end to end tests of a function against a fixture repository.

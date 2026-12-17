@@ -58,7 +58,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-No test in this module's own file. The listed cw-wiki integration tests index small fixture repositories end to end, so they run this code only through the resolver when a fixture has glob imports. I found no check that names this module's behaviour. Nothing pins the hop limit, the `TooMany` cutoff, the `Many` index shape, or the drop of long chains.
+This file has no tests of its own. The tests of the glob index sit in `crates/cw-parse/src/resolve/tests.rs`, and they reach `Comp` and `GlobIndex` through the resolver. They build worlds of barrels, chains of barrels, diamonds, cycles, aliases, folder modules and opaque Go, Kotlin and C# namespaces. Each time they compare the indexed lookup with a mode that visits every glob target, and the answers must be the same. They also hold the depth limit of six globs, a segment with a colon, one ambiguous path that leaves an unrelated barrel indexed, the case with no room for names (the `TooMany` and open fallbacks, where a barrel tests each target), and the cost: a target that many modules glob is stored once, and a chain of globs costs a little for each link.
+
+The listed `cw-wiki` tests scan small fixtures end to end and check the wiki, so they run this code only when a fixture has glob imports. The health tests have none.
+
+Left unprotected: no test builds a very long chain to prove that the custom `Drop` of `Comp` avoids a stack overflow, and `Comp::provides` and `Comp::closure` are checked only through full lookups.
 
 ## Gotchas
 

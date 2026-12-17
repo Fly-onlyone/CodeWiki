@@ -50,17 +50,17 @@ The toolchain is `stable`. The workspace needs Rust 1.100, because GPUI 0.3.0 ca
 
 ## Gotchas
 
-- A bare `cargo deny check` also runs the license check. `deny.toml` lists no allowed licenses, so it refuses every crate. Run `cargo deny check advisories bans sources`.
-- A new RustSec advisory can fail CI with no change in the repository. Fix the dependency, or add the ID to `ignore` in `deny.toml` with a reason. The current ignores are unmaintained notices for crates that `gpui-kit` pulls in.
+- A bare `cargo deny check` also runs the license check. `deny.toml` lists no allowed licenses (by the owner's decision), so it refuses every crate. Run `cargo deny check advisories bans sources`.
+- A new RustSec advisory can fail CI with no change in the repository. Fix the dependency, or add the ID to `ignore` in `deny.toml` with a reason. The current ignores are unmaintained notices for crates that `gpui-kit` pulls in, and one for `chrono`, which `rmcp` and `schemars` also pull in. Remove an entry when its crate leaves the tree.
 - Code changed without its wiki fails CI. After a code change, run `cargo run -p codewiki -- update` in a tree with no stray files and commit `obsidian/` as a `docs(wiki)` commit.
 - Source files are hashed with CRLF read as LF, so a Windows checkout does not mark notes behind.
-- A release tag must match the workspace version in `Cargo.toml` (now 0.9.0), or the Release job stops. A tag with a pre-release part, such as `-rc.1`, is published as a pre-release.
+- A release tag must match the workspace version in `Cargo.toml` (now 0.9.1), or the Release job stops. A tag with a pre-release part, such as `-rc.1`, is published as a pre-release.
 - The Release job fails if the setup program was not built. It needs the Inno Setup compiler.
 - Dev builds keep only line tables for our crates, no debug information for dependencies, and no incremental cache. Debug builds once grew past 40 GB.
-- `vendor/gpui-base` is `gpui-base` 1.0.0 plus a patch (`[patch.crates-io]` in the root manifest). Upstream colors the hovered link; the patch adds its underline and keeps the outline calls, `set_reveal_inset` and `set_top_space`. When `gpui-kit` is bumped, drop the patch or copy the new release and patch it again.
+- `vendor/gpui-base` is `gpui-base` 1.0.0 plus a patch (`[patch.crates-io]` in the root manifest). When `gpui-kit` is bumped, drop the patch or port it again.
 - The Dockerfile copies `vendor`, because Cargo reads every `[patch]` of the workspace. The server in the image refuses to start on a public address without `CODEWIKI_TOKEN`.
 - Runs on a pull request cancel older runs of the same branch. Runs on main are never cancelled.
-- Clippy warns on an `unsafe` block with no `// SAFETY:` comment; with `-D warnings` that fails CI.
+- Dependabot leaves `gpui-kit` alone, since it is pinned exactly.
 
 ## See also
 

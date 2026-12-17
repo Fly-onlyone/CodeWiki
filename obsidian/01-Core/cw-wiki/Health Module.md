@@ -16,13 +16,15 @@ This module finds three kinds of trouble: code nothing uses, notes that no longe
 
 ## How it works
 
-`dead_code` marks a symbol as referenced when it has an incoming call, reference or implement edge. A type is alive when any of its methods is used. It skips modules, impls, macros, entry points (`main`, Go `main` and `init`, a C# `Main`, Kotlin overrides and operators, C loader entries such as `DllMain`), symbols marked `GENERATED_ATTR` (generated code is nobody's to delete), all items of a trait, public methods of types that implement a trait, and API: public in a library crate, an exported Go name outside `internal`, or what a C or C++ header declares. `is_test_symbol` counts an item marked `CFG_TEST_ATTR` (`#[cfg(test)]`) as a test. What remains is `Likely` only when the symbol is Rust, private and has no attribute that could register it. Otherwise it is `Possible`, with the reason in words.
+`dead_code` marks a symbol as referenced when it has an incoming call, reference or implement edge. A type is alive when any of its methods is used. It skips modules, impls, macros, entry points (`main`, Go `main` and `init`, a C# `Main`, Kotlin overrides and operators, C loader entries), generated code, items declared inside a function body, trait items, public methods of types that implement a trait, test and build-script code, and API: public in a library crate, an exported Go name outside `internal`, or what a C or C++ header declares.
+
+What remains gets a `Certainty` from `unused_because`. It is `Likely` only when the symbol is Rust, private, has no attribute that could register it, and no other method of its crate shares its name. A method with a shared name is `Possible`, because a call `.read(..)` on a receiver of unknown type may mean any of them and the resolver then records none. Everything else is `Possible`, with the reason in words.
 
 `doc_drift` goes through every note. A note whose subject is gone gets one `SubjectGone` finding and is checked no further. Other notes can report a cited source that is gone, a source that changed since a hand-edited note was reviewed, a wikilink that matches no note, and a backticked path that is not in the repository.
 
-The dead-path check depends on who wrote the note. A generated note no agent explained is skipped. A generated note an agent explained is checked only in the sections the agent wrote. Any other note is checked whole. `repo_path` reads a span from the repository root: a leading `./` goes, and a span with `..` names no path.
+The dead-path check depends on who wrote the note. A generated note no agent explained is skipped. A generated note an agent explained is checked only in the sections the agent wrote. Any other note is checked whole.
 
-`file_health` starts each source file at 10 and subtracts penalties for long files and functions, large types, high fan-out, mutual dependency, many parameters, undocumented or wide API, and dead code. The lowest score is 1. Mutual dependency uses only edges above `Confidence::Low`, so one guess does not tangle two files. Fan-out counts every edge.
+`file_health` starts each file at 10 and subtracts penalties for long files and functions, large types, high fan-out, mutual dependency, many parameters, undocumented or wide API, and dead code. The lowest score is 1. Mutual dependency ignores `Confidence::Low` edges.
 
 ## Items
 
@@ -83,24 +85,26 @@ cargo test -p cw-wiki --test test_files
 
 ## What the tests protect
 
-Inline tests hold the small readers of the module: the count of parameters without receivers or nested commas, which backticked spans look like repository paths, how a span is read from the repository root, and that fenced lines of a note are skipped.
+Inline tests hold the small readers of the module: the count of parameters without receivers or nested commas (also for Go, C# and Python signatures), which backticked spans look like repository paths, how a span is read from the repository root, and that fenced lines of a note are skipped.
 
 The tests in their own files run the three analyses on fixture repositories:
 
-- dead code: unused private items are found and used ones are not, with no false alarms; a private item used through a receiver or a constant stays alive;
+- dead code: unused private items are found as `Likely` and used ones are not; a private item used through a receiver, a macro, a constant or a private trait called through `&dyn` stays alive; items local to a function are never reported; a method whose name another method of its crate shares is at most `Possible`, while a truly unused one stays `Likely`;
 - test files and a crate's build script are neither dead nor risky code, and unit tests kept in a separate file credit their module and run with it;
-- file health: a file gets a score with reasons for what lowered it;
-- a cycle means two sibling files that use each other, and not a module with its parent;
-- documentation drift: coverage is counted, and drift of the kinds the module names is reported;
-- an explained note is checked only in the sections the agent wrote, and a note that waits to be retired is no note of the wiki.
+- file health: a file gets a score with reasons for what lowered it, and the worst file comes first;
+- a cycle means two sibling files that use each other, not a module with its parent, and not a guessed low-confidence edge;
+- documentation drift: coverage is counted, and dead paths, broken links and changed sources are reported;
+- an explained note is checked only in the sections the agent wrote, and a note that waits to be retired gives one `SubjectGone` finding.
 
 The briefing tests reach the module through the flow that decides what an agent is told.
 
-Unprotected: the `Likely` and `Possible` split for languages other than Rust, and the entry points of Go, C#, Kotlin and C, have little or no case here. The thresholds of each penalty in a score, the rule that a source change counts only for hand-edited notes, and an import specifier that must not read as a path are not asserted one by one.
+Unprotected: the `Likely` and `Possible` split for languages other than Rust, and the entry points of Go, C#, Kotlin and C, have little or no case here. The thresholds of each penalty in a score, and the `MissingSource` kind, are not asserted one by one.
 
 ## Gotchas
 
 - Only Rust symbols can be `Likely` dead. Other languages are `Possible`, because reflection and decorators are invisible to the index.
+- A Rust method that shares its name with another method of the same crate is never `Likely`, even if unused: the index cannot tell which one a call meant.
+- Items declared inside a function are never reported.
 - A module and the file that declares it with `mod` do not count as a mutual dependency.
 - A generated note that no agent explained is not checked for dead paths: it copies source comments, where paths are often examples, and the next sync rewrites it. Once an agent explains it, only the agent's sections are checked.
 - A source change counts as drift only for hand-edited notes. Generated notes are rewritten on sync.

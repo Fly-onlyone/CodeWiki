@@ -58,7 +58,7 @@ cargo test -p cw-wiki --test pipeline
 
 The unit test for enum text inside `crates/cw-core/src/model.rs` is the direct protection. It checks that `Module`, `TypeAlias`, `Macro`, `Class` and `Interface` read back through `parse` from `as_str`, and that class and interface count as types.
 
-`crates/cw-wiki/tests/health.rs` and `crates/cw-wiki/tests/pipeline/explained.rs` use kinds through whole runs on fixture repositories. The health fixtures hold traits, structs, methods, constants and functions, and expect each to be judged alive or dead by its kind. The pipeline tests expect type notes only for types. If a parser set a wrong kind, the findings or notes would change, but the tests do not name the kind that failed.
+`crates/cw-wiki/tests/health.rs` and `crates/cw-wiki/tests/pipeline/explained.rs` use kinds through whole runs on fixture repositories. The health fixtures hold traits, structs, methods, constants and functions, and expect each to be judged alive or dead by its kind (a private method of a type is no trait item, a trait item called through `&dyn` is alive). The pipeline tests expect type notes only for types. If a parser set a wrong kind, the findings or notes would change, but the tests do not name the kind that failed.
 
 Left unprotected: the round trip of the other kinds (function, method, struct, enum, union, trait, impl, const, static), `is_type` for them, and the rule that `parse` gives `None` for unknown text. A variant missing from `as_str` or `parse` may pass every test.
 

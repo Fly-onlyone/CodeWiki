@@ -65,6 +65,8 @@ cargo test -p cw-wiki --test pipeline
 
 The tests of the crate run whole syncs on sample repositories and read the generated notes. They hold in place that a code note with tests carries a `Tested by` section with the right suite links and commands, that code no test reaches says so in the exact words, that a crate with no tests of its own says how near the tests of others are, that suite notes list at most the cap of files and say how many more, that the guide to the tests tells how to run them and what they miss, and that odd names in test files and folders leave the vault lint clean. The explanation tests also hold that the agents' queue notices a note that lacks the section about tests, and that a note whose tests changed waits as behind.
 
+The health test generates a wiki for a small fixture whose only tests are inline, and reads only the unit note and the drift report. It does not check a `Tested by` section, so it adds no protection here.
+
 What they leave open: the caps on listed test names and protected notes are checked only where a sample is large enough to reach them, and the line between near and far tests is checked on a few shapes of dependency.
 
 ## Gotchas

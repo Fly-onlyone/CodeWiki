@@ -75,9 +75,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob search of the `Resolver`, and the scan tests in `crates/cw-parse/src/scan/tests/` write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce.
+The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob search of the `Resolver`, and the scan tests in `crates/cw-parse/src/scan/tests/` write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce. One health test pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere in the repository, gives exactly one Low confidence edge, and the cycle check ignores it.
 
-The resolve tests hold one promise: the glob index never changes an answer. Barrels, chains, diamonds, cycles, aliases and opaque Go, Kotlin and C# namespaces give the same result with the index as with a visit of every glob target. The search stops six globs away. A name the module defines beats its globs. A colon in a segment, or an ambiguous path, never hides an answer. With no room left for names, the resolver falls back to testing each target and answers the same. Work stays small: a barrel's names cost a few steps each, and a target that many modules glob is stored once.
+The resolve tests hold one promise: the glob index never changes an answer. Barrels, chains, diamonds, cycles, aliases and opaque Go, Kotlin and C# namespaces give the same result with the index as with a visit of every glob target. The search stops six globs away. A name the module defines beats its globs. A colon in a segment, or an ambiguous path, never hides an answer. With no room left for names, the resolver tests each target and answers the same.
 
 The scan tests hold in place:
 
@@ -87,7 +87,7 @@ The scan tests hold in place:
 - Per language: Python roots, TypeScript aliases and pnpm packages, Java and Kotlin in one package, C# namespaces, Go modules, and C and C++ header pairs, including a name that two headers declare, which stays unbound.
 - A scan run twice gives equal results.
 
-Left unprotected: the confidence ladder is checked only where a fixture hits it. The rule that tests, benches and examples are separate crates, Rust visibility in `by_bare_name`, and the drop of a self-calling edge have no named test. A failing scan test tells you an edge moved, not which lookup step moved it.
+Left unprotected: the confidence ladder is checked only where a fixture hits it. The rule that tests, benches and examples are separate crates, Rust visibility in `by_bare_name`, and the drop of a self-calling edge have no named test.
 
 ## Gotchas
 

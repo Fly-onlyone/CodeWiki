@@ -83,11 +83,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests inside the module pin down how files are grouped: which folder or unit a test file belongs to, which suite covers a file, which suite carries the unit's name, that a Rust test target split into module files keeps one suite, that a file of forty tests among others gets its own suite while one alone in its folder is not split, how names are split into words, a path with backslashes finding its suite, and which scripts and runner configurations are found and in what order, including that the repository's own vault and a nested vault's notes are left out and a plain folder named `obsidian` is ordinary content.
+The tests inside the module pin down how files are grouped: which folder or unit a test file belongs to, which suite covers a file, which suite carries the unit's name, that a Rust test target split into module files keeps one suite, that a file of forty tests among others gets its own suite while one alone in its folder is not split, how names are split into words, a path with backslashes finding its suite, and which scripts and runner configurations are found and in what order. The repository's own vault and a nested vault's notes are left out, and a plain folder named `obsidian` is ordinary content.
 
-The pipeline tests run a whole sync and show that a folder of tests gets a suite note beside its unit, that a note lists at most the file cap of files, that Go tests beside the code and a Python tests folder each get one suite, that a test file which becomes listed or stops being listed moves the explanation of a note behind or leaves it be, and that suite and Testing notes wait as never explained. The explanation tests show the same notes in the queue. The server tests reach this module through the impacted-tests and test-map answers.
+The pipeline tests run a whole sync and show:
 
-What they leave open: layouts of other languages than the samples use, and odd nesting of test folders, are checked only where a sample has them. The explanation, decision, health and agent-docs suites only run it as part of generating a wiki.
+- a Python package with a `tests` folder has one suite, and Go tests beside the code get a suite whose name changes when a folder of tests joins them;
+- a suite note lists at most 40 files and says how many more, and has no such line at exactly 40;
+- a test target split into module files keeps its suite note and its explanation, and the crate's own suite then lists the other files only;
+- a suite whose plan is dropped, because one test less joins it to its folder's suite, waits in a retire proposal instead of being deleted;
+- a listed file that stops reaching a note does not make an explained note behind, but an own source in a folder named `testing` still does.
+
+The other suites run the module only as part of generating a wiki. The health suite builds on it only by indexing.
+
+What they leave open: layouts of other languages than the samples use, and odd nesting of test folders, are checked only where a sample has them.
 
 ## Gotchas
 

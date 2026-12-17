@@ -82,7 +82,11 @@ cargo test -p cw-wiki --test health
 
 ## What the tests protect
 
-Almost every integration test of the crate builds a fixture repository and calls `reindex` or `update` first, so the service is run all the time as the set-up. What the tests then pin down is that its results are usable: the index holds facts, metrics, git history, decisions, coverage and notes that the later queries read. The briefing tests show the freshness rules around `is_stale`: a wiki missing, behind the code or up to date, a folder without git not called stale, a linked worktree judged from the main checkout, and a note that waits to be retired not counted as a note of the wiki. The health tests index fixtures and check the analyses that read the index. A test shows that an index that was never built is not opened as an empty one by the background job path. The embed job tests of the server run `update` and the embedding that follows it.
+Almost every integration test of the crate builds a fixture repository and calls `reindex` or `update` first, so the service runs all the time as set-up. What the tests then pin down is that its results are usable: the index holds the facts, edges, metrics, git history, decisions, coverage and notes that later queries read.
+
+The health tests are an example. They index small Rust crates and then expect dead code, cycles and file scores from what the index holds. One of them checks that the resolver records a low-confidence edge for a guessed call, which means that `reindex` stores edge confidence correctly.
+
+The briefing tests show the freshness rules around `is_stale`: a wiki missing, behind the code or up to date, a folder without git not called stale, a linked worktree judged from the main checkout, and a note that waits to be retired not counted as a note of the wiki and not searchable after `index_notes`. A test shows that an index that was never built is not opened as an empty one by the background job path. The embed job tests of the server run `update` and the embedding that follows it.
 
 Left unprotected: nothing checks `reindex` and `index_notes` as separate steps against each other, the early `built` key after a later failure, the summary that `update_in` logs, or a vault folder that cannot be read. A change there may pass every test that only needs a built index.
 

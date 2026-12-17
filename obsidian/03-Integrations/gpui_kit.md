@@ -45,13 +45,12 @@ No sign-in. It is a local library with no network access.
 
 ## Gotchas
 
-- The version is pinned with `=`. Upgrade on purpose, and check that the published `gpui-mui` crate supports the new kit version first. The lock file holds `gpui-kit` 1.0.0 from crates.io, GPUI 0.3.0 and `gpui-mui` 0.3.0, and `gpui-base` as the local copy: it has no registry source. A weekly workflow opens an issue when crates.io has a newer kit, because Dependabot ignores it.
-- The workspace needs Rust 1.100 for GPUI 0.3.0.
-- The kit's release colors a hovered link but does not underline it. `LinkHoverStyle` in the patched `gpui-base` adds the underline. The outline calls (`headings`, `block_top`), `set_reveal_inset` and `set_top_space` are the patch's too. After a kit upgrade, drop the patch or port it again.
+- The version is pinned with `=` in the app's manifest. Upgrade on purpose, and check that the published `gpui-mui` crate supports the new kit version first. The lock file holds `gpui-kit` 1.0.0 from crates.io, GPUI 0.3.0 and `gpui-mui` 0.3.0, and `gpui-base` as the local copy: it has no registry source. A weekly workflow opens an issue when crates.io has a newer kit, because Dependabot ignores it.
+- The workspace needs Rust 1.100 for GPUI 0.3.0, which calls `str::trim_prefix`.
+- The kit's release colors a hovered link but does not underline it. `LinkHoverStyle` in the patched `gpui-base` adds the underline. The outline calls (`headings`, `block_top`), `set_reveal_inset` and `set_top_space` are the patch's too. The root manifest patches `gpui-base` with `vendor/gpui-base`. After a kit upgrade, drop the patch or port it again.
 - `set_top_space` is drawn only by a scrollable text view, and the app asks for a redraw after it changes (`doc_view::notify_after_draw`). The room is handed back when find closes or the body becomes another view.
 - A font family the text system does not list falls back to the system font silently. `fonts::register` warns only in debug builds.
 - The toolkit paints the theme background over the whole window, which hides the backdrop. The app clears the root's background in a `window.defer` inside the window's build closure.
-- `FixedRem` in the zoom module has no `IntoElement` impl of its own: GPUI's blanket impl covers every element.
 - The toolkit cannot blur content. The glass look comes from the window backdrop plus partly transparent colors, so check text contrast against each theme.
 - The kit's own components draw a few Lucide icons. They load only because the asset chain ends in the kit's assets.
 - A window started for the tray waits for its first activation before the app shows it.

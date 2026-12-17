@@ -74,9 +74,15 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of the render module pin its text helpers only. `RenderCtx` itself is held by the suites that run the generator on fixture repositories: each kind of note comes out with the sections the vault linter requires, dependency and used-by bullets link only to notes that exist, and a second run writes nothing. Notes of tested code carry a `Tested by` section, and a crate with no tests of its own says how near the tests of others are. Suite, Testing and workflow notes are rendered, the file cap of a suite note holds, and names with odd marks do not break the linter. Line ends change no test fact.
+The inline tests of the render module pin its text helpers only. `RenderCtx` itself is held by the suites that run the generator on fixture repositories:
 
-The pipeline suites also hold what happens when rules render a note an agent explained: the agent's sections and pictures stay to the letter while the facts follow the code, and the note is marked behind when its sources change. A dead link of an agent's is mended into plain words. A note that moves with its code, or whose unit changes folder, keeps its explanation. A note of gone code is kept until git can bring it back, and an explained one waits in a retire proposal. A note its owner edited gets a proposal, not an overwrite. The explanation, decision, health and agent-docs suites reach the renderer the same way.
+- each kind of note comes out with the sections the vault linter requires, links in dependency and used-by bullets resolve (the link rate is one), and a second run writes nothing;
+- a module note shows its calls in source order and its items with their comments;
+- notes of tested code carry a `Tested by` section, and a crate with no tests of its own says how near the tests of others are;
+- suite, Testing and workflow notes are rendered, and the file cap of a suite note holds;
+- line ends change no test fact.
+
+The pipeline suites also hold what happens when rules render a note an agent explained. The agent's sections and pictures stay to the letter while the facts follow the code, and the note is marked behind when its sources change. A dead link of an agent's is mended into plain words. A note that moves with its code, or whose unit changes folder, keeps its explanation. A note of gone code is kept until git can bring it back. A note its owner edited gets a proposal, not an overwrite. The explanation, decision, health and agent-docs suites reach the renderer the same way.
 
 Left unprotected: summaries are checked only where a fixture quotes them. The cap on bullets and symbol names in dependency lists, the warning text of startup flows, and the rule that the home note lists hand-written folders only after `hand_zones` is set have no test aimed at them.
 

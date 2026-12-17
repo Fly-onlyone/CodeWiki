@@ -48,7 +48,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-No test reaches these two items by itself. The `cw-wiki` pipeline and test-map tests build JavaScript repositories with lock files and `package.json` files and check the resulting notes, so they would notice if a manager was clearly wrong. They do not check the priority when two lock files exist, a `packageManager` field with a hash or a prerelease, or the binary `bun.lockb`.
+No test reaches these two items by itself. The `cw-wiki` pipeline and test-map tests build JavaScript repositories with lock files and `package.json` files and check the resulting notes, so they would notice if a manager was clearly wrong. The health, test files and C, C++, C# and Go test-map tests scan fixtures with no JavaScript manager evidence, so they only run the scan past this code. Nothing checks the priority when two lock files exist, a `packageManager` field with a hash or a prerelease, or the binary `bun.lockb`.
 
 ## Gotchas
 

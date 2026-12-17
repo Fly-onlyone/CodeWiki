@@ -68,7 +68,7 @@ No test builds a `JsPackage` alone. The tests in `crates/cw-parse/src/jsbuild/te
 - A package manager test reads the `packageManager` field of a package through `json`, and checks that the field wins over a lock file.
 - The lock file tests do not go through `dependencies`: they hand a name and a requirement straight to the lock reader.
 
-The `pipeline`, test map, health and explanation tests of `cw-wiki` scan JavaScript and TypeScript workspaces. They check that the written notes name a dependency with its declared and locked version, and that the units follow the workspace. They check notes, not the order of the tables.
+The pipeline and test map tests of `cw-wiki` scan JavaScript and TypeScript workspaces. They check that the written notes name a dependency with its declared and locked version, that the units follow the workspace, and that test commands name the right package. They check notes, not the order of the tables. The health and explanation tests scan Rust fixtures with no `package.json`, so they only pass through this code.
 
 Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main`, `types` and `typings`, the condition order of `export_targets`, and a `*` pattern in `exports` have no direct test that I found. A string `exports` giving no subpaths is not pinned either.
 

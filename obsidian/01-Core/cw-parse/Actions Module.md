@@ -92,7 +92,7 @@ The tests inline in the module hold the promise that a workflow is read into the
 
 They also hold the limits. An empty file, a file with no mapping, a broken file, a duplicate key and a file indented with tabs each give one problem sentence that quotes nothing from the source. A file over the size limit, a file of nested aliases, a deeply nested file and a job with tens of thousands of names are read quickly or refused.
 
-The tests of `cw-wiki` read workflows through the whole wiki run: a note appears with its triggers, jobs and links, an unreadable or empty file still gets a note that says it could not be read and quotes nothing of the file, and odd or hostile file names and contents do not fail the lint. The plugin tests only check that the writer instructions name the CI sections. The hook test and the explanation test files reach this code only through the graph and do not read workflows.
+The workflow tests of `cw-wiki` (`crates/cw-wiki/tests/pipeline/workflows.rs`, run with the pipeline suite) read workflows through the whole wiki run: a note appears with its triggers, jobs and links, an unreadable or empty file still gets a note that says it could not be read and quotes nothing of the file, and odd or hostile file names and contents do not fail the lint. The plugin tests only check that the writer instructions name the CI sections. The hook test, the health tests (Rust fixtures only), the note-explaining tests and the other explanation test files reach this code only through the dependency graph and never read a workflow.
 
 Left unprotected: the exact values of the parser's budget, the cut of an unknown parser message at 200 characters, and each form of a number written in base 8 or 2.
 

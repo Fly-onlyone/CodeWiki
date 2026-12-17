@@ -95,14 +95,13 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob index, and the scan tests in `crates/cw-parse/src/scan/tests/` hold the edges and outside uses the whole resolver produces from a small repository. The `cw-wiki` test files scan fixtures too, but they check the generated wiki, not edges.
+The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob index, and the scan tests in `crates/cw-parse/src/scan/tests/` hold the edges and outside uses the whole resolver produces from a small repository. The `cw-wiki` test files scan fixtures too, but they check the generated wiki. One health test also pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere in the repository, gives exactly one Low confidence edge, and the file cycle check does not count it.
 
 The resolve tests promise one thing about the index: it never changes an answer. They build worlds of barrels, chains, diamonds, cycles, aliases, folder modules and opaque Go, Kotlin and C# namespaces, and compare the indexed lookup with a mode that visits every glob target. They also hold in place:
 
 - A search goes six globs deep and no further, and a name the module defines beats its globs.
-- A segment that holds a colon, or one ambiguous path, never hides an answer, and one such path leaves an unrelated barrel indexed.
-- With no room for names, a barrel tests each target and a union may provide any name, and the answers stay the same.
-- Work grows slowly: names read through a barrel cost a few steps each, a target that many modules glob is stored once, and a chain costs a little for each link.
+- A segment that holds a colon, or one ambiguous path, never hides an answer.
+- With no room for names, a barrel tests each target and the answers stay the same.
 - A bare name gives the same answer cached and scanned.
 
 The scan tests hold the edge rules: calls through a re-export are High confidence, outside uses carry their names, names never match across languages except C with C++, a bare method name matches only in a crate the caller depends on, and a scan run twice gives the same result.

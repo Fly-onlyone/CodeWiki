@@ -4,7 +4,7 @@ tags: [core, codewiki-files, folder]
 
 # Vm Folder
 
-> PowerShell source folder `scripts/vm` of `CodeWiki` with 17 source files, mapped at file level.
+> PowerShell source folder `scripts/vm` of `CodeWiki` with 19 source files, mapped at file level.
 
 ## What it does
 
@@ -12,7 +12,7 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 9377 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 10587 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 1895 lines
 - `scripts/vm/provision.ps1` — PowerShell, 182 lines
 - `scripts/vm/provision-gpu.ps1` — PowerShell, 95 lines
@@ -40,11 +40,11 @@ Switches shape the run. `-Only` and `-Skip` choose cases (`-Skip` takes wildcard
 
 Folder `scripts/vm`, inside [[Scripts Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 17 source files with 13001 lines in 2 folders: 17 in PowerShell.
+Holds 19 source files with 14387 lines in 2 folders: 19 in PowerShell.
 
 Folders below:
 
-- [[Guest Folder]] — 12 source files, 1379 lines
+- [[Guest Folder]] — 14 source files, 1555 lines
 
 Files:
 
@@ -52,7 +52,7 @@ Files:
 - `provision-gpu.ps1` — PowerShell, 95 lines
 - `provision.ps1` — PowerShell, 182 lines
 - `record.ps1` — PowerShell, 73 lines
-- `test-release.ps1` — PowerShell, 9377 lines
+- `test-release.ps1` — PowerShell, 10587 lines
 
 ## Gotchas
 
@@ -65,6 +65,7 @@ Files:
 - `-Plugin` passes the host's Claude token to the guest. `Copy-ClaudeLogin` in `Vm.ps1` says what is handed over, and the token is taken back before the run ends.
 - Evidence of an earlier run in the same report folder is deleted at the start, so keep one folder per run.
 - `-Only` adds case ER9 on its own, because it judges the Error lines of whatever ran.
+- The no-card pass runs only the ids in `$NoGpuCases`, a list kept by hand in `scripts/vm/test-release.ps1`; add a new drawing case there too.
 - Guide pictures are the app window alone, 1536x820, in the default theme GitHub Dark Dimmed at 100% zoom.
 
 ## See also

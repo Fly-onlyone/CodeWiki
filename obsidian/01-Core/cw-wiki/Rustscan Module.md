@@ -84,14 +84,14 @@ cargo test -p cw-wiki --test testmap
 The inline tests hold the promises of the scanner:
 
 - comments and the insides of literals are blanked while the length, the line count and every offset stay the same; nested block comments, raw strings with hashes, byte strings and character literals are handled, and a lifetime survives;
-- test functions and test-only regions are found: `#[test]`, an async test with an extra attribute, items under `cfg(test)`, and `cfg(all(test, ...))`; code under `cfg(not(test))` and an ordinary function are not in a test;
+- test functions and test-only regions are found: `#[test]`, an async test with an extra attribute, items under `cfg(test)` and `cfg(all(test, ...))`; code under `cfg(not(test))` and an ordinary function are not in a test;
 - a test attribute written inside a string is no test;
 - whole words and statement ends are found, so `unsafe_thing` is not a hit for `unsafe`;
-- unit-test files are test paths and credit the module they test (`net/tests.rs` to `net.rs`, a folder module to `mod.rs`, `src/tests.rs` to the crate root), while look-alikes such as `contests.rs` or a `src` folder inside `tests` are not, and the build script path is built for the root and for a crate folder.
+- unit-test files are test paths and credit the module they test, while look-alikes such as `contests.rs` or a `src` folder inside `tests` are not; the build script path is right for the root and a crate folder.
 
-The contracts, coverage, refactor, security, health, briefing and test-map tests run the scanner indirectly. Each of them would fail if a comment or a string were taken for code, or a test region were missed, because they check what is found in fixture sources and what is skipped as test code. The test-file tests check that unit-test files are classed as tests. They name no scanner rule.
+The test-map tests pin the found test names and lines from fixture crates, including unit tests kept in files of their own and a build script that is neither dead nor risky. The security and contracts tests show that a comment or a test router is never read as code. The health, coverage, refactor and briefing tests run the scanner only by indexing Rust fixtures. They name no scanner rule.
 
-Unprotected: the folders `tests`, `benches` and `examples` in `is_test_path` have no direct case here, an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the attributes `rstest` and `test_case` are not asserted. The scanner is lexical, so macros that generate tests are outside what any test claims.
+Unprotected: an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the attributes `rstest` and `test_case` have no case. The scan is lexical, so macros that generate tests are outside what any test claims.
 
 ## Gotchas
 

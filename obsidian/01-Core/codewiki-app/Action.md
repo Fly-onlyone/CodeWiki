@@ -77,7 +77,7 @@ What they leave open: no test runs an action. `run_action` and `run_settings_act
 - `ForgetRepo` takes a repository off the list only. Its folder and wiki stay.
 - `KeepAgentsOut` covers the folder and everything below it.
 - `OpenRepo` is run by a click on a Home row and by Enter in Home's search, which opens the highlighted row of the filtered list.
-- `Doc::actions` leaves out the action of a locked switch or select, and of a disabled button, since they offer nothing to do.
+- `Doc::actions` leaves out the action of a locked switch, select or secret, and of a disabled button, since they offer nothing to do.
 
 ## See also
 

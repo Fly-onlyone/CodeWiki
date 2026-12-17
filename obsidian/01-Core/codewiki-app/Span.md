@@ -62,7 +62,7 @@ Not protected: `strong`, `code` and `text` themselves (they are used by the othe
 
 - `rich` has no escape for a backtick. An odd number of backticks leaves the last part as code.
 - A link's `code` flag only changes the font. What a click does comes from its `Action`.
-- Code that scans a page for actions must look into link spans too. The test helper `actions` does this with `of_line`.
+- Code that scans a page for actions must look into link spans too. The test helper `actions` does this with `of_line`, in text blocks, table cells and lists.
 
 ## See also
 

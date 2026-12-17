@@ -105,7 +105,8 @@ Not protected: how a page looks, and the clicks that run these actions, which be
 - "Open notes in a new tab" shows as off and locked while tabs are off, whatever its saved value is.
 - The two agent switches are not backend settings. The app reads and writes them as small files in the data folder, and the MCP bridge reads them at every call. Opening is on by default, closing is off. With opening off, agents' tools answer only in projects already in the list.
 - A notes-per-session count in the file that is not one of the presets is still offered, placed by size, so the select never loses the current value.
-- Typeahead (typing on a closed select chooses) is set only for Theme, Zoom, App log level and Notes per session, whose actions take effect at once in this process. A select whose choice goes to the backend keeps it off. A test enforces this.
+- Typeahead (typing on a closed select chooses) is set only for Theme, Zoom, App log level and Notes per session, whose actions take effect at once in this process. A select whose choice goes to the backend keeps it off, and so does Who decides proposals, so that a stray key never picks Approve everything. A test enforces this.
+- Approve everything is saved only by `ProposalReviewConfirmed` while the warning shows; `review_step` returns nothing for the confirmation otherwise.
 - The kept-folder list never checks whether a folder exists while drawing, because a folder on an offline share can answer slowly.
 - Secrets are never shown again once saved; only a hint is.
 

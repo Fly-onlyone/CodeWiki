@@ -57,11 +57,13 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-`Tally` has no test of its own. It is reached through the inline tests of the file map, which build units and folders from small lists of files and check the sentences made from the totals, and through the pipeline tests that generate whole notes for repositories of unparsed languages, such as a Swift and AXAML repository, a flat one with two unmapped languages, and small folders that roll up into their parent. There the totals show up as the file, line, folder and language counts in the notes' text, and the language list is checked in its cut form, such as two named languages or a named few and "other languages".
+`Tally` has no test of its own. It is reached through the inline tests of the file map, which build units and folders from small lists of files and check the sentences made from the totals, and through the pipeline tests that generate notes for repositories of unparsed languages. There the totals show up as the file, line, folder and language counts in the notes' text.
 
 Through them the tests hold that a language list is ordered by file count and then by name, and that a folder counts once.
 
-Left unprotected: no test counts lines or folders for a tally alone, and the exact cut at three names is checked only where a fixture reaches it. The other suites that list this note (explanations, health, decisions, agent docs) only run the whole generator, and would not tell a wrong total from a wrong sentence.
+The suites in the list that I read (explanations, health, decisions, agent docs, and the pipeline files for Rust, JavaScript, Python and moves) generate wikis for repositories that a parser maps, so they reach `Tally` only if a fixture has files of an unmapped language, and none of them asserts a total.
+
+Left unprotected: no test counts lines or folders for a tally alone, and the exact cut at three names is checked only where a fixture reaches it.
 
 ## Gotchas
 

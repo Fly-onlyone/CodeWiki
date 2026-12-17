@@ -61,7 +61,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-No test targets `Comp` directly. The cw-wiki integration tests run the whole indexer on fixture repositories, so this code runs only when a fixture uses glob imports. I found no check I could name for hop limits, open components, the `TooMany` cutoff, or the iterative drop. A bug here could pass these tests unnoticed.
+No test calls `Comp` directly, but the tests in `crates/cw-parse/src/resolve/tests.rs` reach it through the resolver. They build barrels, chains, diamonds, cycles and opaque namespaces, and require that the indexed lookup gives the same answers as a visit of every glob target. That holds `provides` and `closure` to their promise: the answer never differs from the full search. They also hold the depth limit of six globs, the fallback when a union has no room for its names (`TooMany` and open), and the cost rules: a chain costs a little for each link and a shared target is stored once.
+
+The listed `cw-wiki` tests run the whole indexer on fixtures and reach this code only when a fixture has glob imports. The health tests have none.
+
+Left unprotected: no test builds a chain long enough to show that the hand-written `Drop` avoids a stack overflow, and the debug-only assertion that a component without `all` has at most one link has no check.
 
 ## Gotchas
 

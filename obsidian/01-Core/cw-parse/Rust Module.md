@@ -86,12 +86,12 @@ They hold in place:
 - The `cfg(test)` marker lands on `#[cfg(test)]` and `#[cfg(all(test, windows))]` items and on nothing else. `not(test)`, `windows` and a feature named `testing` stay unmarked.
 - `use` trees are flattened with aliases, globs and `pub use`.
 - Calls keep their path, method flag, owner and enclosing type, and their place in the source. Calls and value uses inside macro arguments, such as `format!`, are found, and a name after a dot is not a value.
-- Impl facts (trait and inherent), inline and file module declarations, type mentions in fields and signatures, and the names a constant's value uses.
+- Impl facts, module declarations, type mentions, and the names a constant's value uses.
 - Broken source gives the good symbols and sets `has_errors`.
 
-The `cw-wiki` tests (briefing, health, test files, pipeline and test map) reach this module through a scan of fixtures and check the generated wiki; the health and test files tests also rely on the `cfg(test)` marker to tell test code from live code. A failing one there points at a wiki result, not at an extractor rule. The explanation tests only run a scan.
+The `cw-wiki` tests reach this module through a scan of fixtures and check the generated wiki. The health test file leans on the extractor most: a constant read only by another constant or by an anonymous `const _` assertion, a method called inside `format!`, and a `#[cfg(test)]` constant read in `mod tests` must all count as used, and items local to a function body must be seen. A failing one there points at a wiki result, not at an extractor rule.
 
-Left unprotected: a signature cut at its limit, doc text with attributes between lines, a `mod tests` body being skipped, odd macro token shapes, inline format captures like `{name}`, and unions or macro definitions as symbols have no named check.
+Left unprotected: a signature cut at its limit, doc text with attributes between lines, odd macro token shapes, and unions or macro definitions as symbols have no named check.
 
 ## Gotchas
 

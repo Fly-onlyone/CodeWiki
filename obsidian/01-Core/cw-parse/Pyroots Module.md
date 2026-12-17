@@ -69,7 +69,7 @@ They hold in place:
 - A `setup.py` whose path is computed in code is not followed, and the file falls back to the folder-based name.
 - With no build file, the older rule stands: the outermost folder with an `__init__.py` starts the name.
 
-The pipeline tests of `cw-wiki` (in `crates/cw-wiki/tests/pipeline/js_python_units.rs`) go further through a whole scan. A Python `src` layout without init files is one unit whose imports resolve, and an explained Python module survives the change of its module path when a build file appears. The test map tests find Python tests below a project root. The explanation and health tests only run a scan.
+The pipeline tests of `cw-wiki` (in `crates/cw-wiki/tests/pipeline/js_python_units.rs`) go further through a whole scan. A Python `src` layout without init files is one unit whose imports resolve, and an explained Python module survives the change of its module path when a build file appears. The test map tests find pytest and unittest files below a project root. The explanation and health tests scan fixtures without a Python file, so they only pass through the scan.
 
 Left unprotected: `project_name` has no direct test that I found. An invalid `pyproject.toml` that must give no roots, a path that climbs out of the repository, PDM and maturin settings, and a continued-line `setup.cfg` with unusual spacing are not checked.
 

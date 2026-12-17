@@ -80,14 +80,14 @@ cargo test -p cw-wiki --test testmap
 The tests in `crates/cw-parse/src/jsbuild/tests.rs` build a `JsRepo` from a list of paths and file texts, with no disk, and check what it answers:
 
 - Config choice: the nearest `tsconfig.json` applies to a file, a root config covers files outside a sub-package, and `references` change nothing.
-- Workspaces: members come from `workspaces` as an array or as an object, from `pnpm-workspace.yaml` in block and flow form, with `!` exclusions. The workspace root's own package is not a member. A package that two workspaces list belongs to the first, also with hundreds of packages.
-- Names: `resolve_member` finds the source file behind `exports`, a subpath and `main`, gives `None` for an excluded or unknown name, takes the longest member name, takes the later of two members with one name, and ignores empty names.
-- Package manager: the `packageManager` field wins, then the lock file, then npm. The tests cover pnpm, classic Yarn, Yarn Berry (with its install command) and Bun, and a field in a root reaches every folder below it.
-- Lock files: the pinned version is read from npm, pnpm, Yarn and Bun locks. A lock format or version the reader does not know claims no version.
+- Workspaces: members come from `workspaces` as an array or an object, and from `pnpm-workspace.yaml` in block and flow form, with `!` exclusions. The workspace root's own package is not a member. A package that two workspaces list belongs to the first.
+- Names: `resolve_member` finds the source file behind `exports`, a subpath and `main`, gives `None` for an excluded or unknown name, takes the longest member name, and the later of two members with one name.
+- Package manager: the `packageManager` field wins, then the lock file, then npm. The tests cover pnpm, classic Yarn, Yarn Berry and Bun.
+- Lock files: the pinned version is read from npm, pnpm, Yarn and Bun locks. An unknown lock format claims no version.
 
-The `cw-wiki` tests (health, pipeline, test map and test files) scan JavaScript and TypeScript workspaces and check the written notes: dependency versions with the locked version, install and run commands, and which tests cover which files. The explanation tests only run a scan and check nothing about build files.
+The `cw-wiki` pipeline and test map tests scan JavaScript and TypeScript workspaces and check the written notes: a React project whose imports follow tsconfig aliases, a pnpm workspace with its commands and locked versions, Yarn and Bun lock files, and the commands that run each test file. The health and explanation tests scan Rust fixtures and check nothing about build files.
 
-Left unprotected: `resolve_import` as a whole has no test that I found, in this crate or in `cw-wiki`, so the order of `paths`, `baseUrl` and a workspace name is checked only through pieces. A Berry decision from `.yarnrc.yml` is not pinned. A `jsconfig.json` beside a tsconfig is left to the scan tests.
+Left unprotected: `resolve_import` as a whole has no direct test that I found, though the React pipeline test shows alias imports linking. The order of `paths`, `baseUrl` and a workspace name is checked only through pieces. A Berry decision from `.yarnrc.yml` is not pinned.
 
 ## Gotchas
 

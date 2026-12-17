@@ -62,7 +62,7 @@ cargo test -p cw-wiki --test pipeline
 
 The tests inline in `crates/cw-parse/src/actions.rs` build a `Workflow` from small YAML texts and compare its fields. They hold that the order of triggers and jobs follows the file, that a problem leaves every other field empty, and that no value of `env`, `with` or `secrets` appears in the result. The tests of `cw-wiki` scan fixture repositories that hold a workflow file and check the CI note written from it, including a file that cannot be read.
 
-Some of the listed test files only share the name. In `crates/codewiki/tests/plugins.rs` and `crates/cw-wiki/tests/explanations/submit.rs`, `Workflow` is the kind of a wiki note (`NoteKind::Workflow`), not this struct. They guard the instructions the plugin gives for writing a CI note and the rule that a command block is accepted in `Run it locally`. They do not check what `parse_workflow` returns.
+Some of the listed test files only share the name or scan a repository without a workflow. In `crates/codewiki/tests/plugins.rs` and `crates/cw-wiki/tests/explanations/submit.rs`, `Workflow` is the kind of a wiki note (`NoteKind::Workflow`), not this struct. They guard the instructions the plugin gives for writing a CI note and the rule that a command block is accepted in `Run it locally`. The health tests scan fixtures with no workflow file, so they only run the scan that yields an empty list. None of these check what `parse_workflow` returns.
 
 Left unprotected: how another crate uses a `Workflow` field it does not render, and any new field a later change adds, until a test names it.
 

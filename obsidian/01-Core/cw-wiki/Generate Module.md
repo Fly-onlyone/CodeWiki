@@ -90,11 +90,12 @@ cargo test -p cw-wiki --test pipeline
 The suites that list this module run the whole generator against temporary repositories, so they hold the engine's promises end to end:
 
 - A first run writes every planned note, and a second run of an unchanged repository writes nothing.
-- A hand-edited note is merged or proposed, never overwritten, and a run never deletes a hand-written note.
+- A hand-edited note gets a proposal and is never overwritten. A rejected proposal is not made again.
 - An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A moved note keeps a name that is unique in the vault.
-- Notes that tests reach get their tests recorded, a tested repository's second sync writes nothing, and a note that lacks only the tests section is counted as incomplete rather than behind.
+- A note nobody wrote in goes with its subject. Written work waits until git holds the deletion, and an explained note waits in a retire proposal.
+- Notes that tests reach get their tests recorded, and a tested repository's second sync writes nothing.
 - CRLF files and raw byte hashes do not cause false changes.
-- The workflow notes of a repository with CI are written and synced like any other note.
+- The health tests generate a vault, then change the source and check that drift is reported against it.
 
 Left unprotected: no test aims at the rule that a style error in one draft stops the whole run, and the ways adoption, moves and gone notes interact are checked only for the cases the fixtures build. The skipping of folders such as `_Templates` when notes are adopted has no test of its own that I found.
 

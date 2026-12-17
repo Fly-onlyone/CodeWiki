@@ -91,7 +91,15 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests pin the small text helpers on hand-made strings: the lowercasing of a summary's first letter (code, acronyms and product names keep their capital) and the override stubs for C++, C# and Kotlin members.
 
-The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces: each kind of note has the sections the vault linter requires, notes of tested code carry a `Tested by` section, suite, Testing and workflow notes appear, odd file and folder names do not break the linter, the home note links hand-written top folders, and a note that agents explained keeps its sections, and its pictures where the section stays, when the rules render it again. A section the note kind no longer has moves into the agent's words and its picture goes. A second run on an unchanged repository changes nothing, and a human-edited note gets a proposal instead of an overwrite.
+The larger suites reach this module through a full generation of fixture repositories, and hold the notes it produces:
+
+- a module note opens with the first sentence as its summary, then the rest of the comment under `What it does`, with a heading of the comment turned into a label and a hidden doctest line dropped;
+- `How it works` lists who calls in and what each call does next, in source order;
+- `Items` lists every item in source order with its signature and comment, counts the private items with no comment, and stops a long list at twenty, saying how many it leaves out;
+- an integration note says what is imported and which version each build file asks for, and a package description appears only when a machine knows it;
+- rules draw no pictures and remove the ones an older version drew;
+- every note splits into its sections and joins back to itself;
+- tests, suites and the `Testing` note carry their facts, and odd file names do not break the linter.
 
 The health, decisions and agent-docs suites use the generated vault as a fixture and check their own features, so they say little about the wording.
 

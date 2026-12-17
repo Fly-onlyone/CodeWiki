@@ -67,13 +67,13 @@ They hold in place:
 
 - Symbols come back with the right kind, visibility, doc text, signature and attributes. A private item stays private, a `pub(crate)` item is crate-visible, and the `cfg(test)` marker lands only on items compiled for tests, never on `cfg(not(test))` or a feature that merely has `test` in its name.
 - `use` lines are flattened to one import per name, with aliases, glob imports and `pub use` kept.
-- Calls keep their path, whether they were method calls, the enclosing type, and the place in the source where they stand. Calls and value uses inside macros are recorded, and a name after a dot is never taken for a value.
-- Impl facts, module declarations (inline or not), type mentions and the values a constant uses are recorded.
+- Calls keep their path, whether they were method calls, the enclosing type, and the place where they stand. Calls and value uses inside macros are recorded, and a name after a dot is never taken for a value.
+- Impl facts, module declarations, type mentions and the values a constant uses are recorded.
 - Broken source still gives the symbols before the error and sets `has_errors`.
 
-The scan tests in `crates/cw-parse/src/scan/tests/` assert for each language that clean fixtures leave `files_with_errors` empty. The `cw-wiki` tests reach this type only through a full scan of a fixture repository and check the wiki that comes out. They do not name any list of `ParsedFile`.
+The scan tests in `crates/cw-parse/src/scan/tests/` assert for each language that clean fixtures leave `files_with_errors` empty. The `cw-wiki` tests reach this type through a full scan and check what comes out. The health tests lean on the lists most, by effect: their dead-code fixtures expect a method called on a field receiver, a call inside `format!`, a constant read by another constant, a local item in a function and a constant compiled only for tests to count as used. A list that lost one of these facts would report live code as dead. They never name a list of `ParsedFile`.
 
-Left unprotected: no test checks that the other extractors fill the lists the same way, apart from their own sample files. Nothing checks that a list is empty by default for a language that never fills it, and nothing pins the exact content of the unresolved paths for a case the samples do not use.
+Left unprotected: nothing checks that the other extractors fill the lists the same way, apart from their own samples, or that a list stays empty for a language that never fills it.
 
 ## Gotchas
 

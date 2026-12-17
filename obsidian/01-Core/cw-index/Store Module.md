@@ -71,7 +71,7 @@ cargo test -p cw-wiki --test refactor
 
 The inline tests use an in-memory `Index` and one temporary file. They hold in place that facts written come back equal in every table this module owns, and that writing twice replaces and does not duplicate. A symbol attribute with a comma or an empty attribute survives the round trip through the JSON column. `find_symbols` puts an exact name first and treats `_` as a plain character. Meta values are replaced, and metrics come back as stored. Data in a file is still there after reopening it.
 
-The report tests of [[Tests of cw-wiki]], including the briefing and health tests, only use the store as a fixture, so they would show a broken read as a wrong report.
+The report tests of [[Tests of cw-wiki]], including the briefing and health tests, only use the store as a fixture, so they would show a broken read as a wrong report. The health tests also read `edges` back and expect the stored confidence of a guessed call to be low.
 
 Unprotected: the fallback of an unknown symbol or edge kind, an `attrs` text that does not decode, the rounding of `x` and `y` between f64 and f32, the order guaranteed for `edges_from` and `edges_to`, and a failure halfway through a write, which should keep the old rows.
 

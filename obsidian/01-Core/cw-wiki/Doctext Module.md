@@ -86,9 +86,11 @@ Inline tests in the module hold its promise that cleaned text always obeys the n
 - Javadoc and JSDoc tags become list items;
 - a comment as one list item runs its paragraphs on and nests its lists.
 
-The larger tests (pipeline, explanations, health, agent docs and decisions) reach this module only because they generate whole vaults from fixture repositories, and then lint them. They would fail if a doc comment put a forbidden heading or link into a note, but they name no doctext rule.
+One larger test reaches the module on purpose. The pipeline test of a module note feeds a Rust module comment with a heading, a hidden doctest line and a code span holding an address with a port. It checks that the note shows a label, the doctest without its hidden line, and the address without backticks.
 
-Unprotected: the Python doctest block that runs to the next blank line, the dropped `@author` and `@since` tags with their following lines, the `mermaid` fence turned into `text`, the rustdoc fence words for Rust, the abbreviation list in the sentence cut (a sentence ending in another abbreviation is cut early), and tables are only lightly covered, if at all.
+The other large tests (rest of the pipeline, explanations, health, agent docs, decisions) reach this module only because they generate and lint whole vaults. They would fail if a doc comment put a forbidden heading or link into a note, but they name no doctext rule.
+
+Unprotected: the Python doctest block in a whole vault, the dropped `@author` and `@since` tags with their following lines, the abbreviation list in the sentence cut (a sentence ending in another abbreviation is cut early), and tables.
 
 ## Gotchas
 

@@ -100,9 +100,17 @@ cargo test -p cw-wiki --test pipeline
 
 The inline test pins `is_test_path`: whole path segments such as `tests` and `benches` mark a test, a similar name does not.
 
-The other tests reach `plan` only through a full generation of fixture repositories. They hold what a reader sees of it: which crates, modules, types, flows, integrations and patterns get notes for several languages, that suite and Testing notes appear for a repository with tests, that workflow notes and the push-to-release guide appear only when workflow files exist, that notes an agent explained keep their place when the ranking would drop them, and that a second run of an unchanged repository plans the same notes under the same names. The explanation, health, decisions and agent-docs suites use the plan only as the source of the notes they work on.
+The other tests reach `plan` only through a full generation of fixture repositories. They hold what a reader sees of it:
 
-Left unprotected: no test aims at the numeric caps on modules, types, integrations and patterns or at the cut rule that drops the rest, and the depth and message limits of startup flows are checked only on small fixtures. The rules for C and C++ header files and .NET build files are exercised only where a fixture happens to use them.
+- which crates, modules, types, flows and integrations get notes, for Rust, React, pnpm workspace, Python and Go fixtures;
+- that a Python project without `__init__.py` files is one unit, and that notes follow a unit that changes its folder or its module path;
+- that suite notes, the `Testing` note and the nearness of tests to a crate appear as the fixtures expect, and that a suite split into module files keeps its note;
+- that a note an agent explained keeps its place when the ranking would drop it, and that a note moves with its subject to a new crate;
+- that a second run of an unchanged repository plans the same notes under the same names.
+
+The health, decisions and agent-docs suites use the plan only as the source of the notes they work on.
+
+Left unprotected: no test aims at the numeric caps on modules, types, integrations and patterns, or at the cut rule that drops the rest. The depth and message limits of startup flows are checked only on small fixtures, and the rules for C and C++ header files and .NET build files are exercised only where a fixture happens to use them.
 
 ## Gotchas
 

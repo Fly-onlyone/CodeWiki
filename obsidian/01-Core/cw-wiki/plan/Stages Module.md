@@ -72,6 +72,8 @@ cargo test -p cw-wiki --test pipeline
 
 The pipeline tests run full plans over fixture repositories in many languages. They check that an explained module, type or folder note keeps its place when the ranking would drop it, that notes follow their unit when its folder changes, and that suite and testing notes appear beside their unit. Workflow notes appear only when a repository has workflow files, and a repository without them keeps its earlier notes.
 
+The health test plans a small two-crate fixture and reads the unit note `01-Core/shapes/shapes.md`, so it shows that a unit note exists and carries its crate comment. It checks nothing about ranking.
+
 The exact ranking cut-offs and caps are not pinned down by name, so a change to a threshold is noticed only when a fixture happens to cross it.
 
 ## Gotchas

@@ -72,7 +72,9 @@ cargo test -p cw-wiki --test pipeline
 
 The tests inline in the module hold the two safety promises of the file: a list stops at the name cap and counts the rest, and invisible and direction-changing characters become spaces in a code span and in a diagram label, with a long text cut to the span's limit.
 
-The pipeline tests carry the rest. They run real workflow files through the wiki and check the note text: triggers, jobs and links, an unreadable file that still gets a note, hostile names that do not break the lint, a workflow with thousands of names, many workflows in the guide, and a diagram that leaves out what does not fit. They also check that events which start the same workflows are one node of the guide, while events with different sets keep their own. The health and explanation tests use these notes to check what waits for an agent and what a submit may hold. The agent-docs and decisions tests only meet the module through the wiki's whole run, and the other pipeline files (explained notes, moved notes, suites, JavaScript and Python units) run it as part of a full sync without checking its text.
+The pipeline tests carry the rest. They run real workflow files through the wiki and check the note text: triggers, jobs and links, an unreadable file that still gets a note, hostile names that do not break the lint, a workflow with thousands of names, many workflows in the guide, and a diagram that leaves out what does not fit. They also check that events which start the same workflows are one node of the guide, while events with different sets keep their own.
+
+The health test builds its wiki from a fixture with no workflow files, so it never reaches this module's output. The agent-docs, decisions and explanation tests only meet the module through the wiki's whole run, and the other pipeline files (explained notes, moved notes, suites, JavaScript and Python units) run it as part of a full sync without checking its text.
 
 Left unprotected: the exact wording of a job bullet when several facts combine, and the choice of the note a target links to when a file has several candidates.
 

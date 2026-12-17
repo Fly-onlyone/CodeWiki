@@ -61,9 +61,9 @@ cargo test -p cw-wiki --test pipeline
 
 The tests hold that the counts and the queue agree: what `waiting_counts`, a sync report, the queue and a saved submission report all come from the same rule. They check the three reasons one by one: a tested note that was explained without a tests section counts as incomplete, writing that section alone clears it, a note behind the code that also lacks the section counts as behind, and the order is behind, never explained, incomplete. They check that the count covers the whole vault even when the queue is narrowed or notes are claimed, and that a hand-edited note does not count: the sync report and the queue then name the same notes, so a note no agent can write is never announced as waiting. A submission that is saved reports the numbers as they are after it, and a note that is written again and lists its files clears the behind count.
 
-The briefing tests show the numbers reach the session briefing, with the line about notes that lack the tests section only when some do. The pipeline tests show that a note whose subject moved or is gone is counted as behind or left out. The plugin tests check that the texts the plugin gives agents match the backend's limits and reasons.
+The briefing tests show the numbers reach the session briefing, with the line about notes that lack the tests section only when some do. The pipeline tests show that a note whose subject moved or is gone is counted as behind or left out. The plugin tests check that the texts the plugin gives agents match the backend's limits and reasons. The health tests only use a submit as setup, and check drift, not counts.
 
-Left unprotected: `total` is only reached through these paths, with no test aimed at its sum alone. The test that makes a submit fail while saving its record (the note goes back as it was) checks the note and the record, not the counts.
+Left unprotected: `total` is only reached through these paths, with no test aimed at its sum alone. The test that makes a submit fail while saving its record checks the note and the record, not the counts.
 
 ## Gotchas
 

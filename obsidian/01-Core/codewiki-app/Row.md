@@ -64,7 +64,7 @@ Not protected: the builders `code`, `detail`, `selected` and `highlighted`, whic
 
 ## Gotchas
 
-- Order of `aside` calls is the order of the buttons at the row's end.
+- The order of `aside` calls is the order of the buttons at the row's end.
 - Give every `Aside` a tooltip: the icon alone may not say what a click does.
 - A press on an aside does not also press the row.
 - `selected` and `highlighted` are separate. A row can be both, and the highlight does not mean the row is the open item.

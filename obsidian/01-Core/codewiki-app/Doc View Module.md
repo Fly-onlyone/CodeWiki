@@ -103,7 +103,7 @@ What they leave unprotected: all of the drawing. No test draws a block, a link, 
 - The page ids include a serial, so state kept for one page does not leak into the next.
 - `LinkedLine` is used only when a line has a link. Its highlight index points into the highlight list, so keep link and highlight pushes in step.
 - The list keeps measured heights. A strip off screen is not re-measured on a zoom change unless `remeasure` is called, which `render` does.
-- `DocPage` has no `Controls`. A `Field` or `Secret` input draws nothing there, and a `Select` shows only its chosen label, with no typeahead. Pages with those controls must go through `column`.
+- `DocPage` has no `Controls`. A `Field` input draws nothing there, a `Secret` has no input to type in, and a `Select` shows only its chosen label, with no list to open. Pages with those controls must go through `column`.
 - Typeahead runs the action of every choice it finds, one per key. The block's `typeahead` flag must stay off for a setting sent to the backend.
 - `Block::Search` draws nothing without a `SearchSlot`. `column` never has one.
 - A key the app used does not reach the input. Home's search keys return true only when they did something, so Escape on an empty field passes on as usual.

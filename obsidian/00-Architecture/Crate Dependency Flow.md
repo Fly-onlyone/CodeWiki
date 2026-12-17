@@ -129,15 +129,15 @@ The diagram leaves out dev-dependencies.
 
 - Keep the arrows pointing down. The app must not depend on the engine crates. It goes through [[cw-client]] over HTTP, and takes [[cw-core]] only for paths and log files.
 - [[cw-core]] is the base of most crates. A change to it rebuilds nearly the whole workspace.
-- [[cw-vault]] depends on [[cw-core]] alone, plus `serde`, `serde_json` and `similar`. Its only other dependency is a Windows-only dev-dependency, `windows-sys`, for a test. Do not add an engine crate to it.
+- [[cw-vault]] depends on [[cw-core]] alone, plus `serde`, `serde_json` and `similar`, and a Windows-only dev-dependency, `windows-sys`, for a test. Do not add an engine crate to it.
 - [[cw-parse]] reads workflow files with `serde-saphyr` 3, default features off and only `deserialize` on. `crates/cw-parse/src/actions.rs` sets its own size and alias limits on it.
 - [[openui-lang]] has no dependencies on purpose. Do not add a UI dependency to it.
 - A change to the controls or the motion is made in the `gpui-mui` or `gpui-kinetic` repository and released there. The app takes it by raising the `gpui-mui` version. A weekly check keeps one issue open while crates.io holds a newer `gpui-kit`, `gpui-mui` or `gpui-kinetic` than the lock file; Dependabot ignores `gpui-kit`. See [[From Push to Release]].
 - The workspace needs Rust 1.100, because GPUI 0.3.0 calls `str::trim_prefix`, stable since that release.
-- The root `Cargo.toml` patches `gpui-base` to `vendor/gpui-base`: version 1.0.0 plus a link underline on hover (`LinkHoverStyle`), the outline's data, `set_reveal_inset` and `set_top_space`. Drop or re-patch it when `gpui-kit` is bumped.
-- A dependency with both a path and a version must keep that version equal to the target crate's own. Raise them together.
-- [[cw-mermaid]] turns merman's default features off on purpose, to avoid the EPL-2.0 ELK layout, and asks for the Dagre layout (`layout-dagre`) instead. A PNG render needs `system-fonts`.
-- The app's `windows`, `windows-sys` and `windows-registry` (0.6, also used by [[cw-update]]) are already in the tree through GPUI. Keep versions in line, or the build pulls in a second copy.
+- The root `Cargo.toml` patches `gpui-base` to `vendor/gpui-base`: version 1.0.0 plus a link underline on hover, the outline's data, `set_reveal_inset` and `set_top_space`. Drop or re-patch it when `gpui-kit` is bumped.
+- A dependency with both a path and a version must keep that version equal to the target crate's own (0.9.1 now). Raise them together.
+- [[cw-mermaid]] turns merman's default features off on purpose, to avoid the EPL-2.0 ELK layout, and asks for the Dagre layout instead. A PNG render needs `system-fonts`.
+- `windows` and `windows-sys` are 0.101 in the app, [[cw-core]] and [[cw-vault]]; `windows-registry` 0.6 is shared by the app and [[cw-update]]. Keep versions in line, or the build pulls in a second copy.
 - The app's `markdown` parser is a dev-dependency only.
 
 ## See also

@@ -42,7 +42,7 @@ No test file reaches this code within three steps.
 
 ## Gotchas
 
-- Label width, row gap and control width add up to 624, which fits in the 760 measure with room for the page padding. Change one and check the others.
+- Label width (240), row gap (24) and control width (360) add up to 624, which fits in the 760 measure with room for the page padding. Change one and check the others.
 - A value that has a source in Material UI belongs in the `gpui-mui` crate, not here.
 
 ## See also

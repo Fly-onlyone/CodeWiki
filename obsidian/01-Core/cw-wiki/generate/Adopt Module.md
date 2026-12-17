@@ -67,6 +67,8 @@ cargo test -p cw-wiki --test pipeline
 
 No test here targets adoption alone. The pipeline tests run whole syncs against fixture repositories, and these call `adopt_existing` on every run. The retire tests use hand-written vaults, and one of them checks that duplicate names in an existing vault do not abort the run. The moves tests exercise `planned_path` and `read_optional` through note moves.
 
+The health test also goes through adoption: it writes a hand-made pattern note with a `## Source` list into the vault and runs `generate` again. The note must survive as it is, and the drift report then reads its cited paths and its links. That shows a hand-written note is kept and its sources are read, but it does not check the kind that was chosen.
+
 What is not pinned down: the tag-to-kind mapping in `adopted_kind`, which folders `list_notes` skips, and the exact sources `cited_sources` keeps. A change to any of these could pass without a test noticing.
 
 ## Gotchas

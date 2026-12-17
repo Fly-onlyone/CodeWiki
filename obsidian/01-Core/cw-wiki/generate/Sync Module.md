@@ -64,6 +64,8 @@ cargo test -p cw-wiki --test pipeline
 
 The pipeline tests run whole syncs and so reach every stage. They hold these promises: a note nobody wrote in goes with its subject at once; written work outlives its subject without git, waits until the deletion is committed, and goes once committed; a note git cannot bring back stays; hand-written notes about deleted code wait in one retire proposal; duplicate names in an existing vault do not abort the run; links to removed notes become plain words; empty folders are removed.
 
+The health test runs a second sync over a vault that holds a hand-written pattern note, after the source changed, and then reads the drift report. The hand-written note is still there and still judged by its cited paths, which shows the sync does not remove it. The test does not check the retire proposal.
+
 Not protected one by one: the 20-error cut in `render_drafts`, and the order of the stages as a whole beyond what these scenarios show.
 
 ## Gotchas

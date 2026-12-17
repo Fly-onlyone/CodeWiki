@@ -71,7 +71,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests build a `CPlan` from a list of paths and file texts, with no disk, and check what the plan decides. They hold these promises:
+The inline tests (in `crates/cw-parse/src/cfamily/tests.rs`) build a `CPlan` from a list of paths and file texts, with no disk, and check what the plan decides. They hold these promises:
 
 - `looks_cpp` calls a header C++ when it holds C++-only words (class, namespace, template, `std::`), and not when those words sit in comments, strings, a name such as `class_id`, or a `__cplusplus` guard. The same words outside the guard count again.
 - A `.h` gets its language in the order the plan promises: its own text, then the source of the same name, then the folder's sources, else C. A `.hpp` is C++.
@@ -79,7 +79,7 @@ The inline tests build a `CPlan` from a list of paths and file texts, with no di
 - `include` resolves an include to a repository file, a library the build files declare (CMake `find_package`, vcpkg), a vendored library named by its folder, or `Include::Unknown`. Platform headers and unknown names are never guessed.
 - A repository of only vendored code is still parsed.
 
-The `cw-wiki` tests (briefing, health, pipeline, test files and test map) run whole scans over small repositories. They show the plan works through the scan: modules, units and build files appear in the written notes. They check the notes, not the plan's choices one by one.
+Of the wiki test files in the brief, only the pipeline suite reaches this code, through the C and C++ projects of `crates/cw-wiki/tests/pipeline/languages_b.rs`, where modules, units and build files show up in the written notes. They check the notes, not the plan's choices one by one. The health, briefing and note-explaining tests use other languages and only reach the plan through the dependency graph.
 
 Left unprotected: the Conan files in the plan are not exercised here, and neither is the order of `include_dirs` across several CMake levels, or the walk up through `include`, `src` and `lib`. The unit test gives one include directory. A header shared by two folders of different languages has no test.
 

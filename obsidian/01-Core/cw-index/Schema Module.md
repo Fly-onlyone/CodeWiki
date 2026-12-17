@@ -48,7 +48,7 @@ cargo test -p cw-wiki --test refactor
 
 ## What the tests protect
 
-No test checks the schema text by itself. It runs whenever a test opens an index, so the tests only prove that the SQL is valid and that the tables hold what [[Index]] writes: facts, metrics and meta values come back equal, and data in a file survives opening it again. The report tests of [[Tests of cw-wiki]], such as the briefing and health tests, fill an in-memory index on this schema and read it back through the analysis code.
+No test checks the schema text by itself. It runs whenever a test opens an index, so the tests only prove that the SQL is valid and that the tables hold what [[Index]] writes: facts, metrics and meta values come back equal, and data in a file survives opening it again. The report tests of [[Tests of cw-wiki]], such as the briefing and health tests, fill an in-memory index on this schema and read it back through the analysis code. The health tests, for one, rely on the `edges` table returning the confidence an edge was stored with.
 
 What they leave unprotected: that `SCHEMA_VERSION` was raised after a change to `SCHEMA`, that every table is named in `DROP_ALL`, that the version mismatch really wipes an old database, and the search table and the vectors table, which the store tests do not write. A schema edit without a version bump passes every test and breaks only the developer's existing index.
 

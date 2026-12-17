@@ -328,7 +328,7 @@ fn a_model_the_server_does_not_list_is_warned_about() {
         "provider": "llamacpp", "reachable": true, "problem": null,
         "models": [{ "id": "a", "embedding": null }],
     }));
-    let warning = "Llama does not list zzz; choose a model it serves.";
+    let warning = "llama.cpp does not list zzz; choose a model it serves.";
     let words = fixture.page(Category::Search).words();
     assert!(words.contains(warning), "{words}");
     // The choice stays as it is.

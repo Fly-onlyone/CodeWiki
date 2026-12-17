@@ -242,12 +242,13 @@ pub(super) fn lists(models: &[Value], provider: &str, chosen: &str) -> bool {
     })
 }
 
-/// How the page names the server of `provider`, as its address row does.
+/// How a message names the server of `provider`, as the backend's messages
+/// do. Only the address and key rows say "Llama", after Llama for Windows.
 pub(crate) fn server_label(provider: &str) -> &str {
     match provider {
         "lmstudio" => "LM Studio",
         "ollama" => "Ollama",
-        "llamacpp" => "Llama",
+        "llamacpp" => "llama.cpp",
         "lemonade" => "Lemonade",
         "mistralrs" => "mistral.rs",
         "openai" => "OpenAI",

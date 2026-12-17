@@ -61,10 +61,13 @@ fn reveal_autoscroll_bounds(line: Bounds<Pixels>, inset: Pixels) -> Bounds<Pixel
     )
 }
 
-/// Whether a revealed `line` sits inside `visible` with `inset` kept above it
-/// and `REVEAL_BOTTOM_MARGIN` below it.
+/// Whether a revealed `line` sits inside `visible` with `inset` kept above it.
+/// The margin below is asked for, not waited for: a list scrolls a child's
+/// request in the same frame, as far as its content goes, and near the end of
+/// the text it cannot go far enough. Waiting for the margin there kept the
+/// reveal pending, scrolling back on every frame until it gave up.
 fn reveal_is_visible(line: Bounds<Pixels>, visible: Bounds<Pixels>, inset: Pixels) -> bool {
-    line.top() >= visible.top() + inset && line.bottom() + REVEAL_BOTTOM_MARGIN <= visible.bottom()
+    line.top() >= visible.top() + inset && line.bottom() <= visible.bottom()
 }
 
 /// The style applied to one range of inline text.
@@ -3968,14 +3971,12 @@ mod reveal_margin_tests {
     }
 
     #[test]
-    fn a_line_flush_with_the_bottom_edge_is_not_visible() {
+    fn a_line_in_view_is_shown_though_the_margin_below_it_is_short() {
         let visible = Bounds::new(point(px(0.), px(0.)), size(px(100.), px(200.)));
-        // Bottom at 200: flush with the edge.
-        assert!(!reveal_is_visible(line_at(180.), visible, px(0.)));
-        // Bottom at 185 leaves less than the margin.
-        assert!(!reveal_is_visible(line_at(165.), visible, px(0.)));
-        // Bottom at 184 leaves exactly the margin.
-        assert!(reveal_is_visible(line_at(164.), visible, px(0.)));
+        // Bottom at 200: flush with the edge, as at the end of the text.
+        assert!(reveal_is_visible(line_at(180.), visible, px(0.)));
+        // Bottom at 201: not in view yet.
+        assert!(!reveal_is_visible(line_at(181.), visible, px(0.)));
     }
 
     #[test]

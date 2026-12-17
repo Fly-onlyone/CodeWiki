@@ -22,10 +22,12 @@ use gpui_kit::*;
 use serde_json::json;
 
 use crate::doc::Doc;
+use crate::mui::base::{Base, Ink, OnClick, focus_ring};
 use crate::mui::button::Button;
 use crate::mui::checkbox::{Check, Checkbox};
 use crate::mui::feedback::{self, Tone};
-use crate::mui::list::{self, ListItemButton};
+use crate::mui::interaction;
+use crate::mui::list;
 use crate::mui::surfaces;
 use crate::mui::tokens::Variant;
 use crate::review::{self, Click, Kind};
@@ -49,6 +51,20 @@ pub(crate) fn queue_width(center: f32) -> f32 {
         .clamp(QUEUE_MIN, QUEUE_WIDTH)
         .min(center.max(0.0))
 }
+
+/// The least the open proposal keeps beside the queue before the details
+/// pane makes way: "Proposed change", a note's path and a diff line.
+const PROPOSAL_MIN: f32 = 400.0;
+
+/// Whether the details pane makes way for the open proposal: on the review
+/// page (`review`), whose details only repeat the queue's counts, when a
+/// centre pane `center` wide with the details shown would leave the proposal
+/// less than [`PROPOSAL_MIN`] beside the queue. In a 992 wide window with
+/// the sidebar it had about 250, and its text wrapped word by word (VM test
+/// 2026-12-17).
+pub(crate) fn details_make_way(review: bool, center: f32) -> bool {
+    review && center - queue_width(center) < PROPOSAL_MIN
+}
 /// The row above the queue, with the checkbox that selects every row:
 /// `ListSubheader.js`, `lineHeight: '48px'`.
 const QUEUE_HEAD: f32 = 48.0;
@@ -71,6 +87,109 @@ fn empty_review() -> Page {
     Page::Review {
         open: None,
         doc: Rc::new(live::review_empty_page()),
+    }
+}
+
+/// One row of the review queue. `ListItemButton` keeps a name to one line
+/// and puts a chip at its end; in a queue 190 px wide that left "Math..". The
+/// name here takes the row's width and may run to two lines, and the chip
+/// leads the line under it. The fill, the bar and the ripple follow the
+/// list's rows.
+#[derive(IntoElement)]
+struct QueueRow {
+    id: ElementId,
+    name: SharedString,
+    check: Checkbox,
+    chip: Div,
+    about: SharedString,
+    selected: bool,
+    on_click: OnClick,
+}
+
+impl RenderOnce for QueueRow {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let base = Base::new(&self.id, false, window, cx);
+        let look = interaction::current(cx);
+        let theme = cx.theme();
+        let (primary, foreground, muted) =
+            (theme.primary, theme.foreground, theme.muted_foreground);
+        let radius = theme.radius / px(1.);
+        let accent = interaction::lift(look.selected_label.color(theme), look.label_lift);
+        let strength = match (self.selected, base.hovered) {
+            (true, true) => look.row_selected_hover,
+            (true, false) => look.row_selected,
+            (false, true) => look.row_hover,
+            (false, false) => 0.0,
+        };
+        let fill = interaction::pressed(primary.opacity(strength), look.row_pressed, base.press);
+        let name = div()
+            .line_clamp(2)
+            .text_ellipsis()
+            .font_weight(if self.selected {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::NORMAL
+            })
+            .text_color(if self.selected { accent } else { foreground })
+            .child(self.name);
+        let line = h_flex().gap(px(6.)).items_center().child(self.chip).child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(px(12.))
+                .text_color(muted)
+                .child(self.about),
+        );
+        let mut row = h_flex()
+            .id(self.id.clone())
+            .relative()
+            .mx(px(8.))
+            .px(px(8.))
+            .py(px(6.))
+            .min_h(px(36.))
+            .gap(px(12.))
+            .items_center()
+            .rounded(px(radius))
+            .bg(fill)
+            .text_size(px(14.))
+            .text_color(foreground)
+            .child(self.check)
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(2.))
+                    .child(name)
+                    .child(line),
+            );
+        if self.selected {
+            row = row.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .flex()
+                    .items_center()
+                    .child(
+                        div()
+                            .w(px(look.bar_width))
+                            .h(px(24.))
+                            .rounded_r(px(4.))
+                            .bg(primary),
+                    ),
+            );
+        }
+        if base.focused {
+            row = row.shadow(vec![focus_ring(primary)]);
+        }
+        let ink = Ink {
+            radius,
+            centered: false,
+            color: primary,
+        };
+        base.attach(row, ink, false, Some(self.on_click), cx)
     }
 }
 
@@ -553,7 +672,7 @@ impl AppView {
             0 => format!("{} waiting", order.len()),
             selected => format!("{selected} of {} selected", order.len()),
         };
-        let rows: Vec<ListItemButton> = self
+        let rows: Vec<QueueRow> = self
             .pending_proposals
             .iter()
             .map(|item| {
@@ -571,34 +690,33 @@ impl AppView {
                             this.review.selection.toggle(&check);
                             cx.notify();
                         }));
-                // One chip at the row's end: "Held" when a reviewer held it,
-                // else its kind. Both chips took the whole of a narrow queue
-                // and left the note's name as "..": a held row says its kind
-                // in front of its reason instead.
+                // The chip leads the quieter line under the name, so the name
+                // keeps the whole row. Both chips beside it took the width of a
+                // narrow queue and left the name as ".." (992 px window, VM
+                // test 2026-12-17). A held row's line says why it was made;
+                // the kind stays in the note's own page.
                 let held = item.held.is_some();
                 let chip = if held {
                     feedback::chip("Held", Tone::Warning, false, cx)
                 } else {
                     feedback::chip(item.kind.label(), tone, false, cx)
                 };
-                let row_button = ListItemButton::new(
-                    SharedString::from(format!("review-row:{}", item.id)),
-                    item.name().to_string(),
-                )
-                .selected(open == Some(item.id.as_str()))
-                .leading(checkbox)
-                .trailing(chip)
-                .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                    let keys = event.modifiers();
-                    this.click_review_row(&row, Click::with_keys(keys.control, keys.shift), cx);
-                }));
-                match (held, item.reason.is_empty()) {
-                    (false, true) => row_button,
-                    (false, false) => row_button.secondary(item.reason.clone()),
-                    (true, true) => row_button.secondary(item.kind.label()),
-                    (true, false) => {
-                        row_button.secondary(format!("{} · {}", item.kind.label(), item.reason))
-                    }
+                let about = match (held, item.reason.is_empty()) {
+                    (true, true) => item.kind.label().to_string(),
+                    (_, true) => String::new(),
+                    (_, false) => item.reason.clone(),
+                };
+                QueueRow {
+                    id: SharedString::from(format!("review-row:{}", item.id)).into(),
+                    name: item.name().to_string().into(),
+                    check: checkbox,
+                    chip,
+                    about: about.into(),
+                    selected: open == Some(item.id.as_str()),
+                    on_click: Rc::new(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                        let keys = event.modifiers();
+                        this.click_review_row(&row, Click::with_keys(keys.control, keys.shift), cx);
+                    })),
                 }
             })
             .collect();
@@ -770,7 +888,21 @@ fn decide(
 mod tests {
     // Named one by one: the module's glob of gpui_kit brings in a `test`
     // attribute of its own, which `#[test]` would then mean.
-    use super::{QUEUE_MIN, QUEUE_SHARE, QUEUE_WIDTH, queue_width};
+    use super::{PROPOSAL_MIN, QUEUE_MIN, QUEUE_SHARE, QUEUE_WIDTH, details_make_way, queue_width};
+
+    #[test]
+    fn the_details_make_way_for_a_squeezed_proposal_on_the_review_page_only() {
+        // 992 wide with the sidebar (280) and the details (260): 452 left,
+        // the proposal would get 252 beside the queue.
+        assert!(details_make_way(true, 452.0));
+        // Without the details it gets more than its least.
+        assert!(712.0 - queue_width(712.0) >= PROPOSAL_MIN);
+        // The sidebar hidden, or a wider window: the details stay.
+        assert!(!details_make_way(true, 732.0));
+        assert!(!details_make_way(true, 1100.0));
+        // Another page keeps them at any width.
+        assert!(!details_make_way(false, 300.0));
+    }
 
     #[test]
     fn the_queue_gives_way_in_a_narrow_pane_and_keeps_its_width_in_a_wide_one() {

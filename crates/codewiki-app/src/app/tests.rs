@@ -172,6 +172,9 @@ fn the_toolbar_gives_up_labels_before_it_runs_past_its_edge() {
     assert_eq!(toolbar_fit(992.0, false, false), ToolbarFit::Compact);
     assert_eq!(toolbar_fit(1040.0, false, false), ToolbarFit::Full);
     assert_eq!(toolbar_fit(1040.0, false, true), ToolbarFit::Compact);
+    // Editing in that window: Compact, whose Save and Close editor are icons
+    // (checked on screen), so the search field keeps what it has unedited.
+    assert_eq!(toolbar_fit(992.0, false, true), ToolbarFit::Compact);
     // Narrower still: Graph and Hotspots go too.
     assert_eq!(toolbar_fit(480.0, false, false), ToolbarFit::Tight);
     // The update button needs room of its own.

@@ -319,8 +319,17 @@ impl AppView {
         // the width that is left, frame by frame.
         self.sidebar_shown = mui::motion::drawer("sidebar-shown", self.sidebar_open, window, cx);
         self.filter_reveal = mui::motion::drawer("filter-shown", self.filter_shown, window, cx);
-        self.details_shown = mui::motion::drawer("details-shown", self.details_open, window, cx);
         let viewport = window.viewport_size().width / px(1.);
+        // On the review page of a narrow window the details make way for the
+        // open proposal; the choice to show them is kept for the other pages.
+        let review = matches!(self.page, Page::Review { .. }) && !self.pending_proposals.is_empty();
+        self.details_make_way = !self.fills_window()
+            && review_view::details_make_way(
+                review,
+                viewport - SIDEBAR_WIDTH * self.sidebar_shown - DETAILS_WIDTH,
+            );
+        let details = self.details_open && !self.details_make_way;
+        self.details_shown = mui::motion::drawer("details-shown", details, window, cx);
         self.pane_width = if self.fills_window() {
             viewport
         } else {

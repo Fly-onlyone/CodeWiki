@@ -169,22 +169,50 @@ impl AppView {
             },
         )
         .when_some(self.editing.as_ref().map(|e| e.dirty), |this, dirty| {
-            this.child(
-                Button::new("save")
-                    .icon(icons::SAVE)
-                    .label("Save")
-                    .small()
-                    .contained()
-                    .disabled(!dirty)
-                    .on_click(cx.listener(|this, _, _, cx| this.save_edit(cx))),
-            )
-            .child(
-                Button::new("discard")
-                    .icon(icons::CLOSE)
-                    .label(if dirty { "Discard" } else { "Close editor" })
-                    .small()
-                    .on_click(cx.listener(|this, _, window, cx| this.discard_edit(window, cx))),
-            )
+            let save = cx.listener(|this, _, _, cx| this.save_edit(cx));
+            let discard = cx.listener(|this, _, window, cx| this.discard_edit(window, cx));
+            let (label, hint) = if dirty {
+                ("Discard", "Discard changes")
+            } else {
+                ("Close editor", "Close editor")
+            };
+            // Below full the two show their icons, as Agent view and Edit
+            // do: with their labels they took the room of the search field,
+            // which shrank to its magnifier (992 px window, VM test
+            // 2026-12-17).
+            if full {
+                this.child(
+                    Button::new("save")
+                        .icon(icons::SAVE)
+                        .label("Save")
+                        .small()
+                        .contained()
+                        .disabled(!dirty)
+                        .on_click(save),
+                )
+                .child(
+                    Button::new("discard")
+                        .icon(icons::CLOSE)
+                        .label(label)
+                        .small()
+                        .on_click(discard),
+                )
+            } else {
+                this.child(
+                    IconButton::new("save", icons::SAVE)
+                        .tint(dirty.then(|| cx.theme().primary))
+                        .tooltip("Save (Ctrl+S)")
+                        .small()
+                        .disabled(!dirty)
+                        .on_click(save),
+                )
+                .child(
+                    IconButton::new("discard", icons::CLOSE)
+                        .tooltip(hint)
+                        .small()
+                        .on_click(discard),
+                )
+            }
         })
         .when_some(
             self.update.available().map(|r| r.version.to_string()),
@@ -316,7 +344,10 @@ impl AppView {
                 } else {
                     "Show details (Ctrl+Alt+B)"
                 })
-                .toggled(self.details_open)
+                // Off while the details make way for a proposal under review:
+                // the queue above it says the same counts.
+                .toggled(self.details_open && !self.details_make_way)
+                .disabled(self.details_make_way)
                 .small()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_pane(Pane::Details, cx))),
         )
@@ -355,11 +386,13 @@ pub(crate) enum ToolbarFit {
 
 /// The toolbar's fit for a toolbar `width` design units wide; `update` says
 /// that the update button is shown, `editing` that Save and Close editor
-/// stand for Agent view and Edit. The widths are what a note's toolbar
-/// takes, its widest, with room for the search field: a short hint at
-/// [`ToolbarFit::Full`], the magnifier alone below it. At 980 a 992 wide
-/// window without the sidebar showed every label and left the search field
-/// about 90 wide, under the 120 its short hint needs, and less while editing.
+/// stand for Agent view and Edit: with labels at [`ToolbarFit::Full`], as
+/// icons below it, so that Compact takes the same room editing or not. The
+/// widths are what a note's toolbar takes, its widest, with room for the
+/// search field: a short hint at [`ToolbarFit::Full`], the magnifier alone
+/// below it. At 980 a 992 wide window without the sidebar showed every label
+/// and left the search field about 90 wide, under the 120 its short hint
+/// needs, and less while editing.
 pub(crate) fn toolbar_fit(width: f32, update: bool, editing: bool) -> ToolbarFit {
     let (full, compact) = if update { (154.0, 94.0) } else { (0.0, 0.0) };
     let edit = if editing { 20.0 } else { 0.0 };

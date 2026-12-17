@@ -355,6 +355,7 @@ impl AppView {
             details_open: parts.details_open,
             sidebar_shown: if parts.sidebar_open { 1.0 } else { 0.0 },
             details_shown: if parts.details_open { 1.0 } else { 0.0 },
+            details_make_way: false,
             settings: parts.settings,
             _subscriptions: parts.subscriptions,
         }

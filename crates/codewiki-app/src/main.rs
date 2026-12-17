@@ -702,6 +702,9 @@ struct AppView {
     /// while a pane slides in or out.
     sidebar_shown: f32,
     details_shown: f32,
+    /// Whether the details pane makes way for the open proposal in this
+    /// frame (`review_view::details_make_way`); `details_open` stays.
+    details_make_way: bool,
     /// What the Settings page remembers: the backend's settings, the text
     /// inputs, the news beside each field.
     settings: settings_view::State,

@@ -3,8 +3,10 @@ use crate::*;
 impl AppView {
     /// Ctrl+F: open the find bar over the note, or the editor's preview, and
     /// put the focus in it, with the text selected in the note when it is
-    /// one short line. With the bar open already, the focus goes back to its
-    /// field, its text selected, and the place among the matches is kept.
+    /// one short line; with no such selection, the query kept from the last
+    /// time is selected, so typing replaces it. With the bar open already,
+    /// the focus goes back to its field, its text selected, and the place
+    /// among the matches is kept.
     /// On a page that is no note, or under the palette, the diagram viewer
     /// or a menu, it does nothing.
     pub(crate) fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -30,10 +32,17 @@ impl AppView {
             .then(|| selected.to_string());
         self.find_open = true;
         self.find_input.update(cx, |input, cx| {
+            let prefilled = prefill.is_some();
             if let Some(text) = prefill {
                 input.set_value(text, window, cx);
             }
             input.focus(window, cx);
+            // The bar keeps the last query when it is closed. With nothing
+            // taken from the note, select it, so that typing replaces it, as
+            // in a browser or in VS Code.
+            if !prefilled {
+                input.select_all(window, cx);
+            }
         });
         self.find_seen = None;
         self.space_for_find(cx);

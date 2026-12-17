@@ -57,6 +57,19 @@ pub struct Outcome {
     pub active_closed: bool,
 }
 
+/// The tab next to `active` among `count`, after it when `forward` and
+/// before it otherwise, going round from the last to the first and back.
+pub fn step(count: usize, active: usize, forward: bool) -> usize {
+    if count == 0 {
+        return 0;
+    }
+    if forward {
+        (active + 1) % count
+    } else {
+        (active + count - 1) % count
+    }
+}
+
 /// What closing does to `count` tabs of which `active` is shown. `None`
 /// when it would close nothing, or the last tab by itself.
 pub fn plan(count: usize, active: usize, close: Close) -> Option<Outcome> {
@@ -165,6 +178,22 @@ mod tests {
         assert_eq!(offered(3, 0), [One(0), Others(0), Right(0), All]);
         assert_eq!(offered(3, 1), [One(1), Others(1), Right(1), Left(1), All]);
         assert_eq!(offered(3, 2), [One(2), Others(2), Left(2), All]);
+    }
+
+    #[test]
+    fn stepping_through_the_tabs_wraps_around_both_ways() {
+        assert_eq!(step(3, 0, true), 1);
+        assert_eq!(step(3, 2, true), 0);
+        assert_eq!(step(3, 1, false), 0);
+        assert_eq!(step(3, 0, false), 2);
+        assert_eq!(step(1, 0, true), 0);
+        assert_eq!(step(1, 0, false), 0);
+    }
+
+    #[test]
+    fn stepping_with_no_tabs_stays_at_the_first() {
+        assert_eq!(step(0, 0, true), 0);
+        assert_eq!(step(0, 0, false), 0);
     }
 
     #[test]

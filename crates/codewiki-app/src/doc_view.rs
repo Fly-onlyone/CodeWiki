@@ -25,11 +25,11 @@ use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnimationExt as _, AnyElement, App, Bounds, Context, Div, ElementId, Entity, EntityId, Font,
-    FontWeight, HighlightStyle, Hsla, InteractiveElement as _, InteractiveText, IntoElement,
-    ListAlignment, ListOffset, ListState, ParentElement as _, Pixels, Render, RenderOnce,
-    SharedString, StatefulInteractiveElement as _, Styled as _, StyledText, Window, div, font, img,
-    list, relative,
+    AnimationExt as _, AnyElement, App, Bounds, Context, Div, ElementId, Entity, EntityId,
+    FocusHandle, Font, FontWeight, HighlightStyle, Hsla, InteractiveElement as _, InteractiveText,
+    IntoElement, ListAlignment, ListOffset, ListState, ParentElement as _, Pixels, Render,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText, Window,
+    div, font, img, list, relative,
 };
 
 use crate::doc::{Action, Block, Cell, Choice, Doc, Row, SecretState, Span, Stat, Table};
@@ -135,6 +135,10 @@ pub struct SelectRequest {
     pub path: String,
     pub anchor: Bounds<Pixels>,
     pub options: Vec<Choice>,
+    /// The select's own focus handle, which gets the focus back when its list
+    /// closes. A press with the mouse does not move the focus to a select, so
+    /// the owner cannot learn this from what has the focus when it is clicked.
+    pub focus: FocusHandle,
 }
 
 /// What every block needs to draw itself.

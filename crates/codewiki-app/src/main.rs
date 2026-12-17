@@ -104,6 +104,7 @@ actions!(
         NewTab,
         CloseTab,
         NextTab,
+        PrevTab,
         GoBack,
         SaveNote,
         ToggleSidebar,
@@ -140,6 +141,7 @@ fn shortcuts<E: InteractiveElement>(el: E, view: WeakEntity<AppView>) -> E {
         this.close_tabs(tab_ops::Close::One(this.active_tab), cx)
     });
     let el = on::<NextTab, _>(el, &view, |this, _, cx| this.next_tab(cx));
+    let el = on::<PrevTab, _>(el, &view, |this, _, cx| this.prev_tab(cx));
     let el = on::<GoBack, _>(el, &view, |this, _, cx| this.go_back(cx));
     let el = on::<SaveNote, _>(el, &view, |this, _, cx| this.save_edit(cx));
     let el = on::<ToggleSidebar, _>(el, &view, |this, _, cx| this.toggle_pane(Pane::Sidebar, cx));
@@ -858,6 +860,7 @@ fn init_app(cx: &mut App) {
         KeyBinding::new("ctrl-t", NewTab, None),
         KeyBinding::new("ctrl-w", CloseTab, None),
         KeyBinding::new("ctrl-tab", NextTab, None),
+        KeyBinding::new("ctrl-shift-tab", PrevTab, None),
         KeyBinding::new("alt-left", GoBack, None),
         KeyBinding::new("ctrl-s", SaveNote, None),
         KeyBinding::new("ctrl-f", FindInNote, None),

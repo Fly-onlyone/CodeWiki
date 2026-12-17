@@ -786,6 +786,7 @@ fn keyboard() -> Vec<Block> {
         ("Ctrl+T", "New tab"),
         ("Ctrl+W", "Close tab"),
         ("Ctrl+Tab", "Next tab"),
+        ("Ctrl+Shift+Tab", "Previous tab"),
         ("Alt+Left", "Back"),
         ("Ctrl+F", "Find in the open note"),
         ("Ctrl+B", "Hide or show the sidebar"),

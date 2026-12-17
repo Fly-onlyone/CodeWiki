@@ -135,6 +135,9 @@ pub(super) fn select_control(
         .read(cx)
         .clone();
     let open = controls.open_select.as_deref() == Some(path);
+    // The select keeps its focus handle under the id it is drawn with; the
+    // same id reaches the same state, so this is the handle the select tracks.
+    let focus = crate::mui::base::Base::new(&page.id(path), disabled, window, cx).handle(cx);
     let request = {
         let (anchor, path, options) = (anchor.clone(), path.to_string(), options.to_vec());
         move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
@@ -144,6 +147,7 @@ pub(super) fn select_control(
                         path: path.clone(),
                         anchor: bounds,
                         options: options.clone(),
+                        focus: focus.clone(),
                     },
                     window,
                     cx,

@@ -69,6 +69,9 @@ struct OpenMenu {
     options: Vec<Choice>,
     /// The row the keys act on.
     highlighted: usize,
+    /// What gets the focus back when the list closes: the select that opened
+    /// it, so that typing on it chooses again.
+    restore: FocusHandle,
 }
 
 /// What the Settings page remembers between frames.

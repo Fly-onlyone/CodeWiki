@@ -31,14 +31,17 @@ impl AppView {
             anchor: request.anchor,
             options: request.options,
             highlighted,
+            restore: request.focus,
         });
         window.focus(&self.settings.menu_focus, cx);
         cx.notify();
     }
 
     pub(crate) fn close_settings_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.settings.menu.take().is_some() {
-            window.focus(&self.focus, cx);
+        if let Some(menu) = self.settings.menu.take() {
+            // Back to the select that opened the list, not to the app's root:
+            // the select hears typed letters only while it has the focus.
+            window.focus(&menu.restore, cx);
             cx.notify();
         }
     }

@@ -224,7 +224,12 @@ impl AppView {
     }
 
     pub(crate) fn next_tab(&mut self, cx: &mut Context<Self>) {
-        self.activate_tab((self.active_tab + 1) % self.tabs.len(), cx);
+        self.activate_tab(tab_ops::step(self.tabs.len(), self.active_tab, true), cx);
+    }
+
+    /// Ctrl+Shift+Tab: the tab before the one shown, the last from the first.
+    pub(crate) fn prev_tab(&mut self, cx: &mut Context<Self>) {
+        self.activate_tab(tab_ops::step(self.tabs.len(), self.active_tab, false), cx);
     }
 
     /// The row of tabs under the toolbar.

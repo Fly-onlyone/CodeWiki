@@ -896,6 +896,7 @@ fn the_keyboard_page_lists_every_shortcut_the_app_binds() {
         "Ctrl+T | New tab",
         "Ctrl+W | Close tab",
         "Ctrl+Tab | Next tab",
+        "Ctrl+Shift+Tab | Previous tab",
         "Alt+Left | Back",
         "Ctrl+F | Find in the open note",
         "Ctrl+B | Hide or show the sidebar",

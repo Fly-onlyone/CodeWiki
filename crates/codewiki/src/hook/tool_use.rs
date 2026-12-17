@@ -368,10 +368,7 @@ fn edit_facts(
             .iter()
             .map(|e| (e.root.clone(), e.rel.clone()))
             .collect();
-        (
-            importers_from_backend(items, cw_wiki::briefing::BACKEND_BUDGET),
-            true,
-        )
+        (importers_from_backend(items, backend_budget()), true)
     };
     let mut texts = Vec::new();
     let mut parts = Vec::new();
@@ -420,6 +417,25 @@ fn backend_skipped(own: &HookPlace, cards: &[&Edited]) -> bool {
             e.root != own.root && e.root != own.start && cw_wiki::git::is_linked_worktree(&e.root)
         })
         || cw_client::named_url().is_some_and(|url| !cw_client::is_loopback_url(&url))
+}
+
+/// The variable that sets, in milliseconds, how long the hook waits for the
+/// backend's part of a card.
+const BACKEND_BUDGET_ENV: &str = "CODEWIKI_HOOK_BACKEND_MS";
+
+/// How long the hook waits in all for the backend's part of a card:
+/// `cw_wiki::briefing::BACKEND_BUDGET`, or the milliseconds that
+/// [`BACKEND_BUDGET_ENV`] names. A busy machine can miss the default, and the
+/// card then comes without the importers; the tests that check the importers
+/// set a longer wait so that they do not depend on the machine's load.
+fn backend_budget() -> std::time::Duration {
+    std::env::var(BACKEND_BUDGET_ENV)
+        .ok()
+        .and_then(|ms| ms.trim().parse().ok())
+        .map_or(
+            cw_wiki::briefing::BACKEND_BUDGET,
+            std::time::Duration::from_millis,
+        )
 }
 
 /// Who imports each file `items` (the project's folder and the path below it),

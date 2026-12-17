@@ -13,15 +13,24 @@ mod turn_end;
 #[path = "hook/worktree_backend.rs"]
 mod worktree_backend;
 
-/// The binary, with no backend named by the machine's environment: a test
-/// names its own or none.
+/// The binary, with no backend named by the machine's environment and the
+/// default wait for the backend: a test names its own or none.
 fn bin() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_codewiki"));
     command
         .env_remove("CODEWIKI_URL")
-        .env_remove("CODEWIKI_TOKEN");
+        .env_remove("CODEWIKI_TOKEN")
+        .env_remove(BACKEND_WAIT.0);
     command
 }
+
+/// The variable that sets how long the tool-use hook waits for the backend,
+/// and the wait given to a test that checks the backend's answer. The default
+/// of 300 ms is missed when the machine is busy (a build beside the tests, or
+/// the other tests of this binary on every core), and the card then comes
+/// without that answer, so such a test must not depend on it. A stand-in that
+/// answers does so in a few milliseconds; one that fails ends the wait at once.
+const BACKEND_WAIT: (&str, &str) = ("CODEWIKI_HOOK_BACKEND_MS", "10000");
 
 /// Run the binary in `dir` against its own data folder `data`, so no test
 /// reads the developer's real settings or list of closed folders.
@@ -772,6 +781,16 @@ fn log_lines(data: &Path) -> Vec<String> {
         .collect()
 }
 
+/// The milliseconds the hook took by its own clock, from a line of its log.
+/// Unlike a time taken around the process, it leaves out starting and ending
+/// the program, which a busy machine can make take seconds.
+fn logged_millis(line: &str) -> u64 {
+    line.split(' ')
+        .nth(4)
+        .and_then(|ms| ms.parse().ok())
+        .expect(line)
+}
+
 /// The values the session file in `data` keeps for `agent` of `session`.
 fn kept_values(data: &Path, session: &str, agent: &str) -> Vec<String> {
     let path = data.join("hook-briefed").join(format!("{session}.json"));
@@ -912,9 +931,13 @@ fn assert_no_backend_started(data: &Path, named: Option<&str>) {
 }
 
 /// An edit of `file0.rs` of `project` by Claude Code in `session`, run with
-/// the variables `env`; the card and the last line of the log in `data`.
+/// the variables `env` and the long wait for the backend of [`BACKEND_WAIT`];
+/// the card and the last line of the log in `data`.
 fn card_with(project: &Path, data: &Path, session: &str, env: &[(&str, &str)]) -> (String, String) {
-    let mut vars: Vec<(&str, &std::ffi::OsStr)> = vec![("CLAUDE_PROJECT_DIR", project.as_os_str())];
+    let mut vars: Vec<(&str, &std::ffi::OsStr)> = vec![
+        ("CLAUDE_PROJECT_DIR", project.as_os_str()),
+        (BACKEND_WAIT.0, std::ffi::OsStr::new(BACKEND_WAIT.1)),
+    ];
     vars.extend(env.iter().map(|(k, v)| (*k, std::ffi::OsStr::new(v))));
     let input = edit_of(session, project, 0).to_string();
     let answer = hook_run(project, data, &input, &["hook", "tool-use"], &vars);

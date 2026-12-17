@@ -102,37 +102,21 @@ fn a_worktree_nested_in_the_checkout_gets_its_own_cards_and_leaves_the_checkout_
 
 #[test]
 fn a_backend_that_runs_adds_who_imports_the_file() {
-    warm_up();
+    let data = tempfile::tempdir().unwrap();
     let project = hand_made(1);
     let importers: Vec<String> = (0..13).map(|n| format!("src/user{n}.rs")).collect();
     let importers: Vec<&str> = importers.iter().map(String::as_str).collect();
-    // The hook gives the backend 300 ms in all. A loaded machine (a build
-    // beside the tests, a scan of the new binary) can miss that, and the card
-    // then comes without the importers, as the test below wants of a backend
-    // that does not answer. So up to three runs, each with a data folder of
-    // its own, and the one whose backend answered in time is checked.
-    let mut runs = 0;
-    let (data, card) = loop {
-        runs += 1;
-        let data = tempfile::tempdir().unwrap();
-        fake_backend(data.path(), project.path(), &importers, false);
-        let card = context(&tool_use(
-            project.path(),
-            data.path(),
-            &edit_of("s1", project.path(), 0),
-        ));
-        if runs == 3 || log_lines(data.path()).last().unwrap().ends_with(" yes") {
-            break (data, card);
-        }
-    };
-    println!("{card}");
+    fake_backend(data.path(), project.path(), &importers, false);
+    // With the long wait of `card_with`: the default one is missed on a busy
+    // machine, which the test below covers.
+    let (card, log) = card_with(project.path(), data.path(), "s1", &[]);
     assert!(
         card.contains("Imported by 13 files: src/user0.rs, "),
         "{card}"
     );
     assert!(card.contains("src/user9.rs and 3 more."), "{card}");
     assert!(!card.contains("src/user10.rs") && !card.contains("Who uses this file"));
-    assert!(log_lines(data.path()).last().unwrap().ends_with(" yes"));
+    assert!(log.ends_with(" yes"), "{log}");
 }
 
 #[test]
@@ -141,26 +125,27 @@ fn a_backend_that_does_not_answer_costs_its_budget_and_the_card_still_comes() {
     let project = hand_made(1);
     let edit = edit_of("s1", project.path(), 0);
     // The same run with no backend at all, timed the same way.
+    // The same run with no backend at all, timed the same way: by the hook's
+    // own clock in its log, which leaves out starting the program.
     let alone = tempfile::tempdir().unwrap();
-    let started = std::time::Instant::now();
     assert!(tool_use(project.path(), alone.path(), &edit).contains("PreToolUse"));
-    let base = started.elapsed();
+    let base = logged_millis(&log_lines(alone.path())[0]);
     let data = tempfile::tempdir().unwrap();
     let named = fake_backend(data.path(), project.path(), &[], true);
-    let started = std::time::Instant::now();
     let card = context(&tool_use(project.path(), data.path(), &edit));
-    let took = started.elapsed();
     assert!(
         card.contains("What it does:\n> File0") && card.contains("Who uses this file"),
         "{card}"
     );
     assert!(!card.contains("Imported by"), "{card}");
+    let line = log_lines(data.path()).remove(0);
+    assert!(line.ends_with(" no"), "{line}");
     // The budget is 300 ms; one of 2 s would not fit here.
+    let took = logged_millis(&line);
     assert!(
-        took < base + std::time::Duration::from_millis(1_500),
-        "{took:?}, {base:?} without a backend"
+        took < base + 1_500,
+        "{took} ms, {base} ms without a backend"
     );
-    assert!(log_lines(data.path())[0].ends_with(" no"));
     assert_no_backend_started(data.path(), Some(&named));
 }
 
@@ -196,7 +181,6 @@ fn no_backend_gives_the_note_part_and_starts_none() {
 
 #[test]
 fn a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called() {
-    warm_up();
     let data = tempfile::tempdir().unwrap();
     let project = hand_made(1);
     let url = stand_in_backend(project.path(), &["src/user.rs"], false);
@@ -211,8 +195,8 @@ fn a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called()
     );
     assert!(card.contains("Imported by 1 file: src/user.rs."), "{card}");
     assert!(log.ends_with(" yes"), "{log}");
-    // Another machine's: the part is skipped, without a call.
-    let started = std::time::Instant::now();
+    // Another machine's: the part is skipped, without a call. A call would
+    // wait for the address that does not answer, within the long wait.
     let (card, log) = card_with(
         project.path(),
         data.path(),
@@ -221,7 +205,7 @@ fn a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called()
     );
     assert!(card.contains("Who uses this file"), "{card}");
     assert!(log.ends_with(" skipped"), "not asked: {log}");
-    assert!(started.elapsed() < std::time::Duration::from_secs(2));
+    assert!(logged_millis(&log) < 2_000, "{log}");
 }
 
 #[test]
@@ -241,7 +225,6 @@ fn a_saved_backend_on_another_machine_is_never_called() {
 #[cfg(windows)]
 #[test]
 fn a_saved_backend_on_this_machine_is_asked() {
-    warm_up();
     let data = tempfile::tempdir().unwrap();
     let project = hand_made(1);
     let url = stand_in_backend(project.path(), &["src/user.rs"], false);

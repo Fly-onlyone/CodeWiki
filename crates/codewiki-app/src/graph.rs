@@ -324,6 +324,63 @@ pub fn label_candidates(
     ranked
 }
 
+/// Where a label sits against its node: right of it and centred on it, in
+/// screen pixels. The view draws the label at this offset.
+pub const LABEL_DX: f32 = 8.0;
+pub const LABEL_DY: f32 = 8.0;
+/// Height of one label line (`text_xs`: 12 px text on a 16 px line).
+pub const LABEL_HEIGHT: f32 = 16.0;
+
+/// Width of a label's text in pixels. The view does not measure text, so this
+/// estimates from the character count at the 12 px label size: capitals,
+/// digits and underscores run wider than lower-case letters.
+pub fn label_width(name: &str) -> f32 {
+    name.chars()
+        .map(|c| {
+            if c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_' {
+                7.5
+            } else if c.is_ascii() {
+                6.2
+            } else {
+                12.0
+            }
+        })
+        .sum()
+}
+
+/// Picks the labels to draw so that no two overlap. `candidates` come in
+/// rank order, most important first; each is kept unless its box (`size`
+/// gives width and height) would overlap a label already kept, so the busiest
+/// nodes keep their names. At most `limit` labels are kept. The positions are
+/// screen pixels after the camera transform, so the check runs again on every
+/// pan and zoom.
+pub fn place_labels(
+    candidates: &[(usize, f32, f32)],
+    size: impl Fn(usize) -> (f32, f32),
+    limit: usize,
+) -> Vec<(usize, f32, f32)> {
+    // Boxes as (left, top, right, bottom); a small gap keeps neighbours apart.
+    let gap = 2.0;
+    let mut kept: Vec<(usize, f32, f32)> = Vec::new();
+    let mut boxes: Vec<[f32; 4]> = Vec::new();
+    for &(index, x, y) in candidates {
+        if kept.len() >= limit {
+            break;
+        }
+        let (w, h) = size(index);
+        let (left, top) = (x + LABEL_DX, y - LABEL_DY);
+        let (right, bottom) = (left + w, top + h);
+        let overlaps = boxes.iter().any(|b| {
+            left < b[2] + gap && right + gap > b[0] && top < b[3] + gap && bottom + gap > b[1]
+        });
+        if !overlaps {
+            boxes.push([left, top, right, bottom]);
+            kept.push((index, x, y));
+        }
+    }
+    kept
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -439,6 +496,20 @@ mod tests {
         let labels = label_candidates(&d, &visible_nodes(&d, &camera, 1000.0, 800.0), 30);
         assert_eq!(labels.len(), 30);
         assert!(d.nodes[labels[0].0].rank >= d.nodes[labels[29].0].rank);
+    }
+
+    #[test]
+    fn overlapping_labels_keep_the_higher_ranked_one() {
+        // Candidates are in rank order: 0 first. Label 1 starts 20 px right
+        // of label 0, inside its 60 px box, so it is dropped; label 2 is
+        // far away and stays.
+        let candidates = [(0, 100.0, 100.0), (1, 120.0, 104.0), (2, 400.0, 300.0)];
+        let kept = place_labels(&candidates, |_| (60.0, LABEL_HEIGHT), 28);
+        assert_eq!(kept, [(0, 100.0, 100.0), (2, 400.0, 300.0)]);
+        // The cap bounds the result even when nothing overlaps.
+        assert_eq!(place_labels(&candidates, |_| (10.0, 10.0), 1).len(), 1);
+        // A wider name needs more room than a short one.
+        assert!(label_width("LEVEL_ENV") > label_width("key"));
     }
 
     #[test]

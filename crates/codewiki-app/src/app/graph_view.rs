@@ -38,7 +38,20 @@ impl AppView {
         ];
         let edge_color = theme.muted_foreground.opacity(0.22);
         let visible = graph::visible_nodes(&data, &camera, width, height);
-        let labels = graph::label_candidates(&data, &visible, 28);
+        // Take more candidates than the cap, then drop every label that would
+        // sit on a higher-ranked one, so names stay readable. The check runs
+        // on the screen positions of this frame, so it follows pan and zoom.
+        let candidates = graph::label_candidates(&data, &visible, 80);
+        let labels = graph::place_labels(
+            &candidates,
+            |index| {
+                (
+                    graph::label_width(&data.nodes[index].name),
+                    graph::LABEL_HEIGHT,
+                )
+            },
+            28,
+        );
         let mut hud = format!(
             "{} nodes · {} edges · {} in view · paint {:.1} ms",
             data.nodes.len(),
@@ -96,8 +109,8 @@ impl AppView {
             view = view.child(
                 div()
                     .absolute()
-                    .left(px(x + 8.0))
-                    .top(px(y - 8.0))
+                    .left(px(x + graph::LABEL_DX))
+                    .top(px(y - graph::LABEL_DY))
                     .text_xs()
                     .text_color(theme.foreground.opacity(0.85))
                     .child(data.nodes[index].name.clone()),

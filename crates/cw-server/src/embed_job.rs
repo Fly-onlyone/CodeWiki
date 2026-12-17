@@ -199,10 +199,7 @@ fn run(state: &AppState, embedder: Option<Arc<dyn Embedder>>) {
         Ok(End::Stopped) => jobs.change(|job| job.phase = Phase::Cancelled),
         Err(error) => {
             log::warn!("embedding job failed: {error}");
-            let text = match &error {
-                Error::Invalid(text) => text.clone(),
-                other => other.to_string(),
-            };
+            let text = error.user_message();
             jobs.change(|job| {
                 job.phase = Phase::Failed;
                 job.error = Some(text);

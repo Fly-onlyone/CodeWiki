@@ -46,15 +46,6 @@ pub(crate) fn resolved(state: &AppState) -> Resolved {
     Resolved::from_parts(&settings::load(&config.data_dir), config.env)
 }
 
-/// An error's text for a person: without the prefix that tells kinds of
-/// error apart.
-fn message(error: &Error) -> String {
-    match error {
-        Error::Invalid(text) => text.clone(),
-        other => other.to_string(),
-    }
-}
-
 /// The name of what the settings select, or why they select nothing usable.
 fn selected<T: ?Sized>(
     built: Result<Option<Box<T>>>,
@@ -62,7 +53,7 @@ fn selected<T: ?Sized>(
 ) -> (Option<String>, Option<String>) {
     match built {
         Ok(chosen) => (chosen.map(|c| name(c.as_ref())), None),
-        Err(error) => (None, Some(message(&error))),
+        Err(error) => (None, Some(error.user_message())),
     }
 }
 
@@ -108,7 +99,7 @@ fn test_result(name: Option<String>, outcome: Result<Value>, started: Instant) -
             }
             result
         }
-        Err(error) => json!({ "ok": false, "name": name, "error": message(&error) }),
+        Err(error) => json!({ "ok": false, "name": name, "error": error.user_message() }),
     }
 }
 
@@ -162,7 +153,7 @@ pub(crate) fn embed_models(state: &AppState) -> Value {
             "provider": provider,
             "reachable": false,
             "models": null,
-            "problem": message(&error),
+            "problem": error.user_message(),
         }),
     }
 }

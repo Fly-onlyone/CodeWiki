@@ -47,12 +47,8 @@ impl IntoResponse for ApiError {
             log::error!("request failed: {}", self.0);
         }
         // A request refused for its data says why in words a user reads in
-        // a banner; the "invalid data:" prefix of the error adds nothing there.
-        let message = match &self.0 {
-            Error::Invalid(text) => text.clone(),
-            other => other.to_string(),
-        };
-        (status, Json(json!({ "error": message }))).into_response()
+        // a banner.
+        (status, Json(json!({ "error": self.0.user_message() }))).into_response()
     }
 }
 

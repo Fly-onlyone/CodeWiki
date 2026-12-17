@@ -52,4 +52,35 @@ impl Error {
             message: err.to_string(),
         }
     }
+
+    /// The error in the words a person reads: a banner, an answer of the
+    /// API, the last line of a command. An [`Error::Invalid`] says why in its
+    /// own words, and the "invalid data:" prefix that tells kinds of error
+    /// apart adds nothing there; every other error reads as it displays. A
+    /// log keeps the whole display.
+    pub fn user_message(&self) -> String {
+        match self {
+            Self::Invalid(text) => text.clone(),
+            other => other.to_string(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_person_reads_an_invalid_error_without_its_prefix() {
+        let refused = Error::invalid("notes.jsonl line 12 cannot be read by this version");
+        assert_eq!(
+            refused.user_message(),
+            "notes.jsonl line 12 cannot be read by this version"
+        );
+        assert!(refused.to_string().starts_with("invalid data: "));
+        assert_eq!(
+            Error::not_found("note x").user_message(),
+            "not found: note x"
+        );
+    }
 }

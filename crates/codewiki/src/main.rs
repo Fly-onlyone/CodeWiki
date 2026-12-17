@@ -247,7 +247,9 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
         Err(e) => {
-            eprintln!("error: {e}");
+            // The warnings above keep the whole error; the last line says why
+            // in plain words, as the app's banner does.
+            eprintln!("error: {}", e.user_message());
             ExitCode::FAILURE
         }
     }

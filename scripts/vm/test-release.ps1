@@ -1502,9 +1502,11 @@ Test-Case "TR4" "The tray menu" "a right click opens it: what the app is doing, 
         # The menu is Windows', above the taskbar at the screen's bottom right: 215 by 258 px from
         # 215 px left of the screen's right edge and 347 px above its bottom (measured on 0.9.1's
         # 1600x900 pictures, where the menu is 200 px wide and 253 high), so that the picture
-        # shows the menu and little else.
+        # shows the menu and little else. The menu cannot be asked for its rectangle (it closes
+        # when the guest starts a program), so the rectangle is the menu's own, measured on 0.9.1's
+        # pictures: 9 px in from the left and top of the 215x258 box, 206x249 (pass 4).
         $screen = Get-GuestScreenSize
-        Save-GuideShot -Name "tray-menu.png" -Frame (Join-Path $shots $shot) -Rect @(($screen.Width - 215), ($screen.Height - 347), 215, 258)
+        Save-GuideShot -Name "tray-menu.png" -Frame (Join-Path $shots $shot) -Rect @(($screen.Width - 206), ($screen.Height - 338), 206, 249)
     }
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
     Add-Result -Id "TR4" -Title "The tray menu" -Expect "ten rows in order; the first four greyed" -Status note -Shots @($shot) `
@@ -1527,7 +1529,7 @@ Test-Case "TR8" "The tray menu follows the app's theme" "in a dark theme the men
     $screen = Get-GuestScreenSize
     $rect = @(($screen.Width - 440), ($screen.Height - 460), 440, 460)
     # The guide's picture is the menu alone (see TR4).
-    $guideRect = @(($screen.Width - 215), ($screen.Height - 347), 215, 258)
+    $guideRect = @(($screen.Width - 206), ($screen.Height - 338), 206, 249)
     # The menu's pixels: those of the corner (above the taskbar) that differ clearly between the
     # picture without the menu and the one with it; their mean brightness (0 to 255) and how many.
     $menuBrightness = {
@@ -2736,7 +2738,9 @@ do {
         # lasts six seconds and rises into view after the line: the frame after the one that saw
         # the line (two seconds on) has it in place. A picture taken after the burst, as 0.9.1's
         # was, came when the toast had gone.
-        Save-GuideBurstFrame -Name "toast-new-reviews.png" -Offset 1
+        # The burst's frames are about four seconds apart, and the log line can already be there at
+        # the first check (BurstHit 0): that frame holds the toast, and the next one is past it.
+        Save-GuideBurstFrame -Name "toast-new-reviews.png" -Offset $(if ($script:BurstHit -eq 0) { 0 } else { 1 })
         # The wiki map with a lit outline entry, the toolbar showing Open recent, Review (n) and To explain (N).
         $info = Get-GuestWindowInfo "codewiki-app"
         if ($info) {
@@ -4864,17 +4868,18 @@ if ($GuideShots) {
 
     # 0.9.0: the pictures of what the release added to the window. The Repositories page ends 462 px
     # down: Agents and edits is a card of its foot, so its picture is taken at the end (8 notches),
-    # and Proposal review, above it, with fewer (4) so that the two pictures differ.
+    # and Proposal review, above it, with fewer (5) so that the two pictures differ. At 4 notches
+    # the help text of Auto explaining sits half cut under the title bar; at 5 no line is cut.
     Test-Case "GS5" "Guide picture: Settings, Proposal review" "settings-proposal-review.png shows the card Proposal review with the select Who decides proposals" {
         $before = Get-GuestSetting "proposal-review.txt"
         try {
             Set-GuestSetting "proposal-review.txt" "(none)"
-            $shot = Save-GuideSettingsPage -Id "GS5" -Category "repositories" -Name "settings-proposal-review.png" -Notches 4
+            $shot = Save-GuideSettingsPage -Id "GS5" -Category "repositories" -Name "settings-proposal-review.png" -Notches 5
         } finally {
             Set-GuestSetting "proposal-review.txt" $before
         }
         Add-Result -Id "GS5" -Title "Guide picture: Settings, Proposal review" -Expect "screenshots\guide\settings-proposal-review.png" -Status note -Shots @($shot) `
-            -Observed "Settings > Repositories at 1536x820 scrolled 4 notches (288 px), the mode Ask me (no file); read the picture: the card 'Proposal review' in the upper half with 'Who decides proposals' and its help text, the card above it cut at the top and 'Agents and the project list' starting below it. It must differ from settings-agents-and-edits.png: 0.9.1's third pass scrolled both pages 6 notches, which is the end of the page (462 px), and the two pictures came out the same"
+            -Observed "Settings > Repositories at 1536x820 scrolled 5 notches (360 px), the row Notes per session at the top, the mode Ask me (no file); read the picture: the card 'Proposal review' whole in the upper half with 'Who decides proposals' and its help text, no text line cut at the top and 'Agents and the project list' starting below it. It must differ from settings-agents-and-edits.png: 0.9.1's third pass scrolled both pages 6 notches, which is the end of the page (462 px), and the two pictures came out the same"
     }
 
     Test-Case "GS6" "Guide picture: Settings, Agents and edits" "settings-agents-and-edits.png shows the card Agents and edits with its switch on" {
@@ -5643,7 +5648,11 @@ Test-Case "TR6" "The tray icon comes back when Explorer restarts" "Explorer is e
     Invoke-GuestScript -Script 'Stop-Process -Name explorer -Force; $deadline = (Get-Date).AddSeconds(12); while (-not (Get-Process explorer -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }' | Out-Null
     [void](Wait-Until -What "the app's tray icon is back after Explorer restarted" -TimeoutSec 10 -IntervalMs 500 { @(Get-GuestTrayIcons).Count -ge 1 })
     $after = @(Get-GuestTrayIcons)
+    # The icon of a new start sits in the flyout of hidden icons: the picture is taken with it open
+    # (0.9.1's showed Settings and no icon), and the flyout is closed again after it.
+    [void](Open-GuestTrayFlyout)
     $shot = Shot "explorer-restarted"
+    Close-GuestTrayFlyout
     Add-Result -Id "TR6" -Title "The tray icon comes back when Explorer restarts" -Expect "one icon before, one after" `
         -Status $(if ($before -eq 1 -and $after.Count -eq 1) { "pass" } else { "fail" }) -Shots @($shot) `
         -Observed "tray icons named CodeWiki before Explorer was ended: $before; after it started again: $($after.Count), tooltip '$(($after | Select-Object -First 1).Name)'"
@@ -8021,8 +8030,11 @@ Test-Case "TN1" "The notes about tests, in the app" "the suite note, a tested co
                 -Observed "the wiki of the demo crate (two test files in tests/) has no note 'Tests of ...'; see the output for the notes it has"
             return
         }
-        foreach ($item in @(@{ Name = $tn.Suite; Slug = "suite-note" }, @{ Name = $tn.Code; Slug = "code-note-tested-by" }, @{ Name = $tn.Testing; Slug = "testing-note" })) {
-            $page = Show-DemoPage -Dir $tnDir -View $item.Name -Kind "note $($item.Name)" -Name $item.Slug
+        # The code note's "Tested by" and "What the tests protect" are its last sections, below the fold at
+        # 992x688: its picture is taken scrolled to the page's end (10 notches, more than the page has;
+        # 0.9.1's pictures stopped at the top and showed neither).
+        foreach ($item in @(@{ Name = $tn.Suite; Slug = "suite-note"; Notches = 0 }, @{ Name = $tn.Code; Slug = "code-note-tested-by"; Notches = 10 }, @{ Name = $tn.Testing; Slug = "testing-note"; Notches = 0 })) {
+            $page = Show-DemoPage -Dir $tnDir -View $item.Name -Kind "note $($item.Name)" -Name $item.Slug -Notches $item.Notches
             $taken += $page.Shot; $drawn += "$($item.Name): $($page.Drawn)"
         }
         # The Tests page; the first column of its table links each test file to its suite note.
@@ -8127,7 +8139,7 @@ Test-Case "CN1" "The notes about CI, in the app" "the workflow note's Jobs flowc
         $ok = $workflow.Drawn -and $guide.Drawn -and $layout.Count -eq 0 -and $byPalette -and $byFilter -and $tn.JobsDiagram -and $tn.GuideDiagram
         Add-Result -Id "CN1" -Title "The notes about CI, in the app" -Expect "both diagrams drawn (the log says so, with no layout error); the palette and the filter open the workflow note by its whole name" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken -Output ($tn.Output + "`n" + ($layout -join "`n")) `
-            -Observed "'$($tn.Workflow)' drawn with its diagrams: $($workflow.Drawn) (its file holds a Mermaid flowchart of the jobs: $($tn.JobsDiagram)); '$($tn.Guide)' drawn with its diagram: $($guide.Drawn) (file holds one: $($tn.GuideDiagram)); log lines about a layout or diagram error since the start: $($layout.Count); the palette, typed '$($tn.Release)', Enter, opened it: $byPalette; the sidebar's filter, typed '$($tn.Workflow)', a click on a row (y=$rowY) opened it: $byFilter; read the screenshots in order: 1 the workflow note ci.yml with its Triggers (push to main, pull request) and the start of Jobs; 2 the same scrolled: the Jobs flowchart drawn, three boxes build, test and lint with arrows from build to test and to lint, then each job's text; 3 'From Push to Release' with a drawn diagram from the events (push, tags) to the workflows ci and release; 4 the palette with the whole name typed, the note as its first row; 5 the note it opened; 6 the sidebar filtered to the workflow notes; 7 the note a click on the row opened"
+            -Observed "'$($tn.Workflow)' drawn with its diagrams: $($workflow.Drawn) (its file holds a Mermaid flowchart of the jobs: $($tn.JobsDiagram)); '$($tn.Guide)' drawn with its diagram: $($guide.Drawn) (file holds one: $($tn.GuideDiagram)); log lines about a layout or diagram error since the start: $($layout.Count); the palette, typed '$($tn.Release)', Enter, opened it: $byPalette; the sidebar's filter, typed '$($tn.Workflow)', a click on a row (y=$rowY) opened it: $byFilter; read the screenshots in order: 1 the workflow note ci.yml with its Triggers (push to main, pull request) and the start of Jobs; 2 the same scrolled: the Jobs flowchart drawn, three boxes build, test and lint with arrows from build to test and to lint, then each job's text; 3 'From Push to Release' with a drawn diagram from the events (pull_request, push) to the workflows ci.yml and release.yml (release.yml may be cut at the fold: the page scrolls); 4 the palette with the whole name typed, the note as its first row; 5 the note it opened; 6 the sidebar filtered to the workflow notes; 7 the note a click on the row opened"
     } finally {
         Stop-GuestApp
         Set-GuestSetting "backdrop.txt" "(none)" prefs
@@ -8164,8 +8176,12 @@ Test-Case "PF1" "A diagram stays drawn after a zoom and after a theme change" "w
         Set-GuestSetting "theme.txt" "(none)" prefs
         Set-GuestZoom "100"
         $name = $tn.Guide
-        $first = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-100" -Diagrams
+        # At 125% the diagram starts below the window's fold at the page's top, so every picture of the
+        # case is taken at the page's end (the note is short: its end holds the diagram, and the end is
+        # the same place live and on a fresh start). 10 notches is more than the page has.
+        $first = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-100" -Diagrams -Notches 10
         $info = $first.Info
+        $toEnd = { Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2)); Send-Scroll -10 }
         $body = @(($info.Left + [int](0.1 * $info.Width)), ($info.Top + [int](60 * $info.Scale)), [int](0.8 * $info.Width), ($info.Height - [int](80 * $info.Scale)))
         $at = { param($file) Join-Path $shots $file }
         $park = { Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17) }
@@ -8175,6 +8191,7 @@ Test-Case "PF1" "A diagram stays drawn after a zoom and after a theme change" "w
         Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
         Wait-ScreenSettled -TimeoutSec 1
         Send-CtrlWheel 2
+        & $toEnd
         & $park
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the diagram is drawn again at the new zoom" -PassThru)
         $zoomed = Get-GuestSetting "zoom.txt" prefs
@@ -8182,6 +8199,7 @@ Test-Case "PF1" "A diagram stays drawn after a zoom and after a theme change" "w
         $inkZoom = Get-RegionInk (& $at $liveZoom) $body
         Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
         Send-CtrlWheel -2
+        & $toEnd
         & $park
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the diagram is drawn again at 100%" -PassThru)
         $liveBack = Shot "diagram-back-live"; $taken += $liveBack
@@ -8190,6 +8208,7 @@ Test-Case "PF1" "A diagram stays drawn after a zoom and after a theme change" "w
         Send-Text "Theme: GitHub Light"; Wait-ScreenSettled -TimeoutSec 2
         Send-Keys "enter"
         $themed = [bool](Wait-Until -What "theme.txt holds GitHub Light after the palette's choice" -TimeoutSec 8 -IntervalMs 500 { (Get-GuestSetting "theme.txt" prefs) -eq "GitHub Light" })
+        & $toEnd
         & $park
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the diagram is drawn again in the new theme" -PassThru)
         $liveTheme = Shot "diagram-light-live"; $taken += $liveTheme
@@ -8200,13 +8219,13 @@ Test-Case "PF1" "A diagram stays drawn after a zoom and after a theme change" "w
         Stop-GuestApp
         Set-GuestSetting "theme.txt" "(none)" prefs
         Set-GuestZoom $(if ($zoomedUp) { "$level" } else { "125" })
-        $zoomRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-zoom-fresh" -Diagrams
+        $zoomRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-zoom-fresh" -Diagrams -Notches 10
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the fresh page at the zoom stands still" -PassThru)
         $refZoom = Shot "diagram-zoomed-fresh"; $taken += $refZoom
         Stop-GuestApp
         Set-GuestZoom "100"
         Set-GuestSetting "theme.txt" "GitHub Light" prefs
-        $themeRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-light-fresh" -Diagrams
+        $themeRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-light-fresh" -Diagrams -Notches 10
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the fresh page in the theme stands still" -PassThru)
         $refTheme = Shot "diagram-light-fresh-still"; $taken += $refTheme
         $changeZoom = Get-ImageChange (& $at $liveZoom) (& $at $refZoom) -Region $body
@@ -8324,7 +8343,7 @@ Test-Case "PF3" "To explain opens at its top; the Tests page and a code block" "
         $status = if ($drawn -and $testsDrawn -and $stayed -and $scrolls) { "pass" } elseif ($drawn -and $testsDrawn -and $stayed) { "note" } else { "fail" }
         Add-Result -Id "PF3" -Title "To explain opens at its top; the Tests page and a code block" -Expect "the page of waiting notes opens at its top after the note was scrolled down: a turn of the wheel up changes nothing; the Tests page and the code blocks are drawn" `
             -Status $status -Shots @($code.Shot, $scrolledDown, $opened, $top, $down, $tests) `
-            -Observed "palette 'show waiting notes' from 'Build and Test' scrolled down 12 notches: the page was drawn $drawn; a turn of the wheel up (20 notches) left the page as it opened: $stayed; the list scrolls (6 notches down changed it): $scrolls$(if (-not $scrolls) { ' (it is not long enough to scroll here, so the check is weaker: the status is note)' }); the Tests page drawn: $testsDrawn; read the screenshots in order: 1 'Build and Test' at its top, its code blocks in a monospace text as large as the inline code of the sentences around them (the same height of letter, not smaller); 2 the note scrolled down; 3 the page of waiting notes just opened, its heading and stat tiles in view (the top of the page, not the middle of the list); 4 the same after the wheel up, the same picture as the third; 5 the list scrolled a little; 6 the Tests page: the first column (the test file's path, in the code font) is the widest, with no path cut off or wrapped, then Kind, Tests and Run with"
+            -Observed "palette 'show waiting notes' from 'Build and Test' scrolled down 12 notches: the page was drawn $drawn; a turn of the wheel up (20 notches) left the page as it opened: $stayed; the list scrolls (6 notches down changed it): $scrolls$(if (-not $scrolls) { ' (it is not long enough to scroll here, so the check is weaker: the status is note)' }); the Tests page drawn: $testsDrawn; read the screenshots in order: 1 'Build and Test' at its top, its code blocks in a monospace text as large as the inline code of the sentences around them (the same height of letter, not smaller); 2 the note scrolled down; 3 the page of waiting notes just opened, its heading and stat tiles in view (the top of the page, not the middle of the list); 4 the same after the wheel up, the same picture as the third; 5 the list scrolled a little; 6 the Tests page: the first column (the test file's path, in the code font), no name broken inside (a path breaks only after a '/'), then Kind, Tests and Run with; a table wider than the pane scrolls sideways, so the last column may be cut"
     } finally {
         Stop-GuestApp
         Set-GuestSetting "backdrop.txt" "(none)" prefs
@@ -8482,7 +8501,7 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
         $ok = $inside -and $grows -and $narrow.Steps -and $wide.Steps
         Add-Result -Id "FC1" -Title "The find card in a narrow pane" -Expect "narrow: the card ends before the details pane; wide: the card is at least 50 px wider; Enter and Shift+Enter step in both" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "'$noteName' in Edit mode; narrow (992 px, both panes open): the card is $(if ($narrow.Box) { "$($narrow.Box.Width) px wide, its right edge $($narrow.Box.Right - $narrow.Info.Left) px from the client's left (the details pane starts $([int]($narrow.Info.Width - 260 * $s)) px)" } else { 'not found' }), inside the preview: $inside; wide ($wideBy): $(if ($wide.Box) { "$($wide.Box.Width) px wide" } else { 'not found' }), wider by at least 50 px: $grows; Enter and Shift+Enter stepped the marks: narrow $($narrow.Steps), wide $($wide.Steps); read the screenshots, four of each state (open and empty, typed 'the', Enter, Shift+Enter): at 992 px the card is the field and the close button only, at the preview's top right, inside the preview, never over the editor or the details pane; in the wide state it also holds the counter (such as 3/12) and then the step buttons; Enter lights the next mark, Shift+Enter the one before"
+            -Observed "'$noteName' in Edit mode; narrow (992 px, both panes open): the card is $(if ($narrow.Box) { "$($narrow.Box.Width) px wide, its right edge $($narrow.Box.Right - $narrow.Info.Left) px from the client's left (the details pane starts $([int]($narrow.Info.Width - 260 * $s)) px)" } else { 'not found' }), inside the preview: $inside; wide ($wideBy): $(if ($wide.Box) { "$($wide.Box.Width) px wide" } else { 'not found' }), wider by at least 50 px: $grows; Enter and Shift+Enter stepped the marks: narrow $($narrow.Steps), wide $($wide.Steps); read the screenshots, four of each state (open: empty at 992 px, and in the wide state holding the last query 'the', selected, because the bar keeps it; typed 'the'; Enter; Shift+Enter): at 992 px the card is the field and the close button only, at the preview's top right, inside the preview, never over the editor or the details pane; in the wide state it also holds the counter (such as 3/12) and then the step buttons; Enter lights the next mark, Shift+Enter the one before"
     } finally {
         Stop-GuestApp
         Set-GuestSetting "backdrop.txt" "(none)" prefs
@@ -8505,7 +8524,7 @@ if ($GuideShots) {
             Save-GuideShot -Name "suite-note.png" -Frame (Join-Path $shots $shot) -Info $info
             Stop-GuestApp
             Add-Result -Id "GS11" -Title "Guide picture: a suite note" -Expect "screenshots\guide\suite-note.png" -Status note -Shots @($shot) `
-                -Observed "the note '$($tn.Suite)' of the demo crate at 1536x820; read the picture: the suite note's title, the test files it covers, the commands that run them and the link to Testing"
+                -Observed "the note '$($tn.Suite)' of the demo crate at 1536x820; read the picture: the suite note's title, the test files it covers, the commands that run them and what they protect; the See also list continues below the fold, so its last link may be cut"
         } finally {
             Complete-TnCase "GS11"
         }
@@ -8668,27 +8687,21 @@ $hits = @($parsed)
         # stand-in guest\embed-server.ps1: no real model server runs in this pass.
         $info = Get-GuestWindowInfo "codewiki-app"
         if ($info) {
-            $x, $y = Get-AppPoint -Info $info -X 320 -Y 746
+            # The Test button spans about y 710-744 (its centre is 727) in this build, and the page now
+            # fits the window: no scroll and no thumb drag (0.9.1's click at y 746 hit the card below
+            # the button, and the picture had no result). The click is judged by the stand-in's own
+            # log: a Test posts to /v1/embeddings, and the picture is taken after that post.
+            $postsBefore = (Get-EmbedStubCount).Posts
+            $x, $y = Get-AppPoint -Info $info -X 320 -Y 727
             Send-RestedClick -X $x -Y $y
+            $answered = [bool](Wait-Until -What "the stand-in answers the Test click" -TimeoutSec 10 -IntervalMs 500 { (Get-EmbedStubCount).Posts -gt $postsBefore })
+            if (-not $answered) { $guideLog.Add("not taken: settings-search.png (the Test click at ($x,$y) sent nothing to the stand-in)") }
             Wait-ScreenSettled -TimeoutSec 8
-            Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
-            # The page is about 49 px taller than the window, and one wheel notch moves it from
-            # the top to the bottom: at the top the result's card is cut off below, at the bottom
-            # the heading above. The guest gets whole notches only. So the page goes to the
-            # bottom, where the scrollbar shows, and its thumb is dragged up 24 px at once
-            # (it fades out and takes no drag after a while): both are whole (2026-12-14).
-            Send-Scroll -2; Wait-ScreenSettled -TimeoutSec 1
-            $tx, $ty = Get-AppPoint -Info $info -X 1527 -Y 400
-            Move-Pointer -X $tx -Y $ty
-            Start-Sleep -Milliseconds 200
-            Set-MouseButton $true
-            foreach ($s in 1..8) { Move-Pointer -X $tx -Y ($ty - 3 * $s); Start-Sleep -Milliseconds 40 }
-            Set-MouseButton $false
             # The pointer rests on empty space right of the card: on a control it lights its border.
             $px, $py = Get-AppPoint -Info $info -X 1250 -Y 400
             Move-Pointer -X $px -Y $py
             Wait-ScreenSettled -TimeoutSec 2
-            Save-GuideShot -Name "settings-search.png" -Info $info
+            if ($answered) { Save-GuideShot -Name "settings-search.png" -Info $info }
             $guideLog.Add("note: settings-search.png shows the provider Llama / llama.cpp, answered by the stand-in server guest\embed-server.ps1 (model $stubModel); no real model server")
         }
     }
@@ -8702,8 +8715,8 @@ $hits = @($parsed)
 # While Settings > Semantic search is on screen and the chosen server does not
 # answer, the page says so and asks again by itself, every 3 s at first and
 # then less often (settings_view.rs). When the server is back, the page lists
-# its models and a toast says "Connected to Llama".
-Test-Case "SR1" "The embedding server comes back by itself" "with the stand-in stopped the page says it does not answer; once the stand-in runs again the page lists its model and a toast says 'Connected to Llama'" {
+# its models and a toast says "Connected to llama.cpp".
+Test-Case "SR1" "The embedding server comes back by itself" "with the stand-in stopped the page says it does not answer; once the stand-in runs again the page lists its model and a toast says 'Connected to llama.cpp'" {
     if (-not $stubUp) { Start-EmbedStub | Out-Null }
     Set-GuestEmbedder -Provider "llamacpp" -Model $stubModel -Url $stubUrl | Out-Null
     Stop-EmbedStub
@@ -8727,7 +8740,7 @@ Test-Case "SR1" "The embedding server comes back by itself" "with the stand-in s
     $reachable = $models.Output -match '"reachable":\s*true'
     Add-Result -Id "SR1" -Title "The embedding server comes back by itself" -Expect "the backend says the stopped server does not answer; the log says 'toast embed-server' after the stand-in starts; the server answers again" `
         -Status $(if ($toldDown -and $toast -and $reachable) { "pass" } else { "fail" }) -Shots @($down, $sheet) -Output ("stand-in's /v1/models: $listing`n" + $models.Output + "`n" + ($lines -join "`n")) `
-        -Observed "the stand-in stopped and the app started on Settings > Semantic search; the backend then said the server does not answer: $toldDown; the stand-in started again: the app's log says toast 'embed-server' $toast; the backend reaches the server: $reachable; read the first screenshot: a warning that ends 'CodeWiki tries again on its own.' with Refresh; the contact sheet: the toast 'Connected to Llama' and a Model list instead of the text field"
+        -Observed "the stand-in stopped and the app started on Settings > Semantic search; the backend then said the server does not answer: $toldDown; the stand-in started again: the app's log says toast 'embed-server' $toast; the backend reaches the server: $reachable; read the first screenshot: a warning that ends 'CodeWiki tries again on its own.' with Refresh; the contact sheet: the toast 'Connected to llama.cpp' and a Model list instead of the text field"
     Stop-GuestApp
     if ($Only -and $Only -notcontains "SE2") {
         Set-GuestEmbedder -Provider "local" | Out-Null
@@ -10391,8 +10404,23 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             $readyUia = @(Get-GuestElements -Class $wizardClass | Where-Object { $_.Name })
             $readyText += "`nUI Automation under class '$wizardClass': $($readyUia.Count) named elements: $(($readyUia | ForEach-Object { "$($_.Kind) '$($_.Name)'$(if (-not $_.OnScreen) { ' (off screen)' })" }) -join ', ')"
             Send-RestedClick -X $install.X -Y $install.Y
+            # Inno Setup shows "Preparing to Install" with a blank body first (0.9.1's picture was
+            # taken there, one settle after the click): wait for the Installing page, which has the
+            # progress bar, or for Finish when the install passed it in under a poll.
+            $onProgress = $null
+            [void](Wait-Until -What "the wizard shows the Installing page (its progress bar)" -TimeoutSec 10 -IntervalMs 250 {
+                    $wizard = Get-SetupWizard
+                    $script:setupWizardSeen = $wizard
+                    if (@($wizard.Controls | Where-Object { $_.Class -match 'ProgressBar' -and $_.Visible }).Count) { $script:progressState = "progress" }
+                    elseif (Find-SetupButton '^&?Finish$') { $script:progressState = "finish" }
+                    else { $script:progressState = $null }
+                    [bool]$script:progressState
+                })
+            $onProgress = $script:progressState
             Wait-ScreenSettled -TimeoutSec 1
             $progress = Shot "setup-wizard-progress"
+            if ($onProgress -eq "finish") { $guideLog.Add("note: IS4 - the Installing page passed in under the poll; Finish was already there, so the progress picture shows the finish page") }
+            elseif (-not $onProgress) { $guideLog.Add("note: IS4 - the Installing page was not seen within 10 s; the progress picture may show the Preparing page") }
             $finish = $null
             for ($try = 0; $try -lt 40 -and -not $finish; $try++) {
                 Wait-ScreenSettled -TimeoutSec 4

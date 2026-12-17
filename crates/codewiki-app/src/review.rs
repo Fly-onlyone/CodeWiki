@@ -762,6 +762,14 @@ pub struct State {
     pub mode: Mode,
 }
 
+/// Whether every proposal is applied as it is made, so that one a status
+/// poll sees waiting is no news for the user: under approve everything the
+/// backend applies a proposal just after the sync that made it, and a poll in
+/// between sees it wait.
+pub fn applied_at_once(mode: Mode) -> bool {
+    mode == Mode::ApproveAll
+}
+
 /// The line the review page heads with while every proposal is approved as
 /// it is made; none in any other mode.
 pub fn approve_all_notice(mode: Mode) -> Option<&'static str> {

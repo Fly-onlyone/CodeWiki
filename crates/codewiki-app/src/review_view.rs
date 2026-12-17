@@ -542,11 +542,18 @@ impl AppView {
             None => self.review.ids = None,
         }
         self.reload_stale_queue(named, own_work, cx);
+        // The page reads the mode when it opens; a poll reads it only when
+        // something came. One that approve everything leaves to a person
+        // still shows in the Review count.
+        let quiet = !news.is_empty() && review::applied_at_once(cw_core::proposal_review::load());
         for (id, count, increase) in news {
             log::info!("{increase} new proposals in {id}; {count} wait");
             if counted_only && open.as_deref() == Some(id.as_str()) && self.notes_loaded {
                 // The loaded queue opens its first on an empty review page.
                 self.reload_notes(cx, |_, _| {});
+            }
+            if quiet {
+                continue;
             }
             let name = self
                 .repos

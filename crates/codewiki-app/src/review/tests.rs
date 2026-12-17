@@ -128,6 +128,13 @@ fn approving_everything_is_announced_only_in_that_mode() {
 }
 
 #[test]
+fn a_proposal_seen_waiting_is_news_unless_every_proposal_is_applied() {
+    assert!(applied_at_once(Mode::ApproveAll));
+    assert!(!applied_at_once(Mode::Ask));
+    assert!(!applied_at_once(Mode::Auto));
+}
+
+#[test]
 fn a_retire_proposal_is_listed_under_a_name_of_its_own() {
     let queue = pending(&json!([
         {"id": "retire-1", "note_id": "retire", "note_path": "", "status": "pending",

@@ -4173,6 +4173,7 @@ Test-Case "PV2" "Approve everything: the Review page and the next sync" "with th
         $banner = Shot "review-approve-everything"; $taken += $banner
         # A note edited by hand and the code under it changed, then a sync through the backend:
         # the route the app's own sync takes, which reads the mode file at each call.
+        $pvMark = Get-AppLogMark
         $edit = Invoke-GuestScript -TimeoutSec 300 -Script ((Get-PvGuestScript) + "`nAdd-PvProposal '$pvUiDir' 'vmall'")
         $run = Invoke-GuestBackendScript -TimeoutSec 600 -Script (@'
 $id = Get-RepoId 'calc'
@@ -4186,6 +4187,13 @@ $all = @($list)
 "decided by: $((@($all | Where-Object { $_.status -eq 'approved' } | ForEach-Object { $_.decided_by }) | Select-Object -Unique) -join ', ')"
 '@)
         $note = Invoke-GuestScript -Script "`$n = Get-ChildItem '$pvUiDir\obsidian' -Recurse -Filter 'Math Module.md' | Select-Object -First 1; 'note carries the new text: ' + ((Get-Content `$n.FullName -Raw) -match 'for the vmall')"
+        # The app's queue follows the backend at its next status poll (every 5 s): when a poll saw
+        # the proposal wait before approve everything applied it, the queue loads again with none,
+        # and the log says so. The picture waits for that line, or a poll's length without it
+        # (0.9.1's pass 5 took it with the proposal still listed).
+        [void](Wait-Until -What "the app's review queue loads again with nothing waiting" -TimeoutSec 7 -IntervalMs 500 {
+                [bool](Get-AppLogSince $pvMark ', 0 wait\); loading it again')
+            })
         Wait-ScreenSettled -TimeoutSec 8
         $after = Shot "review-after-sync-all"; $taken += $after
         Stop-GuestApp
@@ -4446,14 +4454,23 @@ Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B
         $start = Shot "drawer-filter-before"
         Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
         Send-Text "filter notes"; Wait-ScreenSettled -TimeoutSec 2
-        Send-Keys "enter"
-        $filterMid = Shot "drawer-filter-midway"
+        # Enter goes in as the first step of a burst, and the midway picture is the first frame a
+        # second or more after the key went in, while the row (a drawer's motion, about 5 s at this
+        # scale) still grows. A single shot after the key came before the row moved (pass 5) or,
+        # without a graphics card, where a key and a shot take seconds, after it was in.
+        $script:filterEnterAt = $null
+        $filterSheet = Save-ShotBurst "drawer-filter-coming" -Seconds 6 -Every 0.25 -AfterFirst {
+            Send-Keys "enter"; $script:filterEnterAt = Get-Date
+        }
+        $frames = @($script:BurstFrames)
+        $filterMid = @($frames | Where-Object { $script:filterEnterAt -and (Get-Item $_).LastWriteTime -ge $script:filterEnterAt.AddSeconds(1) }) | Select-Object -First 1
+        if (-not $filterMid) { $filterMid = $frames[-1] }
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the filter row has come in" -PassThru)
         $filterDone = Shot "drawer-filter-open"
-        $taken += @($start, $filterMid, $filterDone)
+        $taken += @($start, $filterSheet, $filterDone)
         $region = Get-SidebarRegion $info
-        $row1 = Get-ImageChange (& $path $start) (& $path $filterMid) -Region $region
-        $row2 = Get-ImageChange (& $path $filterMid) (& $path $filterDone) -Region $region
+        $row1 = Get-ImageChange (& $path $start) $filterMid -Region $region
+        $row2 = Get-ImageChange $filterMid (& $path $filterDone) -Region $region
         $filterOk = $row1 -ge 0.005 -and $row2 -ge 0.005
         Send-Keys "esc"
         $ok = @($report | Where-Object { -not $_.Ok }).Count -eq 0 -and $filterOk

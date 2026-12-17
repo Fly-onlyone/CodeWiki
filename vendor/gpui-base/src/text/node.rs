@@ -1,3 +1,7 @@
+// Modified for CodeWiki: a code block whose style sets `overflow.x` to
+// `Scroll` keeps its lines unwrapped and scrolls sideways (`CodeBlock::render`;
+// see NOTICE at the root of the CodeWiki repository).
+
 use std::{
     borrow::Cow,
     collections::HashMap,
@@ -2872,15 +2876,44 @@ impl CodeBlock {
                     .child(lang)
             });
 
+        // Modified for CodeWiki: a closure, as the sideways-scrolling layout
+        // below builds the code text inside a frame of its own instead of
+        // `block`.
+        let inline = || {
+            Inline::new(
+                self.state.clone(),
+                vec![],
+                fade_highlights(
+                    node_cx
+                        .code_block_highlighter
+                        .as_ref()
+                        .map(|highlighter| self.highlighted_styles(highlighter))
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|(range, style)| (range, InlineHighlight::from(style)))
+                        .collect(),
+                    node_cx.stream_fades(leaf_key),
+                ),
+                node_cx.link_click_handler.clone(),
+            )
+            .range_backgrounds(node_cx.range_backgrounds(leaf_key).to_vec())
+            .reveal(node_cx.reveal_at(leaf_key, 0, self.code().len()))
+        };
+        // Modified for CodeWiki: `overflow.x` of `Scroll` scrolls the lines
+        // sideways instead of wrapping them; with `overflow.y` of `Scroll`
+        // too, the vertical mode below stays as it was.
+        let scroll_x = matches!(style.code_block().overflow.x, Some(Overflow::Scroll))
+            && !matches!(style.code_block().overflow.y, Some(Overflow::Scroll));
+        let top_padding = if lang_label.is_some() {
+            px(28.)
+        } else {
+            px(14.)
+        };
         let block = div()
             .w_full()
             .min_w_0()
             .px_4()
-            .pt(if lang_label.is_some() {
-                px(28.)
-            } else {
-                px(14.)
-            })
+            .pt(top_padding)
             .pb(px(14.))
             .bg(style.code_background())
             .border_1()
@@ -2890,26 +2923,7 @@ impl CodeBlock {
             .line_height(relative(1.6))
             .relative()
             .refine_style(&style.code_block())
-            .child(
-                Inline::new(
-                    self.state.clone(),
-                    vec![],
-                    fade_highlights(
-                        node_cx
-                            .code_block_highlighter
-                            .as_ref()
-                            .map(|highlighter| self.highlighted_styles(highlighter))
-                            .unwrap_or_default()
-                            .into_iter()
-                            .map(|(range, style)| (range, InlineHighlight::from(style)))
-                            .collect(),
-                        node_cx.stream_fades(leaf_key),
-                    ),
-                    node_cx.link_click_handler.clone(),
-                )
-                .range_backgrounds(node_cx.range_backgrounds(leaf_key).to_vec())
-                .reveal(node_cx.reveal_at(leaf_key, 0, self.code().len())),
-            );
+            .when(!scroll_x, |block| block.child(inline()));
         let actions = node_cx.code_block_actions.clone().map(|actions| {
             div()
                 .id("actions")
@@ -2923,7 +2937,67 @@ impl CodeBlock {
         // The id scopes the caller's action ids per code block, so plain ids
         // like `"copy"` don't collide across blocks.
         let id = block_element_id("codeblock", self.span, options.ix);
-        let block = if matches!(style.code_block().overflow.y, Some(Overflow::Scroll)) {
+        let block = if scroll_x {
+            // Modified for CodeWiki: the lines stay unwrapped (`nowrap` on the
+            // frame, which the text inherits) in a horizontal scroll area like
+            // a table's, with a horizontal scrollbar. The area clips with
+            // `overflow_hidden` and takes the wheel through a sibling
+            // `ScrollableMask`, which only moves with a sideways delta, so a
+            // vertical wheel over the block reaches the note's own scroller.
+            let scroll_handle = window
+                .use_keyed_state(
+                    block_element_id("codeblock-hscroll", self.span, options.ix),
+                    cx,
+                    |_, _| ScrollHandle::default(),
+                )
+                .read(cx)
+                .clone();
+            // The frame (viewport) keeps the border and fill; the padding
+            // moves to the scrolled content, so the end of a long line keeps
+            // its right padding when scrolled to the edge.
+            let mut frame = StyleRefinement::default()
+                .flex()
+                .bg(style.code_background())
+                .border_1()
+                .border_color(style.border())
+                .font_family(cx.theme().tokens.typography.mono)
+                .text_size(cx.theme().tokens.typography.mono_md.size)
+                .line_height(relative(1.6))
+                .whitespace_nowrap()
+                .refine_style(&style.code_block());
+            let padding = StyleRefinement {
+                padding: std::mem::take(&mut frame.padding),
+                ..Default::default()
+            };
+            let content = div()
+                .flex_none()
+                .min_w_full()
+                .px_4()
+                .pt(top_padding)
+                .pb(px(14.))
+                .refine_style(&padding)
+                .child(inline());
+            div()
+                .id(id.clone())
+                .w_full()
+                .min_w_0()
+                .relative()
+                .child(horizontal_scroll_area(
+                    block_element_id("codeblock-area", self.span, options.ix),
+                    &scroll_handle,
+                    &frame,
+                    content,
+                ))
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .child(Scrollbar::horizontal(&scroll_handle)),
+                )
+                .children(actions)
+                .children(lang_label)
+                .into_any_element()
+        } else if matches!(style.code_block().overflow.y, Some(Overflow::Scroll)) {
             let scroll_handle = window
                 .use_keyed_state(
                     block_element_id("codeblock-scroll", self.span, options.ix),

@@ -102,12 +102,15 @@ fn style(cx: &App) -> TextViewStyle {
     let mut table = StyleRefinement::default().rounded(theme.radius);
     // Let a wide table scroll sideways once its columns cannot shrink more.
     table.overflow.x = Some(Overflow::Scroll);
-    let code_block = code_block_text(base_size)
+    let mut code_block = code_block_text(base_size)
         .p_3()
         .rounded(theme.radius)
         .border_1()
         .bg(glass::tint(theme.muted, theme.primary, CODE_FILL))
         .border_color(glass::tinted_border(cx));
+    // A long line scrolls sideways and keeps its flags in one piece, where it
+    // would wrap in the middle of one.
+    code_block.overflow.x = Some(Overflow::Scroll);
     let table_head = StyleRefinement::default()
         .font_weight(FontWeight::SEMIBOLD)
         .bg(glass::tint(

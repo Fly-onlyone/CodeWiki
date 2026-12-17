@@ -46,6 +46,27 @@ use crate::{
     text_selection::{SelectionLayout, project_selection_lines, rows_extent_for_lines},
 };
 
+/// Modified for CodeWiki: room kept below a revealed line. An autoscroll moves
+/// the least it can, so a line that was below the view would stop flush with
+/// its bottom edge, which reads as cut off; the editor's `REVEAL_MARGIN` does
+/// the same for the caret.
+const REVEAL_BOTTOM_MARGIN: Pixels = px(16.);
+
+/// What to ask the enclosing list to scroll into view for a revealed `line`:
+/// the line with `inset` above it and `REVEAL_BOTTOM_MARGIN` below it.
+fn reveal_autoscroll_bounds(line: Bounds<Pixels>, inset: Pixels) -> Bounds<Pixels> {
+    Bounds::from_corners(
+        point(line.left(), line.top() - inset),
+        point(line.right(), line.bottom() + REVEAL_BOTTOM_MARGIN),
+    )
+}
+
+/// Whether a revealed `line` sits inside `visible` with `inset` kept above it
+/// and `REVEAL_BOTTOM_MARGIN` below it.
+fn reveal_is_visible(line: Bounds<Pixels>, visible: Bounds<Pixels>, inset: Pixels) -> bool {
+    line.top() >= visible.top() + inset && line.bottom() + REVEAL_BOTTOM_MARGIN <= visible.bottom()
+}
+
 /// The style applied to one range of inline text.
 ///
 /// A [`HighlightStyle`] carries no font family, so the family an inline code
@@ -1026,19 +1047,14 @@ impl Inline {
             ),
         );
         // Modified for CodeWiki: the line is kept `inset` below the top of
-        // the view, which the app draws something over.
+        // the view, which the app draws something over, and
+        // `REVEAL_BOTTOM_MARGIN` above its bottom edge.
         let inset = reveal.inset();
-        window.request_autoscroll(Bounds::from_corners(
-            point(line.left(), line.top() - inset),
-            line.bottom_right(),
-        ));
+        window.request_autoscroll(reveal_autoscroll_bounds(line, inset));
         // A list scrolls the line to its edge, which layout may miss by a
         // fraction of a pixel.
         let visible = window.content_mask().bounds.dilate(px(0.5));
-        reveal.report(
-            line,
-            line.top() >= visible.top() + inset && line.bottom() <= visible.bottom(),
-        );
+        reveal.report(line, reveal_is_visible(line, visible, inset));
     }
 
     /// Get link at given mouse position.
@@ -3929,5 +3945,43 @@ mod uniform_list_tests {
     #[gpui::test]
     fn a_text_view_in_a_uniform_list_wraps_at_its_own_width(cx: &mut TestAppContext) {
         check(true, cx);
+    }
+}
+
+// Modified for CodeWiki: tests of the room a reveal keeps below its line.
+#[cfg(test)]
+mod reveal_margin_tests {
+    use super::{REVEAL_BOTTOM_MARGIN, reveal_autoscroll_bounds, reveal_is_visible};
+    use gpui::{Bounds, point, px, size};
+
+    fn line_at(top: f32) -> Bounds<gpui::Pixels> {
+        Bounds::new(point(px(10.), px(top)), size(px(80.), px(20.)))
+    }
+
+    #[test]
+    fn the_autoscroll_bounds_reach_the_margin_below_the_line_and_the_inset_above_it() {
+        let line = line_at(100.);
+        let bounds = reveal_autoscroll_bounds(line, px(30.));
+        assert_eq!(bounds.top(), px(70.));
+        assert_eq!(bounds.bottom(), line.bottom() + REVEAL_BOTTOM_MARGIN);
+        assert_eq!((bounds.left(), bounds.right()), (line.left(), line.right()));
+    }
+
+    #[test]
+    fn a_line_flush_with_the_bottom_edge_is_not_visible() {
+        let visible = Bounds::new(point(px(0.), px(0.)), size(px(100.), px(200.)));
+        // Bottom at 200: flush with the edge.
+        assert!(!reveal_is_visible(line_at(180.), visible, px(0.)));
+        // Bottom at 185 leaves less than the margin.
+        assert!(!reveal_is_visible(line_at(165.), visible, px(0.)));
+        // Bottom at 184 leaves exactly the margin.
+        assert!(reveal_is_visible(line_at(164.), visible, px(0.)));
+    }
+
+    #[test]
+    fn the_top_inset_is_kept() {
+        let visible = Bounds::new(point(px(0.), px(0.)), size(px(100.), px(200.)));
+        assert!(!reveal_is_visible(line_at(20.), visible, px(30.)));
+        assert!(reveal_is_visible(line_at(30.), visible, px(30.)));
     }
 }

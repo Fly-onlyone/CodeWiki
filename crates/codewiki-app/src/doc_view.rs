@@ -969,7 +969,9 @@ pub fn stat_tile(stat: &Stat, id: ElementId, cx: &App) -> Div {
     } else {
         stat.tone.color(cx)
     };
-    card(cx).flex_1().min_w(px(TILE_MIN)).child(
+    // Flat, with the card's border: tiles in a row paint in order, and the
+    // card's 20 px shadow would lie over the tile before it, across the gap.
+    card(cx).shadow_none().flex_1().min_w(px(TILE_MIN)).child(
         card_content()
             .gap(px(2.))
             .child(

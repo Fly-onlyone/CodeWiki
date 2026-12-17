@@ -24,7 +24,7 @@ cw-update = { path = "../cw-update" }
 gpui-kit = "=1.0.0"
 # The controls, drawn to Material UI's measurements; see AGENTS.md.
 # The controls' crate, released from its own repository; the lock file pins the version.
-gpui-mui = "0.3.0"
+gpui-mui = "0.3.1"
 log = "0.4"
 openui-lang = { version = "0.9.1", path = "../openui-lang" }
 serde_json = "1"

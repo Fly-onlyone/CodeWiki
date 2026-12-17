@@ -1657,6 +1657,7 @@ name = "cw-vault"
 version = "0.9.1"
 dependencies = [
  "cw-core",
+ "log",
  "serde",
  "serde_json",
  "similar 3.2.1",
@@ -1810,7 +1811,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users 0.5.3",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -3197,9 +3198,9 @@ dependencies = [
 
 [[package]]
 name = "gpui-mui"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3108029670cf6279384fbdc2791a283ab63f76610ce2ba8f659923326b3f05bb"
+checksum = "baffd6d6d29e1a79252481f044e57ef6d6895496839fb66bbb935a161211cbcf"
 dependencies = [
  "gpui-kinetic",
  "gpui-kit",

@@ -43,7 +43,7 @@ const CODE_FILL: f32 = 0.1;
 const INLINE_CODE_FILL: f32 = 0.14;
 /// Opacity of the tertiary color laid over a quote. The value was chosen by
 /// eye on 2026-11-13, when the fill was the primary color.
-const QUOTE_FILL: f32 = 0.14;
+pub(crate) const QUOTE_FILL: f32 = 0.14;
 
 /// Size of the text in a code block as a multiple of the body size: that of
 /// inline code, so that code reads the same wherever it stands.
@@ -187,6 +187,9 @@ pub fn frame(view: TextView, pane_width: f32, measure: f32, cx: &App) -> TextVie
         .border_l_3()
         .border_color(tertiary)
         .py_2()
+        // The quote's text sits a left padding in from the bar; the same on the
+        // right keeps it off the edge of the fill.
+        .pr_4()
         .bg(tertiary.opacity(QUOTE_FILL));
     view.style(style(cx))
         .blockquote_style(quote)

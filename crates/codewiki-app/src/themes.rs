@@ -685,28 +685,44 @@ mod tests {
             let dark = theme["mode"] == "dark";
             let chrome = to_hsla(over(primary, CHROME_TINT, color("sidebar.background")));
             let pane = to_hsla(over(primary, PANE_TINT, color("background")));
-            // The match find in note is at is washed as the app washes it.
-            let wash = |under, at| {
+            // A quote's fill: the tertiary color laid over the pane.
+            let quote = to_hsla(over(
+                color("sidebar.primary.background"),
+                crate::reading::QUOTE_FILL,
+                over(primary, PANE_TINT, color("background")),
+            ));
+            // Matches are washed as the app washes them; the other matches'
+            // wash is translucent and is seen laid over what is under it.
+            let wash = |under: gpui_kit::Hsla, at| {
                 rgb(if at {
                     crate::app::current_find_wash(yellow, red, under, &look, dark)
                 } else {
-                    found_wash(yellow, under, &look, false)
+                    gpui_kit::Hsla { a: 1.0, ..under }
+                        .blend(crate::app::other_find_wash(yellow, &look))
                 })
             };
+            // A row's wash in the sidebar is gpui-mui's, opaque.
+            let row_wash = |under| rgb(found_wash(yellow, under, &look, false));
             let accent = match look.selected_label {
                 Accent::Primary => "primary.background",
                 Accent::Secondary => "link",
             };
             let selected_label = rgb(lift(to_hsla(color(accent)), look.label_lift));
             let cases = [
-                ("a row", color("foreground"), wash(chrome, false)),
-                ("a selected row", selected_label, wash(chrome, false)),
+                ("a row", color("foreground"), row_wash(chrome)),
+                ("a selected row", selected_label, row_wash(chrome)),
                 ("a match", color("foreground"), wash(pane, false)),
+                (
+                    "a match in a quote",
+                    color("foreground"),
+                    wash(quote, false),
+                ),
                 ("a link match", color("link"), wash(pane, false)),
                 ("the current match", color("foreground"), wash(pane, true)),
                 ("the current link match", color("link"), wash(pane, true)),
             ];
-            // The wash is opaque: the glass behind it does not show.
+            // Each fill as it is seen on the opaque pane; the glass behind
+            // the pane is left out.
             for (what, text, fill) in cases {
                 let contrast = ratio(text, fill);
                 if contrast < AA {
@@ -726,6 +742,11 @@ mod tests {
             let (page, any, at) = (rgb(pane), wash(pane, false), wash(pane, true));
             for (what, distance, least) in [
                 ("a match", apart(page, any), FOUND_APART),
+                (
+                    "a match in a quote",
+                    apart(rgb(quote), wash(quote, false)),
+                    FOUND_APART,
+                ),
                 (
                     "the current match",
                     apart(any, at),

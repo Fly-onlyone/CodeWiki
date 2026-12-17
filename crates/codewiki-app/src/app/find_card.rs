@@ -147,7 +147,7 @@ impl AppView {
         let (yellow, red, dark) = (theme.yellow, theme.red, theme.is_dark());
         let look = mui::interaction::current(cx);
         let (any, at) = (
-            mui::interaction::found(cx, under, false),
+            other_find_wash(yellow, &look),
             current_find_wash(yellow, red, under, &look, dark),
         );
         let current = self.finder.at();
@@ -330,6 +330,19 @@ const CURRENT_FIND_RED: f32 = 0.7;
 /// differed only in how strong its yellow was; a half-red orange laid at
 /// 0.90 was still read as one of the others in the guest's pictures.
 const DARK_CURRENT_FIND: (f32, f32) = (0.26, 1.0);
+
+/// The wash behind the other matches of find in note: the theme's yellow at
+/// gpui-mui's found tone, laid translucent so that it adds to the fill under
+/// the match. On the page it gives gpui-mui's `found_wash`. Made opaque for
+/// the page, it took the color of a quote's fill, and a match in a quote did
+/// not show (VM test 2026-12-17).
+pub(crate) fn other_find_wash(yellow: Hsla, look: &mui::interaction::Interaction) -> Hsla {
+    Hsla {
+        l: look.found_tone,
+        a: look.found,
+        ..yellow
+    }
+}
 
 /// The wash behind the match find in note is at, on the opaque surface
 /// `under`: on a dark theme an orange made of the theme's `yellow` and

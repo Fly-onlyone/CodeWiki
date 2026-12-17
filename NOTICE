@@ -58,7 +58,9 @@ app sets (set_reveal_inset) and a margin above the pane's bottom edge; a
 scrollable view also holds room above its first block for something the app
 draws over its top, and changing that room keeps what is on screen in place
 (set_top_space); and a code block whose style scrolls sideways keeps its
-lines unwrapped and scrolls with a horizontal scrollbar. The changed files are
-src/text/style.rs, src/text/inline.rs, src/text/range_highlight.rs,
-src/text/document.rs, src/text/state.rs and src/text/node.rs; each says so at
+lines unwrapped and scrolls with a horizontal scrollbar; and an inline code
+span wider than its line breaks between words, not inside one (src/text/inline_flow.rs).
+The changed files are src/text/style.rs, src/text/inline.rs,
+src/text/inline_flow.rs, src/text/range_highlight.rs, src/text/document.rs,
+src/text/state.rs and src/text/node.rs; each says so at
 the top or at the change.

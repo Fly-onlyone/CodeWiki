@@ -1,3 +1,6 @@
+// Modified for CodeWiki: an inline code span wider than its line breaks between
+// words, not inside one (see NOTICE at the root of the CodeWiki repository).
+
 use std::{
     cell::{Cell, RefCell},
     ops::Range,
@@ -2306,7 +2309,11 @@ fn push_text_wrap_fragments<'a>(
             // The insets wrap each line of the span, not each piece of it, so
             // the pieces go in without them and `line_ranges` shrinks a line
             // that comes out too wide once its insets are added.
-            for word in span.split_word_bounds() {
+            // Modified for CodeWiki: split at whitespace, each space kept with
+            // the word before it, not at UAX 29 word bounds, which cut
+            // `&str` into "&" and "str". A word wider than a line still
+            // falls back to graphemes below.
+            for word in span.split_inclusive(char::is_whitespace) {
                 let width = measure(word);
                 if width + padding <= wrap_width {
                     fragments.push(WrapLineFragment::element(width, word.len()));
@@ -3599,6 +3606,41 @@ mod tests {
                 })
                 .collect();
             assert_eq!(reconstructed, text);
+        }
+    }
+
+    /// A code span wider than the line breaks between words, not inside one:
+    /// `&str` is never cut into "&" and "str".
+    #[test]
+    fn long_inline_code_keeps_a_reference_type_whole() {
+        use super::super::inline::test_fonts::{BODY, MONO, WideMonoTextSystem};
+        use gpui::{Empty, TestApp};
+        let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
+        let mut window = app.open_window(|_, _| Empty);
+        let style = TextStyle {
+            font_family: BODY.into(),
+            font_size: AbsoluteLength::Pixels(px(10.)),
+            ..Default::default()
+        };
+        let text = "fn agent_key(agent_id: Option<&str>) -> &str and more words after";
+        let items = vec![MeasureItem::Text {
+            text: text.into(),
+            links: Arc::default(),
+            highlights: Arc::from([(
+                0..text.len(),
+                InlineHighlight {
+                    font_family: Some(MONO.into()),
+                    ..Default::default()
+                },
+            )]),
+        }];
+        let layout = window
+            .update(|_, window, cx| layout_flow(&items, &[None], &style, Some(px(100.)), window, cx));
+        for fragment in &layout.fragments {
+            if let PositionedFragment::Text { text, .. } = fragment {
+                assert!(!text.ends_with('&'), "cut inside `&str`: {text:?}");
+                assert!(!text.starts_with("str"), "cut inside `&str`: {text:?}");
+            }
         }
     }
 

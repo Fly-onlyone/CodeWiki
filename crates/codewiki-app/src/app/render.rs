@@ -469,7 +469,23 @@ pub(crate) fn title_bar(app: &Entity<AppView>, window: &mut Window, cx: &mut App
             h_flex()
                 .gap_2()
                 .items_center()
-                .child(img(icons::LOGO).size(px(16.)).flex_none())
+                .child(
+                    // The logo is a pale tile: on a light bar a hairline ring
+                    // gives it its edge, which it had lost (GitHub Light,
+                    // VM test 2026-12-17).
+                    div()
+                        .size(px(18.))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(5.))
+                        .when(!cx.theme().is_dark(), |ring| {
+                            ring.border_1()
+                                .border_color(cx.theme().foreground.opacity(0.28))
+                        })
+                        .child(img(icons::LOGO).size(px(16.))),
+                )
                 .child(
                     div()
                         .text_sm()

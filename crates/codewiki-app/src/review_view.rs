@@ -571,31 +571,34 @@ impl AppView {
                             this.review.selection.toggle(&check);
                             cx.notify();
                         }));
+                // One chip at the row's end: "Held" when a reviewer held it,
+                // else its kind. Both chips took the whole of a narrow queue
+                // and left the note's name as "..": a held row says its kind
+                // in front of its reason instead.
+                let held = item.held.is_some();
+                let chip = if held {
+                    feedback::chip("Held", Tone::Warning, false, cx)
+                } else {
+                    feedback::chip(item.kind.label(), tone, false, cx)
+                };
                 let row_button = ListItemButton::new(
                     SharedString::from(format!("review-row:{}", item.id)),
                     item.name().to_string(),
                 )
                 .selected(open == Some(item.id.as_str()))
                 .leading(checkbox)
-                .trailing(
-                    h_flex()
-                        .gap_1()
-                        .items_center()
-                        .child(feedback::chip(item.kind.label(), tone, false, cx))
-                        .children(
-                            item.held
-                                .is_some()
-                                .then(|| feedback::chip("Held", Tone::Warning, false, cx)),
-                        ),
-                )
+                .trailing(chip)
                 .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                     let keys = event.modifiers();
                     this.click_review_row(&row, Click::with_keys(keys.control, keys.shift), cx);
                 }));
-                if item.reason.is_empty() {
-                    row_button
-                } else {
-                    row_button.secondary(item.reason.clone())
+                match (held, item.reason.is_empty()) {
+                    (false, true) => row_button,
+                    (false, false) => row_button.secondary(item.reason.clone()),
+                    (true, true) => row_button.secondary(item.kind.label()),
+                    (true, false) => {
+                        row_button.secondary(format!("{} · {}", item.kind.label(), item.reason))
+                    }
                 }
             })
             .collect();

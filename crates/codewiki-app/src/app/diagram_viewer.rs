@@ -267,11 +267,13 @@ impl AppView {
                     })),
             )
             .child(
+                // Named for what it does: as "100%" it read as a second copy
+                // of the zoom beside it, and disagreed with it at any other.
                 Button::new("diagram-actual")
-                    .label("100%")
+                    .label("Actual size")
                     .text()
                     .small()
-                    .tooltip("Actual size (1)")
+                    .tooltip("Show at actual size (1)")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.move_diagram(cx, |camera, size, stage| {
                             *camera = diagram_view::actual(size, stage)

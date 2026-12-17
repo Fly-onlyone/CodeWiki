@@ -311,23 +311,7 @@ impl AppView {
             cx.notify();
             return;
         }
-        let command = match first.as_str() {
-            "themes:" => Some(Command::Themes),
-            "decisions:" => Some(Command::Decisions),
-            "health:" => Some(Command::Health),
-            "waiting:" => Some(Command::Waiting),
-            "dead-code:" => Some(Command::DeadCode),
-            "drift:" => Some(Command::Drift),
-            "tests:" => Some(Command::Tests),
-            "ownership:" => Some(Command::Ownership),
-            "coupling:" => Some(Command::Coupling),
-            "workspace:" => Some(Command::Workspace),
-            "contracts:" => Some(Command::Contracts),
-            "coverage:" => Some(Command::Coverage),
-            "security:" => Some(Command::Security),
-            "refactor:" => Some(Command::Refactor),
-            _ => None,
-        };
+        let command = startup_command(&first);
         if let Some(command) = command {
             // The theme menu opens over a page, not in place of one, and it
             // hangs from the toolbar, which Home does not have.
@@ -336,6 +320,17 @@ impl AppView {
             if over_map {
                 self.open_note(WIKI_MAP.into(), false, cx);
             }
+            cx.notify();
+            return;
+        }
+        // A word with a colon that names no view is a mistyped view, not a
+        // note: trying it as a note would leave a blank page behind.
+        if names_no_view(&first) {
+            self.set_page(Page::Home, false);
+            // After `set_page`, which clears the error of the page it leaves.
+            self.error = Some(format!(
+                "CodeWiki has no view named '{first}'. It opened Home."
+            ));
             cx.notify();
             return;
         }
@@ -367,6 +362,37 @@ impl AppView {
         self.editing = None;
         true
     }
+}
+
+/// The view a start argument such as `health:` names, if it is one that a
+/// command opens.
+pub(crate) fn startup_command(argument: &str) -> Option<Command> {
+    match argument {
+        "themes:" => Some(Command::Themes),
+        "decisions:" => Some(Command::Decisions),
+        "health:" => Some(Command::Health),
+        "hotspots:" => Some(Command::Hotspots),
+        "waiting:" => Some(Command::Waiting),
+        "dead-code:" => Some(Command::DeadCode),
+        "drift:" => Some(Command::Drift),
+        "tests:" => Some(Command::Tests),
+        "ownership:" => Some(Command::Ownership),
+        "coupling:" => Some(Command::Coupling),
+        "workspace:" => Some(Command::Workspace),
+        "contracts:" => Some(Command::Contracts),
+        "coverage:" => Some(Command::Coverage),
+        "security:" => Some(Command::Security),
+        "refactor:" => Some(Command::Refactor),
+        _ => None,
+    }
+}
+
+/// Whether a start argument is a view name (it ends in a colon) that no view
+/// has. `file:` and the forms with a suffix are handled before; a drive such
+/// as `C:` is a path, not a view.
+pub(crate) fn names_no_view(argument: &str) -> bool {
+    let drive = argument.len() == 2 && argument.as_bytes()[0].is_ascii_alphabetic();
+    argument.ends_with(':') && !drive && argument != "file:" && startup_command(argument).is_none()
 }
 
 /// The registered repositories, split into those whose folders are there and

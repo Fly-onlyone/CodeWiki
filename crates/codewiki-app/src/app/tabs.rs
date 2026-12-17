@@ -147,7 +147,13 @@ impl AppView {
         if !tab_prefs::tabs(cx) {
             return;
         }
-        self.push_tab(self.page.clone(), cx);
+        // The placeholder before a page loads has nothing to copy: a blank
+        // second tab would be no use, so that tab opens Home.
+        let page = match &self.page {
+            Page::Message(text) if text.is_empty() => Page::Home,
+            page => page.clone(),
+        };
+        self.push_tab(page, cx);
     }
 
     /// Show `page` in a new tab after the others.

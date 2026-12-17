@@ -11,9 +11,29 @@ use gpui_kit::{Bounds, DEFAULT_WINDOW_SIZE, Keystroke, point, px, size};
 
 use super::toolbar::{ToolbarFit, search_hint, toolbar_fit};
 use crate::{
-    Repo, SEARCH_HINT, SEARCH_HINT_SHORT, first_bounds, min_window_size, parse_repos,
-    recent_menu_entries, stops_backend_on_quit, tray, window_title, zoom,
+    Command, Repo, SEARCH_HINT, SEARCH_HINT_SHORT, first_bounds, min_window_size, names_no_view,
+    parse_repos, recent_menu_entries, startup_command, stops_backend_on_quit, tray, window_title,
+    zoom,
 };
+
+#[test]
+fn a_start_argument_names_a_view_or_is_no_note() {
+    assert!(matches!(
+        startup_command("hotspots:"),
+        Some(Command::Hotspots)
+    ));
+    assert!(matches!(startup_command("health:"), Some(Command::Health)));
+    assert!(startup_command("xyz:").is_none());
+
+    // A mistyped view is not tried as a note; a note name, a drive and the
+    // forms handled elsewhere are.
+    assert!(names_no_view("xyz:"));
+    assert!(!names_no_view("hotspots:"));
+    assert!(!names_no_view("C:"));
+    assert!(!names_no_view("file:"));
+    assert!(!names_no_view("Backend"));
+    assert!(!names_no_view("01-Core/App Module.md"));
+}
 
 #[test]
 fn the_window_keeps_its_measures_at_every_zoom() {
@@ -140,16 +160,22 @@ fn closing_stops_a_local_backend_only_and_not_during_an_update() {
 
 #[test]
 fn the_toolbar_gives_up_labels_before_it_runs_past_its_edge() {
-    // A 1600x900 screen at 100%: room for every label.
-    assert_eq!(toolbar_fit(1256.0, false), ToolbarFit::Full);
+    // A 1600x900 screen at 100%: room for every label, editing too.
+    assert_eq!(toolbar_fit(1256.0, false, false), ToolbarFit::Full);
+    assert_eq!(toolbar_fit(1256.0, false, true), ToolbarFit::Full);
     // A window about 1000 px wide with the sidebar shown, at 100% and at
     // 125%, where Sync, Review and To explain were cut off.
-    assert_eq!(toolbar_fit(712.0, false), ToolbarFit::Compact);
-    assert_eq!(toolbar_fit(570.0, false), ToolbarFit::Compact);
+    assert_eq!(toolbar_fit(712.0, false, false), ToolbarFit::Compact);
+    assert_eq!(toolbar_fit(570.0, false, false), ToolbarFit::Compact);
+    // The same window without the sidebar: every label left the search
+    // field about 90 wide, with no hint, and less while editing.
+    assert_eq!(toolbar_fit(992.0, false, false), ToolbarFit::Compact);
+    assert_eq!(toolbar_fit(1040.0, false, false), ToolbarFit::Full);
+    assert_eq!(toolbar_fit(1040.0, false, true), ToolbarFit::Compact);
     // Narrower still: Graph and Hotspots go too.
-    assert_eq!(toolbar_fit(480.0, false), ToolbarFit::Tight);
+    assert_eq!(toolbar_fit(480.0, false, false), ToolbarFit::Tight);
     // The update button needs room of its own.
-    assert_eq!(toolbar_fit(1000.0, true), ToolbarFit::Compact);
+    assert_eq!(toolbar_fit(1000.0, true, false), ToolbarFit::Compact);
 }
 
 #[test]

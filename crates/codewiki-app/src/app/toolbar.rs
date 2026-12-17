@@ -11,6 +11,7 @@ impl AppView {
                 toolbar_fit(
                     bounds.size.width / px(1.),
                     self.update.available().is_some(),
+                    self.editing.is_some(),
                 )
             });
         let full = fit == ToolbarFit::Full;
@@ -353,12 +354,16 @@ pub(crate) enum ToolbarFit {
 }
 
 /// The toolbar's fit for a toolbar `width` design units wide; `update` says
-/// that the update button is shown. The widths are what a note's toolbar
+/// that the update button is shown, `editing` that Save and Close editor
+/// stand for Agent view and Edit. The widths are what a note's toolbar
 /// takes, its widest, with room for the search field: a short hint at
-/// [`ToolbarFit::Full`], the magnifier alone below it.
-pub(crate) fn toolbar_fit(width: f32, update: bool) -> ToolbarFit {
+/// [`ToolbarFit::Full`], the magnifier alone below it. At 980 a 992 wide
+/// window without the sidebar showed every label and left the search field
+/// about 90 wide, under the 120 its short hint needs, and less while editing.
+pub(crate) fn toolbar_fit(width: f32, update: bool, editing: bool) -> ToolbarFit {
     let (full, compact) = if update { (154.0, 94.0) } else { (0.0, 0.0) };
-    if width >= 980.0 + full {
+    let edit = if editing { 20.0 } else { 0.0 };
+    if width >= 1030.0 + full + edit {
         ToolbarFit::Full
     } else if width >= 560.0 + compact {
         ToolbarFit::Compact

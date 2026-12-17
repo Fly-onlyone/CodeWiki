@@ -1505,6 +1505,24 @@ function Send-Text {
     Start-Sleep -Milliseconds 300
 }
 
+# Type letters, digits and spaces as key presses, by their virtual-key codes, for a control
+# that listens for key downs rather than text, such as a select's typeahead. Send-Text's
+# letters reach a text input but never such a listener: TypeText seems to hand them over as
+# Unicode packets (VK_PACKET), whose key down GPUI drops (gpui_platform_windows 0.3.0,
+# events.rs, handle_key_event: "VK_PACKET => None") and passes on only as text (KY1, 2026-12-17).
+function Send-KeyText {
+    param(
+        [Parameter(Mandatory, Position = 0)][string]$Text,
+        [int]$DelayMs = 60
+    )
+    foreach ($character in $Text.ToCharArray()) {
+        $key = if ($character -eq ' ') { "space" }
+        elseif ([char]::IsUpper($character)) { "shift+" + [char]::ToLowerInvariant($character) }
+        else { [string]$character }
+        Send-Keys $key -DelayMs $DelayMs
+    }
+}
+
 # Move the guest's pointer to a point of its screen, in pixels from the top left.
 function Move-Pointer {
     param([Parameter(Mandatory)][int]$X, [Parameter(Mandatory)][int]$Y)

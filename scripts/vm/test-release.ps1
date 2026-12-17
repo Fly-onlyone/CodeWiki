@@ -1499,12 +1499,12 @@ Test-Case "TR4" "The tray menu" "a right click opens it: what the app is doing, 
     Wait-ScreenSettled -TimeoutSec 2
     $shot = Shot "tray-menu"
     if ($GuideShots) {
-        # The menu is Windows', above the taskbar at the screen's bottom right: 215 by 272 px from
+        # The menu is Windows', above the taskbar at the screen's bottom right: 215 by 258 px from
         # 215 px left of the screen's right edge and 347 px above its bottom (measured on 0.9.1's
         # 1600x900 pictures, where the menu is 200 px wide and 253 high), so that the picture
         # shows the menu and little else.
         $screen = Get-GuestScreenSize
-        Save-GuideShot -Name "tray-menu.png" -Frame (Join-Path $shots $shot) -Rect @(($screen.Width - 215), ($screen.Height - 347), 215, 272)
+        Save-GuideShot -Name "tray-menu.png" -Frame (Join-Path $shots $shot) -Rect @(($screen.Width - 215), ($screen.Height - 347), 215, 258)
     }
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
     Add-Result -Id "TR4" -Title "The tray menu" -Expect "ten rows in order; the first four greyed" -Status note -Shots @($shot) `
@@ -1527,7 +1527,7 @@ Test-Case "TR8" "The tray menu follows the app's theme" "in a dark theme the men
     $screen = Get-GuestScreenSize
     $rect = @(($screen.Width - 440), ($screen.Height - 460), 440, 460)
     # The guide's picture is the menu alone (see TR4).
-    $guideRect = @(($screen.Width - 215), ($screen.Height - 347), 215, 272)
+    $guideRect = @(($screen.Width - 215), ($screen.Height - 347), 215, 258)
     # The menu's pixels: those of the corner (above the taskbar) that differ clearly between the
     # picture without the menu and the one with it; their mean brightness (0 to 255) and how many.
     $menuBrightness = {
@@ -2259,6 +2259,7 @@ Test-Case "BG2" "The background graph in a narrow window" "at 992x688 with both 
 # Hover, press and selection, made clearly visible in 0.4.0, are judged by eye
 # from these pictures: each is taken after the pointer has rested a second.
 Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and link each look different from at rest; a pressed row darkens; the open note's row is marked" {
+    Reset-GuestSidebarFolders
     Start-GuestApp -Arguments $guestRepo, "_HOME"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
@@ -2422,6 +2423,7 @@ Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the 
     try {
         Stop-GuestApp
         Set-GuestTabPref "tabs"; Set-GuestTabPref "new_tab"
+        Reset-GuestSidebarFolders
         $info = Show-TabWindow
         $x, $y = Get-LayoutPoint -Info $info -Name "sidebarRow"
         Send-Click -X $x -Y $y -Button right; Wait-ScreenSettled -TimeoutSec 2
@@ -2565,7 +2567,6 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
     # log line came about seven seconds late). The frame just before the one that saw
     # "toast backend" is the last with the banner up.
     $sheet = Save-ShotBurst "backend-lost-and-back" -Seconds 40 -Every 0.4 -TailSec 3 -Until { [bool](Get-AppLogSince $mark "toast backend") } -AfterFirst { Stop-GuestBackend }
-    if ($GuideShots) { Save-GuideBurstFrame -Name "reconnect-banner.png" -Offset -1 }
     $after = Wait-NewBackend -Not $before.Pid
     $lines = Get-AppLogSince $mark "toast|Windows notification|backend"
     $toast = [bool]($lines | Where-Object { $_ -match "toast backend" })
@@ -2575,6 +2576,30 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
     Add-Result -Id "RC1" -Title "The backend ends while the window is open" -Expect "a new backend answers; the log says 'toast backend'; the app still shows cw-core" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($sheet, $shot) -Output ($lines -join "`n") `
         -Observed "backend $($before.Pid) ended by force; then backend $($after.Pid) alive $($after.Alive), health $($after.Health); the app's log: toast 'backend' $toast; app processes $((Get-App $probe).Count); read the contact sheet (a frame each 2 s): the banner 'Backend not reachable, reconnecting…' above the page, then the toast 'Reconnected' at the bottom right"
+    # The guide's picture: the banner is up for only about two seconds, and a frame of
+    # the burst missed it in 0.9.1 (the burst stalled). With codewiki.exe held away, as
+    # RC2 does, the app's tries to start a backend fail and the banner stays for the shot.
+    if ($GuideShots -and $ok) {
+        $lostFrom = Get-GuestBackendState
+        $held = "$guestTarget\codewiki.exe.vmhold"
+        Invoke-GuestScript -Script "Rename-Item -LiteralPath '$guestTarget\codewiki.exe' -NewName 'codewiki.exe.vmhold'" | Out-Null
+        try {
+            $lostMark = Get-AppLogMark
+            Stop-GuestBackend
+            $lost = Wait-AppLog -Pattern "the backend stopped answering" -TimeoutSec 30 -Since $lostMark -What "line saying the backend stopped answering"
+            if ($lost) {
+                Hold-For 1 -Reason "the banner's entrance animation"
+                $banner = Shot "reconnect-banner-held"
+                Save-GuideShot -Name "reconnect-banner.png" -Frame (Join-Path $shots $banner)
+            } else {
+                $guideLog.Add("not taken: reconnect-banner.png (the app's log did not say the backend stopped answering)")
+            }
+        } finally {
+            Invoke-GuestScript -Script "if (Test-Path -LiteralPath '$held') { Rename-Item -LiteralPath '$held' -NewName 'codewiki.exe' }" | Out-Null
+        }
+        # NW1 starts from a backend that answers.
+        [void](Wait-NewBackend -Not $(if ($lostFrom) { $lostFrom.Pid } else { 0 }))
+    }
 }
 
 # The same with the window closed to the tray: the notice goes to Windows. It
@@ -3202,8 +3227,10 @@ Test-Case "G3" "Edit a note and save with Ctrl+S" "the typed text reaches the fi
         $found = $run.Output.Trim()
     } finally {
         Stop-GuestApp
+        # The snapshot's own full name: TEMP is a short name in the guest ("SOFTWA~1"), and a file's
+        # FullName the long one, so cutting by TEMP's length gave a wrong path (0.9.1's second pass).
         $put = Invoke-GuestScript -Script (@'
-$snapshot = Join-Path $env:TEMP 'g3-wiki'
+$snapshot = (Get-Item -LiteralPath (Join-Path $env:TEMP 'g3-wiki')).FullName
 $root = '{{REPO}}\obsidian'
 $n = 0
 foreach ($file in Get-ChildItem $snapshot -Recurse -File -Filter *.md) {
@@ -3218,8 +3245,10 @@ Remove-Item $snapshot -Recurse -Force -ErrorAction SilentlyContinue
 '@).Replace("{{REPO}}", $guestRepo)
         $restored = "$($put.Output)".Trim()
     }
-    Add-Result -Id "G3" -Title "Edit a note and save with Ctrl+S" -Expect "the typed text reaches the file" `
-        -Status $(if ($found) { "pass" } else { "fail" }) -Shots @($a, $b, $c) `
+    # A note left with the marker shows in the guide's pictures and the outline's: a restore that did
+    # not come out clean fails the case.
+    Add-Result -Id "G3" -Title "Edit a note and save with Ctrl+S" -Expect "the typed text reaches the file; the note is put back afterwards" `
+        -Status $(if ($found -and $restored -match '^restored: \d+$') { "pass" } else { "fail" }) -Shots @($a, $b, $c) `
         -Observed "$(if ($found) { "marker saved in $found" } else { "marker not found in any note after Ctrl+S" }); afterwards the note was put back as D2 wrote it ($restored)"
 }
 
@@ -3756,6 +3785,14 @@ function Get-GuestSetting {
 }
 
 # Write a setting file in the guest, or take it away with "(none)".
+# Forget which sidebar folders are open (sidebar_tree.rs keeps them per repository in
+# sidebar_folders-<repo id>.txt), so that the sidebar starts as on a first run: a case that opened a
+# note in the cw-core folder left it open, and the layout points below it then hit other rows
+# (HV1 and TT1 Ctrl+clicked 'Error' for 'Build and Test' in 0.9.1's second pass).
+function Reset-GuestSidebarFolders {
+    Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA ''CodeWiki\sidebar_folders-*.txt'') -ErrorAction SilentlyContinue' | Out-Null
+}
+
 function Set-GuestSetting {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Value, [ValidateSet("data", "prefs")][string]$Where = "data")
     $root = if ($Where -eq "data") { '$env:LOCALAPPDATA' } else { '$env:APPDATA' }
@@ -3891,7 +3928,7 @@ function Get-PvGuestScript { $pvGuest.Replace('{{EXE}}', "$guestTarget\codewiki.
 
 # The crate of the window cases PV1 to PV3, made once and taken away after the last of them
 # that runs (the way HS1 to HS3 share their projects). The app registers it when it opens it.
-$pvUiDir = "$guestHome\repos\pv-ui"
+$pvUiDir = "$guestHome\repos\calc"
 $pvUiReady = $false
 function Initialize-PvUi {
     if ($script:pvUiReady) { return }
@@ -3907,7 +3944,7 @@ function Complete-PvUiCase {
     $later = @($order | Select-Object -Skip ([array]::IndexOf($order, $Id) + 1) | Where-Object { Test-Selected $_ })
     if ($later.Count -eq 0 -and $script:pvUiReady) {
         Stop-GuestApp
-        Remove-GuestProjects "pv-ui"
+        Remove-GuestProjects "calc"
         $script:pvUiReady = $false
     }
 }
@@ -4107,7 +4144,7 @@ Test-Case "PV2" "Approve everything: the Review page and the next sync" "with th
         # the route the app's own sync takes, which reads the mode file at each call.
         $edit = Invoke-GuestScript -TimeoutSec 300 -Script ((Get-PvGuestScript) + "`nAdd-PvProposal '$pvUiDir' 'vmall'")
         $run = Invoke-GuestBackendScript -TimeoutSec 600 -Script (@'
-$id = Get-RepoId 'pv-ui'
+$id = Get-RepoId 'calc'
 "repo: $id"
 $u = (Invoke-Backend POST "/v1/repos/$id/update" $null 600) -replace '\s+', ' '
 'update: ' + $u.Substring(0, [Math]::Min(300, $u.Length))
@@ -4176,7 +4213,7 @@ $again = (Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Whe
         $ok = (& $read "pending") -eq "1" -and (& $read "status after") -eq "pending" -and (& $read "held by") -eq "vm-test reviewer" -and (& $read "held reason") -match "leaves this one to you" -and (& $read "bad decision") -match "unknown decision" -and (& $read "hold without a reason") -match "reason"
         # Leave the queue empty for what comes after.
         Invoke-GuestBackendScript -Script (@'
-$id = Get-RepoId 'pv-ui'
+$id = Get-RepoId 'calc'
 foreach ($proposal in @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Where-Object { $_.status -eq 'pending' })) { Invoke-Backend POST "/v1/repos/$id/proposals/$($proposal.id)/reject" | Out-Null }
 '@) | Out-Null
         Add-Result -Id "PV3" -Title "Auto review: a held proposal" -Expect "held stays pending with the reviewer and the reason; an unknown decision and a hold with no reason are refused" `
@@ -4506,7 +4543,7 @@ Test-Case "MT5" "A toast rises, fades in and leaves" "a toast made by a sync fro
         $seen = if ($appeared -and $leftAt) { [math]::Round(($leftAt - (Get-Item $frames[$visible[0]]).LastWriteTime).TotalSeconds, 1) } else { 0 }
         $toast = [bool](Get-AppLogSince $mark "toast review:")
         Invoke-GuestBackendScript -Script (@'
-$id = Get-RepoId 'pv-ui'
+$id = Get-RepoId 'calc'
 foreach ($proposal in @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Where-Object { $_.status -eq 'pending' })) { Invoke-Backend POST "/v1/repos/$id/proposals/$($proposal.id)/reject" | Out-Null }
 '@) | Out-Null
         Add-Result -Id "MT5" -Title "A toast rises, fades in and leaves" -Expect "the log says 'toast review:'; the toast is in the frames; its corner is empty again after its stay (6 s, stretched to about 48 s)" `
@@ -5527,6 +5564,9 @@ Test-Case "AS2" "Windows starts the app in the tray" "after a restart of Windows
     $name = "$((Get-GuestTrayIcons | Select-Object -First 1).Name)"
     $icon = Send-GuestTrayClick -Button left
     Wait-ScreenSettled -TimeoutSec 5
+    # The icon of a new start sits in the flyout of hidden icons, which stays open
+    # after the click and covered the window in 0.9.1's picture.
+    Close-GuestTrayFlyout
     $info = Get-GuestWindowInfo "codewiki-app"
     $b = Shot "autostart-window-shown"
     # A window never shown before must still land inside the screen (W0).
@@ -7109,8 +7149,11 @@ $global:LASTEXITCODE = 0
     $cliRefused = (& $line "cli sync exit") -ne "0" -and (& $line "cli sync says") -match $words
     $clean = (& $line "git status") -eq "[]"
     $kinds = & $line "kinds written"
-    # No answer to the user carries the "invalid data: " prefix or serde's words any more.
-    $leaks = @(($api.Output + "`n" + $cli.Output) -split "`n" | Where-Object { $_ -match "^(sync|approve|reject|cli sync says):" -and $_ -match "invalid data|unknown variant" })
+    # No answer to the user carries the "invalid data: " prefix or serde's words any more. The command
+    # line's answer is its last line, "error: ..."; the Warn lines before it are its log, where the raw
+    # cause belongs (see $isBad above).
+    $cliAnswer = if ((& $line "cli sync says") -match ".*(?:^| )(error: .*)$") { $Matches[1] } else { "" }
+    $leaks = @(@(($api.Output -split "`n") | Where-Object { $_ -match "^(sync|approve|reject):" }) + $cliAnswer | Where-Object { $_ -match "invalid data|unknown variant" })
     $ok = $reads -and $leaks.Count -eq 0 -and $syncRefused -and $proposalId -and $decideRefused -and $cliRefused -and $clean -and $bad.Count -eq 0 -and $everything.Count -eq 0 -and (& $line "future line differs") -eq "True"
     Add-Result -Id "NV1" -Title "A wiki written by a newer CodeWiki" -Expect "the wiki reads without the future note; sync, approval and rejection are refused with the newer-version words and without 'invalid data' or 'unknown variant'; git clean; no Error and no bare 'unknown variant' in the app's log" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($page, $refused) -Output ($made.Output + "`n" + $api.Output + "`n" + $cli.Output + "`n" + ($bad -join "`n")) `
@@ -7898,6 +7941,29 @@ function Show-DemoPage {
 # page was drawn (the app's log), that the files hold the sections, that a click on a test file of
 # the Tests page opens the suite note, and that the queue lists the note whose explanation lacks
 # the tests section. What each page looks like is for the pictures.
+# The first pixel of a link's color in a region of a screenshot (left, top, width, height, in screen
+# pixels), scanned row by row from the top: @(x, y), or $null. A link of the dark default theme is
+# violet, about (200,168,248); a stat tile's blue edge (74,130,206), grey text and the green of a
+# count do not pass. Read off 276-tests-page.png of report\vm-test-2026-12-17-0.9.1.
+function Find-LinkInk {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int[]]$Region)
+    Add-Type -AssemblyName System.Drawing
+    $bitmap = New-Object System.Drawing.Bitmap $Path
+    try {
+        $x0 = [math]::Max(0, $Region[0]); $y0 = [math]::Max(0, $Region[1])
+        $x1 = [math]::Min($bitmap.Width, $Region[0] + $Region[2]); $y1 = [math]::Min($bitmap.Height, $Region[1] + $Region[3])
+        for ($y = $y0; $y -lt $y1; $y++) {
+            for ($x = $x0; $x -lt $x1; $x++) {
+                $pixel = $bitmap.GetPixel($x, $y)
+                if ($pixel.B -ge 200 -and $pixel.R -ge 140 -and ($pixel.B - $pixel.G) -ge 50) { return @($x, $y) }
+            }
+        }
+        $null
+    } finally {
+        $bitmap.Dispose()
+    }
+}
+
 Test-Case "TN1" "The notes about tests, in the app" "the suite note, a tested code note, the Testing note, the Tests page and the page of waiting notes are drawn; a click on a test file of the Tests page opens its suite note; a note explained without the tests section waits as incomplete" {
     Initialize-TnDemo
     $tn = $script:tnNames
@@ -7922,14 +7988,16 @@ Test-Case "TN1" "The notes about tests, in the app" "the suite note, a tested co
         $info = $page.Info
         $mark = Get-AppLogMark
         $opened = $null; $clicked = $null
-        # The link "tests/math.rs" is at client (360, 547) (22-tests-page.png). It is gpui InteractiveText,
-        # which arms its mouse-up listener in a frame painted after the mouse-down, so the button is held:
-        # Send-Click (down and up at once) loses the up. The press is tried twice.
+        # The link "tests/math.rs" is found by its color in the first column of the table: where it is
+        # depends on how the columns share a narrow window (0.9.1 moved it twice). It is gpui
+        # InteractiveText, which arms its mouse-up listener in a frame painted after the mouse-down, so
+        # the button is held: Send-Click (down and up at once) loses the up. The press is tried twice.
+        $ink = Find-LinkInk -Path (Join-Path $shots $page.Shot) -Region @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](150 * $info.Scale)), [int](120 * $info.Scale), [int](($info.Height - 150) * $info.Scale))
         foreach ($attempt in 1, 2) {
-            $linkY = $info.Top + [int](547 * $info.Scale)
-            Send-HeldClick -X ($info.Left + [int](360 * $info.Scale)) -Y $linkY
+            if (-not $ink) { break }
+            Send-HeldClick -X ($ink[0] + 1) -Y ($ink[1] + [int](6 * $info.Scale))
             $opened = Wait-AppPage -Navigated -Kind "note $($tn.Suite)" -Since $mark -TimeoutSec 3 -PassThru
-            if ($opened) { $clicked = 547; break }
+            if ($opened) { $clicked = "($($ink[0]),$($ink[1]))"; break }
         }
         Wait-ScreenSettled -TimeoutSec 3
         $taken += Shot "tests-link-opened"
@@ -7943,7 +8011,7 @@ Test-Case "TN1" "The notes about tests, in the app" "the suite note, a tested co
         $ok = (-not ($drawn | Where-Object { $_ -match ": False$" })) -and $tn.MathTestedBy -and $tn.MathTests -and -not $tn.TextTests -and [bool]$opened -and $incompleteListed
         Add-Result -Id "TN1" -Title "The notes about tests, in the app" -Expect "every page drawn; the code note holds 'Tested by' and 'What the tests protect'; the Tests page's link opens the suite note; the queue names the note without its tests section" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken -Output ($tn.Output + "`n" + $queue.Output) `
-            -Observed "pages drawn by the app's log: $($drawn -join '; '); '$($tn.Code)' holds 'Tested by': $($tn.MathTestedBy) and 'What the tests protect' (explained with every section): $($tn.MathTests); '$($tn.Text)' (explained with its first section only) holds the tests section: $($tn.TextTests); a click in the first column of the Tests page at y=$clicked opened the suite note '$($tn.Suite)': $([bool]$opened); list_waiting_notes names the missing tests section: $incompleteListed; read the screenshots in order: 1 '$($tn.Suite)' is a note of the kind suite (title, Source listing the test files, the commands that run them, a link to Testing); 2 '$($tn.Code)' has 'Tested by' naming the test files with their suite and command, and 'What the tests protect' with its text; 3 'Testing' tells how the tests run; 4 the Tests page, its stat tiles then a table whose first column holds the test files as links in the code font, the widest column; 5 the suite note opened by that click; 6 'To explain' at 992 px: its stat tiles include 'Without the section about their tests' with the count 1 and no tile is cut or overlaps another"
+            -Observed "pages drawn by the app's log: $($drawn -join '; '); '$($tn.Code)' holds 'Tested by': $($tn.MathTestedBy) and 'What the tests protect' (explained with every section): $($tn.MathTests); '$($tn.Text)' (explained with its first section only) holds the tests section: $($tn.TextTests); a click on the link found by its color in the first column of the Tests page$(if ($ink) { " at $clicked" } else { ' (no link color found there: read the picture)' }) opened the suite note '$($tn.Suite)': $([bool]$opened); list_waiting_notes names the missing tests section: $incompleteListed; read the screenshots in order: 1 '$($tn.Suite)' is a note of the kind suite (title, Source listing the test files, the commands that run them, a link to Testing); 2 '$($tn.Code)' has 'Tested by' naming the test files with their suite and command, and 'What the tests protect' with its text; 3 'Testing' tells how the tests run; 4 the Tests page, its stat tiles then a table whose first column holds the test files as links in the code font, no name broken inside (a path breaks only after a '/'), the chip 'integration' inside its own column, the heads broken only between words and the command only between its words; 5 the suite note opened by that click; 6 'To explain' at 992 px: its stat tiles include 'Without the section about their tests' with the count 1 and no tile is cut or overlaps another"
     } finally {
         Stop-GuestApp
         Set-GuestSetting "backdrop.txt" "(none)" prefs
@@ -8284,7 +8352,8 @@ Test-Case "KY1" "Ctrl+Tab between tabs, and typeahead in a select" "Ctrl+Tab and
             # The list is open after the first click; shut it, then type on the closed select.
             if ($typed[0] -ne "Ayu Mi") { Send-RestedClick -X $selectX -Y $selectY; Wait-ScreenSettled -TimeoutSec 2 }
             Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
-            Send-Text $typed[0]
+            # As key presses: Send-Text's letters reach a text input but no key-down listener (Send-KeyText).
+            Send-KeyText $typed[0]
             $got = [bool](Wait-Until -What "theme.txt holds '$($typed[1])' after typing '$($typed[0])' on the closed select" -TimeoutSec 5 -IntervalMs 500 { (Get-GuestSetting "theme.txt" prefs) -eq $typed[1] })
             Wait-ScreenSettled -TimeoutSec 2
             $taken += Shot ("theme-typeahead-" + ($typed[1] -replace ' ', '-').ToLower())
@@ -8451,7 +8520,8 @@ if ($GuideShots) {
 # changed through PUT /v1/settings, the call the Settings page makes; the page
 # is photographed with them in force.
 $stubPort = 9931
-$stubModel = "vm-embed-stub"
+# A model name a user of llama.cpp would see: the guide's picture of the page shows it.
+$stubModel = "nomic-embed-text-v1.5"
 $stubUrl = "http://localhost:$stubPort"
 $stubFolder = "$($script:Vm.GuestDir)\embed"
 $stubUp = $false
@@ -8576,7 +8646,7 @@ $hits = @($parsed)
             Move-Pointer -X $px -Y $py
             Wait-ScreenSettled -TimeoutSec 2
             Save-GuideShot -Name "settings-search.png" -Info $info
-            $guideLog.Add("note: settings-search.png shows the provider Llama / llama.cpp, answered by the stand-in server guest\embed-server.ps1 (model vm-embed-stub); no real model server")
+            $guideLog.Add("note: settings-search.png shows the provider Llama / llama.cpp, answered by the stand-in server guest\embed-server.ps1 (model $stubModel); no real model server")
         }
     }
     if ($Only -and $Only -notcontains "SE2") {
@@ -8598,6 +8668,12 @@ Test-Case "SR1" "The embedding server comes back by itself" "with the stand-in s
     Start-GuestApp -Arguments $guestRepo, "settings:search"
     Wait-AppPage -TimeoutSec 12
     Hold-For 1.5 -Reason "the page's entrance animation"
+    # Windows tells a refused connection after about two seconds, and the page warns
+    # only once its question to the backend has that answer: 0.9.1's picture came
+    # before it. The backend's own answer here comes after the page's.
+    $whileDown = Invoke-GuestBackendScript -Script "'models: ' + (Invoke-Backend GET '/v1/settings/embed/models')"
+    $toldDown = $whileDown.Output -match '"reachable":\s*false'
+    Wait-ScreenSettled -TimeoutSec 3
     $down = Shot "settings-search-server-down"
     $mark = Get-AppLogMark
     $listing = Start-EmbedStub
@@ -8606,9 +8682,9 @@ Test-Case "SR1" "The embedding server comes back by itself" "with the stand-in s
     $toast = [bool]($lines | Where-Object { $_ -match "toast embed-server" })
     $models = Invoke-GuestBackendScript -Script "'models: ' + (Invoke-Backend GET '/v1/settings/embed/models')"
     $reachable = $models.Output -match '"reachable":\s*true'
-    Add-Result -Id "SR1" -Title "The embedding server comes back by itself" -Expect "the log says 'toast embed-server' after the stand-in starts; the server answers again" `
-        -Status $(if ($toast -and $reachable) { "pass" } else { "fail" }) -Shots @($down, $sheet) -Output ("stand-in's /v1/models: $listing`n" + $models.Output + "`n" + ($lines -join "`n")) `
-        -Observed "the stand-in stopped and the app started on Settings > Semantic search; the stand-in started again: the app's log says toast 'embed-server' $toast; the backend reaches the server: $reachable; read the first screenshot: a warning that ends 'CodeWiki tries again on its own.' with Refresh; the contact sheet: the toast 'Connected to Llama' and a Model list instead of the text field"
+    Add-Result -Id "SR1" -Title "The embedding server comes back by itself" -Expect "the backend says the stopped server does not answer; the log says 'toast embed-server' after the stand-in starts; the server answers again" `
+        -Status $(if ($toldDown -and $toast -and $reachable) { "pass" } else { "fail" }) -Shots @($down, $sheet) -Output ("stand-in's /v1/models: $listing`n" + $models.Output + "`n" + ($lines -join "`n")) `
+        -Observed "the stand-in stopped and the app started on Settings > Semantic search; the backend then said the server does not answer: $toldDown; the stand-in started again: the app's log says toast 'embed-server' $toast; the backend reaches the server: $reachable; read the first screenshot: a warning that ends 'CodeWiki tries again on its own.' with Refresh; the contact sheet: the toast 'Connected to Llama' and a Model list instead of the text field"
     Stop-GuestApp
     if ($Only -and $Only -notcontains "SE2") {
         Set-GuestEmbedder -Provider "local" | Out-Null

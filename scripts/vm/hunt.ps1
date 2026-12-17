@@ -22,7 +22,7 @@ param(
     # What this step tries and what would be wrong, in words.
     [string]$Note = "",
     # PowerShell that uses the helpers of Vm.ps1 (Send-Keys, Send-Text,
-    # Send-Click, Set-GuestWindowSize, Invoke-GuestScript, ...). Leave it out to
+    # Send-Click, Set-GuestWindowClient, Invoke-GuestScript, ...). Leave it out to
     # look only: the step then is the picture.
     [string]$Do = "",
     # Write the note but not the action into steps.jsonl: for a step whose

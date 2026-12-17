@@ -143,9 +143,12 @@ impl AppView {
         cx: &mut Context<Self>,
     ) {
         let under = glass::tinted_pane(cx.theme().background, cx);
+        let theme = cx.theme();
+        let (yellow, red, dark) = (theme.yellow, theme.red, theme.is_dark());
+        let look = mui::interaction::current(cx);
         let (any, at) = (
             mui::interaction::found(cx, under, false),
-            mui::interaction::found(cx, under, true),
+            current_find_wash(yellow, red, under, &look, dark),
         );
         let current = self.finder.at();
         let marks: Vec<RangeHighlight> = self
@@ -313,6 +316,46 @@ impl AppView {
             .justify_end()
             .child(card)
     }
+}
+
+/// How much of the theme's red is mixed into its yellow for the wash of the
+/// match find in note is at, on a dark theme: an orange, as browsers mark
+/// the current match among yellow ones.
+const CURRENT_FIND_RED: f32 = 0.5;
+/// The lightness and the strength of that orange on a dark theme, found
+/// with the contrast test on 2026-12-17: a link on it keeps 4.94:1 at the
+/// least (Gruvbox Dark). The amber of gpui-mui's `found_current_tone` had
+/// the lightness of the other matches' wash and differed only in how
+/// strong its yellow was, so on a dark theme the current match was hard
+/// to tell from the others.
+const DARK_CURRENT_FIND: (f32, f32) = (0.24, 0.90);
+
+/// The wash behind the match find in note is at, on the opaque surface
+/// `under`: on a dark theme an orange made of the theme's `yellow` and
+/// `red`, which stands apart from the yellow of the other matches by its
+/// hue; on a light theme gpui-mui's own, a stronger yellow, which stands
+/// apart enough there.
+pub(crate) fn current_find_wash(
+    yellow: Hsla,
+    red: Hsla,
+    under: Hsla,
+    look: &mui::interaction::Interaction,
+    dark: bool,
+) -> Hsla {
+    if !dark {
+        return mui::interaction::found_wash(yellow, under, look, true);
+    }
+    let orange = Hsla { a: 1.0, ..yellow }.blend(Hsla {
+        a: CURRENT_FIND_RED,
+        ..red
+    });
+    let (tone, strength) = DARK_CURRENT_FIND;
+    let look = mui::interaction::Interaction {
+        found_current_tone: tone,
+        found_current: strength,
+        ..*look
+    };
+    mui::interaction::found_wash(orange, under, &look, true)
 }
 
 /// The longest text selected in the note that opens find in note with it.

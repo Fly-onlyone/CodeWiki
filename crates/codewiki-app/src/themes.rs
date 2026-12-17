@@ -662,6 +662,10 @@ mod tests {
     fn every_bundled_theme_reads_on_the_wash_of_found_text() {
         /// The least distance in sRGB that tells a wash from what is under it.
         const FOUND_APART: f32 = 0.05;
+        /// The least distance that tells the current match from the others
+        /// at a glance. At 0.07 to 0.13 on the dark themes, the amber of the
+        /// current match was taken for one of the others.
+        const CURRENT_APART: f32 = 0.15;
         use crate::glass::CHROME_TINT;
         use crate::mui::interaction::{Accent, DARK, found_wash, lift};
         let rgb = |color: gpui_kit::Hsla| {
@@ -675,9 +679,18 @@ mod tests {
             let color = |key: &str| parse_hex(theme["colors"][key].as_str().unwrap()).unwrap();
             let primary = color("primary.background");
             let yellow = to_hsla(color("base.yellow"));
+            let red = to_hsla(color("base.red"));
+            let dark = theme["mode"] == "dark";
             let chrome = to_hsla(over(primary, CHROME_TINT, color("sidebar.background")));
             let pane = to_hsla(over(primary, PANE_TINT, color("background")));
-            let wash = |under, at| rgb(found_wash(yellow, under, &look, at));
+            // The match find in note is at is washed as the app washes it.
+            let wash = |under, at| {
+                rgb(if at {
+                    crate::app::current_find_wash(yellow, red, under, &look, dark)
+                } else {
+                    found_wash(yellow, under, &look, false)
+                })
+            };
             let accent = match look.selected_label {
                 Accent::Primary => "primary.background",
                 Accent::Secondary => "link",
@@ -709,11 +722,11 @@ mod tests {
                     .sqrt()
             };
             let (page, any, at) = (rgb(pane), wash(pane, false), wash(pane, true));
-            for (what, distance) in [
-                ("a match", apart(page, any)),
-                ("the current match", apart(any, at)),
+            for (what, distance, least) in [
+                ("a match", apart(page, any), FOUND_APART),
+                ("the current match", apart(any, at), CURRENT_APART),
             ] {
-                if distance < FOUND_APART {
+                if distance < least {
                     failures.push(format!(
                         "{name}: {what} is {distance:.3} from what is under it"
                     ));

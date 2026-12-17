@@ -32,8 +32,23 @@ use crate::review::{self, Click, Kind};
 use crate::zoom::px;
 use crate::{AppView, Page, glass, live};
 
-/// Width of the queue beside the open proposal.
+/// The widest the queue beside the open proposal gets.
 pub const QUEUE_WIDTH: f32 = 300.0;
+/// The narrowest the queue gets: its rows still show a note's name.
+const QUEUE_MIN: f32 = 200.0;
+/// The share of the centre pane the queue takes between those two. At a
+/// fixed 300 the queue left the open proposal about 100 in a narrow window,
+/// and "Proposed change" broke inside its words.
+const QUEUE_SHARE: f32 = 0.35;
+
+/// How wide the queue is in a centre pane `center` wide: a share of it, no
+/// wider than [`QUEUE_WIDTH`] and no narrower than [`QUEUE_MIN`], nor than
+/// the pane itself.
+pub(crate) fn queue_width(center: f32) -> f32 {
+    (center * QUEUE_SHARE)
+        .clamp(QUEUE_MIN, QUEUE_WIDTH)
+        .min(center.max(0.0))
+}
 /// The row above the queue, with the checkbox that selects every row:
 /// `ListSubheader.js`, `lineHeight: '48px'`.
 const QUEUE_HEAD: f32 = 48.0;
@@ -68,11 +83,11 @@ impl AppView {
             .collect()
     }
 
-    /// How much of the centre pane the queue takes: none on another page,
-    /// and none when nothing waits.
-    pub(crate) fn review_queue_width(&self) -> f32 {
+    /// How much of the centre pane, `center` wide, the queue takes: none on
+    /// another page, and none when nothing waits.
+    pub(crate) fn review_queue_width(&self, center: f32) -> f32 {
         if matches!(self.page, Page::Review { .. }) && !self.pending_proposals.is_empty() {
-            QUEUE_WIDTH
+            queue_width(center)
         } else {
             0.0
         }
@@ -584,8 +599,13 @@ impl AppView {
                 }
             })
             .collect();
+        // The same width as `queue_width` gives the page's measure, laid out
+        // by the row that holds the queue and the proposal, which is as wide
+        // as the centre pane.
         v_flex()
-            .w(px(QUEUE_WIDTH))
+            .w(relative(QUEUE_SHARE))
+            .min_w(px(QUEUE_MIN))
+            .max_w(px(QUEUE_WIDTH))
             .h_full()
             .flex_shrink_0()
             .border_r_1()
@@ -741,4 +761,28 @@ fn decide(
             error: Some(error),
         },
     }])
+}
+
+#[cfg(test)]
+mod tests {
+    // Named one by one: the module's glob of gpui_kit brings in a `test`
+    // attribute of its own, which `#[test]` would then mean.
+    use super::{QUEUE_MIN, QUEUE_SHARE, QUEUE_WIDTH, queue_width};
+
+    #[test]
+    fn the_queue_gives_way_in_a_narrow_pane_and_keeps_its_width_in_a_wide_one() {
+        // A wide window: the queue keeps its full width.
+        assert_eq!(queue_width(1400.0), QUEUE_WIDTH);
+        // The 992 wide window of the clean-Windows test, with the sidebar
+        // and the details pane open: the open proposal keeps more than the
+        // queue had left it at a fixed width.
+        let center = 420.0;
+        assert!(center - queue_width(center) > center - QUEUE_WIDTH);
+        assert_eq!(queue_width(center), QUEUE_MIN);
+        // Between the two, a share of the pane.
+        assert!((queue_width(700.0) - 700.0 * QUEUE_SHARE).abs() < 0.01);
+        // Never wider than the pane, nor below nothing.
+        assert_eq!(queue_width(150.0), 150.0);
+        assert_eq!(queue_width(-5.0), 0.0);
+    }
 }

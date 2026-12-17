@@ -92,8 +92,55 @@ fn a_path_breaks_only_after_a_slash() {
     // The score column still makes room for its bar beside its label,
     // so the bars end before the paths and "Score" stays on one line.
     assert_eq!(floors[0], SHARE_BAR + SHARE_GAP + SHARE_LABEL + ROOM);
-    // Text that is not a path makes no floor: it wraps between words.
-    assert_eq!(floors[2], 8.0 * 7.0 + ROOM);
+    // Text keeps room for its longest cell, "623 lines", which is wider
+    // than the head "Findings": the column is not squeezed to a word.
+    assert_eq!(floors[2], 9.0 * 7.0 + ROOM);
+}
+
+#[test]
+fn a_command_in_a_code_span_keeps_its_whole_text_up_to_the_cap() {
+    // The Tests page, where "Run with" had a floor of only "with" and the
+    // command wrapped one word a line in a narrow window.
+    let mut table = Table::new([
+        Column::new("Test file").weight(2.0),
+        Column::new("Run with").weight(1.4),
+    ]);
+    table.row([
+        crate::doc::file("tests/math.rs").into(),
+        crate::doc::code("cargo test -p tn").into(),
+    ]);
+    let floors = floors_of(&table);
+    assert_eq!(floors[1], 16.0 * 8.0 + ROOM);
+    // A longer command keeps the cap, and breaks between its words beyond.
+    table.row([
+        crate::doc::file("tests/more.rs").into(),
+        crate::doc::code("cargo test -p tn-demo --test math").into(),
+    ]);
+    assert_eq!(floors_of(&table)[1], PATH_PART_CAP as f32 * 8.0 + ROOM);
+}
+
+#[test]
+fn a_text_column_keeps_a_soft_floor_of_a_few_words() {
+    let mut table = Table::new([
+        Column::new("Name"),
+        Column::new("Why"),
+        Column::numeric("N"),
+    ]);
+    table.row([
+        Cell::text("ab"),
+        Cell::text("a long reason that wraps between its words"),
+        Cell::text(123_456_789_012_345_u64),
+    ]);
+    let floors = floors_of(&table);
+    // A short text asks only for itself, here less than its head "Name".
+    assert_eq!(floors[0], 4.0 * 7.0 + ROOM);
+    // A long text asks for the soft floor, not for its whole length.
+    assert_eq!(floors[1], TEXT_FLOOR_CHARS as f32 * 7.0 + ROOM);
+    // A column of numbers keeps no floor for its text.
+    assert_eq!(floors[2], 7.0 + ROOM);
+    // The soft floor gives way when the table has no room for it.
+    let fit = column_floors(&table, |word| word.len() as f32 * 7.0, 8.0, Some(120.0));
+    assert!(fit[1] < floors[1], "{fit:?}");
 }
 
 #[test]

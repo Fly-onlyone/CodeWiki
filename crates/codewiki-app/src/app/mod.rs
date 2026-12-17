@@ -27,6 +27,8 @@ mod updates;
 mod tests;
 
 pub(crate) use diagram_draw::*;
+#[cfg(test)]
+pub(crate) use find_card::current_find_wash;
 pub(crate) use menus::*;
 pub(crate) use render::*;
 pub(crate) use repos::*;

@@ -320,12 +320,14 @@ impl AppView {
         self.sidebar_shown = mui::motion::drawer("sidebar-shown", self.sidebar_open, window, cx);
         self.filter_reveal = mui::motion::drawer("filter-shown", self.filter_shown, window, cx);
         self.details_shown = mui::motion::drawer("details-shown", self.details_open, window, cx);
-        let chrome = if self.fills_window() {
-            0.0
+        let viewport = window.viewport_size().width / px(1.);
+        self.pane_width = if self.fills_window() {
+            viewport
         } else {
-            self.side_width() + self.review_queue_width()
-        };
-        self.pane_width = (window.viewport_size().width / px(1.) - chrome).max(0.0);
+            let center = (viewport - self.side_width()).max(0.0);
+            center - self.review_queue_width(center)
+        }
+        .max(0.0);
     }
 
     /// The root's keys: Escape, Up and Down for the palette, the search

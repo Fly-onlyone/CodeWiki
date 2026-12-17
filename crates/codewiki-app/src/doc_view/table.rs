@@ -15,6 +15,12 @@ pub(super) fn table_text(holder: Div) -> Div {
 /// wider than the page.
 pub(super) const PATH_PART_CAP: usize = 24;
 
+/// The most characters of running text a column makes room for on one line.
+/// Without it a column of words had a floor of only its head's longest word,
+/// and a narrow window squeezed it to one word a line. A column whose text is
+/// all shorter asks only for its longest cell.
+pub(super) const TEXT_FLOOR_CHARS: usize = 14;
+
 /// A cell of column `index`, taking that column's share of the width and
 /// never less than its floor (see [`column_floors`]).
 pub(super) fn table_cell(table: &Table, floors: &[f32], index: usize) -> Div {
@@ -34,7 +40,9 @@ pub(super) fn table_cell(table: &Table, floors: &[f32], index: usize) -> Div {
 
 /// The narrowest each column of `table` gets, its padding included, in
 /// design units: room for the longest word of its head, for the longest part
-/// of a path in it, and for a share's bar and label. A column narrower than
+/// of a path or the whole of a code span in it (up to [`PATH_PART_CAP`]
+/// characters), for a few words of its text (up to [`TEXT_FLOOR_CHARS`]),
+/// and for a share's bar and label. A column narrower than
 /// its head's longest word had that word drawn over the column before it
 /// ("CoveredUncovered lines"); a path in a column narrower than its longest
 /// part broke inside a name ("src/ hook_brie fed.rs"), where a path is to
@@ -87,15 +95,32 @@ fn wanted_floors(table: &Table, head_word: impl Fn(&str) -> f32, code_char: f32)
                 .split_whitespace()
                 .map(&head_word)
                 .fold(0.0, f32::max);
-            let path = table
-                .rows
-                .iter()
-                .filter_map(|row| row.get(index))
-                .map(longest_path_part)
+            let cells = || table.rows.iter().filter_map(move |row| row.get(index));
+            // A path keeps its longest part on a line, and a plain code span
+            // such as a command keeps its whole text, both up to the cap.
+            let path = cells()
+                .map(|cell| longest_path_part(cell).max(code_span_chars(cell)))
                 .max()
                 .unwrap_or(0)
                 .min(PATH_PART_CAP) as f32
                 * code_char;
+            // A column of words keeps room for a few of them on a line. A
+            // column of numbers is narrow on purpose and keeps none.
+            let words = if table.columns[index].numeric {
+                0
+            } else {
+                cells()
+                    .map(text_chars)
+                    .max()
+                    .unwrap_or(0)
+                    .min(TEXT_FLOOR_CHARS)
+            };
+            let text = if words == 0 {
+                0.0
+            } else {
+                // A digit stands for an average character of the text font.
+                head_word(&"0".repeat(words))
+            };
             let share = if holds_shares(table, index) {
                 SHARE_BAR + SHARE_GAP + SHARE_LABEL
             } else {
@@ -103,7 +128,7 @@ fn wanted_floors(table: &Table, head_word: impl Fn(&str) -> f32, code_char: f32)
             };
             // A pixel to spare: the text is shaped as a whole, and a sum of
             // advances can come out a hair short of it.
-            head.max(path).max(share).ceil() + 1.0 + 2.0 * CELL_PADDING.0
+            head.max(path).max(text).max(share).ceil() + 1.0 + 2.0 * CELL_PADDING.0
         })
         .collect()
 }
@@ -126,6 +151,41 @@ fn longest_path_part(cell: &Cell) -> usize {
         .map(|part| part.chars().count())
         .max()
         .unwrap_or(0)
+}
+
+/// The most characters of a plain code span in `cell`, such as the command
+/// on the Tests page. Without it "cargo test -p tn-demo --test math" had a
+/// floor of only its head's word "with" and wrapped one word a line.
+fn code_span_chars(cell: &Cell) -> usize {
+    let Cell::Line(spans) = cell else {
+        return 0;
+    };
+    spans
+        .iter()
+        .filter_map(|span| match span {
+            Span::Code(text) => Some(text.chars().count()),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// How many characters of `cell` are set in the text font: its plain and
+/// strong text and its links that are not code.
+fn text_chars(cell: &Cell) -> usize {
+    let Cell::Line(spans) = cell else {
+        return 0;
+    };
+    spans
+        .iter()
+        .map(|span| match span {
+            Span::Text(text) | Span::Strong(text) => text.chars().count(),
+            Span::Link {
+                label, code: false, ..
+            } => label.chars().count(),
+            _ => 0,
+        })
+        .sum()
 }
 
 /// [`column_floors`], measured in the fonts the table is drawn in.

@@ -21,15 +21,15 @@ use std::rc::Rc;
 
 use gpui_kit::base::motion as kit;
 use gpui_kit::component::input::{Escape, InputState, MoveDown, MoveUp};
-use gpui_kit::component::scroll::Scrollbar;
+use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnimationExt as _, AnyElement, App, Bounds, Context, Div, ElementId, Entity, EntityId,
     FocusHandle, Font, FontWeight, HighlightStyle, Hsla, InteractiveElement as _, InteractiveText,
     IntoElement, ListAlignment, ListOffset, ListState, ParentElement as _, Pixels, Render,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText, Window,
-    div, font, img, list, relative,
+    RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
+    StyledText, Window, div, font, img, list, relative,
 };
 
 use crate::doc::{Action, Block, Cell, Choice, Doc, Row, SecretState, Span, Stat, Table};
@@ -476,7 +476,7 @@ fn draw(block: &Block, path: &str, page: &Page, window: &mut Window, cx: &mut Ap
                 )
                 .into_any_element()
         }
-        Block::Code { language, text } => code_block(language, text, cx),
+        Block::Code { language, text } => code_block(language, text, window, cx),
         Block::Alert { tone, text, button } => feedback::alert(*tone, text.clone(), cx)
             .when_some(button.clone(), |alert, (label, action)| {
                 let on_action = page.on_action.clone();
@@ -977,7 +977,21 @@ pub fn stat_tile(stat: &Stat, id: ElementId, cx: &App) -> Div {
 
 /// Text in the code font, line for line. A diff gets its added and removed
 /// lines colored.
-fn code_block(language: &str, text: &str, cx: &App) -> AnyElement {
+fn code_block(language: &str, text: &str, window: &mut Window, cx: &mut App) -> AnyElement {
+    // Known by its text: one call site draws every code block of the page,
+    // and each keeps its own scroll position under this id.
+    let id = {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        text.hash(&mut hasher);
+        SharedString::from(format!("code:{:x}", hasher.finish()))
+    };
+    let scroll = window
+        .use_keyed_state(SharedString::from(format!("{id}:scroll")), cx, |_, _| {
+            ScrollHandle::new()
+        })
+        .read(cx)
+        .clone();
     let theme = cx.theme();
     let diff = language == "diff";
     let color = |line: &str| -> Hsla {
@@ -988,24 +1002,43 @@ fn code_block(language: &str, text: &str, cx: &App) -> AnyElement {
             _ => theme.foreground,
         }
     };
+    // The padding is on the scrolled lines, which are as wide as the longest
+    // and never narrower than the card. On the area that scrolls, the right
+    // padding was left out of what scrolls, and the longest line ended at
+    // the card's edge.
+    let lines = v_flex()
+        .flex_none()
+        .min_w_full()
+        .p(px(surfaces::CARD_PADDING))
+        .font_family(theme.mono_font_family.clone())
+        .text_size(px(13.))
+        .line_height(px(20.))
+        .children(text.lines().map(|line| {
+            // An empty line still takes a line's height.
+            let shown = if line.is_empty() { " " } else { line };
+            div()
+                .whitespace_nowrap()
+                .text_color(color(line))
+                .child(shown.to_string())
+        }));
     card(cx)
         .child(
-            v_flex()
-                .id(SharedString::from(format!("code:{}", text.len())))
+            // The scrollbar shows a reader that a line goes on past the
+            // card's edge; before, the lines scrolled with nothing to say so.
+            // Each block's frame has an id of its own, so that the scrollbars
+            // of two blocks, made at one call site, keep apart their state.
+            div()
+                .id(id)
                 .relative()
-                .p(px(surfaces::CARD_PADDING))
-                .overflow_x_scroll()
-                .font_family(theme.mono_font_family.clone())
-                .text_size(px(13.))
-                .line_height(px(20.))
-                .children(text.lines().map(|line| {
-                    // An empty line still takes a line's height.
-                    let shown = if line.is_empty() { " " } else { line };
+                .child(
                     div()
-                        .whitespace_nowrap()
-                        .text_color(color(line))
-                        .child(shown.to_string())
-                })),
+                        .id("lines")
+                        .flex()
+                        .overflow_x_scroll()
+                        .track_scroll(&scroll)
+                        .child(lines),
+                )
+                .horizontal_scrollbar(&scroll),
         )
         .into_any_element()
 }

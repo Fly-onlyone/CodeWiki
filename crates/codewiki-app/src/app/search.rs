@@ -1,5 +1,10 @@
 use crate::*;
 
+/// The narrowest the search field's suggestions get, in design units. As
+/// narrow as the field in a narrow window, they cut whole titles short, and
+/// two rows that began "CI Workflow" looked alike.
+const SUGGESTIONS_MIN_WIDTH: f32 = 320.0;
+
 impl AppView {
     /// Look up the search field's `text` once typing pauses, and list its
     /// hits under the field. Each change replaces the lookup before it, so
@@ -150,7 +155,12 @@ impl AppView {
         if !self.suggestions.is_open() || self.palette_open {
             return None;
         }
-        let mut listbox = Listbox::new("suggestions", self.suggestions.anchor.get()?)
+        let mut anchor = self.suggestions.anchor.get()?;
+        // The list is as wide as the bounds it is given and hangs from their
+        // bottom left corner: wider bounds widen it to the right of a narrow
+        // field, and it keeps clear of the window's edge by itself.
+        anchor.size.width = anchor.size.width.max(px(SUGGESTIONS_MIN_WIDTH));
+        let mut listbox = Listbox::new("suggestions", anchor)
             .highlighted(self.suggestions.highlighted())
             .empty("No results");
         for (heading, hits) in self.suggestions.groups() {

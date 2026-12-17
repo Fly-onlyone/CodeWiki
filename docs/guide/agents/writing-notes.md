@@ -37,16 +37,18 @@ Two more kinds are about how the code is tested and built. You find them in the 
 * **Notes about tests.** A note of code has a **Tested by** section. It lists the inline tests, the suites and the test files that reach the code, and the commands that run them, or says that no test does. A note that a test reaches also has **What the tests protect**, which the agent writes. A note that waits only for that section is listed last among the waiting notes.
 * **Suite notes.** A suite note is written for each group of test files and sits beside the notes of its unit. It lists the test files and their tests, and links the notes they protect. The agent writes **What it protects**, **How it works** and **Gotchas**.
 
-<!-- picture: suite note -->
+![A suite note, Tests of mathlib: the Source list of test files, the Tests list with each file's tests and the command that runs them, the Protects list and the start of See also](../.gitbook/assets/suite-note.png)
 
 * **The Testing note.** It is in the folder **05-Operations**. It says how the tests run, counts the test files and the tests, lists source files that no test reaches and links the suites.
 * **Notes about CI workflows.** A note **CI Workflow (\<file>)** is written for each file in `.github/workflows`, in **05-Operations**. It lists the events that start the workflow (**Triggers**) and its **Jobs** with their steps, and links the code and scripts they point at. The agent writes **What it checks**, **When it fails** and **Run it locally**.
 
-<!-- picture: workflow note -->
+![A CI workflow note, CI Workflow (ci.yml): the Source file, the Triggers push and pull_request, and the start of Jobs with a diagram of the jobs build, test and lint](../.gitbook/assets/workflow-note.png)
+
+![The same note scrolled to the Jobs section: the diagram, then each job with its runner, the job it needs and its steps](../.gitbook/assets/workflow-note-jobs.png)
 
 * **From Push to Release.** This note, also in **05-Operations**, draws the events and the workflows they start. The agent explains the path from a push to a release.
 
-<!-- picture: diagram -->
+![The note From Push to Release: a diagram under How it works, with pull_request leading to ci.yml and push leading to ci.yml and release.yml](../.gitbook/assets/note-diagram.png)
 
 Three things to know when you read a note:
 
@@ -68,7 +70,7 @@ A note waits for one of three reasons: no agent has explained it, its explanatio
 
 In the app, **To explain (N)** in the toolbar shows how many wait. It opens the **Waiting notes** page. The page shows the counts **Behind the code**, **Never explained** and **Being written**. A fourth count, **Without the section about their tests**, shows when some notes lack that section. A note in that state says **lacks the section about its tests** in the list. Below them it lists the notes, those behind the code first. A note that an agent holds says **an agent is writing it**. The list changes by itself when an agent takes or explains a note, and after a sync.
 
-![The Waiting notes page: a line about auto explaining, the counts 0 behind the code, 17 never explained and 0 being written, and the list of notes](../.gitbook/assets/waiting-notes.png)
+![The Waiting notes page: a line about auto explaining, the counts behind the code, never explained and being written, and the list of notes](../.gitbook/assets/waiting-notes.png)
 
 The details pane of a note says who explained it, or that it waits.
 
@@ -127,7 +129,7 @@ Auto explaining does not run:
 
 To turn it off or to change the count, use Settings → Repositories → **Auto explaining**.
 
-![Settings, Repositories: the Auto explaining switch with Notes per session set to 20, and the card Kept from coding agents](../.gitbook/assets/settings-repositories.png)
+![Settings, Repositories: the Auto explaining switch with Notes per session set to 20](../.gitbook/assets/settings-repositories.png)
 
 ## What CodeWiki checks
 

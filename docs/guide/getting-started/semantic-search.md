@@ -54,7 +54,7 @@ Without a model, search stays full-text alone, and the page says so.
 
 Press **Test**. CodeWiki sends the server one small request and shows its answer or its error.
 
-![Settings, Semantic search, with Llama / llama.cpp chosen, its address, a model chosen from the server's list and a Works result after Test. The server in this picture is a stand-in used for the screenshot, and its model name is not a real model. Your page shows your own server's models.](../.gitbook/assets/settings-search.png)
+![Settings, Semantic search, with Llama / llama.cpp chosen, its address, a model chosen from the server's list and a Works result after Test. The server in this picture is a stand-in used for the screenshot. Your page shows your own server's models.](../.gitbook/assets/settings-search.png)
 {% endstep %}
 
 {% step %}

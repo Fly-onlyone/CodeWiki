@@ -36,6 +36,8 @@ The menu follows the app's theme: it is dark under a dark theme and light under 
 
 ![The tray menu: the open repository, its state and the MCP activity, the version, then Open CodeWiki, Update wiki now, Recent repositories, Settings, Check for updates and Quit](../.gitbook/assets/tray-menu.png)
 
+![The tray menu under a light theme, with the same rows: the repository, Idle, the MCP state, the version, Open CodeWiki, Update wiki now, Recent repositories, Settings, Check for updates and Quit](../.gitbook/assets/tray-menu-light.png)
+
 | Row                     | What it says or does                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | The repository's name   | The open repository, or **No repository open**.                                                                           |

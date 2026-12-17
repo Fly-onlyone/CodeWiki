@@ -64,17 +64,13 @@ A backend on another machine takes the search settings from its own environment 
 
 ## Repositories
 
-![Settings, Repositories: the list of projects, the Auto explaining card with Notes per session, and the card Kept from coding agents](../.gitbook/assets/settings-repositories.png)
+![Settings, Repositories: the list of projects, the Auto explaining card with Notes per session, and the Proposal review card](../.gitbook/assets/settings-repositories.png)
 
 The page lists the projects CodeWiki knows, with their folders. To remove one whose folder is gone, use **Remove** on [Home](home.md). These cards follow.
 
 ### Auto explaining
 
 **Explain waiting notes at the start of a session** lets coding agents with the CodeWiki plugin explain waiting notes in the background when a session starts. It is on by default. While it is on, **Notes per session** sets how many a session explains: 5, 10, 20 (the default), 50, 100 or **Unlimited**. Folders kept from coding agents are left out. See [Agent-written notes](../agents/writing-notes.md).
-
-### Kept from coding agents
-
-The folders where Claude Code and Codex get no CodeWiki tools. The app and the command line still work there. **Add folder…** adds one, and **Remove** takes one off. See [Folders kept from coding agents](../agents/keep-agents-out.md).
 
 ### Proposal review
 
@@ -97,6 +93,10 @@ Under the select, a line says what the mode you chose does. The setting applies 
 ![Settings, Repositories: the card Agents and edits with its switch on](../.gitbook/assets/settings-agents-and-edits.png)
 
 **Give agents a file's wiki facts before an edit** is on by default. Right before an agent's first edit of a file, CodeWiki gives it a short card with what the wiki note about that file says. It also reminds each agent once of CodeWiki's search tools. See [A file's facts before an edit](../agents/claude-code-plugin.md#a-files-facts-before-an-edit).
+
+### Kept from coding agents
+
+The folders where Claude Code and Codex get no CodeWiki tools. The app and the command line still work there. **Add folder…** adds one, and **Remove** takes one off. See [Folders kept from coding agents](../agents/keep-agents-out.md).
 
 ## Updates
 

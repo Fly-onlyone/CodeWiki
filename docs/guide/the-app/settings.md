@@ -22,7 +22,7 @@ Each setting is a row: its name and help at the left and its control at the righ
 
 ## Appearance
 
-![The lower part of Settings, Appearance: the cards Zoom, Tabs and Startup. The Theme and Motion cards are above and not in the picture.](../.gitbook/assets/settings-appearance.png)
+![Settings, Appearance: the cards Theme, Motion and Zoom. The cards Tabs, Sidebar and Startup are below.](../.gitbook/assets/settings-appearance.png)
 
 | Card        | Setting                                                                                                                                                                                                     |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -78,7 +78,7 @@ The folders where Claude Code and Codex get no CodeWiki tools. The app and the c
 
 ### Proposal review
 
-![Settings, Repositories: the card Proposal review with the select Who decides proposals set to Auto review](../.gitbook/assets/settings-proposal-review.png)
+![Settings, Repositories: the card Proposal review with the select Who decides proposals set to Ask me, and its caption under it](../.gitbook/assets/settings-proposal-review.png)
 
 The select **Who decides proposals** says who decides the [proposals](editing-and-proposals.md) that wait in the review queue:
 

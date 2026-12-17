@@ -3463,6 +3463,12 @@ Test-Case "HM1" "A project whose folder is gone stays on Home" "it is still regi
     Wait-AppPage -TimeoutSec 12
     Hold-For 1.5 -Reason "the page's entrance animation"
     $shot = Shot "home-folder-not-found"
+    if ($GuideShots) {
+        # HM2 finds Remove from the window's own size, so the guide's size here does not move it.
+        $guideInfo = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 8 -Width 1536 -Height 820
+        Wait-ScreenSettled -TimeoutSec 3
+        Save-GuideShot -Name "home-folder-not-found.png" -Info $guideInfo
+    }
     $probe = Get-Probe "home-folder-not-found" -Quick
     $entry = @(Get-Registered $probe | Where-Object { $_.name -eq "gone-demo" })
     Add-Result -Id "HM1" -Title "A project whose folder is gone stays on Home" -Expect "gone-demo is still registered, marked as not present" `
@@ -4971,6 +4977,43 @@ if ($GuideShots) {
         Stop-GuestApp
         Add-Result -Id "GS9" -Title "Guide picture: the find card" -Expect "screenshots\guide\find-card.png" -Status note -Shots @($shot) `
             -Observed "the note '$noteName' at 1536x820 after Ctrl+F and 'the'; read the picture: the card with the field, the counter and the step buttons, the matches marked, the note's title below the card"
+    }
+
+    # 0.9.1: three pictures the guide used since 0.8.1 that no case took; the graph's labels and the
+    # editor's toolbar have changed since.
+    Test-Case "GS14" "Guide picture: the graph" "graph.png shows the dependency graph with its labels" {
+        $info = Start-GuidePage -Arguments $guestRepo, "graph:"
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int](17 * $info.Scale))
+        [void](Wait-ScreenStill -TimeoutSec 12 -MinSec 2 -QuietMs 1500 -What "the graph has settled" -PassThru)
+        $shot = Shot "guide-graph"
+        Save-GuideShot -Name "graph.png" -Frame (Join-Path $shots $shot) -Info $info
+        Stop-GuestApp
+        Add-Result -Id "GS14" -Title "Guide picture: the graph" -Expect "screenshots\guide\graph.png" -Status note -Shots @($shot) `
+            -Observed "the graph of cw-core at 1536x820; read the picture: nodes with their names past the node on a backing, no name over another"
+    }
+
+    Test-Case "GS15" "Guide picture: the editor" "editor.png shows a note in the editor with its preview" {
+        if (-not $noteName) { throw "D2 produced no note to open" }
+        $info = Start-GuidePage -Arguments $guestRepo, "edit:$noteName"
+        $shot = Shot "guide-editor"
+        Save-GuideShot -Name "editor.png" -Frame (Join-Path $shots $shot) -Info $info
+        Stop-GuestApp
+        Add-Result -Id "GS15" -Title "Guide picture: the editor" -Expect "screenshots\guide\editor.png" -Status note -Shots @($shot) `
+            -Observed "the note '$noteName' opened in Edit mode at 1536x820, nothing typed; read the picture: the source and its preview, Save and Close editor in the toolbar"
+    }
+
+    Test-Case "GS16" "Guide picture: the theme menu" "theme-menu.png shows the toolbar's theme menu open over a note" {
+        if (-not $noteName) { throw "D2 produced no note to open" }
+        $info = Start-GuidePage -Arguments $guestRepo, $noteName
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "choose theme"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 3
+        $shot = Shot "guide-theme-menu"
+        Save-GuideShot -Name "theme-menu.png" -Frame (Join-Path $shots $shot) -Info $info
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
+        Stop-GuestApp
+        Add-Result -Id "GS16" -Title "Guide picture: the theme menu" -Expect "screenshots\guide\theme-menu.png" -Status note -Shots @($shot) `
+            -Observed "the note '$noteName' at 1536x820 with the theme menu opened from the palette's Choose theme; read the picture: the menu under the toolbar's theme button, each theme with its swatch, the one in use marked"
     }
 
     Test-Case "GS10" "Guide picture: the sidebar's filter" "sidebar-filter.png shows the filter field under the sidebar's header with the tree filtered" {

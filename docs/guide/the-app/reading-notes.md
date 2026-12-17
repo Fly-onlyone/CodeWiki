@@ -43,7 +43,7 @@ Open a project from [Home](home.md) and you land on its **Wiki map**.
 
 While you edit a note, **Save** and **Discard** take the place of **Edit**. When an update waits, **Update to \<version>** appears too.
 
-In a narrow window, some buttons shrink to icons or to their count, and the **Graph** and **Hotspots** buttons are hidden. The command palette still reaches them.
+In a narrow window, some buttons shrink to icons or to their count, and the **Graph** and **Hotspots** buttons are hidden. The command palette still reaches them. In a note, a table too wide for the page scrolls sideways, so its file names, commands and labels stay whole.
 
 ## Search
 
@@ -53,9 +53,11 @@ Type in the search box. After a short pause, a list under the box suggests up to
 * **Enter** opens the highlighted hit.
 * **Enter** with no hit highlighted opens a Search page that lists every hit.
 
+Notes, symbols and files are ranked each among its own kind, then the places are shared: of every five hits, two are notes, two are symbols and one is a file. A kind with no hits left gives its places to the others. A note whose title is the text you typed, or a symbol or file named like it, comes first. Small words such as "of" and "the" do not find anything on their own when the search has other words.
+
 ## Tabs
 
-Each tab holds a page and its own history. **+** opens a new tab (Ctrl+T). The cross on a tab closes it (Ctrl+W). It shows when more than one tab is open. Ctrl+Tab moves to the next tab.
+Each tab holds a page and its own history. **+** opens a new tab (Ctrl+T). The cross on a tab closes it (Ctrl+W). It shows when more than one tab is open. Ctrl+Tab moves to the next tab, Ctrl+Shift+Tab to the one before.
 
 {% tabs %}
 {% tab title="Open a note in a new tab" %}
@@ -97,15 +99,19 @@ The two buttons after the icon are **Collapse all folders** and **Expand all fol
 
 ## Find text in a note
 
-Press Ctrl+F. A small card appears at the top right of the note and floats over it.
+Press Ctrl+F. A small card appears at the top right of the note and floats over it. The note gets room above its start as tall as the card, so the title of a note scrolls out from under the card, and a short note moves down by that room.
 
 ![The Find card at the top right of a note, with the matches marked and counted](../.gitbook/assets/find-card.png)
 
-Every match is marked and counted. Enter goes to the next match, Shift+Enter to the one before. Escape closes the card. While you edit a note, Ctrl+F searches the source in the editor. **Find in note** in the palette searches the preview.
+Every match is marked and counted. Enter goes to the next match, Shift+Enter to the one before. Escape closes the card.
+
+In a narrow pane the card gets smaller. Its field shrinks first. Then the step buttons go, then the counter, until only the field and the close button are left. With more room the counter comes back first, then the step buttons. Enter and Shift+Enter step with or without the buttons. While you edit a note, Ctrl+F searches the source in the editor. **Find in note** in the palette searches the preview.
 
 ## The details pane
 
 The pane at the right shows the note's path and state, then who explained it, then its outline and its source files.
+
+On the review page of a narrow window, the details pane makes way for the open proposal, and its toolbar button is off until there is room again. The heading of the queue still says how many proposals wait and how many are selected.
 
 ### A note's state
 
@@ -130,14 +136,14 @@ A note about a module links to its symbols and files. A symbol page shows the de
 
 A diagram in a note can be too small to read in the page. Click it to open it over the window. There, the wheel zooms and a drag moves the diagram.
 
-![The diagram viewer over the window: a small diagram of three boxes, with the zoom buttons, the fit button, 100 percent and the close button at the top right](../.gitbook/assets/diagram-viewer.png)
+![The diagram viewer over the window: a small diagram of three boxes, with the zoom buttons, the fit button, the Actual size button and the close button at the top right](../.gitbook/assets/diagram-viewer.png)
 
-| Key or button    | What it does                       |
-| ---------------- | ---------------------------------- |
-| `+` and `-`      | Zoom in and out.                   |
-| `0`              | Fit the diagram to the window.     |
-| `1`              | Show it at its actual size (100%). |
-| Esc or the cross | Close the viewer.                  |
+| Key or button      | What it does                       |
+| ------------------ | ---------------------------------- |
+| `+` and `-`        | Zoom in and out.                   |
+| `0`                | Fit the diagram to the window.     |
+| `1` or Actual size | Show it at its actual size (100%). |
+| Esc or the cross   | Close the viewer.                  |
 
 ## Pictures and the agent view
 

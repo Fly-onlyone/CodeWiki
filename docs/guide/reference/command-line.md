@@ -46,7 +46,7 @@ The command line decides one proposal at a time. To decide several at once, use 
 
 | Command                         | What it does                                                                                                                                   |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `codewiki search <words>`       | Searches notes, symbols and files. `--kind note`, `symbol` or `file` keeps one kind. `--limit <n>` sets how many hits to show (10 by default). |
+| `codewiki search <words>`       | Searches notes, symbols and files. `--kind note`, `symbol` or `file` keeps one kind. `--limit <n>` sets how many hits to show (10 by default). A search of every kind shares the places: of every five hits, two are notes, two are symbols and one is a file. |
 | `codewiki symbol <name>`        | Looks up symbols by name.                                                                                                                      |
 | `codewiki why <file or symbol>` | Says why something is the way it is: decision records, recorded rationale and recent commits.                                                  |
 | `codewiki decisions`            | Lists decision records. `--new <title>` creates one.                                                                                           |
@@ -83,6 +83,8 @@ codewiki check --format sarif --output codewiki.sarif --fail-on error
 | `--output <file>` | Write the report to a file          | Standard output |
 
 The command exits with status 1 when a finding is at or above the `--fail-on` level.
+
+Each finding has a rule name. The rules are dead code (`dead-code`), file health (`health/...`), notes that no longer match the code (`doc-drift/...`), stale decision records (`decision/stale`) and security patterns (`security/...`). One more rule is about tests: `tests/unreached` reports a source file that has code, no unit tests and no test file that reaches it. It is a note, so `--fail-on` at its default does not fail on it. The note **Testing** lists the same files.
 
 ## Keep agents out of a folder
 

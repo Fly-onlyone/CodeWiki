@@ -321,14 +321,15 @@ impl AppView {
 /// How much of the theme's red is mixed into its yellow for the wash of the
 /// match find in note is at, on a dark theme: an orange, as browsers mark
 /// the current match among yellow ones.
-const CURRENT_FIND_RED: f32 = 0.5;
+const CURRENT_FIND_RED: f32 = 0.7;
 /// The lightness and the strength of that orange on a dark theme, found
-/// with the contrast test on 2026-12-17: a link on it keeps 4.94:1 at the
-/// least (Gruvbox Dark). The amber of gpui-mui's `found_current_tone` had
-/// the lightness of the other matches' wash and differed only in how
-/// strong its yellow was, so on a dark theme the current match was hard
-/// to tell from the others.
-const DARK_CURRENT_FIND: (f32, f32) = (0.24, 0.90);
+/// with the contrast test on 2026-12-17: a link on it keeps 4.77:1 at the
+/// least (Gruvbox Dark), and it sits 0.22 from the other matches' wash at
+/// the least (Everforest Dark, Nord). The amber of gpui-mui's
+/// `found_current_tone` had the lightness of the other matches' wash and
+/// differed only in how strong its yellow was; a half-red orange laid at
+/// 0.90 was still read as one of the others in the guest's pictures.
+const DARK_CURRENT_FIND: (f32, f32) = (0.26, 1.0);
 
 /// The wash behind the match find in note is at, on the opaque surface
 /// `under`: on a dark theme an orange made of the theme's `yellow` and

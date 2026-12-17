@@ -663,9 +663,11 @@ mod tests {
         /// The least distance in sRGB that tells a wash from what is under it.
         const FOUND_APART: f32 = 0.05;
         /// The least distance that tells the current match from the others
-        /// at a glance. At 0.07 to 0.13 on the dark themes, the amber of the
-        /// current match was taken for one of the others.
-        const CURRENT_APART: f32 = 0.15;
+        /// at a glance, on a light and on a dark theme. At 0.07 to 0.13 on
+        /// the dark themes, the amber of the current match was taken for one
+        /// of the others, and at 0.16 a half-red orange still was. On a
+        /// light theme the stronger yellow reads apart from 0.17.
+        const CURRENT_APART: [f32; 2] = [0.15, 0.20];
         use crate::glass::CHROME_TINT;
         use crate::mui::interaction::{Accent, DARK, found_wash, lift};
         let rgb = |color: gpui_kit::Hsla| {
@@ -724,7 +726,7 @@ mod tests {
             let (page, any, at) = (rgb(pane), wash(pane, false), wash(pane, true));
             for (what, distance, least) in [
                 ("a match", apart(page, any), FOUND_APART),
-                ("the current match", apart(any, at), CURRENT_APART),
+                ("the current match", apart(any, at), CURRENT_APART[usize::from(dark)]),
             ] {
                 if distance < least {
                     failures.push(format!(

@@ -53,7 +53,7 @@ Type in the search box. After a short pause, a list under the box suggests up to
 * **Enter** opens the highlighted hit.
 * **Enter** with no hit highlighted opens a Search page that lists every hit.
 
-Notes, symbols and files are ranked each among its own kind, then the places are shared: of every five hits, two are notes, two are symbols and one is a file. A kind with no hits left gives its places to the others. A note whose title is the text you typed, or a symbol or file named like it, comes first.
+Notes, symbols and files are ranked each among its own kind, then the places are shared: of every five hits, two are notes, two are symbols and one is a file. A kind with no hits left gives its places to the others. A note whose title is the text you typed, or a symbol or file named like it, comes first. Small words such as "of" and "the" do not find anything on their own when the search has other words.
 
 ## Tabs
 

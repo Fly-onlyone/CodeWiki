@@ -43,7 +43,7 @@ Open a project from [Home](home.md) and you land on its **Wiki map**.
 
 While you edit a note, **Save** and **Discard** take the place of **Edit**. When an update waits, **Update to \<version>** appears too.
 
-In a narrow window, some buttons shrink to icons or to their count, and the **Graph** and **Hotspots** buttons are hidden. The command palette still reaches them.
+In a narrow window, some buttons shrink to icons or to their count, and the **Graph** and **Hotspots** buttons are hidden. The command palette still reaches them. In a note, a table too wide for the page scrolls sideways, so its file names, commands and labels stay whole.
 
 ## Search
 
@@ -134,14 +134,14 @@ A note about a module links to its symbols and files. A symbol page shows the de
 
 A diagram in a note can be too small to read in the page. Click it to open it over the window. There, the wheel zooms and a drag moves the diagram.
 
-![The diagram viewer over the window: a small diagram of three boxes, with the zoom buttons, the fit button, 100 percent and the close button at the top right](../.gitbook/assets/diagram-viewer.png)
+![The diagram viewer over the window: a small diagram of three boxes, with the zoom buttons, the fit button, the Actual size button and the close button at the top right](../.gitbook/assets/diagram-viewer.png)
 
-| Key or button    | What it does                       |
-| ---------------- | ---------------------------------- |
-| `+` and `-`      | Zoom in and out.                   |
-| `0`              | Fit the diagram to the window.     |
-| `1`              | Show it at its actual size (100%). |
-| Esc or the cross | Close the viewer.                  |
+| Key or button      | What it does                       |
+| ------------------ | ---------------------------------- |
+| `+` and `-`        | Zoom in and out.                   |
+| `0`                | Fit the diagram to the window.     |
+| `1` or Actual size | Show it at its actual size (100%). |
+| Esc or the cross   | Close the viewer.                  |
 
 ## Pictures and the agent view
 

@@ -2423,7 +2423,7 @@ Test-Case "LK1" "A link by folder path" "a click on the link 'cw-core' of _HOME 
     $shot = Shot "link-folder-map"
     Stop-GuestApp
     Add-Result -Id "LK1" -Title "A link by folder path" -Expect "the cw-core folder's map opens; no 'not found' banner" -Status note -Shots @($shot) `
-        -Observed "window placed at 992x688 on _HOME; clicked the link 'cw-core' ([[01-Core/cw-core/_index|cw-core/]]); read the screenshot: the page shows the map of cw-core (its notes listed, the tab named after it), and no red 'not found: note' banner"
+        -Observed "window placed at 992x688 on _HOME; clicked the link 'cw-core' ([[01-Core/cw-core/_index|cw-core/]]); read the screenshot: the page shows the map of cw-core (its notes listed, the tab named 'Overview', the title of the folder's map), and no red 'not found: note' banner"
 }
 
 Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the row's mark goes when its menu closes; Ctrl+click and middle-click open new tabs; Close others leaves one; tabs off hides the strip; new tabs on opens every note in its own tab" {
@@ -4422,11 +4422,14 @@ Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B
             $before = Shot "drawer-$($pane.Name)-open"
             Send-Keys $pane.Keys
             $mid = Shot "drawer-$($pane.Name)-closing-midway"
-            [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the $($pane.Name) has gone" -PassThru)
+            # At least 6 s: the drawer's leave lasts 195 ms x 24 = 4.7 s, and
+            # its slow tail passed for still, so the "closed" picture kept a
+            # 57 px strip (0.9.1, fourth pass).
+            [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 6 -QuietMs 1500 -What "the $($pane.Name) has gone" -PassThru)
             $closed = Shot "drawer-$($pane.Name)-closed"
             Send-Keys $pane.Keys
             $mid2 = Shot "drawer-$($pane.Name)-opening-midway"
-            [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the $($pane.Name) is back" -PassThru)
+            [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 6 -QuietMs 1500 -What "the $($pane.Name) is back" -PassThru)
             $taken += @($before, $mid, $closed, $mid2)
             $outward = Get-ImageChange (& $path $before) (& $path $mid)
             $inward = Get-ImageChange (& $path $mid) (& $path $closed)

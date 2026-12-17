@@ -192,6 +192,31 @@ fn hit_targets_name_what_each_hit_opens() {
 }
 
 #[test]
+fn a_suggestion_detail_does_not_start_with_the_notes_title() {
+    let detail = |title: &str, snippet: &str| {
+        hit_target(
+            &json!({"kind": "note", "key": "a/Error.md", "title": title, "snippet": snippet}),
+        )
+        .unwrap()
+        .detail
+    };
+    assert_eq!(
+        detail("Error", "# Error The error every engine crate returns"),
+        "The error every engine crate returns"
+    );
+    assert_eq!(
+        detail("Error", "… where the Error is raised"),
+        "… where the Error is raised",
+        "a match in the body stays"
+    );
+    assert_eq!(
+        detail("Error", "# Error"),
+        "Error",
+        "a snippet that is only the title keeps it"
+    );
+}
+
+#[test]
 fn a_snippet_reads_as_plain_text() {
     assert_eq!(
         plain_snippet(
@@ -455,7 +480,7 @@ fn a_sync_reports_what_it_did() {
     assert!(words.contains("Explanation may be behind: 2"));
     assert!(words.contains("Not explained yet: 3"));
     assert!(words.contains("5 notes wait for a coding agent to explain them."));
-    assert!(words.contains("/codewiki:write-notes"));
+    assert!(words.contains(WRITE_NOTES));
     assert!(!words.contains("edited by hand"), "{words}");
 
     // A note its owner edited is shown apart and waits for no agent.
@@ -589,9 +614,10 @@ fn the_waiting_page_says_whether_agents_explain_by_themselves() {
     assert_eq!(
         alert(Some(Count::Notes(50))),
         (
-            "Auto explaining is on: coding agents with the CodeWiki plugin explain up to 50 \
-             of these at the start of a session. Run /codewiki:write-notes to explain more."
-                .to_string(),
+            format!(
+                "Auto explaining is on: coding agents with the CodeWiki plugin explain up to 50 \
+                 of these at the start of a session. Run {WRITE_NOTES} to explain more."
+            ),
             settings.clone()
         )
     );
@@ -607,9 +633,9 @@ fn the_waiting_page_says_whether_agents_explain_by_themselves() {
     assert_eq!(
         alert(None),
         (
-            "Auto explaining is off. Run /codewiki:write-notes in Claude Code to explain \
-             these notes."
-                .to_string(),
+            format!(
+                "Auto explaining is off. Run {WRITE_NOTES} in Claude Code to explain these notes."
+            ),
             settings
         )
     );

@@ -74,6 +74,12 @@ fn note_rows(paths: &Value) -> Vec<Row> {
 /// over each.
 const HIT_GROUPS: [(&str, &str); 3] = [("note", "Notes"), ("symbol", "Symbols"), ("file", "Files")];
 
+/// The plugin's command that explains waiting notes, as the alerts name it.
+/// The line breaker may break after a `/`, which left "Run /" at a line's end
+/// in a narrow window; the invisible word joiner keeps the command whole. An
+/// alert's text cannot be selected, so it never reaches a clipboard.
+pub(crate) const WRITE_NOTES: &str = "/\u{2060}codewiki:write-notes";
+
 /// The hits of `GET /search` that the app opens, under the heading of their
 /// kind, in the order of [`HIT_GROUPS`] and then of the backend's ranking. A
 /// kind with no hit has no group.
@@ -110,17 +116,19 @@ pub struct HitTarget {
 pub fn hit_target(hit: &Value) -> Option<HitTarget> {
     let key = string(hit, "key");
     let (icon, label, detail, code, action) = match string(hit, "kind") {
-        "note" => (
-            icons::NOTE,
-            hit["title"]
+        "note" => {
+            let title = hit["title"]
                 .as_str()
                 .filter(|title| !title.is_empty())
-                .unwrap_or(note_stem(key))
-                .to_string(),
-            plain_snippet(string(hit, "snippet")),
-            false,
-            Action::Note(key.to_string()),
-        ),
+                .unwrap_or(note_stem(key));
+            (
+                icons::NOTE,
+                title.to_string(),
+                without_title(plain_snippet(string(hit, "snippet")), title),
+                false,
+                Action::Note(key.to_string()),
+            )
+        }
         "symbol" => (
             icons::SYMBOL,
             key.rsplit("::").next().unwrap_or(key).to_string(),
@@ -169,6 +177,22 @@ pub fn plain_snippet(snippet: &str) -> String {
         .join(" ")
         .replace('`', "")
         .replace("**", "")
+}
+
+/// A cleaned snippet without the note's title at its start: the opening of a
+/// note holds its H1, which the row's label already shows. A snippet that is
+/// only the title, or does not start with it, stays as it is.
+fn without_title(snippet: String, title: &str) -> String {
+    let title = title.replace('`', "");
+    let title_words: Vec<&str> = title.split_whitespace().collect();
+    let words: Vec<&str> = snippet.split_whitespace().collect();
+    if title_words.is_empty()
+        || words.len() <= title_words.len()
+        || !words.starts_with(&title_words)
+    {
+        return snippet;
+    }
+    words[title_words.len()..].join(" ")
 }
 
 /// `text` with each `[[target]]` written as its target, and each
@@ -655,7 +679,7 @@ pub fn sync_page(report: &Value) -> Doc {
         doc.push(Block::Alert {
             tone: Tone::Info,
             text: format!(
-                "{waiting} notes wait for a coding agent to explain them. In Claude Code with the CodeWiki plugin, run /codewiki:write-notes."
+                "{waiting} notes wait for a coding agent to explain them. In Claude Code with the CodeWiki plugin, run {WRITE_NOTES}."
             ),
             button: None,
         });
@@ -709,11 +733,11 @@ pub fn waiting_page(queue: Option<&Value>, auto: Option<Count>) -> Doc {
                 .to_string(),
             Some(Count::Notes(n)) => format!(
                 "Auto explaining is on: coding agents with the CodeWiki plugin explain up to {n} \
-                 of these at the start of a session. Run /codewiki:write-notes to explain more."
+                 of these at the start of a session. Run {WRITE_NOTES} to explain more."
             ),
-            None => "Auto explaining is off. Run /codewiki:write-notes in Claude Code to explain \
-                 these notes."
-                .to_string(),
+            None => format!(
+                "Auto explaining is off. Run {WRITE_NOTES} in Claude Code to explain these notes."
+            ),
         },
         button: Some((
             "Settings".into(),

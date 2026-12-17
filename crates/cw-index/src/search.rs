@@ -26,13 +26,31 @@ pub struct Hit {
     pub score: f64,
 }
 
+/// Words that carry no meaning of their own. With the OR in `fts_query`, a
+/// query like "Tests of" would list every note that merely holds "of".
+const STOP_WORDS: [&str; 19] = [
+    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is", "it", "of", "on",
+    "or", "the", "to", "with",
+];
+
+/// The words of a query without the stop words; a query made only of stop
+/// words keeps them all, so a search for "of" still finds something.
+fn query_words(text: &str) -> Vec<String> {
+    let all = words(text);
+    let kept: Vec<String> = all
+        .iter()
+        .filter(|w| !STOP_WORDS.contains(&w.as_str()))
+        .cloned()
+        .collect();
+    if kept.is_empty() { all } else { kept }
+}
+
 /// Turn free text into an FTS5 query: each word becomes a quoted prefix term,
 /// joined with OR so partial matches still rank. Quoting keeps user input from
 /// being read as FTS5 syntax.
 fn fts_query(text: &str) -> Option<String> {
-    let terms: Vec<String> = text
-        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-        .filter(|t| !t.is_empty())
+    let terms: Vec<String> = query_words(text)
+        .iter()
         .map(|t| format!("\"{t}\"*"))
         .collect();
     (!terms.is_empty()).then(|| terms.join(" OR "))
@@ -188,7 +206,7 @@ impl Index {
         let Some(query) = fts_query(text) else {
             return Ok(Vec::new());
         };
-        let query_words = words(text);
+        let query_words = query_words(text);
         let wanted = normalized(text);
         let typed = text.trim().to_lowercase();
         let in_title = format!(
@@ -457,6 +475,30 @@ mod tests {
         }
         let words = ci_index().search("workflow security", None, 10).unwrap();
         assert_eq!(words[0].key, "05-Operations/CI Workflow (security.yml).md");
+    }
+
+    #[test]
+    fn a_stop_word_alone_does_not_make_a_hit() {
+        let mut index = Index::open_in_memory().unwrap();
+        index
+            .replace_documents(
+                &["note"],
+                &[
+                    doc("note", "Testing.md", "Testing", "How tests run."),
+                    doc("note", "Kind.md", "Kind", "The kind of a symbol."),
+                ],
+            )
+            .unwrap();
+        let keys: Vec<String> = index
+            .search("Tests of", None, 10)
+            .unwrap()
+            .into_iter()
+            .map(|h| h.key)
+            .collect();
+        assert!(keys.contains(&"Testing.md".to_string()), "{keys:?}");
+        assert!(!keys.contains(&"Kind.md".to_string()), "{keys:?}");
+        let only_stop_word = index.search("of", None, 10).unwrap();
+        assert!(only_stop_word.iter().any(|h| h.key == "Kind.md"));
     }
 
     #[test]

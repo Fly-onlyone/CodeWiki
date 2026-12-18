@@ -4,7 +4,7 @@ members = ["crates/*"]
 exclude = ["spikes", "vendor"]
 
 [workspace.package]
-version = "0.9.1"
+version = "0.10.0"
 edition = "2024"
 # GPUI 0.3.0 calls `str::trim_prefix`, which Rust 1.100 made stable.
 rust-version = "1.100"

@@ -102,6 +102,27 @@ pub fn reindex(root: &Path, index: &mut Index) -> Result<RepoFacts> {
     Ok(facts)
 }
 
+/// A note's text as the search index holds it: without the source of its
+/// diagrams. A diagram is drawn, not read: its node names and arrows
+/// (`w1["ci.yml"]`, `e0 --> w1`) are no words of the note, and a snippet cut
+/// from them stood as raw text on the Search page. The fence lines go with
+/// the source; every other line stays as it is.
+fn search_text(note: &str) -> String {
+    let mut text = String::with_capacity(note.len());
+    let mut diagram = false;
+    for line in note.split_inclusive('\n') {
+        let fence = line.trim_start().starts_with("```");
+        if diagram {
+            diagram = !fence;
+        } else if fence && line.trim_start()[3..].trim() == "mermaid" {
+            diagram = true;
+        } else {
+            text.push_str(line);
+        }
+    }
+    text
+}
+
 /// Load every vault note into the search index.
 pub fn index_notes(root: &Path, index: &mut Index) -> Result<usize> {
     let started = Instant::now();
@@ -127,7 +148,7 @@ pub fn index_notes(root: &Path, index: &mut Index) -> Result<usize> {
             title: note
                 .title
                 .unwrap_or_else(|| stem.trim_end_matches(".md").to_string()),
-            body: text,
+            body: search_text(&text),
         });
     }
     index.replace_documents(&["note"], &documents)?;
@@ -191,4 +212,26 @@ pub fn is_stale(root: &Path) -> Result<bool> {
         root,
         meta.manifest.last_indexed_commit.as_deref(),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::search_text;
+
+    #[test]
+    fn a_diagram_s_source_is_no_search_text() {
+        let note = "# From Push to Release\n\n## How it works\n\n```mermaid\nflowchart LR\n    e0[\"push\"]\n    w1[\"ci.yml\"]\n    e0 --> w1\n```\n\nThe diagram shows which events start which workflow.\n\n```sh\ncargo test\n```\nLast line";
+        assert_eq!(
+            search_text(note),
+            "# From Push to Release\n\n## How it works\n\n\nThe diagram shows which events start which workflow.\n\n```sh\ncargo test\n```\nLast line",
+            "the diagram goes with its fence; prose and other code stay"
+        );
+    }
+
+    #[test]
+    fn a_diagram_left_open_takes_the_rest_and_a_note_without_one_is_kept_whole() {
+        assert_eq!(search_text("a\n```mermaid\nflowchart LR\n  a --> b"), "a\n");
+        let plain = "# Title\n\nText with `code`.\n";
+        assert_eq!(search_text(plain), plain);
+    }
 }

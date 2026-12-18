@@ -19,6 +19,7 @@ mod diagrams;
 mod doc;
 mod doc_view;
 mod editor;
+mod efficiency;
 mod entrances;
 mod find;
 mod fonts;
@@ -246,6 +247,9 @@ enum Event {
     Handover(instance::Request),
     /// The window was asked to close: hide it, the app stays in the tray.
     Hide,
+    /// A button went down on the tray icon: the user is about to use the
+    /// app, so it wakes from efficiency mode before its menu opens.
+    TrayTouched,
     /// The tray icon was clicked: show the window.
     Show,
     /// A row of the tray menu was chosen.

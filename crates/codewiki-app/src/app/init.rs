@@ -31,12 +31,36 @@ impl AppView {
         let mut this = Self::assemble(parts, page_slot, events.0.clone(), window, cx);
         let (to_app, events) = events;
         this._subscriptions.extend(settings_subscriptions);
+        this._subscriptions.extend(Self::watch_idle(window, cx));
         this.connect(cx);
         this.start_updates(cx);
         this.start_tray(to_app, window);
         this.start_status_poll(cx);
         this.listen(events, window, cx);
         this
+    }
+
+    /// Tell `efficiency` what the window does, and catch up on what was put
+    /// off while the app was idle once it wakes.
+    fn watch_idle(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 3] {
+        efficiency::init(
+            window.visibility().is_visible(),
+            window.is_window_active(),
+            cx,
+        );
+        [
+            cx.observe_window_activation(window, |_, window, cx| {
+                efficiency::activation(window.is_window_active(), cx);
+            }),
+            cx.observe_window_visibility(window, |_, visibility, _, cx| {
+                efficiency::visibility(visibility.is_visible(), cx);
+            }),
+            efficiency::observe(cx, |this, cx| {
+                if !efficiency::is_idle(cx) {
+                    this.take_notes_rev(cx);
+                }
+            }),
+        ]
     }
 
     /// The parts of a new view, made in the order the view always made

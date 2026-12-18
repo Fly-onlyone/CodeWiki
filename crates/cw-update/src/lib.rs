@@ -121,12 +121,22 @@ pub fn install(
 /// Start the installed app with `args`, the way the Start Menu shortcut does.
 pub fn relaunch(install: &Path, args: &[OsString]) -> Result<(), String> {
     let app = install.join("codewiki-app.exe");
-    Command::new(&app)
+    let mut command = Command::new(&app);
+    command
         .args(args)
         // Not the old app's folder: the app takes a working folder that is
         // a repository as the one to open.
         .current_dir(install)
-        .stdin(Stdio::null())
+        .stdin(Stdio::null());
+    // At normal priority, named: the old app may be at idle priority, in
+    // Windows' efficiency mode, and a process inherits that.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const NORMAL_PRIORITY_CLASS: u32 = 0x0000_0020;
+        command.creation_flags(NORMAL_PRIORITY_CLASS);
+    }
+    command
         .spawn()
         .map(drop)
         .map_err(|e| format!("could not start {}: {e}", app.display()))

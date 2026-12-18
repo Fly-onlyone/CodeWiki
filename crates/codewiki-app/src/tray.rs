@@ -192,12 +192,14 @@ pub struct Tray {
 
 impl Tray {
     /// Put the icon in the notification area. `icon_size` is the side of a
-    /// small icon on this screen, in pixels. `on_show` is called for a click
-    /// on the icon and `on_command` for a row of the menu, both from a
-    /// window procedure: see the module's note.
+    /// small icon on this screen, in pixels. `on_touch` is called when a
+    /// button goes down on the icon, before its menu opens; `on_show` for a
+    /// click that asks for the window; `on_command` for a row of the menu.
+    /// All three are called from a window procedure: see the module's note.
     pub fn new(
         snapshot: &Snapshot,
         icon_size: u32,
+        on_touch: impl Fn() + Send + Sync + 'static,
         on_show: impl Fn() + Send + Sync + 'static,
         on_command: impl Fn(Command) + Send + Sync + 'static,
     ) -> Result<Self, String> {
@@ -249,6 +251,9 @@ impl Tray {
         // Only the first handler set in a process is kept, which is this one:
         // the app has one tray icon.
         TrayIconEvent::set_event_handler(Some(move |event| {
+            if touches(&event) {
+                on_touch();
+            }
             if shows_window(&event) {
                 on_show();
             }
@@ -315,6 +320,18 @@ fn fill_recent(submenu: &Submenu, folders: &[(Command, String)]) -> Result<(), S
             .map_err(|e| format!("listing the recent repositories: {e}"))?;
     }
     Ok(())
+}
+
+/// Whether a button went down on the icon: the user is about to use the
+/// app, through its menu or its window.
+fn touches(event: &TrayIconEvent) -> bool {
+    matches!(
+        event,
+        TrayIconEvent::Click {
+            button_state: MouseButtonState::Down,
+            ..
+        }
+    )
 }
 
 /// Whether a click on the icon asks for the window: the left button, let go,
@@ -503,5 +520,20 @@ mod tests {
             rect: Default::default(),
             button: MouseButton::Left,
         }));
+    }
+
+    #[test]
+    fn any_button_pressed_on_the_icon_touches_the_app() {
+        let click = |button, button_state| TrayIconEvent::Click {
+            id: tray_icon::TrayIconId::new("t"),
+            position: Default::default(),
+            rect: Default::default(),
+            button,
+            button_state,
+        };
+        // The right button's press comes before its menu opens.
+        assert!(touches(&click(MouseButton::Right, MouseButtonState::Down)));
+        assert!(touches(&click(MouseButton::Left, MouseButtonState::Down)));
+        assert!(!touches(&click(MouseButton::Left, MouseButtonState::Up)));
     }
 }

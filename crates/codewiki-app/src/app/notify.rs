@@ -74,8 +74,16 @@ impl AppView {
                 self.after_hide(cx);
                 false
             }
+            Event::TrayTouched => {
+                efficiency::tray(cx);
+                false
+            }
             Event::Show => true,
-            Event::Menu(command) => self.run_tray_command(command, cx),
+            Event::Menu(command) => {
+                // The row runs at full speed.
+                efficiency::tray(cx);
+                self.run_tray_command(command, cx)
+            }
             Event::Quit => {
                 log::info!("asked to stop from the console");
                 self.quit(cx)

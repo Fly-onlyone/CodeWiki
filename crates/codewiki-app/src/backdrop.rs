@@ -62,15 +62,16 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, Bounds, ContentMask, Context, DispatchPhase, Div, Entity, EntityId, Global,
-    Hsla, IntoElement, ParentElement as _, PathBuilder, Pixels, Point, Render, Rgba, ScrollEvent,
-    StyleRefinement, Styled as _, Subscription, Window, canvas, div, point, px,
+    Hsla, IntoElement, MouseDownEvent, MouseMoveEvent, ParentElement as _, PathBuilder, Pixels,
+    Point, Render, Rgba, ScrollEvent, StyleRefinement, Styled as _, Subscription, Window, canvas,
+    div, point, px,
 };
 
 use crate::constellation::{self, CLUSTERS, Constellation, Pulse, Traffic};
 use crate::contrast;
 use crate::doc_view::{self, DocPage, PageSlot};
 use crate::glass::{self, BACKDROP_STRENGTH as STRENGTH};
-use crate::{prefs, win32, zoom};
+use crate::{efficiency, prefs, win32, zoom};
 
 /// Seconds for the shapes to come back to where they started.
 const PERIOD: f32 = 90.0;
@@ -562,7 +563,23 @@ impl<V: Render> Render for Shell<V> {
                 canvas(
                     |_, _, _| (),
                     move |_: Bounds<Pixels>, _, window, _| {
+                        // The pointer over a window without the focus wakes
+                        // the app from efficiency mode: the user reads it.
+                        // Taken before anything under the pointer sees it.
+                        window.on_mouse_event(|_: &MouseMoveEvent, phase, _, cx| {
+                            if phase == DispatchPhase::Capture {
+                                efficiency::input(cx);
+                            }
+                        });
+                        window.on_mouse_event(|_: &MouseDownEvent, phase, _, cx| {
+                            if phase == DispatchPhase::Capture {
+                                efficiency::input(cx);
+                            }
+                        });
                         window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
+                            if phase == DispatchPhase::Capture {
+                                efficiency::input(cx);
+                            }
                             let keys = &event.modifiers;
                             let zoom_keys =
                                 keys.control && !keys.alt && !keys.shift && !keys.platform;

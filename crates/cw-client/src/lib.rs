@@ -338,6 +338,12 @@ fn spawn_claimed(
     Ok(())
 }
 
+/// `CreateProcess` flags: no console window, and the normal priority.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+#[cfg(windows)]
+const NORMAL_PRIORITY_CLASS: u32 = 0x0000_0020;
+
 /// Start `codewiki serve` in the background.
 fn spawn_backend(data_dir: &Path) -> Result<Child, String> {
     let binary = codewiki_binary();
@@ -365,11 +371,14 @@ fn spawn_backend(data_dir: &Path) -> Result<Child, String> {
     // for that terminal before it serves (147 s on a slow machine, against
     // 0.6 s without one, in a clean-Windows test on 2026-11-13). Closing
     // the terminal would also stop the backend.
+    // At normal priority, named: a process inherits the idle priority of the
+    // one that starts it, and the desktop app runs at idle priority while
+    // nobody uses it (Windows' efficiency mode). The backend scans and syncs
+    // for coding agents too, which must not wait for the app's user.
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        serve.creation_flags(CREATE_NO_WINDOW);
+        serve.creation_flags(CREATE_NO_WINDOW | NORMAL_PRIORITY_CLASS);
     }
     serve.spawn().map_err(|e| start_failure(&binary, &e))
 }

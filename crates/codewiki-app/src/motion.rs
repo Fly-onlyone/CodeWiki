@@ -85,7 +85,20 @@ pub fn init(cx: &mut App) {
         pref,
         system_reduces,
     });
-    cx.set_reduce_motion(pref.reduces(system_reduces));
+    refresh(cx);
+}
+
+/// Hold animations still or let them run: still when the choice says so,
+/// and while the app is idle (`efficiency`), where nobody sees them. Not
+/// while idle with `CODEWIKI_BACKDROP_DRIFT` set: a capture taken without
+/// the focus, which turns the app idle after a while, sets it to see motion.
+pub fn refresh(cx: &mut App) {
+    static CAPTURED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let captured = *CAPTURED.get_or_init(|| std::env::var_os("CODEWIKI_BACKDROP_DRIFT").is_some());
+    let reduces = cx
+        .try_global::<State>()
+        .is_some_and(|state| state.pref.reduces(state.system_reduces));
+    cx.set_reduce_motion(reduces || (crate::efficiency::is_idle(cx) && !captured));
 }
 
 /// The current choice.
@@ -105,7 +118,7 @@ pub fn set(pref: MotionPref, cx: &mut App) {
         pref,
         system_reduces,
     });
-    cx.set_reduce_motion(pref.reduces(system_reduces));
+    refresh(cx);
     prefs::write(SETTING, pref.key());
 }
 

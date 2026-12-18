@@ -85,6 +85,65 @@ pub fn is_foreground(window: Hwnd) -> bool {
     unsafe { GetForegroundWindow() == window.raw() }
 }
 
+/// Put this process in Windows' efficiency mode, or take it out: what Task
+/// Manager's "Efficiency mode" sets. On, Windows runs the process on its
+/// most frugal cores and speeds (EcoQoS) and after every other process
+/// (idle priority). Off, both go back to what Windows decides by itself.
+/// A process this one starts after would get the idle priority as well, so
+/// whatever it starts names its own (`cw_client::spawn_backend`). A failure
+/// changes nothing but the speed, so it is only logged.
+pub fn set_efficiency_mode(on: bool) {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+        PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetPriorityClass,
+        SetProcessInformation,
+    };
+    let throttling = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        // Off: control nothing, and Windows decides again.
+        ControlMask: if on {
+            PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+        } else {
+            0
+        },
+        StateMask: if on {
+            PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+        } else {
+            0
+        },
+    };
+    // SAFETY: `GetCurrentProcess` returns a pseudo handle that needs no
+    // closing. `SetProcessInformation` reads exactly the size given from
+    // `throttling`, which lives until the call returns.
+    let throttled = unsafe {
+        SetProcessInformation(
+            GetCurrentProcess(),
+            ProcessPowerThrottling,
+            (&raw const throttling).cast(),
+            size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+        )
+    } != 0;
+    if !throttled {
+        log::warn!(
+            "Windows refused the efficiency mode's power setting: {}",
+            std::io::Error::last_os_error()
+        );
+    }
+    let class = if on {
+        IDLE_PRIORITY_CLASS
+    } else {
+        NORMAL_PRIORITY_CLASS
+    };
+    // SAFETY: as above for the handle; the call takes no memory of ours.
+    if unsafe { SetPriorityClass(GetCurrentProcess(), class) } == 0 {
+        log::warn!(
+            "Windows refused the efficiency mode's priority: {}",
+            std::io::Error::last_os_error()
+        );
+    }
+}
+
 /// The window procedure the tray icon's window had before [`keep_open`]
 /// replaced it; 0 until then.
 static TRAY_PROCEDURE: AtomicIsize = AtomicIsize::new(0);

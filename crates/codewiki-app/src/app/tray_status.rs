@@ -9,10 +9,11 @@ impl AppView {
             log::warn!("no tray icon: the window cannot be hidden");
             return;
         }
-        let (show, menu) = (to_app.clone(), to_app.clone());
+        let (touch, show, menu) = (to_app.clone(), to_app.clone(), to_app.clone());
         let made = tray::Tray::new(
             &self.tray_snapshot(),
             win32::small_icon_size(),
+            move || _ = touch.try_send(Event::TrayTouched),
             move || _ = show.try_send(Event::Show),
             move |command| _ = menu.try_send(Event::Menu(command)),
         );
@@ -172,8 +173,20 @@ impl AppView {
                 self.backend_silent = false;
             }
         }
-        // A backend that does not count, or did not answer, changes nothing:
-        // what `refresh` read stays.
+        self.take_notes_rev(cx);
+        self.refresh_tray();
+        self.tell_backdrop(cx);
+    }
+
+    /// Read the note list and the waiting notes again when the backend's
+    /// `notes_rev` says a vault changed since they were read. Not while the
+    /// app is idle (`efficiency`): only the window shows them, and the app
+    /// catches up when it wakes. A backend that does not count, or did not
+    /// answer, changes nothing: what `refresh` read stays.
+    pub(crate) fn take_notes_rev(&mut self, cx: &mut Context<Self>) {
+        if efficiency::is_idle(cx) {
+            return;
+        }
         if let Some(rev) = self.backend_status.notes_rev
             && self.rev_seen != Some(rev)
         {
@@ -181,8 +194,6 @@ impl AppView {
             self.load_waiting(cx);
             self.reload_note_list(cx);
         }
-        self.refresh_tray();
-        self.tell_backdrop(cx);
     }
 
     /// Tell the backdrop whether a wiki is being written: by this app's

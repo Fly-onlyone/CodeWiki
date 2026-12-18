@@ -4,7 +4,7 @@ tags: [core, codewiki-files, folder]
 
 # Vm Folder
 
-> PowerShell source folder `scripts/vm` of `CodeWiki` with 21 source files, mapped at file level.
+> PowerShell source folder `scripts/vm` of `CodeWiki` with 23 source files, mapped at file level.
 
 ## What it does
 
@@ -12,11 +12,11 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 11065 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 11636 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 1935 lines
 - `scripts/vm/provision.ps1` — PowerShell, 182 lines
 - `scripts/vm/compare-shots.ps1` — PowerShell, 139 lines
-- `scripts/vm/hunt.ps1` — PowerShell, 96 lines
+- `scripts/vm/hunt.ps1` — PowerShell, 102 lines
 - `scripts/vm/provision-gpu.ps1` — PowerShell, 95 lines
 - `scripts/vm/record.ps1` — PowerShell, 73 lines
 
@@ -44,21 +44,21 @@ The motion cases MT1 to MT5 set `CODEWIKI_MOTION_SCALE`: 24 for MT1 and MT2, 8 f
 
 Folder `scripts/vm`, inside [[Scripts Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 21 source files with 15205 lines in 2 folders: 21 in PowerShell.
+Holds 23 source files with 16059 lines in 2 folders: 23 in PowerShell.
 
 Folders below:
 
-- [[Guest Folder]] — 14 source files, 1620 lines
+- [[Guest Folder]] — 16 source files, 1897 lines
 
 Files:
 
 - `Vm.ps1` — PowerShell, 1935 lines
 - `compare-shots.ps1` — PowerShell, 139 lines
-- `hunt.ps1` — PowerShell, 96 lines
+- `hunt.ps1` — PowerShell, 102 lines
 - `provision-gpu.ps1` — PowerShell, 95 lines
 - `provision.ps1` — PowerShell, 182 lines
 - `record.ps1` — PowerShell, 73 lines
-- `test-release.ps1` — PowerShell, 11065 lines
+- `test-release.ps1` — PowerShell, 11636 lines
 
 ## Gotchas
 

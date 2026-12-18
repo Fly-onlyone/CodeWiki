@@ -45,7 +45,7 @@ Declared as `pub struct RepoFacts`.
 
 ## Tested by
 
-35 tests inline in `crates/cw-parse/src/scan.rs`.
+36 tests inline in `crates/cw-parse/src/scan.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap/js_py.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`

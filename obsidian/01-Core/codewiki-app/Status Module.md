@@ -34,6 +34,7 @@ Only `Unannounced` is reported as an error.
 - `pub const TOOLTIP_UNITS: usize` — the longest tooltip Windows shows, in UTF-16 units: the field holds 128 with its end mark.
 - `pub struct Backend` — what the backend last said it is doing.
 - `pub fn is_no_such_note(message: &str) -> bool` — whether the backend's answer to a request says that the wiki has no note of the name asked for, or that the note's file is gone: both start with the same words (`cw_wiki::query`).
+- `pub fn answered_by_sync(error: Option<&str>, list_changed: bool) -> bool` — whether the error shown above the page is out of date: it says that a note was not found and that a sync will put the wiki right, and the note list that was just read again differs from the one shown, so a sync ran. Any other error stays until the user acts.
 - `pub enum Missing` — why a note that the app's own list offered was not found, judged once the list and the status were read again.
 - `pub fn missing(listed: bool, list_rev: Option<u64>, now: Option<u64>) -> Missing` — judge a note the app listed and the backend did not find. `listed` says whether the list read again still has it, `list_rev` is the `notes_rev` the app knew when it asked for the list it showed, and `now` the one the backend answers after the new list was read.
 - `pub enum Bridge` — when an agent's MCP bridge last called the backend.
@@ -53,13 +54,13 @@ Only `Unannounced` is reported as an error.
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `note_not_found`, `open_note_as`, `take_status`
+- [[codewiki-app]] — from `AppView`, `note_not_found`, `open_note_as`, `reload_note_list`
 - [[Review Module]] — from `news`
 - [[Tray Module]] — from `tooltip`
 
 ## Tested by
 
-12 tests inline in `crates/codewiki-app/src/status.rs`.
+13 tests inline in `crates/codewiki-app/src/status.rs`.
 
 ```sh
 cargo test -p codewiki-app status::

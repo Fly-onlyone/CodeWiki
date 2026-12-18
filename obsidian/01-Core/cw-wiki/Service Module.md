@@ -34,6 +34,7 @@ The entry points for the main jobs of CodeWiki: open the index of a repository, 
 - `const META_BUILT: &str` — meta key set once the index has been filled from the repository.
 - `fn built(root: &Path, mut index: Index) -> Result<Index>` — fill an index that has never been built. The index is a cache: a new data directory, or a schema change, leaves it empty while the vault already exists, and every query would then answer as if the repository were empty.
 - `pub fn reindex(root: &Path, index: &mut Index) -> Result<RepoFacts>` — scan the repository and rewrite the structural index. Notes are not touched.
+- `fn search_text(note: &str) -> String` — A note's text as the search index holds it: without the source of its diagrams. A diagram is drawn, not read: its node names and arrows (`w1["ci.yml"]`, `e0 --> w1`) are no words of the note, and a snippet cut from them stood as raw text on the Search page. The fence lines go with the source; every other line stays as it is.
 - `pub fn index_notes(root: &Path, index: &mut Index) -> Result<usize>` — load every vault note into the search index.
 - `pub fn update(root: &Path) -> Result<Report>` — bring index and vault up to date with the working tree.
 - `pub fn update_in(data_dir: &Path, root: &Path) -> Result<Report>` — `update` with an explicit data directory.
@@ -65,12 +66,15 @@ And 1 more private item with no comment.
 
 ## Tested by
 
+2 tests inline in `crates/cw-wiki/src/service.rs`.
+
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/agents.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`
 - and 7 more
 
 ```sh
+cargo test -p cw-wiki --lib service::
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 cargo test -p cw-wiki --test agentdocs

@@ -4,7 +4,7 @@ tags: [core, codewiki-files, folder]
 
 # Guest Folder
 
-> PowerShell source folder `scripts/vm/guest` of `CodeWiki` with 14 source files, mapped at file level.
+> PowerShell source folder `scripts/vm/guest` of `CodeWiki` with 16 source files, mapped at file level.
 
 ## What it does
 
@@ -15,13 +15,13 @@ These scripts run inside the Hyper-V test guest, not on the host. The host test 
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
 - `scripts/vm/guest/harden.ps1` — PowerShell, 228 lines
 - `scripts/vm/guest/probe.ps1` — PowerShell, 203 lines
+- `scripts/vm/guest/scan-race.ps1` — PowerShell, 178 lines
 - `scripts/vm/guest/mcp-proposals.ps1` — PowerShell, 116 lines
 - `scripts/vm/guest/mcp-flood.ps1` — PowerShell, 111 lines
 - `scripts/vm/guest/mcp-brief.ps1` — PowerShell, 106 lines
 - `scripts/vm/guest/embed-server.ps1` — PowerShell, 104 lines
 - `scripts/vm/guest/mcp-write.ps1` — PowerShell, 102 lines
-- `scripts/vm/guest/mcp-projects.ps1` — PowerShell, 97 lines
-- `scripts/vm/guest/mcp-tool.ps1` — PowerShell, 65 lines
+- `scripts/vm/guest/efficiency.ps1` — PowerShell, 99 lines
 
 ## How it works
 
@@ -45,11 +45,12 @@ Each `mcp-*.ps1` starts the bridge, speaks JSON-RPC and prints facts as text lin
 
 Folder `scripts/vm/guest`, inside [[Vm Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 14 source files with 1620 lines in 1 folder: 14 in PowerShell.
+Holds 16 source files with 1897 lines in 1 folder: 16 in PowerShell.
 
 Files:
 
 - `agent.ps1` — PowerShell, 300 lines
+- `efficiency.ps1` — PowerShell, 99 lines
 - `embed-server.ps1` — PowerShell, 104 lines
 - `harden.ps1` — PowerShell, 228 lines
 - `mcp-brief.ps1` — PowerShell, 106 lines
@@ -60,6 +61,7 @@ Files:
 - `mcp-write.ps1` — PowerShell, 102 lines
 - `probe.ps1` — PowerShell, 203 lines
 - `sampler.ps1` — PowerShell, 56 lines
+- `scan-race.ps1` — PowerShell, 178 lines
 - `serve-logged.ps1` — PowerShell, 19 lines
 - `update-server.ps1` — PowerShell, 65 lines
 - `update-windows.ps1` — PowerShell, 48 lines

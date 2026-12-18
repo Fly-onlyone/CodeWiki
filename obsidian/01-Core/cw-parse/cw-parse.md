@@ -69,7 +69,7 @@ Modules:
 
 ## Tested by
 
-222 tests inline in the crate's source files.
+223 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-parse

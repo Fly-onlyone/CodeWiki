@@ -12,7 +12,7 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 11636 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 11638 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 1935 lines
 - `scripts/vm/provision.ps1` — PowerShell, 182 lines
 - `scripts/vm/compare-shots.ps1` — PowerShell, 139 lines
@@ -46,7 +46,7 @@ Some cases need no picture. SC2 and SC3 run `guest/scan-race.ps1` through `Invok
 
 Folder `scripts/vm`, inside [[Scripts Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 23 source files with 16059 lines in 2 folders: 23 in PowerShell.
+Holds 23 source files with 16061 lines in 2 folders: 23 in PowerShell.
 
 Folders below:
 
@@ -60,7 +60,7 @@ Files:
 - `provision-gpu.ps1` — PowerShell, 95 lines
 - `provision.ps1` — PowerShell, 182 lines
 - `record.ps1` — PowerShell, 73 lines
-- `test-release.ps1` — PowerShell, 11636 lines
+- `test-release.ps1` — PowerShell, 11638 lines
 
 ## Gotchas
 

@@ -12,7 +12,7 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 11636 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 11638 lines
 - `scripts/vm/Vm.ps1` — PowerShell, 1935 lines
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
 - `scripts/vm/guest/harden.ps1` — PowerShell, 228 lines
@@ -40,11 +40,11 @@ Some cases need no picture. SC2 and SC3 run `guest/scan-race.ps1`: a sync reads 
 
 ## Items
 
-Holds 31 source files with 16835 lines in 3 folders: 29 in PowerShell and 2 in Batch.
+Holds 31 source files with 16837 lines in 3 folders: 29 in PowerShell and 2 in Batch.
 
 Folders:
 
-- [[Scripts Folder]] — 31 source files, 16835 lines
+- [[Scripts Folder]] — 31 source files, 16837 lines
 
 ## Gotchas
 

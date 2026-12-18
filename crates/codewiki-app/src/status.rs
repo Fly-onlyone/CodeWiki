@@ -2,7 +2,9 @@
 //! whether an agent is using it.
 //!
 //! The backend's answer to `GET /v1/status` is read here, and put into the
-//! words of the tooltip and of the tray menu's first rows. Everything in
+//! words of the tooltip and of the tray menu's first rows. Its count of the
+//! changes to the notes also judges a note the app listed and the backend
+//! did not find ([`missing`]). Everything in
 //! this module is a function of its arguments, so that the words can be
 //! tested without a backend or a tray.
 
@@ -37,9 +39,44 @@ pub struct Backend {
     /// cannot: a proposal that took the place of another.
     pub pending: Option<HashMap<String, BTreeSet<String>>>,
     /// A number that rises whenever a vault or a note an agent holds
-    /// changes; the waiting notes are read again when it moves. An older
-    /// backend does not send it.
+    /// changes; the note list and the waiting notes are read again when it
+    /// moves. An older backend does not send it.
     pub notes_rev: Option<u64>,
+}
+
+/// Whether the backend's answer to a request says that the wiki has no note
+/// of the name asked for, or that the note's file is gone: both start with
+/// the same words (`cw_wiki::query`).
+pub fn is_no_such_note(message: &str) -> bool {
+    message.contains("not found: note '")
+}
+
+/// Why a note that the app's own list offered was not found, judged once the
+/// list and the status were read again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Missing {
+    /// The backend still lists it: its file was deleted or renamed outside
+    /// CodeWiki, and the next sync puts the wiki right.
+    FileGone,
+    /// The list was out of date and the backend had counted the change, or
+    /// does not count: the click came before the poll read the list again.
+    BeforeThePoll,
+    /// The list was out of date and the backend's count had not moved since
+    /// the list was asked for. Nothing told the app: a defect, and the one
+    /// case that is reported.
+    Unannounced,
+}
+
+/// Judge a note the app listed and the backend did not find. `listed` says
+/// whether the list read again still has it, `list_rev` is the `notes_rev`
+/// the app knew when it asked for the list it showed, and `now` the one the
+/// backend answers after the new list was read.
+pub fn missing(listed: bool, list_rev: Option<u64>, now: Option<u64>) -> Missing {
+    match (listed, list_rev, now) {
+        (true, _, _) => Missing::FileGone,
+        (false, Some(shown), Some(now)) if shown == now => Missing::Unannounced,
+        _ => Missing::BeforeThePoll,
+    }
 }
 
 /// When an agent's MCP bridge last called the backend.
@@ -297,6 +334,40 @@ mod tests {
                 notes_rev: None,
             }
         );
+    }
+
+    #[test]
+    fn a_missing_note_is_told_from_other_failures() {
+        // The two answers of `read_note`, as the backend words them.
+        assert!(is_no_such_note(
+            "not found: note '05-Operations/CI Workflow (ci.yml).md'"
+        ));
+        assert!(is_no_such_note(
+            "not found: note 'a.md': its file is gone from the vault. A sync will update the wiki"
+        ));
+        assert!(!is_no_such_note("not found: repository 'x'"));
+        assert!(!is_no_such_note(
+            "CodeWiki's backend is not answering. The app is reconnecting; try again in a moment."
+        ));
+    }
+
+    #[test]
+    fn only_a_list_nobody_said_had_changed_is_a_defect() {
+        // Still listed: the file was deleted by hand, whatever the count.
+        assert_eq!(missing(true, Some(4), Some(4)), Missing::FileGone);
+        assert_eq!(missing(true, None, Some(9)), Missing::FileGone);
+        // Gone from the list, and the backend counted a change since the
+        // list was asked for: the click came before the poll.
+        assert_eq!(missing(false, Some(4), Some(5)), Missing::BeforeThePoll);
+        // A backend that started anew counts from zero.
+        assert_eq!(missing(false, Some(4), Some(0)), Missing::BeforeThePoll);
+        // Nothing to compare: a list asked for before the first status, and
+        // a backend that does not count.
+        assert_eq!(missing(false, None, Some(5)), Missing::BeforeThePoll);
+        assert_eq!(missing(false, Some(4), None), Missing::BeforeThePoll);
+        // Gone from the list while the count stood still.
+        assert_eq!(missing(false, Some(4), Some(4)), Missing::Unannounced);
+        assert_eq!(missing(false, Some(0), Some(0)), Missing::Unannounced);
     }
 
     fn counts(pairs: &[(&str, usize)]) -> HashMap<String, usize> {

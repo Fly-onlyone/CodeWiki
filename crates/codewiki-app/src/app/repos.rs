@@ -183,6 +183,7 @@ impl AppView {
         // all, while the new one loads.
         self.notes.clear();
         self.notes_loaded = false;
+        self.list_rev = None;
         self.pending_proposals.clear();
         self.history.clear();
         if from_home && matches!(landing, Landing::WikiMap | Landing::Review) {
@@ -202,12 +203,13 @@ impl AppView {
         let Some(repo) = self.repo.clone() else {
             return;
         };
+        let rev = self.backend_status.notes_rev;
         self.run(
             "Loading",
             cx,
             move |b| load_notes(b, &repo.id),
             move |this, (notes, proposals), cx| {
-                this.take_notes(&notes, &proposals, cx);
+                this.take_notes(&notes, &proposals, rev, cx);
                 match landing {
                     Landing::Stay => {}
                     _ if this.notes.is_empty() => {
@@ -228,11 +230,19 @@ impl AppView {
         self.load_waiting(cx);
     }
 
-    /// Keep the open repository's notes and pending proposals, as the backend
-    /// listed them.
-    pub(crate) fn take_notes(&mut self, notes: &Value, proposals: &Value, cx: &mut Context<Self>) {
-        self.notes = parse_notes(notes);
+    /// Keep the open repository's notes, as the backend listed them when the
+    /// app knew its `notes_rev` to be `rev`. The sidebar and the palette show
+    /// them. The proposals are left alone: a list read because the notes
+    /// changed must not count a proposal as known before its notice.
+    pub(crate) fn take_note_list(
+        &mut self,
+        notes: Vec<NoteInfo>,
+        rev: Option<u64>,
+        cx: &mut Context<Self>,
+    ) {
+        self.notes = notes;
         self.notes_loaded = true;
+        self.list_rev = rev;
         // The rows the filter leaves are those of the notes as they are
         // now, which a sync may have added to or taken from.
         let filter = if self.filter_reset {
@@ -242,6 +252,18 @@ impl AppView {
         };
         let keyed = self.filter_highlight().map(str::to_string);
         self.filter_notes(&filter, keyed.as_deref(), cx);
+    }
+
+    /// Keep the open repository's notes and pending proposals, as the backend
+    /// listed them; `rev` as for `take_note_list`.
+    pub(crate) fn take_notes(
+        &mut self,
+        notes: &Value,
+        proposals: &Value,
+        rev: Option<u64>,
+        cx: &mut Context<Self>,
+    ) {
+        self.take_note_list(parse_notes(notes), rev, cx);
         self.pending_proposals = review::pending(proposals);
         // What was decided, here or elsewhere, is no longer selected.
         let pending = self.review_order();

@@ -159,17 +159,28 @@ impl AppView {
             return;
         };
         let view = if agent { "&view=agent" } else { "" };
+        let asked = path_or_name.clone();
         self.run(
             "Opening note",
             cx,
             move |b| {
-                b.get(&format!(
+                let answer = b.get(&format!(
                     "/v1/repos/{}/note?path={}{view}",
                     repo.id,
                     encode(&path_or_name)
-                ))
+                ));
+                // A note that is not there says something about the list
+                // that offered it, which `run` cannot look into.
+                match answer {
+                    Err(message) if status::is_no_such_note(&message) => Ok(Err(message)),
+                    other => other.map(Ok),
+                }
             },
             move |this, content, cx| {
+                let content = match content {
+                    Ok(content) => content,
+                    Err(message) => return this.note_not_found(&asked, message, cx),
+                };
                 // A picture that does not pass the library's check is not
                 // drawn; the note reads without it.
                 let figures: Vec<(String, openui_lang::Node)> = content["pictures"]
@@ -216,6 +227,69 @@ impl AppView {
                 match place {
                     Place::Here { remember } => this.set_page(page, remember),
                     Place::NewTab => this.show_in_new_tab(page, cx),
+                }
+            },
+        );
+    }
+
+    /// Say that the note `asked` for is not in the wiki, as `run` says an
+    /// error. When the app's own list offered it, the list is read again,
+    /// so that the sidebar and the palette stop offering it, and the reason
+    /// is judged (`status::missing`). A list that was out of date while the
+    /// backend had counted no change is an error, and so a report: every
+    /// way the notes change is meant to move that count.
+    fn note_not_found(&mut self, asked: &str, message: String, cx: &mut Context<Self>) {
+        log::warn!("Opening note: {message}");
+        self.error = Some(message);
+        // A name typed or linked says nothing about the list.
+        if !self.notes.iter().any(|note| note.path == asked) {
+            return;
+        }
+        let Some(repo) = self.repo.clone() else {
+            return;
+        };
+        let asked = asked.to_string();
+        let id = repo.id.clone();
+        let list_rev = self.list_rev;
+        let rev = self.backend_status.notes_rev;
+        self.settings_request(
+            cx,
+            move |b| {
+                let notes = b.get(&format!("/v1/repos/{}/notes", repo.id))?;
+                // After the list: a change that the list shows is counted.
+                let now = b
+                    .status()?
+                    .and_then(|body| status::parse(&body).notes_rev);
+                Ok((notes, now))
+            },
+            move |this, result, cx| {
+                let (notes, now) = match result {
+                    Ok(read) => read,
+                    Err(error) => {
+                        log::warn!("could not read the note list again: {error}");
+                        return;
+                    }
+                };
+                // Unless another repository was opened meanwhile.
+                if this.repo.as_ref().is_none_or(|open| open.id != id) {
+                    return;
+                }
+                let notes = parse_notes(&notes);
+                let listed = notes.iter().any(|note| note.path == asked);
+                // The count the app knew before it asked, not `now`: a
+                // change after the list was read is in `now` and not in the
+                // list.
+                this.take_read_list(notes, rev, cx);
+                match status::missing(listed, list_rev, now) {
+                    status::Missing::FileGone => {
+                        log::info!("the wiki lists a note whose file is gone; a sync puts it right");
+                    }
+                    status::Missing::BeforeThePoll => {}
+                    // The text names no note, so that every such report is
+                    // one issue; the line above it in the log names it.
+                    status::Missing::Unannounced => log::error!(
+                        "the note list was out of date and the backend had not said the wiki changed"
+                    ),
                 }
             },
         );

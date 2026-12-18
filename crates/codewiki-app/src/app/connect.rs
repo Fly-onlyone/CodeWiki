@@ -250,6 +250,7 @@ impl AppView {
             return;
         };
         let id = repo.id.clone();
+        let rev = self.backend_status.notes_rev;
         self.settings_request(
             cx,
             move |b| load_notes(b, &repo.id),
@@ -257,12 +258,60 @@ impl AppView {
                 // Unless another repository was opened meanwhile.
                 Ok(_) if this.repo.as_ref().is_none_or(|open| open.id != id) => {}
                 Ok((notes, proposals)) => {
-                    this.take_notes(&notes, &proposals, cx);
+                    this.take_notes(&notes, &proposals, rev, cx);
                     then(this, cx);
                 }
                 Err(error) => log::warn!("could not load the notes again: {error}"),
             },
         );
+    }
+
+    /// Read the open repository's note list again, quietly, when the backend
+    /// says the notes changed: a sync that someone else started (an agent
+    /// through the MCP bridge, the command line) adds and removes notes, and
+    /// the sidebar and the palette would go on offering what is gone. The
+    /// proposals are not read: `take_proposal_counts` tells of new ones.
+    pub(crate) fn reload_note_list(&mut self, cx: &mut Context<Self>) {
+        let Some(repo) = self.repo.clone() else {
+            return;
+        };
+        // The first load is under way and brings the list as it is now.
+        if !self.notes_loaded {
+            return;
+        }
+        let id = repo.id.clone();
+        let rev = self.backend_status.notes_rev;
+        self.settings_request(
+            cx,
+            move |b| b.get(&format!("/v1/repos/{}/notes", repo.id)),
+            move |this, result, cx| match result {
+                // Unless another repository was opened meanwhile.
+                Ok(_) if this.repo.as_ref().is_none_or(|open| open.id != id) => {}
+                Ok(notes) => this.take_read_list(parse_notes(&notes), rev, cx),
+                Err(error) => log::warn!("could not read the note list again: {error}"),
+            },
+        );
+    }
+
+    /// Keep a note list that was read again. The same notes change nothing
+    /// that is drawn, which is the usual case: the backend counts every
+    /// change, of a claim on a waiting note too.
+    pub(crate) fn take_read_list(
+        &mut self,
+        notes: Vec<NoteInfo>,
+        rev: Option<u64>,
+        cx: &mut Context<Self>,
+    ) {
+        if notes == self.notes {
+            self.list_rev = rev;
+            return;
+        }
+        log::info!(
+            "the note list was read again: {} notes ({} before)",
+            notes.len(),
+            self.notes.len()
+        );
+        self.take_note_list(notes, rev, cx);
     }
 
     /// Forget the open repository, its notes, its tabs and the notes that
@@ -271,6 +320,7 @@ impl AppView {
         self.repo = None;
         self.notes.clear();
         self.notes_loaded = false;
+        self.list_rev = None;
         self.pending_proposals.clear();
         self.history.clear();
         self.tabs = vec![Tab::new(Page::Message(String::new()))];

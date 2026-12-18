@@ -260,7 +260,7 @@ enum Event {
     },
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 struct NoteInfo {
     path: String,
     title: String,
@@ -530,8 +530,15 @@ struct AppView {
     /// The open repository's notes that wait for a coding agent: the last
     /// answer to `GET /explanations?all=true`, `None` until one came.
     waiting: Option<Value>,
-    /// The backend's `notes_rev` that `waiting` was last asked for.
-    waiting_seen: Option<u64>,
+    /// The backend's `notes_rev` for which `waiting` and the note list were
+    /// last asked again.
+    rev_seen: Option<u64>,
+    /// The backend's `notes_rev` the app knew when it asked for the notes it
+    /// shows; `None` when it knew none. A later number may come with the
+    /// same notes, never an earlier one with other notes: by it a list that
+    /// is out of date is told from one nobody said had changed
+    /// (`status::missing`).
+    list_rev: Option<u64>,
     /// The lookup of `waiting` under way; a newer one replaces it.
     waiting_task: Option<Task<()>>,
     /// How many notes auto explaining explains in a session, or `None` while

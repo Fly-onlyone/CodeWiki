@@ -117,10 +117,11 @@ impl AppView {
     /// Keep what the backend answered to `GET /v1/status`; `None` when it
     /// was not asked. The window shows none of it, so nothing is redrawn,
     /// unless the backend has just been lost (a banner then says so), and
-    /// except the waiting notes: they are read again when the backend says
-    /// a vault or an agent's hold on a note changed. New proposals are told
-    /// by a notice (`take_proposal_counts`). The backdrop also hears whether
-    /// a wiki is being written.
+    /// except the note list and the waiting notes: they are read again when
+    /// the backend says a vault or an agent's hold on a note changed,
+    /// whoever changed it. New proposals are told by a notice
+    /// (`take_proposal_counts`). The backdrop also hears whether a wiki is
+    /// being written.
     pub(crate) fn take_status(
         &mut self,
         answer: Option<Result<Option<Value>, String>>,
@@ -174,10 +175,11 @@ impl AppView {
         // A backend that does not count, or did not answer, changes nothing:
         // what `refresh` read stays.
         if let Some(rev) = self.backend_status.notes_rev
-            && self.waiting_seen != Some(rev)
+            && self.rev_seen != Some(rev)
         {
-            self.waiting_seen = Some(rev);
+            self.rev_seen = Some(rev);
             self.load_waiting(cx);
+            self.reload_note_list(cx);
         }
         self.refresh_tray();
         self.tell_backdrop(cx);
@@ -230,7 +232,7 @@ impl AppView {
     /// none of them show for the next one until its own are read.
     pub(crate) fn forget_waiting(&mut self) {
         self.waiting = None;
-        self.waiting_seen = None;
+        self.rev_seen = None;
         self.waiting_task = None;
     }
 

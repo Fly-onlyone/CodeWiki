@@ -124,13 +124,17 @@ $ErrorActionPreference = "Stop"
 # 0.9.1 adds what it draws: the settings rows (SS1), the notes about tests and CI (TN1, CN1), the diagram
 # after a zoom or a theme change (PF1), the search by title (PF2), To explain, the Tests page and a code
 # block (PF3), the keys (KY1) and the find card in a narrow pane (FC1). VM1, SK1 and SC1 draw nothing.
+# 0.10.0 adds the app's efficiency mode, which changes its motion (EF1 to EF3: the app idles when it is
+# minimized, in the tray or without the focus, and its animations stand still); SC2, SY1 and SY2 (a
+# file deleted during a sync, a sync that someone else starts) draw no differently and are for the full pass.
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
     "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "WT1", "LK1", "TT1", "PN1", "Z1", "G3", "TH1",
     "HM3", "HM4", "HS1", "HS2", "HS3", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1",
-    "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1"
+    "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
+    "EF1", "EF2", "EF3"
 )
 # "pwsh -File ... -Only A1,C1" hands the list over as one text.
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
@@ -7414,6 +7418,10 @@ $update | ForEach-Object { 'update says: ' + $_ }
 #   TN1, CN1, PF1, PF2  C1 C5 (a repository of their own: mathlib, made by the first that runs)
 #   PF3, KY1, FC1       C1 C5 D2
 #   GS11 to GS13        C1 C5, with -GuideShots
+# 0.10.0, the bugs that got out of 0.9.1 and the efficiency mode: each builds what it needs (SC2 and SY1,
+# SY2 a repository of their own, EF1 to EF3 start the app on Home of the guest's copy of cw-core, which
+# needs no wiki), so the install is all they stand on:
+#   SC2, SY1, SY2, EF1, EF2, EF3   C1 C5  (with -Hardened S1 C1 C5 S3 D1)
 
 # ---------------------------------------------------------------- host helpers for pictures
 # The share of a region's sampled pixels that differ clearly from the region's commonest colour:
@@ -7932,6 +7940,256 @@ $global:LASTEXITCODE = 0
     } finally {
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
     }
+}
+
+# ---------------------------------------------------------------- SC2, a file deleted while a sync reads the repository
+# Sentry CODEWIKI-Q (after 0.9.1, fixed in 323e1ad, crates\cw-parse\src\scan.rs): `codewiki update` and
+# the backend's update list the repository's files once and read them in sorted path order, which
+# takes long on a big repository; a file deleted in between made the update fail with "I/O error at
+# <path>: The system cannot find the file specified. (os error 2)". Now a listed file that is not
+# found when it is read is left out, and the update succeeds.
+#
+# The case does not wait for luck. guest\scan-race.ps1 builds the repository (src\aa_slow with many
+# mid-size files, read first; src\lib.rs; src\zz_late with 50 small files, read last), starts
+# `codewiki update` there, deletes src\zz_late once the update has run for three seconds (the listing is
+# done within the first second, the reading of aa_slow is far from done), and waits for it to end. What
+# the case decides: exit 0, no "I/O error" in the output, no note that names a zz_late file. A control
+# repository of the zz_late files alone shows that such notes are made when the files are there. The
+# update runs at the log level Info so that its line "<path> was removed while the repository was
+# scanned; it is left out" shows that the scan really met the deletion.
+#
+# Two ways to be wrong, both said in words and both a failed case, never a pass by luck:
+#   - the update had ended before the delete, or read the zz_late files before it (notes name them
+#     and no line says one was left out): "inconclusive ... the fixture is too small for this guest";
+#   - the update failed with the I/O error: the defect, seen on the 0.9.1 package.
+Test-Case "SC2" "A file deleted while a sync reads the repository" "codewiki update on a repository whose last files are deleted while it reads the first ones ends with exit 0, with no I/O error, and writes no note for the deleted files" {
+    # Tune these after the first run on the 0.9.1 package, where the case must fail with the I/O error:
+    # the update must still be reading src\aa_slow at three seconds, and its whole time (recorded) should
+    # be 15 s or more in this guest. A file stays under the scanner's limit of 1 500 000 bytes
+    # (MAX_SOURCE_BYTES in crates\cw-parse\src\scan.rs), or it is recorded and not parsed.
+    $raceFiles = 400
+    $raceKilobytes = 200
+    $raceLate = 50
+    $raceDeleteAfter = 3
+    $dir = "$guestHome\repos\scan-race"
+    try {
+        Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\scan-race.ps1") -GuestDirectory $script:Vm.GuestDir
+        $run = Invoke-GuestExe -TimeoutSec 1800 -Exe $powershell -Arguments "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\scan-race.ps1",
+            "-Dir", $dir, "-Exe", "$guestTarget\codewiki.exe", "-Files", "$raceFiles", "-Kilobytes", "$raceKilobytes", "-Late", "$raceLate", "-DeleteAfterSec", "$raceDeleteAfter"
+        $text = "$($run.Stdout)`n$($run.Stderr)".Trim()
+        $read = { param($key) if ($text -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
+        $exit = & $read "update exit"
+        if (-not $exit) { throw "the guest script printed no result: $text" }
+        $seconds = & $read "update seconds"
+        $deletedAt = & $read "files deleted at"
+        $endedBefore = (& $read "ended before the delete") -eq "True"
+        $ioError = (& $read "I/O error in the output") -eq "True"
+        $left = [int]("0" + (& $read "left out lines"))
+        $lateNotes = [int]("0" + (& $read "zz_late notes after"))
+        $control = [int]("0" + (& $read "control notes"))
+        $facts = "$(& $read 'fixture'); update started in the folder, src\zz_late deleted at: $deletedAt; the update ended $seconds s after its start with exit $exit; 'I/O error' in its output: $ioError; Info lines saying a listed file was removed: $left; notes that name a zz_late file after the update: $lateNotes (a control repository of the zz_late files alone makes $control); notes written: $(& $read 'notes')"
+        if ($control -eq 0) {
+            $status = "fail"
+            $verdict = "the fixture is wrong: its zz_late files make no note that names them, so no note for them would prove anything"
+        } elseif ($endedBefore) {
+            $status = "fail"
+            $verdict = "INCONCLUSIVE, the update ended before the files were deleted: the fixture is too small for this guest (it took $seconds s and the delete was due at $raceDeleteAfter s; raise raceFiles or raceKilobytes at the top of the case)"
+        } elseif ($ioError -or $exit -ne "0") {
+            $status = "fail"
+            $verdict = "the update failed after the deletion (exit $exit; the I/O error of Sentry CODEWIKI-Q is $ioError): a file deleted during the scan fails the sync"
+        } elseif ($lateNotes -gt 0 -and $left -eq 0) {
+            $status = "fail"
+            $verdict = "INCONCLUSIVE, the update had read the zz_late files before they were deleted (notes name them and no line says one was left out): the fixture is too small for this guest (raise raceFiles or raceKilobytes at the top of the case)"
+        } else {
+            $status = "pass"
+            $verdict = "the update ended with exit 0 and no I/O error and no note names a deleted file$(if ($left -eq 0) { '; no Info line was seen saying a file was left out, so the log level of the command line is to be checked' })"
+        }
+        Add-Result -Id "SC2" -Title "A file deleted while a sync reads the repository" -Expect "exit 0, no I/O error, no note for the deleted zz_late files" `
+            -Status $status -Output $text -Observed "${verdict}: $facts"
+    } finally {
+        Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir', '$dir-control' -ErrorAction SilentlyContinue" | Out-Null
+    }
+}
+
+# ---------------------------------------------------------------- SY1 and SY2, a sync that someone else starts (after 0.9.1)
+# The app was open on a repository; an agent's MCP bridge called POST /v1/repos/<id>/update on the
+# app's backend and 334 notes went; three hours later the sidebar and the Ctrl+K palette still offered
+# them, and opening one answered the banner "not found: note '05-Operations/CI Workflow (x.yml).md'"
+# (the app's log: WARN ... Opening note: not found: note ...). Fixed in dc9285b and 5c952f8: the app's
+# five-second status poll sees the backend's notes_rev move and reads the note list again, logging at
+# Info "the note list was read again: N notes (M before)"; and the backend notices a vault written
+# without it (`codewiki update` on the command line) by the size and time of obsidian\.codewiki\notes.jsonl.
+# A re-read waits while the app is idle (efficiency mode: the window lost the focus for 30 s), and
+# these cases keep the app in front with the focus.
+#
+# A small repository with three workflow files (alpha, beta, gamma: three notes "CI Workflow (x.yml)" in
+# the sidebar's Operations folder), the app on the note of alpha. SY1 deletes beta.yml and syncs the
+# way the bridge does, through the backend; SY2 deletes gamma.yml and runs the installed `codewiki
+# update` in the folder, with no backend involved. Each case builds a repository of its own.
+# The script decides that (a) within 20 s of the sync's end the app's log has the new line, and (b)
+# after the removed note's whole title is typed in the palette and Enter pressed, the log has no
+# "not found: note" line since before the sync. Both fail on 0.9.1: it never reads the list again, offers
+# the removed note first, and opens it. What each page looks like is for the pictures.
+$syFixtureText = @'
+=== Cargo.toml
+[package]
+name = "{{NAME}}"
+version = "0.1.0"
+edition = "2021"
+=== src/lib.rs
+//! Helpers for the cases of a sync that someone else starts.
+
+/// Adds two numbers.
+pub fn add(a: u32, b: u32) -> u32 { a + b }
+=== .github/workflows/alpha.yml
+name: alpha
+on:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build
+=== .github/workflows/beta.yml
+name: beta
+on:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test
+=== .github/workflows/gamma.yml
+name: gamma
+on:
+  push:
+    tags: ['v*']
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo publish --dry-run
+'@
+
+# Make the repository of one of the cases in the guest, with its wiki, and say which workflow notes
+# it has. Returns the guest script's result.
+function New-SyRepo {
+    param([Parameter(Mandatory)][string]$Name)
+    $dir = "$guestHome\repos\$Name"
+    $writer = "`$dir = '$dir'`n" + (Get-FixtureWriter (ConvertFrom-FixtureText $syFixtureText.Replace('{{NAME}}', $Name)))
+    Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + "`n" + $writer + "`n" + @'
+Invoke-Cli $dir @('init') | Out-Null
+Invoke-Cli $dir @('update') | Out-Null
+$notes = @(Get-ChildItem (Join-Path $dir 'obsidian') -Recurse -File -Filter 'CI Workflow (*).md' | ForEach-Object { $_.BaseName } | Sort-Object)
+"workflow notes: $($notes -join ' | ')"
+"workflow note count: $($notes.Count)"
+'built'
+'@)
+}
+
+# The body of SY1 and SY2: -Way "bridge" syncs through the backend's route, "cli" with the installed
+# command in the folder. -Removed is the workflow file (alpha is the one the app shows).
+function Invoke-SyCase {
+    param(
+        [Parameter(Mandatory)][string]$Id, [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Removed,
+        [Parameter(Mandatory)][ValidateSet("bridge", "cli")][string]$Way
+    )
+    $dir = "$guestHome\repos\$Name"
+    $open = "CI Workflow (alpha.yml)"
+    $gone = "CI Workflow (${Removed}.yml)"
+    $expect = "within 20 s of the sync's end the app's log says 'the note list was read again'; the removed note's whole title typed in the palette and Enter pressed leaves no 'not found: note' line in the log"
+    $panesBefore = Get-GuestPanes
+    $taken = @()
+    try {
+        $made = New-SyRepo -Name $Name
+        $count = if ($made.Output -match "(?m)^workflow note count: (\d+)") { [int]$Matches[1] } else { 0 }
+        if ($made.Output -notmatch "(?m)^built" -or $count -ne 3) {
+            Add-Result -Id $Id -Title $Title -Expect $expect -Status fail -Output "$($made.Output)`n$($made.Stderr)" `
+                -Observed "the demo repository could not be made with three workflow notes (found $count); see the output"
+            return
+        }
+        Stop-GuestApp
+        Reset-GuestSidebarFolders
+        Set-GuestSetting "backdrop.txt" "off" prefs
+        Set-GuestSetting "sidebar.txt" "shown" prefs
+        Set-GuestSetting "details.txt" "shown" prefs
+        Start-GuestApp -Arguments $dir, $open
+        [void](Wait-AppPage -Kind "note $open" -TimeoutSec 20)
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $info) { throw "the app has no window" }
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
+        Wait-ScreenSettled -TimeoutSec 3
+        $region = Get-SidebarRegion $info
+        $before = Shot "sync-sidebar-before"; $taken += $before
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "CI Workflow"; Wait-ScreenSettled -TimeoutSec 2
+        $taken += Shot "sync-palette-before"
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
+        # The mark comes before the sync, and both checks read from it.
+        $mark = Get-AppLogMark
+        $file = "$dir\.github\workflows\$Removed.yml"
+        if ($Way -eq "bridge") {
+            $sync = Invoke-GuestBackendScript -TimeoutSec 700 -Script (@'
+$id = Get-RepoId '{{NAME}}'
+"repo: $id"
+Remove-Item -LiteralPath '{{FILE}}'
+"update: " + ((Invoke-Backend POST "/v1/repos/$id/update" $null 600) -replace '\s+', ' ')
+'@).Replace('{{NAME}}', $Name).Replace('{{FILE}}', $file)
+            $synced = $sync.Output -notmatch "HTTP error" -and $sync.Output -match "(?m)^update: \S" -and $sync.Output -match "(?m)^repo: \S"
+        } else {
+            $sync = Invoke-GuestScript -TimeoutSec 700 -Script ((Get-PvGuestScript) + "`n" + (@'
+Remove-Item -LiteralPath '{{FILE}}'
+Push-Location '{{DIR}}'
+$lines = @(& $exe update 2>&1 | ForEach-Object { "$_" })
+$code = $LASTEXITCODE
+Pop-Location
+"update exit: $code"
+$lines | Select-Object -Last 5
+'@).Replace('{{FILE}}', $file).Replace('{{DIR}}', $dir))
+            $synced = $sync.Output -match "(?m)^update exit: 0"
+        }
+        if (-not $synced) { throw "the sync did not run: $($sync.Output) $($sync.Stderr)" }
+        $line = Wait-AppLog -Pattern "the note list was read again" -Since $mark -TimeoutSec 20 -What "the app reads the note list again after the sync (${Way})"
+        $counts = if ($line -and $line -match "read again: (\d+) notes \((\d+) before\)") { "$($Matches[1]) notes ($($Matches[2]) before)" } else { "" }
+        Wait-ScreenSettled -TimeoutSec 3
+        $after = Shot "sync-sidebar-after"; $taken += $after
+        $changed = Get-ImageChange (Join-Path $shots $before) (Join-Path $shots $after) -Region $region
+        # The removed note's whole title: on 0.9.1 the palette still offers it first, and Enter opens it.
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text $gone; Wait-ScreenSettled -TimeoutSec 2
+        $taken += Shot "sync-palette-removed-title"
+        Send-Keys "enter"
+        Hold-For 4 -Reason "${Id}: what Enter opens is drawn, or its 'not found' notice is written, within this time; the check is that no such notice comes"
+        Wait-ScreenSettled -TimeoutSec 3
+        $taken += Shot "sync-after-enter"
+        $stale = @(Get-AppLogSince $mark "not found: note")
+        # Whatever Enter opened, the next case starts clean.
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
+        $ok = [bool]$line -and $stale.Count -eq 0
+        $syncText = if ($Way -eq "bridge") { "POST /v1/repos/<id>/update with the token of backend.json, as the MCP bridge calls it" } else { "the installed 'codewiki update' in the repository folder, no backend asked" }
+        Add-Result -Id $Id -Title $Title -Expect $expect `
+            -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken -Output ($sync.Output + "`n" + ($stale -join "`n")) `
+            -Observed "repository '$Name' with the workflow notes alpha, beta and gamma, the app open on '$open' with the sidebar shown; $Removed.yml deleted and synced by ${syncText}; (a) the app's log had 'the note list was read again' within 20 s of the sync's end: $([bool]$line)$(if ($counts) { " ($counts)" }); (b) after '$gone' was typed in the palette and Enter pressed the log has $($stale.Count) lines 'not found: note' since before the sync$(if ($stale.Count) { " (the first: $($stale[0]))" }); the sidebar's part of the screen changed $(Format-Share $changed) between the first and third pictures (recorded, not judged); read the screenshots in order: 1 the sidebar before the sync, the Operations folder open with three rows 'CI Workflow' (alpha, beta, gamma); 2 the palette with 'CI Workflow' typed, three CI Workflow rows offered; 3 the sidebar after the sync, no row for $Removed.yml and the other two rows still there, the rows below it moved up; 4 the palette with the whole title '$gone' typed: the removed note is not offered (on 0.9.1 it is the first row); 5 what Enter opened, no banner saying the note was not found"
+    } finally {
+        Stop-GuestApp
+        Set-GuestSetting "backdrop.txt" "(none)" prefs
+        Restore-GuestPanes $panesBefore
+        Remove-GuestProjects $Name
+    }
+}
+
+Test-Case "SY1" "A sync through the backend while the app shows the repository" "after the MCP bridge's update route removes a note, the app reads its note list again within 20 s and the palette no longer opens the removed note" {
+    Invoke-SyCase -Id "SY1" -Title "A sync through the backend while the app shows the repository" -Name "sync-bridge" -Removed "beta" -Way "bridge"
+}
+
+Test-Case "SY2" "A sync on the command line while the app shows the repository" "after 'codewiki update' in the folder removes a note, the app reads its note list again within 20 s and the palette no longer opens the removed note" {
+    Invoke-SyCase -Id "SY2" -Title "A sync on the command line while the app shows the repository" -Name "sync-cli" -Removed "gamma" -Way "cli"
 }
 
 # ---------------------------------------------------------------- mathlib, the repository of TN1, CN1, PF1, PF2 and GS11 to GS13
@@ -8582,6 +8840,246 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
         Stop-GuestApp
         Set-GuestSetting "backdrop.txt" "(none)" prefs
         Restore-GuestPanes $panesBefore
+    }
+}
+
+# ---------------------------------------------------------------- EF1 to EF3, the app's efficiency mode (0.10.0, a755ce3)
+# While the app is idle, its own process gets what Task Manager's "Efficiency mode" (the green leaf)
+# sets: idle priority and EcoQoS (win32::set_efficiency_mode), and its animations stand still
+# (motion::refresh). Idle is: the window minimized or hidden in the tray, at once; or on screen
+# without the focus, and with no pointer over it, for 30 s (UNFOCUSED_GRACE in efficiency.rs). The
+# focus, the window back on screen, the pointer over the window, or a press of a button on the tray
+# icon wake it at once; a press on the tray icon keeps it awake for 10 s (TRAY_GRACE). The backend,
+# codewiki.exe, keeps Normal priority, also when the app starts it while idle (a child inherits the
+# idle priority, so the app names NORMAL_PRIORITY_CLASS for it) and after an update's relaunch.
+#
+# What the script decides is what a program can read: the priority class and EcoQoS of the app and
+# of the backend, through guest\efficiency.ps1 (one JSON line for the processes of the names given:
+# GetPriorityClass, and GetProcessInformation with ProcessPowerThrottling, EcoQoS being the flag
+# PROCESS_POWER_THROTTLING_EXECUTION_SPEED in its control and state masks). That the animations stand
+# still is for the reader of the pictures. The rig does not set CODEWIKI_BACKDROP_DRIFT, which keeps
+# the animations running while idle (motion.rs) and changes nothing else (priority and EcoQoS are
+# set either way): in these cases the animations stand still while the app is idle, as for a user.
+#
+# Where the deadlines come from: the minimize, the close button and the pointer act at once (a few
+# seconds cover a slow guest and the click's own wait); the focus lost to the taskbar turns the app
+# idle 30 s later, so it must still be awake at 20 s and idle by 41 s (the 30 s are held, not
+# waited for); a press on the tray icon wakes it for 10 s, so it is awake after the press and idle
+# again within 16 s of the menu being closed. The holds are exact: they time a 30 s grace and must
+# not stretch with -Pace.
+function Get-GuestEfficiency {
+    param(
+        [string[]]$Name = @("codewiki-app", "codewiki"),
+        # Wait until the first process named -Of is "idle" (Idle priority and EcoQoS) or "normal".
+        [ValidateSet("", "idle", "normal")][string]$Until = "",
+        [string]$Of = "codewiki-app",
+        [double]$TimeoutSec = 0,
+        [string]$What = ""
+    )
+    # The script travels as text through the helper's in-process lane (no new powershell.exe for each
+    # look); its parameters are filled in the call.
+    $source = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot "guest\efficiency.ps1"))
+    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($source))
+    $limit = $TimeoutSec * $Pace
+    $seconds = $limit.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+    $call = "& ([scriptblock]::Create([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$encoded')))) -Names '$($Name -join ',')' -Until '$Until' -Of '$Of' -TimeoutSec $seconds"
+    $run = Invoke-GuestScript -InProcess -TimeoutSec ([int][math]::Ceiling($limit) + 60) -Script $call
+    if ($run.Output -notmatch '(?m)^efficiency=(.*)$') { throw "the guest's efficiency helper printed no result: $($run.Output) $($run.Stderr)" }
+    $state = $Matches[1] | ConvertFrom-Json
+    $programs = @($state.programs)
+    if ($Until) { Write-Timing -Kind wait -What $(if ($What) { $What } else { "$Of is $Until" }) -Sec $state.seconds -Deadline $limit -Met $state.reached }
+    [pscustomobject]@{
+        Reached = [bool]$state.reached; Seconds = [double]$state.seconds; Programs = $programs
+        App = @($programs | Where-Object { $_.name -eq "codewiki-app" } | Select-Object -First 1)[0]
+        Backends = @($programs | Where-Object { $_.name -eq "codewiki" })
+    }
+}
+
+# A program's state in words: "Idle priority, EcoQoS on (control 1, state 1)".
+function Format-Efficiency {
+    param($Program)
+    if (-not $Program) { return "not running" }
+    "$($Program.priority) priority, EcoQoS $(if ($Program.eco) { 'on' } else { 'off' }) (control $($Program.control), state $($Program.state))$(if ($Program.error) { ", Windows said: $($Program.error)" })"
+}
+
+# Whether every backend process listed (the one with the process id -ProcessId when given) has Normal
+# priority and no EcoQoS, and at least one is listed.
+function Test-EfficiencyBackend {
+    param($State, [int]$ProcessId = 0)
+    $backends = @($State.Backends | Where-Object { -not $ProcessId -or $_.pid -eq $ProcessId })
+    if ($backends.Count -eq 0) { return $false }
+    -not @($backends | Where-Object { $_.priority -ne "Normal" -or $_.eco }).Count
+}
+
+# The checks of an efficiency case, in the order made: -What says what was checked, -Detail what was read.
+function Get-EfficiencyVerdict {
+    param($Checks)
+    $failed = @($Checks | Where-Object { -not $_.Ok })
+    [pscustomobject]@{
+        Status = $(if ($failed.Count -eq 0) { "pass" } else { "fail" })
+        Text = (@($Checks | ForEach-Object { "$($_.What): $(if ($_.Ok) { 'ok' } else { 'FAILED' }) ($($_.Detail))" }) -join "; ")
+    }
+}
+
+# What each of EF1 to EF3 needs from the others: the install (C1, C5; with -Hardened S1, C1, C5, S3, D1).
+# Each starts the app on Home of the guest's copy of cw-core, which needs no wiki.
+Test-Case "EF1" "Efficiency mode: in front, minimized, backend started while idle, restored" "in front with the focus the app is at Normal priority without EcoQoS; minimized it is Idle with EcoQoS within seconds; its backend keeps Normal, also the one it starts again while idle; restored the app is Normal again" {
+    $checks = [System.Collections.Generic.List[object]]::new()
+    $check = { param($what, $ok, $detail) $checks.Add([pscustomobject]@{ What = $what; Ok = [bool]$ok; Detail = $detail }) }
+    $taken = @()
+    try {
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "home:"
+        [void](Wait-AppPage -TimeoutSec 20)
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        # a. In front, with the focus (Start-GuestApp gave it): awake. The backend the app started: Normal.
+        $front = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "the app in front is at Normal priority"
+        $taken += Shot "efficiency-in-front"
+        & $check "in front: the app is Normal without EcoQoS" $front.Reached (Format-Efficiency $front.App)
+        & $check "in front: the backend is Normal without EcoQoS" (Test-EfficiencyBackend $front) "$(@($front.Backends).Count) backend process(es): $(($front.Backends | ForEach-Object { "pid $($_.pid) " + (Format-Efficiency $_) }) -join ' / ')"
+        # b. Minimized with the title bar's button: idle at once. The pointer goes to the screen's corner,
+        # away from the window, so that nothing over it wakes the app while it is minimized.
+        $at = Send-TitleBarClick "minimize"
+        $screen = Get-GuestScreenSize
+        Move-Pointer -X ($screen.Width - 4) -Y ($screen.Height - 4)
+        $minimized = Get-GuestWindowInfo "codewiki-app"
+        $min = Get-GuestEfficiency -Until idle -TimeoutSec 5 -What "the minimized app is Idle with EcoQoS"
+        $taken += Shot "efficiency-minimized"
+        & $check "minimized: the click on the title bar's button at $at minimized the window" ($minimized -and $minimized.Minimized) (Format-Window $minimized)
+        & $check "minimized: the app is Idle with EcoQoS within 5 s" $min.Reached "after $($min.Seconds) s of looking: $(Format-Efficiency $min.App)"
+        & $check "minimized: the backend keeps Normal without EcoQoS" (Test-EfficiencyBackend $min) "$(($min.Backends | ForEach-Object { "pid $($_.pid) " + (Format-Efficiency $_) }) -join ' / ')"
+        # e. The backend ends while the app is idle; the app starts a new one at Normal priority.
+        $backendBefore = Get-GuestBackendState
+        if (-not $backendBefore) { throw "no backend.json while the app is open" }
+        Stop-GuestBackend
+        $backendAfter = Wait-NewBackend -Not $backendBefore.Pid
+        $relaunched = Get-GuestEfficiency
+        $newPid = if ($backendAfter) { $backendAfter.Pid } else { 0 }
+        & $check "relaunch: the app started a new backend after the old one ended" ($backendAfter -and $backendAfter.Pid -ne $backendBefore.Pid -and $backendAfter.Health -eq 200) "backend $($backendBefore.Pid) ended by force; then $($backendAfter.Pid), health $($backendAfter.Health)"
+        & $check "relaunch: the app was still idle when the new backend answered (else this proves nothing about a child of an idle app)" ($relaunched.App -and $relaunched.App.priority -eq "Idle" -and $relaunched.App.eco) (Format-Efficiency $relaunched.App)
+        & $check "relaunch: the new backend has Normal priority without EcoQoS" (Test-EfficiencyBackend $relaunched $newPid) "pid ${newPid}: $(Format-Efficiency (@($relaunched.Backends | Where-Object { $_.pid -eq $newPid })[0]))"
+        # Back: Alt+Tab, as W2 does it, and again when the first one did not bring it.
+        Send-Keys "alt+tab"; Wait-ScreenSettled -TimeoutSec 4
+        $restored = Get-GuestWindowInfo "codewiki-app"
+        if ($restored -and $restored.Minimized) {
+            Send-Keys "alt+tab"; Wait-ScreenSettled -TimeoutSec 4
+            $restored = Get-GuestWindowInfo "codewiki-app"
+        }
+        $woke = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "the restored app is at Normal priority"
+        Move-PointerToPage $restored
+        $taken += Shot "efficiency-restored"
+        & $check "restored: the window is back on screen" ($restored -and -not $restored.Minimized) (Format-Window $restored)
+        & $check "restored: the app is Normal without EcoQoS within 5 s" $woke.Reached "after $($woke.Seconds) s of looking: $(Format-Efficiency $woke.App)"
+        $verdict = Get-EfficiencyVerdict $checks
+        Add-Result -Id "EF1" -Title "Efficiency mode: in front, minimized, backend started while idle, restored" -Expect "Normal in front; Idle with EcoQoS minimized; the backend always Normal; Normal again restored" `
+            -Status $verdict.Status -Shots $taken -Output $verdict.Text `
+            -Observed "$($verdict.Text); read the screenshots in order: 1 the app in front on Home with its page drawn; 2 the app minimized: no CodeWiki window on the screen, its button in the taskbar; 3 the window back where it was, the page drawn and not frozen half way through an entrance (the animations stood still while it was minimized and run again); no CODEWIKI_BACKDROP_DRIFT is set, so the animations are still while idle"
+    } finally {
+        Stop-GuestApp
+    }
+}
+
+# A press of a button on the tray icon wakes the app for 10 s (TRAY_GRACE), also with the window
+# hidden; the left button also shows the window. The menu of the right button is the app's own, so it
+# is photographed and closed with Escape, as TR4 does.
+Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "with the window hidden in the tray the app is Idle with EcoQoS and its backend Normal; a right click on the tray icon wakes it for about 10 s; a left click shows the window and keeps it awake" {
+    $checks = [System.Collections.Generic.List[object]]::new()
+    $check = { param($what, $ok, $detail) $checks.Add([pscustomobject]@{ What = $what; Ok = [bool]$ok; Detail = $detail }) }
+    $taken = @()
+    try {
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "home:"
+        [void](Wait-AppPage -TimeoutSec 20)
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $front = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "the app in front is at Normal priority"
+        & $check "in front: the app is Normal without EcoQoS" $front.Reached (Format-Efficiency $front.App)
+        # c. The title bar's close button hides the window; the app stays in the tray.
+        $at = Send-TitleBarClick "close"
+        $hiddenWindow = Get-GuestWindowInfo "codewiki-app"
+        $hidden = Get-GuestEfficiency -Until idle -TimeoutSec 5 -What "the app hidden in the tray is Idle with EcoQoS"
+        $taken += Shot "efficiency-hidden-in-tray"
+        & $check "hidden: the click on the close button at $at left no window on screen" (-not $hiddenWindow) $(if ($hiddenWindow) { Format-Window $hiddenWindow } else { "no window on screen" })
+        & $check "hidden: the app is Idle with EcoQoS within 5 s" $hidden.Reached "after $($hidden.Seconds) s of looking: $(Format-Efficiency $hidden.App)"
+        & $check "hidden: the backend keeps Normal without EcoQoS" (Test-EfficiencyBackend $hidden) "$(($hidden.Backends | ForEach-Object { "pid $($_.pid) " + (Format-Efficiency $_) }) -join ' / ')"
+        # A right click: a button goes down on the icon, the menu opens, the window stays hidden. The app
+        # is awake for 10 s (the documented grace), and idle again once nothing else happens.
+        $icon = Send-GuestTrayClick -Button right
+        $pressedAt = Get-Date
+        $menuAwake = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "a right click on the tray icon wakes the app"
+        $taken += Shot "efficiency-tray-menu-awake"
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
+        $stillHidden = -not (Get-GuestWindowInfo "codewiki-app")
+        $again = Get-GuestEfficiency -Until idle -TimeoutSec 16 -What "the app is idle again after the tray's 10 s"
+        $afterPress = [math]::Round(((Get-Date) - $pressedAt).TotalSeconds, 1)
+        & $check "tray: the right click at ($($icon.X),$($icon.Y)) woke the app (Normal without EcoQoS) within 5 s" $menuAwake.Reached "after $($menuAwake.Seconds) s of looking: $(Format-Efficiency $menuAwake.App)"
+        & $check "tray: the window stayed hidden (the right button only opens the menu)" $stillHidden $(if ($stillHidden) { "no window on screen" } else { "a window is on screen" })
+        & $check "tray: the app is Idle again within 16 s of the menu being closed" $again.Reached "$afterPress s after the press, $(Format-Efficiency $again.App)"
+        # A left click shows the window: awake, in front.
+        $icon = Send-GuestTrayClick -Button left
+        $shown = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "a left click on the tray icon wakes the app"
+        $info = Get-GuestWindowInfo "codewiki-app"
+        Move-PointerToPage $info
+        $taken += Shot "efficiency-tray-click-shown"
+        & $check "tray: the left click at ($($icon.X),$($icon.Y)) showed the window" ($info -and -not $info.Minimized) (Format-Window $info)
+        & $check "tray: the app is Normal without EcoQoS within 5 s of the left click" $shown.Reached "after $($shown.Seconds) s of looking: $(Format-Efficiency $shown.App)"
+        $verdict = Get-EfficiencyVerdict $checks
+        Add-Result -Id "EF2" -Title "Efficiency mode: closed to the tray, woken by the tray icon" -Expect "Idle with EcoQoS in the tray; Normal after a press on the tray icon, Idle again within 16 s; Normal with the window shown by a left click" `
+            -Status $verdict.Status -Shots $taken -Output $verdict.Text `
+            -Observed "$($verdict.Text); read the screenshots in order: 1 no CodeWiki window on the screen (the app is in the tray; the first time, Windows' notification 'CodeWiki is still running' may show); 2 the app's tray menu open over the taskbar's corner, its rows from the greyed status lines down to Quit, the window still hidden; 3 the window back in front after the left click, the page drawn"
+    } finally {
+        Stop-GuestApp
+        try { Close-GuestTrayFlyout } catch { }
+    }
+}
+
+# The window stays on screen but another window has the focus (a click on the empty taskbar, as RV3 and
+# SF1 do it), and the pointer is away from it: 30 s later the app turns idle. The pointer over the window,
+# without a click, wakes it. The holds are exact: they time the 30 s grace.
+Test-Case "EF3" "Efficiency mode: no focus for 30 s, woken by the pointer" "a window on screen that lost the focus is awake at 20 s and Idle with EcoQoS after 30 s; the pointer moved over it, with no click, makes it Normal again within seconds" {
+    $checks = [System.Collections.Generic.List[object]]::new()
+    $check = { param($what, $ok, $detail) $checks.Add([pscustomobject]@{ What = $what; Ok = [bool]$ok; Detail = $detail }) }
+    $taken = @()
+    try {
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, "home:"
+        [void](Wait-AppPage -TimeoutSec 20)
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $window = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        if (-not $window) { throw "the app has no window" }
+        $front = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "the app in front is at Normal priority"
+        & $check "in front: the app is Normal without EcoQoS" $front.Reached (Format-Efficiency $front.App)
+        # d. The taskbar takes the focus; the pointer stays on the taskbar, away from the app's window.
+        Send-Click -X 60 -Y ([int](($window.Free.Bottom + $window.Screen.Height) / 2))
+        $lostAt = Get-Date
+        $info = Get-GuestWindowInfo "codewiki-app"
+        & $check "unfocused: the click on the taskbar took the focus and left the window on screen" ($info -and -not $info.Minimized -and -not $info.Foreground) $(if ($info) { "on screen, minimized $($info.Minimized), in front $($info.Foreground)" } else { "no window on screen" })
+        Hold-For 20 -Exact -Reason "EF3: the window has been without the focus and the pointer for 20 s; the grace is 30 s (UNFOCUSED_GRACE in efficiency.rs), so the app must still be awake"
+        $awake = Get-GuestEfficiency
+        $awakeAt = [math]::Round(((Get-Date) - $lostAt).TotalSeconds, 1)
+        $taken += Shot "efficiency-unfocused-awake"
+        & $check "unfocused: the app is still Normal $awakeAt s after the focus was lost" ($awake.App -and $awake.App.priority -eq "Normal" -and -not $awake.App.eco) (Format-Efficiency $awake.App)
+        $more = 31 - ((Get-Date) - $lostAt).TotalSeconds
+        Hold-For ([math]::Max($more, 1)) -Exact -Reason "EF3: the 30 s of the grace end here (efficiency.rs, UNFOCUSED_GRACE)"
+        $idle = Get-GuestEfficiency -Until idle -TimeoutSec 10 -What "the unfocused app is Idle with EcoQoS after its 30 s"
+        $idleAt = [math]::Round(((Get-Date) - $lostAt).TotalSeconds, 1)
+        $taken += Shot "efficiency-unfocused-idle"
+        Hold-For 4 -Exact -Reason "EF3: a second picture of the idle window, 4 s after the first, for the reader to see that nothing moves"
+        $taken += Shot "efficiency-unfocused-idle-later"
+        & $check "unfocused: the app is Idle with EcoQoS by $idleAt s after the focus was lost (30 s grace plus 10 s)" $idle.Reached "$(Format-Efficiency $idle.App)"
+        & $check "unfocused: the backend keeps Normal without EcoQoS" (Test-EfficiencyBackend $idle) "$(($idle.Backends | ForEach-Object { "pid $($_.pid) " + (Format-Efficiency $_) }) -join ' / ')"
+        # The pointer over the window, no click: awake at once.
+        Move-Pointer -X ($window.Left + [int]($window.Width / 2)) -Y ($window.Top + [int]($window.Height / 2))
+        $woke = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "the pointer over the window wakes the app"
+        $taken += Shot "efficiency-pointer-woken"
+        $after = Get-GuestWindowInfo "codewiki-app"
+        & $check "pointer: the app is Normal without EcoQoS within 5 s of the pointer moving over its window (no click)" $woke.Reached "after $($woke.Seconds) s of looking: $(Format-Efficiency $woke.App)"
+        & $check "pointer: the window still has no focus (the pointer woke it, not the focus)" ($after -and -not $after.Foreground) $(if ($after) { "in front $($after.Foreground)" } else { "no window on screen" })
+        $verdict = Get-EfficiencyVerdict $checks
+        Add-Result -Id "EF3" -Title "Efficiency mode: no focus for 30 s, woken by the pointer" -Expect "Normal at 20 s without the focus; Idle with EcoQoS by 41 s; Normal within 5 s of the pointer over the window" `
+            -Status $verdict.Status -Shots $taken -Output $verdict.Text `
+            -Observed "$($verdict.Text); read the screenshots in order: 1 the window on screen without the focus 20 s after the click on the taskbar (its title bar shows it is not the active window), page drawn; 2 the same window after 30 s, drawn as before, and 3 four seconds later: nothing in the page or the backdrop moves between 2 and 3 (animations stand still while idle; no CODEWIKI_BACKDROP_DRIFT is set); 4 the pointer in the middle of the window, still without the focus, the page drawn"
+    } finally {
+        Stop-GuestApp
     }
 }
 

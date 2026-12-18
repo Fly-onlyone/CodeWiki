@@ -56,8 +56,8 @@ and the reports of `report\vm-test-*`. "Case" is the case of `test-release.ps1` 
 | Find card: Escape, scroll above the start, position | 0.9.0 `986dce5`, `ee097ca`, `f05ae1f` | Find with a match at the first line and the last; Escape twice; resize while open | FB1, GS9 |
 | Many writers at once: note-writer agents, claims, one submit that names several files | 0.4.0 `414a5e8`, `5e2d371`, `8179805`; 0.9.0 `4b09bbf`, `0a4d116`, `b97d4cc` | Two agents list, claim and submit overlapping notes; no note stays waiting or claimed | EH, AE2 |
 | A client that leaves before its answer | 0.8.1 `3477147`; 0.4.0 `777dd03` | Start the MCP bridge, close its input at once; no error report, only a warning | ER1, ER9 |
-| A sync that someone else starts while the app shows the repository: an agent through the MCP bridge, `codewiki update` on the command line, a `git pull` that brings `obsidian\` | after 0.9.1 (the sidebar offered 334 removed notes for three hours; each click said "not found") | With the app open on a repo, delete a workflow file and sync from the command line, then delete another and sync through the bridge; within 10 seconds the sidebar and the palette no longer offer either note | none |
-| A file deleted while a sync reads the repository | after 0.9.1, Sentry CODEWIKI-Q (the update failed with an I/O error on the deleted file) | Start a sync of a large repo and delete files it listed while it runs; the sync ends and their notes go | none |
+| A sync that someone else starts while the app shows the repository: an agent through the MCP bridge, `codewiki update` on the command line, a `git pull` that brings `obsidian\` | after 0.9.1 `dc9285b`, `5c952f8` (the sidebar offered 334 removed notes for three hours; each click said "not found") | With the app open on a repo, delete a workflow file and sync from the command line, then delete another and sync through the bridge; within 10 seconds the sidebar and the palette no longer offer either note | SY1 (bridge), SY2 (command line) |
+| A file deleted while a sync reads the repository | after 0.9.1 `323e1ad`, Sentry CODEWIKI-Q (the update failed with an I/O error on the deleted file) | Start a sync of a large repo and delete files it listed while it runs; the sync ends and their notes go | SC2 |
 | The same notice twice, a news item that waits a minute | 0.4.0 `18e1672`, `0ac861a`, `2c2de14` | Two proposals replaced while the window is hidden; each is told once, at once | RV1, RV3, NW1 |
 
 ### Windows and processes
@@ -95,7 +95,7 @@ and the reports of `report\vm-test-*`. "Case" is the case of `test-release.ps1` 
 
 ## Messy fixtures the hunt needs
 
-`test-release.ps1` writes fixtures as text (`ConvertFrom-FixtureText`, `Get-FixtureWriter`, about line 4786) and
+`test-release.ps1` writes fixtures as text (`ConvertFrom-FixtureText`, `Get-FixtureWriter`, about line 5190) and
 copies `cw-core` (232 documents) and CRLF copies of it. Greps of 2026-12-16 found no case fixture for the rest.
 
 | Fixture | Made by the scripts today |
@@ -112,6 +112,8 @@ copies `cw-core` (232 documents) and CRLF copies of it. Greps of 2026-12-16 foun
 | Module cycles and glob re-exports | no |
 | Note with 30 diagrams, with a diagram of 5000 nodes | no |
 | A worktree beside and inside the checkout | yes (WK1) |
+| Three plain workflow files, one deleted, then synced by the bridge or the command line (SY1, SY2: `$syFixtureText`) | yes |
+| A repository whose scan takes long, with a last folder deleted while it reads (SC2: `guest\scan-race.ps1`, sizes at the top of the case) | yes |
 
 Write each as a generator in `scripts\vm\guest\` and copy it with `Copy-ToGuest`, so a case can reuse it.
 

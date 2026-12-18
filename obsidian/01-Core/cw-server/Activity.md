@@ -4,7 +4,7 @@ tags: [core, cw-server]
 
 # Activity
 
-> `Activity` struct defined in `cw_server::activity` with 4 methods.
+> `Activity` struct defined in `cw_server::activity` with 6 methods.
 
 ## What it does
 
@@ -25,18 +25,20 @@ Declared as `pub(crate) struct Activity`.
 Members:
 
 - `pub fn bridge_called(&self)` — record that an agent's MCP bridge called just now.
-- `pub fn notes_changed(&self)` — record that the notes that wait changed: a note was written, claimed, freed or reviewed, or an update ran.
+- `pub fn notes_changed(&self)` — record that a wiki's notes changed: a note was added, removed, written, claimed, freed or reviewed, or an update ran.
+- `pub fn vault_seen(&self, repo: &str, stamp: Stamp)` — take the stamp of `repo`'s manifest file. The first stamp seen of a repository only starts the record. It is taken when a client reads the note list and at every status, so no list a client holds is older than the record. A later stamp that differs counts as a change to the notes, once, because the vault was written without the backend. The backend's own writes change the file too, so one of its changes can move the counter twice (here and by `notes_changed`); a client then only reads its list once more.
+- `pub fn look_at_vault(&self, repo: &str, root: &Path)` — look at the manifest file of the vault of `repo`, whose folder is `root`, and take its stamp (`vault_seen`). This reads the file system: call it off the async runtime.
 - `pub fn begin_update(&self, repo: &str) -> UpdateGuard<'_>` — record an update of `repo` as running, from now until the guard is dropped. An update that waits for another one counts as running.
 - `pub fn report(&self) -> Value` — the body of `GET /v1/status`. `now` is this machine's clock, so that a client works with ages and its own clock does not matter.
 
 ## Depends on
 
-- [[Activity Module]] — uses `RunningUpdate`, `UpdateGuard`, `now`
-- [[cw-core]] — uses `VERSION`
+- [[Activity Module]] — uses `RunningUpdate`, `Stamp`, `UpdateGuard`, `now`
+- [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`, `VERSION`
 
 ## Used by
 
-- [[Notes Module (api)]] — from `list_explanations`, `write_explanation`, `write_note`
+- [[Notes Module (api)]] — from `list_explanations`, `list_notes`, `write_explanation`, `write_note`
 - [[Review Module (api)]] — from `approve_proposal`, `reject_proposal`, `review_proposal`
 - [[Api Module]] — from `backend_status`, `require_token`
 - [[Activity Module]] — from `UpdateGuard`
@@ -45,7 +47,7 @@ Members:
 
 ## Tested by
 
-2 tests inline in `crates/cw-server/src/activity.rs`.
+6 tests inline in `crates/cw-server/src/activity.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`

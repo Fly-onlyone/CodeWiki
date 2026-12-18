@@ -54,10 +54,10 @@ Defined at the crate root:
 
 - [[cw-core]] — uses `CLIENT_HEADER`, `MCP_CLIENT`, `VERSION`
 - [[Semantic Module]] — uses `behind`, `configure`, `set_inline_budget`
+- [[Service Module]] — uses `DOCUMENT_KINDS`, `open_existing_index_in`, `update_in`
 - [[Jobs (cw-server)]] — uses `close`, `default`, `status`
 - [[Repos Module]] — uses `mark_worktrees`, `prune_worktrees`
 - [[Proposal Module]] — uses `create`, `get`
-- [[Service Module]] — uses `DOCUMENT_KINDS`, `open_existing_index_in`
 - [[Error]] — uses `external`, `invalid`
 - [[LocalEmbedder]] — uses `LocalEmbedder`, `default`
 
@@ -67,7 +67,7 @@ Defined at the crate root:
 
 ## Tested by
 
-13 tests inline in the crate's source files.
+17 tests inline in the crate's source files.
 
 - [[Tests of cw-server]]
 - [[Tests of cw-server (api.rs)]]

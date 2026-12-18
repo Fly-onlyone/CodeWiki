@@ -29,6 +29,9 @@ The tray words come from small functions. `state_text` says what the app is doin
 - `const ACTIVE_FOR: u64` — an agent's MCP bridge that called within this many seconds is "active".
 - `pub const TOOLTIP_UNITS: usize` — the longest tooltip Windows shows, in UTF-16 units: the field holds 128 with its end mark.
 - `pub struct Backend` — what the backend last said it is doing.
+- `pub fn is_no_such_note(message: &str) -> bool` — whether the backend's answer to a request says that the wiki has no note of the name asked for, or that the note's file is gone: both start with the same words (`cw_wiki::query`).
+- `pub enum Missing` — why a note that the app's own list offered was not found, judged once the list and the status were read again.
+- `pub fn missing(listed: bool, list_rev: Option<u64>, now: Option<u64>) -> Missing` — judge a note the app listed and the backend did not find. `listed` says whether the list read again still has it, `list_rev` is the `notes_rev` the app knew when it asked for the list it showed, and `now` the one the backend answers after the new list was read.
 - `pub enum Bridge` — when an agent's MCP bridge last called the backend.
 - `pub fn parse(body: &Value) -> Backend` — read the body of `GET /v1/status`. Times are ages by the backend's own clock (`now`), so that a backend on another machine with another clock reads the same.
 - `rises` — the repositories whose count of waiting proposals went up from `before` to `after`: each with its id, its new count and how much it rose, by id. Only a repository in both counts; with no `before`, which is the first answer, there is nothing to compare and so no rise.
@@ -46,13 +49,13 @@ The tray words come from small functions. `state_text` says what the app is doin
 
 ## Used by
 
-- [[codewiki-app]] — from `AppView`, `take_status`, `tray_snapshot`
+- [[codewiki-app]] — from `AppView`, `note_not_found`, `open_note_as`, `take_status`
 - [[Review Module]] — from `news`
 - [[Tray Module]] — from `tooltip`
 
 ## Tested by
 
-10 tests inline in `crates/codewiki-app/src/status.rs`.
+12 tests inline in `crates/codewiki-app/src/status.rs`.
 
 ```sh
 cargo test -p codewiki-app status::

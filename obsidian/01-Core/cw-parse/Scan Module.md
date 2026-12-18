@@ -35,23 +35,23 @@ Then `link_imports` ([[Lang Module]]) sorts out Python, Java, Kotlin, C# and Go 
 - `pub struct WorkflowFile` — A workflow file directly in `.github/workflows`, read.
 - `fn is_workflow_path(path: &str) -> bool` — whether `path` is a `.yml` or `.yaml` file directly in `.github/workflows`.
 - `fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile>` — read the workflow files among `paths`, sorted by path. A file that is not text or cannot be read gets an entry with a problem.
+- `fn left_the_scan(path: &str)` — note that a listed file was gone when the scan came to read it. The listing is older than the read by up to minutes on a big repository, so a file deleted meanwhile is a deleted file, not a failed scan. Only "not found" counts: a file that is locked for a moment must still fail the scan, or its wiki notes would be retired.
 - `fn counted_size(bytes: &[u8]) -> usize` — the size of `bytes` with every `\r\n` counted as one byte.
 - `fn relative(root: &Path, path: &Path) -> Option<String>` — Repo-relative path with forward slashes.
 - `const IGNORE_FILE: &str` — the file that names what CodeWiki leaves out of a repository, written like a `.gitignore`.
 - `pub struct Unlisted` — what `list_files` never lists, told from a repo-relative path alone, without a walk: the vault, a folder of `SKIP_DIRS`, a `.git` link, and what the `.codewikiignore` at the root names. A change to such a path cannot change the wiki. It is not the whole of what the walk leaves out: `.gitignore`, a `.codewikiignore` in a folder below the root and Go's `vendor` are not asked. A path this does not cover may therefore still be left out, so a caller that takes "not covered" for "may matter" errs on the safe side only.
 - `pub fn list_files(root: &Path) -> Result<Vec<String>>` — list indexable files under `root`, sorted, honoring `.gitignore`.
-- `fn inner_doc(source: &str) -> String` — leading `//!` documentation of a file.
 - `fn merge_partial(first: &mut Symbol, part: &Symbol)` — the parts of a C# partial type are one symbol. The part that says most about it stands for it: the one with the documentation comment, then the one that lists the base types. What another part carries, its attributes and a comment the first lacks, is added.
 - `fn first_seen(seen: &mut HashMap<String, usize>, qualified: &str, at: usize) -> bool` — whether `qualified` is new, and if so, note that its symbol goes at `at`.
 - `fn merge_package(symbols: &mut [Symbol], at: usize, part: &Symbol)` — the parts of a Go package are one module. The file that stands for it is the first one that is not a test file, and its documentation is the first comment any file of the package has above its `package` clause.
 - `pub fn scan_repo(root: &Path) -> Result<RepoFacts>` — scan the whole repository at `root`.
+- `fn scan_listed(root: &Path, paths: &[String]) -> Result<RepoFacts>` — scan the files `paths` names, as the repository at `root` has them now.
 - `struct Scan<'a>` — what the scan reads about the whole repository before it parses a file, and what it has gathered from the files so far.
 - `fn read_crates(root: &Path, paths: &[String]) -> Result<Vec<CrateInfo>>` — the crates of the repository, from its `Cargo.toml` files.
 - `fn read_go_modules(root: &Path, paths: &[String]) -> GoBuild` — the Go modules of the repository name the packages inside them, and what they require tells which imports leave the repository.
 - `fn read_go_names(root: &Path, paths: &[String]) -> HashMap<String, String>` — the names the Go packages give themselves tell what an import is called.
-- `fn assert_same_edges(reference: &Resolved, resolved: &Resolved)` — tests: the edges of the indexed search are those of the full search.
 
-And 2 more items.
+And 4 more items.
 
 ## Depends on
 
@@ -77,7 +77,7 @@ And 2 more items.
 
 ## Tested by
 
-33 tests inline in `crates/cw-parse/src/scan.rs`.
+35 tests inline in `crates/cw-parse/src/scan.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap/js_py.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
@@ -90,6 +90,7 @@ cargo test -p cw-parse --lib scan::tests::js_ts::
 cargo test -p cw-parse --lib scan::tests::jvm::
 cargo test -p cw-parse --lib scan::tests::
 cargo test -p cw-parse --lib scan::tests::python::
+cargo test -p cw-parse --lib scan::tests::removed::
 cargo test -p cw-wiki --test health
 cargo test -p cw-wiki --test pipeline
 cargo test -p cw-wiki --test testmap

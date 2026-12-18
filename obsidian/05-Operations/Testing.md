@@ -18,8 +18,8 @@ cargo test --workspace
 ```
 
 ```text
-Files with tests: 221
-Tests: 1791
+Files with tests: 222
+Tests: 1802
 Source files no test reaches: 19
 .github/scripts/upstream_check.py
 crates/codewiki-app/src/app/init.rs
@@ -59,7 +59,7 @@ The repository has these kinds of tests.
 - [[Tests of cw-client]] — 1 test
 - [[Tests of cw-embed]] — 20 tests
 - [[Tests of cw-server]] — 6 tests
-- [[Tests of cw-server (api.rs)]] — 54 tests
+- [[Tests of cw-server (api.rs)]] — 57 tests
 - [[Tests of cw-wiki]] — 114 tests
 - [[Tests of cw-wiki (pipeline.rs)]] — 130 tests
 

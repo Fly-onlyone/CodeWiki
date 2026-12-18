@@ -139,7 +139,7 @@ And 34 more items.
 
 ## Tested by
 
-493 tests inline in the crate's source files.
+495 tests inline in the crate's source files.
 
 ```sh
 cargo test -p codewiki-app

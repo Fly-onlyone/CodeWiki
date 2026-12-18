@@ -36,7 +36,7 @@ This file handles the projects of the app: the repositories the backend knows, w
 - `pub(crate) fn reach(attempt: connection::Attempt, register: bool) -> Result<Reached, String>` — reach a backend as `attempt` allows and list its repositories. With `register`, also register the folder the app was started on; failure there is not fatal, the user may have other repositories. Blocks; run it off the UI thread.
 - `pub(crate) fn load_notes(backend: &Backend, id: &str) -> Result<(Value, Value), String>` — the notes of repository `id` and its proposals. Blocks; run it off the UI thread.
 - `pub(crate) fn read_auto_explain() -> Option<cw_core::auto_explain::Count>` — how many notes auto explaining explains in a session, or `None` while it is off: `auto-explain.txt` and `auto-explain-count.txt` in the data directory, which the app reads itself, as it does the folders kept from agents.
-- `pub(crate) fn parse_notes(value: &Value) -> Vec<NoteInfo>` — internal function, returns `Vec<NoteInfo>`; called by `AppView::take_notes`.
+- `pub(crate) fn parse_notes(value: &Value) -> Vec<NoteInfo>` — internal function, returns `Vec<NoteInfo>`; called by `AppView::note_not_found`, `AppView::reload_note_list`, `AppView::take_notes`.
 - `listed` — the projects Home lists from `repos`. A worktree is no project; the one that is open (`current`) is still shown, so that Home says where the app is. A project's row says how many worktrees it has, counted in `all`. Home's list, its search and the keys of the search all go by this.
 
 ## Depends on

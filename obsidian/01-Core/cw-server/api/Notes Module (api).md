@@ -45,10 +45,10 @@ Plain handlers open the repository with `Repo::open` and call `cw_wiki::query`. 
 - [[Explanations Module]] — uses `Brief`, `Outcome`, `Queue`, `Scope`
 - [[Claims]] — uses `claim`, `expire`, `others`, `release`
 - [[Api Module]] — uses `Api`, `blocking`, `lock_claims`
+- [[Activity]] — uses `look_at_vault`, `notes_changed`
 - [[Repo (api)]] — uses `index`, `open`
 - [[Repos Module (api)]] — uses `approve_everything`
 - [[Service Module]] — uses `index_notes`
-- [[Error]] — uses `invalid`
 
 ## Used by
 

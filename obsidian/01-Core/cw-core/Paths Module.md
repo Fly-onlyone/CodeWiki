@@ -54,10 +54,10 @@ Says where CodeWiki keeps per-user files and which file holds a repository's ind
 - [[Tests of codewiki]] — `crates/codewiki/tests/proposals_cli.rs`
 - [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
-- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/settings.rs`
+- [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/agents.rs`, `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/settings.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
-- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`
-- and 11 more
+- [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`
+- and 12 more
 
 ```sh
 cargo test -p cw-core --lib paths::
@@ -67,7 +67,6 @@ cargo test -p cw-embed --test wire
 cargo test -p cw-server --test api
 cargo test -p cw-server --test embed_job
 cargo test -p cw-wiki --test agentdocs
-cargo test -p cw-wiki --test briefing
 ```
 
 ## What the tests protect

@@ -58,7 +58,7 @@ Submodules: [[Analysis Module (api)]], [[Notes Module (api)]], [[Query Module (a
 - [[Settings Module (api)]] — uses `cancel_embed_job`, `embed_models`, `read_embed_job`, `read_settings`
 - [[Review Module (api)]] — uses `approve_proposal`, `decide_proposals`, `get_proposal`, `list_proposals`
 - [[cw-core]] — uses `CLIENT_HEADER`, `MCP_CLIENT`, `VAULT_DIR`, `VERSION`
-- [[Error]] — uses `Error`, `external`, `user_message`
+- [[Activity]] — uses `bridge_called`, `look_at_vault`, `notes_changed`, `report`
 
 ## Used by
 

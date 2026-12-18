@@ -8,7 +8,7 @@ tags: [moc, core, cw-server]
 
 ## Notes
 
-- [[Activity]] — `Activity` struct defined in `cw_server::activity` with 4 methods.
+- [[Activity]] — `Activity` struct defined in `cw_server::activity` with 6 methods.
 - [[Activity Module]] — what the backend is doing right now, for `GET /v1/status`.
 - [[Api Module]] — routes and handlers.
 - [[AppState]] — `AppState` struct defined in `cw_server`.
@@ -27,7 +27,7 @@ tags: [moc, core, cw-server]
 - [[ServerConfig]] — `ServerConfig` struct defined in `cw_server`.
 - [[Settings Module (cw-server)]] — what the settings routes do: describe the settings in effect, and change the saved ones.
 - [[Tests of cw-server]] — tests of the `cw-server` crate in `crates/cw-server/tests`: 1 file, 6 tests.
-- [[Tests of cw-server (api.rs)]] — tests of the `cw-server` crate in `crates/cw-server/tests/api.rs` and the files it holds as modules: 8 files, 54 tests.
+- [[Tests of cw-server (api.rs)]] — tests of the `cw-server` crate in `crates/cw-server/tests/api.rs` and the files it holds as modules: 8 files, 57 tests.
 - [[Workspace Module (cw-server)]] — views across every repository the backend manages.
 
 ## Folders

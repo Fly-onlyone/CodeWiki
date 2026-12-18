@@ -25,7 +25,7 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries that were regi
 - `pub struct RepoEntry` — public struct; used by `ListedRepo`, `add`, `add_repo`, `embed_all` and 9 more.
 - `fn main_of(root: &Path) -> Option<String>` — the id of the main checkout `root` is a linked worktree of, if it is one.
 - `fn file(data_dir: &Path) -> PathBuf` — private function, returns `PathBuf`; called by `load`, `save`.
-- `pub fn load(data_dir: &Path) -> Result<Vec<RepoEntry>>` — public function, returns `Result<Vec<RepoEntry>>`; called by `add`, `embed_all`, `get`, `git_hook` and 8 more.
+- `pub fn load(data_dir: &Path) -> Result<Vec<RepoEntry>>` — public function, returns `Result<Vec<RepoEntry>>`; called by `add`, `backend_status`, `embed_all`, `get` and 9 more.
 - `fn save(data_dir: &Path, repos: &[RepoEntry]) -> Result<()>` — private function, returns `Result<()>`; called by `add`, `mark_worktrees`, `prune_worktrees`, `remove`.
 - `pub fn add(data_dir: &Path, path: &str) -> Result<RepoEntry>` — add a repository by path. Adding the same path twice returns the existing entry.
 - `pub fn mark_worktrees(data_dir: &Path) -> Result<()>` — mark the entries that are linked worktrees and were registered before worktrees were told apart. Asks git once for each unmarked entry whose folder exists, so it runs at the backend's start, not on each listing.
@@ -46,8 +46,8 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries that were regi
 - [[Repos Module (api)]] — from `ListedRepo`, `add_repo`, `get_repo`, `git_hook`
 - [[Workspace Module (cw-server)]] — from `open`, `repo_contracts`, `summarize`, `workspace`
 - [[Embed Job Module]] — from `embed_all`, `embed_repo`, `resume`
+- [[Api Module]] — from `backend_status`, `pending_proposals`
 - [[cw-server]] — from `serve`
-- [[Api Module]] — from `pending_proposals`
 - [[Repo (api)]] — from `open`
 
 ## Tested by

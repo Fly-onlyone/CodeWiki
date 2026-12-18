@@ -36,7 +36,7 @@ Members:
 - [[codewiki]] — from `a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called`, `a_backend_that_does_not_answer_costs_its_budget_and_the_card_still_comes`, `a_backend_that_runs_adds_who_imports_the_file`, `a_broken_list_is_reported_and_left_alone`
 - [[cw-server]] — from `a_backend_that_starts_behind_tries_once`, `a_changed_file_puts_the_explanation_behind`, `a_line_from_a_newer_version_does_not_hide_the_other_notes`, `a_linked_worktree_is_filed_under_its_repository_and_forgotten_when_gone`
 - [[Settings Module (cw-core)]] — from `ALL`, `EMBED_MODEL`, `EMBED_PROVIDER`, `LEMONADE_KEY`
-- [[Scan Module]] — from `a_workflow_file_has_one_size_whatever_its_line_endings`, `a_workflow_file_over_the_limit_gets_a_problem`, `a_workflow_file_that_is_not_text_and_too_large_is_too_large_in_both_line_endings`, `fixture`
+- [[Scan Module]] — from `a_file_removed_during_the_scan_is_left_out`, `a_file_that_cannot_be_read_still_fails_the_scan`, `a_workflow_file_has_one_size_whatever_its_line_endings`, `a_workflow_file_over_the_limit_gets_a_problem`
 - [[Settings]] — from `clear`, `field`, `put`, `secret`
 - [[Settings Module (cw-server)]] — from `ADDRESS_KEYS`, `EMBEDDER_KEYS`, `apply`, `change`
 - [[Own Project Tests Module]] — from `a_file_is_read_against_the_call_and_never_on_another_machine`, `a_file_that_changed_since_its_note_was_written_is_stale`, `a_vault_without_notes_or_a_note_text_is_no_wiki`, `the_wiki_of_a_project_answers_for_a_file_from_the_vault_alone`

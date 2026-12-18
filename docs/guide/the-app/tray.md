@@ -24,6 +24,14 @@ Windows 11 puts a new icon behind the ^ arrow of the taskbar. Drag the icon onto
 
 If Windows refuses a tray icon, closing the window ends the app.
 
+## While you work elsewhere
+
+CodeWiki steps aside while nobody uses it. When its window is hidden in the tray or minimized, and when the window has been without the focus and the pointer for 30 seconds, the app puts its own process into Windows' efficiency mode. Task Manager then shows the green leaf beside CodeWiki. The animations of the window stand still for that time.
+
+The app wakes at once when you come back to it: the window in front, the pointer over the window, or a click on the tray icon.
+
+The backend keeps its full speed, so a coding agent that asks CodeWiki is not slowed.
+
 ## The tray icon
 
 * **Click the icon** to open the window again, as you left it.

@@ -58,6 +58,9 @@ and the reports of `report\vm-test-*`. "Case" is the case of `test-release.ps1` 
 | A client that leaves before its answer | 0.8.1 `3477147`; 0.4.0 `777dd03` | Start the MCP bridge, close its input at once; no error report, only a warning | ER1, ER9 |
 | A sync that someone else starts while the app shows the repository: an agent through the MCP bridge, `codewiki update` on the command line, a `git pull` that brings `obsidian\` | after 0.9.1 `dc9285b`, `5c952f8` (the sidebar offered 334 removed notes for three hours; each click said "not found") | With the app open on a repo, delete a workflow file and sync from the command line, then delete another and sync through the bridge; within 10 seconds the sidebar and the palette no longer offer either note | SY1 (bridge), SY2 (command line) |
 | A file deleted while a sync reads the repository | after 0.9.1 `323e1ad`, Sentry CODEWIKI-Q (the update failed with an I/O error on the deleted file) | Start a sync of a large repo and delete files it listed while it runs; the sync ends and their notes go | SC2 |
+| A listed file that became something else while a sync reads the repository: a folder of the same name, a locked file | 0.10.0's first candidate (the hunt of 2026-12-18: `Access is denied. (os error 5)` failed the update when a folder took a file's name) | Start a sync of a large repo; replace files it listed by folders of their names: the sync ends. Hold a file open for one program alone: the sync fails and says which file | SC3 |
+| The pointer reaches a title bar button from outside the window and leaves the same way; the window is hidden to the tray under the pointer | open since before 0.9.1, seen 2026-12-18: the button stays lit, and the X is drawn faint after close-to-tray and a show from the tray, until the pointer comes into the window (the windowing library's leave from the caption area; ROADMAP, Known issues) | Glide from above the window onto X and back up; click X, show from the tray with the pointer on the desktop | none |
+| An error line above the page that a later event answers | 0.10.0's first candidate (the hunt of 2026-12-18: 'not found ... A sync will update the wiki' stayed after the sync) | Delete a note's file by hand, click its row, then sync from outside: the line goes with the list that is read again | none (by hand) |
 | The same notice twice, a news item that waits a minute | 0.4.0 `18e1672`, `0ac861a`, `2c2de14` | Two proposals replaced while the window is hidden; each is told once, at once | RV1, RV3, NW1 |
 
 ### Windows and processes
@@ -113,7 +116,7 @@ copies `cw-core` (232 documents) and CRLF copies of it. Greps of 2026-12-16 foun
 | Note with 30 diagrams, with a diagram of 5000 nodes | no |
 | A worktree beside and inside the checkout | yes (WK1) |
 | Three plain workflow files, one deleted, then synced by the bridge or the command line (SY1, SY2: `$syFixtureText`) | yes |
-| A repository whose scan takes long, with a last folder deleted while it reads (SC2: `guest\scan-race.ps1`, sizes at the top of the case) | yes |
+| A repository whose scan takes long, with a last folder deleted while it reads, or its files replaced by folders of their names (SC2, SC3: `guest\scan-race.ps1`, sizes at the top of the case) | yes |
 
 Write each as a generator in `scripts\vm\guest\` and copy it with `Copy-ToGuest`, so a case can reuse it.
 

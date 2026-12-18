@@ -1,4 +1,5 @@
-# Case SC2: a file deleted while `codewiki update` reads the repository. Runs in
+# Cases SC2 and SC3: a file deleted, or replaced by a folder of its name (-ReplaceWithFolder),
+# while `codewiki update` reads the repository. Runs in
 # the test guest under Windows PowerShell 5.1, started by the case with -File.
 #
 # The scan lists the repository's files once and then reads them in sorted
@@ -31,7 +32,10 @@ param(
     # Seconds after the start of the update at which zz_late is deleted.
     [double]$DeleteAfterSec = 3,
     # Seconds the update may take at most; it is ended by force after that.
-    [int]$TimeoutSec = 900
+    [int]$TimeoutSec = 900,
+    # Case SC3: do not delete src\zz_late; delete each of its files and put a folder of the same
+    # name in its place. The read of a folder answers "Access is denied. (os error 5)" on Windows.
+    [switch]$ReplaceWithFolder
 )
 $ErrorActionPreference = "Stop"
 $plain = New-Object System.Text.UTF8Encoding $false
@@ -100,7 +104,15 @@ function Invoke-Update($root) {
     while (-not $process.HasExited -and $clock.Elapsed.TotalSeconds -lt $DeleteAfterSec) { Start-Sleep -Milliseconds 50 }
     $endedBefore = $process.HasExited
     if (-not $endedBefore) {
-        Remove-Item -LiteralPath (Join-Path $root 'src\zz_late') -Recurse -Force
+        $late = Join-Path $root 'src\zz_late'
+        if ($ReplaceWithFolder) {
+            foreach ($file in @(Get-ChildItem -LiteralPath $late -File)) {
+                Remove-Item -LiteralPath $file.FullName -Force
+                New-Item -ItemType Directory -Path $file.FullName | Out-Null
+            }
+        } else {
+            Remove-Item -LiteralPath $late -Recurse -Force
+        }
         $deletedAt = [math]::Round($clock.Elapsed.TotalSeconds, 2)
     }
     $finished = $process.WaitForExit($TimeoutSec * 1000)
@@ -157,7 +169,7 @@ $run = Invoke-Update $Dir
 "ended before the delete: $($run.EndedBefore)"
 "update exit: $($run.Exit)"
 "update seconds: $($run.Seconds)"
-"I/O error in the output: $([bool]($run.Text -match 'I/O error|os error [23]|cannot find the (file|path)'))"
+"I/O error in the output: $([bool]($run.Text -match 'I/O error|os error [235]|cannot find the (file|path)|Access is denied'))"
 "left out lines: $(@($run.Text -split "`r?`n" | Where-Object { $_ -match 'was removed while the repository was scanned' }).Count)"
 "zz_late notes after: $(Get-LateNotes $Dir)"
 "notes: $(@(Get-ChildItem -LiteralPath (Join-Path $Dir 'obsidian') -Recurse -File -Filter '*.md' -ErrorAction SilentlyContinue).Count)"

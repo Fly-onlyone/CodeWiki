@@ -11,6 +11,11 @@
 # restored checkpoint with these lines, cut to its shortest steps, and then
 # written as a case of the test script.
 #
+# A long action, or one with quotes in it, is kept in a file and handed over
+# as text: -Do (Get-Content -Raw step.ps1). A command line loses its single
+# quotes on the way in. A guest script of more than a few lines is copied to
+# the guest and run with -File: sent as text it can come back with no output.
+#
 # The guest must be running already, with the app installed: run the test
 # script with -Only <its install cases> -KeepRunning first. This script neither
 # restores nor stops the guest; end the hunt with -Stop.
@@ -62,8 +67,9 @@ $printed = ""
 $failed = $null
 if ($Do) {
     try {
-        # Dot-sourced, so that the action sees the helpers and the settings above.
-        $printed = (. ([scriptblock]::Create($Do)) | Out-String).Trim()
+        # In a scope of its own: the action sees the helpers and the settings
+        # above, and a variable it sets (`$log`, `$number`) is not this script's.
+        $printed = (& ([scriptblock]::Create($Do)) | Out-String).Trim()
     } catch {
         $failed = "$($_.Exception.Message)"
     }

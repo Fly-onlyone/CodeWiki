@@ -32,9 +32,9 @@ Imported by 44 source files. Main users:
 
 The app asks the backend over HTTP and gets a `Value`. A page function then reads fields by name, for example `value["nodes"].as_array()`. The functions in `live.rs`, `pages.rs`, `review.rs` and `settings_pages.rs` take a `&Value` and return a page or a list of rows. Home is the exception: `home_page` takes a typed `HomeInput`. `graph.rs` builds `GraphData` from JSON in `from_json`.
 
-The crate root keeps several answers as loose `Value`s. `parse_repos` splits the repository list into present and missing folders. `take_status` parses the status poll. The queue of waiting notes is a `Value` in `AppView::waiting`; `None` means it has not been read yet.
+The crate root keeps several answers as loose `Value`s. `parse_repos` splits the repository list into present and missing folders. `take_status` parses the status poll. The queue of waiting notes is a `Value` in `AppView::waiting`; `None` means it has not been read yet. When the status's `notes_rev` differs from `rev_seen`, `take_status` reads the waiting notes and the note list again. `list_rev` keeps the `notes_rev` the shown list was read at.
 
-The review queue is read from JSON too. `pending` in `review.rs` keeps the proposals whose `status` is `pending` and gives each a `Kind` from its `kind` text: `agent`, `retire`, or anything else as a sync. `held_in` reads an optional `held` object. `retire_notes` reads the paths under `proposal.retire` of a proposal's detail. The status answer's proposal ids, when the backend sends them, become sets of ids that `arrivals` compares.
+The review queue is read from JSON too. `pending` in `review.rs` keeps the proposals whose `status` is `pending` and gives each a `Kind` from its `kind` text: `agent`, `retire`, or anything else as a sync. `held_in` reads an optional `held` object. `retire_notes` reads the paths under `proposal.retire`. The status answer's proposal ids become sets of ids that `arrivals` compares.
 
 Writing goes the other way with `json!`. The review view sends `{"keep": ...}` when a retire proposal is approved and an empty object otherwise. The settings view sends a change as `{section: {field: value}}`, where a secret's value is `{"set": ...}` or `{"remove": true}`.
 

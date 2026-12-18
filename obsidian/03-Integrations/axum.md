@@ -50,12 +50,12 @@ The git webhook cannot send that token. It is signed instead. `webhook_signed` a
 - Log levels: server errors are warnings, health checks stay at debug, refused or slow requests (over one second) are info.
 - The webhook answers 202 and runs the update afterwards. Without a webhook secret it answers 404, not 401.
 - Updates, whether from the update route or the webhook, share one write lock. A second update waits, yet is already counted as running.
-- `/v1/status` never waits long for the proposal count. A repository not counted in time, or whose vault cannot be read, is left out.
+- `/v1/status` never waits long. It looks at each vault's manifest file and counts the pending proposals, each within one time limit. What is not done in time is left out of that answer and finishes in the background.
 - When `settings_writable` is false, the embed job routes answer 403, and a refused reembed starts nothing.
 - The note route answers 404 for an unknown note, a path that tries to leave the vault, and a note whose file was deleted outside the app until the next sync. A bad `view` value is 400.
 - The test map and impacted tests routes add the vault path of a test file's suite note when the vault can be read. Otherwise the answer comes with no note paths.
 - Route parameters use the `{id}` form of this axum version.
-- A test that builds the router should first configure the embedder with no model server, or an update may call a real one. Tests keep `configure_embedder` a no-op, since tests share one process.
+- A test that builds the router should first configure the embedder with no model server, or an update may call a real one.
 
 ## See also
 

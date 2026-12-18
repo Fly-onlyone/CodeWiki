@@ -18,9 +18,13 @@ This file handles the projects of the app: the repositories the backend knows, w
 
 `reach` connects to a backend (a full start, or a probe only), optionally registers the folder the app was started on, and lists the repositories with `registered_repos`. `parse_repos` splits the list into those whose folders exist and those that are missing. A backend too old to say counts every folder as present.
 
-`open_folder` shows the folder prompt, and `open_repo_folder` registers the path off the UI thread, takes the new list and opens the repository. `select_repo` is the switch: it checks `can_leave`, remembers the repository as recent, loads its folder state, clears the old notes, filters, history and extra tabs, then calls `refresh`. `refresh` loads notes and proposals with `load_notes` and lands as `Landing` says: stay, wiki map, the launch's view, or review. A repository with no notes lands on Home, which offers a sync.
+`open_folder` shows the folder prompt, and `open_repo_folder` registers the path off the UI thread, takes the new list and opens the repository. `select_repo` is the switch: it checks `can_leave`, remembers the repository as recent, loads its folder state, then clears the old notes, `list_rev`, filters, history and extra tabs, and calls `refresh`.
 
-`open_startup_view` maps the launch argument to a page or command, so other tools can open the app on a view: `home:`, `graph:`, `review:`, `agent:`, `edit:`, `palette:`, `settings:`, `file:`, the names `startup_command` knows (such as `health:` or `waiting:`), or a note name. A word with a colon that names no view (`names_no_view`) opens Home with an error line, not a blank note page.
+`refresh` notes the `notes_rev` the app knows, loads notes and proposals with `load_notes`, and lands as `Landing` says: stay, wiki map, the launch's view, or review. A repository with no notes lands on Home, which offers a sync.
+
+Two functions keep the loaded notes. `take_note_list` stores only the note list, with the `notes_rev` it was read at (`list_rev`), and refilters the sidebar. The status poll uses it when `notes_rev` moves, so the proposals stay as they were and a proposal is not counted as known before its notice. `take_notes` calls it and then also takes the proposals and records them as loaded, so those of the app's own sync are no news.
+
+`open_startup_view` maps the launch argument to a page or command: `home:`, `graph:`, `review:`, `agent:`, `edit:`, `palette:`, `settings:`, `file:`, the names `startup_command` knows (such as `health:`), or a note name. A word with a colon that names no view (`names_no_view`) opens Home with an error line.
 
 `listed` builds Home's project rows. A worktree is no project, except the open one, and a project row counts its worktrees.
 
@@ -66,7 +70,8 @@ No test file reaches this code within three steps.
 - Leaving a page with unsaved edits is refused with "Save or discard your edits first." for open, switch and forget.
 - A launch that names only the open repository changes nothing, and clears `asked` so the next launch is not mistaken for it.
 - A mistyped view such as `xyz:` is told as an error on Home. A drive such as `C:` and `file:` are not taken for a mistyped view.
-- New proposals are counted from what was just loaded, so those of the app's own sync are no news.
+- `list_rev` is reset when another repository is opened, so a note list of the old repository is never judged against the new one's count.
+- Only `take_notes` counts proposals as loaded. Do not use it for a list read because the notes changed.
 - The index finds no test file that reaches this code, although tests of `parse_repos`, `startup_command` and `names_no_view` sit in the app's own test file.
 
 ## See also

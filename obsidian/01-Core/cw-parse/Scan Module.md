@@ -18,15 +18,17 @@ This module walks a whole repository and produces every structural fact the inde
 
 `list_files` walks the folder with the `ignore` crate. It honors `.gitignore` and a `.codewikiignore` file, skips `.git`, `target`, `node_modules` and a few more, skips the top-level vault folder and a Go `vendor` folder that has a `modules.txt`, and returns a sorted list.
 
-`Unlisted` answers the same question for one path without a walk. `covers` says whether a repo-relative path is a `.git` entry, inside the vault, inside a skipped folder, or named by the root `.codewikiignore`. A caller uses it to tell that a changed path cannot change the wiki. It knows less than the walk, so "not covered" only means "may matter".
+`Unlisted` answers the same question for one path without a walk. It knows less than the walk, so "not covered" only means "may matter".
 
-`scan_repo` first reads every `Cargo.toml` through `parse_manifest` in [[Workspace Module]]; a broken manifest is skipped. Then it prepares what some languages need from other files: the TypeScript configs (`JsRepo`), the Python import roots (`PythonRoots`), the Go modules, and a plan for C and C++ (`CPlan`).
+`scan_repo` is `list_files` followed by the private `scan_listed(root, paths)`, which scans exactly the paths it is given. First it reads every `Cargo.toml` through `parse_manifest` in [[Workspace Module]]; a broken manifest is skipped. Then it prepares what some languages need from other files: the TypeScript configs, the Python import roots, the Go modules, and a plan for C and C++.
 
-For each file it records a path, hash, byte count and line count and parses it by language. Symbols that share a qualified name are merged or dropped: C# partial types go through `merge_partial`, Go packages through `merge_package`, and anything else keeps the first. C and C++ symbols are put together afterwards, because a declaration and its definition stand in different files.
+For each file it records a path, hash, byte count and line count and parses it by language. Symbols with the same qualified name are merged or dropped: C# partial types go through `merge_partial`, Go packages through `merge_package`, anything else keeps the first. C and C++ symbols are put together afterwards, because a declaration and its definition stand in different files.
 
-Then `link_imports` ([[Lang Module]]) sorts out Python, Java, Kotlin, C# and Go imports, a [[Resolver]] is built, and `resolve` returns the edges and outside uses.
+Then `link_imports` ([[Lang Module]]) sorts out the imports, a [[Resolver]] is built, and `resolve` returns the edges and outside uses.
 
-`read_workflows` picks the `.yml` and `.yaml` files directly in `.github/workflows` and reads each with `parse_workflow` from [[Actions Module]]. It judges the size before decoding, counting each `\r\n` as one byte, so a file gets one verdict in either line ending. A file that is too large, not UTF-8 or unreadable gets an entry with a problem sentence. Entries are sorted by path.
+`read_workflows` reads the `.yml` and `.yaml` files directly in `.github/workflows` with `parse_workflow` from [[Actions Module]]. A file that is too large, not UTF-8 or unreadable gets an entry with a problem sentence.
+
+On a big repository the listing can be minutes older than the reads. When a listed file is not found at the moment it is read (a manifest, a source file or a workflow), the scan leaves it out: no file record, no crate, no workflow entry. `left_the_scan` logs this at Info.
 
 ## Items
 
@@ -98,22 +100,19 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The tests in `crates/cw-parse/src/scan/tests/`, one file per language group, write fixture repositories into temporary folders and run `scan_repo` or `list_files` on them. They are the broadest tests of the parser crate, because they cross every language and the resolver.
+The tests in `crates/cw-parse/src/scan/tests/`, one file per language group, write fixture repositories into temporary folders and run `scan_repo`, `scan_listed` or `list_files` on them. They are the broadest tests of the parser crate, because they cross every language and the resolver.
 
-In a test build, `scan_repo` can resolve a second time with the glob search switched to visit every glob target (`COMPARE_WITH_FULL_GLOBS`), and it asserts that both runs give the same edges and outside uses. A fixture that turns this on proves that the glob index of the [[Resolver]] changes no answer.
+In a test build, `scan_repo` can resolve a second time with the glob search switched to visit every glob target, and it asserts that both runs give the same edges and outside uses. That proves the glob index of the [[Resolver]] changes no answer.
 
 They hold in place:
 
-- What the walk lists: files named by `.codewikiignore`, the vault at the root, `target`, `node_modules` and similar are left out, and a nested folder called `obsidian` or a file called `target` is kept. `Unlisted::covers` never covers a path the walk lists.
-- A Rust fixture with two crates gives the right crates, symbols, doc text, edges with confidence, and the outside use of `serde`.
-- Scanning twice gives the same facts.
+- What the walk lists: files named by `.codewikiignore`, the vault at the root, `target`, `node_modules` and similar are left out; a nested folder called `obsidian` is kept. `Unlisted::covers` never covers a path the walk lists.
+- A Rust fixture with two crates gives the right crates, symbols, doc text, edges with confidence and outside uses. Scanning twice gives the same facts.
 - Per language, names, packages and imports link, and clean fixtures leave `files_with_errors` empty.
-- Names do not match across languages, and a call edge keeps its first place.
-- Workflow files are found only directly in `.github/workflows` with a `.yml` or `.yaml` ending, come back in path order, and a non-UTF-8 file gets a problem. A file over the size limit gets the same sentence in LF and CRLF form.
+- Workflow files are found only directly in `.github/workflows`, come back in path order, and a size verdict is the same in LF and CRLF form.
+- A listing older than the files: a source file, a manifest and a workflow that are gone are left out, and no record, not even an edge from a file that imported one, names them. A listed path that cannot be read as a file, here a folder, still fails the scan.
 
-The `cw-wiki` tests use `scan_repo` only to feed the wiki. The health tests scan small fixture crates, and one writes a `.gitignore` with `dist/` to check that skipped build output is not reported as drift.
-
-Left unprotected: the source size limit, non-UTF-8 source files, and the whole-scan failure on one unreadable file. A nested ignore file is not covered.
+Left unprotected: the source size limit, non-UTF-8 source files, a nested ignore file, and a file that vanishes between the size check and the read of a source file.
 
 ## Gotchas
 

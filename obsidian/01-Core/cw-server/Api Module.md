@@ -18,17 +18,17 @@ This is the HTTP face of the backend. `routes` builds one axum router with every
 
 `routes` makes two groups. The protected group sits under `/v1` behind `require_token`, which wants an `Authorization: Bearer` token and compares it in constant time. A request that also carries the MCP client header counts as a bridge call, and only after the token passed. Outside that layer sit `/v1/health` and `/v1/hooks/git`. The webhook proves itself by signature instead.
 
-The whole router is wrapped by `log_request` and `trace_request`. The log shows method, path, status and time, never the query, headers or body. `request_level` picks the level: a server error is Warn, a refused or slow request (1 second or more) is Info, and the rest, with `/v1/health`, is Debug. The trace is a Sentry transaction, only while error reports are on, named by method and route, and it skips `/v1/health` and `/v1/status`, which clients poll.
+The whole router is wrapped by `log_request` and `trace_request`. The log shows method, path, status and time, never the query, headers or body. `request_level` picks the level: a server error is Warn, a refused or slow request (1 second or more) is Info, and the rest is Debug. The trace is a Sentry transaction, only while error reports are on, named by method and route. It skips `/v1/health` and `/v1/status`.
 
-Handlers do blocking work (SQLite, files, parsing) through `blocking`, which uses `spawn_blocking`. An error becomes JSON `{error}` through `ApiError`: not found is 404, invalid data is 400, anything else is 500 and is logged at Error. A 400 carries the bare reason, without the "invalid data:" prefix, because clients show it in a banner.
+Handlers do blocking work through `blocking`, which uses `spawn_blocking`. An error becomes JSON `{error}` through `ApiError`: not found is 404, invalid data is 400 with the bare reason, anything else is 500 and is logged at Error.
 
 Writes take the shared write lock. `run_update` registers a running update first, so a waiting update still shows as running, then takes the lock, updates, runs `embed_job::after_update`, and calls `notes_changed`.
 
-`backend_status` answers `/v1/status`: the activity report, the embedding job, the pending proposals per repository, and `notes_rev`, which tells a client when to list waiting notes again.
+`backend_status` answers `/v1/status`. It expires claims that ran out, without waiting for the claims lock. Then it looks at the manifest file of every registered vault (`look_at_vault`, in `spawn_blocking`, under a timeout of `pending::WAIT`), so that a vault written without the backend moves `notes_rev` before the report is built. After that it adds the embedding job and the pending proposals per repository.
 
-`git_hook` checks the secret (GitHub HMAC or GitLab token), matches the pushed repository name to a registered folder, and answers 202. The update runs detached, because git hosts wait only seconds.
+`git_hook` checks the secret (GitHub HMAC or GitLab token), matches the pushed repository to a registered folder, and answers 202. The update runs detached.
 
-The explanation routes list and lend waiting notes under one claims lock, so two agents never get the same note. See [[Claims]] and [[Activity]].
+The explanation routes list and lend waiting notes under one claims lock. See [[Claims]] and [[Activity]].
 
 ## Items
 
@@ -106,7 +106,8 @@ Unprotected: the lock order, the constant-time token comparison, the webhook siz
 - Never add the query, headers or body to `log_request` or `trace_request`. They hold search text, notes and the bearer token.
 - A 400 answer has no "invalid data:" prefix, so a client that matches on that prefix will not find it. A 500 keeps the full text of its error.
 - `backend_status` uses `try_lock` on the claims, so it never waits. If a lister holds them, expiry is skipped.
-- `/v1/status` never fails and never waits long for the proposal count. A slow count is left out of that answer.
+- `/v1/status` never fails and never waits long. A slow look at the vaults or a slow proposal count is cut off at `pending::WAIT`. The work goes on in the background and the next status counts it.
+- Every status request reads one file stamp per registered repository. The backend's own writes can move `notes_rev` twice, so a client reads its list once more.
 - `write_explanation` answers 200 for every outcome, even a list of faults, because a client keeps only one line of an error.
 - The embedding routes answer 403 when settings are not writable here, meaning the backend listens beyond this machine.
 - The webhook body is limited to 25 MB.

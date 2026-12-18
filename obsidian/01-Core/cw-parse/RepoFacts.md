@@ -16,7 +16,9 @@ tags: [core, cw-parse]
 
 ## How it works
 
-`scan_repo` lists the files of the repository, then builds a `Scan` that first reads what must be known about the whole repository before any file is parsed: crate manifests, JavaScript and TypeScript configuration, Python source roots, Go modules and package names, and the plan for C and C++ headers. Then each file is parsed in turn. A file bigger than the source size limit is recorded with an empty hash and no lines and is not parsed. Symbols are added once for each qualified name, and parts of one C# partial type or one Go package are merged into one symbol. After all files, the scan settles the C family, resolves the edges, and reads the workflow files in `.github/workflows` (sorted by path; a file that cannot be read gets an entry with a problem). The `RepoFacts` is returned.
+`scan_repo` lists the files of the repository, then hands the list to `scan_listed`, which builds a `Scan`. It first reads what must be known about the whole repository before any file is parsed: crate manifests, JavaScript and TypeScript configuration, Python source roots, Go modules and package names, and the plan for C and C++ headers. Then each file is parsed in turn. A file bigger than the source size limit is recorded with an empty hash and no lines and is not parsed. Symbols are added once for each qualified name, and parts of one C# partial type or one Go package are merged into one symbol. After all files, the scan settles the C family, resolves the edges, and reads the workflow files in `.github/workflows` (sorted by path; a file that cannot be read gets an entry with a problem). The `RepoFacts` is returned.
+
+The listing can be older than the reads by minutes. A listed file that is not found when the scan reads it, whether manifest, source or workflow, is left out: it has no file record, no crate and no workflow entry, so the facts describe the files that are there.
 
 ## Items
 
@@ -72,6 +74,7 @@ They check the effects of the facts more than the struct itself. Very large repo
 
 - `files_with_errors` means the facts of those files may be partial, not that the scan failed.
 - Workflow files are read only directly in `.github/workflows`, with a `.yml` or `.yaml` ending, not in subfolders.
+- A file deleted during the scan is absent from every list, and the scan still succeeds. Any other read error fails the whole scan instead of giving partial facts.
 - The struct has no `Clone`; users take what they need from it.
 - Order matters: symbols and edges are resolved only after every file was parsed, so partial scans of a single file do not give the same edges.
 

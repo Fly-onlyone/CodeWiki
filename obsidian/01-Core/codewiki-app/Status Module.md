@@ -8,7 +8,7 @@ tags: [core, codewiki-app, module]
 
 ## What it does
 
-The backend answers `GET /v1/status` with what it is doing: which wikis it updates, when an agent's MCP bridge last called, the embedding job, and which review proposals wait. This module reads that answer and puts it into the words of the tray tooltip and the first rows of the tray menu. It also hands the proposal counts and ids to [[Review Module]], which decides what is news. Every function depends only on its arguments, so the words can be tested without a backend or a tray.
+The backend answers `GET /v1/status` with what it is doing: which wikis it updates, when an agent's MCP bridge last called, the embedding job, which review proposals wait, and `notes_rev`, a count of every change to the wikis' notes. This module reads that answer and puts it into the words of the tray tooltip and the first rows of the tray menu. It hands the proposal counts and ids to [[Review Module]], which decides what is news. It also judges a note that the app's own list offered and the backend did not find: was that a deleted file, a click before the poll, or a defect? Every function depends only on its arguments, so it can be tested without a backend or a tray.
 
 ## Source
 
@@ -16,13 +16,17 @@ The backend answers `GET /v1/status` with what it is doing: which wikis it updat
 
 ## How it works
 
-`parse` reads the body into a `Backend`: repositories being updated, how long ago the MCP bridge last called, the embedding job text, proposal counts per repository (`proposals`), the ids of the waiting proposals per repository (`pending`), and a notes revision number. Ages are computed from the backend's own `now`, so a backend on another machine with a different clock gives the same result. A field an older backend does not send stays `None`. `pending` is `None` from a backend that only counts (0.7.0 and older). The ids tell what a count cannot: a proposal that took the place of another.
+`parse` reads the body into a `Backend`: repositories being updated, how long ago the MCP bridge last called, the embedding job text, proposal counts per repository (`proposals`), the ids of the waiting proposals (`pending`), and `notes_rev`. Ages are computed from the backend's own `now`, so a backend on another machine gives the same result. A field an older backend does not send stays `None`.
 
-The tray words come from small functions. `state_text` says what the app is doing: its own busy label first, then Backend not running, then Idle or Updating wiki (naming the repository when it is not the open one). `state_with_job` swaps Idle for the embedding job text. `mcp_text` says active when a bridge called within five minutes, else idle with the age from `ago`.
+The tray words come from small functions. `state_text` says what the app is doing: its own busy label first, then Backend not running, then Idle or Updating wiki. `state_with_job` swaps Idle for the embedding job text. `mcp_text` says active when a bridge called within five minutes, else idle with the age from `ago`. `tooltip` joins app name, repository, state and MCP into one line; when it is too long, only the repository name is shortened, with an ellipsis. `cut_utf16` cuts by UTF-16 units and never inside a character. `rises` lists repositories whose proposal count went up.
 
-`tooltip` joins app name, repository, state and MCP into one line. When it is too long, only the repository name is shortened, with an ellipsis, so state and MCP stay readable. `cut_utf16` cuts by UTF-16 units and never inside a character.
+A note that the list offered but the backend does not find is told by `is_no_such_note`, which checks the backend's message. The app then reads the list and the status again and calls `missing`:
 
-`rises` compares two proposal counts and lists repositories whose count went up. [[Review Module]] uses it when the backend sends no ids.
+- `FileGone` when the new list still has the note: its file was removed outside CodeWiki.
+- `Unannounced` when the list lost the note while `notes_rev` stood still since the list was asked for. Nothing told the app, so this is a defect.
+- `BeforeThePoll` in every other case, including a missing count: the click came before the poll read the list again.
+
+Only `Unannounced` is reported as an error.
 
 ## Items
 
@@ -65,23 +69,25 @@ cargo test -p codewiki-app status::
 
 Every function here is pure, so the tests feed hand-written JSON and strings and compare the exact words. They hold:
 
-- Reading the status body: times become ages by the backend's own clock, a call ahead of that clock reads as just now, no bridge call is `Never`, and a body of the wrong shape names nothing. Missing fields from an older backend stay `None`, and a revision number of zero is kept.
-- Proposals: counts are read per repository, a count that is no number is dropped, and the ids are read as sets with entries that are no list or no id dropped. A backend that only counts gives no ids.
-- `rises`: only a repository known before and with a higher count is listed, the first answer is a baseline, and a fall or a new repository is no rise.
-- The embedding job is worded only for the embedding phase, and other phases say nothing. It replaces Idle in the tray state but never another state.
-- The bridge words: active up to five minutes, then idle with an age in minutes, hours or days, and the words for never, old backend and unknown.
-- The state words, including the app's own busy label coming first and how updates of the open or other repositories are named.
-- The tooltip: full form with and without a repository, only the repository name is shortened, with an ellipsis, to exactly the limit, one unit over is enough to shorten, and a cut never splits a character, also for characters that take two units.
+- Reading the status body: times become ages by the backend's own clock, a call ahead of that clock reads as just now, no bridge call is `Never`, and a body of the wrong shape names nothing. Fields from an older backend stay `None`, and a `notes_rev` of zero is kept.
+- Proposals: counts and ids are read per repository, and entries of the wrong shape are dropped. A backend that only counts gives no ids.
+- `rises`: only a repository known before and with a higher count is listed; the first answer is a baseline.
+- The message of a missing note is told from a missing repository and from a backend that does not answer.
+- `missing`: a note still listed is a gone file, whatever the count; a changed or reset count, or one that is unknown on either side, is before the poll; only a note gone from the list with an equal count is unannounced.
+- The embedding job is worded only for the embedding phase, and replaces Idle but no other state.
+- The bridge words, the state words, and the tooltip: only the repository name is shortened, to exactly the limit, and a cut never splits a character.
 
-Not protected: that the app calls these at the right time, how often the status is polled, and the real tray. The limit is checked against the code's own constant, so a wrong constant would pass.
+Not protected: that the app calls these at the right time, how often the status is polled, and the real tray. The tooltip limit is checked against the code's own constant.
 
 ## Gotchas
 
 - The tooltip limit is 127 UTF-16 units, not characters or bytes. Windows holds 128 with its end mark.
-- With no earlier count, `rises` returns nothing, so the first answer never counts as news. A repository present in only one of the two counts is also skipped.
+- With no earlier count, `rises` returns nothing, so the first answer never counts as news. A repository present in only one of the two counts is skipped.
 - A count that rises misses a proposal that replaced another. That is why `pending` carries the ids.
-- An older backend may omit proposals, ids, bridge or job fields. Each maps to a safe default (unknown, no counts).
-- The proposal counts and ids can lack repositories the backend did not count in time on slow storage.
+- An older backend may omit proposals, ids, bridge, job or `notes_rev` fields. Each maps to a safe default.
+- `missing` leans to the harmless verdict: if the app knows no `notes_rev` for its list, or the backend sends none, the answer is `BeforeThePoll`, never `Unannounced`.
+- A backend that restarted counts `notes_rev` from zero again, which differs from the old number and so reads as a change.
+- `is_no_such_note` matches the start of the backend's wording (`not found: note '`). A change to that message in `cw_wiki::query` breaks the match.
 - A bridge call that the backend's clock puts in the future reads as just now.
 
 ## See also

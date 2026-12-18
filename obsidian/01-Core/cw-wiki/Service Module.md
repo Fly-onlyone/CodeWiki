@@ -89,6 +89,8 @@ The health tests are an example. They index small Rust crates and then expect de
 
 The briefing tests show the freshness rules around `is_stale`: a wiki missing, behind the code or up to date, a folder without git not called stale, a linked worktree judged from the main checkout, and a note that waits to be retired not counted as a note of the wiki and not searchable after `index_notes`. A test shows that an index that was never built is not opened as an empty one by the background job path. The embed job tests of the server run `update` and the embedding that follows it.
 
+The server's agents tests use `update_in` once to make a wiki the way the command line does, without the backend, and then check that the backend notices the vault change in its notes revision.
+
 Left unprotected: nothing checks `reindex` and `index_notes` as separate steps against each other, the early `built` key after a later failure, the summary that `update_in` logs, or a vault folder that cannot be read. A change there may pass every test that only needs a built index.
 
 ## Gotchas
@@ -98,6 +100,7 @@ Left unprotected: nothing checks `reindex` and `index_notes` as separate steps a
 - The `built` key is set early in `reindex`, right after facts and metrics are stored. A later failure, such as in the vector refresh or git mining, may leave the index marked as built with search documents missing.
 - A note waiting to be retired is not searchable after `index_notes`, even though its file is still in the vault.
 - Vector refresh runs inside `reindex` and `index_notes`, and a slow model can make them take minutes unless an inline budget is set.
+- The scan inside `reindex` leaves out a listed file that was deleted while it ran, instead of failing. Any other read error still fails the scan, so a file locked for a moment does not retire its notes.
 
 ## See also
 

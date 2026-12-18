@@ -24,7 +24,7 @@ The shared state of the HTTP server. It is a clonable handle to one `Inner` valu
 - `write_lock`, which serializes repository list changes and vault updates;
 - `settings_lock`, a second lock for settings changes;
 - `stop`, a `Notify` that `POST /v1/shutdown` fires;
-- `activity`, for `GET /v1/status`;
+- `activity`, for `GET /v1/status`: running updates, the last bridge call, `notes_rev` and the stamp of each vault's manifest file;
 - `claims`, the waiting notes lent to agents;
 - `jobs`, the background embedding job;
 - `proposals`, the count of pending proposals per repository;

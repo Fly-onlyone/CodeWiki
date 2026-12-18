@@ -22,7 +22,7 @@ tags: [core, cw-server]
 - `write_lock` serializes writers: repository list changes, note writes and wiki updates. Startup also takes it to tidy worktree entries.
 - `settings_lock` serializes settings changes. It is separate because an update holds `write_lock` for minutes.
 - `stop` is woken by `POST /v1/shutdown`, and `serve` then ends.
-- `activity` is the live status board, see [[Activity]].
+- `activity` is the live status board: running updates, the last bridge call, `notes_rev`, and the stamp of each vault's manifest file. See [[Activity]].
 - `claims` lends waiting notes to agents, see [[Claims]].
 - `jobs` is the background embedding job, see [[Jobs (cw-server)]].
 - `proposals` caches the pending proposal counts, see [[Pending Module]].

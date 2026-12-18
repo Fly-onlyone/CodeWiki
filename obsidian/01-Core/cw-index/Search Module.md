@@ -83,9 +83,9 @@ Inline tests run real searches on an in-memory index. They hold these promises:
 - A one-letter query reads only as many rows as the limits allow.
 - `documents` gives back only the kinds asked for, and replacing one kind leaves the others.
 
-The other test files only use search as a side effect. The embedding job tests in `crates/cw-server/tests/embed_job.rs` and the wiki tests fill the index through an update and call no search, so a break in the table would show there as a failed update. They check no ranking.
+The API test in `crates/cw-server/tests/api/agents.rs` saves an explanation through the routes, then searches for a word only the new text holds, and finds the note at once. The embedding job tests and the other wiki tests fill the index through an update and check no ranking.
 
-What they leave unprotected: the snippet text, the exact weight of five and of `TIER_BONUS` (only the order is checked), and very long queries.
+Left unprotected: the snippet text, the exact weight of five and of `TIER_BONUS` (only the order is checked), and very long queries.
 
 ## Gotchas
 

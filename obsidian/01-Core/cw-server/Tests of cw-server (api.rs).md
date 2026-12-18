@@ -14,7 +14,9 @@ It guards what a search returns. A search with no kind answers with notes, symbo
 
 It also guards the lending of waiting notes to agents: a note listed for one agent is held back from another, the same agent asking again keeps its notes, a bad agent name is refused, a saved note frees its claim and moves the notes revision shown in the status, and a submission with faults keeps its claim.
 
-It guards secrets (a saved key is never shown) and refusals that change nothing (a setting the environment sets cannot be changed; a server open beyond this machine takes no changes). It guards the embedder's Test route and its model lists too. A server that is down, or that refuses the connection, is reported in plain words as one that does not answer at its address, and the list then has no models. These are in-process tests of the whole router with real files in temporary folders, plus a few with a real listening socket. The background embedding job is not tested here; `crates/cw-server/tests/embed_job.rs` does that.
+It guards the notes revision (`notes_rev`) against changes the backend did not make. A vault whose manifest is rewritten by another program moves the revision at the next status. So does a vault rewritten after a client read its list, because the read of the list is where the watch starts. A vault nobody touched leaves the revision where it was.
+
+It guards secrets (a saved key is never shown) and refusals that change nothing (a setting the environment sets cannot be changed; a server open beyond this machine takes no changes). It guards the embedder's Test route and its model lists too. These are in-process tests of the whole router with real files in temporary folders, plus a few with a real listening socket. The background embedding job is not tested here; `crates/cw-server/tests/embed_job.rs` does that.
 
 ## Source
 
@@ -70,12 +72,13 @@ Run one test alone by adding its name to the command in `Tests`.
 ## Gotchas
 
 - The worktree, retire-proposal and webhook-related tests need `git` on the path.
-- Settings tests pass a fake environment function, so the real process environment is not read. A test that wants an env value must say so through that function. Each harness also calls `no_model_server` first, so an update never calls an embedding server named by the machine's environment.
-- The embedder is one slot for the whole process and the tests run in parallel. That is why `host()` turns `configure_embedder` off: a test that pointed it at a stand-in would change what another test's search or update sees. A search test therefore asserts a word-form match only in text mode. The default mode is asserted only for what no embedder can move: a note whose title was typed stays first.
+- Settings tests pass a fake environment function, so the real process environment is not read. Each harness also calls `no_model_server` first, so an update never calls an embedding server named by the machine's environment.
+- The embedder is one slot for the whole process and the tests run in parallel. That is why `host()` turns `configure_embedder` off. A search test therefore asserts a word-form match only in text mode. The default mode is asserted only for what no embedder can move: a note whose title was typed stays first.
 - The full flow test is long and covers many routes in one function, so a failure there may come from an earlier step.
 - The stand-in embedding server answers one request with a fixed reply, so the tests do not show how a real server behaves.
 - The webhook test waits for the background update by polling the status; a slow machine can make it take seconds.
 - The claim tests lean on an update leaving notes waiting. If the wiki rules change so that none wait, they fail for that reason, not a bug in claims.
+- The `notes_rev` tests rewrite the manifest by appending a newline, so that its length changes. They do not depend on the clock's resolution, and they would not notice a change that keeps the same length and the same time.
 
 ## See also
 

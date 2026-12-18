@@ -8,7 +8,7 @@ tags: [core, cw-server]
 
 ## What it does
 
-`Activity` is the backend's in-memory status board. Other parts of the server tell it when a bridge calls, when notes change, and when an update starts. `GET /v1/status` reads it through `report`.
+`Activity` is the backend's in-memory status board. Other parts of the server tell it when a bridge calls, when notes change, and when an update starts. It also watches each wiki's manifest file, so that a change made without the backend is noticed. `GET /v1/status` reads it through `report`.
 
 ## Source
 
@@ -16,7 +16,11 @@ tags: [core, cw-server]
 
 ## How it works
 
-Three kinds of state sit inside. `last_bridge_call` is an atomic time stamp, set by `bridge_called`. `notes` is an atomic counter that `notes_changed` raises by one. A client that sees the number move asks for the notes again. `updates` is a mutex-guarded list, filled by `begin_update`, which returns a guard. Dropping the guard removes the entry. `report` turns all of it into JSON with the version, the current time, the running updates, the last bridge call and `notes_rev`. See [[Activity Module]] for the guard and the clock helper.
+Four kinds of state sit inside. `last_bridge_call` is an atomic time stamp, set by `bridge_called`. `notes` is an atomic counter that counts every change to a wiki's notes, whoever made it. `updates` is a mutex-guarded list, filled by `begin_update`, which returns a guard. Dropping the guard removes the entry. `vaults` holds the last stamp seen of each repository.
+
+A stamp is the modified time and length of `obsidian/.codewiki/notes.jsonl`, or `None` when the file is absent. `look_at_vault` reads it from disk and passes it to `vault_seen`. The first stamp of a repository only starts the record. A later stamp that differs calls `notes_changed`. So `codewiki update` on the command line, or a `git pull` that brings `obsidian/`, moves the counter too.
+
+A client that sees `notes_rev` move reads its note list again. `report` turns the state into JSON: the version, the current time, the running updates, the last bridge call and `notes_rev`. See [[Activity Module]] for the guard and the clock helper.
 
 ## Items
 
@@ -66,19 +70,21 @@ They hold in place:
 
 - A running update shows in the report until its guard is dropped, with one entry for each update, also for the same repository. Dropping a guard removes only that entry.
 - A new `Activity` reports no updates and no bridge call. A bridge call sets `last_call` to a positive time that is not after `now`, and the report names the version.
-- Over HTTP, `/v1/status` needs the token, and only a request that carries the bridge's client name and the right token counts as a bridge call: the app's own calls, a wrong token and the open health check do not.
-- An update, even one that failed on an unknown repository, is no longer listed once it ended.
-- `notes_rev` goes up when an update ran, when notes are claimed and when a note is saved.
+- The first stamp of a vault moves nothing. A different stamp moves `notes_rev` once, and the same stamp again does not. A manifest that appears or vanishes counts as a change. Two repositories are told apart.
+- Over HTTP, `/v1/status` needs the token, and only a request that carries the bridge's client name and the right token counts as a bridge call.
+- An update, even one that failed, is no longer listed once it ended.
 
 The embedding job tests read `/v1/status` only for the `model_job` field, not for this struct.
 
-Left unprotected: the counters use relaxed ordering and no test runs two threads against them. The loss of state at a restart is not tested. No test checks `notes_changed` for a review or a proposal, which the doc comment lists as causes.
+Left unprotected: the counters use relaxed ordering and no test runs two threads against them. `look_at_vault` reading a real file is not tested here, only `vault_seen` with made-up stamps. The loss of state at a restart is not tested.
 
 ## Gotchas
 
 - Counters use relaxed atomic ordering. They are hints for clients, not a lock.
 - `report` sends `now` so clients compute ages from the server clock, not their own.
-- State is lost on restart.
+- State is lost on restart. After a restart the first stamp of each vault only starts the record.
+- The backend's own writes change the manifest file too, so one change can move `notes_rev` twice: once by `notes_changed`, once by the stamp. A client then reads its list once more, which is harmless.
+- `look_at_vault` reads the file system: call it off the async runtime.
 
 ## See also
 

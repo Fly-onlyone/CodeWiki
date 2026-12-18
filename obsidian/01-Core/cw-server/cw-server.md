@@ -10,7 +10,7 @@ tags: [core, cw-server]
 
 cw-server is the HTTP API of the CodeWiki backend. It serves data only, with no web frontend. The app, the MCP bridge and git hosts talk to it. Every route except `/v1/health` needs `Authorization: Bearer <token>`. `/v1/hooks/git` is signed with the webhook secret instead, because a git host cannot send the token.
 
-`POST /v1/shutdown` stops the server; the app calls it on quit and before an update replaces the programs. `GET /v1/status` reports running updates, the last bridge call, waiting proposals per repository, and `notes_rev`. That counter moves when a vault or a claim changes, so clients know when to list waiting notes again.
+`POST /v1/shutdown` stops the server; the app calls it on quit and before an update replaces the programs. `GET /v1/status` reports running updates, the last bridge call, waiting proposals per repository, and `notes_rev`. That counter moves whenever a wiki's notes change, whoever made the change, or a claim on a waiting note changes. A change made without the backend, such as `codewiki update` on the command line or a `git pull`, is found by looking at each vault's manifest file when the status is asked. So clients know when to list their notes again.
 
 ## Source
 

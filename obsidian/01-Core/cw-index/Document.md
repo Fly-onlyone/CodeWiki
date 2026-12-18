@@ -60,11 +60,13 @@ cargo test -p cw-wiki --test explanations
 
 The inline tests hold what a stored document promises. Documents come back for the kinds asked for, in the order they were written, whole and equal to what went in. A kind that has none gives an empty list. Replacing documents of one kind leaves the other kinds in place, and replacing with nothing clears that kind. A document is found by its title and body, and by a prefix of a word, including words with underscores. Input that looks like search syntax is read as plain words.
 
-The tests also hold the order of the hits. A note titled like the query comes first, however the query is cased, spaced or ended with `.md`. A symbol name or a file path typed exactly keeps its place at the top. Notes whose titles hold the words come before matches in text only. A title with non-ASCII letters is still found among many other title matches, and a one-letter query reads only a bounded number of rows.
+The tests also hold the order of the hits. A note titled like the query comes first, however the query is cased, spaced or ended with `.md`. An exact symbol name or file path keeps its place at the top. Notes whose titles hold the words come before matches in text only. A title with non-ASCII letters is still found among many other title matches.
 
-The embedding job tests in `crates/cw-server/tests/embed_job.rs` run an update on a small repository and then a background job that reads every stored document and embeds it with a stand-in embedder. They check that all documents get a vector, that a cancelled job leaves the rest to the next one, and that a failing embedder leaves documents waiting. The wiki test files build indexes from small repositories, so they fill the table through the same calls, but their checks are about notes, briefings, contracts, coverage and git history, not about the table.
+The agent routes test in `crates/cw-server/tests/api/agents.rs` saves an explanation through the API, then searches for a word only the new text holds, and finds the note at once. So a saved explanation reaches the documents.
 
-What they leave unprotected: a kind that is written but not listed in the first argument of `replace_documents` (the gotcha in this note) has no test, and neither does a document with an odd character in its key.
+The embedding job tests in `crates/cw-server/tests/embed_job.rs` run an update, then a background job that embeds every stored document with a stand-in embedder. They check that all documents get a vector, that a cancelled job leaves the rest to the next one, and that a failing embedder leaves documents waiting. The other wiki test files fill the table through the same calls, but check notes, briefings, contracts, coverage and git history, not the table.
+
+Left unprotected: a kind that is written but not listed in the first argument of `replace_documents` (the gotcha in this note), and a document with an odd character in its key.
 
 ## Gotchas
 

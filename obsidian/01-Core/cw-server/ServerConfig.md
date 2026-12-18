@@ -16,7 +16,7 @@ tags: [core, cw-server]
 
 ## How it works
 
-`serve` and `router` move the config into the shared server state. Handlers read `data_dir` for each repository, check the bearer token on every route except health, and use `webhook_secret` to verify signed calls to the git hook route; with `None` that route is off. `settings_writable` decides whether `PUT /v1/settings` is allowed. `env` is called when settings are resolved, so a test can give an empty or fixed environment. `host` supplies the embedder hooks.
+`serve` and `router` move the config into the shared server state. Handlers read `data_dir` for each repository, check the bearer token on every route except health, and use `webhook_secret` to verify signed calls to the git hook route; with `None` that route is off. `settings_writable` decides whether `PUT /v1/settings` is allowed. `env` is called when settings are resolved, so a test can give an empty or fixed environment. `host` supplies the embedder hooks. `data_dir` also holds the repository list that `GET /v1/status` reads to find each vault.
 
 ## Items
 

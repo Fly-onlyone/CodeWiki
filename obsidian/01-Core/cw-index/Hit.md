@@ -57,7 +57,9 @@ cargo test -p cw-wiki --test explanations
 
 The inline tests of `crates/cw-index/src/search.rs` hold the order of hits. Title matches come before body matches. A note titled like the query comes first, however the query is cased, spaced or ended with `.md`. Notes whose titles hold all the words come before text-only matches. An exact symbol name or file path keeps its place, and a path typed with its extension and other case counts as tier 1. A title with letters SQLite does not fold is still found among many title matches. A one-letter query reads no more rows than its limits allow. Empty or punctuation-only queries find nothing, and user input is never read as full-text syntax.
 
-The other listed tests build real fixture repositories (the server embedding job, the briefing, contracts, coverage, decisions, submissions and git intelligence). They fill the index through an update and call no search of their own, so they check no field of `Hit`.
+The API test in `crates/cw-server/tests/api/agents.rs` saves an explanation through the routes and then searches for a word only the new text holds. The note is among the hits at once, identified by its `key`. It checks the key only, not the score, tier or snippet.
+
+The other listed tests build real fixture repositories (the server embedding job, the briefing, contracts, coverage, decisions, submissions and git intelligence). They fill the index through an update and check no other field of `Hit`.
 
 Left unprotected: the exact bonus of 1000 per tier, the cap of 20 exact titles, and a snippet's wording.
 

@@ -18,7 +18,7 @@ tags: [core, cw-server]
 
 `Host::default` points `embedder` at `cw_wiki::semantic::embedder` and `configure_embedder` at `cw_wiki::semantic::configure`. `ServerConfig` carries a `Host`. When `serve` starts, it calls `configure_embedder` with the settings in effect. The settings route calls it again when settings change. The background embedding job calls `embedder` to get the embedder to use.
 
-Tests override fields with struct update syntax. The api tests set `configure_embedder` to a no-op and keep the default `embedder`. The embedding job tests replace `embedder` with stand-ins: slow, failing, or down until released.
+Tests override fields with struct update syntax. The embedding job tests replace `embedder` with stand-ins: slow, failing, or down until released, and keep the default `configure_embedder` only after they have set the embedder slot to the word-form embedder themselves.
 
 ## Items
 

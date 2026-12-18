@@ -47,14 +47,15 @@ The only credential is the DSN, a project address. It comes from the `SENTRY_DSN
 
 - Turning the switch on takes effect at the next start. Turning it off holds within about five seconds: the file is read again at most every five seconds, and each event is checked before it is sent.
 - `send_default_pii` is false, and the scrub rules run in `before_send`. A new field on an event that holds user text needs a scrub rule.
-- The request log and the trace record method, path or route, status and time only. Never add the query, headers or body to either: they carry search text, notes and the bearer token. The trace uses the route, not the path, because the path holds ids and names.
-- A 400 answer of the backend is a refused request, not an error: only a 500 is logged at Error and so becomes a report.
-- The scrub rules cover events and breadcrumbs. The log files follow their own rules, set elsewhere.
+- The request log and the trace record method, path or route, status and time only. Never add the query, headers or body to either: they carry search text, notes and the bearer token.
+- A 400 or 404 answer of the backend is a refused request, not an error: only a 500 is logged at Error and so becomes a report.
+- In the app, a note the backend does not find is reported only when no cause is known: its file is not gone, and the app's list was not older than the last status. A stale list is no defect, so it stays out of Sentry.
+- The scrub rules cover events and breadcrumbs. The log files follow their own rules.
 - A DSN that does not parse means no reports, with no error.
 - The environment name is `development` for a debug build and `production` for a release, unless `SENTRY_ENVIRONMENT` is set.
 - Request traces are recorded only while reports are sending.
-- `group::fingerprint` adds the shape of the message (digit runs become N) to the default grouping of an event that has a message and no exception. Without it, every failure logged at one call site shares one stack and one issue. A panic keeps the default.
-- A path with spaces is followed past a space only if one of the next three words holds its separator, or one of the next eight ends in a file extension. A folder name with spaces and no extension after it can still leave a tail.
+- `group::fingerprint` adds the shape of the message (digit runs become N) to the default grouping of an event that has a message and no exception. Without it, every failure logged at one call site shares one issue. A panic keeps the default.
+- A path with spaces is followed past a space only in limited cases, so a folder name with spaces can still leave a tail.
 - Debug builds keep the switch under a different folder name than release builds.
 
 ## See also

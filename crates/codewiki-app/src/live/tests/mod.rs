@@ -238,6 +238,16 @@ fn a_snippet_reads_as_plain_text() {
         "an alias names a link; a link cut off by the snippet keeps its text"
     );
     assert_eq!(
+        plain_snippet("05-Operations/_index|All operations]] lists [[CI Workflow (ci.yml)]]"),
+        "All operations lists CI Workflow (ci.yml)",
+        "a snippet that starts inside a link shows the link's alias, not its target and brackets"
+    );
+    assert_eq!(
+        plain_snippet("Workflow (ci.yml)]] always runs"),
+        "Workflow (ci.yml) always runs",
+        "a link without an alias, cut at its start, keeps what is left of its name"
+    );
+    assert_eq!(
         plain_snippet("---\ntags: [a]"),
         "tags: [a]",
         "frontmatter cut off by the snippet keeps its text"

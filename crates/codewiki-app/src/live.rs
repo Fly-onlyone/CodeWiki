@@ -196,10 +196,19 @@ fn without_title(snippet: String, title: &str) -> String {
 }
 
 /// `text` with each `[[target]]` written as its target, and each
-/// `[[target|alias]]` as its alias.
+/// `[[target|alias]]` as its alias. A snippet may start inside a link: what
+/// stands before a `]]` that nothing opened is the end of that link, and
+/// reads as its alias, or as what is left of its target.
 fn unlink(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
+    if let Some(end) = rest.find("]]")
+        && !rest[..end].contains("[[")
+    {
+        let inner = &rest[..end];
+        out.push_str(inner.rsplit('|').next().unwrap_or(inner));
+        rest = &rest[end + 2..];
+    }
     while let Some(start) = rest.find("[[") {
         out.push_str(&rest[..start]);
         let link = &rest[start + 2..];

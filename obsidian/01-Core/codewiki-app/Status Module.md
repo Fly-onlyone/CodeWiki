@@ -18,15 +18,15 @@ The backend answers `GET /v1/status` with what it is doing: which wikis it updat
 
 `parse` reads the body into a `Backend`: repositories being updated, how long ago the MCP bridge last called, the embedding job text, proposal counts per repository (`proposals`), the ids of the waiting proposals (`pending`), and `notes_rev`. Ages are computed from the backend's own `now`, so a backend on another machine gives the same result. A field an older backend does not send stays `None`.
 
-The tray words come from small functions. `state_text` says what the app is doing: its own busy label first, then Backend not running, then Idle or Updating wiki. `state_with_job` swaps Idle for the embedding job text. `mcp_text` says active when a bridge called within five minutes, else idle with the age from `ago`. `tooltip` joins app name, repository, state and MCP into one line; when it is too long, only the repository name is shortened, with an ellipsis. `cut_utf16` cuts by UTF-16 units and never inside a character. `rises` lists repositories whose proposal count went up.
+The tray words come from small functions. `state_text` says what the app is doing: its own busy label first, then Backend not running, then Idle or Updating wiki. `state_with_job` swaps Idle for the embedding job text. `mcp_text` says active when a bridge called within five minutes, else idle with the age from `ago`. `tooltip` joins app name, repository, state and MCP into one line; when it is too long, only the repository name is shortened, with an ellipsis. `cut_utf16` cuts by UTF-16 units. `rises` lists repositories whose proposal count went up.
 
 A note that the list offered but the backend does not find is told by `is_no_such_note`, which checks the backend's message. The app then reads the list and the status again and calls `missing`:
 
 - `FileGone` when the new list still has the note: its file was removed outside CodeWiki.
-- `Unannounced` when the list lost the note while `notes_rev` stood still since the list was asked for. Nothing told the app, so this is a defect.
-- `BeforeThePoll` in every other case, including a missing count: the click came before the poll read the list again.
+- `Unannounced` when the list lost the note while `notes_rev` stood still. Nothing told the app, so this is a defect.
+- `BeforeThePoll` in every other case: the click came before the poll read the list again.
 
-Only `Unannounced` is reported as an error.
+Only `Unannounced` is reported as an error. The app shows the not-found line above the page. When the list read again differs from the one shown, a sync ran and put the wiki right, so `answered_by_sync` says the line is out of date and the app clears it. Any other error stays.
 
 ## Items
 
@@ -74,11 +74,12 @@ Every function here is pure, so the tests feed hand-written JSON and strings and
 - Proposals: counts and ids are read per repository, and entries of the wrong shape are dropped. A backend that only counts gives no ids.
 - `rises`: only a repository known before and with a higher count is listed; the first answer is a baseline.
 - The message of a missing note is told from a missing repository and from a backend that does not answer.
+- `answered_by_sync`: only a changed list together with a not-found-note error clears the line; an unchanged list, another error or no error leaves it.
 - `missing`: a note still listed is a gone file, whatever the count; a changed or reset count, or one that is unknown on either side, is before the poll; only a note gone from the list with an equal count is unannounced.
 - The embedding job is worded only for the embedding phase, and replaces Idle but no other state.
 - The bridge words, the state words, and the tooltip: only the repository name is shortened, to exactly the limit, and a cut never splits a character.
 
-Not protected: that the app calls these at the right time, how often the status is polled, and the real tray. The tooltip limit is checked against the code's own constant.
+Not protected: that the app calls these at the right time, how often the status is polled, and the real tray.
 
 ## Gotchas
 

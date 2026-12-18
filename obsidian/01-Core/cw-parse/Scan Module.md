@@ -16,19 +16,15 @@ This module walks a whole repository and produces every structural fact the inde
 
 ## How it works
 
-`list_files` walks the folder with the `ignore` crate. It honors `.gitignore` and a `.codewikiignore` file, skips `.git`, `target`, `node_modules` and a few more, skips the top-level vault folder and a Go `vendor` folder that has a `modules.txt`, and returns a sorted list.
-
-`Unlisted` answers the same question for one path without a walk. It knows less than the walk, so "not covered" only means "may matter".
+`list_files` walks the folder with the `ignore` crate. It honors `.gitignore` and a `.codewikiignore` file, skips `.git`, `target`, `node_modules` and a few more, skips the top-level vault folder and a Go `vendor` folder that has a `modules.txt`, and returns a sorted list. `Unlisted` answers the same question for one path without a walk; it knows less, so "not covered" only means "may matter".
 
 `scan_repo` is `list_files` followed by the private `scan_listed(root, paths)`, which scans exactly the paths it is given. First it reads every `Cargo.toml` through `parse_manifest` in [[Workspace Module]]; a broken manifest is skipped. Then it prepares what some languages need from other files: the TypeScript configs, the Python import roots, the Go modules, and a plan for C and C++.
 
-For each file it records a path, hash, byte count and line count and parses it by language. Symbols with the same qualified name are merged or dropped: C# partial types go through `merge_partial`, Go packages through `merge_package`, anything else keeps the first. C and C++ symbols are put together afterwards, because a declaration and its definition stand in different files.
+For each file it records a path, hash, byte count and line count and parses it by language. Symbols with the same qualified name are merged or dropped: C# partial types through `merge_partial`, Go packages through `merge_package`, anything else keeps the first. C and C++ symbols are put together afterwards, because a declaration and its definition stand in different files.
 
-Then `link_imports` ([[Lang Module]]) sorts out the imports, a [[Resolver]] is built, and `resolve` returns the edges and outside uses.
+Then `link_imports` ([[Lang Module]]) sorts out the imports, a [[Resolver]] is built, and `resolve` returns the edges and outside uses. `read_workflows` reads the workflow files with `parse_workflow` from [[Actions Module]].
 
-`read_workflows` reads the `.yml` and `.yaml` files directly in `.github/workflows` with `parse_workflow` from [[Actions Module]]. A file that is too large, not UTF-8 or unreadable gets an entry with a problem sentence.
-
-On a big repository the listing can be minutes older than the reads. When a listed file is not found at the moment it is read (a manifest, a source file or a workflow), the scan leaves it out: no file record, no crate, no workflow entry. `left_the_scan` logs this at Info.
+The listing can be minutes older than the reads. `is_gone` decides whether a listed file is still there: the read fails with not found, or the path is a folder now (Windows answers a read of a folder with "access is denied"). A gone manifest, source file or workflow is left out like a deleted file: no record, and no edge from a file that imported it. `left_the_scan` logs this at Info. Any other read error, such as a file another program holds open, fails the scan.
 
 ## Items
 

@@ -18,7 +18,7 @@ tags: [core, cw-parse]
 
 `scan_repo` lists the files of the repository, then hands the list to `scan_listed`, which builds a `Scan`. It first reads what must be known about the whole repository before any file is parsed: crate manifests, JavaScript and TypeScript configuration, Python source roots, Go modules and package names, and the plan for C and C++ headers. Then each file is parsed in turn. A file bigger than the source size limit is recorded with an empty hash and no lines and is not parsed. Symbols are added once for each qualified name, and parts of one C# partial type or one Go package are merged into one symbol. After all files, the scan settles the C family, resolves the edges, and reads the workflow files in `.github/workflows` (sorted by path; a file that cannot be read gets an entry with a problem). The `RepoFacts` is returned.
 
-The listing can be older than the reads by minutes. A listed file that is not found when the scan reads it, whether manifest, source or workflow, is left out: it has no file record, no crate and no workflow entry, so the facts describe the files that are there.
+The listing can be older than the reads by minutes. A listed file that is gone when the scan reads it, whether manifest, source or workflow, is left out: it has no file record, no crate and no workflow entry, so the facts describe the files that are there. `is_gone` decides this: the file is not found, or the path is a folder now. A folder can take a file's name, for example when a module becomes a folder of modules; Windows then answers a read with "access is denied", and the scan treats that like a deleted file. The scan logs each file it leaves out.
 
 ## Items
 
@@ -66,15 +66,17 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The scan tests inside `crates/cw-parse/src/scan.rs` are split by language (C and C++, C#, Go, JavaScript and TypeScript, JVM, Python) and guard how files, symbols and edges are found. The `cw-wiki` pipeline, health and test-map tests build wikis from small repositories, so they check that the facts produce the expected notes, JavaScript and Python units, and test maps. The health tests feed the facts of a fixture crate to the dead-code, drift and file-score checks, so a wrong symbol or edge would show there as a false alarm or a missed one.
+The scan tests inside `crates/cw-parse/src/scan.rs` are split by language (C and C++, C#, Go, JavaScript and TypeScript, JVM, Python) and guard how files, symbols and edges are found. A further group, in `crates/cw-parse/src/scan/tests/removed.rs`, guards a listing that is older than the files. A listed manifest, source file or workflow that was deleted, or that a folder replaced, is left out of the files, crates and workflows, and no other record names it, such as an edge. On Windows a file held open by another program still fails the scan, so its notes are not retired by mistake.
 
-They check the effects of the facts more than the struct itself. Very large repositories and unusual layouts are not covered.
+The `cw-wiki` pipeline, health and test-map tests build wikis from small repositories, so they check that the facts produce the expected notes, JavaScript and Python units, and test maps. The health tests feed the facts of a fixture crate to the dead-code, drift and file-score checks, so a wrong symbol or edge would show there as a false alarm or a missed one.
+
+They check the effects of the facts more than the struct itself. Very large repositories and unusual layouts are not covered. The locked-file case runs on Windows only; other systems let such a read succeed, so nothing there checks it.
 
 ## Gotchas
 
 - `files_with_errors` means the facts of those files may be partial, not that the scan failed.
 - Workflow files are read only directly in `.github/workflows`, with a `.yml` or `.yaml` ending, not in subfolders.
-- A file deleted during the scan is absent from every list, and the scan still succeeds. Any other read error fails the whole scan instead of giving partial facts.
+- A file deleted during the scan, or replaced by a folder, is absent from every list, and the scan still succeeds. Any other read error, such as a file another program holds open, fails the whole scan instead of giving partial facts. That is deliberate: a file locked for a moment must not make its notes retire.
 - The struct has no `Clone`; users take what they need from it.
 - Order matters: symbols and edges are resolved only after every file was parsed, so partial scans of a single file do not give the same edges.
 

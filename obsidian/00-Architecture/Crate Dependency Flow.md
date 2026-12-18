@@ -135,7 +135,7 @@ The diagram leaves out dev-dependencies.
 - A change to the controls or the motion is made in the `gpui-mui` or `gpui-kinetic` repository and released there. The app takes it by raising the `gpui-mui` version. A weekly check keeps one issue open while crates.io holds a newer `gpui-kit`, `gpui-mui` or `gpui-kinetic` than the lock file. See [[From Push to Release]].
 - The workspace needs Rust 1.100, because GPUI 0.3.0 calls `str::trim_prefix`.
 - The root `Cargo.toml` patches `gpui-base` to `vendor/gpui-base`: version 1.0.0 plus a few additions. Drop or re-patch it when `gpui-kit` is bumped.
-- A dependency with both a path and a version must keep that version equal to the target crate's own (0.9.1 now). Raise them together.
+- A dependency with both a path and a version must keep that version equal to the target crate's own (0.10.0 now, the workspace version). Raise them together.
 - [[cw-mermaid]] has one dependency, `merman`, with default features off on purpose: they pull in the EPL-2.0 ELK layout. It asks for the Dagre layout, three diagram kinds, `svg`, `png` and `system-fonts`. Without `system-fonts` every PNG render fails.
 - `windows` and `windows-sys` are 0.101 in the app, [[cw-core]] and [[cw-vault]]; `windows-registry` 0.6 is shared by the app and [[cw-update]]. Keep them in line.
 

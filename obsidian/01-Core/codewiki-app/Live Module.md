@@ -103,6 +103,7 @@ What they leave unprotected: how the pages look when drawn, the app code that ca
 - Missing JSON fields never raise an error. They show as empty text or a dash. An old backend gives a thin page, not a crash.
 - A search hit of a kind the app does not open gives `None` from `hit_target` and is skipped.
 - A note row opens the note by its whole vault path. A bare folder path without `.md` is not found by the backend.
+- A search snippet is a window of the note, so it may start inside a wiki link. `unlink` then reads what stands before a closing `]]` that nothing opened as the end of that link: its alias, or what is left of its target. Without this the row would show stray brackets.
 - `kept_by` reads the file system and follows links. Call it when Home's data is refreshed, never while a page is built, since Home is built every frame.
 - A parent entry wins over a folder's own entry in `kept_by`, because removing the own entry would leave the folder kept.
 - `waiting_count` is 0 until the queue has been read, and `waiting_page` takes `None` while it is being read.

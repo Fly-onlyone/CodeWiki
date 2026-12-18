@@ -23,11 +23,13 @@ The crate answers one question: which backend does this client use? The order is
 
 `health_version` reads the version from `/v1/health`. `is_older` compares versions with semver, so `connect` can replace an older local backend left from before an update.
 
-Starting is serialized by a process-wide lock (`Starts`). It tracks the child started last, whether a start is under way, and whether starts are held. `hold_starts` lets the app block new backends during an update. `spawn_backend` runs `codewiki serve` beside this executable, or from `PATH`, with the data and log folders set in its environment. If the program cannot be spawned, `start_failure` turns the error into one plain sentence for the user and logs the system's words.
+Starting is serialized by a process-wide lock (`Starts`). It tracks the child started last, whether a start is under way, and whether starts are held. `hold_starts` lets the app block new backends during an update. `spawn_backend` runs `codewiki serve` beside this executable, or from `PATH`, with the data and log folders set in its environment. If the program cannot be spawned, `start_failure` turns the error into one plain sentence and logs the system's words.
+
+`status` asks `GET /v1/status` with a three-second limit, since the app asks every few seconds; a 404 gives `None`, for a backend too old to have the route. `shutdown` waits only 100 ms to connect, because the app asks as it quits and GPUI waits 200 ms. `with_client` makes every request name the client, so the backend can tell the app when an agent last called.
 
 Every request is noted by `noted` at Debug level: method, route and status. `route` drops the query string first, so a search text never reaches the log.
 
-`DecideResult` and `decide_proposals` support approving or rejecting several wiki proposals in one request.
+`decide_proposals` approves or rejects several proposals in one request, and `review_proposal` carries a reviewing agent's decision.
 
 ## Items
 
@@ -109,10 +111,11 @@ What they leave unprotected: spawning the real `codewiki serve`, the missing con
 - A start failure shows the user only the file name of the program. The operating system's wording and the full path are in the log (Warn), not in the banner.
 - A newer backend is never stopped by an older client.
 - An unparsable version counts as not older, so that backend is kept.
-- The backend child is started with no console window on Windows.
+- The backend child is started with no console window on Windows, at normal priority, even when the app itself runs at idle priority.
 - `check_remote` needs a token: passed in, or saved for the same address.
 - `is_loopback_url` only reads the address text; it looks nothing up, so a name that points to this machine but is not `localhost` does not count as loopback.
 - Error answers are not turned into transport errors. The agent is built with `http_status_as_error(false)` so the JSON message reaches the caller.
+- `shutdown` gives up connecting after 100 ms. That is enough for a backend on this machine that runs, and a refused connection must not hold the app's quit.
 - Log only what `noted` logs. The HTTP client's own Debug lines hold the full address, the token and the bytes sent; `cw_core::logs` drops every Debug and Trace line of other crates for that reason, and a test checks that a request leaves no token, query or body in the log.
 
 ## See also

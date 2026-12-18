@@ -25,10 +25,10 @@ Lets an installed CodeWiki update itself. The desktop app asks GitHub for the la
 2. `stage` in [[Stage Module]] unpacks it and checks its version.
 3. If the installed `codewiki.exe` already has this version or a newer one (another app copy updated first), it returns `AlreadyCurrent`.
 4. It calls the `stop_backend` function the caller passed in.
-5. `swap` in [[Swap Module]] replaces the files.
+5. `swap` in [[Swap Module]] replaces the files. Windows lets a running program be renamed but not replaced, so each replaced file is first renamed to `<name>.old`, and programs still running keep running from it.
 6. `record_version` in [[Apps Entry Module]] updates the version shown in Windows Settings.
 
-A failure up to and including the swap leaves the installation as it was, and the message says "nothing was changed". The one exception is a swap that could not be undone. `relaunch` then starts the new app. Checking for a release is done by `check` in [[Release Module]].
+A failure up to and including the swap leaves the installation as it was, and the message says "nothing was changed". The one exception is a swap that could not be undone. `recover_and_clean`, run when the app starts, undoes an interrupted swap and deletes the `.old` files. `relaunch` starts the new app with the installation as working folder, at normal priority. Checking for a release is done by `check` in [[Release Module]].
 
 ## Items
 
@@ -99,6 +99,8 @@ Unprotected: `install` itself, the whole sequence of download, stage, version ch
 - Folder `.update` lives inside the installation on purpose, so every move is a rename on one volume.
 - A failed Apps-entry update is only logged. It does not undo a working update.
 - `relaunch` starts the new app with the installation folder as working directory. The app treats a working folder that is a repository as the one to open, so the old app's folder must not be passed on.
+- `relaunch` sets the normal priority class on Windows. The old app may run at idle priority in efficiency mode, and a child process would inherit that.
+- `.old` files stay until the next start of the app, because the running programs still use them.
 - `install` takes the backend stop as a closure, so this crate does not know how the backend runs.
 - `PROGRAMS` lists the three programs a package must hold. A package missing one is rejected before any file is replaced.
 - The download uses `ureq`, the zip is read with deflate only, and the Apps entry needs `windows-registry` (version 0.6, the same as the desktop app uses), which is built on Windows only. On other systems the entry step finds nothing to update.

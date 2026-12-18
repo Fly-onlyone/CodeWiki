@@ -30,9 +30,11 @@ Two paths matter.
 
 `test-release.ps1` is the main program of the rig. It restores the guest from a checkpoint, copies the zip and setup program in, then runs numbered cases (such as A1, C1, IS1 to IS8) that install, use and uninstall the release. It saves screenshots, a recording and `results.json` under a report folder. Switches pick the checkpoint and the extras: a graphics card, Windows hardening, self-update, the Claude Code plugin and the guide's pictures.
 
-With `-Hardened`, case S1 runs `guest/harden.ps1`, again after a restart if Defender was down, and with Microsoft's offline package if the definitions did not come. S2, S3 and SX then report a pass only as a note.
+With `-Hardened`, case S1 runs `guest/harden.ps1`, again after a restart if Defender was down, and with Microsoft's offline package if the definitions did not come.
 
-Short events are caught by `Save-ShotBurst`: a screenshot every fraction of a second until a condition holds, then a tail. Its `-OnHit` block runs the moment the condition is first seen; RV1 takes the guide's toast picture there, as a burst frame missed the toast twice. `Save-GuideBurstFrame` keeps the burst frame taken at the hit. IS4 films the setup wizard's progress as a burst, and the wizard's guide picture is cropped to its own frame, read in the guest from the desktop window manager.
+Short events are caught by `Save-ShotBurst`: a screenshot every fraction of a second until a condition holds, then a tail. Its `-OnHit` block runs the moment the condition is first seen.
+
+Some cases need no picture. SC2 and SC3 run `guest/scan-race.ps1`: a sync reads a repository while its last files are deleted, or replaced by folders of the same name, and must end with exit 0 and no note for them. SN1 searches a wiki with a flowchart and fails when a hit's text is the diagram's source.
 
 `Vm.ps1` drives the guest: PowerShell Direct, a scheduled task for desktop programs, and the Hyper-V WMI provider for screenshots and input. `guest/agent.ps1` runs the scripts the host sends; `guest/probe.ps1` prints what the machine has.
 

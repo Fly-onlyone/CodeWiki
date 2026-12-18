@@ -63,6 +63,7 @@ What they leave unprotected: the exact words. A test checks that keys and labels
 
 - `parse` trims spaces and newlines but is case-sensitive, and it does not guess. An unknown text gives `None`, and the caller falls back to `System`.
 - The list `ALL` drives both `parse` and the menus. A new value must be added there, with a key and a label that differ from the others. A test checks this.
+- The choice is not the only reason animations stand still: while the app is idle (`efficiency`) they are held still too, unless `CODEWIKI_BACKDROP_DRIFT` is set for a capture. `Full` does not override that.
 
 ## See also
 

@@ -80,6 +80,7 @@ Left unprotected: nothing checks that the other extractors fill the lists the sa
 - `has_errors` is true when the parser met syntax errors. The facts are then probably incomplete, and the scan lists such files in `files_with_errors`.
 - The struct derives `Default`, and extractors start from the default and set `has_errors` only. Every list starts empty.
 - Nothing here is checked against the code that was parsed. A name in a list can point to something that does not exist, and the Resolver simply finds no match.
+- A file that is gone when the scan comes to read it, or that a folder replaced, never reaches an extractor, so no `ParsedFile` exists for it.
 
 ## See also
 

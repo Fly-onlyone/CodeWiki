@@ -27,19 +27,23 @@ These scripts run inside the Hyper-V test guest, not on the host. The host test 
 
 ### Run and inspect
 
-`agent.ps1` polls a folder for requests from the host, runs each script in a child `powershell.exe` or in a runspace of its own, and writes a `.done` file. `probe.ps1` prints one JSON document with the OS, runtime DLLs, PATH, shortcut, CodeWiki processes, backend health, registry values and crash events. `sampler.ps1` writes a CSV line every few seconds with the model server's memory, CPU, free memory and GPU use, tagged with the phase in `phase.txt`.
+`agent.ps1` polls a folder for requests from the host, runs each script in a child `powershell.exe` or in a runspace of its own, and writes a `.done` file. `probe.ps1` prints one JSON document with the OS, runtime DLLs, CodeWiki processes, backend health, registry values and crash events. `sampler.ps1` writes a CSV line every few seconds with the model server's memory, CPU and GPU use.
+
+### Race fixture
+
+`scan-race.ps1` serves cases SC2 and SC3. It builds a Rust crate of many slow files (`src/aa_slow`, read first) and a folder of small ones (`src/zz_late`, read last), runs `codewiki init`, then `codewiki update` at log level Info. A few seconds in, while the update still reads the slow files, it deletes the late files (SC2), or puts a folder in place of each file (SC3, `-ReplaceWithFolder`). It prints `key: value` lines: exit code, whether an I/O error showed, how many files were left out, how many notes name a late file.
 
 ### Stand-ins
 
-`update-server.ps1` listens on a local port and answers the latest-release call, the package download and `/stop`, so self-update can be tested before a release exists. `embed-server.ps1` answers `/v1/models` and `/v1/embeddings`; its vectors come from hashing each word, so texts that share words lie close together. Both log every request.
+`update-server.ps1` answers the latest-release call, the package download and `/stop`, so self-update can be tested before a release exists. `embed-server.ps1` answers `/v1/models` and `/v1/embeddings`, with vectors made by hashing each word.
 
 ### Setup tools
 
-`harden.ps1` runs elevated and turns protection up in named steps, each wrapped so one failure does not stop the rest. It waits up to two minutes for Defender, fetches definitions (up to three rounds, and with `-Offline` the offline package as a fourth source), sets scanning, cloud protection, network protection, controlled folder access, attack surface reduction rules, UAC, SmartScreen, the firewall and LSA protection, and ends with one JSON document of what is in force and which steps failed. With `-Audit` and rule GUIDs it only moves those rules from block to audit. `update-windows.ps1` installs the monthly Windows update and logs to a file whose last line starts with DONE or FAILED.
+`harden.ps1` runs elevated and turns protection up in named steps, each wrapped so one failure does not stop the rest, and ends with one JSON document of what is in force. `update-windows.ps1` installs the monthly Windows update and logs to a file whose last line starts with DONE or FAILED.
 
 ### Agent stand-ins
 
-Each `mcp-*.ps1` starts the bridge, speaks JSON-RPC and prints facts as text lines. `mcp-tool.ps1` calls one tool. `mcp-flood.ps1` runs get_note_brief and submit_note over a list of notes; case VM1 starts twelve copies at once. `mcp-write.ps1` also checks refusals and claims. `mcp-proposals.ps1` and `mcp-projects.ps1` change a settings file, test, and put it back.
+Each `mcp-*.ps1` starts the bridge, speaks JSON-RPC and prints facts as text lines. `mcp-tool.ps1` calls one tool. `mcp-flood.ps1` runs get_note_brief and submit_note over a list of notes; case VM1 starts twelve copies. `mcp-write.ps1` also checks refusals and claims. `mcp-proposals.ps1` and `mcp-projects.ps1` change a settings file, test, and put it back.
 
 ## Items
 
@@ -68,16 +72,17 @@ Files:
 
 ## Gotchas
 
-- Most guest scripts run under Windows PowerShell 5.1, so they avoid PowerShell 7 syntax. `mcp-tool.ps1` reads its arguments as base64 JSON and copies the parsed object's properties into a hashtable, since 5.1 has no `-AsHashtable`.
-- `harden.ps1` only turns protection up. It adds no exclusion and allows no program, because what Windows then stops is the finding. `-Audit` is the one exception, used after a run has recorded that a rule stops CodeWiki's programs.
-- A definitions update can report "completed with errors" from every source and still bring current definitions. The step fails only if the definitions are older than a day.
-- LSA protection set by `harden.ps1` is in force only after the next restart of Windows.
-- `update-windows.ps1` runs as a scheduled task as SYSTEM, because the Windows Update Agent refuses to download or install from a remote session such as PowerShell Direct.
+- Most guest scripts run under Windows PowerShell 5.1, so they avoid PowerShell 7 syntax. `mcp-tool.ps1` reads its arguments as base64 JSON and copies the properties into a hashtable, since 5.1 has no `-AsHashtable`.
+- `harden.ps1` only turns protection up. It adds no exclusion and allows no program, because what Windows then stops is the finding. `-Audit` is the one exception.
+- A definitions update can report "completed with errors" and still bring current definitions. The step fails only if they are older than a day.
+- LSA protection set by `harden.ps1` is in force only after the next restart.
+- `update-windows.ps1` runs as a scheduled task as SYSTEM, because the Windows Update Agent refuses to install from a remote session such as PowerShell Direct.
 - `serve-logged.ps1` starts the server in the user's folder. From Task Scheduler the folder is `System32`, and one model server failed there with "Access is denied".
-- `embed-server.ps1` casts the vectors to `double[]`. Without the cast, Windows PowerShell 5.1 wraps the array in an object in the JSON.
-- The stand-in servers stop on a request to `/stop`, and the sampler stops when `stop.flag` appears or after `-MaxSeconds`.
-- `mcp-write.ps1` asks for only a few notes when it tests claims. A claim lasts 30 minutes, and an earlier version that took all of them left a later case with nothing free.
+- `embed-server.ps1` casts the vectors to `double[]`. Without it, Windows PowerShell 5.1 wraps the array in an object in the JSON.
+- The stand-in servers stop on a request to `/stop`, and the sampler when `stop.flag` appears or after `-MaxSeconds`.
+- `mcp-write.ps1` asks for only a few notes when it tests claims: a claim lasts 30 minutes, and taking all of them left a later case with nothing free.
 - `agent.ps1` ends itself after an in-process script times out, since its runspace may still run. The host starts a new helper.
+- `scan-race.ps1` is a race: the update must still be reading the slow files when the late ones go. A fast guest ends the update first, and the case then fails as inconclusive, not as a pass. On Windows, reading a folder answers "Access is denied", not "not found".
 
 ## See also
 

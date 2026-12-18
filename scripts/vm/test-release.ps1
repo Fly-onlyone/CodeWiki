@@ -1779,9 +1779,12 @@ Test-Case "W0" "The window opens clear of the taskbar" "the whole window is insi
         -Observed "screen $($info.Screen.Width)x$($info.Screen.Height) at $([int]($info.Scale * 100)) percent; free of the taskbar: ($($info.Free.Left),$($info.Free.Top)) to ($($info.Free.Right),$($info.Free.Bottom)); the window: ($($info.Outer.Left),$($info.Outer.Top)) to ($($info.Outer.Right),$($info.Outer.Bottom)); $(Format-Window $info)"
 }
 
-# The pointer rests on the title bar's button after a click on it, and a tooltip ("Minimize") then
-# hangs in the picture (0.9.1: 27-window-restored and 28-window-maximized). A move to the middle of
-# the window, and a wait until the screen is quiet, take it away.
+# The pointer rests on the title bar's button after a click on it, and the button then stays lit
+# in the picture (0.9.1: 27-window-restored and 28-window-maximized). A move to the middle of the
+# window, and a wait until the screen is quiet, put the light out. Windows' own tooltip ("Minimize")
+# can stay all the same: the rig's pointer jumps from the button to the page, and the title bar does
+# not see a pointer leave that way (ROADMAP, known issues). It is in W2's picture of most passes
+# since 0.9.0.
 function Move-PointerToPage {
     param($Info)
     if (-not $Info -or $Info.Minimized) { return }
@@ -2509,13 +2512,16 @@ Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the 
         Start-GuestApp -Arguments $guestRepo, "settings:appearance"
         Wait-AppPage -TimeoutSec 12
         Hold-For 1.5 -Reason "the page's entrance animation"
-        # The Tabs card is under Zoom, below the fold of a window this size:
-        # the wheel takes the page to its end, where the card is in view.
+        # The Tabs card is under Zoom, below the fold of a window this size, and the Sidebar and
+        # Startup cards under it fill the window at the page's end, where the card's first switch is
+        # out of the picture (0.10.0's pass without a card). The wheel goes to the end and three
+        # notches back: a notch is 60 pixels at 100 percent, and the whole card is then in view.
         $settings = Get-GuestWindowInfo "codewiki-app"
         if ($settings) {
             Move-Pointer -X ($settings.Left + [int]($settings.Width / 2)) -Y ($settings.Top + [int]($settings.Height / 2))
             Wait-ScreenSettled -TimeoutSec 1
             Send-Scroll -12; Wait-ScreenSettled -TimeoutSec 3
+            Send-Scroll 3; Wait-ScreenSettled -TimeoutSec 3
         }
         $taken += Shot "tabs-settings"
     } finally {
@@ -2523,7 +2529,7 @@ Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the 
         Set-GuestTabPref "tabs"; Set-GuestTabPref "new_tab"
     }
     Add-Result -Id "TT1" -Title "Tab tools" -Expect "both menus open at the pointer; no row keeps a mark after its menu closes; three tabs, then one; no strip with tabs off; a tab per note with new tabs on" -Status note -Shots $taken `
-        -Observed "window placed at 992x688 on _HOME. Right-clicked Core > Overview, Escape, pointer to the title bar; Ctrl+clicked Operations > Build and Test, middle-clicked Core > Overview; right-clicked the first tab, Down, Enter; then tabs.txt = off and a Ctrl+click on Build and Test; then new_tab.txt = on and clicks on Core > Overview and Build and Test; both files removed after. Read the screenshots: (1) a menu at the pointer with 'Open in new tab' and 'Copy note path', the row tinted; (2) no menu and no row filled except the open note's; (3) three tabs: Wiki map, Build and Test, Overview, the last selected; (4) a menu under the first tab: Close, Close others, Close to the right, Close all, Reveal in sidebar, Copy note path; (5) one tab, Wiki map; (6) no tab strip, the page shows Build and Test; (7) three tabs: Wiki map, Overview, Build and Test; (8) Settings > Appearance, scrolled to its end, with a Tabs card: 'Tabs' on and 'Open notes in a new tab' on, as new_tab.txt still says here"
+        -Observed "window placed at 992x688 on _HOME. Right-clicked Core > Overview, Escape, pointer to the title bar; Ctrl+clicked Operations > Build and Test, middle-clicked Core > Overview; right-clicked the first tab, Down, Enter; then tabs.txt = off and a Ctrl+click on Build and Test; then new_tab.txt = on and clicks on Core > Overview and Build and Test; both files removed after. Read the screenshots: (1) a menu at the pointer with 'Open in new tab' and 'Copy note path', the row tinted; (2) no menu and no row filled except the open note's; (3) three tabs: Wiki map, Build and Test, Overview, the last selected; (4) a menu under the first tab: Close, Close others, Close to the right, Close all, Reveal in sidebar, Copy note path; (5) one tab, Wiki map; (6) no tab strip, the page shows Build and Test; (7) three tabs: Wiki map, Overview, Build and Test; (8) Settings > Appearance, scrolled to its Tabs card, whole in the picture: 'Tabs' on and 'Open notes in a new tab' on, as new_tab.txt still says here"
 }
 
 # ---------------------------------------------------------------- AC1, how many notes a session explains (0.5.0)
@@ -4415,7 +4421,11 @@ Test-Case "MT1" "A page, a note and the palette come in by motion" "with the mot
         $first = Shot "page-entrance-midway"
         Hold-For 1.5 -Reason "MT1: a deliberate pause; with the motion 24 times slower the page is further on 1.5 s later than in the first picture"
         $later = Shot "page-entrance-later"
-        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the page has come in" -PassThru)
+        # The "done" pictures compare frames a second apart and allow no difference: at 24 the last
+        # pixels of an entrance take seconds, and the usual 150 ms saw them as stillness (the note's
+        # picture of 0.10.0's pass without a card was taken 11 pixels before the end, 0.9.1's 3).
+        $ended = @{ TimeoutSec = 20; MinSec = 2; QuietMs = 1500; StepMs = 1000; Tolerance = 0 }
+        [void](Wait-ScreenStill @ended -What "the page has come in" -PassThru)
         $done = Shot "page-entrance-done"
         $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
@@ -4426,12 +4436,12 @@ Test-Case "MT1" "A page, a note and the palette come in by motion" "with the mot
         Send-Click -X $x -Y $y
         $open1 = Shot "note-entrance-midway"
         [void](Wait-AppPage -Navigated -Kind note -Since $mark -TimeoutSec 6 -PassThru)
-        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the note has come in" -PassThru)
+        [void](Wait-ScreenStill @ended -What "the note has come in" -PassThru)
         $open2 = Shot "note-entrance-done"
         # The palette's dialog.
         Send-Keys "ctrl+k"
         $palette1 = Shot "palette-entrance-midway"
-        [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the palette has come in" -PassThru)
+        [void](Wait-ScreenStill @ended -What "the palette has come in" -PassThru)
         $palette2 = Shot "palette-entrance-done"
         Send-Keys "esc"
         $path = { param($name) Join-Path $shots $name }

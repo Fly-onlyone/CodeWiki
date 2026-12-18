@@ -1323,11 +1323,16 @@ function Get-ScreenTolerance {
 # Wait until the screen (or a region of it) has stood still for -QuietMs, and
 # at least -MinSec has passed. $false at the deadline: the caller goes on, as it
 # did after the fixed sleep this replaces.
+# -StepMs is the time between the two frames that are compared. A motion that
+# ends slowly moves less than the comparison sees in 150 ms and so counts as
+# still before it is over: a caller that needs the end passes a second, and
+# -Tolerance 0.
 function Wait-ScreenStill {
     param(
         [Parameter(Mandatory)][double]$TimeoutSec,
         [int]$QuietMs = 400,
         [double]$MinSec = 0,
+        [int]$StepMs = 150,
         [int[]]$Region = @(0, 0, 480, 270),
         [double]$Tolerance = -1,
         [string]$What = "screen still",
@@ -1341,7 +1346,7 @@ function Wait-ScreenStill {
     $lastChange = 0.0
     $met = $false
     while ($true) {
-        Start-Sleep -Milliseconds 150
+        Start-Sleep -Milliseconds $StepMs
         $frame = Get-ScreenFrame
         $now = $clock.Elapsed.TotalSeconds
         if ((Get-ScreenShare $previous $frame $Region) -gt $tolerance) { $lastChange = $now }

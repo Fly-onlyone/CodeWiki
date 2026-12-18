@@ -12,8 +12,9 @@
 //! `GET /v1/status` says what the backend is doing: the wiki updates that are
 //! running and when an agent's MCP bridge last called (`activity`), and how
 //! many proposals wait in each repository (`pending`). Its `notes_rev` is a
-//! counter that moves whenever a vault or a claim on a waiting note changes,
-//! so a client knows when to list the waiting notes again.
+//! counter that moves whenever a wiki's notes change (which exist, and which
+//! wait), whoever made the change, or a claim on a waiting note changes, so a
+//! client knows when to list its notes again.
 
 mod activity;
 mod api;

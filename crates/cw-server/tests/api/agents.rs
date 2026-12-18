@@ -340,6 +340,57 @@ async fn a_listed_note_is_lent_to_one_agent() {
 }
 
 #[tokio::test]
+async fn a_vault_written_without_the_backend_moves_notes_rev() {
+    no_model_server();
+    let h = Harness::new();
+    let (id, _) = h.register(h.repo.path()).await;
+    h.post(&format!("/v1/repos/{id}/update"), None).await;
+    let first = notes_rev(&h).await;
+
+    // Another program rewrites the manifest; the length changes, so the test
+    // does not depend on the clock's resolution.
+    let manifest = h.repo.path().join("obsidian/.codewiki/notes.jsonl");
+    let mut text = std::fs::read_to_string(&manifest).unwrap();
+    text.push('\n');
+    std::fs::write(&manifest, text).unwrap();
+
+    assert!(notes_rev(&h).await > first);
+}
+
+#[tokio::test]
+async fn a_vault_written_after_its_list_was_read_moves_notes_rev() {
+    no_model_server();
+    let h = Harness::new();
+    let (id, _) = h.register(h.repo.path()).await;
+    // The command line made the wiki: this backend never looked at it, and
+    // no status was asked yet.
+    cw_wiki::service::update_in(h.data.path(), h.repo.path()).unwrap();
+
+    // A client reads its list first, and the status only afterwards.
+    let listed = h.get(&format!("/v1/repos/{id}/notes")).await;
+    assert!(!listed.as_array().unwrap().is_empty());
+    let manifest = h.repo.path().join("obsidian/.codewiki/notes.jsonl");
+    let mut text = std::fs::read_to_string(&manifest).unwrap();
+    text.push('\n');
+    std::fs::write(&manifest, text).unwrap();
+
+    // The list that client holds is older than the vault, and the count
+    // says so: the read of the list is where the watch starts.
+    assert!(notes_rev(&h).await > 0);
+}
+
+#[tokio::test]
+async fn an_untouched_vault_leaves_notes_rev_alone() {
+    no_model_server();
+    let h = Harness::new();
+    let (id, _) = h.register(h.repo.path()).await;
+    h.post(&format!("/v1/repos/{id}/update"), None).await;
+    let first = notes_rev(&h).await;
+    assert_eq!(notes_rev(&h).await, first);
+    assert_eq!(notes_rev(&h).await, first);
+}
+
+#[tokio::test]
 async fn a_saved_note_frees_its_claim_and_moves_notes_rev() {
     no_model_server();
     let h = Harness::new();

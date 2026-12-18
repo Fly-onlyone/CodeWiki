@@ -5,6 +5,8 @@
 //! an agent's MCP bridge last called. Nothing here is written to disk: it
 //! describes this process, and a new backend starts with none of it.
 
+use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -32,10 +34,19 @@ pub(crate) struct Activity {
     last_bridge_call: AtomicU64,
     updates: Mutex<Vec<RunningUpdate>>,
     next_key: AtomicU64,
-    /// Counts every change to the notes that wait: a client that sees it
-    /// move asks again.
+    /// Counts every change to a wiki's notes, which exist and which wait,
+    /// whoever made it: a client that sees it move asks again.
     notes: AtomicU64,
+    /// The last stamp seen of each repository's manifest file.
+    vaults: Mutex<HashMap<String, Stamp>>,
 }
+
+/// What a vault's manifest file looked like when last looked at: its
+/// modification time and length, or `None` when it is absent or cannot be
+/// read. A vault can be written without the backend (`codewiki update` on the
+/// command line, a `git pull` that brings `obsidian/`), and every change to a
+/// wiki's set of notes rewrites that file, so a change of stamp tells it.
+pub(crate) type Stamp = Option<(SystemTime, u64)>;
 
 /// Marks an update as running until it is dropped, a panic included.
 pub(crate) struct UpdateGuard<'a> {
@@ -60,10 +71,43 @@ impl Activity {
         self.last_bridge_call.store(now().max(1), Ordering::Relaxed);
     }
 
-    /// Record that the notes that wait changed: a note was written, claimed,
-    /// freed or reviewed, or an update ran.
+    /// Record that a wiki's notes changed: a note was added, removed,
+    /// written, claimed, freed or reviewed, or an update ran.
     pub fn notes_changed(&self) {
         self.notes.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Take the stamp of `repo`'s manifest file. The first stamp seen of a
+    /// repository only starts the record. It is taken when a client reads
+    /// the note list and at every status, so no list a client holds is
+    /// older than the record. A later stamp that differs counts as a change to the
+    /// notes, once, because the vault was written without the backend. The
+    /// backend's own writes change the file too, so one of its changes can
+    /// move the counter twice (here and by `notes_changed`); a client then
+    /// only reads its list once more.
+    pub fn vault_seen(&self, repo: &str, stamp: Stamp) {
+        let previous = self
+            .vaults
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(repo.to_string(), stamp);
+        if previous.is_some_and(|before| before != stamp) {
+            self.notes_changed();
+        }
+    }
+
+    /// Look at the manifest file of the vault of `repo`, whose folder is
+    /// `root`, and take its stamp (`vault_seen`). This reads the file
+    /// system: call it off the async runtime.
+    pub fn look_at_vault(&self, repo: &str, root: &Path) {
+        let manifest = root
+            .join(cw_core::VAULT_DIR)
+            .join(cw_core::MANIFEST_DIR)
+            .join("notes.jsonl");
+        let stamp = std::fs::metadata(manifest)
+            .and_then(|meta| meta.modified().map(|time| (time, meta.len())))
+            .ok();
+        self.vault_seen(repo, stamp);
     }
 
     /// Record an update of `repo` as running, from now until the guard is
@@ -137,6 +181,59 @@ mod tests {
         drop(third);
         drop(second);
         assert!(repos(&activity).is_empty());
+    }
+
+    fn stamp(secs: u64, length: u64) -> Stamp {
+        Some((UNIX_EPOCH + std::time::Duration::from_secs(secs), length))
+    }
+
+    fn rev(activity: &Activity) -> u64 {
+        activity.report()["notes_rev"].as_u64().unwrap()
+    }
+
+    #[test]
+    fn the_first_stamp_of_a_vault_moves_nothing() {
+        let activity = Activity::default();
+        activity.vault_seen("alpha", stamp(10, 5));
+        assert_eq!(rev(&activity), 0);
+        let none = Activity::default();
+        none.vault_seen("alpha", None);
+        assert_eq!(rev(&none), 0);
+    }
+
+    #[test]
+    fn a_different_stamp_moves_notes_rev_once_and_the_same_one_does_not() {
+        let activity = Activity::default();
+        activity.vault_seen("alpha", stamp(10, 5));
+        activity.vault_seen("alpha", stamp(10, 6));
+        assert_eq!(rev(&activity), 1);
+        activity.vault_seen("alpha", stamp(10, 6));
+        assert_eq!(rev(&activity), 1);
+        activity.vault_seen("alpha", stamp(11, 6));
+        assert_eq!(rev(&activity), 2);
+    }
+
+    #[test]
+    fn a_manifest_that_appears_or_vanishes_moves_notes_rev() {
+        let activity = Activity::default();
+        activity.vault_seen("alpha", None);
+        activity.vault_seen("alpha", stamp(10, 5));
+        assert_eq!(rev(&activity), 1);
+        activity.vault_seen("alpha", None);
+        assert_eq!(rev(&activity), 2);
+    }
+
+    #[test]
+    fn two_repositories_are_told_apart() {
+        let activity = Activity::default();
+        activity.vault_seen("alpha", stamp(10, 5));
+        // The first stamp of another repository is not a change of the first.
+        activity.vault_seen("beta", stamp(20, 7));
+        assert_eq!(rev(&activity), 0);
+        activity.vault_seen("beta", stamp(20, 8));
+        assert_eq!(rev(&activity), 1);
+        activity.vault_seen("alpha", stamp(10, 5));
+        assert_eq!(rev(&activity), 1);
     }
 
     #[test]

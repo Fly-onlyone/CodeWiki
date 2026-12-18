@@ -28,7 +28,15 @@ pub(super) async fn list_notes(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Api<Vec<cw_wiki::query::NoteInfo>> {
-    blocking(move || cw_wiki::query::list_notes(&Repo::open(&state, &id)?.root)).await
+    blocking(move || {
+        let repo = Repo::open(&state, &id)?;
+        // Before the list is read, so that no list a client holds is older
+        // than the watch on its vault: a vault written after this look moves
+        // `notes_rev` at the next status, also when no status was asked yet.
+        state.0.activity.look_at_vault(&id, &repo.root);
+        cw_wiki::query::list_notes(&repo.root)
+    })
+    .await
 }
 
 #[derive(Deserialize)]

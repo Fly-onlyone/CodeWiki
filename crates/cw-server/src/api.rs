@@ -280,6 +280,25 @@ async fn backend_status(State(state): State<AppState>) -> Json<Value> {
     if expired {
         state.0.activity.notes_changed();
     }
+    // A vault written without the backend (`codewiki update` on the command
+    // line, a `git pull`) moves no counter by itself, so look at each
+    // manifest first. This runs before the report is built, so that the
+    // answer already counts a change this very request found. The backend's
+    // own writes change the file too: one of its changes can move the counter
+    // twice, which only makes a client read its list once more. The file
+    // system work is not waited for longer than `pending::WAIT`; on a timeout
+    // it ends in the background and the next status counts it.
+    let data_dir = state.0.config.data_dir.clone();
+    let watched = state.clone();
+    let check = tokio::task::spawn_blocking(move || {
+        for entry in crate::repos::load(&data_dir).unwrap_or_default() {
+            watched
+                .0
+                .activity
+                .look_at_vault(&entry.id, &PathBuf::from(&entry.path));
+        }
+    });
+    let _ = tokio::time::timeout(pending::WAIT, check).await;
     let mut report = state.0.activity.report();
     // The background embedding job that runs, or null. The field keeps its
     // old name, so that older and newer clients read it alike.

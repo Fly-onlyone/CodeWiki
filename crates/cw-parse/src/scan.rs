@@ -104,7 +104,7 @@ fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
                         Ok(text) => parse_workflow(&text),
                         Err(_) => problem_of("The file is not UTF-8 text."),
                     },
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    Err(e) if is_gone(&full, &e) => {
                         left_the_scan(path);
                         return None;
                     }
@@ -123,11 +123,18 @@ fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
 
 /// Note that a listed file was gone when the scan came to read it. The
 /// listing is older than the read by up to minutes on a big repository, so a
-/// file deleted meanwhile is a deleted file, not a failed scan. Only
-/// "not found" counts: a file that is locked for a moment must still fail the
-/// scan, or its wiki notes would be retired.
+/// file deleted meanwhile is a deleted file, not a failed scan.
 fn left_the_scan(path: &str) {
     log::info!("{path} was removed while the repository was scanned; it is left out");
+}
+
+/// Whether reading the listed file at `full` failed with `error` because the
+/// file is no longer there: it was deleted, or a folder took its name (a
+/// module that became a folder of modules), which Windows reports as "access
+/// is denied". Nothing else counts: a file that is locked for a moment must
+/// still fail the scan, or its wiki notes would be retired.
+fn is_gone(full: &Path, error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::NotFound || full.is_dir()
 }
 
 /// The size of `bytes` with every `\r\n` counted as one byte.
@@ -389,8 +396,13 @@ impl<'a> Scan<'a> {
     fn file(&mut self, path: &str) -> Result<()> {
         let full = self.root.join(path);
         let meta = match std::fs::metadata(&full) {
+            // A folder that took the file's name: the file is gone.
+            Ok(meta) if meta.is_dir() => {
+                left_the_scan(path);
+                return Ok(());
+            }
             Ok(meta) => meta,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(e) if is_gone(&full, &e) => {
                 left_the_scan(path);
                 return Ok(());
             }
@@ -413,7 +425,7 @@ impl<'a> Scan<'a> {
         }
         let bytes = match std::fs::read(&full) {
             Ok(bytes) => bytes,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(e) if is_gone(&full, &e) => {
                 left_the_scan(path);
                 return Ok(());
             }
@@ -642,7 +654,7 @@ fn read_crates(root: &Path, paths: &[String]) -> Result<Vec<CrateInfo>> {
         let full = root.join(path);
         let text = match std::fs::read_to_string(&full) {
             Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(e) if is_gone(&full, &e) => {
                 left_the_scan(path);
                 continue;
             }

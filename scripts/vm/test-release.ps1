@@ -2616,7 +2616,7 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
     $ok = $after -and $after.Pid -ne $before.Pid -and $after.Health -eq 200 -and $toast -and (Get-App $probe).Count -eq 1 -and (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })
     Add-Result -Id "RC1" -Title "The backend ends while the window is open" -Expect "a new backend answers; the log says 'toast backend'; the app still shows cw-core" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($sheet, $shot) -Output ($lines -join "`n") `
-        -Observed "backend $($before.Pid) ended by force; then backend $($after.Pid) alive $($after.Alive), health $($after.Health); the app's log: toast 'backend' $toast; app processes $((Get-App $probe).Count); read the contact sheet (a frame each 2 s): the banner 'Backend not reachable, reconnecting…' above the page, then the toast 'Reconnected' at the bottom right"
+        -Observed "backend $($before.Pid) ended by force; then backend $($after.Pid) alive $($after.Alive), health $($after.Health); the app's log: toast 'backend' $toast; app processes $((Get-App $probe).Count); read the contact sheet (a frame about each 2 s): the toast 'Reconnected' at the bottom right, and before it the banner 'Backend not reachable, reconnecting…' above the page when a frame caught the two seconds it is up (with -GuideShots, reconnect-banner-held shows it held)"
     # The guide's picture: the banner is up for only about two seconds, and a frame of
     # the burst missed it in 0.9.1 (the burst stalled). With codewiki.exe held away, as
     # RC2 does, the app's tries to start a backend fail and the banner stays for the shot.
@@ -7429,6 +7429,8 @@ $update | ForEach-Object { 'update says: ' + $_ }
 # SY2 a repository of their own, EF1 to EF3 start the app on Home of the guest's copy of cw-core, which
 # needs no wiki), so the install is all they stand on:
 #   SC2, SC3, SY1, SY2, EF1, EF2, EF3   C1 C5  (with -Hardened S1 C1 C5 S3 D1)
+# And one that two -Only lists of the 0.10.0 run got wrong: TR3 compares with the window H1 hid.
+#   TR3  H1
 
 # ---------------------------------------------------------------- host helpers for pictures
 # The share of a region's sampled pixels that differ clearly from the region's commonest colour:

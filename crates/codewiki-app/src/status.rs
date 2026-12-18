@@ -51,6 +51,14 @@ pub fn is_no_such_note(message: &str) -> bool {
     message.contains("not found: note '")
 }
 
+/// Whether the error shown above the page is out of date: it says that a
+/// note was not found and that a sync will put the wiki right, and the note
+/// list that was just read again differs from the one shown, so a sync ran.
+/// Any other error stays until the user acts.
+pub fn answered_by_sync(error: Option<&str>, list_changed: bool) -> bool {
+    list_changed && error.is_some_and(is_no_such_note)
+}
+
 /// Why a note that the app's own list offered was not found, judged once the
 /// list and the status were read again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -349,6 +357,21 @@ mod tests {
         assert!(!is_no_such_note(
             "CodeWiki's backend is not answering. The app is reconnecting; try again in a moment."
         ));
+    }
+
+    #[test]
+    fn a_sync_answers_only_the_line_about_a_missing_note() {
+        let gone =
+            "not found: note 'a.md': its file is gone from the vault. A sync will update the wiki";
+        assert!(answered_by_sync(Some(gone), true));
+        // The same list: no sync ran, the line still holds.
+        assert!(!answered_by_sync(Some(gone), false));
+        // Another error is not about the list.
+        assert!(!answered_by_sync(
+            Some("Save or discard your edits first."),
+            true
+        ));
+        assert!(!answered_by_sync(None, true));
     }
 
     #[test]

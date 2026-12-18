@@ -287,7 +287,16 @@ impl AppView {
             move |this, result, cx| match result {
                 // Unless another repository was opened meanwhile.
                 Ok(_) if this.repo.as_ref().is_none_or(|open| open.id != id) => {}
-                Ok(notes) => this.take_read_list(parse_notes(&notes), rev, cx),
+                Ok(notes) => {
+                    let notes = parse_notes(&notes);
+                    // The line above the page that sent the user to a sync
+                    // is answered by the sync that changed this list.
+                    if status::answered_by_sync(this.error.as_deref(), notes != this.notes) {
+                        this.error = None;
+                        cx.notify();
+                    }
+                    this.take_read_list(notes, rev, cx)
+                }
                 Err(error) => log::warn!("could not read the note list again: {error}"),
             },
         );

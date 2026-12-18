@@ -85,7 +85,7 @@ fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
     let mut found: Vec<WorkflowFile> = paths
         .iter()
         .filter(|path| is_workflow_path(path))
-        .map(|path| {
+        .filter_map(|path| {
             let full = root.join(path);
             // A file over twice the limit is over it even with every line
             // ending counted as one byte, so it is not read; a smaller one is
@@ -104,17 +104,30 @@ fn read_workflows(root: &Path, paths: &[String]) -> Vec<WorkflowFile> {
                         Ok(text) => parse_workflow(&text),
                         Err(_) => problem_of("The file is not UTF-8 text."),
                     },
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        left_the_scan(path);
+                        return None;
+                    }
                     Err(_) => problem_of("The file could not be read."),
                 }
             };
-            WorkflowFile {
+            Some(WorkflowFile {
                 path: path.clone(),
                 workflow,
-            }
+            })
         })
         .collect();
     found.sort_by(|a, b| a.path.cmp(&b.path));
     found
+}
+
+/// Note that a listed file was gone when the scan came to read it. The
+/// listing is older than the read by up to minutes on a big repository, so a
+/// file deleted meanwhile is a deleted file, not a failed scan. Only
+/// "not found" counts: a file that is locked for a moment must still fail the
+/// scan, or its wiki notes would be retired.
+fn left_the_scan(path: &str) {
+    log::info!("{path} was removed while the repository was scanned; it is left out");
 }
 
 /// The size of `bytes` with every `\r\n` counted as one byte.
@@ -298,13 +311,18 @@ fn merge_package(symbols: &mut [Symbol], at: usize, part: &Symbol) {
 /// Scan the whole repository at `root`.
 pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
     let paths = list_files(root)?;
-    let mut scan = Scan::read(root, &paths)?;
-    for path in &paths {
+    scan_listed(root, &paths)
+}
+
+/// Scan the files `paths` names, as the repository at `root` has them now.
+fn scan_listed(root: &Path, paths: &[String]) -> Result<RepoFacts> {
+    let mut scan = Scan::read(root, paths)?;
+    for path in paths {
         scan.file(path)?;
     }
     scan.settle_c_family();
     scan.resolve();
-    scan.facts.workflows = read_workflows(root, &paths);
+    scan.facts.workflows = read_workflows(root, paths);
     Ok(scan.facts)
 }
 
@@ -370,7 +388,14 @@ impl<'a> Scan<'a> {
     /// Record one file and, when it is source, parse it and take its symbols.
     fn file(&mut self, path: &str) -> Result<()> {
         let full = self.root.join(path);
-        let meta = std::fs::metadata(&full).map_err(|e| Error::io(&full, e))?;
+        let meta = match std::fs::metadata(&full) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                left_the_scan(path);
+                return Ok(());
+            }
+            Err(e) => return Err(Error::io(&full, e)),
+        };
         let language = self
             .c_plan
             .as_ref()
@@ -386,7 +411,14 @@ impl<'a> Scan<'a> {
             });
             return Ok(());
         }
-        let bytes = std::fs::read(&full).map_err(|e| Error::io(&full, e))?;
+        let bytes = match std::fs::read(&full) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                left_the_scan(path);
+                return Ok(());
+            }
+            Err(e) => return Err(Error::io(&full, e)),
+        };
         let text = String::from_utf8(bytes.clone()).ok();
         self.facts.files.push(FileRecord {
             path: path.to_string(),
@@ -608,7 +640,14 @@ fn read_crates(root: &Path, paths: &[String]) -> Result<Vec<CrateInfo>> {
             .unwrap()
             .trim_end_matches('/');
         let full = root.join(path);
-        let text = std::fs::read_to_string(&full).map_err(|e| Error::io(&full, e))?;
+        let text = match std::fs::read_to_string(&full) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                left_the_scan(path);
+                continue;
+            }
+            Err(e) => return Err(Error::io(&full, e)),
+        };
         // A broken manifest must not abort indexing of the rest of the repo.
         if let Ok(Some(info)) = parse_manifest(dir, &text, paths) {
             crates.push(info);

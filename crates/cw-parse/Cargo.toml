@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 cw-core = { path = "../cw-core" }
 ignore = "0.4.34"
+log = "0.4"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
 serde-saphyr = { version = "3.0.0", default-features = false, features = ["deserialize"] }

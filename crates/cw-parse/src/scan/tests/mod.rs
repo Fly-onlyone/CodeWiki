@@ -10,6 +10,7 @@ mod go;
 mod js_ts;
 mod jvm;
 mod python;
+mod removed;
 
 fn write(root: &Path, rel: &str, text: &str) {
     let p = root.join(rel);

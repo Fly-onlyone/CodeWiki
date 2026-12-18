@@ -20,7 +20,7 @@ The module has two parts. Plain functions turn a `Snapshot` of the app into rows
 
 The app builds a `Snapshot` (open repository, state words, MCP words, whether sync can run, recent folders, a newer version if found). `rows` turns it into the menu as plain data: three labels, a version or update row, Open, Update wiki now, Recent repositories, Settings, Check for updates, Quit.
 
-`Tray::new` creates the real menu from those rows, loads the icon from the program's resources, sets the tooltip, and installs two handlers. A left click or double click (`shows_window`) calls `on_show`. A menu row calls `on_command` with the `Command` decoded from the row's id. Right click opens the menu by itself.
+`Tray::new` creates the real menu from those rows, loads the icon from the program's resources, sets the tooltip, and installs three callbacks. `on_touch` is called when any mouse button goes down on the icon (`touches`), before the menu opens; the app uses it to wake from efficiency mode (see [[Efficiency Module]]). A left click or double click (`shows_window`) calls `on_show`. A menu row calls `on_command` with the `Command` decoded from the row's id. Right click opens the menu by itself.
 
 `Tray::refresh` compares new rows with the old ones and changes only rows that differ: text, enabled state, or the recent submenu's items. The tooltip is updated only when it changes. `menu_text` doubles `&` so Windows does not read it as an underline marker. `recent_label` shows a folder's name, then its parent in brackets. The toolbar's Open recent menu in [[codewiki-app]] uses the same label and the same cap, `RECENT_ROWS`, so the two lists read alike.
 
@@ -38,6 +38,7 @@ The app builds a `Snapshot` (open repository, state words, MCP words, whether sy
 - `enum Item` — the row of the real menu that stands for a `Row`.
 - `pub struct Tray` — the icon, for as long as it lives; dropping it takes the icon away.
 - `fn fill_recent(submenu: &Submenu, folders: &[(Command, String)]) -> Result<(), String>` — private function, returns `Result<(), String>`; called by `Tray::new`, `Tray::refresh`.
+- `fn touches(event: &TrayIconEvent) -> bool` — whether a button went down on the icon: the user is about to use the app, through its menu or its window.
 - `fn shows_window(event: &TrayIconEvent) -> bool` — whether a click on the icon asks for the window: the left button, let go, or a double click with it. The right button opens the menu by itself.
 
 ## Depends on
@@ -54,7 +55,7 @@ The app builds a `Snapshot` (open repository, state words, MCP words, whether sy
 
 ## Tested by
 
-8 tests inline in `crates/codewiki-app/src/tray.rs`.
+9 tests inline in `crates/codewiki-app/src/tray.rs`.
 
 ```sh
 cargo test -p codewiki-app tray::
@@ -67,13 +68,14 @@ The inline tests cover the plain functions only: they build a `Snapshot` and che
 - The menu opens with the repository, the state and the MCP words, then the version row and a separator. With no repository it says so. Quit is the last row.
 - With no newer release the version row names the app and version and is greyed. A newer release takes its place and is enabled.
 - Update wiki now is enabled only when sync can run.
-- The rows keep the same kinds in the same order whatever the app does, which `Tray::refresh` relies on when it pairs old and new rows by position.
-- Recent repositories are capped at `RECENT_ROWS` and named by folder and place, and `recent_label` copes with a trailing slash, forward slashes and a bare name.
+- The rows keep the same kinds in the same order whatever the app does, which `Tray::refresh` relies on.
+- Recent repositories are capped at `RECENT_ROWS` and named by folder and place; `recent_label` copes with a trailing slash, forward slashes and a bare name.
 - A row id decodes back to its `Command`, and an unknown id or a bare number gives nothing.
 - `menu_text` doubles an ampersand.
 - Only a left button released, or a left double click, asks for the window.
+- Any button pressed on the icon, left or right, touches the app; a release does not.
 
-What they leave unprotected: the real icon and menu. No test calls `Tray::new` or `Tray::refresh`, so the diffing of rows, the tooltip update, the icon resource, the handlers and the `keep_open` call are checked only by running the app. `tooltip` has no direct test here.
+Unprotected: the real icon and menu. No test calls `Tray::new` or `Tray::refresh`, so the diffing of rows, the tooltip update, the icon resource, the handlers (including that `on_touch` runs before the menu) and the `keep_open` call are checked only by running the app. `tooltip` has no direct test here.
 
 ## Gotchas
 

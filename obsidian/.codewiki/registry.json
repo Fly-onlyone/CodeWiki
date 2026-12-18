@@ -560,6 +560,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codewiki_app::efficiency",
+    "path": "01-Core/codewiki-app/Efficiency Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_server::embed_job",
     "path": "01-Core/cw-server/Embed Job Module.md",
     "kind": "concept"

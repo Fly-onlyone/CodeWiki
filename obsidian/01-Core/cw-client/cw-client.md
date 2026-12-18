@@ -58,7 +58,7 @@ Defined at the crate root:
 - `noted` — note a request in the log at Debug: its method, its route and how it ended. Never the query string, the token or a body. The HTTP client's own lines hold all three, and the logger keeps none of them (`cw_core::logs`).
 - `pub struct DecideResult` — what the backend did with one proposal of a batch.
 
-And 21 more items.
+And 23 more items.
 
 ## Depends on
 

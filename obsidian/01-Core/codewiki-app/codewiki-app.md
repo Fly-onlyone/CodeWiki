@@ -49,6 +49,7 @@ Modules:
 - [[Doc Module]] — what a generated page says, apart from how it is drawn.
 - [[Doc View Module]] — draws a `Doc` with the `mui` components.
 - [[Editor Module]] — text logic for the note editor: wikilink completion and line endings.
+- [[Efficiency Module]] — Windows' efficiency mode for the app's own process while nobody uses it.
 - [[Entrances Module]] — how the app's pages and their parts come in: the rise of a page, the staggered cascade of its cards and the slide of the rows of a list.
 - [[Find Module]] — finding text: where a query occurs in a string, ignoring case.
 - [[Fonts Module]] — fonts bundled in the binary.
@@ -139,7 +140,7 @@ And 34 more items.
 
 ## Tested by
 
-495 tests inline in the crate's source files.
+507 tests inline in the crate's source files.
 
 ```sh
 cargo test -p codewiki-app
@@ -162,6 +163,7 @@ They do not open a window. `init_app`, `open_main_window`, the deferred clearing
 - Ctrl+Shift+= and the keypad plus arrive as "+", so zoom in has two bindings.
 - A launch with the tray option never shows its window until something asks for it; `placed` stops the app from showing a window GPUI has not yet positioned.
 - The backend is asked to stop with a short timeout, because GPUI waits only 200 ms for the quit hook.
+- While idle (minimized, hidden in the tray, or 30 s without the focus or the pointer) the app's process is in Windows' efficiency mode at idle priority (`efficiency.rs`). A process it starts names `NORMAL_PRIORITY_CLASS`, or it would inherit the idle priority.
 - The app must not gain a dependency on an engine crate. In the manifest, cw-core is for paths and logs only, and the backend is reached through cw-client.
 - The manifest pins gpui-kit to an exact version (`=1.0.0`), with gpui-mui from crates.io. The workspace needs Rust 1.100.
 - Keep small shared pieces in modules of their own, as the bundled theme list, the motion scale and the backdrop check already are. The app's modules had call cycles, and these were split out to break them.

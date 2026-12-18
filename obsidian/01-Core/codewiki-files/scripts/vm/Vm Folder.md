@@ -12,8 +12,8 @@ This folder is the host side of the Hyper-V test rig. It tests the packaged Wind
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 11638 lines
-- `scripts/vm/Vm.ps1` — PowerShell, 1935 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 11648 lines
+- `scripts/vm/Vm.ps1` — PowerShell, 1940 lines
 - `scripts/vm/provision.ps1` — PowerShell, 182 lines
 - `scripts/vm/compare-shots.ps1` — PowerShell, 139 lines
 - `scripts/vm/hunt.ps1` — PowerShell, 102 lines
@@ -46,7 +46,7 @@ Some cases need no picture. SC2 and SC3 run `guest/scan-race.ps1` through `Invok
 
 Folder `scripts/vm`, inside [[Scripts Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 23 source files with 16061 lines in 2 folders: 23 in PowerShell.
+Holds 23 source files with 16076 lines in 2 folders: 23 in PowerShell.
 
 Folders below:
 
@@ -54,26 +54,26 @@ Folders below:
 
 Files:
 
-- `Vm.ps1` — PowerShell, 1935 lines
+- `Vm.ps1` — PowerShell, 1940 lines
 - `compare-shots.ps1` — PowerShell, 139 lines
 - `hunt.ps1` — PowerShell, 102 lines
 - `provision-gpu.ps1` — PowerShell, 95 lines
 - `provision.ps1` — PowerShell, 182 lines
 - `record.ps1` — PowerShell, 73 lines
-- `test-release.ps1` — PowerShell, 11638 lines
+- `test-release.ps1` — PowerShell, 11648 lines
 
 ## Gotchas
 
 - Hyper-V does not checkpoint a VM that has a graphics card attached. A test restores `clean-gpu` and calls `Enable-GuestGpu` before starting the guest.
 - Windows 11 builds 26100 and 26200 with a revision from 4484 to 7170 lose the desktop screen once a card is attached. `provision-gpu.ps1` updates such a guest, unless `-SkipWindowsUpdate` is given.
 - The guest gets all its memory at start. `provision.ps1` checks the host's free memory first. A restored checkpoint brings back its own memory figure, so `-MemoryMb` is set after each restore.
-- The guest password is kept to letters, digits, dot, dash and underscore, because it is typed into answer-file commands.
 - Provisioning needs `oscdimg.exe` from the Windows ADK, and about 6 GB of temporary disk space.
 - `-Plugin` passes only the access token of the host's Claude login to the guest, and takes it back before the run ends.
 - Evidence of an earlier run in the same report folder is deleted at the start, so keep one folder per run.
 - `Wait-AppLog` passes its deadline to the guest as one array of arguments. Written bare, the cast `[int](...)` split into two.
+- `Wait-ScreenStill` compares two frames `-StepMs` apart (150 by default), so a slowly ending motion looks still early. A caller that needs the end passes `-StepMs 1000` and `-Tolerance 0`.
 - `-Only` adds case ER9 on its own, because it judges the Error lines of whatever ran.
-- The no-card pass runs only the ids in `$NoGpuCases`, kept by hand at the top of `scripts/vm/test-release.ps1`; add a new drawing case there. SC2, SC3 and SN1 are outside it and run only in the full pass.
+- The no-card pass runs only the ids in `$NoGpuCases`, kept by hand at the top of `scripts/vm/test-release.ps1`; add a new drawing case there. SC2, SC3 and SN1 run only in the full pass.
 - A VM1 failure that starts with RIG FAULT says the script or guest broke, not the build.
 - A scan-race case that ends before the files go, or reads them first, fails as inconclusive. Raise the fixture's size at the top of `Invoke-ScanRaceCase`.
 - `hunt.ps1` neither restores nor stops the guest. Start it with `-KeepRunning` and end the hunt with `-Stop`.

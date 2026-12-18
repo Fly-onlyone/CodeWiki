@@ -69,13 +69,13 @@ The repository has these kinds of tests.
 - A test the index cannot follow, such as a script or a process another test starts, may run a listed file anyway.
 - A file not in the list has a test that reaches it. That says nothing about how well the test checks it. The suite notes say what each suite protects.
 - The release script needs Hyper-V, a prepared virtual machine with its checkpoint, and a built package. The workspace command does not run it.
-- Most release script cases build on the ones before them, so running one case alone works only for those that can stand alone. A selection with `-Only` always gets the error-line check (ER9) added.
+- Most release script cases build on the ones before them, so running one case alone works only for those that can stand alone. TR3 needs H1 before it. A selection with `-Only` always gets the error-line check (ER9) added.
 - The no-graphics-card list (`$NoGpuCases`, kept by hand at the top of the script) holds the cases that draw or move, with the setup they stand on. A case outside it is not run in that pass, so add a new case by hand. VM1, SK1, SC1, SC2, SC3, SY1, SY2 and SN1 are for the full pass only.
 - The large-repository case (SC1) only records its time while `-ScanBudgetSeconds` is 0.
 - SC2 and SC3 time a deletion against a running update. A fixture too small for the guest fails as INCONCLUSIVE, not as a pass.
 - A failed VM1 that starts with RIG FAULT is a fault of the script or guest, not of the release.
 - With `-Hardened`, an S1 that found Defender down makes S2, S3 and SX pass only as an inconclusive note.
-- The `gpui-base` run needs about 6 GB with `-Keep`, and the gutter-icon tests fail under the stub; the default filter leaves them out.
+- The `gpui-base` run needs about 6 GB with `-Keep`.
 
 ## See also
 

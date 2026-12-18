@@ -12,8 +12,8 @@ This unit holds the PowerShell and Batch files of the repository: the packaging 
 
 ## Source
 
-- `scripts/vm/test-release.ps1` — PowerShell, 11638 lines
-- `scripts/vm/Vm.ps1` — PowerShell, 1935 lines
+- `scripts/vm/test-release.ps1` — PowerShell, 11648 lines
+- `scripts/vm/Vm.ps1` — PowerShell, 1940 lines
 - `scripts/vm/guest/agent.ps1` — PowerShell, 300 lines
 - `scripts/vm/guest/harden.ps1` — PowerShell, 228 lines
 - `scripts/release-notes.ps1` — PowerShell, 221 lines
@@ -40,22 +40,21 @@ Some cases need no picture. SC2 and SC3 run `guest/scan-race.ps1`: a sync reads 
 
 ## Items
 
-Holds 31 source files with 16837 lines in 3 folders: 29 in PowerShell and 2 in Batch.
+Holds 31 source files with 16852 lines in 3 folders: 29 in PowerShell and 2 in Batch.
 
 Folders:
 
-- [[Scripts Folder]] — 31 source files, 16837 lines
+- [[Scripts Folder]] — 31 source files, 16852 lines
 
 ## Gotchas
 
 - The guest scripts run under Windows PowerShell 5.1. The host scripts need PowerShell 7 and the Hyper-V module.
 - The agent takes a request by renaming its json file, and the host may cancel the same way, so only one side wins. A script that never started is run again the old way. A script that started is never run twice. `-NoGuestAgent` skips the helper.
 - Only a script that ends by timeout has its child processes killed. One that ends by itself leaves its children alone, because an uninstaller returns at once while a copy of it goes on deleting.
-- The rig decides only what a program can decide, such as exit codes, files and processes. Whether a page looks right is for whoever reads the screenshots.
+- The rig decides only what a program can decide, such as exit codes, files and processes.
 - There is no fixed sleep in a case. It waits for a condition (`Wait-Until`), with a deadline. A deliberate pause uses `Hold-For` with a stated reason. `-Pace` multiplies every wait.
-- The motion cases (MT1 to MT5) stretch motion with `CODEWIKI_MOTION_SCALE`: 24 for MT1 and MT2, 8 for the rest.
-- Without a graphics card a page lays out slowly: Z1 waits for the screen to stand still. A single shot after a key can come seconds late, hence `Save-MidwayBurst`.
-- An all-black screenshot means the guest's screen slept. `Shot` wakes it and takes it again.
+- The motion cases (MT1 to MT5) stretch motion with `CODEWIKI_MOTION_SCALE`: 24 for MT1 and MT2, 8 for the rest. `Wait-ScreenStill` compares two frames 150 ms apart, so a slow end of a motion looks still; MT1's "done" pictures pass `-StepMs 1000` and `-Tolerance 0`.
+- Without a graphics card a page lays out slowly: Z1 waits for the screen to stand still.
 - `Wait-AppLog` gives the guest its deadline in one array of arguments. Written bare, the cast `[int](...)` became two arguments.
 - `$NoGpuCases` is written by hand in `scripts/vm/test-release.ps1`. Add a new drawing case to it.
 - `-Skip` takes wildcards, and `-Only` adds case ER9, which judges the Error lines of whatever ran.

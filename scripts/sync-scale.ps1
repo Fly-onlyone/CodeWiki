@@ -452,11 +452,23 @@ $root = Join-Path $Work "cw-sync-scale"
 function Remove-Tree([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return }
     # git writes its objects read-only, and a read-only file stops the delete.
-    foreach ($file in [IO.Directory]::EnumerateFiles($Path, "*", [IO.SearchOption]::AllDirectories)) {
-        $attributes = [IO.File]::GetAttributes($file)
-        if ($attributes -band [IO.FileAttributes]::ReadOnly) { [IO.File]::SetAttributes($file, [IO.FileAttributes]::Normal) }
+    # A run that was stopped may still be ending in there: a file can vanish under the walk, or
+    # be held for a moment. Try a few times before giving up.
+    for ($try = 1; ; $try++) {
+        try {
+            foreach ($file in [IO.Directory]::EnumerateFiles($Path, "*", [IO.SearchOption]::AllDirectories)) {
+                try {
+                    $attributes = [IO.File]::GetAttributes($file)
+                    if ($attributes -band [IO.FileAttributes]::ReadOnly) { [IO.File]::SetAttributes($file, [IO.FileAttributes]::Normal) }
+                } catch [IO.IOException] { }
+            }
+            [IO.Directory]::Delete($Path, $true)
+            return
+        } catch {
+            if ($try -ge 5 -or -not (Test-Path -LiteralPath $Path)) { if (Test-Path -LiteralPath $Path) { throw }; return }
+            Start-Sleep -Seconds 2
+        }
     }
-    [IO.Directory]::Delete($Path, $true)
 }
 
 Remove-Tree $root

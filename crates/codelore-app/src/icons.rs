@@ -136,10 +136,10 @@ pub fn for_theme(name: &str) -> Glyph {
 
 /// The app's own logo, the same art as its Windows icon, served under this
 /// path. Draw it with `img(icons::LOGO)`.
-pub const LOGO: &str = "logo/codewiki.png";
+pub const LOGO: &str = "logo/codelore.png";
 /// The logo's PNG file, which the header of a Windows notification shows too
 /// (`identity.rs`).
-pub const LOGO_BYTES: &[u8] = include_bytes!("../resources/codewiki.png");
+pub const LOGO_BYTES: &[u8] = include_bytes!("../resources/codelore.png");
 
 /// The icon shown beside a palette entry.
 pub fn for_command(command: &Command) -> Glyph {

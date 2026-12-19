@@ -545,6 +545,8 @@ pub struct Resolver<'a> {
     /// [`Self::by_bare_name`] results that do not depend on the caller's
     /// module beyond its crate.
     bare_names: RefCell<HashMap<BareKey, Option<(&'a Symbol, Confidence)>>>,
+    /// Name -> its Rust symbols, grouped for [`Self::by_bare_name`].
+    rust_bare: RefCell<HashMap<String, Rc<lookup::BareIndex<'a>>>>,
     /// Tests: visit every glob target.
     #[cfg(test)]
     all_globs: Cell<bool>,
@@ -636,6 +638,7 @@ impl<'a> Resolver<'a> {
             provided: RefCell::new(HashMap::new()),
             index_room: Cell::new(index_names()),
             bare_names: RefCell::new(HashMap::new()),
+            rust_bare: RefCell::new(HashMap::new()),
             #[cfg(test)]
             all_globs: Cell::new(false),
             #[cfg(test)]

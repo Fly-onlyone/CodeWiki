@@ -941,9 +941,92 @@ fn a_method_name_that_repeats_is_scanned_once() {
     );
 }
 
+/// A type in each of `modules` Rust modules of one crate, with the method
+/// `update`.
+fn rust_methods(modules: usize) -> World {
+    let mut w = World::default();
+    for i in 0..modules {
+        w.symbols.push(symbol(
+            &format!("lib::c{i}::C{i}::update"),
+            SymbolKind::Method,
+            "lib/src/c.rs",
+        ));
+    }
+    w
+}
+
+#[test]
+fn a_rust_method_name_that_every_module_declares_costs_its_own_module_at_each_call() {
+    for modules in [1_000, 2_000] {
+        let w = rust_methods(modules);
+        let r = w.resolver();
+        for i in 0..modules {
+            let hit = r.by_bare_name(
+                "update",
+                &format!("lib::c{i}"),
+                Language::Rust,
+                is_method,
+                false,
+            );
+            let wanted = format!("lib::c{i}::C{i}::update");
+            assert_eq!(
+                hit.map(|(s, c)| (s.qualified.as_str(), c)),
+                Some((wanted.as_str(), Confidence::Low))
+            );
+        }
+        // Every symbol of the name once, then the caller's own at each call;
+        // a scan of every symbol at each call is `modules` times that.
+        assert!(
+            r.bare_scanned.get() <= 3 * modules,
+            "{} symbols looked at for {modules} calls",
+            r.bare_scanned.get()
+        );
+    }
+}
+
+/// Crates for the Rust symbols of [`bare_name_world`]: `app` may name `lib`,
+/// `lib` nothing else, and `other` has no manifest, so it reaches every crate.
+fn bare_name_crates() -> Vec<CrateInfo> {
+    let info = |name: &str, deps: &[&str]| CrateInfo {
+        name: name.to_string(),
+        package: name.to_string(),
+        dir: name.to_string(),
+        description: String::new(),
+        deps: deps.iter().map(|d| d.to_string()).collect(),
+        code_deps: deps.iter().map(|d| d.to_string()).collect(),
+        has_lib: true,
+        has_bin: false,
+    };
+    vec![info("lib", &[]), info("app", &["lib"]), info("dep", &[])]
+}
+
 #[test]
 fn a_bare_name_gives_the_same_answer_cached_and_scanned() {
     let mut w = World::default();
+    // Rust: methods that share a module, a private and a crate-wide one, one
+    // in an integration test, one in a crate `app` cannot reach, a function
+    // `accept` turns down, and names whose text has extra colons.
+    let rust = [
+        ("lib::x::X::dup", Visibility::Private, "lib/src/x.rs"),
+        ("lib::x::Y::dup", Visibility::Public, "lib/src/x.rs"),
+        ("lib::x::Z::solo", Visibility::Crate, "lib/src/x.rs"),
+        ("lib::x::Z::mine", Visibility::Private, "lib/src/x.rs"),
+        ("app::y::Q::update", Visibility::Private, "app/src/y.rs"),
+        ("app::y::Q::mine", Visibility::Public, "app/src/y.rs"),
+        ("other::z::W::dup", Visibility::Public, "other/tests/t.rs"),
+        ("dep::m::D::update", Visibility::Public, "dep/src/m.rs"),
+        ("dep::m::D::far", Visibility::Public, "dep/src/m.rs"),
+        ("loner", Visibility::Public, "lib/src/l.rs"),
+        ("b:::x::X::dup", Visibility::Public, "b/src/x.rs"),
+        ("b:::x::X::odd", Visibility::Private, "b/src/x.rs"),
+    ];
+    for (qualified, visibility, file) in rust {
+        let mut s = symbol(qualified, SymbolKind::Method, file);
+        s.visibility = visibility;
+        w.symbols.push(s);
+    }
+    w.symbols
+        .push(symbol("lib::x::dup", SymbolKind::Function, "lib/src/x.rs"));
     let files = [
         ("lib/a.ts", "lib::a::A"),
         ("lib/b.ts", "lib::b::B"),
@@ -966,7 +1049,8 @@ fn a_bare_name_gives_the_same_answer_cached_and_scanned() {
         .push(symbol("lib::a::A::solo", SymbolKind::Method, "lib/a.ts"));
     w.symbols
         .push(symbol("app::c::C::once", SymbolKind::Method, "app/c.ts"));
-    let r = w.resolver();
+    let crates = bare_name_crates();
+    let r = w.resolver().with_crates(&crates);
     let languages = [
         Language::TypeScript,
         Language::JavaScript,
@@ -976,9 +1060,16 @@ fn a_bare_name_gives_the_same_answer_cached_and_scanned() {
         Language::Rust,
         Language::Cpp,
     ];
+    let modules = [
+        "lib::x", "lib::a", "lib::r", "lib", "app::y", "app::q", "other::z", "dep::m", "", "b:",
+        "b:::x", "b",
+    ];
+    let names = [
+        "dup", "update", "solo", "once", "none", "mine", "far", "loner", "odd",
+    ];
     for language in languages {
-        for module in ["lib::x", "lib::a", "app::y", "other::z"] {
-            for name in ["dup", "update", "solo", "once", "none"] {
+        for module in modules {
+            for name in names {
                 for private_here in [false, true] {
                     let scanned = r
                         .scan_bare_name(name, module, language, is_method, private_here)

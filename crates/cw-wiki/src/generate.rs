@@ -416,10 +416,13 @@ pub fn generate_with(
             .iter()
             .map(|f| (f.path.as_str(), f.hash.as_str()))
             .collect();
+        let renamed = renamed_links(&renames);
         let links = Links {
             registry: &registry,
             leaving: &leaving,
             dead: Default::default(),
+            renamed: &renamed,
+            relinked: Default::default(),
         };
         let pass = Pass {
             ctx: &ctx,
@@ -441,6 +444,24 @@ pub fn generate_with(
         lap()
     );
     Ok(report)
+}
+
+/// The new link target of each note a rename of this run moved, for the
+/// links an agent wrote to it: by its old name and by its old path, both
+/// without `.md` and lowercased, as links name a note.
+fn renamed_links(renames: &[(String, String)]) -> HashMap<String, String> {
+    let mut renamed = HashMap::new();
+    for (from, to) in renames {
+        let (Some(from), Some(to)) = (from.strip_suffix(".md"), to.strip_suffix(".md")) else {
+            continue;
+        };
+        let stem = |path: &'_ str| path.rsplit('/').next().unwrap_or(path).to_string();
+        if stem(from) != stem(to) {
+            renamed.insert(stem(from).to_lowercase(), stem(to));
+        }
+        renamed.insert(from.to_lowercase(), to.to_string());
+    }
+    renamed
 }
 
 /// How a line of [`NoteEntry::behind`] starts that says a section of the

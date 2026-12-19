@@ -22,6 +22,11 @@ pub(super) struct Links<'a> {
     pub(super) leaving: &'a HashSet<String>,
     /// The targets found dead since they were last taken, each once.
     pub(super) dead: std::cell::RefCell<Vec<String>>,
+    /// The new name of each note this run renamed, by its old name and its
+    /// old path without `.md`, both lowercased.
+    pub(super) renamed: &'a HashMap<String, String>,
+    /// Whether a link was pointed at a new name since this was last taken.
+    pub(super) relinked: std::cell::Cell<bool>,
 }
 
 impl Links<'_> {
@@ -39,6 +44,19 @@ impl Links<'_> {
     /// The dead targets met since the last call, in the order met.
     fn take_dead(&self) -> Vec<String> {
         std::mem::take(&mut self.dead.borrow_mut())
+    }
+
+    /// The name a link to `target` leads to now, when its note took another
+    /// name in this run.
+    fn renamed(&self, target: &str) -> Option<String> {
+        let new = self.renamed.get(&target.to_lowercase())?;
+        self.relinked.set(true);
+        Some(new.clone())
+    }
+
+    /// Whether a link took a new name since the last call.
+    fn take_relinked(&self) -> bool {
+        self.relinked.replace(false)
     }
 }
 
@@ -217,15 +235,21 @@ impl Run<'_> {
                 // A link of the agent's may have died while the facts
                 // stayed: its note left in an earlier run. Only a note
                 // nobody edited is mended here; its owner's is theirs.
+                // A link of the agent's to a note this run renamed follows
+                // it the same way.
                 let untouched = matches!(state, NoteState::Generated | NoteState::Stale);
                 if let (true, Some(current)) = (entry.explained.is_some() && untouched, &input.disk)
                 {
+                    links.take_relinked();
                     let woven = weave_kept(entry, current, current, note.kind, links, false);
                     let dead = links.take_dead();
-                    if !dead.is_empty() && woven.text != *current {
+                    let relinked = links.take_relinked();
+                    if (relinked || !dead.is_empty()) && woven.text != *current {
                         write_note(&input.full, &woven.text)?;
                         entry.body_hash = body_hash(&woven.text);
-                        self.report.unlinked.push(path.clone());
+                        if !dead.is_empty() {
+                            self.report.unlinked.push(path.clone());
+                        }
                         for name in dead {
                             moved.push(format!("{}`{name}`", gone::UNLINKED));
                         }
@@ -433,8 +457,8 @@ fn weave_kept(
     }
     let mut agent = cw_vault::extract(current, kind, &headings);
     for section in &mut agent {
-        section.body =
-            cw_vault::unlink_dead(&section.body, |target| links.alive(target, &entry.path));
+        let body = cw_vault::rename_links(&section.body, |target| links.renamed(target));
+        section.body = cw_vault::unlink_dead(&body, |target| links.alive(target, &entry.path));
     }
     cw_vault::weave(draft, &agent, kind)
 }

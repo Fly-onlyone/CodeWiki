@@ -22,8 +22,10 @@ fn unit_subfolder(path: &str) -> Option<&str> {
 /// their ids and their frozen paths in a folder that no planned note uses,
 /// where the run removes the folder's map and the notes link a map that is
 /// gone. Each such note, with its picture, moves to the folder its subject
-/// is planned in; it keeps its file name, which is unique in the vault, and
-/// everything written in it. A note moves only to a free place.
+/// is planned in; it keeps its file name, which is unique in the vault,
+/// unless the registry made it unique with the old folder (see
+/// [`requalified`]), and everything written in it. A note moves only to a
+/// free place.
 ///
 /// The files are not touched here; the renames are returned like those of
 /// [`carry_moves`].
@@ -36,6 +38,12 @@ pub(super) fn follow_units(
     let live: HashSet<&str> = notes.iter().map(|n| n.dir.as_str()).collect();
     let mut occupied: HashSet<String> =
         meta.notes.values().map(|e| e.path.to_lowercase()).collect();
+    let mut names: HashSet<String> = meta
+        .notes
+        .values()
+        .filter(|e| !matches!(e.kind, NoteKind::Home | NoteKind::Index))
+        .map(|e| file_stem_lower(&e.path))
+        .collect();
     let mut renames: Vec<(String, String)> = Vec::new();
     for note in notes {
         let Some(entry) = meta.notes.get(&note.id) else {
@@ -55,7 +63,14 @@ pub(super) fn follow_units(
         if old_dir == note.dir || live.contains(old_dir) {
             continue;
         }
-        let file = entry.path.rsplit('/').next().unwrap_or(&entry.path);
+        let file = requalified(&entry.path, &note.title, &note.dir, &names).unwrap_or_else(|| {
+            entry
+                .path
+                .rsplit('/')
+                .next()
+                .unwrap_or(&entry.path)
+                .to_string()
+        });
         let new_path = format!("{}/{file}", note.dir);
         if occupied.contains(&new_path.to_lowercase()) || vault.join(&new_path).exists() {
             continue;
@@ -73,6 +88,7 @@ pub(super) fn follow_units(
             entry.illustration = Some(pictures);
         }
         occupied.insert(new_path.to_lowercase());
+        names.insert(file_stem_lower(&new_path));
         entry.path = new_path;
         if written_work {
             report.moved.push(Moved {
@@ -90,6 +106,37 @@ pub(super) fn follow_units(
 fn file_stem_lower(path: &str) -> String {
     let file = path.rsplit('/').next().unwrap_or(path);
     file.trim_end_matches(".md").to_lowercase()
+}
+
+/// The file name a carried note takes in `dir`, the folder of its subject,
+/// when its own name is the one the registry made unique with its old
+/// folder: the subject's `title` followed by that folder's last segment
+/// (`Graph Module (codewiki-app)`). Such a name says where the note was. It
+/// takes the name a fresh generation would give it: the plain title, or the
+/// title with the new folder's segment, whichever is free first in `names`
+/// (lowercased file stems). `None` when its name does not come from its old
+/// folder (a plain title, a counter, a name someone gave it), or when
+/// neither name is free: it then keeps its own, which is unique.
+fn requalified(own_path: &str, title: &str, dir: &str, names: &HashSet<String>) -> Option<String> {
+    let base = cw_vault::sanitize_name(title);
+    let (old_dir, _) = own_path.rsplit_once('/')?;
+    let old_qualifier = old_dir.rsplit('/').next().unwrap_or(old_dir);
+    let own = file_stem_lower(own_path);
+    if own != format!("{base} ({old_qualifier})").to_lowercase() {
+        return None;
+    }
+    let qualifier = dir.rsplit('/').next().unwrap_or("");
+    let mut candidates = vec![base.clone()];
+    if !qualifier.is_empty() {
+        candidates.push(format!("{base} ({qualifier})"));
+    }
+    candidates
+        .into_iter()
+        .find(|name| {
+            let name = name.to_lowercase();
+            name == own || !names.contains(&name)
+        })
+        .map(|name| format!("{name}.md"))
 }
 
 /// What a note describes, for the kinds of subject that can move: the kind
@@ -113,8 +160,10 @@ fn movable(id: &str) -> Option<(&str, &str)> {
 /// The note takes the planned file name of the new subject only when no other
 /// note has that name (compared without case): names are unique in the whole
 /// vault, because links resolve by name, and the old note may carry a name the
-/// registry made unique (`Motion Module (mui)`). Otherwise it keeps its own
-/// file name, which is unique, in the folder of the new subject.
+/// registry made unique (`Motion Module (mui)`). Otherwise a name the
+/// registry made unique with the old folder takes the new folder's (see
+/// [`requalified`]), and any other keeps its own file name, which is unique,
+/// in the folder of the new subject.
 ///
 /// The files are not touched here. Returns the renames to make, old and new
 /// vault path, once the run can no longer fail before it writes.
@@ -194,9 +243,17 @@ pub(super) fn carry_moves(
                 if name == own || !names.contains(&name) {
                     return planned;
                 }
-                let file = entry.path.rsplit('/').next().unwrap_or(&entry.path);
+                let file = requalified(&entry.path, &target.title, &target.dir, &names)
+                    .unwrap_or_else(|| {
+                        entry
+                            .path
+                            .rsplit('/')
+                            .next()
+                            .unwrap_or(&entry.path)
+                            .to_string()
+                    });
                 if target.dir.is_empty() {
-                    file.to_string()
+                    file
                 } else {
                     format!("{}/{file}", target.dir)
                 }

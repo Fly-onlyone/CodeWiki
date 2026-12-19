@@ -10,7 +10,7 @@ pub mod note;
 pub mod proposal;
 pub mod registry;
 
-pub use explanation::{Woven, extract, unlink_dead, weave};
+pub use explanation::{Woven, extract, rename_links, unlink_dead, weave};
 pub use lifecycle::{Action, NoteState};
 pub use lint::{Issue, Mode, Severity, link_resolution_rate, lint};
 pub use manifest::{Explained, Gone, Manifest, NoteEntry, Origin, SourceRef, VaultMeta, body_hash};

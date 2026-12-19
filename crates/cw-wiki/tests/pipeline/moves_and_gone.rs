@@ -246,7 +246,8 @@ fn git_names_the_end_of_a_move_among_several() {
 /// `pricing` module got `Pricing Module (mui)` from the registry; at the
 /// crate's top its planned name is the plain `Pricing Module`, which the
 /// engine's own note has. Before the fix the sync failed with "note name
-/// 'pricing module' is used by both ...".
+/// 'pricing module' is used by both ...". Its old name came from its old
+/// folder, so it takes its new folder's, as a fresh generation names it.
 #[test]
 fn a_moved_note_keeps_a_name_that_is_unique_in_the_vault() {
     let dir = fixture();
@@ -318,7 +319,7 @@ pub mod pricing;
     commit_all(root, "move the labels to money");
 
     let report = run(root);
-    let kept = "01-Core/money/Pricing Module (zui).md";
+    let kept = "01-Core/money/Pricing Module (money).md";
     assert_eq!(
         report.moved,
         [cw_wiki::Moved {
@@ -335,6 +336,84 @@ pub mod pricing;
     let again = run(root);
     assert!(
         again.written.is_empty() && again.moved.is_empty() && again.removed.is_empty(),
+        "{again:?}"
+    );
+}
+
+const SHOP_PRICING: &str = "01-Core/shop/Pricing Module (shop).md";
+const STORE_PRICING: &str = "01-Core/store/Pricing Module (store).md";
+const SHOP_WORKS: &str = "The shop rounds every price to a whole coin before it shows it.";
+
+/// A package renamed with `git mv` keeps the notes of its modules, but a
+/// note whose name the registry made unique with the package's folder
+/// (`Pricing Module (shop)`) must take the package's new name, as a fresh
+/// generation would name it: before the fix it kept `(shop)` in the new
+/// folder. Its explanation stays and a link an agent wrote to it follows.
+#[test]
+fn a_moved_note_named_after_its_old_package_takes_the_new_name() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    write(
+        root,
+        "crates/shop/Cargo.toml",
+        "[package]\nname = \"shop\"\n",
+    );
+    write(
+        root,
+        "crates/shop/src/lib.rs",
+        "//! The shop.\npub mod pricing;\n",
+    );
+    write(
+        root,
+        "crates/shop/src/pricing.rs",
+        "//! Shop prices.\n\n/// Round a price to whole coins.\npub fn round(ticks: u64) -> u64 { ticks }\n",
+    );
+    run(root);
+    assert!(vault.join(SHOP_PRICING).exists() && vault.join(PRICING_MODULE).exists());
+    explain(root, SHOP_PRICING, &[("How it works", SHOP_WORKS)], "");
+    let link = format!("{PRICE_WORKS} The shop shows it through [[Pricing Module (shop)]].");
+    explain(root, PRICE, &[("How it works", &link)], "");
+    git(root, &["init", "-q", "-b", "main"]);
+    commit_all(root, "code and wiki");
+    let engine = read(&vault, PRICING_MODULE);
+
+    git(root, &["mv", "crates/shop", "crates/store"]);
+    write(
+        root,
+        "crates/store/Cargo.toml",
+        "[package]\nname = \"store\"\n",
+    );
+    commit_all(root, "rename the shop to store");
+
+    let report = run(root);
+    assert_eq!(
+        report.moved,
+        [cw_wiki::Moved {
+            from: SHOP_PRICING.into(),
+            to: STORE_PRICING.into()
+        }],
+        "{report:?}"
+    );
+    assert!(!vault.join(SHOP_PRICING).exists());
+    let note = read(&vault, STORE_PRICING);
+    assert!(note.contains("# Pricing Module (store)\n"), "{note}");
+    assert!(note.contains(SHOP_WORKS), "{note}");
+    assert!(!note.contains("(shop)"), "{note}");
+    assert_eq!(entry_of(root, STORE_PRICING).id, "mod:store::pricing");
+    // The agent's link follows the note; the namesake keeps its name.
+    let price = read(&vault, PRICE);
+    assert!(price.contains("[[Pricing Module (store)]]"), "{price}");
+    assert!(!price.contains("(shop)"), "{price}");
+    assert_eq!(read(&vault, PRICING_MODULE), engine);
+    assert_eq!(report.link_rate, 1.0, "{report:?}");
+
+    let again = run(root);
+    assert!(
+        again.written.is_empty()
+            && again.merged.is_empty()
+            && again.moved.is_empty()
+            && again.removed.is_empty(),
         "{again:?}"
     );
 }

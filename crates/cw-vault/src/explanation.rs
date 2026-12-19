@@ -102,6 +102,35 @@ pub struct Woven {
 /// when rules write the note again, and a dead link would fail the vault's
 /// check. Code is left as it is.
 pub fn unlink_dead(text: &str, alive: impl Fn(&str) -> bool) -> String {
+    rewrite_links(text, |name| {
+        if alive(name) {
+            Fate::Keep
+        } else {
+            Fate::Unlink
+        }
+    })
+}
+
+/// `text` with every wikilink to a note that took another name pointed at
+/// that name. `renamed` gives the new name of a link's target, or `None`
+/// for a note that kept its name. A heading or an alias after the name
+/// stays, and so does code.
+pub fn rename_links(text: &str, renamed: impl Fn(&str) -> Option<String>) -> String {
+    rewrite_links(text, |name| renamed(name).map_or(Fate::Keep, Fate::Rename))
+}
+
+/// What becomes of one wikilink.
+enum Fate {
+    Keep,
+    /// The link becomes plain words: its alias, or the name.
+    Unlink,
+    /// The link leads to this name instead.
+    Rename(String),
+}
+
+/// `text` with each wikilink outside code given its fate, which `fate`
+/// chooses from the name the link targets.
+fn rewrite_links(text: &str, fate: impl Fn(&str) -> Fate) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_fence = false;
     for (number, line) in text.split('\n').enumerate() {
@@ -137,16 +166,33 @@ pub fn unlink_dead(text: &str, alive: impl Fn(&str) -> bool) -> String {
                 };
                 let name = target.split('#').next().unwrap_or("").trim();
                 let end = i + len + 4;
-                if !name.is_empty() && !alive(name) {
-                    // An embed's `!` goes with its link.
-                    let start = if i > 0 && bytes[i - 1] == b'!' {
-                        i - 1
-                    } else {
-                        i
-                    };
-                    out.push_str(&line[copied..start]);
-                    out.push_str(alias.filter(|a| !a.is_empty()).unwrap_or(name));
-                    copied = end;
+                match if name.is_empty() {
+                    Fate::Keep
+                } else {
+                    fate(name)
+                } {
+                    Fate::Keep => {}
+                    Fate::Unlink => {
+                        // An embed's `!` goes with its link.
+                        let start = if i > 0 && bytes[i - 1] == b'!' {
+                            i - 1
+                        } else {
+                            i
+                        };
+                        out.push_str(&line[copied..start]);
+                        out.push_str(alias.filter(|a| !a.is_empty()).unwrap_or(name));
+                        copied = end;
+                    }
+                    Fate::Rename(new) => {
+                        // The heading and the alias after the name stay.
+                        let rest = &inner[target.find('#').unwrap_or(target.len())..];
+                        out.push_str(&line[copied..i]);
+                        out.push_str("[[");
+                        out.push_str(&new);
+                        out.push_str(rest);
+                        out.push_str("]]");
+                        copied = end;
+                    }
                 }
                 i = end;
                 continue;
@@ -448,6 +494,21 @@ mod tests {
         let whole = "Ends with a line end.\n";
         assert_eq!(unlink_dead(whole, alive), whole);
         assert_eq!(unlink_dead("[[a]] `[[b]]`", |_| false), "a `[[b]]`");
+    }
+
+    #[test]
+    fn a_link_to_a_renamed_note_takes_the_new_name() {
+        let renamed = |target: &str| {
+            (target.to_lowercase() == "pricing module (shop)")
+                .then(|| "Pricing Module (store)".to_string())
+        };
+        let text = "See [[Pricing Module (shop)]], [[pricing module (shop)#Gotchas|the gotchas]] and ![[Pricing Module (shop)]].\n`[[Pricing Module (shop)]]` is code; [[Tray Module]] stays.";
+        assert_eq!(
+            rename_links(text, renamed),
+            "See [[Pricing Module (store)]], [[Pricing Module (store)#Gotchas|the gotchas]] and ![[Pricing Module (store)]].\n`[[Pricing Module (shop)]]` is code; [[Tray Module]] stays."
+        );
+        let whole = "No link here.\n";
+        assert_eq!(rename_links(whole, renamed), whole);
     }
 
     #[test]

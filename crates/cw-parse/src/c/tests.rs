@@ -604,3 +604,45 @@ fn a_branch_of_many_lines_lists_its_lines_once() {
         );
     }
 }
+
+/// What a test file declares and calls, without the places.
+fn tests_seen(parsed: &ParsedFile) -> (Vec<String>, Vec<String>) {
+    let mut symbols: Vec<String> = parsed
+        .symbols
+        .iter()
+        .filter(|s| s.kind != SymbolKind::Module)
+        .map(|s| format!("{} {:?} {:?}", s.qualified, s.kind, s.attrs))
+        .collect();
+    symbols.sort();
+    let mut called: Vec<String> = parsed
+        .calls
+        .iter()
+        .map(|c| format!("{} -> {:?}", c.caller, c.path))
+        .collect();
+    called.sort();
+    (symbols, called)
+}
+
+#[test]
+fn a_test_macro_in_a_branch_keeps_its_block() {
+    let body = "TEST_CASE(\"map inserts\", \"[map]\") { insert(); }\n\
+                SCENARIO(\"a map is read\") { read(); }\n\
+                TEST(List, Push) { push(); }\n";
+    let plain = parse("tests/map_test.cpp", body);
+    let inserts = sym(&plain, "tests::map_test::map_inserts");
+    assert!(has_attr(inserts, "test-framework:catch"));
+    assert!(calls(&plain, "tests::map_test::map_inserts").contains(&(path(&["insert"]), false)));
+    let wrapped = [
+        format!("#ifdef WITH_TESTS\n{body}#endif\n"),
+        format!("#ifndef MAP_TEST_H\n#define MAP_TEST_H\n{body}#endif\n"),
+        format!("#if 0\nint skipped(void);\n#else\n{body}#endif\n"),
+        format!("#ifndef G\n#define G\n#ifdef WITH_TESTS\n{body}#endif\n#endif\n"),
+    ];
+    let wanted = tests_seen(&plain);
+    for text in &wrapped {
+        let parsed = parse("tests/map_test.cpp", text);
+        let (mut symbols, called) = tests_seen(&parsed);
+        symbols.retain(|s| !s.starts_with("tests::map_test::skipped "));
+        assert_eq!((symbols, called), wanted, "{text}");
+    }
+}

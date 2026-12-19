@@ -2,6 +2,7 @@
 //! grow with the repository, not with its square.
 
 use super::*;
+use crate::resolve::c::WALK_ROOM;
 
 /// `count` C headers that declare a function each, an umbrella header that
 /// includes them all, and `count` sources that include the umbrella.
@@ -59,7 +60,15 @@ fn a_header_nobody_includes_is_seen_by_no_other_module_at_no_cost() {
         .push(symbol("lonely", SymbolKind::Module, "inc/lonely.h"));
     w.symbols
         .push(symbol("lonely::solo", SymbolKind::Function, "inc/lonely.h"));
+    // It includes a header, so it is a module of the graph that nothing
+    // includes.
+    w.glob("lonely", "h0");
     let r = w.resolver();
+    assert!(r.c_includes.ids.contains_key("lonely"));
+    assert!(r.c_includes.included_by[r.c_includes.ids["lonely"] as usize].is_empty());
+    assert_eq!(r.c_depth("lonely", "lonely"), Some(0));
+    assert_eq!(r.c_depth("lonely", "h0"), Some(1));
+    r.c_steps.set(0);
     for i in 0..200 {
         let name = ["solo".to_string()];
         assert!(
@@ -216,4 +225,111 @@ fn names_imported_from_the_top_of_a_python_package_cost_a_few_steps_each() {
         }
     }
     assert!(assert_same_answers(&python_package(6, 3), &[]) > 20);
+}
+
+/// Headers that declare the same names at the same and at different
+/// depths from the modules that include them, a chain past the depth the
+/// walk goes, and private names.
+fn c_ties() -> World {
+    let mut w = World::default();
+    let modules = ["x", "y", "z", "a", "b", "c", "d", "e", "u"];
+    for m in modules {
+        w.symbols
+            .push(symbol(m, SymbolKind::Module, &format!("inc/{m}.h")));
+    }
+    for i in 0..10 {
+        w.symbols.push(symbol(
+            &format!("k{i}"),
+            SymbolKind::Module,
+            &format!("inc/k{i}.h"),
+        ));
+        if i > 0 {
+            w.glob(&format!("k{}", i - 1), &format!("k{i}"));
+        }
+        w.symbols.push(symbol(
+            &format!("k{i}::deep"),
+            SymbolKind::Function,
+            &format!("inc/k{i}.h"),
+        ));
+    }
+    for (home, name) in [
+        ("a", "dup"),
+        ("b", "dup"),
+        ("a", "near"),
+        ("e", "near"),
+        ("c", "mid"),
+        ("d", "mid"),
+        ("x", "dup"),
+    ] {
+        w.symbols.push(symbol(
+            &format!("{home}::{name}"),
+            SymbolKind::Function,
+            &format!("inc/{home}.h"),
+        ));
+    }
+    let mut hidden = symbol("b::secret", SymbolKind::Function, "inc/b.h");
+    hidden.visibility = Visibility::Private;
+    w.symbols.push(hidden);
+    // y sees a and b at 1: a tie. z sees a at 1 and e at 2. u sees c and d
+    // at 2: a tie. x declares `dup` itself.
+    for (from, to) in [
+        ("y", "a"),
+        ("y", "b"),
+        ("z", "a"),
+        ("z", "c"),
+        ("c", "e"),
+        ("u", "c"),
+        ("u", "d"),
+        ("x", "y"),
+        ("x", "k0"),
+        ("u", "k0"),
+        ("d", "b"),
+    ] {
+        w.glob(from, to);
+    }
+    w
+}
+
+#[test]
+fn walks_dropped_between_and_during_lookups_give_the_same_answers() {
+    let w = c_ties();
+    let modules = ["x", "y", "z", "u", "a", "b", "c", "d", "e", "k0", "k3"];
+    let names = ["dup", "near", "mid", "deep", "secret", "none"];
+    let wants = [Want::Call, Want::Value, Want::Type];
+    let ask = |r: &Resolver<'_>| {
+        let mut answers = Vec::new();
+        for round in 0..2 {
+            for (k, module) in modules.iter().enumerate() {
+                for j in 0..names.len() {
+                    let name = names[(j + k + round) % names.len()];
+                    for want in wants {
+                        let hit = r.lookup_c(&[name.to_string()], module, None, want);
+                        answers.push((module.to_string(), name, hit.map(|s| s.qualified.clone())));
+                    }
+                }
+            }
+        }
+        answers
+    };
+    let full = ask(&w.resolver());
+    let found = |module: &str, name: &str| {
+        full.iter()
+            .find(|(m, n, _)| m == module && *n == name)
+            .and_then(|(_, _, hit)| hit.clone())
+    };
+    // The tie rule and the nearest header.
+    assert_eq!(found("y", "dup"), None, "two headers at one include");
+    assert_eq!(found("z", "near").as_deref(), Some("a::near"));
+    assert_eq!(found("u", "mid"), None, "two headers at two includes");
+    assert_eq!(found("x", "dup").as_deref(), Some("x::dup"));
+    assert_eq!(found("x", "deep").as_deref(), Some("k0::deep"));
+    assert_eq!(found("y", "secret"), None);
+    for room in [1, 2, 3, 5, 8] {
+        WALK_ROOM.with(|r| r.set(Some(room)));
+        let r = w.resolver();
+        let small = ask(&r);
+        WALK_ROOM.with(|r| r.set(None));
+        assert_eq!(small, full, "room {room}");
+        assert!(r.c_seen.borrow().held <= room + 12, "room {room}");
+    }
 }

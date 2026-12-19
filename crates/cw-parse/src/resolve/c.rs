@@ -107,7 +107,7 @@ impl<'a> Resolver<'a> {
             walk.frontier = frontier;
             walk.depth = next;
             walks.held += met;
-            walks.shed(from, C_WALK_ROOM);
+            walks.shed(from, walk_room());
         }
     }
 
@@ -241,6 +241,20 @@ const C_INCLUDE_DEPTH: u8 = 8;
 /// The walks the kept walks may hold together, in modules met. Past it the
 /// oldest are dropped: the questions of one file all come from one module.
 const C_WALK_ROOM: usize = 1 << 20;
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: the room to give the walks in place of [`C_WALK_ROOM`].
+    pub(super) static WALK_ROOM: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+fn walk_room() -> usize {
+    #[cfg(test)]
+    if let Some(room) = WALK_ROOM.with(|r| r.get()) {
+        return room;
+    }
+    C_WALK_ROOM
+}
 
 /// The modules of C and C++ code by number, and what each includes.
 #[derive(Default)]

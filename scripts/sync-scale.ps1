@@ -26,7 +26,9 @@ freshly written files depend on the antivirus and on free memory, and vary sever
 between identical runs. The memory is the higher of the peak working set and the peak commit.
 
 Everything is written under <Work>\cw-sync-scale and deleted at the end. The settings and the
-index of the runs go there too (CODELORE_DATA_DIR, APPDATA; the CODEWIKI_* twins are cleared), never to the user's own.
+index of the runs go there too (CODELORE_DATA_DIR, APPDATA, LOCALAPPDATA; the CODEWIKI_* twins are cleared), never to the user's own.
+The two roots matter: every program renames CodeWiki's folders under them to CodeLore's when it starts, and the
+CodeWiki an owner has installed would lose its live folders to a run that used the real ones.
 
 .PARAMETER Exe
 The program to measure. Default: target\release\codelore.exe of this repository
@@ -599,6 +601,7 @@ function Remove-Tree([string]$Path) {
 Remove-Tree $root
 [void][IO.Directory]::CreateDirectory("$root\data")
 [void][IO.Directory]::CreateDirectory("$root\appdata")
+[void][IO.Directory]::CreateDirectory("$root\localappdata")
 
 # Runs the program in `$Dir` and returns its exit code, times, peak memory and output.
 function Invoke-Measured([string]$Dir, [string[]]$Arguments) {
@@ -611,6 +614,7 @@ function Invoke-Measured([string]$Dir, [string[]]$Arguments) {
     $start.RedirectStandardError = $true
     $start.Environment["CODELORE_DATA_DIR"] = "$root\data"
     $start.Environment["APPDATA"] = "$root\appdata"
+    $start.Environment["LOCALAPPDATA"] = "$root\localappdata"
     $start.Environment["CODELORE_LOG"] = "info"
     [void]$start.Environment.Remove("SENTRY_DSN")
     [void]$start.Environment.Remove("CODELORE_LOG_DIR")

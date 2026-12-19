@@ -218,6 +218,7 @@ fn own(target: &str) -> bool {
     let krate = target.split("::").next().unwrap_or(target);
     krate == "codelore"
         || krate == "openui_lang"
+        || krate == "legacy_names"
         || krate == "gpui"
         || ["codelore_", "cw_", "gpui_"]
             .iter()

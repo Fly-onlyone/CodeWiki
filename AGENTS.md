@@ -190,7 +190,7 @@ Check crate APIs against docs.rs or the crate source for the pinned version befo
 
 ## Checking the app without taking focus
 
-Start `codelore-app <repo> <view>` with `CODELORE_INSTANCE=new` in its environment: without it the launch hands over to an app that is already running, and that one comes to the front. Give a check its own `CODELORE_DATA_DIR` and `APPDATA`, so that it shares no backend, no settings and no instance with the owner's app.
+Start `codelore-app <repo> <view>` with `CODELORE_INSTANCE=new` in its environment: without it the launch hands over to an app that is already running, and that one comes to the front. Give a check its own `CODELORE_DATA_DIR`, and scratch folders as `APPDATA` and `LOCALAPPDATA`, so that it shares no backend, no settings and no instance with the owner's app, and because every CodeLore program renames CodeWiki's folders when it starts and the owner's installed CodeWiki runs on this machine.
 
 - **Start.** With `System.Diagnostics.ProcessStartInfo` (`UseShellExecute = false`, `CreateNoWindow = true`, the environment through `.Environment`). `Start-Process -WindowStyle Hidden` hides the GPUI window itself: there is then no window to capture or post keys to. Capture the window with `PrintWindow` and post input with `PostMessage`; do not bring the window to the front, and never capture the whole screen.
 - **Views.** `<view>` is a note name or one of `home:` (the default), `graph:`, `palette:<query>`, `edit:<note>`, `review:`, `waiting:`, `settings:` or `settings:<category>` (`appearance`, `search`, `backend`, `repositories`, `updates`, `keyboard`, `diagnostics`), `themes:`, `health:`, `contracts:` and similar. `_HOME` opens the wiki map note.

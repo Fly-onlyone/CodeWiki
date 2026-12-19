@@ -80,7 +80,9 @@ jobs:
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ runner.temp }}/codelore.sarif
-          category: codelore
+          # The category keeps the old name: GitHub keys alerts by it, and a
+          # new name would leave every alert of the old one open for good.
+          category: codewiki
       # A sync here may change nothing but the commit the manifest names.
       # Source files are hashed with CRLF read as LF, so the result does not
       # depend on the checkout. A failure means that code changed without

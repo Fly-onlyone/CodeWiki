@@ -11,7 +11,8 @@ const NOTE: &str = "obsidian/01-Core/demo/Math Module.md";
 
 /// Run the binary on the repository `repo` against its own data folder `data`.
 fn codelore(repo: &Path, data: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_codelore"))
+    // None of the machine's variables of CodeLore's, under either name.
+    cw_core::env::remove_own(&mut Command::new(env!("CARGO_BIN_EXE_codelore")))
         .current_dir(repo)
         .args(args)
         .env("CODELORE_DATA_DIR", data)

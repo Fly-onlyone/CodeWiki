@@ -13,17 +13,13 @@ mod turn_end;
 #[path = "hook/worktree_backend.rs"]
 mod worktree_backend;
 
-/// The binary, with no backend named by the machine's environment and the
-/// default wait for the backend: a test names its own or none.
+/// The binary, with none of CodeLore's variables of the machine's
+/// environment under either name: no backend named, the default wait for the
+/// backend, no model or embedding service, and not marked as started under
+/// CodeWiki's names (`cw_core::env::LEGACY_ENV`). A test sets its own.
 fn bin() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_codelore"));
-    command
-        .env_remove("CODELORE_URL")
-        .env_remove("CODELORE_TOKEN")
-        .env_remove(BACKEND_WAIT.0)
-        // Set only by the programs under CodeWiki's names: a test that
-        // stands for one sets it itself.
-        .env_remove(cw_core::env::LEGACY_ENV);
+    cw_core::env::remove_own(&mut command);
     command
 }
 
@@ -86,9 +82,6 @@ fn briefs_from_a_subfolder_of_a_repository_with_a_wiki() {
         .current_dir(dir.path())
         .arg("init")
         .env("CODELORE_DATA_DIR", data.path())
-        // No model and no embedding service: the structural wiki is enough.
-        .env_remove("CODELORE_LLM")
-        .env_remove("CODELORE_EMBED")
         .output()
         .unwrap();
     assert!(
@@ -164,8 +157,6 @@ fn project_with_wiki(data: &Path) -> tempfile::TempDir {
         .current_dir(dir.path())
         .arg("init")
         .env("CODELORE_DATA_DIR", data)
-        .env_remove("CODELORE_LLM")
-        .env_remove("CODELORE_EMBED")
         .output()
         .unwrap();
     assert!(
@@ -627,8 +618,6 @@ fn sync(root: &Path, data: &Path) {
         .current_dir(root)
         .arg("update")
         .env("CODELORE_DATA_DIR", data)
-        .env_remove("CODELORE_LLM")
-        .env_remove("CODELORE_EMBED")
         .output()
         .unwrap();
     assert!(

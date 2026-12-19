@@ -7,7 +7,8 @@ use std::process::{Command, Output};
 
 /// Run the binary in `cwd` with its own data folder `data`.
 fn codelore(cwd: &Path, data: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_codelore"))
+    // None of the machine's variables of CodeLore's, under either name.
+    cw_core::env::remove_own(&mut Command::new(env!("CARGO_BIN_EXE_codelore")))
         .current_dir(cwd)
         .args(args)
         .env("CODELORE_DATA_DIR", data)

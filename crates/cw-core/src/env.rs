@@ -82,6 +82,33 @@ pub fn legacy_name(name: &str) -> Option<String> {
         .map(|suffix| format!("{LEGACY_PREFIX}{suffix}"))
 }
 
+/// Keep every variable of CodeLore's that this process has, under either
+/// prefix ([`LEGACY_ENV`] too), from the program `command` starts. A test
+/// that starts a CodeLore program calls it first, then sets what it chooses:
+/// the program reads both names, so removing only `CODELORE_` ones would let
+/// a `CODEWIKI_` one of the machine through.
+pub fn remove_own(command: &mut std::process::Command) -> &mut std::process::Command {
+    remove_own_of(command, std::env::vars_os().map(|(name, _)| name))
+}
+
+/// [`remove_own`], for a process whose variables are named `names`.
+fn remove_own_of(
+    command: &mut std::process::Command,
+    names: impl IntoIterator<Item = OsString>,
+) -> &mut std::process::Command {
+    for name in names {
+        let own = name.to_str().is_some_and(|name| {
+            [PREFIX, LEGACY_PREFIX]
+                .iter()
+                .any(|prefix| name.to_ascii_uppercase().starts_with(prefix))
+        });
+        if own {
+            command.env_remove(name);
+        }
+    }
+    command
+}
+
 fn first_set<T>(
     suffix: &str,
     lookup: impl Fn(&str) -> Option<T>,
@@ -202,6 +229,33 @@ mod tests {
             Some("OPENAI_API_KEY")
         );
         assert_eq!(set_name_with("OPENAI_API_KEY", env_of(&[])), None);
+    }
+
+    #[test]
+    fn a_started_program_gets_none_of_the_variables_under_either_name() {
+        let mut command = std::process::Command::new("codelore");
+        let names = [
+            "CODELORE_URL",
+            "CODEWIKI_TOKEN",
+            "codewiki_embed",
+            "PATH",
+            "CODELORE_LEGACY",
+        ];
+        remove_own_of(&mut command, names.map(OsString::from));
+        let mut removed: Vec<_> = command
+            .get_envs()
+            .map(|(name, value)| (name.to_string_lossy().into_owned(), value))
+            .collect();
+        removed.sort();
+        assert_eq!(
+            removed,
+            [
+                ("CODELORE_LEGACY".to_string(), None),
+                ("CODELORE_URL".to_string(), None),
+                ("CODEWIKI_TOKEN".to_string(), None),
+                ("codewiki_embed".to_string(), None),
+            ]
+        );
     }
 
     #[test]

@@ -17,13 +17,11 @@ const READY: &str = "holder-ready";
 /// Run `codelore serve` on `data`, listening on `port`, and wait for it to
 /// end.
 fn serve(data: &Path, port: u16) -> Output {
-    let mut serve = Command::new(env!("CARGO_BIN_EXE_codelore"))
+    // None of the machine's variables of CodeLore's, under either name.
+    let mut serve = cw_core::env::remove_own(&mut Command::new(env!("CARGO_BIN_EXE_codelore")))
         .args(["serve", "--port", &port.to_string()])
         .env("CODELORE_DATA_DIR", data)
         .env("CODELORE_LOG_DIR", data.join("logs"))
-        .env_remove("CODELORE_TOKEN")
-        .env_remove("CODELORE_URL")
-        .env_remove("CODELORE_EMBED")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

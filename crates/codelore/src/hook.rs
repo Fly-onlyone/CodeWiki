@@ -260,6 +260,10 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
         }
         print!("{}", briefing.text);
     }
+    // Started by the plugin of before the rename, through `codewiki`.
+    if cw_core::env::legacy_launch() {
+        print!("{}", cw_wiki::briefing::legacy_notice(host));
+    }
 }
 
 /// What `codelore hook stats` prints: the totals of the local log

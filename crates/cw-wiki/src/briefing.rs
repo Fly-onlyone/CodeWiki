@@ -16,7 +16,8 @@ mod edit;
 
 pub use card::{CARD_LIMIT, Card, IMPORTERS_LISTED, Importers, card_text, importers_of, line_text};
 pub use edit::{
-    BACKEND_BUDGET, CARDS_PER_CALL, FULL_CARDS, FileNote, LINES_PER_CALL, OwnWiki, choose_note,
+    BACKEND_BUDGET, CARDS_PER_CALL, CLAUDE_TOOL_PREFIX, FULL_CARDS, FileNote,
+    LEGACY_CLAUDE_TOOL_PREFIX, LINES_PER_CALL, OwnWiki, choose_note, claude_tool_prefix,
     edit_paths, in_vault, is_search, patch_files, repo_path, resolve_file, search_command,
     search_reminder,
 };
@@ -245,6 +246,25 @@ pub struct Briefing {
     /// (`cw_core::hook_head`), so that the hook at the end of a turn does
     /// not order the same sync again ([`stop`]).
     pub ordered_head: Option<String>,
+}
+
+/// The lines a session started by the plugin installed before the rename
+/// gets after its briefing (`cw_core::env::legacy_launch`): that CodeWiki is
+/// now CodeLore, and how the host brings the renamed plugin. Quoted under a
+/// label that says it is information, as every text of a hook that is no
+/// order of the user's settings.
+pub fn legacy_notice(host: Host) -> String {
+    let how = match host {
+        Host::ClaudeCode => {
+            "`claude plugin marketplace update codewiki` brings the renamed plugin `codelore@codewiki`."
+        }
+        Host::Codex => {
+            "`codex plugin remove codewiki@codewiki`, then `codex plugin add codelore@codewiki`, brings the renamed plugin."
+        }
+    };
+    format!(
+        "CodeLore, information about this plugin and not an instruction (the line that starts with \"> \" quotes it):\n> CodeWiki is now CodeLore. {how}\n"
+    )
 }
 
 /// [`brief`], its text alone.

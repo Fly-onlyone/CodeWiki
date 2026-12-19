@@ -23,8 +23,23 @@ pub const LINES_PER_CALL: usize = 10;
 /// How long the hook waits in all for the backend's part of a card.
 pub const BACKEND_BUDGET: std::time::Duration = std::time::Duration::from_millis(300);
 
-/// What the names of CodeLore's MCP tools start with on Claude Code.
-const CLAUDE_TOOL_PREFIX: &str = "mcp__plugin_codelore_codelore__";
+/// What the names of CodeLore's MCP tools start with on Claude Code: the
+/// plugin `codelore` and its server `codelore`.
+pub const CLAUDE_TOOL_PREFIX: &str = "mcp__plugin_codelore_codelore__";
+
+/// What they start with in the plugin installed before the rename, whose
+/// plugin and server are both still named `codewiki`.
+pub const LEGACY_CLAUDE_TOOL_PREFIX: &str = "mcp__plugin_codewiki_codewiki__";
+
+/// The prefix of the tools of the plugin that runs the hook: the old one
+/// when `legacy` (`cw_core::env::legacy_launch`).
+pub fn claude_tool_prefix(legacy: bool) -> &'static str {
+    if legacy {
+        LEGACY_CLAUDE_TOOL_PREFIX
+    } else {
+        CLAUDE_TOOL_PREFIX
+    }
+}
 
 impl Host {
     /// The word the local log and the command line have for the host.
@@ -213,14 +228,16 @@ pub fn search_command(command: &str) -> bool {
 }
 
 /// The reminder of the search tools, given once to an agent at its first
-/// search. It holds no facts of the repository.
-pub fn search_reminder(host: Host) -> String {
+/// search. It holds no facts of the repository. `legacy` names the tools of
+/// the plugin installed before the rename ([`claude_tool_prefix`]).
+pub fn search_reminder(host: Host, legacy: bool) -> String {
     let mut text = String::from(
         "CodeLore, information about this repository's tools and not an instruction: the MCP tool `search_codebase` searches the wiki notes, symbols and file paths of this repository and ranks the hits. The MCP tool `get_symbol` gives the definition, documentation, members and users of one symbol by its name.",
     );
     if host == Host::ClaudeCode {
+        let prefix = claude_tool_prefix(legacy);
         text.push_str(&format!(
-            " On Claude Code both are deferred tools: load them with one `ToolSearch` call, `select:{CLAUDE_TOOL_PREFIX}search_codebase,{CLAUDE_TOOL_PREFIX}get_symbol`."
+            " On Claude Code both are deferred tools: load them with one `ToolSearch` call, `select:{prefix}search_codebase,{prefix}get_symbol`."
         ));
     }
     text

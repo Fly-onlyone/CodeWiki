@@ -556,6 +556,33 @@ fn the_first_search_of_an_agent_gets_the_reminder_once_on_both_hosts() {
 }
 
 #[test]
+fn the_reminder_names_the_old_plugins_tools_when_the_old_plugin_runs_the_hook() {
+    let data = tempfile::tempdir().unwrap();
+    let project = hand_made(1);
+    let grep = call(
+        "s1",
+        project.path(),
+        "Grep",
+        serde_json::json!({ "pattern": "x" }),
+    );
+    let reminder = context(&hook_run(
+        project.path(),
+        data.path(),
+        &grep.to_string(),
+        &["hook", "tool-use"],
+        &[
+            ("CLAUDE_PROJECT_DIR", project.path().as_os_str()),
+            (cw_core::env::LEGACY_ENV, std::ffi::OsStr::new("1")),
+        ],
+    ));
+    // The old plugin's server is `codewiki`, so are its tools' names.
+    assert!(reminder.contains(
+        "`select:mcp__plugin_codewiki_codewiki__search_codebase,mcp__plugin_codewiki_codewiki__get_symbol`"
+    ), "{reminder}");
+    assert!(!reminder.contains("mcp__plugin_codelore"), "{reminder}");
+}
+
+#[test]
 fn the_switch_off_silences_cards_and_reminders_but_not_the_other_project() {
     let data = tempfile::tempdir().unwrap();
     let project = hand_made(1);

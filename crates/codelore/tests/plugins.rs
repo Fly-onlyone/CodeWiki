@@ -308,6 +308,54 @@ fn every_marketplace_lists_a_plugin_that_exists() {
     }
 }
 
+#[test]
+fn the_legacy_texts_name_the_old_plugin_and_the_renamed_one() {
+    use cw_wiki::briefing::{Host, LEGACY_CLAUDE_TOOL_PREFIX, legacy_notice};
+    let claude = json(".claude-plugin/marketplace.json");
+    let marketplace = claude["name"].as_str().unwrap();
+    let renamed = claude["plugins"][0]["name"].as_str().unwrap();
+    // The plugin of before the rename, which the marketplace renames.
+    let renames = claude["renames"].as_object().expect("the renames");
+    let (old, new) = renames.iter().next().unwrap();
+    assert_eq!(new, renamed);
+    // Its server had the plugin's name, and Claude Code names a plugin's
+    // tools `mcp__plugin_<plugin>_<server>__`.
+    let old_mcp = serde_json::from_str::<Value>(
+        &std::process::Command::new("git")
+            .args(["show", "v0.10.0:plugins/claude-code/.mcp.json"])
+            .current_dir(repo())
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_default(),
+    )
+    .ok();
+    if let Some(old_mcp) = old_mcp {
+        assert!(
+            old_mcp["mcpServers"].get(old.as_str()).is_some(),
+            "{old_mcp}"
+        );
+    }
+    assert_eq!(
+        LEGACY_CLAUDE_TOOL_PREFIX,
+        format!("mcp__plugin_{old}_{old}__")
+    );
+    assert!(legacy_notice(Host::ClaudeCode).contains(&format!(
+        "`claude plugin marketplace update {marketplace}` brings the renamed plugin `{renamed}@{marketplace}`."
+    )));
+    let codex = json(".agents/plugins/marketplace.json");
+    let codex_marketplace = codex["name"].as_str().unwrap();
+    let codex_plugin = codex["plugins"][0]["name"].as_str().unwrap();
+    assert!(legacy_notice(Host::Codex).contains(&format!(
+        "`codex plugin remove {old}@{codex_marketplace}`, then `codex plugin add {codex_plugin}@{codex_marketplace}`"
+    )));
+    // The programs under the old names mark what they start with the
+    // variable the hooks read.
+    assert!(read("crates/legacy-names/src/lib.rs").contains(&format!(
+        "pub const LEGACY_ENV: &str = \"{}\";",
+        cw_core::env::LEGACY_ENV
+    )));
+}
+
 /// The folders a `marketplace add` command checks out: Claude Code's
 /// `--sparse` takes every word after it, Codex's one word per flag.
 fn sparse_paths<'a>(cli: &str, args: &'a str) -> Vec<&'a str> {

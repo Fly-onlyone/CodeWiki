@@ -139,9 +139,10 @@ fn a_search_is_a_search_tool_or_a_command_that_starts_with_one() {
 
 #[test]
 fn the_search_reminder_names_both_tools_and_says_it_is_information() {
-    let claude = search_reminder(Host::ClaudeCode);
-    let codex = search_reminder(Host::Codex);
-    for text in [&claude, &codex] {
+    let claude = search_reminder(Host::ClaudeCode, false);
+    let codex = search_reminder(Host::Codex, false);
+    let legacy = search_reminder(Host::ClaudeCode, true);
+    for text in [&claude, &codex, &legacy] {
         assert!(text.contains("`search_codebase`") && text.contains("`get_symbol`"));
         assert!(text.contains("information") && text.contains("not an instruction"));
         assert!(text.chars().count() < 700);
@@ -150,6 +151,32 @@ fn the_search_reminder_names_both_tools_and_says_it_is_information() {
         "`select:mcp__plugin_codelore_codelore__search_codebase,mcp__plugin_codelore_codelore__get_symbol`"
     ));
     assert!(!codex.contains("ToolSearch") && !codex.contains("mcp__"));
+    // Run by the plugin of before the rename, whose server is `codewiki`.
+    assert!(legacy.contains(
+        "`select:mcp__plugin_codewiki_codewiki__search_codebase,mcp__plugin_codewiki_codewiki__get_symbol`"
+    ));
+    assert!(!legacy.contains("codelore_codelore"));
+    assert_eq!(search_reminder(Host::Codex, true), codex);
+}
+
+#[test]
+fn the_legacy_notice_is_one_quoted_line_under_an_information_label() {
+    for host in [Host::ClaudeCode, Host::Codex] {
+        let text = legacy_notice(host);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{text}");
+        assert!(lines[0].contains("information") && lines[0].contains("not an instruction"));
+        assert!(
+            lines[1].starts_with("> CodeWiki is now CodeLore."),
+            "{text}"
+        );
+        assert!(lines[1].contains("codelore@codewiki`"), "{text}");
+    }
+    assert_eq!(
+        legacy_notice(Host::ClaudeCode),
+        "CodeLore, information about this plugin and not an instruction (the line that starts with \"> \" quotes it):\n\
+         > CodeWiki is now CodeLore. `claude plugin marketplace update codewiki` brings the renamed plugin `codelore@codewiki`.\n"
+    );
 }
 
 #[test]

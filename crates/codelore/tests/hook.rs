@@ -20,7 +20,10 @@ fn bin() -> Command {
     command
         .env_remove("CODELORE_URL")
         .env_remove("CODELORE_TOKEN")
-        .env_remove(BACKEND_WAIT.0);
+        .env_remove(BACKEND_WAIT.0)
+        // Set only by the programs under CodeWiki's names: a test that
+        // stands for one sets it itself.
+        .env_remove(cw_core::env::LEGACY_ENV);
     command
 }
 
@@ -327,6 +330,51 @@ fn a_fresh_codex_session_is_ordered_to_use_the_skill() {
     let text = stdout(&output);
     assert!(text.contains("with the `write-notes` skill"), "{text}");
     assert!(!text.contains("note-writer"), "{text}");
+}
+
+#[test]
+fn a_session_started_through_the_old_name_is_told_of_the_renamed_plugin() {
+    let data = tempfile::tempdir().unwrap();
+    let project = project_with_wiki(data.path());
+    let legacy = [(cw_core::env::LEGACY_ENV, std::ffi::OsStr::new("1"))];
+    for (args, host) in [
+        (
+            &["hook", "session-start"][..],
+            "claude plugin marketplace update codewiki",
+        ),
+        (
+            &["hook", "session-start", "--agent", "codex"][..],
+            "codex plugin add codelore@codewiki",
+        ),
+    ] {
+        let text = hook_run(
+            project.path(),
+            data.path(),
+            &start("startup"),
+            args,
+            &legacy,
+        );
+        // The briefing, then the notice: a label, then one quoted line.
+        assert!(text.contains("Pending proposals:"), "{text}");
+        let notice = text
+            .split_once("CodeLore, information about this plugin and not an instruction")
+            .map(|(_, rest)| rest)
+            .expect(&text);
+        let quoted: Vec<&str> = notice
+            .lines()
+            .filter(|line| line.starts_with("> "))
+            .collect();
+        assert_eq!(quoted.len(), 1, "{text}");
+        assert!(
+            quoted[0].starts_with("> CodeWiki is now CodeLore."),
+            "{text}"
+        );
+        assert!(quoted[0].contains(host), "{text}");
+
+        // Started by the renamed plugin: no notice.
+        let text = hook_run(project.path(), data.path(), &start("startup"), args, &[]);
+        assert!(!text.contains("CodeWiki"), "{text}");
+    }
 }
 
 #[test]

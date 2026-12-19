@@ -235,7 +235,7 @@ fn search_facts(
     if !matches!(first, Ok(true)) {
         return None;
     }
-    let text = cw_wiki::briefing::search_reminder(host);
+    let text = cw_wiki::briefing::search_reminder(host, cw_core::env::legacy_launch());
     let parts = vec![(
         cw_core::hook_log::Kind::Reminder,
         text.chars().count(),

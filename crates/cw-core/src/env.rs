@@ -14,6 +14,22 @@ pub const PREFIX: &str = "CODELORE_";
 /// after [`PREFIX`]; a later release removes it.
 pub const LEGACY_PREFIX: &str = "CODEWIKI_";
 
+/// Set to `1` by the programs under CodeWiki's names (crate `legacy-names`)
+/// for the CodeLore program they start: something that knows only the old
+/// names asked, such as a plugin installed before the rename.
+pub const LEGACY_ENV: &str = "CODELORE_LEGACY";
+
+/// Whether this process was started under one of CodeWiki's names
+/// ([`LEGACY_ENV`] is `1`).
+pub fn legacy_launch() -> bool {
+    legacy_launch_with(|name| std::env::var(name).ok())
+}
+
+/// [`legacy_launch`], with the variable read through `lookup`.
+pub fn legacy_launch_with(lookup: impl Fn(&str) -> Option<String>) -> bool {
+    lookup(LEGACY_ENV).is_some_and(|value| value.trim() == "1")
+}
+
 /// `CODELORE_<suffix>`, else `CODEWIKI_<suffix>`, from this process's
 /// environment. A value that is not Unicode counts as unset.
 pub fn var(suffix: &str) -> Option<String> {
@@ -142,6 +158,17 @@ mod tests {
             named_with("OPENAI_API_KEY", env_of(&[("OPENAI_API_KEY", "")])),
             None
         );
+    }
+
+    #[test]
+    fn only_a_1_marks_a_legacy_launch() {
+        assert!(legacy_launch_with(env_of(&[("CODELORE_LEGACY", "1")])));
+        for value in ["", "0", "yes"] {
+            assert!(!legacy_launch_with(env_of(&[("CODELORE_LEGACY", value)])));
+        }
+        assert!(!legacy_launch_with(env_of(&[])));
+        // Not a variable with a legacy name of its own.
+        assert!(!legacy_launch_with(env_of(&[("CODEWIKI_LEGACY", "1")])));
     }
 
     #[test]

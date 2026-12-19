@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use cw_core::{
     Edge, Error, FileRecord, Language, Result, Symbol, SymbolKind, VAULT_DIR, Visibility,
@@ -323,13 +324,27 @@ pub fn scan_repo(root: &Path) -> Result<RepoFacts> {
 
 /// Scan the files `paths` names, as the repository at `root` has them now.
 fn scan_listed(root: &Path, paths: &[String]) -> Result<RepoFacts> {
+    let started = Instant::now();
     let mut scan = Scan::read(root, paths)?;
+    let read = started.elapsed();
     for path in paths {
         scan.file(path)?;
     }
     scan.settle_c_family();
-    scan.resolve();
+    let parsed = started.elapsed();
+    let linked = scan.resolve();
     scan.facts.workflows = read_workflows(root, paths);
+    let done = started.elapsed();
+    // One line a sync, so that a slow scan says which stage was slow.
+    log::info!(
+        "scanned {} files in {} ms: {} ms on the build files, {} ms parsing, {} ms linking imports, {} ms resolving names",
+        paths.len(),
+        done.as_millis(),
+        read.as_millis(),
+        (parsed - read).as_millis(),
+        linked.as_millis(),
+        (done - parsed - linked).as_millis()
+    );
     Ok(scan.facts)
 }
 
@@ -590,8 +605,9 @@ impl<'a> Scan<'a> {
     }
 
     /// Link the imports, resolve every reference to an edge and sort the
-    /// symbols.
-    fn resolve(&mut self) {
+    /// symbols. Returns how long the linking took.
+    fn resolve(&mut self) -> Duration {
+        let started = Instant::now();
         // The packages the repository's projects reference tell which package a
         // C# namespace outside the repository belongs to.
         let mut nuget: Vec<String> = Vec::new();
@@ -607,6 +623,7 @@ impl<'a> Scan<'a> {
         nuget.sort();
         nuget.dedup();
         link_imports(&mut self.parsed, &nuget, &self.go);
+        let linked = started.elapsed();
         let facts = &self.facts;
         let parsed = &self.parsed;
         // The first segment of every Python, TypeScript, Java, Kotlin, C# and Go module is a
@@ -640,6 +657,7 @@ impl<'a> Scan<'a> {
         self.facts
             .symbols
             .sort_by(|a, b| a.qualified.cmp(&b.qualified));
+        linked
     }
 }
 

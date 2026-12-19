@@ -67,11 +67,22 @@ fn built(root: &Path, mut index: Index) -> Result<Index> {
 /// Scan the repository and rewrite the structural index. Notes are not touched.
 pub fn reindex(root: &Path, index: &mut Index) -> Result<RepoFacts> {
     let started = Instant::now();
+    // How long each stage took, for the line that ends the function.
+    let mut last = started;
+    let mut lap = || {
+        let now = Instant::now();
+        let ms = (now - last).as_millis();
+        last = now;
+        ms
+    };
     let facts = scan_repo(root)?;
+    let scan = lap();
     let metrics = analyze(&facts);
+    let graph = lap();
     index.replace_facts(&facts)?;
     index.replace_metrics(&metrics)?;
     index.set_meta(META_BUILT, "1")?;
+    let store = lap();
     let documents: Vec<Document> = facts
         .symbols
         .iter()
@@ -89,11 +100,14 @@ pub fn reindex(root: &Path, index: &mut Index) -> Result<RepoFacts> {
         }))
         .collect();
     index.replace_documents(&["symbol", "file"], &documents)?;
+    let search = lap();
     crate::semantic::refresh(index, &["symbol", "file"], &documents);
+    let meaning = lap();
     index.set_meta(META_COMMIT, head_commit(root).as_deref().unwrap_or(""))?;
     crate::gitintel::save(index, &crate::gitintel::mine(root))?;
+    let history = lap();
     log::info!(
-        "indexed {} files and {} symbols of {} in {} ms",
+        "indexed {} files and {} symbols of {} in {} ms: {scan} ms scanning, {graph} ms on the graph, {store} ms storing, {search} ms on the search text, {meaning} ms on the search by meaning, {history} ms on git's history",
         facts.files.len(),
         facts.symbols.len(),
         root.display(),

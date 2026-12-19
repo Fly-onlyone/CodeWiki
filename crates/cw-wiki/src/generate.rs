@@ -350,6 +350,14 @@ pub fn generate_with(
     commit: Option<String>,
     packages: &dyn PackageInfo,
 ) -> Result<Report> {
+    // How long each stage took, for the line that ends the function.
+    let mut last = std::time::Instant::now();
+    let mut lap = || {
+        let now = std::time::Instant::now();
+        let ms = (now - last).as_millis();
+        last = now;
+        ms
+    };
     let vault = root.join(VAULT_DIR);
     std::fs::create_dir_all(&vault).map_err(|e| Error::io(&vault, e))?;
     let mut meta = VaultMeta::load_for_change(&vault)?;
@@ -368,6 +376,7 @@ pub fn generate_with(
         files,
         suites,
     } = plan(&repo, &covered, &pinned);
+    let planning = lap();
     let mut run = Run {
         root,
         vault,
@@ -392,7 +401,9 @@ pub fn generate_with(
     };
     let mut ctx = RenderCtx::new(&repo, &plan, &registry, &repo_name);
     ctx.hand_zones = hand_zones;
+    let settling = lap();
     let drafts = run.render_drafts(&ctx, &paths, &registry)?;
+    let rendering = lap();
 
     let planned_ids = sync::planned_ids(&plan);
     run.apply_renames(&renames)?;
@@ -422,7 +433,13 @@ pub fn generate_with(
     sync::drop_unexplained_pictures(&run.vault, &mut meta)?;
     let left = run.remove_leaving(&mut meta, leaving)?;
     run.supersede_proposals(&meta, &planned_ids, &left)?;
-    run.finish(&mut meta, &left, &repo_name)
+    let report = run.finish(&mut meta, &left, &repo_name)?;
+    log::info!(
+        "the notes of {} took {planning} ms to plan, {settling} ms to name, {rendering} ms to render and {} ms to write",
+        root.display(),
+        lap()
+    );
+    Ok(report)
 }
 
 /// How a line of [`NoteEntry::behind`] starts that says a section of the

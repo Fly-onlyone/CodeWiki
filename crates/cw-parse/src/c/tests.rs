@@ -577,3 +577,30 @@ fn code_the_grammar_cannot_read_still_gives_what_stands() {
     );
     assert!(!namespaced.symbols.iter().any(|s| s.name == "m"));
 }
+
+/// A header whose include guard holds `count` includes, as an umbrella
+/// header does.
+fn umbrella(count: usize) -> String {
+    let mut text = String::from("#ifndef ALL_H\n#define ALL_H\n");
+    for i in 0..count {
+        text.push_str(&format!("#include \"h{i}.h\"\n"));
+    }
+    text.push_str("int last(int x);\n#endif\n");
+    text
+}
+
+#[test]
+fn a_branch_of_many_lines_lists_its_lines_once() {
+    for count in [1_000, 2_000] {
+        SIBLINGS_LISTED.with(|n| n.set(0));
+        let parsed = parse("src/all.h", &umbrella(count));
+        assert!(!parsed.has_errors);
+        assert_eq!(sym(&parsed, "src::all::last").kind, SymbolKind::Function);
+        // Listing the branch for each of its lines lists it `count` times.
+        let listed = SIBLINGS_LISTED.with(std::cell::Cell::get);
+        assert!(
+            listed <= 2 * count + 10,
+            "{listed} nodes listed for {count} lines"
+        );
+    }
+}

@@ -34,20 +34,21 @@ impl<'a> Extractor<'a, '_> {
             | "preproc_else" => {
                 // Every branch is read; no condition is evaluated.
                 let condition = node.child_by_field_name("condition").map(|c| c.id());
-                let children: Vec<Node> = named(node)
-                    .into_iter()
-                    .filter(|c| Some(c.id()) != condition)
-                    .collect();
                 let name = node.child_by_field_name("name").map(|c| c.id());
                 let alternative = node.child_by_field_name("alternative").map(|c| c.id());
-                for child in children {
-                    if Some(child.id()) == name {
+                // The children are listed once for the branch: listed again
+                // for each child, an umbrella header of n includes cost n².
+                let siblings = named(node);
+                #[cfg(test)]
+                SIBLINGS_LISTED.with(|n| n.set(n.get() + siblings.len()));
+                for (at, &child) in siblings.iter().enumerate() {
+                    if Some(child.id()) == condition || Some(child.id()) == name {
                         continue;
                     }
                     if Some(child.id()) == alternative {
                         self.item(child, ctx);
                     } else {
-                        self.items_of(child, ctx);
+                        self.items_of(&siblings, at, ctx);
                     }
                 }
             }
@@ -79,39 +80,35 @@ impl<'a> Extractor<'a, '_> {
         }
     }
 
-    /// One child of a preprocessor branch: a single declaration.
-    pub(super) fn items_of(&mut self, node: Node, ctx: &Ctx) {
+    /// One child of a preprocessor branch, `siblings[at]`: a single
+    /// declaration.
+    pub(super) fn items_of(&mut self, siblings: &[Node], at: usize, ctx: &Ctx) {
+        let node = siblings[at];
         // Consecutive children of a branch may be a test macro and its block.
-        if let Some(parent) = node.parent() {
-            let siblings = named(parent);
-            let at = siblings.iter().position(|s| s.id() == node.id());
-            if node.kind() == "expression_statement"
-                && let Some(at) = at
-                && let Some(call) = node
-                    .named_child(0)
-                    .filter(|c| c.kind() == "call_expression")
-                && let Some(next) = siblings
-                    .get(at + 1)
-                    .filter(|n| n.kind() == "compound_statement")
-                && self.block_test(node, call, *next, ctx)
-            {
-                return;
-            }
-            if node.kind() == "compound_statement"
-                && let Some(at) = at
-                && at > 0
-                && siblings[at - 1].kind() == "expression_statement"
-                && siblings[at - 1]
-                    .named_child(0)
-                    .filter(|c| c.kind() == "call_expression")
-                    .and_then(|c| c.child_by_field_name("function"))
-                    .is_some_and(|f| {
-                        BLOCK_TESTS.contains(&self.text(f))
-                            || FUNCTION_TESTS.iter().any(|(m, _)| *m == self.text(f))
-                    })
-            {
-                return;
-            }
+        if node.kind() == "expression_statement"
+            && let Some(call) = node
+                .named_child(0)
+                .filter(|c| c.kind() == "call_expression")
+            && let Some(next) = siblings
+                .get(at + 1)
+                .filter(|n| n.kind() == "compound_statement")
+            && self.block_test(node, call, *next, ctx)
+        {
+            return;
+        }
+        if node.kind() == "compound_statement"
+            && at > 0
+            && siblings[at - 1].kind() == "expression_statement"
+            && siblings[at - 1]
+                .named_child(0)
+                .filter(|c| c.kind() == "call_expression")
+                .and_then(|c| c.child_by_field_name("function"))
+                .is_some_and(|f| {
+                    BLOCK_TESTS.contains(&self.text(f))
+                        || FUNCTION_TESTS.iter().any(|(m, _)| *m == self.text(f))
+                })
+        {
+            return;
         }
         self.item(node, ctx);
     }

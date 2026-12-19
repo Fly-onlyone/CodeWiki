@@ -40,6 +40,13 @@ use crate::cmake::{Cmake, read_cmake};
 use crate::ident::sanitize;
 use crate::rust::ParsedFile;
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: the includes followed to tell which modules a definition's
+    /// module sees.
+    static REACH_STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 const HEADER_EXTENSIONS: [&str; 9] = ["h", "hpp", "hh", "hxx", "h++", "hp", "inl", "ipp", "tpp"];
 const SOURCE_EXTENSIONS: [&str; 5] = ["c", "cc", "cpp", "cxx", "c++"];
 
@@ -849,6 +856,15 @@ fn fold_declared_elsewhere(
         }
         map
     };
+    let mut included_by: HashMap<&str, HashSet<&str>> = HashMap::new();
+    for (module, list) in includes {
+        for included in list {
+            included_by
+                .entry(included.as_str())
+                .or_default()
+                .insert(module.as_str());
+        }
+    }
     let mut gone: HashSet<usize> = HashSet::new();
     for i in 0..merged.len() {
         let symbol = &merged[i];
@@ -865,14 +881,14 @@ fn fold_declared_elsewhere(
         let Some(home) = home_of(symbol, plan) else {
             continue;
         };
-        let seen = reach(includes, home);
         let matching: Vec<usize> = candidates
             .iter()
             .copied()
             .filter(|&c| {
                 let other = &merged[c];
                 other.qualified != symbol.qualified
-                    && home_of(other, plan).is_some_and(|m| seen.contains(m))
+                    && home_of(other, plan)
+                        .is_some_and(|m| within_three(includes, &included_by, home, m))
             })
             .collect();
         if let [target] = matching[..] {
@@ -1049,23 +1065,47 @@ fn includes_of(files: &[(String, ParsedFile)], plan: &CPlan) -> HashMap<String, 
     out
 }
 
-/// The modules reachable from `from` through includes, three levels deep.
-fn reach(includes: &HashMap<String, HashSet<String>>, from: &str) -> HashSet<String> {
-    let mut seen: HashSet<String> = HashSet::new();
-    seen.insert(from.to_string());
-    let mut frontier = vec![from.to_string()];
-    for _ in 0..3 {
-        let mut next = Vec::new();
-        for module in frontier {
-            for included in includes.get(&module).into_iter().flatten() {
-                if seen.insert(included.clone()) {
-                    next.push(included.clone());
-                }
-            }
-        }
-        frontier = next;
+/// Whether `to` is `from` or a module reachable from it through three
+/// includes at most. Each definition asks this of the few headers that
+/// declare its name: listing everything its module sees instead costs every
+/// header for each source that includes an umbrella header.
+fn within_three(
+    includes: &HashMap<String, HashSet<String>>,
+    included_by: &HashMap<&str, HashSet<&str>>,
+    from: &str,
+    to: &str,
+) -> bool {
+    let includes_to = |module: &str| {
+        #[cfg(test)]
+        REACH_STEPS.with(|n| n.set(n.get() + 1));
+        includes.get(module).is_some_and(|list| list.contains(to))
+    };
+    if from == to {
+        return true;
     }
-    seen
+    let Some(first) = includes.get(from) else {
+        return false;
+    };
+    if first.contains(to) || first.iter().any(|a| includes_to(a)) {
+        return true;
+    }
+    // `from` -> `a` -> `b` -> `to`: through whichever is fewer, what `a`
+    // includes or what includes `to`.
+    let parents = included_by.get(to);
+    first.iter().any(|a| {
+        let Some(second) = includes.get(a) else {
+            return false;
+        };
+        match parents {
+            Some(parents) if parents.len() < second.len() => parents.iter().any(|b| {
+                #[cfg(test)]
+                REACH_STEPS.with(|n| n.set(n.get() + 1));
+                second.contains(*b)
+            }),
+            Some(_) => second.iter().any(|b| includes_to(b)),
+            None => false,
+        }
+    })
 }
 
 #[cfg(test)]

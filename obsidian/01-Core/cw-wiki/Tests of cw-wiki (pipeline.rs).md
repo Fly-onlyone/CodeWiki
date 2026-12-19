@@ -8,15 +8,15 @@ tags: [core, cw-wiki, test-suite]
 
 ## What it protects
 
-This suite guards the whole wiki generation pipeline, from scanning a repository to the notes on disk. It checks that a first run writes a linked vault, that a second run changes nothing, that a source change regenerates only the notes it affects, and that a note a person edited gets a proposal and is never overwritten. It also guards what happens to notes when code moves or goes away: an explanation follows its subject, hand-written notes about deleted code wait in one retire proposal, nothing is deleted before the deletion is committed, and links to retired notes become plain words.
+This suite guards the whole wiki generation pipeline, from scanning a repository to the notes on disk. A first run writes a linked vault, a second run changes nothing, a source change regenerates only the notes it affects, and a note a person edited gets a proposal and is never overwritten. The report of a run breaks its lint warnings down by rule, and a link by folder path opens its note.
 
-The report of a run is checked here too: its lint warnings are broken down by rule, and a report saved before that breakdown still reads. A link by folder path opens its note, and a listed note whose file is gone is reported as not found.
+It also guards what happens to notes when code moves or goes away. An explanation follows its subject. Hand-written notes about deleted code, or whose links all lead nowhere, wait in one retire proposal; nothing is deleted before the deletion is committed, approving can leave chosen notes as history, and a note changed after the proposal is kept. Links to retired notes become plain words and their pictures go.
 
-Further tests check that Python, TypeScript, Java, Kotlin, C#, Go, C, C++ and mixed repositories each get a full vault, with the right build and test commands. The text of the `Build and Test` operations note is pinned whole for a repository with every kind of build file and for a plain Cargo workspace, because other tools read its wording.
+Proposals are decided in batches too: one call approves a sync, an agent and a retire proposal and records who decided.
 
-Others guard the notes about tests (suite notes, the Testing note, `Tested by`, and when an explanation counts as behind, incomplete or never explained) and the notes about CI (one note per workflow file, the guide from push to release, workflow files that do not parse, and size limits). A last group checks that odd file, folder and workflow names never fail the vault linter.
+Python, TypeScript, Java, Kotlin, C#, Go, C, C++ and mixed repositories each get a full vault with the right build and test commands. A repository in a language CodeLore has no parser for is mapped at file level, in units and folder notes. The `Build and Test` text is pinned whole.
 
-These are end to end tests against small fixture repositories.
+Further tests guard the notes about tests (suite notes, the Testing note, `Tested by`, and when an explanation is behind, incomplete or never explained) and the notes about CI: one note per workflow file, the guide from push to release with its diagram of events and workflows, workflow files that do not parse, hostile or very long names, and size limits. Odd file, folder and workflow names must never fail the vault linter.
 
 ## Source
 
@@ -33,11 +33,11 @@ These are end to end tests against small fixture repositories.
 
 ## How it works
 
-Each test builds a fixture repository in a temporary folder with the `write` helper. The basic fixture is a small Rust workspace with an engine crate and a command line crate. Other helpers build a hand-written vault, a Go ledger, C and C++ projects, a React project, a pnpm workspace, a C# solution, a repository with tests, and one with workflows (`ci_fixture`: the tested repository plus two workflow files, a local action and a script).
+Each test builds a fixture repository in a temporary folder with the `write` helper. The basic fixture is a small Rust workspace with an engine crate and a command line crate. Other helpers build a hand-written vault with a git history (`hand_written`), a Go ledger, C and C++ projects, a React project, a pnpm workspace, a C# solution, a repository with tests, and one with workflows (`ci_fixture`: the tested repository plus two workflow files, a local action and a script). `named_repo` builds a repository of a chosen name from a list of files.
 
-The `run` helper does what a sync does: `scan_repo`, then `analyze`, then `generate` with a commit name. `run_settled` runs twice. It checks that the first run links every note and that every note passes the strict vault lint, and that the second run writes nothing. A test reads the written notes back and checks their text, the manifest and the registry under the vault.
+The `run` helper does what a sync does: `scan_repo`, then `analyze`, then `generate` with a commit name. `run_settled` runs twice. It checks that the first run links every note, that every note passes the strict vault lint, and that the second run writes nothing. A test reads the written notes back and checks their text, the manifest and the registry under the vault.
 
-Tests about moves and deletions change the files and run again. Tests about git state make a real repository in the temporary folder with the `git` helper. Proposals are read through the vault's proposal functions. Tests about explanations send text through the explanations module before they change code.
+Tests about moves and deletions change the files and run again. Tests about git state make a real repository with the `git` and `commit_all` helpers. Proposals are read through the vault's proposal functions and decided through the explanations module. The `explain` helper sends an agent's text before a test changes code.
 
 Run one test alone by adding its name to the command in `Tests`.
 
@@ -81,9 +81,9 @@ Run one test alone by adding its name to the command in `Tests`.
 
 ## Gotchas
 
-- The file is very large and the tests are slow compared with unit tests, because each runs a full scan and generation, and `run_settled` runs it twice.
-- Many tests assert on exact note text, so a change in the wording of a rendered section fails many at once even if the behaviour is right.
-- The tests that involve deletions and moves need `git` on the path and depend on its behaviour about committed and uncommitted removals.
+- The tests are slow compared with unit tests, because each runs a full scan and generation, and `run_settled` runs it twice. One workflow test writes 5,000 scripts and allows two minutes.
+- Many tests assert on exact note text, so a change in the wording of a rendered section fails many at once even if the behaviour is right. Notes name the product CodeLore in text such as "CodeLore could not read this file".
+- The tests that involve deletions, moves and retire proposals need `git` on the path and depend on its behaviour about committed and uncommitted removals.
 - A failure in a shared fixture, such as a changed sample file, can break unrelated tests, since many share the same fixture.
 - The workflow tests write fixture workflow files into the temporary folder only. Nothing runs them, so a test never shows that a workflow works on a real runner.
 

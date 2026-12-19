@@ -114,6 +114,7 @@ Left unprotected: only the languages and layouts the fixtures use. Memory use an
 - A file with only declarations and re-exports is never called untested, because it has no functions.
 - A test file that cannot be read from disk is skipped without an error.
 - The nearest-test data holds numbers that point into `test_files` and is not saved in JSON. A map read back from JSON lists no nearest test files.
+- The map does not know suites. [[Suites Module]] groups the integration test files into notes from this map, and `name_notes` fills each file's `note` afterwards, so a map straight from `test_map` has no suite note for any file.
 
 ## See also
 

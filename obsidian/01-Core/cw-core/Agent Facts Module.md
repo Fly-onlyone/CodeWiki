@@ -8,7 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-This module holds the owner's one switch for what a coding agent is told about its own project. When the switch is on, the tool-use hook gives an agent a card from the wiki at its first edit of a file and a reminder of the search tools at its first search. When it is off, the hook says neither. The desktop app changes the switch and the hook reads it at every call, so a change works without restarting an agent.
+This module holds the owner's one switch for what a coding agent is told about its own project. When the switch is on, the tool-use hook (`codelore hook tool-use`) gives an agent a card from the wiki at its first edit of a file and a reminder of the search tools at its first search. When it is off, the hook says neither. The desktop app changes the switch and the hook reads it at every call, so a change works without restarting an agent.
 
 ## Source
 
@@ -16,7 +16,7 @@ This module holds the owner's one switch for what a coding agent is told about i
 
 ## How it works
 
-The switch is one small text file, `agents-facts.txt`, in the data folder. `allowed` reads it. The text `on` or `off`, in any case and with spaces around, gives the answer. A missing file gives the default, which is on. Any other text, bytes that are not text, or a folder where the file should be, are read as damaged and give off.
+The switch is one small text file, `agents-facts.txt`, in the data folder. `allowed` reads it. The text `on`, in any case and with spaces around it, gives on. Any other text, such as `off`, gives off. A missing file gives the default, which is on. Bytes that are not text, or a folder where the file should be, are read as damaged and give off.
 
 `save` writes `on` or `off`. It creates the data folder if needed, writes a temporary draft file, and renames it over the real file, so a reader never sees half a file.
 
@@ -35,7 +35,7 @@ The switch is one small text file, `agents-facts.txt`, in the data folder. `allo
 
 ## Used by
 
-- [[codewiki-app]] — from `reload_agent_projects`, `run_agent_settings_action`
+- [[codelore-app]] — from `reload_agent_projects`, `run_agent_settings_action`
 - [[Tool Use Module]] — from `own_project_hook`
 - [[Settings Pages Module]] — from `new`
 - [[Settings View Module]] — from `new`
@@ -59,6 +59,7 @@ They do not test the hook or the app that call these functions, nor a failed wri
 - Missing means on, but damaged means off. The asymmetry is deliberate: a broken file must not widen what agents are told.
 - The hook reads the file at every tool call, so keep `allowed` cheap and free of side effects.
 - The file is plain text with no version, so a value other than on or off cannot be added later without turning older readers off.
+- The file name `agents-facts.txt` is unchanged by the rename to CodeLore, so an existing choice stays.
 
 ## See also
 

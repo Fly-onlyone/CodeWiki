@@ -71,14 +71,15 @@ The tests in `crates/cw-parse/src/typescript/tests.rs` parse a sample TypeScript
 They hold in place:
 
 - Symbols: functions with signature, doc text and line span, nested functions as private, symbols exported by a trailing `export { }` clause, constants, arrow functions, interfaces with `extends`, type aliases, enums and their members, classes with `abstract`, `extends` and `implements`, methods and fields with their visibility, and namespaces whose inner exports stay private when the namespace is not exported.
+- Doc text from a `/** */` block and from a run of `//` lines.
 - Imports: a package keeps one segment, built-ins and unresolved paths vanish, a resolved path is recorded with its alias, a default import and a re-export are recorded.
 - Calls: a name bound locally hides an import of the same name, a call on `this` carries the enclosing class, a call on a local value is a method call of unknown type, and calls keep source order.
 - Inheritance, type mentions (generic parameters excluded) and value uses.
 - A TSX file parses and a component used as an element counts as a reference.
 
-The `cw-wiki` pipeline tests run a React project and check that imports through tsconfig aliases become links between its modules and not outside packages. The test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` scan JavaScript and TypeScript projects (pnpm workspace, Node test runner, Playwright specs) and check that a test file is reached through the imports this parser records, including one workspace package importing another by name. The health tests hold a Rust fixture and a `.gitignore`d JavaScript file, so no TypeScript reaches them.
+Of the `cw-wiki` tests, only `crates/cw-wiki/tests/pipeline/js_python_units.rs` runs TypeScript: a React project whose imports through tsconfig aliases must become links between its modules, not outside packages. `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs` and the health tests scan Rust fixtures. The test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` scan JavaScript and TypeScript projects and check that a test file is reached through the imports this parser records, including one workspace package importing another by name.
 
-Left unprotected: `parse_typescript_with` with a true `is_alias` is tested only through the scan. A plain `.ts` file with a type cast is not tested against the TSX grammar. Doc-comment fallbacks and broken source have no check.
+Left unprotected: `parse_typescript_with` with a true `is_alias` is tested only through the scan. An angle-bracket cast in a plain `.ts` file, `import x = require("…")`, a re-export from a package, and broken source have no check.
 
 ## Gotchas
 

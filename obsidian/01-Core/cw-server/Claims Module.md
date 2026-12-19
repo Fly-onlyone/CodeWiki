@@ -46,7 +46,7 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The inline tests drive `Claims` with a fixed clock, so no test waits for real time. The API tests drive it through the explanation routes, in the agents test file of the API suite.
+The inline tests in `crates/cw-server/src/claims.rs` drive `Claims` with a fixed clock, so no test waits for real time. The API tests drive it through the explanation routes, in the agents test file of the API suite.
 
 They hold in place:
 
@@ -56,7 +56,7 @@ They hold in place:
 - `release` frees a held note and says false for one that was not held.
 - Over HTTP: two agents asking get different notes, the same agent asking again keeps its own, `?all=true` marks the held ones, and bad `agent` values are refused. A saved note frees its claim and moves `notes_rev`. A submission with faults keeps its claim.
 
-The repository tests of the API suite and the embedding job tests only read `/v1/status`, which tries to expire claims, so they run this module without asserting on it.
+The tests in `crates/cw-server/tests/api/repos.rs` and `crates/cw-server/tests/embed_job.rs` only read `/v1/status`, which tries to expire claims without waiting for the lock, so they run this module without asserting on it.
 
 Left unprotected: nothing checks that claims vanish at a restart, since they are memory only. Expiry through a real request, a stale claim freeing a note for another agent, is held only by the unit test. `renew` is not checked as part of a listing request.
 

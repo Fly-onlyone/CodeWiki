@@ -10,6 +10,8 @@ tags: [core, cw-wiki, module]
 
 Finds the top-level parts of a repository, called units. Each unit gets its own folder under `01-Core` in the vault. A Cargo package is a unit. For Python, JavaScript and TypeScript, Java and Kotlin, C#, Go, and C and C++ the scanner has no manifest it understands, so this module derives units from the layout and the build files. Every unit has the same shape ([[Unit]]), so the planner and the renderer treat Rust and other languages alike. It also decides which non-Rust files are test code.
 
+The file `units.rs` itself holds the shared types and helpers: `Manifest`, `Entry`, [[Unit]], [[Units]] with its lookups from a symbol or a file to its unit, the language families, and small path helpers such as `slug` and `resolve_relative`. The work is in four submodules: discovery, test file detection, the `package.json` reader and the XML reader.
+
 ## Source
 
 - `crates/cw-wiki/src/units.rs` — module `cw_wiki::units`
@@ -65,16 +67,16 @@ Submodules: [[Detect Module]], [[Discover Module]], [[Package Json Module]], [[X
 
 20 tests inline in `crates/cw-wiki/src/units.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 - and 3 more
 
 ```sh
 cargo test -p cw-wiki --lib units::tests::
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline

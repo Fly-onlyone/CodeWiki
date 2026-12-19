@@ -8,11 +8,11 @@ tags: [moc, core, codewiki-files]
 
 ## Notes
 
-- [[CodeWiki (codewiki-files)]] — PowerShell and Batch source of the repository with 32 source files, mapped at file level.
+- [[CodeWiki (codewiki-files)]] — PowerShell and Batch source of the repository with 38 source files, mapped at file level.
 
 ## Folders
 
-- [[01-Core/codewiki-files/scripts/_index|scripts]] — 3 notes
+- [[01-Core/codewiki-files/scripts/_index|scripts]] — 4 notes
 
 ## See also
 

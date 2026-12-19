@@ -16,7 +16,9 @@ tags: [core, cw-wiki]
 
 ## How it works
 
-The generate step creates an empty report and fills it as it goes: notes written, proposed, removed, adopted, merged, moved, kept although their subject is gone, and so on. Notes whose explanation may be behind the code go in `behind`; those their owner edited go in `behind_edited`, because an agent's text for them would only be a proposal. At the end `summarize` turns the groups about gone or moved subjects into one sentence each and stores them in `summary`. It names at most five paths in a sentence and says how many more there are. A group with no notes gives no line.
+`generate_with` creates an empty report that holds the commit, and each stage of the run fills it: notes written, proposed, removed, adopted, merged, moved, kept although their subject is gone, and so on. Notes whose explanation may be behind the code go in `behind`; those their owner edited go in `behind_edited`, because an agent's text for them would only be a proposal. Notes their owner wrote that name files that are gone are sorted into `retire`, `partly_gone` or `unjudged`, and a moved file's path rewritten in such a note is listed in `repathed`.
+
+At the end `summarize` turns the groups about gone or moved subjects into one sentence each and stores them in `summary`. It names at most five paths in a sentence and says how many more there are. A group with no notes gives no line. The sentences about retire proposals point the reader to the Review page of the CodeLore app.
 
 While the style linter checks the drafts, each warning adds to `lint_warnings` and to a count for its rule. `lint_breakdown` then turns those counts into `lint_rules`: one entry for each rule, in the order of the rules' names, with the rule's count, up to five notes it warned about and how many more there are. A note is named once however often the rule warned about it, so the counts add up to `lint_warnings`, but the notes need not.
 
@@ -66,17 +68,18 @@ cargo test -p cw-wiki --test pipeline
 
 The tests that run a whole sync check the report as the user sees it:
 
-- a first run writes notes and reports a link rate of one, with nothing proposed or removed, and a second run writes nothing;
+- a first run writes notes and reports a link rate of one, with nothing proposed or removed, and a second run writes nothing and keeps what the first wrote;
 - a note its owner edited shows up in `proposed`, and an explanation that is behind shows up in `behind`, or in `behind_edited` when its owner changed the note;
 - notes moved with their subject are in `moved`, those with two possible ends in `possible_moves`, and those kept although their subject is gone in `kept_gone` with the reason (not committed, not saved, waiting in a retire proposal). A note nobody wrote in is in `removed`;
 - the summary line about an explained note that the plan dropped;
-- the counts of notes never explained and, when there are any, those that lack only the tests section.
+- the counts of notes never explained and, when there are any, those that lack only the tests section;
+- the template version of the report and of the vault's manifest agree.
 
-The lint breakdown is checked on a fixture: the counts of the rules add up to the warning total, each rule names between one and five notes that end in `.md`, and a report saved before the breakdown still reads, with no rules.
+The lint breakdown is checked on a fixture: the counts add up to the warning total, each rule names between one and five notes that end in `.md`, and a report saved before the breakdown still reads, with no rules.
 
-The health and decisions suites use the sync only to build their fixtures and do not read the report.
+The health, decisions and agent-docs suites use the sync only to build fixtures and do not read the report.
 
-What they leave open: the exact wording of every summary line, and the cut at five paths of the summary, are checked only where a test happens to read them. The `more` count of a lint rule is not checked, and neither is `mark_approved` for a path no proposal of the run was made for.
+Left open: the exact wording of every summary line, the cut at five paths, the `more` count of a lint rule, and `mark_approved` for a path no proposal of the run was made for. The groups `partly_gone`, `unjudged`, `repathed`, `unlinked`, `attachments_removed` and `superseded` are not read by these suites.
 
 ## Gotchas
 

@@ -54,18 +54,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline test checks that `Dirs` gives the same answers as a plain pass over all notes: the notes of a folder, its child maps and its count below, for every folder, an empty name and a missing folder. That holds the speed-up honest.
+The inline test checks that `Dirs` gives the same answers as a plain pass over all notes: the notes of a folder, its child maps and its count below, for every folder, the empty name and a missing folder. That keeps the speed-up honest.
 
-The pipeline and other integration tests run `generate` on fixture repositories and check the result: the home note has its architecture section and links, a folder map link opens its note, a second run writes nothing, and every link resolves. The operations note is checked for its npm commands in the JavaScript case.
+The pipeline tests run `generate` on fixture repositories and check the result: the home note has its architecture section and links, a second run writes nothing, and every link resolves. The operations note is checked for its npm commands in the JavaScript case. The explained-note and suite tests meet the maps only as part of a full run.
 
-Left unprotected: the role labels in the operations note, the order and the ten-title cut of the home zones, the hand-written zone section, and the choice of the reading path. A change there would show only by reading the output.
+Left unprotected: the role labels in the operations note, the order and the ten-title cut of the home zones, the hand-written zone section, and the choice of the reading path.
 
 ## Gotchas
 
-- `below` counts the folder itself and every folder above it, but never map notes, so a count in a map can look low by the maps.
+- `below` counts the notes other than maps in a folder and in every folder under it, so a count in a map can look low by the maps.
 - `Dirs` borrows from the `Plan`; build it from the final plan, or the maps miss notes.
-- `render_home` still scans all notes once for each fixed zone. That is a handful of passes, not one for each folder.
+- `render_home` still scans all notes once for each fixed zone: a handful of passes, not one for each folder.
 - A note missing from the registry drops out of a map silently, not as an error.
+- The home note's tour sentence changes with the repository: file-level mapping, no units, or crates versus packages.
 
 ## See also
 

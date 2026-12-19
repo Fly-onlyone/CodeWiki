@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-serde turns Rust structs and enums into data formats and back. In CodeWiki the format is almost always JSON through `serde_json`. It shapes the HTTP API bodies, the MCP tool parameters, the manifest and list files kept on disk, the facts stored in the index, and the pictures an agent sends. A type that is sent or saved derives `Serialize`, `Deserialize`, or both.
+serde turns Rust structs and enums into data formats and back. In CodeLore the format is almost always JSON through `serde_json`. It shapes the HTTP API bodies, the MCP tool parameters, the manifest and list files kept on disk, the facts stored in the index, and the pictures an agent sends. A type that is sent or saved derives `Serialize`, `Deserialize`, or both.
 
 ## Used for
 
@@ -25,7 +25,7 @@ Imported by 35 source files. Main users:
 
 ## Configuration
 
-- `crates/codewiki-mcp/Cargo.toml`, `crates/cw-illustrate/Cargo.toml`, `crates/cw-server/Cargo.toml`, and 2 more — declare the dependency: version `1`, locked `1.0.230`, features `derive`
+- `crates/codelore-mcp/Cargo.toml`, `crates/cw-illustrate/Cargo.toml`, `crates/cw-server/Cargo.toml`, and 2 more — declare the dependency: version `1`, locked `1.0.230`, features `derive`
 - `crates/cw-core/Cargo.toml`, `crates/cw-index/Cargo.toml`, `crates/cw-parse/Cargo.toml` — declare the dependency: version `1.0.229`, locked `1.0.230`, features `derive`
 - `crates/cw-wiki/Cargo.toml` — declares the dependency: version `1`, locked `1.0.230`, features `derive`, `rc`
 

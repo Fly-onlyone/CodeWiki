@@ -78,14 +78,14 @@ The inline tests call `parse_go` on short Go sources and check the symbols and f
 
 - Functions, types, constants and variables become symbols of the right kind, and a method belongs to its receiver's type.
 - Imports are read, and an import goes by the name its package declares, not the last path element, when the caller knows it.
-- Calls are told apart: a package call through an import, a call on the receiver, a call that knows where it stands, and names bound inside a function that are never read as package names. A value through an import is a path. A struct literal key is no value.
+- Calls are told apart: a package call through an import, a call on the receiver, a call that knows where it stands, and names bound inside a function that are never read as package names. A struct literal key is no value.
 - Embedding becomes inheritance.
-- A generated file is marked, an external `_test` package is a module of its own, and a file with no module gets its name from the `package` clause, which `package_name` reads without a parser.
+- A generated file is marked, an external `_test` package is a module of its own, and a file with no module gets its name from the `package` clause.
 - A neighbour's documentation is not taken, and a syntax error is reported.
 
-The Go test-map tests in `crates/cw-wiki/tests/testmap/csharp_go.rs` scan a small Go module with an in-package test file, an external test package, a package that imports another and a second module below the root. They check which functions count as tests, the `go test` commands, and that the tests of a package reach every file of it, so a parser that lost a call or a package name would show there as a missing test link. The health, pipeline, briefing and the Python and JavaScript test-map tests in `crates/cw-wiki/tests/testmap/js_py.rs` hold no Go file that matters here.
+The only wiki test that reads Go is the Go test map in `crates/cw-wiki/tests/testmap/csharp_go.rs`. It scans a small Go module with an in-package test file, an external test package, a package that imports another and a second module below the root, and checks the `go test` commands and that the tests of a package reach every file of it and its importers. A parser that lost a call or a package name would show there as a missing test link. Which functions count as tests is decided in the test map, not here. The health, briefing, test-file, pipeline and explained-note tests, and the Python and JavaScript test-map tests, use other languages and never reach this parser.
 
-Left unprotected: the `var _ Iface = (*T)(nil)` idiom, an embedded interface in an interface, the builtin list, `is_exported` and the directive filter have no named test that I found. A change there would pass until a fixture happens to hold the construct.
+Left unprotected: the `var _ Iface = (*T)(nil)` idiom, an embedded interface in an interface, the builtin lists, `is_exported` and the directive filter have no test of their own.
 
 ## Gotchas
 

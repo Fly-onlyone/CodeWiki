@@ -8,7 +8,7 @@ tags: [moc, core, cw-embed]
 
 ## Notes
 
-- [[cw-embed]] — text embeddings for CodeWiki's semantic search: a word-form hashing embedder and HTTP providers.
+- [[cw-embed]] — text embeddings for CodeLore's semantic search: a word-form hashing embedder and HTTP providers.
 - [[Embedder]] — `Embedder` trait defined in `cw_embed` with 5 methods.
 - [[List Module (cw-embed)]] — the models a server offers, for the page that lets someone pick one.
 - [[LocalEmbedder]] — the word-form embedder: signed feature hashing, no model and no network.

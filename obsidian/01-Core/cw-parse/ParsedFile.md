@@ -16,11 +16,11 @@ tags: [core, cw-parse]
 
 ## How it works
 
-An extractor fills the lists while it walks one syntax tree. [[Scan Module]] collects one `ParsedFile` per file and keeps the symbols; when `has_errors` is set it adds the path to `files_with_errors`. [[Lang Module]] then rewrites the imports of the Python, Java, Kotlin, C# and Go files. After that the [[Resolver]] reads all the files together. It matches each call, type mention and import to a known symbol and produces the edges of the graph.
+An extractor fills the lists while it walks one syntax tree. [[Scan Module]] collects one `ParsedFile` per file. A Rust file goes through `rust_file`, which adds the module symbol and the file's symbols; the other languages go through `parse_other` and `take_symbols`, which keep the first symbol of a repeated name (overloads, the files of one Java package) and merge the parts of a C# partial type or a Go package. The symbols of C and C++ files are put together later, after all files are parsed, because a declaration and its definition stand in different files. When `has_errors` is set the scan adds the path to `files_with_errors`. [[Lang Module]] then rewrites the imports of the Python, Java, Kotlin, C# and Go files. After that the [[Resolver]] reads all the files together. It matches each call, type mention and import to a known symbol and produces the edges of the graph.
 
-The lists hold raw, unresolved paths as they were written in the source. For example a call stores the path segments of the callee and the module it was made in. Name lookup is the Resolver's job, not the extractor's.
+The lists hold raw, unresolved paths as they were written in the source. A call stores the path segments of the callee and the module it was made in. Name lookup is the Resolver's job, not the extractor's.
 
-A symbol in the list carries its attributes in `attrs`. The Rust extractor adds the marker `CFG_TEST_ATTR` (`cfg(test)`) next to `cfg` on an item that is compiled only for tests, such as `#[cfg(test)]` or `#[cfg(all(test, windows))]`. `#[cfg(not(test))]` does not get it.
+A symbol carries its attributes in `attrs`. The Rust extractor adds `CFG_TEST_ATTR` (`cfg(test)`) next to `cfg` on an item compiled only for tests, such as `#[cfg(test)]` or `#[cfg(all(test, windows))]`. `#[cfg(not(test))]` does not get it.
 
 ## Items
 
@@ -81,6 +81,8 @@ Left unprotected: nothing checks that the other extractors fill the lists the sa
 - The struct derives `Default`, and extractors start from the default and set `has_errors` only. Every list starts empty.
 - Nothing here is checked against the code that was parsed. A name in a list can point to something that does not exist, and the Resolver simply finds no match.
 - A file that is gone when the scan comes to read it, or that a folder replaced, never reaches an extractor, so no `ParsedFile` exists for it.
+- The symbols of a C or C++ file are not taken when the file is parsed; the scan puts them together after all files.
+- For a Rust file the scan writes the module symbol itself; the other extractors write their own.
 
 ## See also
 

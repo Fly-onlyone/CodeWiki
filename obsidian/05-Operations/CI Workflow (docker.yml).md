@@ -8,9 +8,9 @@ tags: [operations, ci-workflow]
 
 ## What it checks
 
-This workflow builds the backend Docker image from `Dockerfile`, and on a version tag it also publishes the image. The image is what the CodeWiki GitHub Action runs on Linux, so a broken image breaks the action for every user.
+This workflow builds the backend Docker image from `Dockerfile`, and on a version tag it also publishes the image. The image is what the CodeLore GitHub Action runs on Linux, so a broken image breaks the action for every user.
 
-On a pull request that changes what the image is built from (`Dockerfile`, `.dockerignore`, `Cargo.lock`, `rust-toolchain.toml` or this workflow), it only builds the image and pushes nothing. A green run says the image still builds. On a tag that starts with `v`, it builds and pushes the image to the GitHub Container Registry under the version and the major and minor numbers. A manual run builds without a tag, so its metadata gives no version tag. A pre-release tag gets only its own version.
+On a pull request that changes what the image is built from (`Dockerfile`, `.dockerignore`, `Cargo.lock`, `rust-toolchain.toml` or this workflow), it only builds the image and pushes nothing. A green run says the image still builds. On a tag that starts with `v`, it builds and pushes the image to the GitHub Container Registry under the version and the major and minor numbers, and under both names: `codelore`, and the old name `codewiki`, which pinned CodeWiki users and the action for versions before 0.11.0 still pull. A manual run builds without a tag, so its metadata gives no version tag. A pre-release tag gets only its own version.
 
 A change that touches none of those files does not start it on a pull request, so the image is not rebuilt for ordinary code changes.
 
@@ -36,10 +36,10 @@ A change that touches none of those files does not start it on a pull request, s
 ## When it fails
 
 - **Checkout, `setup-buildx-action` or `login-action`**: a runner or registry problem. Run the job again first. The login runs only when the event is not a pull request, and it uses the job's own token, so a failure there on a tag usually means the job lost the `packages: write` permission.
-- **`metadata-action`**: the tag is not a version. The `semver` patterns need a tag like `v0.6.1`.
-- **`build-push-action`**: the image build failed. Read the build log for the failing `Dockerfile` step, then build the same image locally and fix it there. A change to `Cargo.lock` or `rust-toolchain.toml` can break it without a `Dockerfile` change. The push fails when the registry refuses the name or the permission.
+- **`metadata-action`**: the tag is not a version. The `semver` patterns need a tag like `v0.11.0`.
+- **`build-push-action`**: the image build failed. Read the build log for the failing `Dockerfile` step, then build the same image locally and fix it there. A change to `Cargo.lock` or `rust-toolchain.toml` can break it without a `Dockerfile` change. The push fails when the registry refuses a name or the permission. Both image names go out in one push, so one refused name fails the run.
 
-The build cache is stored by GitHub Actions. A strange build error that does not repeat locally may be a stale cache: run it again.
+The job stops after 60 minutes. The build cache is stored by GitHub Actions. A strange build error that does not repeat locally may be a stale cache: run it again.
 
 ## Run it locally
 

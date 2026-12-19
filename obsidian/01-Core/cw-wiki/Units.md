@@ -54,16 +54,16 @@ Members:
 
 20 tests inline in `crates/cw-wiki/src/units.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 - and 3 more
 
 ```sh
 cargo test -p cw-wiki --lib units::tests::
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
@@ -73,7 +73,9 @@ cargo test -p cw-wiki --test pipeline
 
 `Units` has no test of its own. It is filled by `discover`, and the inline tests of the units module check the result on small repositories: a C# project, a Go module, a Gradle module, CMake targets and files with no build file each land in the right unit, a vendored tree has none, and test files are told from code. Those checks use the lookups, so they hold the answers to "which unit holds this file" and "is this file a test".
 
-The pipeline suite runs the whole generator and relies on the lookups to place symbols and test files, so a wrong unit would show as a wrong note, suite or command. It checks that a pnpm workspace gets one unit for each package, that a Python src layout is one unit, and that notes follow their unit when its folder changes. The plugin, hook, explanation, briefing and health suites only generate a wiki on a small fixture and check nothing about the lookups themselves.
+The pipeline suite runs the whole generator and relies on the lookups to place symbols and test files, so a wrong unit would show as a wrong note, suite or command. It checks that a pnpm workspace gets one unit for each package, that a Python src layout is one unit, and that notes follow their unit when its folder changes. The pipeline files that build a Rust fixture (`pipeline.rs`, `explained.rs`) use the lookups only by placing symbols into crates; they assert on the notes that come out.
+
+The briefing, explanation, plugin and hook suites do not test the lookups. The briefing and explanation suites generate a small wiki and check its text. The hook suite runs the `codelore` program against a demo project, and the plugin suite checks the plugin files in `plugins/`. They reach this code only because they build a wiki first.
 
 Left unprotected: `rust_index` for a crate name that clashes, `by_name` for an unknown key, and `all_rust` for an empty repository are not tested directly. `index_of_file` is reached only through the suite notes.
 

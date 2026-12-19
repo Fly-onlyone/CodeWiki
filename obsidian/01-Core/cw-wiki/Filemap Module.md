@@ -4,13 +4,13 @@ tags: [core, cw-wiki, module]
 
 # Filemap Module
 
-> The file-level map: units and folders for source files of a language CodeWiki has no parser for.
+> The file-level map: units and folders for source files of a language CodeLore has no parser for.
 
 ## What it does
 
-Gives a repository a wiki even where CodeWiki has no parser for its language. For each source file whose language `Language::file_level_name` names, it knows only the folder, the language and the number of lines. So the notes say only what is always true: what a folder holds and how big it is. When a language later gets a parser, it leaves this map by itself, because `file_level_name` stops naming it. No list of languages lives here.
+Gives a repository a wiki even where CodeLore has no parser for its language. For each source file whose language `Language::file_level_name` names, it knows only the folder, the language and the number of lines. So the notes say only what is always true: what a folder holds and how big it is. When a language later gets a parser, it leaves this map by itself, because `file_level_name` stops naming it. No list of languages lives here.
 
-The map has two kinds of note. A unit is the counterpart of a crate or a package. A folder note covers a large enough folder. Ids are `unit:<name>` and `dir:<repo-relative folder>`.
+The map has two kinds of note. A unit is the counterpart of a crate or a package. A folder note covers a large enough folder. Ids are `unit:<name>` and `dir:<repo-relative folder>`. Notes an agent explained are pinned: their unit or folder is not dropped or cut while it still holds a file.
 
 ## Source
 
@@ -86,19 +86,20 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline unit tests hold how the map is cut: projects under a container folder become units, a small unit folds into the root unit (and a repository that also has parsed code needs a larger root), folders roll their files up until they hold enough for a note, a folder with a note below another is its child, folders with the same name are told apart by their place, and the folder limit cuts the smallest folder but never one an agent explained. They also hold the wording of the language sentences.
+The inline unit tests hold how the map is cut: projects under a container folder become units, a small unit folds into the root unit (and a repository that also has parsed code needs a root of three files), folders roll their files up until they hold enough for a note, a folder with a note below another is its child, folders with the same name are told apart by their place, and the folder limit cuts the smallest folder but never a pinned one. They also hold the wording of the language sentences and the home note's sentence about parsers.
 
-The pipeline tests run the whole generator on small fixture repositories: a Swift and AXAML repository is mapped at file level with the home note's sentence about parsers, a flat repository of two unparsed languages gets one unit, and a repository with Rust code gains file-level notes next to its parsed ones. The other suites that list this module (explanations, health, decisions, agent docs) reach it only through a full generation of a Rust fixture, which has no unparsed files, so they check nothing about the map itself.
+The suites that list this module (pipeline, test suites, explanations, health, decisions, agent docs) build Rust, Python and Go fixtures. Those languages have parsers, so no file reaches the file-level map and these tests check nothing about it. They only show that a repository with no such file gets no such notes, and that a second sync writes nothing.
 
-Left unprotected: the exact one-line summaries of units and folders, the file lists cut at the listing limit, and the id scheme for a folder beyond what the fixtures use. No test shows what happens when a language gains a parser after notes exist for its files.
+Left unprotected: the exact one-line summaries of units and folders, the file lists cut at the listing limit with their closing line, the pinned unit that survives with fewer files than the minimum, and the id scheme for a folder beyond the unit tests. No test shows what happens when a language gains a parser after notes exist for its files.
 
 ## Gotchas
 
 - A folder note id names the place only, so a change in a neighbour never renames it.
-- Unit slugs must not clash with folders parsed units already use; `unique` adds `-2`, `-3` and so on, ignoring case.
-- A note lists at most 40 files (`MAX_FILES_LISTED`), the largest by lines, and ends with a line that counts the rest. It cites at most 10 source files (`MAX_SOURCES`), so the rest are only counted.
+- Unit slugs must not clash with folders parsed units already use; `unique` adds `-2`, `-3` and so on, ignoring case, and a clash with a parsed unit falls back to the unit's path, then to a name ending in `-files`.
+- A note lists at most 40 files (`MAX_FILES_LISTED`), the largest by lines, and ends with a line that counts the smaller files left out. It cites at most 10 source files, or 5 for a unit that holds no file itself.
 - A file with no lines read shows its size in bytes, or `empty`.
-- At most 300 folders get a note (`MAX_FOLDER_NOTES`); the smallest in lines go first, except those an agent explained.
+- At most 300 folders get a note (`MAX_FOLDER_NOTES`); the smallest in lines go first, except those an agent explained. Their files fall to the nearest note above.
+- Folders of one name get a suffix from their place, so two `models` folders have distinct note names.
 
 ## See also
 

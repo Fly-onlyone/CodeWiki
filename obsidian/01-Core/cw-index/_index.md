@@ -8,7 +8,7 @@ tags: [moc, core, cw-index]
 
 ## Notes
 
-- [[cw-index]] — SQLite index: files, symbols, edges, metrics and full-text search for CodeWiki.
+- [[cw-index]] — SQLite index: files, symbols, edges, metrics and full-text search for CodeLore.
 - [[Document]] — one searchable unit.
 - [[Hit]] — `Hit` struct defined in `cw_index::search`.
 - [[Index]] — the index: a SQLite database of the structural facts of a repository.

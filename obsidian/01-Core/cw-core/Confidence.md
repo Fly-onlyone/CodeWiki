@@ -8,7 +8,7 @@ tags: [core, cw-core]
 
 ## What it does
 
-A three-level grade on every edge of the code graph. CodeWiki resolves names without a compiler, so a call or reference may point at the wrong target. Each edge records how sure the [[Resolver]] was, and queries and risk scores weight edges by it.
+A three-level grade on every edge of the code graph. CodeLore resolves names without a compiler, so a call or reference may point at the wrong target. Each edge records how sure the [[Resolver]] was, and queries and risk scores weight edges by it.
 
 ## Source
 

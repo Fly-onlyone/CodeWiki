@@ -70,15 +70,15 @@ cargo test -p cw-server --test embed_job
 
 The API suite drives these routes end to end.
 
-The repository tests hold in place the note reads: the whole note is the default, `view=agent` leaves out `How it works` and says so in `left_out`, any other view is a 400, a note can be read by its name, a path that climbs out of the vault is not found, and a note whose file is gone answers not found with a message that says it is gone. An edited note is proposed and approved, and a note from a newer version does not hide the others in the list.
+The repository tests hold in place the note reads: the whole note is the default, `view=agent` leaves out `How it works` and says so in `left_out`, any other view is a 400, a note can be read by its name, a path that climbs out of the vault is not found, and a note whose file is gone answers not found with a message that says it is gone. An edited note is proposed and approved, and a line from a newer version does not hide the other notes in the list.
 
-The agents tests hold in place the explanation queue: the token is needed, the queue narrows by files, folder and limit, the brief names the sections that are the agent's, faults and a stale base come back as answers, a saved note shows in the note and in a search, and a changed source file puts the explanation behind. An edited note takes an agent's text as a proposal. Claims: two agents get different notes, the same agent keeps its own, `all=true` marks held notes, bad `agent` values are refused, a saved note frees its claim and moves `notes_rev`, and a submission with faults keeps its claim.
+The agents tests hold in place the explanation queue: the token is needed, the queue narrows by files, folder and limit, the brief names the sections that are the agent's, faults and a stale base come back as answers, a saved note shows in the note and in a search, and a changed source file puts the explanation behind. An edited note takes an agent's text as a proposal. Claims: two agents get different notes, the same agent keeps its own, `all=true` marks held notes, bad `agent` values are refused (an empty, a blank and a too long one, and `all` with `agent`), a saved note frees its claim and moves `notes_rev`, and a submission with faults keeps its claim.
 
 One agents test covers the watch that `list_notes` starts: a vault rewritten after its list was read moves `notes_rev`, though no status was asked before.
 
 The proposals tests add that an agent's proposal waits in Ask and Auto mode and is approved at once, and reported so, in Approve everything mode.
 
-Left unprotected: the clash of `all` with `agent` has no test, nor does the renewal of an agent's other claims by a save. The job tests do not reach this code.
+Left unprotected: the renewal of an agent's other claims by a save, and a save whose indexing fails. The job tests do not reach this code.
 
 ## Gotchas
 

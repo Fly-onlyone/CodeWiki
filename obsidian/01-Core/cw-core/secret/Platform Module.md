@@ -22,7 +22,7 @@ The flags forbid any window, so a call never blocks on a dialog.
 
 ## Items
 
-- `const ENTROPY: &[u8]` — mixed into the encryption, so that another program's call with the same user does not decrypt a CodeWiki secret by accident. It is not a key: the user's account is what protects the secret.
+- `const ENTROPY: &[u8]` — mixed into the encryption, so that another program's call with the same user does not decrypt a CodeLore secret by accident. It is not a key: the user's account is what protects the secret.
 - `fn blob(bytes: &[u8]) -> Result<CRYPT_INTEGER_BLOB>` — private function, returns `Result<CRYPT_INTEGER_BLOB>`; called by `protect`, `unprotect`.
 - `fn failed(operation: &str) -> Error` — private function, returns `Error`; called by `protect`, `unprotect`.
 - `fn take(output: CRYPT_INTEGER_BLOB) -> Vec<u8>` — copy what the system returned, then give its memory back.
@@ -43,18 +43,18 @@ The flags forbid any window, so a call never blocks on a dialog.
 
 5 tests inline in `crates/cw-core/src/secret.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook/worktree_backend.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook/worktree_backend.rs`
 
 ```sh
 cargo test -p cw-core --lib secret::
-cargo test -p codewiki --test hook
+cargo test -p codelore --test hook
 ```
 
 ## What the tests protect
 
 The tests that reach this module are the unit tests in `crates/cw-core/src/secret.rs`, which call it through `protect` and `unprotect` of the [[Secret Module]]. On Windows they check that a secret goes through the system call and reads back, that the stored hex does not hold the secret in clear, that text beyond ASCII survives, and that hex the system did not encrypt, or a stored secret with one byte changed, does not read back. On other systems they check that both calls fail.
 
-One Windows-only test in `crates/codewiki/tests/hook/worktree_backend.rs` protects a backend token through this module, writes it to a saved remote file, and checks that the hook can use it and asks that backend. The server tests in `crates/cw-server/tests/api/settings.rs` save an API key and check it is never shown. Neither tests the encryption itself.
+One Windows-only test in `crates/codelore/tests/hook/worktree_backend.rs` protects a backend token through this module, writes it to a saved remote file, and checks that the hook reads it and asks that backend. Neither it nor the server tests of API keys test the encryption itself.
 
 Left unprotected: the fixed `ENTROPY` value (changing it would break old secrets and no test notices), the refusal of input over 4 GiB, the freeing of the system buffer, and decryption by another user or machine.
 

@@ -1,7 +1,7 @@
 [
   {
-    "id": "type:codewiki_app::doc::Action",
-    "path": "01-Core/codewiki-app/Action.md",
+    "id": "type:codelore_app::doc::Action",
+    "path": "01-Core/codelore-app/Action.md",
     "kind": "concept"
   },
   {
@@ -40,13 +40,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::agents",
-    "path": "01-Core/codewiki/Agents Module.md",
+    "id": "mod:codelore::agents",
+    "path": "01-Core/codelore/Agents Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::settings_view::agents",
-    "path": "01-Core/codewiki-app/settings_view/Agents Module (settings_view).md",
+    "id": "mod:codelore_app::settings_view::agents",
+    "path": "01-Core/codelore-app/settings_view/Agents Module (settings_view).md",
     "kind": "concept"
   },
   {
@@ -55,8 +55,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::commands::analysis",
-    "path": "01-Core/codewiki/commands/Analysis Module.md",
+    "id": "mod:codelore::commands::analysis",
+    "path": "01-Core/codelore/commands/Analysis Module.md",
     "kind": "concept"
   },
   {
@@ -75,8 +75,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app",
-    "path": "01-Core/codewiki-app/App Module.md",
+    "id": "mod:codelore_app::app",
+    "path": "01-Core/codelore-app/App Module.md",
     "kind": "concept"
   },
   {
@@ -95,8 +95,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::autostart",
-    "path": "01-Core/codewiki-app/Autostart Module.md",
+    "id": "mod:codelore_app::autostart",
+    "path": "01-Core/codelore-app/Autostart Module.md",
     "kind": "concept"
   },
   {
@@ -105,8 +105,8 @@
     "kind": "integration"
   },
   {
-    "id": "mod:codewiki_app::backdrop",
-    "path": "01-Core/codewiki-app/Backdrop Module.md",
+    "id": "mod:codelore_app::backdrop",
+    "path": "01-Core/codelore-app/Backdrop Module.md",
     "kind": "concept"
   },
   {
@@ -115,23 +115,28 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::settings_pages::backend_page",
-    "path": "01-Core/codewiki-app/settings_pages/Backend Page Module.md",
+    "id": "mod:cw_core::backend_lock",
+    "path": "01-Core/cw-core/Backend Lock Module.md",
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::doc::Block",
-    "path": "01-Core/codewiki-app/Block.md",
+    "id": "mod:codelore_app::settings_pages::backend_page",
+    "path": "01-Core/codelore-app/settings_pages/Backend Page Module.md",
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_mcp::bridge::Bridge",
-    "path": "01-Core/codewiki-mcp/Bridge.md",
+    "id": "type:codelore_app::doc::Block",
+    "path": "01-Core/codelore-app/Block.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_mcp::bridge",
-    "path": "01-Core/codewiki-mcp/Bridge Module.md",
+    "id": "type:codelore_mcp::bridge::Bridge",
+    "path": "01-Core/codelore-mcp/Bridge.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codelore_mcp::bridge",
+    "path": "01-Core/codelore-mcp/Bridge Module.md",
     "kind": "concept"
   },
   {
@@ -145,13 +150,13 @@
     "kind": "operations"
   },
   {
-    "id": "mod:codewiki_app::build",
-    "path": "01-Core/codewiki-app/Build Module.md",
+    "id": "mod:codelore_app::build",
+    "path": "01-Core/codelore-app/Build Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::bundled_themes",
-    "path": "01-Core/codewiki-app/Bundled Themes Module.md",
+    "id": "mod:codelore_app::bundled_themes",
+    "path": "01-Core/codelore-app/Bundled Themes Module.md",
     "kind": "concept"
   },
   {
@@ -180,8 +185,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::settings::Category",
-    "path": "01-Core/codewiki-app/Category.md",
+    "id": "type:codelore_app::settings::Category",
+    "path": "01-Core/codelore-app/Category.md",
     "kind": "concept"
   },
   {
@@ -195,13 +200,13 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_mcp::params::ChangeParams",
-    "path": "01-Core/codewiki-mcp/ChangeParams.md",
+    "id": "type:codelore_mcp::params::ChangeParams",
+    "path": "01-Core/codelore-mcp/ChangeParams.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::commands::check",
-    "path": "01-Core/codewiki/commands/Check Module.md",
+    "id": "mod:codelore::commands::check",
+    "path": "01-Core/codelore/commands/Check Module.md",
     "kind": "concept"
   },
   {
@@ -245,8 +250,8 @@
     "kind": "workflow"
   },
   {
-    "id": "type:codewiki_mcp::claims::ClaimIds",
-    "path": "01-Core/codewiki-mcp/ClaimIds.md",
+    "id": "type:codelore_mcp::claims::ClaimIds",
+    "path": "01-Core/codelore-mcp/ClaimIds.md",
     "kind": "concept"
   },
   {
@@ -260,8 +265,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_mcp::claims",
-    "path": "01-Core/codewiki-mcp/Claims Module (codewiki-mcp).md",
+    "id": "mod:codelore_mcp::claims",
+    "path": "01-Core/codelore-mcp/Claims Module (codewiki-mcp).md",
     "kind": "concept"
   },
   {
@@ -275,6 +280,36 @@
     "kind": "concept"
   },
   {
+    "id": "crate:codelore",
+    "path": "01-Core/codelore/codelore.md",
+    "kind": "concept"
+  },
+  {
+    "id": "flow:startup:codelore",
+    "path": "00-Architecture/codelore Startup Flow.md",
+    "kind": "flow"
+  },
+  {
+    "id": "crate:codelore_app",
+    "path": "01-Core/codelore-app/codelore-app.md",
+    "kind": "concept"
+  },
+  {
+    "id": "flow:startup:codelore_app",
+    "path": "00-Architecture/codelore-app Startup Flow.md",
+    "kind": "flow"
+  },
+  {
+    "id": "crate:codelore_mcp",
+    "path": "01-Core/codelore-mcp/codelore-mcp.md",
+    "kind": "concept"
+  },
+  {
+    "id": "flow:startup:codelore_mcp",
+    "path": "00-Architecture/codelore-mcp Startup Flow.md",
+    "kind": "flow"
+  },
+  {
     "id": "crate:codewiki",
     "path": "01-Core/codewiki/codewiki.md",
     "kind": "concept"
@@ -286,7 +321,22 @@
   },
   {
     "id": "crate:root-python",
-    "path": "01-Core/codewiki-python/CodeWiki (codewiki-python).md",
+    "path": "01-Core/codewiki/CodeWiki (codewiki-python).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:legacy_names::bin::codewiki_app",
+    "path": "01-Core/legacy-names/bin/Codewiki App Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:legacy_names::bin::codewiki_mcp",
+    "path": "01-Core/legacy-names/bin/Codewiki Mcp Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:legacy_names::bin::codewiki",
+    "path": "01-Core/legacy-names/bin/Codewiki Module.md",
     "kind": "concept"
   },
   {
@@ -320,13 +370,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::commands",
-    "path": "01-Core/codewiki/Commands Module (codewiki).md",
+    "id": "mod:codelore::commands",
+    "path": "01-Core/codelore/Commands Module (codewiki).md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::commands::index",
-    "path": "01-Core/codewiki/commands/Commands Module (commands).md",
+    "id": "mod:codelore::commands::index",
+    "path": "01-Core/codelore/commands/Commands Module (commands).md",
     "kind": "concept"
   },
   {
@@ -350,13 +400,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::connection",
-    "path": "01-Core/codewiki-app/Connection Module.md",
+    "id": "mod:codelore_app::connection",
+    "path": "01-Core/codelore-app/Connection Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::constellation",
-    "path": "01-Core/codewiki-app/Constellation Module.md",
+    "id": "mod:codelore_app::constellation",
+    "path": "01-Core/codelore-app/Constellation Module.md",
     "kind": "concept"
   },
   {
@@ -365,8 +415,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::doc_view::controls",
-    "path": "01-Core/codewiki-app/doc_view/Controls Module.md",
+    "id": "mod:codelore_app::doc_view::controls",
+    "path": "01-Core/codelore-app/doc_view/Controls Module.md",
     "kind": "concept"
   },
   {
@@ -485,8 +535,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::commands::decisions",
-    "path": "01-Core/codewiki/commands/Decisions Module (commands).md",
+    "id": "mod:codelore::commands::decisions",
+    "path": "01-Core/codelore/commands/Decisions Module (commands).md",
     "kind": "concept"
   },
   {
@@ -500,18 +550,18 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::diagram_draw",
-    "path": "01-Core/codewiki-app/app/Diagram Draw Module.md",
+    "id": "mod:codelore_app::app::diagram_draw",
+    "path": "01-Core/codelore-app/app/Diagram Draw Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::diagram_view",
-    "path": "01-Core/codewiki-app/Diagram View Module.md",
+    "id": "mod:codelore_app::diagram_view",
+    "path": "01-Core/codelore-app/Diagram View Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::diagrams",
-    "path": "01-Core/codewiki-app/Diagrams Module.md",
+    "id": "mod:codelore_app::diagrams",
+    "path": "01-Core/codelore-app/Diagrams Module.md",
     "kind": "concept"
   },
   {
@@ -520,18 +570,18 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::doc::Doc",
-    "path": "01-Core/codewiki-app/Doc.md",
+    "id": "type:codelore_app::doc::Doc",
+    "path": "01-Core/codelore-app/Doc.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::doc",
-    "path": "01-Core/codewiki-app/Doc Module.md",
+    "id": "mod:codelore_app::doc",
+    "path": "01-Core/codelore-app/Doc Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::doc_view",
-    "path": "01-Core/codewiki-app/Doc View Module.md",
+    "id": "mod:codelore_app::doc_view",
+    "path": "01-Core/codelore-app/Doc View Module.md",
     "kind": "concept"
   },
   {
@@ -560,13 +610,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::editor",
-    "path": "01-Core/codewiki-app/Editor Module.md",
+    "id": "mod:codelore_app::editor",
+    "path": "01-Core/codelore-app/Editor Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::efficiency",
-    "path": "01-Core/codewiki-app/Efficiency Module.md",
+    "id": "mod:codelore_app::efficiency",
+    "path": "01-Core/codelore-app/Efficiency Module.md",
     "kind": "concept"
   },
   {
@@ -580,13 +630,18 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::settings_pages::embedder",
-    "path": "01-Core/codewiki-app/settings_pages/Embedder Module.md",
+    "id": "mod:codelore_app::settings_pages::embedder",
+    "path": "01-Core/codelore-app/settings_pages/Embedder Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::entrances",
-    "path": "01-Core/codewiki-app/Entrances Module.md",
+    "id": "mod:codelore_app::entrances",
+    "path": "01-Core/codelore-app/Entrances Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_core::env",
+    "path": "01-Core/cw-core/Env Module.md",
     "kind": "concept"
   },
   {
@@ -620,8 +675,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::settings::FieldId",
-    "path": "01-Core/codewiki-app/FieldId.md",
+    "id": "type:codelore_app::settings::FieldId",
+    "path": "01-Core/codelore-app/FieldId.md",
     "kind": "concept"
   },
   {
@@ -630,29 +685,34 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::find_card",
-    "path": "01-Core/codewiki-app/app/Find Card Module.md",
+    "id": "mod:codelore_app::app::find_card",
+    "path": "01-Core/codelore-app/app/Find Card Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::find",
-    "path": "01-Core/codewiki-app/Find Module.md",
+    "id": "mod:codelore_app::find",
+    "path": "01-Core/codelore-app/Find Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::fonts",
-    "path": "01-Core/codewiki-app/Fonts Module.md",
+    "id": "mod:codelore_app::fonts",
+    "path": "01-Core/codelore-app/Fonts Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_mcp::format",
-    "path": "01-Core/codewiki-mcp/Format Module.md",
+    "id": "mod:codelore_mcp::format",
+    "path": "01-Core/codelore-mcp/Format Module.md",
     "kind": "concept"
   },
   {
     "id": "ops:push-to-release",
     "path": "05-Operations/From Push to Release.md",
     "kind": "operations"
+  },
+  {
+    "id": "mod:scripts::icon::gen_commands",
+    "path": "01-Core/codewiki/scripts/icon/Gen Commands Module.md",
+    "kind": "concept"
   },
   {
     "id": "mod:cw_wiki::generate",
@@ -675,8 +735,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::glass",
-    "path": "01-Core/codewiki-app/Glass Module.md",
+    "id": "mod:codelore_app::glass",
+    "path": "01-Core/codelore-app/Glass Module.md",
     "kind": "concept"
   },
   {
@@ -735,13 +795,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::graph",
-    "path": "01-Core/codewiki-app/Graph Module (codewiki-app).md",
+    "id": "mod:codelore_app::graph",
+    "path": "01-Core/codelore-app/Graph Module (codewiki-app).md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::graph_view",
-    "path": "01-Core/codewiki-app/app/Graph View Module.md",
+    "id": "mod:codelore_app::app::graph_view",
+    "path": "01-Core/codelore-app/app/Graph View Module.md",
     "kind": "concept"
   },
   {
@@ -750,8 +810,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_mcp::guard",
-    "path": "01-Core/codewiki-mcp/Guard Module.md",
+    "id": "mod:codelore_mcp::guard",
+    "path": "01-Core/codelore-mcp/Guard Module.md",
     "kind": "concept"
   },
   {
@@ -775,8 +835,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::live::home",
-    "path": "01-Core/codewiki-app/live/Home Module.md",
+    "id": "mod:codelore_app::live::home",
+    "path": "01-Core/codelore-app/live/Home Module.md",
     "kind": "concept"
   },
   {
@@ -795,13 +855,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::hook",
-    "path": "01-Core/codewiki/Hook Module.md",
+    "id": "mod:codelore::hook",
+    "path": "01-Core/codelore/Hook Module.md",
     "kind": "concept"
   },
   {
-    "id": "type:codewiki::hook::HookPlace",
-    "path": "01-Core/codewiki/HookPlace.md",
+    "id": "type:codelore::hook::HookPlace",
+    "path": "01-Core/codelore/HookPlace.md",
     "kind": "concept"
   },
   {
@@ -810,8 +870,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::icons",
-    "path": "01-Core/codewiki-app/Icons Module.md",
+    "id": "dir:scripts/icon",
+    "path": "01-Core/codewiki-files/scripts/icon/Icon Folder.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codelore_app::icons",
+    "path": "01-Core/codelore-app/Icons Module.md",
     "kind": "concept"
   },
   {
@@ -820,13 +885,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::identity",
-    "path": "01-Core/codewiki-app/Identity Module.md",
+    "id": "mod:codelore_app::identity",
+    "path": "01-Core/codelore-app/Identity Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::illustration",
-    "path": "01-Core/codewiki-app/Illustration Module.md",
+    "id": "mod:codelore_app::illustration",
+    "path": "01-Core/codelore-app/Illustration Module.md",
     "kind": "concept"
   },
   {
@@ -850,8 +915,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::init",
-    "path": "01-Core/codewiki-app/app/Init Module.md",
+    "id": "mod:codelore_app::app::init",
+    "path": "01-Core/codelore-app/app/Init Module.md",
     "kind": "concept"
   },
   {
@@ -860,8 +925,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::instance",
-    "path": "01-Core/codewiki-app/Instance Module.md",
+    "id": "mod:codelore_app::instance",
+    "path": "01-Core/codelore-app/Instance Module.md",
     "kind": "concept"
   },
   {
@@ -925,8 +990,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::live::home::Kept",
-    "path": "01-Core/codewiki-app/live/Kept (live).md",
+    "id": "type:codelore_app::live::home::Kept",
+    "path": "01-Core/codelore-app/live/Kept (live).md",
     "kind": "concept"
   },
   {
@@ -962,6 +1027,16 @@
   {
     "id": "mod:cw_graph::layout",
     "path": "01-Core/cw-graph/Layout Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codelore_app::legacy_entries",
+    "path": "01-Core/codelore-app/Legacy Entries Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "crate:legacy_names",
+    "path": "01-Core/legacy-names/legacy-names.md",
     "kind": "concept"
   },
   {
@@ -1005,8 +1080,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::live",
-    "path": "01-Core/codewiki-app/Live Module.md",
+    "id": "mod:codelore_app::live",
+    "path": "01-Core/codelore-app/Live Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_client::local",
+    "path": "01-Core/cw-client/Local Module.md",
     "kind": "concept"
   },
   {
@@ -1055,13 +1135,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::markdown",
-    "path": "01-Core/codewiki-app/Markdown Module.md",
+    "id": "mod:codelore_app::markdown",
+    "path": "01-Core/codelore-app/Markdown Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::menus",
-    "path": "01-Core/codewiki-app/app/Menus Module.md",
+    "id": "mod:codelore_app::app::menus",
+    "path": "01-Core/codelore-app/app/Menus Module.md",
     "kind": "concept"
   },
   {
@@ -1070,18 +1150,23 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_vault::migrate",
+    "path": "01-Core/cw-vault/Migrate Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_core::model",
     "path": "01-Core/cw-core/Model Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::motion",
-    "path": "01-Core/codewiki-app/Motion Module.md",
+    "id": "mod:codelore_app::motion",
+    "path": "01-Core/codelore-app/Motion Module.md",
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::motion::MotionPref",
-    "path": "01-Core/codewiki-app/MotionPref.md",
+    "id": "type:codelore_app::motion::MotionPref",
+    "path": "01-Core/codelore-app/MotionPref.md",
     "kind": "concept"
   },
   {
@@ -1115,8 +1200,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_mcp::tools::notes",
-    "path": "01-Core/codewiki-mcp/tools/Notes Module.md",
+    "id": "mod:codelore_mcp::tools::notes",
+    "path": "01-Core/codelore-mcp/tools/Notes Module.md",
     "kind": "concept"
   },
   {
@@ -1125,8 +1210,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::notifier",
-    "path": "01-Core/codewiki-app/Notifier Module.md",
+    "id": "mod:codelore_app::notifier",
+    "path": "01-Core/codelore-app/Notifier Module.md",
     "kind": "concept"
   },
   {
@@ -1145,8 +1230,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::outline",
-    "path": "01-Core/codewiki-app/Outline Module.md",
+    "id": "mod:codelore_app::outline",
+    "path": "01-Core/codelore-app/Outline Module.md",
     "kind": "concept"
   },
   {
@@ -1160,13 +1245,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::page",
-    "path": "01-Core/codewiki-app/app/Page Module.md",
+    "id": "mod:codelore_app::app::page",
+    "path": "01-Core/codelore-app/app/Page Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::pages",
-    "path": "01-Core/codewiki-app/Pages Module.md",
+    "id": "mod:codelore_app::pages",
+    "path": "01-Core/codelore-app/Pages Module.md",
     "kind": "concept"
   },
   {
@@ -1175,18 +1260,18 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::palette",
-    "path": "01-Core/codewiki-app/Palette Module.md",
+    "id": "mod:codelore_app::palette",
+    "path": "01-Core/codelore-app/Palette Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::panes",
-    "path": "01-Core/codewiki-app/Panes Module.md",
+    "id": "mod:codelore_app::panes",
+    "path": "01-Core/codelore-app/Panes Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_mcp::params",
-    "path": "01-Core/codewiki-mcp/Params Module.md",
+    "id": "mod:codelore_mcp::params",
+    "path": "01-Core/codelore-mcp/Params Module.md",
     "kind": "concept"
   },
   {
@@ -1240,18 +1325,18 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::prefs",
-    "path": "01-Core/codewiki-app/Prefs Module.md",
+    "id": "mod:codelore_app::prefs",
+    "path": "01-Core/codelore-app/Prefs Module.md",
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::live::home::Project",
-    "path": "01-Core/codewiki-app/live/Project.md",
+    "id": "type:codelore_app::live::home::Project",
+    "path": "01-Core/codelore-app/live/Project.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_mcp::tools::projects",
-    "path": "01-Core/codewiki-mcp/tools/Projects Module.md",
+    "id": "mod:codelore_mcp::tools::projects",
+    "path": "01-Core/codelore-mcp/tools/Projects Module.md",
     "kind": "concept"
   },
   {
@@ -1270,8 +1355,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::commands::proposals",
-    "path": "01-Core/codewiki/commands/Proposals Module.md",
+    "id": "mod:codelore::commands::proposals",
+    "path": "01-Core/codelore/commands/Proposals Module.md",
     "kind": "concept"
   },
   {
@@ -1310,13 +1395,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::reading",
-    "path": "01-Core/codewiki-app/Reading Module.md",
+    "id": "mod:codelore_app::reading",
+    "path": "01-Core/codelore-app/Reading Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::ready",
-    "path": "01-Core/codewiki-app/Ready Module.md",
+    "id": "mod:codelore_app::ready",
+    "path": "01-Core/codelore-app/Ready Module.md",
     "kind": "concept"
   },
   {
@@ -1332,6 +1417,11 @@
   {
     "id": "mod:cw_vault::registry",
     "path": "01-Core/cw-vault/Registry Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "type:cw_vault::registry::RegistryEntry",
+    "path": "01-Core/cw-vault/RegistryEntry.md",
     "kind": "concept"
   },
   {
@@ -1355,8 +1445,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::render",
-    "path": "01-Core/codewiki-app/app/Render Module (app).md",
+    "id": "mod:codelore_app::app::render",
+    "path": "01-Core/codelore-app/app/Render Module (app).md",
     "kind": "concept"
   },
   {
@@ -1380,8 +1470,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_mcp::guard::RepoArg",
-    "path": "01-Core/codewiki-mcp/RepoArg.md",
+    "id": "type:codelore_mcp::guard::RepoArg",
+    "path": "01-Core/codelore-mcp/RepoArg.md",
     "kind": "concept"
   },
   {
@@ -1390,8 +1480,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_mcp::params::RepoParam",
-    "path": "01-Core/codewiki-mcp/RepoParam.md",
+    "id": "type:codelore_mcp::params::RepoParam",
+    "path": "01-Core/codelore-mcp/RepoParam.md",
     "kind": "concept"
   },
   {
@@ -1415,8 +1505,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::repos",
-    "path": "01-Core/codewiki-app/app/Repos Module (app).md",
+    "id": "mod:codelore_app::app::repos",
+    "path": "01-Core/codelore-app/app/Repos Module (app).md",
     "kind": "concept"
   },
   {
@@ -1435,8 +1525,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::review",
-    "path": "01-Core/codewiki-app/Review Module.md",
+    "id": "mod:codelore_app::review",
+    "path": "01-Core/codelore-app/Review Module.md",
     "kind": "concept"
   },
   {
@@ -1445,13 +1535,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_mcp::tools::review",
-    "path": "01-Core/codewiki-mcp/tools/Review Module (tools).md",
+    "id": "mod:codelore_mcp::tools::review",
+    "path": "01-Core/codelore-mcp/tools/Review Module (tools).md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::review_view",
-    "path": "01-Core/codewiki-app/Review View Module.md",
+    "id": "mod:codelore_app::review_view",
+    "path": "01-Core/codelore-app/Review View Module.md",
     "kind": "concept"
   },
   {
@@ -1515,8 +1605,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::search",
-    "path": "01-Core/codewiki-app/app/Search Module (app).md",
+    "id": "mod:codelore_app::app::search",
+    "path": "01-Core/codelore-app/app/Search Module (app).md",
     "kind": "concept"
   },
   {
@@ -1535,8 +1625,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::review::Selection",
-    "path": "01-Core/codewiki-app/Selection.md",
+    "id": "type:codelore_app::review::Selection",
+    "path": "01-Core/codelore-app/Selection.md",
     "kind": "concept"
   },
   {
@@ -1565,13 +1655,18 @@
     "kind": "integration"
   },
   {
-    "id": "mod:codewiki::serve",
-    "path": "01-Core/codewiki/Serve Module.md",
+    "id": "mod:codelore::serve",
+    "path": "01-Core/codelore/Serve Module.md",
     "kind": "concept"
   },
   {
     "id": "type:cw_embed::Server",
     "path": "01-Core/cw-embed/Server.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codelore_mcp::server",
+    "path": "01-Core/codelore-mcp/Server Module.md",
     "kind": "concept"
   },
   {
@@ -1590,13 +1685,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::settings_layout",
-    "path": "01-Core/codewiki-app/Settings Layout Module.md",
+    "id": "mod:codelore_app::settings_layout",
+    "path": "01-Core/codelore-app/Settings Layout Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::settings",
-    "path": "01-Core/codewiki-app/Settings Module.md",
+    "id": "mod:codelore_app::settings",
+    "path": "01-Core/codelore-app/Settings Module.md",
     "kind": "concept"
   },
   {
@@ -1615,13 +1710,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::settings_pages",
-    "path": "01-Core/codewiki-app/Settings Pages Module.md",
+    "id": "mod:codelore_app::settings_pages",
+    "path": "01-Core/codelore-app/Settings Pages Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::settings_view",
-    "path": "01-Core/codewiki-app/Settings View Module.md",
+    "id": "mod:codelore_app::settings_view",
+    "path": "01-Core/codelore-app/Settings View Module.md",
     "kind": "concept"
   },
   {
@@ -1630,8 +1725,8 @@
     "kind": "integration"
   },
   {
-    "id": "mod:codewiki_app::sidebar_tree",
-    "path": "01-Core/codewiki-app/Sidebar Tree Module.md",
+    "id": "mod:codelore_app::sidebar_tree",
+    "path": "01-Core/codelore-app/Sidebar Tree Module.md",
     "kind": "concept"
   },
   {
@@ -1655,8 +1750,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::doc::Span",
-    "path": "01-Core/codewiki-app/Span.md",
+    "id": "type:codelore_app::doc::Span",
+    "path": "01-Core/codelore-app/Span.md",
     "kind": "concept"
   },
   {
@@ -1670,18 +1765,28 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::standard",
-    "path": "01-Core/codewiki-app/Standard Module.md",
+    "id": "mod:codelore_app::standard",
+    "path": "01-Core/codelore-app/Standard Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::startup",
-    "path": "01-Core/codewiki-app/Startup Module.md",
+    "id": "type:cw_client::local::Started",
+    "path": "01-Core/cw-client/Started.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::status",
-    "path": "01-Core/codewiki-app/Status Module.md",
+    "id": "type:cw_client::local::Starts",
+    "path": "01-Core/cw-client/Starts.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codelore_app::startup",
+    "path": "01-Core/codelore-app/Startup Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codelore_app::status",
+    "path": "01-Core/codelore-app/Status Module.md",
     "kind": "concept"
   },
   {
@@ -1695,13 +1800,13 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::suggest",
-    "path": "01-Core/codewiki-app/Suggest Module.md",
+    "id": "mod:codelore_app::suggest",
+    "path": "01-Core/codelore-app/Suggest Module.md",
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::suggest::Suggestions",
-    "path": "01-Core/codewiki-app/Suggestions.md",
+    "id": "type:codelore_app::suggest::Suggestions",
+    "path": "01-Core/codelore-app/Suggestions.md",
     "kind": "concept"
   },
   {
@@ -1710,8 +1815,8 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::connection::Supervisor",
-    "path": "01-Core/codewiki-app/Supervisor.md",
+    "id": "type:codelore_app::connection::Supervisor",
+    "path": "01-Core/codelore-app/Supervisor.md",
     "kind": "concept"
   },
   {
@@ -1735,23 +1840,23 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::tab_ops",
-    "path": "01-Core/codewiki-app/Tab Ops Module.md",
+    "id": "mod:codelore_app::tab_ops",
+    "path": "01-Core/codelore-app/Tab Ops Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::tab_prefs",
-    "path": "01-Core/codewiki-app/Tab Prefs Module.md",
+    "id": "mod:codelore_app::tab_prefs",
+    "path": "01-Core/codelore-app/Tab Prefs Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::doc_view::table",
-    "path": "01-Core/codewiki-app/doc_view/Table Module.md",
+    "id": "mod:codelore_app::doc_view::table",
+    "path": "01-Core/codelore-app/doc_view/Table Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::tabs",
-    "path": "01-Core/codewiki-app/app/Tabs Module.md",
+    "id": "mod:codelore_app::app::tabs",
+    "path": "01-Core/codelore-app/app/Tabs Module.md",
     "kind": "concept"
   },
   {
@@ -1775,8 +1880,8 @@
     "kind": "operations"
   },
   {
-    "id": "mod:codewiki::commands::testing",
-    "path": "01-Core/codewiki/commands/Testing Module.md",
+    "id": "mod:codelore::commands::testing",
+    "path": "01-Core/codelore/commands/Testing Module.md",
     "kind": "concept"
   },
   {
@@ -1788,6 +1893,21 @@
     "id": "mod:cw_wiki::testmap",
     "path": "01-Core/cw-wiki/Testmap Module.md",
     "kind": "concept"
+  },
+  {
+    "id": "suite:dir:crates/codelore/tests",
+    "path": "01-Core/codelore/Tests of codelore.md",
+    "kind": "suite"
+  },
+  {
+    "id": "suite:file:crates/codelore/tests/hook.rs",
+    "path": "01-Core/codelore/Tests of codelore (hook.rs).md",
+    "kind": "suite"
+  },
+  {
+    "id": "suite:dir:crates/codelore-mcp/tests",
+    "path": "01-Core/codelore-mcp/Tests of codelore-mcp.md",
+    "kind": "suite"
   },
   {
     "id": "suite:dir:crates/codewiki/tests",
@@ -1830,8 +1950,13 @@
     "kind": "suite"
   },
   {
-    "id": "mod:codewiki_app::themes",
-    "path": "01-Core/codewiki-app/Themes Module.md",
+    "id": "suite:dir:crates/legacy-names/tests",
+    "path": "01-Core/legacy-names/Tests of legacy-names.md",
+    "kind": "suite"
+  },
+  {
+    "id": "mod:codelore_app::themes",
+    "path": "01-Core/codelore-app/Themes Module.md",
     "kind": "concept"
   },
   {
@@ -1840,8 +1965,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::toasts",
-    "path": "01-Core/codewiki-app/Toasts Module.md",
+    "id": "mod:codelore_app::toasts",
+    "path": "01-Core/codelore-app/Toasts Module.md",
     "kind": "concept"
   },
   {
@@ -1850,18 +1975,18 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::hook::tool_use",
-    "path": "01-Core/codewiki/hook/Tool Use Module.md",
+    "id": "mod:codelore::hook::tool_use",
+    "path": "01-Core/codelore/hook/Tool Use Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::app::toolbar",
-    "path": "01-Core/codewiki-app/app/Toolbar Module.md",
+    "id": "mod:codelore_app::app::toolbar",
+    "path": "01-Core/codelore-app/app/Toolbar Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_mcp::tools",
-    "path": "01-Core/codewiki-mcp/Tools Module.md",
+    "id": "mod:codelore_mcp::tools",
+    "path": "01-Core/codelore-mcp/Tools Module.md",
     "kind": "concept"
   },
   {
@@ -1870,8 +1995,8 @@
     "kind": "integration"
   },
   {
-    "id": "mod:codewiki_app::tray",
-    "path": "01-Core/codewiki-app/Tray Module.md",
+    "id": "mod:codelore_app::tray",
+    "path": "01-Core/codelore-app/Tray Module.md",
     "kind": "concept"
   },
   {
@@ -1905,18 +2030,33 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::update",
-    "path": "01-Core/codewiki-app/Update Module.md",
+    "id": "mod:codelore_app::update",
+    "path": "01-Core/codelore-app/Update Module.md",
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::commands::update",
-    "path": "01-Core/codewiki/commands/Update Module (commands).md",
+    "id": "mod:codelore::commands::update",
+    "path": "01-Core/codelore/commands/Update Module (commands).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:_github::scripts::upstream_check",
+    "path": "01-Core/codewiki/_github/scripts/Upstream Check Module.md",
     "kind": "concept"
   },
   {
     "id": "type:cw_parse::rust::UseImport",
     "path": "01-Core/cw-parse/UseImport.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_core::vault_meta",
+    "path": "01-Core/cw-core/Vault Meta Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codelore::commands::vault",
+    "path": "01-Core/codelore/commands/Vault Module.md",
     "kind": "concept"
   },
   {
@@ -1940,13 +2080,23 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::win32",
-    "path": "01-Core/codewiki-app/Win32 Module.md",
+    "id": "mod:codelore_app::win32",
+    "path": "01-Core/codelore-app/Win32 Module.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_client::win32",
+    "path": "01-Core/cw-client/Win32 Module (cw-client).md",
     "kind": "concept"
   },
   {
     "id": "integration:windows_registry",
     "path": "03-Integrations/windows_registry.md",
+    "kind": "integration"
+  },
+  {
+    "id": "integration:windows_sys",
+    "path": "03-Integrations/windows_sys.md",
     "kind": "integration"
   },
   {
@@ -1975,8 +2125,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki::commands::workspace",
-    "path": "01-Core/codewiki/commands/Workspace Module (commands).md",
+    "id": "mod:codelore::commands::workspace",
+    "path": "01-Core/codelore/commands/Workspace Module (commands).md",
     "kind": "concept"
   },
   {
@@ -1985,13 +2135,13 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_mcp::params::WrittenPicture",
-    "path": "01-Core/codewiki-mcp/WrittenPicture.md",
+    "id": "type:codelore_mcp::params::WrittenPicture",
+    "path": "01-Core/codelore-mcp/WrittenPicture.md",
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_mcp::params::WrittenSection",
-    "path": "01-Core/codewiki-mcp/WrittenSection.md",
+    "id": "type:codelore_mcp::params::WrittenSection",
+    "path": "01-Core/codelore-mcp/WrittenSection.md",
     "kind": "concept"
   },
   {
@@ -2005,8 +2155,8 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::zoom",
-    "path": "01-Core/codewiki-app/Zoom Module.md",
+    "id": "mod:codelore_app::zoom",
+    "path": "01-Core/codelore-app/Zoom Module.md",
     "kind": "concept"
   },
   {
@@ -2020,33 +2170,58 @@
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki-app",
-    "path": "01-Core/codewiki-app/_index.md",
+    "id": "index:01-Core/codelore-app",
+    "path": "01-Core/codelore-app/_index.md",
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki-app/app",
-    "path": "01-Core/codewiki-app/app/_index.md",
+    "id": "index:01-Core/codelore-app/app",
+    "path": "01-Core/codelore-app/app/_index.md",
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki-app/doc_view",
-    "path": "01-Core/codewiki-app/doc_view/_index.md",
+    "id": "index:01-Core/codelore-app/doc_view",
+    "path": "01-Core/codelore-app/doc_view/_index.md",
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki-app/live",
-    "path": "01-Core/codewiki-app/live/_index.md",
+    "id": "index:01-Core/codelore-app/live",
+    "path": "01-Core/codelore-app/live/_index.md",
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki-app/settings_pages",
-    "path": "01-Core/codewiki-app/settings_pages/_index.md",
+    "id": "index:01-Core/codelore-app/settings_pages",
+    "path": "01-Core/codelore-app/settings_pages/_index.md",
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki-app/settings_view",
-    "path": "01-Core/codewiki-app/settings_view/_index.md",
+    "id": "index:01-Core/codelore-app/settings_view",
+    "path": "01-Core/codelore-app/settings_view/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codelore-mcp",
+    "path": "01-Core/codelore-mcp/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codelore-mcp/tools",
+    "path": "01-Core/codelore-mcp/tools/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codelore",
+    "path": "01-Core/codelore/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codelore/commands",
+    "path": "01-Core/codelore/commands/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codelore/hook",
+    "path": "01-Core/codelore/hook/_index.md",
     "kind": "index"
   },
   {
@@ -2060,6 +2235,11 @@
     "kind": "index"
   },
   {
+    "id": "index:01-Core/codewiki-files/scripts/icon",
+    "path": "01-Core/codewiki-files/scripts/icon/_index.md",
+    "kind": "index"
+  },
+  {
     "id": "index:01-Core/codewiki-files/scripts/vm",
     "path": "01-Core/codewiki-files/scripts/vm/_index.md",
     "kind": "index"
@@ -2070,18 +2250,13 @@
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki-mcp",
-    "path": "01-Core/codewiki-mcp/_index.md",
+    "id": "index:01-Core/codewiki/_github",
+    "path": "01-Core/codewiki/_github/_index.md",
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki-mcp/tools",
-    "path": "01-Core/codewiki-mcp/tools/_index.md",
-    "kind": "index"
-  },
-  {
-    "id": "index:01-Core/codewiki-python",
-    "path": "01-Core/codewiki-python/_index.md",
+    "id": "index:01-Core/codewiki/_github/scripts",
+    "path": "01-Core/codewiki/_github/scripts/_index.md",
     "kind": "index"
   },
   {
@@ -2090,13 +2265,13 @@
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki/commands",
-    "path": "01-Core/codewiki/commands/_index.md",
+    "id": "index:01-Core/codewiki/scripts",
+    "path": "01-Core/codewiki/scripts/_index.md",
     "kind": "index"
   },
   {
-    "id": "index:01-Core/codewiki/hook",
-    "path": "01-Core/codewiki/hook/_index.md",
+    "id": "index:01-Core/codewiki/scripts/icon",
+    "path": "01-Core/codewiki/scripts/icon/_index.md",
     "kind": "index"
   },
   {
@@ -2222,6 +2397,16 @@
   {
     "id": "index:01-Core/cw-wiki/units/discover",
     "path": "01-Core/cw-wiki/units/discover/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/legacy-names",
+    "path": "01-Core/legacy-names/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/legacy-names/bin",
+    "path": "01-Core/legacy-names/bin/_index.md",
     "kind": "index"
   },
   {

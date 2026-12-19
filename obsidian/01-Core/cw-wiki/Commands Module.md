@@ -65,16 +65,16 @@ And 7 more items.
 
 4 tests inline in `crates/cw-wiki/src/commands.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 - and 3 more
 
 ```sh
 cargo test -p cw-wiki --lib commands::
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
@@ -82,9 +82,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests pin down the labelling: that a program and its first word give the right label, that a whole line is labelled past flags, values of flags, wrappers and a leading `cd`, and that every command `operations` prints for a small sample repository carries the label of its own line. The pipeline tests generate whole vaults for sample projects in several languages and check that the operations note holds the expected commands, such as the install, build and start lines of a Node project or the workspace test of a Rust one. They also run the labelling through the CI notes, where workflow command lines are labelled.
+The inline tests pin down the labelling: that a program and its first word give the right label, that a whole line is labelled past flags, values of flags, wrappers and a leading `cd`, and that a query (`--version`, `--help`), a skipped Gradle task or a task that only ends in `Test` is no run. One test also writes sample repositories in two layouts and checks that every command `operations` prints carries the label of its own line, and that every label (and none) is seen. The pipeline tests generate whole vaults for sample projects and check that the operations note holds the expected commands, such as the install, build and start lines of a Node project, the pnpm filter lines of a workspace, or the yarn and bun install lines.
 
-The hook, plugin, briefing and explanation tests reach this code only as a side effect of building a vault (the hook tests run the real program on a small demo crate). They assert nothing about labels.
+The tests of the `codelore` hook, the plugins and the briefing, and the explanation and explained-note tests, reach this code only as a side effect of building a vault or running the program on a small demo crate. They assert nothing about labels.
 
 What they leave open: the table of labels is large, and only the programs the samples use are exercised. A build file shape no sample has, or a new runner or package manager, can give a wrong label or none without any test failing. The prefix wrappers and their flag tables are the least covered part.
 

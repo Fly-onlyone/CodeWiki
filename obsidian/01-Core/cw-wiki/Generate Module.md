@@ -20,7 +20,7 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 
 - Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags.
 - Ask the plan module which notes should exist. Files covered by adopted notes get no new notes.
-- Follow subjects. `carry_moves` gives a note whose type, module or pattern moved to the new planned note. It takes the new file name only if no other note has that name, compared without case. `follow_units` moves notes into the folder of a renamed unit.
+- Follow subjects. `carry` gives a note whose type, module or pattern moved to the new planned note. It takes the new file name only if no other note has that name, compared without case. Notes also move into the folder of a renamed unit.
 - Freeze names: existing notes keep their paths, new notes get a free name from the registry.
 - Judge hand-written notes with `gone::cited` and `gone::dangling`. Gone notes are queued in one retire proposal. A run deletes none.
 - Render every draft and lint it in strict mode. Any lint error aborts the run. Warnings do not; the `Report` counts them for each rule.
@@ -28,13 +28,13 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 - Each note records whether a test reaches it and which test files it lists. Those count as sources of the explanation.
 - Behind check: each file an explanation was written from is hashed again, and a changed or missing one puts a line in `NoteEntry::behind`. A test file listed since adds "now tests this code".
 - `explanations::waits` sorts the notes into `Report::behind`, `Report::behind_edited` and `Report::incomplete`.
-- Notes CodeWiki wrote whose subject is gone are removed, or kept and marked `gone`.
+- Notes CodeLore wrote whose subject is gone are removed, or kept and marked `gone`.
 
 A lap timer runs through the function. It ends with one Info line: milliseconds spent to plan, name, render and write. `scripts/sync-scale.ps1` reads this line.
 
 ## Items
 
-- `pub const TEMPLATE_VERSION: u32` — bump when rendering changes in a way that should refresh every note.
+- `pub const TEMPLATE_VERSION: u32` — bump when rendering changes in a way that should refresh every note. 4: the notes name the product CodeLore, no longer CodeWiki.
 - [[Report]] — struct
 - `const LINT_NOTES_SHOWN: usize` — how many notes of a rule's warnings a report names.
 - `pub struct LintRuleCount` — what one lint rule warned about in a run.
@@ -91,15 +91,16 @@ cargo test -p cw-wiki --test pipeline
 
 The suites that list this module run the whole generator against temporary repositories, so they hold the engine's promises end to end:
 
-- A first run writes every planned note, and a second run of an unchanged repository writes nothing.
+- A first run writes every planned note, and a second run of an unchanged repository writes nothing, a tested one included. The same test pins `TEMPLATE_VERSION` at 4 in the manifest.
 - A hand-edited note gets a proposal and is never overwritten. A rejected proposal is not made again.
 - An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A moved note keeps a name that is unique in the vault.
-- A note nobody wrote in goes with its subject. Written work waits until git holds the deletion, and an explained note waits in a retire proposal.
-- Notes that tests reach get their tests recorded, and a tested repository's second sync writes nothing.
-- CRLF files and raw byte hashes do not cause false changes.
+- A note nobody wrote in goes with its subject. Written work waits until git holds the deletion, and an explained note waits in a retire proposal; the next sync queues no second one.
+- Notes that tests reach get their tests recorded; a listed file that stops reaching a note does not make it behind.
+- CRLF files and raw byte hashes do not cause false changes: test facts are equal for both line endings.
+- The report breaks lint warnings down by rule, and a report written before the breakdown still reads.
 - The health tests generate a vault, then change the source and check that drift is reported against it.
 
-Left unprotected: no test aims at the rule that a style error in one draft stops the whole run, and the ways adoption, moves and gone notes interact are checked only for the cases the fixtures build. The skipping of folders such as `_Templates` when notes are adopted has no test of its own that I found.
+Left unprotected: no test aims at the rule that a style error in one draft stops the whole run, and adoption, moves and gone notes interact only in the cases the fixtures build.
 
 ## Gotchas
 

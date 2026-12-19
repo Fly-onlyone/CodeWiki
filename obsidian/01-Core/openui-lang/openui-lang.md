@@ -47,11 +47,11 @@ cargo test -p openui-lang
 
 ## What the tests protect
 
-All tests of this crate are inline, in the lexer, the parser and the evaluator. Together they hold that text is tokenized by the rules of the reference, that the parser never fails and gives a tree for half-written input, and that the evaluator resolves references, reports the specification's error codes, falls back to the library's root, rejects actions and cycles, and prints signatures for prompts. The test run is `cargo test -p openui-lang`.
+The tests of this crate are inline, in the lexer, the parser and the evaluator, plus one doc example on the crate root. Together they hold that text is tokenized by the rules of the reference, that the parser never fails and gives a tree for half-written input, and that the evaluator resolves references, reports the specification's error codes, falls back to the library's root, rejects actions and cycles, and prints signatures for prompts. The doc example builds a small library, parses two statements, evaluates them and asserts the document is valid with an element as root; it keeps the public re-exports (`Kind`, `Library`, `Node`, `evaluate`, `parse`) usable. The test run is `cargo test -p openui-lang`.
 
 The crate has no tests in a folder of its own and no end-to-end test with a renderer. The picture checks of other crates use it as a client, but that is their protection, not this crate's.
 
-Left unprotected: the public re-exports of the crate root, the manifest, `Document::is_valid` as a rule, and the app that draws the tree. Each is checked only where another crate happens to use it.
+Left unprotected: the re-exports other than those in the doc example, the manifest, `Document::is_valid` as a rule beyond the cases the evaluator tests run, and the app that draws the tree. Each is checked only where another crate happens to use it.
 
 ## Gotchas
 

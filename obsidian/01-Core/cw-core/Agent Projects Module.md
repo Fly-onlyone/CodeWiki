@@ -4,11 +4,11 @@ tags: [core, cw-core, module]
 
 # Agent Projects Module
 
-> What coding agents may do with CodeWiki's project list.
+> What coding agents may do with CodeLore's project list.
 
 ## What it does
 
-CodeWiki keeps a list of projects. This module holds two owner-controlled switches for what coding agents may do with that list. "Agents may open new projects" lets an agent's tool call add a folder to the list, and the `open_project` tool does so on purpose. "Agents may close projects" lets the `close_project` tool remove one. The owner flips both under Settings -> Repositories in the app. With opening off, no tool adds a folder, and the tools answer only in projects already listed.
+CodeLore keeps a list of projects. This module holds two owner-controlled switches for what coding agents may do with that list. "Agents may open new projects" lets an agent's tool call add a folder to the list (the first call in a folder does), and the `open_project` tool does so on purpose. "Agents may close projects" lets the `close_project` tool remove one. The owner flips both under Settings, Repositories in the app. With opening off, the tools answer only in projects already listed.
 
 ## Source
 
@@ -44,8 +44,8 @@ The MCP bridge calls `open_allowed` and `close_allowed` at every call. Both go t
 
 ## Used by
 
-- [[codewiki-mcp]] — from `close_project`, `close_project_does_not_register_a_path_to_remove_it`, `close_project_needs_a_repo`, `close_project_refuses_a_kept_folder`
-- [[codewiki-app]] — from `reload_agent_projects`, `run_agent_settings_action`
+- [[codelore-mcp]] — from `close_project`, `close_project_does_not_register_a_path_to_remove_it`, `close_project_needs_a_repo`, `close_project_refuses_a_kept_folder`
+- [[codelore-app]] — from `reload_agent_projects`, `run_agent_settings_action`
 - [[Settings Pages Module]] — from `new`
 - [[Settings View Module]] — from `new`
 - [[Bridge]] — from `call`
@@ -65,14 +65,14 @@ The inline tests use a temporary data folder and hold the promises of the two sw
 - With no file, each switch has its own default: opening on, closing off.
 - The text on and the text off are read as written, whatever the default is.
 - A damaged file means off for both switches, even for opening, whose default is on. A broken file never gives an agent more than the owner chose.
-- A saved switch reads back as saved, and saving one leaves the other file alone.
+- A saved switch reads back as saved, saving one leaves the other file alone, and no draft file stays behind.
 
-What they leave unprotected: the callers. No test here proves that the MCP bridge asks `open_allowed` and `close_allowed` at every call, or that the app's settings page writes the files. The draft-and-rename in `write` is not checked for a half-written file, and a missing data folder is not tested directly. Which odd texts count as off, such as `yes`, an empty file or letter case and spaces around `on`, is pinned only as far as the damaged-file test chooses its examples.
+What they leave unprotected: the callers. No test here proves that the MCP bridge asks `open_allowed` and `close_allowed` at every call, or that the app's settings page writes the files. A failed write in `save_open` or `save_close` is not tested.
 
 ## Gotchas
 
 - A damaged file means off for both switches, even for open, whose default is on. Only a missing file gives the default. This is deliberate: a broken file never gives an agent more than the owner chose.
-- Only the exact word `on` counts. `yes` or `1` turns the switch off.
+- Only the word `on` counts, in any case. `yes` or `1` turns the switch off.
 - A folder where the file should be cannot be read, so it also means off.
 - Each call re-reads the file, so editing it by hand takes effect on the next agent call.
 - `save_open` leaves the close file alone, and `save_close` leaves the open file alone.

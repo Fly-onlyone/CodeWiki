@@ -33,7 +33,7 @@ Members:
 - `pub fn parse(s: &str) -> Self` — the language of a name written by `Language::as_str`; any other text gives `Other`.
 - `pub fn has_symbol_support(self) -> bool` — true when symbols and edges are extracted for this language.
 - `pub fn is_c_family(self) -> bool` — C and C++ are one family: they share headers, modules and names, and a `.h` file may be either.
-- `pub fn file_level_name(path: &str) -> Option<&'static str>` — display name of the language of a source file that CodeWiki has no parser for, read from the extension alone: `C#` for `Program.cs`. Such a file is mapped at file level: its folder, language and size are known, its symbols are not. `None` for a file of a language with symbol support (a parser maps it), for data and prose (Markdown, JSON, YAML, TOML, text, lock files, images) and for anything else. A language that gets a parser leaves this table by giving its extensions a `Language` variant that has symbol support. C and C++ have parsers and are not in the table; `.m` and `.mm` are Objective-C and stay file-level.
+- `pub fn file_level_name(path: &str) -> Option<&'static str>` — display name of the language of a source file that CodeLore has no parser for, read from the extension alone: `C#` for `Program.cs`. Such a file is mapped at file level: its folder, language and size are known, its symbols are not. `None` for a file of a language with symbol support (a parser maps it), for data and prose (Markdown, JSON, YAML, TOML, text, lock files, images) and for anything else. A language that gets a parser leaves this table by giving its extensions a `Language` variant that has symbol support. C and C++ have parsers and are not in the table; `.m` and `.mm` are Objective-C and stay file-level.
 
 ## Used by
 
@@ -61,11 +61,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-Unit tests inside `crates/cw-core/src/model.rs` hold the detection rules in place. One checks the extension table: it is case-blind, `.h` is C, the C++ extensions give C++, Kotlin scripts are Kotlin, a Gradle script (`.gradle.kts`) is `Other`, the written name reads back through `parse` for the checked languages, and `has_symbol_support` and `is_c_family` answer as described. Another checks `file_level_name`: a table of paths with their display names, and a table of paths that must give nothing (parsed languages, data, prose, images, files with no extension).
+Unit tests inside `crates/cw-core/src/model.rs` hold the detection rules in place. One checks the extension table: it is case-blind, `.h` is C, the C++ extensions give C++, Kotlin scripts are Kotlin, a Gradle script (`.gradle.kts`) is `Other`, the written name reads back through `parse` for the checked languages, and `has_symbol_support` and `is_c_family` answer as described. Another checks `file_level_name`: a table of paths with their display names, and a table of paths that must give nothing (parsed languages, data, prose, images, files with no extension, a folder named like a source file).
 
-End to end tests in `crates/cw-wiki/tests/pipeline.rs` run a repository of Swift and AXAML files, and a mixed repository, through the whole pipeline, so a file with a display name is mapped at file level and a Rust file keeps its notes. The health tests in `crates/cw-wiki/tests/health.rs` index small Rust repositories, so they depend on Rust detection and nothing else. The pipeline file that explains notes only passes a `Language` to a stand-in description helper, which ignores it.
+The health tests in `crates/cw-wiki/tests/health.rs` index small Rust repositories, so they depend on Rust detection and nothing else. The pipeline file that explains notes (`crates/cw-wiki/tests/pipeline/explained.rs`) only passes a `Language` to a stand-in package describer, which ignores it. Neither checks any other language or the display names.
 
-Left unprotected: `parse` of every variant (only a few are round-tripped), Java, Python and JavaScript extension lists beyond a sample, and the rule that an unknown name reads back as `Other`.
+Left unprotected: `parse` of every variant (only a few are round-tripped), the Java, Python and JavaScript extension lists beyond a sample, and the rule that an unknown name reads back as `Other`.
 
 ## Gotchas
 

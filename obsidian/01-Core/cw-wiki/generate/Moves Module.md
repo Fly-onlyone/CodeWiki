@@ -61,11 +61,13 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The moves and gone pipeline tests protect these promises: an explanation follows its subject to a new place; a type that moves between crates leaves the vault consistent; a move with two possible ends carries nothing; git can name the right end among several; a moved note keeps a name that is unique in the vault. The unit test checks that notes follow their unit when its folder changes, and another that an explained Python module survives a change of module path.
+The moves and gone pipeline tests protect these promises. An explained note follows its subject to a new place with its words and its picture, and keeps a reason in `behind` that says its subject moved. A type that moves between crates leaves the vault consistent: the old note is removed and the next runs write nothing. A move with two possible ends carries nothing and the old note is treated as a note of something gone. When git names the end of a move among several, that one is chosen and the owner's edited module note moves with its file. A moved note keeps a file name that is unique in the vault, even when the plain planned name is taken by another note.
 
-The health test regenerates a wiki after a source edit but moves nothing, so it only shows that an unmoved note stays where it is.
+The unit tests check that notes follow their unit when its folder changes, with what an agent wrote and a quiet next run, and that an explained Python module survives a change of module path, which changes its id.
 
-The tests do not cover the pattern kind or the picture rename on a unit move in detail. Neither do they cover the case where the target place is occupied by a file outside the manifest.
+The explained-note and test-suite tests keep a note in place by its id, so they do not use these functions. The health, decisions and agent-docs tests move nothing, so they only show that an unmoved note stays where it is.
+
+Unprotected: the pattern kind, the rename of a picture file on a unit move, and a target place occupied by a file the manifest does not know.
 
 ## Gotchas
 

@@ -8,7 +8,7 @@ tags: [core, cw-parse, module]
 
 ## What it does
 
-A JavaScript repository pins the exact versions of its packages in a lock file. This module reads four kinds of lock file, from npm, pnpm, Yarn and Bun, and turns each into a plain map from package to version. CodeWiki uses the map to say which version of an outside package a project really uses, not just the range written in `package.json`.
+A JavaScript repository pins the exact versions of its packages in a lock file. This module reads four kinds of lock file, from npm, pnpm, Yarn and Bun, and turns each into a plain map from package to version. CodeLore uses the map to say which version of an outside package a project really uses, not just the range written in `package.json`.
 
 ## Source
 
@@ -54,11 +54,13 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The tests that reach this module are the `cw-wiki` pipeline and test-map tests. The pipeline tests, mainly the JavaScript and Python unit tests, build small repositories with lock files and check what the wiki says about packages and versions. They protect the end result: a locked version shows up as the version of an outside package.
+No test feeds a reader its own text. The tests that reach this module are the `cw-wiki` pipeline tests, and they hold the end result: a locked version shows up beside the range the project asks for.
 
-The test map tests of `crates/cw-wiki/tests/testmap/js_py.rs` put tiny lock files (`pnpm-lock.yaml`, two kinds of `yarn.lock`, `bun.lock`) beside a `package.json`, and check which command runs a test file. They check the manager the files point to, and assert no locked version. The health, test files, C, C++, C# and Go test-map tests scan fixtures with no JavaScript lock file, so they only run the scan past this module.
+The tests in `crates/cw-wiki/tests/pipeline/js_python_units.rs` build small repositories and read the integration note of a package. A pnpm workspace has a lock file with two importers, and each package's note must show its own range and its own locked version (`18.2.0` for one, `18.3.1` for the other). A Yarn 1 file, a Yarn Berry file and a `bun.lock` each pin one version of `express`, and the note must say it. A binary `bun.lockb` must give no locked version at all.
 
-Nothing isolates the readers, so a wrong indentation case in a pnpm file, a Yarn Berry file of a new version, or a rejected Bun version may be missed. I found no test that feeds each reader its own edge cases.
+The test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` put tiny lock files beside a `package.json` and check which command runs a test file. They show which manager the files point to and assert no locked version. The other `cw-wiki` tests (health, test files, the C, C++, C# and Go test maps, the pipeline on Rust fixtures) scan fixtures with no JavaScript lock file.
+
+Left unprotected: `package-lock.json` has no test, so `npm_lock` and its version 1 form are never run. An unsupported lock version that must give nothing, the pnpm short form `react: 18.2.0`, and a pnpm file with no `importers` are not checked either.
 
 ## Gotchas
 

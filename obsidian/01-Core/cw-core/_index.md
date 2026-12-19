@@ -4,17 +4,19 @@ tags: [moc, core, cw-core]
 
 # Core / cw-core — Map of Content
 
-> Notes for `cw-core`: 27 concepts.
+> Notes for `cw-core`: 30 concepts.
 
 ## Notes
 
 - [[Agent Facts Module]] — the owner's switch for what a coding agent's tool-use hook says about its own project.
-- [[Agent Projects Module]] — what coding agents may do with CodeWiki's project list.
+- [[Agent Projects Module]] — what coding agents may do with CodeLore's project list.
 - [[Agents Off Module]] — the list of folders closed to coding agents.
 - [[Auto Explain Module]] — the switch for auto explaining.
+- [[Backend Lock Module]] — one backend for each data directory.
 - [[Confidence]] — how sure the resolver is that an edge is real.
 - [[Count]] — how many waiting notes a session explains.
-- [[cw-core]] — shared identifiers, hashing, configuration and error types for CodeWiki.
+- [[cw-core]] — shared identifiers, hashing, configuration and error types for CodeLore.
+- [[Env Module]] — environment variables of CodeLore, read by their suffix.
 - [[Error]] — the error every engine crate returns.
 - [[Error Module]] — one error type shared by the engine crates.
 - [[Hash Module]] — content hashing used for change detection.
@@ -34,6 +36,7 @@ tags: [moc, core, cw-core]
 - [[Settings Module (cw-core)]] — settings the backend keeps for its user: which embedder serves semantic search, and the keys and addresses it needs.
 - [[Symbol]] — A named code entity.
 - [[SymbolKind]] — what kind of item a symbol is.
+- [[Vault Meta Module]] — where a vault keeps its machine metadata: `crate::MANIFEST_DIR`, or the folder a vault made by CodeWiki has, `LEGACY_MANIFEST_DIR`.
 - [[Visibility]] — who can reach a symbol.
 
 ## Folders

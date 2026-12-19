@@ -4,13 +4,13 @@ tags: [core, cw-server]
 
 # cw-server
 
-> HTTP API of the CodeWiki backend.
+> HTTP API of the CodeLore backend.
 
 ## What it does
 
-cw-server is the HTTP API of the CodeWiki backend. It serves data only, with no web frontend. The app, the MCP bridge and git hosts talk to it. Every route except `/v1/health` needs `Authorization: Bearer <token>`. `/v1/hooks/git` is signed with the webhook secret instead, because a git host cannot send the token.
+cw-server is the HTTP API of the CodeLore backend. It serves data only, with no web frontend. The app, the MCP bridge and git hosts talk to it. Every route except `/v1/health` needs `Authorization: Bearer <token>`. `/v1/hooks/git` is signed with the webhook secret instead, because a git host cannot send the token. The secret comes from `CODELORE_WEBHOOK_SECRET`.
 
-`POST /v1/shutdown` stops the server; the app calls it on quit and before an update replaces the programs. `GET /v1/status` reports running updates, the last bridge call, waiting proposals per repository, and `notes_rev`. That counter moves whenever a wiki's notes change, whoever made the change, or a claim on a waiting note changes. A change made without the backend, such as `codewiki update` on the command line or a `git pull`, is found by looking at each vault's manifest file when the status is asked. So clients know when to list their notes again.
+`POST /v1/shutdown` stops the server; the app calls it on quit and before an update replaces the programs. `GET /v1/status` reports running updates, the last bridge call, waiting proposals per repository, and `notes_rev`. That counter moves whenever a wiki's notes change, whoever made the change, or a claim on a waiting note changes. A change made without the backend, such as `codelore update` on the command line or a `git pull`, is found by looking at each vault's manifest file when the status is asked. So clients know when to list their notes again.
 
 ## Source
 
@@ -78,19 +78,19 @@ cargo test -p cw-server
 
 ## What the tests protect
 
-The crate is tested through its router, in-process, with no socket and no model server, plus tests that run `serve` over a real socket. The test programs hold the promises of the backend.
+The crate is tested through its router, in-process, with no model server, plus tests that run `serve` over a real socket. The test programs hold the promises of the backend.
 
 The API suite holds:
 
 - Only `/v1/health` is open; every other route needs the token. Shutdown needs the token, and the shutdown route ends `serve`.
-- The status counts only bridge calls, shows an update only while it runs, and counts pending proposals per repository by their ids.
-- Settings: defaults, saving, secrets never shown, a failed change changing nothing, environment-set values locked, and no changes from a server that listens beyond this machine.
-- The repository flow: register, update, read notes, test and analysis routes, workspace and contracts views, linked worktrees, proposals approved or rejected, and the git webhook (off without a secret, signed when on).
+- The status counts only bridge calls (an older CodeWiki bridge too, by its old header), shows an update only while it runs, and counts pending proposals per repository by their ids.
+- Settings: defaults, saving, secrets never shown, a failed change changing nothing, environment-set values locked (the old `CODEWIKI_` names too), and no changes from a server that listens beyond this machine.
+- The repository flow: register, update, read notes, test and analysis routes, workspace and contracts views, linked worktrees, proposals approved, rejected or held by a reviewer, and the git webhook (off without a secret, signed when on).
 - Agents explain a note through the routes, and claims on waiting notes are lent to one agent, freed on save, and kept after a refused submit.
 
 The job suite is a program of its own, since it sets the process's embedder. It holds the background embedding job: one job at a time, cancel, failure with a reason, retry after a successful Test, and one try at start.
 
-Unprotected: the one second inline budget, the start-up tidying of worktrees under the write lock, the default `Host` (tests always replace it), the bridge client header beyond the status count, and `serve` failing to bind.
+Unprotected: the one second inline budget, the start-up tidying of worktrees under the write lock, the default `Host` hooks, and `serve` failing to bind.
 
 ## Gotchas
 

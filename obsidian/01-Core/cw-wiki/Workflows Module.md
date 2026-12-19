@@ -63,7 +63,7 @@ And 9 more items.
 ## Used by
 
 - [[cw-wiki]] — from `a_new_way_of_writing_the_facts_keeps_the_explanation`, `a_note_that_waits_to_be_retired_is_no_note_of_the_wiki`, `a_python_src_layout_without_init_files_is_one_unit_whose_imports_resolve`, `a_react_project_links_its_modules_through_the_aliases_of_its_tsconfig`
-- [[codewiki]] — from `assert_no_backend_started`, `claude_skills_are_named_after_their_folders`, `codex_skills_are_named_after_their_folders`, `collect`
+- [[codelore]] — from `assert_no_backend_started`, `claude_skills_are_named_after_their_folders`, `codex_skills_are_named_after_their_folders`, `collect`
 - [[Ci Module (render)]] — from `list_and`, `list_with`, `node_label`, `step_text`
 - [[Decisions Module]] — from `create`, `list`
 - [[Query Module]] — from `find_entry`, `write_note`
@@ -75,16 +75,16 @@ And 9 more items.
 
 14 tests inline in `crates/cw-wiki/src/workflows.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 - and 3 more
 
 ```sh
 cargo test -p cw-wiki --lib workflows::tests::
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
@@ -94,7 +94,9 @@ cargo test -p cw-wiki --test pipeline
 
 The tests inline in the module hold the shell reading: a script is split into the commands a person would run, comments and control words are left out, and a pipe keeps only its first command. They hold the group, `case` and here-document rules, including that a long run of closing parentheses is read in one pass. They hold that a folder over the cap names no unit, that a `cd` moves the lines after it, and that the view finds called workflows, local actions, unused actions and the Dependabot file. Titles are checked against marks, invisible characters and long or wide names.
 
-The pipeline tests send whole workflow files through the wiki and check the notes: a file that does not parse still gets a note, a name with a backtick passes the linter, a job that calls an unreadable workflow links to its note, a local action is a source of the note that uses it, and the size limits hold for thousands of names, many commands, long folders and an empty workflow name. The briefing, explanation, hook and plugin suites only generate a wiki that holds workflow notes (the hook tests run the real program on a demo crate), and check what waits for an agent and which sections it may write; they say nothing about the reading itself.
+The pipeline tests that send whole workflow files through the wiki check the notes that come out: a file that does not parse still gets a note, a name with a backtick passes the linter, a job that calls an unreadable workflow links to its note, a local action is a source of the note that uses it, and the size limits hold for many names and commands.
+
+The other suites reach this code only because they generate a wiki first. The pipeline fixtures in `pipeline.rs` and `explained.rs` have no workflow file. The briefing and explanation suites check what waits for an agent and which sections it may write. The hook suite runs the real `codelore` program on a demo crate with no workflow. The plugin suite reads the plugin files in `plugins/`. None of them says anything about how a workflow is read.
 
 Left unprotected: shell the reader does not model, such as a command built by a variable, and the caps on listed jobs, steps and names, which this module sets and the renderer applies.
 
@@ -103,7 +105,7 @@ Left unprotected: shell the reader does not model, such as a command built by a 
 - The reading is not a shell. A command built from a variable, a function or an alias is not seen, and a `cd` the reader cannot resolve leaves later lines at the previous folder.
 - Only the first command of a pipe is kept. `a | b` shows `a` alone.
 - A `uses:` with an expression, such as `./${{ matrix.dir }}`, is never followed, so the action does not count as used.
-- A working folder longer than 1,024 bytes, one that starts with `/`, `~` or `$`, one with an expression, and one that leaves the repository are no folder: the step is read as at the root.
+- A working folder longer than 1,024 bytes, one that starts with `/`, `~`, `$` or `-`, one with an expression or a colon, and one that leaves the repository are no folder: the step is read as at the root.
 - At most 2,000 commands are read from one step. Longer scripts are cut.
 - Two workflow files can give one title. The vault tells their notes apart.
 

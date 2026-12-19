@@ -4,7 +4,7 @@ tags: [core, cw-mermaid]
 
 # cw-mermaid
 
-> Mermaid diagram rendering for CodeWiki.
+> Mermaid diagram rendering for CodeLore.
 
 ## What it does
 
@@ -58,7 +58,7 @@ Defined at the crate root:
 
 ## Used by
 
-- [[codewiki-app]] — from `draw_queued_diagrams`, `sharpen_diagram`
+- [[codelore-app]] — from `draw_queued_diagrams`, `sharpen_diagram`
 
 ## Tested by
 
@@ -87,6 +87,7 @@ What they leave unprotected: the colours of the dark theme, how a diagram looks,
 - merman's default features stay off on purpose: they pull in the EPL-2.0 ELK layout. The layout is Dagre, set in `renderer()` and enabled by the `layout-dagre` feature; drop either and graphs are laid out differently or not at all.
 - Since merman 0.10, a PNG needs the `system-fonts` feature. Without it every raster render fails with a message that the font catalog has no usable source. Keep it in the manifest when the version is raised.
 - The theme name "redux-dark-color" comes from Mermaid 12 as merman ports it; check it still exists when the version is raised.
+- The `png` crate is a dev-dependency only: the tests use it to read pixels back. The shipped code reads just the size from the PNG header.
 
 ## See also
 

@@ -8,7 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-When a person edits a wiki note by hand, CodeWiki does not overwrite it. It queues its own change as a proposal that waits for a decision. This module holds the single setting that says who decides: a person (`Ask`), a reviewing coding agent (`Auto`), or the backend itself as soon as a proposal is made (`ApproveAll`). The desktop app changes the setting. The session-start hook, the backend and `codewiki update` read it.
+When a person edits a wiki note by hand, CodeLore does not overwrite it. It queues its own change as a proposal that waits for a decision. This module holds the single setting that says who decides: a person (`Ask`), a reviewing coding agent (`Auto`), or the backend itself as soon as a proposal is made (`ApproveAll`). The desktop app changes the setting. The session-start hook, the backend and `codelore update` read it.
 
 ## Source
 
@@ -18,7 +18,7 @@ When a person edits a wiki note by hand, CodeWiki does not overwrite it. It queu
 
 The setting is one word in `proposal-review.txt` in the data folder: `ask`, `auto` or `all`, in any case and with blanks around. `Mode::parse` reads it, `as_str` writes it. `load_in` reads a folder's file and returns `Ask` for a missing file, an unreadable one, binary bytes, or any other word, so a damaged file can never switch approval on. `load` and `save` use the default data folder. `save_in` creates the folder if needed and writes through a draft file renamed over the real one.
 
-The readers act on the mode. The session-start hook only reads its input when auto review is on, so it can order a review. `codewiki update` and the backend call `approve_waiting` in approve-everything mode right after an update, and mark such proposals as decided by `APPROVE_ALL_BY`. In `Auto` mode a reviewing agent approves only what it can check, never rejects, and always holds a proposal that retires notes.
+The readers act on the mode. The session-start hook only reads its input when auto review is on, and the briefing then orders a review only for a fresh plain session (not plan mode, not a linked worktree) and only for proposals no reviewer has held. `codelore update` and the backend approve waiting proposals in approve-everything mode right after an update, and mark them as decided by `APPROVE_ALL_BY`. In `Auto` mode a reviewing agent approves only what it can check, never rejects, and always holds a proposal that retires notes.
 
 ## Items
 
@@ -40,25 +40,25 @@ The readers act on the mode. The session-start hook only reads its input when au
 ## Used by
 
 - [[Settings Pages Module]] — from `Fixture`, `Model`, `ReviewStep`, `proposal_review_card`
-- [[codewiki-mcp]] — from `a_decision_goes_to_the_review_route_on_one_line`, `a_proposal_that_deletes_notes_is_never_approved_by_a_reviewer`, `a_reviewer_may_decide_only_while_auto_review_is_on`, `decide_proposal`
-- [[codewiki-app]] — from `reload_proposal_review`, `run_agent_settings_action`, `show_page`, `take_proposal_counts`
+- [[codelore-mcp]] — from `a_decision_goes_to_the_review_route_on_one_line`, `a_proposal_that_deletes_notes_is_never_approved_by_a_reviewer`, `a_reviewer_may_decide_only_while_auto_review_is_on`, `decide_proposal`
+- [[codelore-app]] — from `reload_proposal_review`, `run_agent_settings_action`, `show_page`, `take_proposal_counts`
 - [[cw-server]] — from `an_agent_submission_that_waits_is_not_marked_approved`, `approve_everything_approves_what_an_agent_proposes`, `approve_everything_approves_what_an_update_queues`, `without_approve_everything_an_update_leaves_the_proposal_waiting`
 - [[Review Module]] — from `State`, `applied_at_once`, `approve_all_notice`
 - [[Update Module (commands)]] — from `approve_everything`, `run`
 - [[Settings View Module]] — from `State`, `new`
-- [[codewiki]] — from `approve_everything_approves_what_an_update_queues`
+- [[codelore]] — from `approve_everything_approves_what_an_update_queues`
 
 ## Tested by
 
 8 tests inline in `crates/cw-core/src/proposal_review.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/proposals_cli.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/proposals_cli.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
 
 ```sh
 cargo test -p cw-core --lib proposal_review::
-cargo test -p codewiki --test proposals_cli
+cargo test -p codelore --test proposals_cli
 cargo test -p cw-server --test api
 cargo test -p cw-wiki --test briefing
 ```
@@ -67,9 +67,11 @@ cargo test -p cw-wiki --test briefing
 
 The unit tests in the module guard the parsing and the safe default: every word in any case maps to its mode, anything else, a missing file, a folder in the file's place and non-text bytes all mean `Ask`, saved modes read back, and a missing folder is created without leaving a draft.
 
-The command line and server tests guard the behaviour built on it: an update queues a proposal for a hand-edited note and `approve` applies it, `reject` leaves the note as its owner wrote it, approve everything approves what an update or an agent proposes, and without it the proposal keeps waiting. A retire proposal deletes its notes except those kept, and the help text says so.
+The command line and server tests guard the behaviour built on it: an update queues a proposal for a hand-edited note and `approve` applies it, `reject` leaves the note as its owner wrote it, approve everything approves what an update or an agent proposes and records `approve everything` as the decider, and under `Ask` or `Auto` the proposal keeps waiting and an agent's submission is not marked approved. A retire proposal deletes its notes except those kept, and the help text says so.
 
-Nothing tests the app's settings page writing the mode, or the Auto review path end to end.
+The briefing tests in `crates/cw-wiki/tests/briefing.rs` pass the mode to `review_for` and check that only `Auto`, in a fresh plain session outside a linked worktree, orders a review, and that `Ask` and `ApproveAll` order none.
+
+Nothing tests the app's settings page writing the mode, or the `Auto` path end to end with a real reviewer.
 
 ## Gotchas
 

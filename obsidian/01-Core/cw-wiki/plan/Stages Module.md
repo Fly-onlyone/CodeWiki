@@ -70,17 +70,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests run full plans over fixture repositories in many languages. They check that an explained module, type or folder note keeps its place when the ranking would drop it, that notes follow their unit when its folder changes, and that suite and testing notes appear beside their unit. Workflow notes appear only when a repository has workflow files, and a repository without them keeps its earlier notes.
+The pipeline tests run full plans over fixture repositories in many languages and read the notes that come out. They check that an explained note keeps its place when ranking would drop it (the pinned ids), that notes follow their unit when its folder changes, and that suite and testing notes appear beside their unit. The explained-note tests build their explanations by hand and then check that the plan, the proposals and the behind marks still agree. Workflow notes appear only when a repository has workflow files, and a repository without them keeps its earlier notes.
 
-The health test plans a small two-crate fixture and reads the unit note `01-Core/shapes/shapes.md`, so it shows that a unit note exists and carries its crate comment. It checks nothing about ranking.
+The health test plans a small two-crate fixture and reads the unit note, so it shows that a unit note exists and carries its crate comment. It checks nothing about ranking.
 
-The exact ranking cut-offs and caps are not pinned down by name, so a change to a threshold is noticed only when a fixture happens to cross it.
+The exact ranking cut-offs and caps are not pinned by name, so a changed threshold is noticed only when a fixture happens to cross it.
 
 ## Gotchas
 
-- Stage order protects names. Inserting a new kind of note before an existing stage can rename notes in existing vaults.
-- A pinned note is exempt from the caps, so a cap can be exceeded by explained notes.
-- Files covered by adopted notes get no module or type note.
+- Stage order protects names. Inserting a new kind of note before an existing stage can rename notes in existing vaults. That is why file notes, suites, the testing guide and workflows come last among the content notes.
+- A pinned note is exempt from the caps, so explained notes can push a list past its cap.
+- Files covered by adopted notes get no module or type note, and their symbols belong to the adopted note.
+- A startup flow is drawn only when the entry reaches at least two messages. The unit's one declared entry carries the unit's name; past the per-unit limit only a pinned flow is still drawn.
+- The testing note exists only when the test map counts tests or scripted tests exist.
 
 ## See also
 

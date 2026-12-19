@@ -46,7 +46,7 @@ Run one test alone by adding its name to the command in `Tests`.
 - [[LocalEmbedder]]
 - [[Notes Module (api)]]
 - [[OllamaEmbedder]]
-- and 23 more
+- and 22 more
 
 ## Gotchas
 

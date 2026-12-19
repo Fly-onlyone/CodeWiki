@@ -51,7 +51,7 @@ And 3 more private items with no comment.
 
 ## Used by
 
-- [[cw-server]] — from `call`, `call_as`, `hook`, `serve`
+- [[cw-server]] — from `call`, `call_named`, `hook`, `serve`
 - [[Embed Job Module]] — from `after_update`, `embed_all`, `embed_repo`, `run`
 - [[Api Module]] — from `backend_status`, `log_request`, `the_outer_layer_sees_the_route_of_a_nested_request`, `trace_request`
 - [[Settings Module (api)]] — from `cancel_embed_job`, `read_embed_job`

@@ -55,7 +55,11 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The embed job tests check that a backend that listens beyond this machine answers 403 on every job route and starts nothing, that a job can be started, cancelled and started again after a failure, that only one runs at a time, and that the job shows in the status only while it runs. They also check that a settings test of the embedder starts the embedding again once the server is up. `crates/cw-server/tests/api/repos.rs` does not touch these routes. The settings routes (writing, the embedder test, the model list) are tested in other files of the api tests, not in the listed ones. The always-200 answer of the model list route is not checked in the listed files.
+The embed job tests check that a backend that listens beyond this machine answers 403 on every job route and starts nothing, that a job can be started, cancelled and started again after a failure, that only one runs at a time, and that the job shows in the status only while it runs. They also check that a successful embedder Test starts the embedding again. `crates/cw-server/tests/api/repos.rs` does not touch these routes.
+
+The settings routes are held by the settings file of the API suite: the token is needed, a change is saved or refused without side effects, a server that listens beyond this machine answers 403 to a change, the embedder Test and the model list report a failure in the body with status 200, and the model list route answers for a down server and for the local embedder. The settings written in that file are visible in the answers of these routes.
+
+Left unprotected: that `cancel_embed_job` leaves the stored vectors in place is checked only by the job program, not by a direct test of the route.
 
 ## Gotchas
 

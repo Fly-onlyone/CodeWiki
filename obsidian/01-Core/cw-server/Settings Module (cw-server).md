@@ -16,13 +16,13 @@ Backs the settings routes. It describes the settings in effect, changes the save
 
 ## How it works
 
-`resolved` merges the saved settings file with the environment into a `Resolved`. `describe` walks every known key and reports its value, its source and its default. It also adds the provider options and the name of the embedder the settings select, or the problem that stops one, in the words a person reads (`user_message`).
+`resolved` merges the saved settings file with the environment into a `Resolved`. `describe` walks every known key and reports its value, source, default and the environment variable that sets it. `env_name` finds that variable: the `CODELORE_` name, or the older `CODEWIKI_` name when only that one is set; a blank variable counts as unset. `describe` also adds the provider options and the name of the embedder the settings select, or the problem that stops one (`user_message`).
 
-`change` takes the settings lock and reads the body as sections that hold fields. For each field it checks the key exists and the environment does not set it, then `apply` does the work. `null` or empty text clears a setting. Plain text goes through `checked`: a provider must be on the known list, and an address must start with http:// or https://, with the end slash removed. A secret takes `{"set": ...}` or `{"remove": true}`, and saving one fails when the system cannot store secrets. All changes happen inside `settings::update`, so one bad field leaves everything unchanged. If an embedder key changed, the new settings are handed to `Host::configure_embedder`, which makes them the embedder of semantic search. A test replaces that hook, so a test's change does not reach another test's backend.
+`change` takes the settings lock and reads the body as sections that hold fields. For each field it checks the key exists and the environment does not set it (the refusal names the variable that set it, a legacy one too), then `apply` does the work. `null` or empty text clears a setting. Plain text goes through `checked`: a provider must be on the known list, and an address must start with http:// or https://, with the end slash removed. A secret takes `{"set": ...}` or `{"remove": true}`, and saving one fails when the system cannot store secrets. All changes happen inside `settings::update`, so one bad field leaves everything unchanged. If an embedder key changed, the new settings go to `Host::configure_embedder`; a test replaces that hook.
 
 `test_embedder` embeds one word with `probe`. On success it calls `resume`, so documents that wait for vectors get embedded. A failure, or semantic search being off, comes back as `ok: false` with a readable error.
 
-`embed_models` lists the provider's models and never fails: an unreachable server shows as `reachable: false` with a problem. `listing_problem` words that problem. When the request did not get through (refused, reset, timed out, host not found), it names the chosen server and its address, as in "llama.cpp does not answer at http://...", and writes the raw cause to the debug log. Any other error keeps its own text.
+`embed_models` lists the provider's models and never fails: an unreachable server shows as `reachable: false` with a problem. `listing_problem` words it: when the request did not get through (refused, reset, timed out, host not found), it says "llama.cpp does not answer at http://..." and logs the raw cause at debug level. Other errors keep their text.
 
 ## Items
 
@@ -30,6 +30,7 @@ Backs the settings routes. It describes the settings in effect, changes the save
 - `const ADDRESS_KEYS: [Key; 6]` — settings that hold the address of a server.
 - `pub(crate) fn resolved(state: &AppState) -> Resolved` — the settings in effect for this server.
 - `selected` — the name of what the settings select, or why they select nothing usable.
+- `fn env_name(env: fn(&str) -> Option<String>, key: Key) -> String` — the variable that sets `key` under the environment `env` reads, as `Resolved` reads them: a blank one counts as unset, and the legacy `CODEWIKI_` name stands in for the `CODELORE_` one only when that one is not set. The setting's own name when neither is.
 - `pub(crate) fn describe(state: &AppState) -> Value` — every setting with its value in effect and where that comes from.
 - `fn test_result(name: Option<String>, outcome: Result<Value>, started: Instant) -> Value` — what a test of a provider found: `ok`, the provider's name, and either how long it took (with `extra`, what the answer showed) or its error.
 - `pub(crate) fn test_embedder(state: &AppState) -> Value` — have the chosen embedder embed one word. On success `dimensions` is the length of its vectors, and documents that still wait for a vector are embedded again: a job that failed stays failed until something tries, and a Test that succeeds is that try. Called in a blocking task of a handler.
@@ -46,9 +47,9 @@ Backs the settings routes. It describes the settings in effect, changes the save
 - [[Error]] — uses `Error`, `invalid`, `user_message`
 - [[Resolved]] — uses `Resolved`, `from_parts`, `secret_state`
 - [[Key]] — uses `Key`, `path`
+- [[Env Module]] — uses `set_name_with`
 - [[Error Module]] — uses `Result`
 - [[Secret Module]] — uses `available`
-- [[Embed Job Module]] — uses `resume`
 
 ## Used by
 
@@ -67,19 +68,20 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The settings routes are tested through the in-process router, with a stand-in HTTP server for the embedder and a closed port for the "down" case. The settings tests live in the API test program (`crates/cw-server/tests/api/settings.rs`); `crates/cw-server/tests/api/repos.rs` does not touch settings, and the job program reaches them through the Test route. The routes tests give the server a host whose `configure_embedder` does nothing, so a saved setting is checked in what the routes report, not in what the process embeds with.
+The settings routes are tested through the in-process router, with a stand-in HTTP server for the embedder and a closed port for the "down" case. The tests live in `crates/cw-server/tests/api/settings.rs`; `crates/cw-server/tests/api/repos.rs` does not touch settings, and the job program reaches them through the Test route. The host's `configure_embedder` does nothing in these tests, so a saved setting is checked in what the routes report, not in what the process embeds with.
 
 What the tests hold in place:
 
-- Settings need the token and start at the defaults.
-- A saved setting is reported and takes effect, and a saved key is never shown in a description (on Windows).
-- A change that cannot be applied changes nothing, even if other fields in the same body were fine. An address must be http or https.
-- A setting given by the environment cannot be changed.
-- A server that listens beyond this machine takes no changes and answers no embedding job route.
-- The embedder Test reports whether the embedder answers, and the server's own refusal comes back as an answer. In the job program, a successful Test makes a failed job run again and end done.
-- The model list comes from the chosen server. A server that is down gets a problem that names it, and a server that refuses the connection gets the plain "does not answer at" sentence with its address.
+- Settings need the token and start at the defaults. The old built-in writer's settings are gone and its routes answer not found.
+- A saved setting is reported and takes effect; a saved key is never shown (on Windows).
+- A change that cannot be applied changes nothing, even if other fields in the body were fine.
+- A setting given by the environment cannot be changed. One given by its old `CODEWIKI_` variable counts the same, and the refusal names that variable. A built-in embedder named by the environment is reported as removed.
+- A change of provider clears the saved model unless it names one; a model the environment gives stays.
+- A server that listens beyond this machine takes no changes.
+- The embedder Test reports whether the embedder answers. In the job program, a successful Test makes a failed job run again.
+- The model list comes from the chosen server; a refusing server gets the plain "does not answer at" sentence.
 
-Left unprotected here: that `configure_embedder` really receives the new settings (tests replace it), the other transport errors of `listing_problem` (reset, timeout, host not found), and the settings lock staying apart from the write lock during a long update.
+Left unprotected: that `configure_embedder` receives the new settings, the other transport errors of `listing_problem`, both old and new variable set together, and the settings lock staying apart from the write lock during a long update.
 
 ## Gotchas
 

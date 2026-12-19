@@ -4,11 +4,11 @@ tags: [core, cw-wiki, module]
 
 # Adopt Module
 
-> Notes found in the vault that CodeWiki did not write.
+> Notes found in the vault that CodeLore did not write.
 
 ## What it does
 
-A vault is a folder of Markdown notes. Some notes in it were not written by CodeWiki: a person wrote them, or an older run did. This module finds those notes on disk and registers them in the manifest (the vault's list of notes) as adopted, so a later run knows them and does not overwrite them. It also holds two small helpers that other generate modules share: `read_optional` and `planned_path`.
+A vault is a folder of Markdown notes. Some notes in it were not written by CodeLore: a person wrote them, or an older run did. This module finds those notes on disk and registers them in the manifest (the vault's list of notes) as adopted, so a later run knows them and does not overwrite them. It also holds two small helpers that other generate modules share: `read_optional` and `planned_path`.
 
 ## Source
 
@@ -28,7 +28,7 @@ A note that passes is parsed and entered as `adopted:<path>`. `adopted_kind` pic
 
 - `pub(super) fn read_optional(path: &Path) -> Result<Option<String>>` — internal function, returns `Result<Option<String>>`; called by `Run::choose_leaving`, `Run::finish`, `Run::input_of`, `Run::judge_hand_notes` and 4 more.
 - `fn list_notes(vault: &Path) -> Result<Vec<String>>` — Vault-relative paths of every Markdown note on disk.
-- `fn adopted_kind(path: &str, note: &Note) -> NoteKind` — kind of a note that CodeWiki did not write, from its name and tags.
+- `fn adopted_kind(path: &str, note: &Note) -> NoteKind` — kind of a note that CodeLore did not write, from its name and tags.
 - `fn cited_sources(note: &Note, file_hashes: &HashMap<&str, &str>) -> Vec<SourceRef>` — source files named in a note's `## Source` section that exist in the repo.
 - `adopt_existing` — register notes found on disk that the manifest does not know.
 - `pub(super) fn planned_path(note: &Planned) -> String` — internal function, returns `String`; called by `carry_moves`, `freeze_names`, `reserve_paths`.
@@ -65,11 +65,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-No test here targets adoption alone. The pipeline tests run whole syncs against fixture repositories, and these call `adopt_existing` on every run. The retire tests use hand-written vaults, and one of them checks that duplicate names in an existing vault do not abort the run. The moves tests exercise `planned_path` and `read_optional` through note moves.
+The pipeline suite has one test of adoption itself. A repository gets a hand-written home note and a hand-written note about `crates/engine/src/book.rs`, and a first run adopts both: it lists them as adopted, leaves their text exactly as it was, and raises no proposal. The file the adopted note cites gets no generated module or type note. The generated notes for the rest of the code link to the adopted note by its name. The manifest records both as adopted, with the cited file recorded as a source of the book note. When the code and the crate description change later, the home note's new text arrives as a proposal and the note is not overwritten.
 
-The health test also goes through adoption: it writes a hand-made pattern note with a `## Source` list into the vault and runs `generate` again. The note must survive as it is, and the drift report then reads its cited paths and its links. That shows a hand-written note is kept and its sources are read, but it does not check the kind that was chosen.
+The other pipeline tests, the health test and the agent-docs test run `adopt_existing` on every sync but start from a vault CodeLore wrote itself, so they adopt nothing. The health test is the exception: it writes a hand-made pattern note with a `## Source` list into the vault and generates again, then reads the drift report for that note, so the note is registered, kept and its cited paths are read. `planned_path` and `read_optional` are reached by every sync and by the move tests.
 
-What is not pinned down: the tag-to-kind mapping in `adopted_kind`, which folders `list_notes` skips, and the exact sources `cited_sources` keeps. A change to any of these could pass without a test noticing.
+Unprotected: the tag-to-kind mapping in `adopted_kind`, which folders `list_notes` skips, the skip of a second note with a name that is taken, and the pairing of backtick spans in `cited_sources`. A change to any of these could pass without a test noticing.
 
 ## Gotchas
 

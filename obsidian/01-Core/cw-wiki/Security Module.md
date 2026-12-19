@@ -27,7 +27,7 @@ Finds common security mistakes in Rust source with a set of narrow text rules. I
 - world-writable file modes (warning)
 - `http://` URLs to remote hosts (warning)
 
-Hits inside test regions are dropped. Offsets become line numbers. Unsafe hits are dropped when `has_safety_comment` finds a `// SAFETY:` comment above the statement or on the first line inside the block. A finding is also dropped when the line or the line above holds a `codewiki-allow` comment. Results are sorted by line and rule, with one finding per line and rule.
+Hits inside test regions are dropped. Offsets become line numbers. Unsafe hits are dropped when `has_safety_comment` finds a `// SAFETY:` comment above the statement or on the first line inside the block. A finding is also dropped when the line or the line above holds an allowance comment: `codelore-allow`, or the older `codewiki-allow` of a repository set up by CodeWiki (`allows` checks both markers in `ALLOW_MARKERS`). Results are sorted by line and rule, with one finding per line and rule.
 
 ## Items
 
@@ -47,12 +47,12 @@ Hits inside test regions are dropped. Offsets become line numbers. Unsafe hits a
 - `fn command_injection(s: &Scanned, out: &mut Vec<Hit>)` — private function; called by `scan_source`.
 - `fn is_constant_name(name: &str) -> bool` — A constant by naming convention: `MAX_ROWS`, `COLUMNS`.
 - `fn sql_format(s: &Scanned, out: &mut Vec<Hit>)` — private function; called by `scan_source`.
-- `const IDENTIFIER_HOSTS: [&str; 12]` — hosts that appear in `http://` identifiers nobody connects to: XML namespaces, schema ids and license URLs.
 - `fn has_safety_comment(lines: &[&str], at: usize) -> bool` — true when a `// SAFETY:` comment states why the `unsafe` block on line `at` (1-based) is sound. The comment is in the run of comments directly above the statement that holds the block, found by walking up past the statement's own earlier lines (`let previous =`), or it is the first line inside a block that opens at the end of line `at`.
+- `const ALLOW_MARKERS: [&str; 2]` — the marker of an allowance, and the one a repository set up by CodeWiki wrote, which still counts. A later release removes the legacy one.
 - `pub fn scan_source(path: &str, source: &str) -> Vec<SecurityFinding>` — findings in one Rust source file. `path` is repo-relative.
 - `pub fn scan(root: &Path, index: &Index) -> Result<Vec<SecurityFinding>>` — findings across every indexed Rust file, by file, line and rule.
 
-And 27 more items.
+And 29 more items.
 
 ## Depends on
 
@@ -84,15 +84,18 @@ cargo test -p cw-wiki --test test_files
 
 ## What the tests protect
 
-The inline tests check each rule on small source strings, both ways: the rule fires on the risky shape and stays silent on the safe look-alike. They hold these promises: an `unsafe` block is reported but an `unsafe fn` signature is not, and a `// SAFETY:` comment silences a block; a secret needs both a secret-like name and a generated-looking value; SQL and plain HTTP are flagged only when built from interpolated values or aimed at remote hosts; disabled TLS checks, environment changes and world-writable modes are reported; test code and lines with `codewiki-allow` are skipped; and each finding carries its level and a declared rule id.
+The inline tests check each rule on small source strings, both ways: the rule fires on the risky shape and stays silent on the safe look-alike. They hold these promises: an `unsafe` block is reported but an `unsafe fn` signature is not, and a `// SAFETY:` comment silences a block; a secret needs both a secret-like name and a generated-looking value; SQL and plain HTTP are flagged only when built from interpolated values or aimed at remote hosts; disabled TLS checks, environment changes and world-writable modes are reported; test code is skipped; and each finding carries its level and a rule id declared in the CI rule table.
 
-The integration tests run the scan over a fixture repository. They show that only source files outside test folders are read, that a comment holding `unsafe { }` or a URL gives nothing, that a Markdown file is ignored, that findings come out in file, line and rule order, and that a file deleted after indexing is skipped. They also pin the command rule: a shell started with an interpolated string is flagged, a bare `Command` counts only where `process::Command` is imported, and a `format!` program name fires only when its first word is filled in. Another test shows that `check` turns findings into `security/...` rules, that a hard-coded secret fails the default gate, and that the text, SARIF and JUnit outputs name them. The test-file tests show that unit-test files kept apart from their module, and build scripts, give no finding.
+The allowance marker is pinned both ways. `codelore-allow` silences a finding only in a comment and only for its own rule (or for any rule when no rule is named), and the legacy `codewiki-allow` still counts the same way.
 
-Left unprotected: the world-writable and TLS rules through a full repository, the `codewiki-allow` form without a rule name through `check`, and non-Rust files that look like Rust.
+The integration tests run the scan over a fixture repository. They show that only Rust files outside test folders are read, that a comment holding `unsafe { }` or a URL gives nothing, that findings come out in file, line and rule order, and that a file deleted after indexing is skipped. They pin the command rule: a shell started with an interpolated string is flagged, a bare `Command` counts only where `process::Command` is imported, and a `format!` program name fires only when its first word is filled in. Another test shows that `check` turns findings into `security/...` rules, that a hard-coded secret fails the default gate, and that the text, SARIF and JUnit outputs name them. The test-file tests show that unit-test files kept apart from their module, and build scripts, give no finding.
+
+Left unprotected: the world-writable and TLS rules through a full repository, and non-Rust files that look like Rust.
 
 ## Gotchas
 
-- To silence one rule write `// codewiki-allow: security/<rule>` on the line or the line above. A bare `// codewiki-allow` silences all rules there.
+- To silence one rule write `// codelore-allow: security/<rule>` on the line or the line above. A bare `// codelore-allow` silences all rules there. The legacy `codewiki-allow` still works for now; its code comment says a later release removes it.
+- An allowance marker counts only inside a comment, and an allowance for another rule does not cover the finding.
 - The SAFETY comment is searched upward past the statement's own earlier lines, such as a `let x =` line, and past attributes. A blank line or code between comment and statement breaks the link.
 - Secret detection ignores names ending in `_env`, `_path`, `_url`, `_id` and similar. It also ignores placeholder words like `example`, ALL_CAPS names, URLs and values without both letters and digits.
 - Plain HTTP is only flagged for remote hosts. Localhost, private ranges, reserved top-level names, single-label names and schema or XML namespace hosts are exempt.

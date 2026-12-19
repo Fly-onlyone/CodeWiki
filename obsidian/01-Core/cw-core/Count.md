@@ -35,7 +35,7 @@ Members:
 - [[Auto Explain Module]] — from `DEFAULT`, `PRESETS`, `load_count`, `save_count`
 - [[Settings Pages Module]] — from `Fixture`, `Model`, `count_choices`
 - [[Live Module]] — from `the_waiting_page_says_whether_agents_explain_by_themselves`, `waiting_page`
-- [[codewiki-app]] — from `AppView`
+- [[codelore-app]] — from `AppView`
 - [[Repos Module (app)]] — from `read_auto_explain`
 - [[Settings View Module]] — from `State`
 - [[Action]] — from `Action`
@@ -58,12 +58,12 @@ The inline tests in the auto-explain file use a temporary data folder and hold t
 - A missing count file gives the default.
 - A count is a positive number or `all`, in any letter case.
 - Text that cannot be understood gives the default, so a broken file never means nothing or everything.
-- A saved count reads back as saved.
+- A saved count reads back as saved, for every preset.
 - `of` caps the waiting notes: `Notes(n)` gives n or fewer, and `All` gives all of them.
 
-The briefing tests in the wiki crate run the session briefing against real git repositories and use `DEFAULT`. They show that the batch order the briefing gives follows the count and that the waiting line orders a batch for each host.
+The briefing tests in the wiki crate run the session briefing against real git repositories and pass `DEFAULT` or `All` to it. They show that a briefing orders a batch for each host, that no batch is ordered when no note waits, and that a wiki behind the code orders a sync first. In those tests the batch is held to the few notes of a small demo repository, so a count smaller than the number of waiting notes is not shown to cut the batch.
 
-What they leave unprotected: the settings page and its presets, which no test here reads, and the rule that `save_count` never writes a number below 1, which the round trip does not exercise with zero.
+What they leave unprotected: the settings page and its presets, which no test here reads, and the rule that `save_count` never writes a number below 1, which no test tries with zero.
 
 ## Gotchas
 

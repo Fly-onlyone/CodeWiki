@@ -101,18 +101,19 @@ cargo test -p cw-wiki --test testmap
 The inline tests (in `crates/cw-parse/src/c/tests.rs`) feed small C and C++ snippets to `parse_c` and check the symbols and facts that come out. They hold these promises in place:
 
 - Declarations of C and of C++ become symbols of the right kind, with names such as `module::Class::member`. A class of only pure virtual members is an interface.
+- A template function is marked as one, and a specialization adds no second symbol.
 - An out-of-line definition names its class through the temporary `outline:` attribute.
 - An `#include` becomes a use of a module or of a library; a missing header or a macro include is left out.
 - Calls are read in both languages, including `this->step()`, which knows its class.
 - Every branch of `#if` is parsed, so three definitions of one function give three symbols.
 - A branch with thousands of lines, as in an umbrella header, is listed once: the work counted grows with the lines, not their square.
-- Test macros of gtest, Catch and Boost are found and get their `test:` attributes.
+- Test macros of gtest, Catch and Boost are found and get their `test:` attributes, also when a branch wraps them.
 - A comment above a declaration becomes its doc, while a license, a detached comment and a line of slashes do not.
 - Code the grammar cannot read, such as `FT_EXPORT( int )`, still gives its symbols with no parse error.
 
-Of the wiki tests, the pipeline suite reaches C code through `crates/cw-wiki/tests/pipeline/languages_b.rs`: it parses a small C and a small C++ project and checks the notes. The test-map tests for Python and JavaScript, such as `crates/cw-wiki/tests/testmap/js_py.rs`, use no C file and reach this module only through the dependency graph. These tests show that a real repository parses, not that a given construct is read right.
+The wiki tests reach C code through `crates/cw-wiki/tests/pipeline/languages_b.rs`, which builds a small C and a small C++ project and checks the notes. The other listed files use Python, JavaScript or Rust fixtures and reach this module only through the dependency graph.
 
-Left unprotected: the scan's later steps (visibility, the `outline:` attribute, preferring the defining part) are not checked here, only the raw parser result. Templates and specializations, and macro positions other than the two blanked forms, have no test of their own that I found.
+Left unprotected: the scan's later steps (the `outline:` attribute, preferring the defining part) are not checked here, only the raw parser result, and macro positions other than the two blanked forms.
 
 ## Gotchas
 

@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-C# project files (`.csproj`, `Directory.Packages.props`) are XML, and CodeWiki needs only a few facts from them: package references, project references, and a version. This module is a tiny text reader for that, so the crate needs no XML parser. It finds an element's text, lists every element of a given name, and reads one attribute.
+C# project files (`.csproj`, `Directory.Packages.props`) are XML, and CodeLore needs only a few facts from them: package references, project references, and a version. This module is a tiny text reader for that, so the crate needs no XML parser. It finds an element's text, lists every element of a given name, and reads one attribute.
 
 ## Source
 

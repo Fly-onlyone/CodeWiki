@@ -16,9 +16,9 @@ Turns texts into vectors by asking an Ollama server. Ollama is a local model run
 
 ## How it works
 
-`from_config` builds it when `CODEWIKI_EMBED` is `ollama`. The address comes from `OLLAMA_HOST`, or the standard local Ollama address on port 11434. The model comes from `CODEWIKI_EMBED_MODEL`, or `embeddinggemma`. `new` looks up a prefix rule for the model name with `rule`. Some models want a fixed text before a query and another before a document.
+`from_config` builds it when `CODELORE_EMBED` is `ollama` (the old `CODEWIKI_EMBED` still works when the new name is unset). The address comes from `OLLAMA_HOST`, or the standard local Ollama address on port 11434. The model comes from `CODELORE_EMBED_MODEL`, or `embeddinggemma`. `new` looks up a prefix rule for the model name with `rule`. Some models want a fixed text before a query and another before a document.
 
-`embed` uses the document prefix. `embed_query` uses the query prefix. `probe` embeds the word `ping` and returns the vector length, with a 60 second limit. All three call `embed_within`.
+`embed` uses the document prefix. `embed_query` uses the query prefix. `probe` embeds the word `ping` with the document prefix and returns the vector length, with a 60 second limit. All three call `embed_within`.
 
 `embed_within` posts to the `/api/embed` path. It splits the texts into batches of 64. It puts the prefix in front of each text, then clips each text to 8,000 bytes. The model name goes in the body. `parse_ollama` reads the `embeddings` array and scales each vector to unit length. `checked` then confirms the count and that all vectors have the same length.
 
@@ -52,7 +52,7 @@ Members:
 
 ## Tested by
 
-9 tests inline in `crates/cw-embed/src/lib.rs`.
+10 tests inline in `crates/cw-embed/src/lib.rs`.
 
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`

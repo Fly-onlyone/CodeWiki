@@ -91,9 +91,11 @@ cargo test -p cw-wiki --test pipeline
 
 The inline test builds a repository of npm packages, a Python package, and a Go folder with a test-only subfolder, and checks that `module_count` and `top_modules` give what a pass over all symbols gives, for every unit. That keeps the cached module list a pure speed-up.
 
-Through the larger suites, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, the calls of a function listed in source order, and test code getting no notes. A Python package without `__init__` files is one unit, a Python `src` layout resolves its imports, and a pnpm workspace gets a unit for each package. Notes follow their unit when it changes folder.
+Through the larger suites, the tests hold what the lookups promise when notes are planned: the right unit and module for each symbol, the calls of a function listed in source order, and test code getting no notes. A Python package without `__init__` files is one unit, a Python `src` layout resolves its imports, and a pnpm workspace gets a unit for each package. Notes follow their unit when it changes folder or when a Python module path changes. The test map built by `Repo::at` shows in the suite notes and `Tested by` sections the pipeline tests check: a crate with no tests of its own says whether tests lie within three steps, and a file of tests beside the code gets a suite note. A fixture with a chain of crates checks that distance.
 
-Left unprotected: no test checks `rank_of` for an unknown symbol, the order of `children_of` (the code never sorts), generated Go code, or a Rust unit's `top_modules`. The test map held by `Repo::at` is checked through the test notes, not here.
+The health, decisions and agent-docs suites use the repository only as the base of the vault they check.
+
+Left unprotected: no test checks `rank_of` for an unknown symbol, the order of `children_of` (the code never sorts), generated Go code, or a Rust unit's `top_modules`.
 
 ## Gotchas
 

@@ -78,18 +78,18 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cw-parse/src/resolve/tests.rs` and `crates/cw-parse/src/resolve/tests/growth.rs` hold the glob search, the bare-name lookup and the C include walks of the `Resolver`. The scan tests in `crates/cw-parse/src/scan/tests/` write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce. One health test pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge, and the cycle check ignores it.
+The tests in `crates/cw-parse/src/resolve/tests.rs` and `crates/cw-parse/src/resolve/tests/growth.rs` hold the glob search, the bare-name lookup and the C include walks of the `Resolver`. The scan tests in `crates/cw-parse/src/scan/tests/` write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures but check the reports they produce. One health test pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge, and the cycle check ignores it.
 
-The resolve tests hold one promise: no cache or index changes an answer. Barrels, chains, diamonds, cycles, aliases and opaque Go, Kotlin and C# namespaces give the same result with the glob index as with a visit of every target. The grouped Rust and C bare-name lookups give what a full scan gives, also with almost no room for kept walks. The growth tests count work, which must stay near the size of the repository, not its square: umbrella headers, Python package imports, and a C++ method name that every class declares.
+The resolve tests hold one promise: no cache or index changes an answer. Barrels, chains, diamonds, cycles, aliases and opaque Go, Kotlin and C# namespaces give the same result with the glob index as with a visit of every target, for `lookup`, `lookup_from` and `resolve_abs`; the six-link depth limit is pinned. The grouped Rust and C bare-name lookups give what a full scan gives, also with almost no room for kept walks, and the C tie rule and nearest-header rule are pinned. The growth tests count work, which must stay near the size of the repository, not its square: umbrella headers, Python package imports, and a method name that every class declares.
 
 The scan tests hold in place:
 
 - A call through a `pub use` re-export reaches its target with High confidence; Implements, References, Imports and Declares edges appear.
 - A bare method name matches only in a crate the caller depends on, and never across languages.
-- Per language: Python roots, TypeScript aliases, Java and Kotlin in one package, C# namespaces, Go modules, and C and C++ header pairs, including a name two headers declare, which stays unbound.
+- Per language: Python roots, TypeScript aliases, Java and Kotlin in one package, C# namespaces, Go modules, and C and C++ header pairs. A name two headers declare stays unbound.
 - A scan run twice gives equal results.
 
-Unprotected: the confidence ladder is checked only where a fixture hits it. The rule for tests, benches and examples as separate crates, and the drop of a self-calling edge, have no named test.
+Unprotected: the confidence ladder is checked only where a fixture hits it, and the drop of a self-calling edge has no named test.
 
 ## Gotchas
 

@@ -50,9 +50,9 @@ cargo test -p cw-wiki --test testmap
 
 `sanitize` has no test of its own: the file holds no inline test, and no test file calls it by name. It is reached only through its callers:
 
-- The inline tests of the Go, Kotlin and Python readers check module names such as `example_com::app`, which exist only because `sanitize` turned dots and slashes into underscores.
-- The `cw-wiki` scan tests (briefing, pipeline, test map and test files) run Go, Kotlin, C, C++, Java, C# and Python repositories through a whole scan. The fixtures of `crates/cw-wiki/tests/testmap.rs` hold such projects, with a folder name that carries a dot or a dash in several of them, and the Python and Go cases of the test map link tests to code through these names. A module name that came out wrong would show there as a missing or misnamed note and a broken link.
-- The health tests scan Rust fixtures, whose module names come from file paths without this function. The explanation tests deal with the writer's submit path and only run the scan.
+- The inline tests of the Go module reader check names such as `example_com::app` and `example_com::gen::cmd`, which exist only because `sanitize` turned dots and slashes into underscores. The Go, Kotlin and Python readers have their own tests for the names they make.
+- The scan tests of the wiki crate (pipeline, test map) run Go, Kotlin, C, C++, Java, C#, Python and JavaScript repositories through a whole scan. The Go fixtures, whose module path `example.com/app` carries dots, link a package to its tests through the sanitized name, and the Python and React pipeline cases name modules from folders. A module name that came out wrong would show there as a missing or misnamed note or a broken link.
+- The briefing, health, test-file and explanation tests scan Rust fixtures or only drive the submit path. Rust module names come from file paths without this function, so these tests do not reach its rules.
 
 So a failing test tells you that some module name changed, not which rule of `sanitize` did it.
 

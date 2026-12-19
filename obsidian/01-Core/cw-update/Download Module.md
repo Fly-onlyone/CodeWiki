@@ -38,6 +38,7 @@ Fetches the update package of a [[Release]] from GitHub and proves it is the pac
 ## Depends on
 
 - [[Release Module]] — uses `agent`, `user_agent`
+- [[Logs Module]] — uses `flush`
 - [[Release]] — uses `Release`
 
 ## Used by
@@ -49,8 +50,11 @@ Fetches the update package of a [[Release]] from GitHub and proves it is the pac
 
 2 tests inline in `crates/cw-update/src/download.rs`.
 
+- [[Tests of legacy-names]] — `crates/legacy-names/tests/shims.rs`
+
 ```sh
 cargo test -p cw-update --lib download::
+cargo test -p legacy-names --test shims
 ```
 
 ## What the tests protect
@@ -64,6 +68,8 @@ The wire tests run the real download against a stand-in for GitHub on a local so
 - A newer package is downloaded through a redirect, kept under its real name with its exact bytes, and no `.part` file remains.
 - A package that does not match its checksum is refused with a message about the checksum, and nothing is left in the folder.
 - A package larger than the limit is refused while streaming, and nothing is left in the folder.
+
+The legacy-names shim tests only reach this crate through the updater's version parse. They check nothing about downloading.
 
 Unprotected: the https-only rule for redirects (the stand-in is plain http, which turns the rule off), a broken connection in the middle of a download, a missing or unreadable `.sha256` file, a failing rename, and the real 1 GiB limit, which the test replaces with a small one.
 

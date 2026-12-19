@@ -42,16 +42,16 @@ Declared as `pub struct Workflow`.
 
 40 tests inline in `crates/cw-parse/src/actions.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`
 - and 5 more
 
 ```sh
 cargo test -p cw-parse --lib actions::tests::
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
@@ -60,9 +60,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests inline in `crates/cw-parse/src/actions.rs` build a `Workflow` from small YAML texts and compare its fields. They hold that the order of triggers and jobs follows the file, that a problem leaves every other field empty, and that no value of `env`, `with` or `secrets` appears in the result. The tests of `cw-wiki` scan fixture repositories that hold a workflow file and check the CI note written from it, including a file that cannot be read.
+The tests inline in `crates/cw-parse/src/actions.rs` (kept in `crates/cw-parse/src/actions/tests.rs`) build a `Workflow` from small YAML texts and compare its fields. They hold that the order of triggers and jobs follows the file, that a problem leaves every other field empty and never quotes the file, that no value of `env`, `with` or `secrets` appears in the result, and that a file over the size limit, one with an alias bomb, or one nested too deep gives a problem quickly. The working directories of the workflow, a job and a step are kept as written.
 
-Some of the listed test files only share the name or scan a repository without a workflow. In `crates/codewiki/tests/plugins.rs` and `crates/cw-wiki/tests/explanations/submit.rs`, `Workflow` is the kind of a wiki note (`NoteKind::Workflow`), not this struct. They guard the instructions the plugin gives for writing a CI note and the rule that a command block is accepted in `Run it locally`. The hook tests in `crates/codewiki/tests/hook.rs` start the binary on small projects with no workflow file, and the health tests scan fixtures with none, so they only run a scan that yields an empty list. None of these check what `parse_workflow` returns.
+Some of the listed test files only share the name or scan a repository without a workflow. In `crates/codelore/tests/plugins.rs` and the explanation tests, `Workflow` is the kind of a wiki note (`NoteKind::Workflow`), not this struct. `plugins.rs` checks that the plugin's skill describes the three sections an agent writes in a CI note (`What it checks`, `When it fails`, `Run it locally`) and the rule about secrets. The hook tests in `crates/codelore/tests/hook.rs` start the binary on small projects with no workflow file. The briefing, health, pipeline and explanation tests scan fixtures with none, so they only run a scan that yields an empty list. None of these check what `parse_workflow` returns.
 
 Left unprotected: how another crate uses a `Workflow` field it does not render, and any new field a later change adds, until a test names it.
 

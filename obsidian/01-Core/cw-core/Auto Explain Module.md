@@ -8,7 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-Two small settings that say whether coding agents explain waiting wiki notes by themselves at session start, and how many. Each lives in its own text file in the data directory: `auto-explain.txt` holds the on or off switch, and `auto-explain-count.txt` holds how many notes one session explains. The session-start hook in [[codewiki]] and the desktop app read them. Only the app writes them. Auto explaining is on by default, with a count of 20.
+Two small settings that say whether coding agents explain waiting wiki notes by themselves at session start, and how many. Each lives in its own text file in the data directory: `auto-explain.txt` holds the on or off switch, and `auto-explain-count.txt` holds how many notes one session explains. The session-start hook in [[codelore]] and the desktop app read them. Only the app writes them. Auto explaining is on by default, with a count of 20.
 
 ## Source
 
@@ -22,7 +22,7 @@ Two small settings that say whether coding agents explain waiting wiki notes by 
 
 `save` and `save_count` create the data directory if needed, write to a temporary file, then rename it over the real one, so a reader never sees a half-written file. `save_count` never writes a count below 1.
 
-In the hook, a result of on lets `hook_input` read the host's JSON from stdin and choose whether the briefing orders the agent to explain notes, and how many. With off, stdin is not even read.
+In the hook, a result of on lets the hook read the host's JSON from stdin and choose whether the briefing orders the agent to explain notes, and how many. The briefing code takes the choice as `Explain::Facts` (off) or a host with a `Count`. The same count sizes the batch ordered at the end of a turn when the wiki is behind the code.
 
 ## Items
 
@@ -49,7 +49,7 @@ In the hook, a result of on lets `hook_input` read the host's JSON from stdin an
 
 - [[cw-wiki]] — from `a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync`, `a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order`, `the_end_of_a_turn_orders_nothing_without_a_wiki_or_a_commit`, `the_line_about_waiting_notes_goes_when_none_waits`
 - [[Settings Pages Module]] — from `count_choices`, `new`, `the_count_of_notes_shows_only_while_auto_explaining_is_on`
-- [[codewiki-app]] — from `reload_auto_explain`, `run_agent_settings_action`
+- [[codelore-app]] — from `reload_auto_explain`, `run_agent_settings_action`
 - [[Hook Module]] — from `session_start_hook`, `stop_hook`
 - [[Repos Module (app)]] — from `read_auto_explain`
 - [[Settings View Module]] — from `new`
@@ -72,11 +72,11 @@ The inline tests use a temporary data folder and hold the rules of both settings
 - A missing switch file means on. The words `on` and `off` are read as written, anything else means off, and a file that cannot be read means off.
 - Saving then loading round trips, and saving creates a missing data folder.
 - A missing count file gives the default. A count is a positive number or `all`, and text that cannot be understood gives the default.
-- A saved count reads back, and a count caps the number of waiting notes.
+- A saved count reads back, the switch file stays as it was, and a count caps the number of waiting notes.
 
-The briefing tests in the wiki crate use real git repositories. They use `DEFAULT` and `Count` to check what the session briefing orders: the line about waiting notes goes when none waits, a wiki behind the code with no note waiting orders a sync, a wiki behind with notes waiting keeps the batch order, the end of a turn orders nothing without a wiki or a commit, and the waiting line orders a batch for each host.
+The briefing tests in the wiki crate use real git repositories. They pass `DEFAULT` and `Count` to the briefing and check what it orders: the line about waiting notes goes when none waits, a wiki behind the code with no note waiting orders a sync, a wiki behind with notes waiting keeps the batch order, the end of a turn orders nothing without a wiki or a commit, and the waiting line orders a batch for each host. The batch size is held to what the demo repository has waiting, so these tests do not show a count below the number of waiting notes being applied.
 
-What they leave unprotected: the writers' effect on a running app, and the hook's rule that with the switch off stdin is not read. No test shows that a count below 1 is never written by `save_count`, or that the count survives while the switch is off, beyond what the round trips show.
+What they leave unprotected: the writers' effect on a running app, and the hook's rule that with the switch off stdin is not read. No test shows that the count survives while the switch is off, beyond the round trip of the inline tests.
 
 ## Gotchas
 

@@ -8,7 +8,7 @@ tags: [core, cw-telemetry, module]
 
 ## What it does
 
-Removes private data from an error report before it leaves the machine. The logs follow their own rules: no token, key, query, prompt, LLM answer or note text. But they do name folders, and a folder names its repository and often the user. So every absolute path in a message, an exception or a breadcrumb is replaced by `PATH`. The host name, the user, and the query string, headers, cookies and body of a request are dropped. A loaded program is named by its file name alone.
+Removes private data from an error report before it leaves the machine. The logs follow their own rules: no token, key, query, prompt, LLM answer or note text. But they do name folders, and a folder names its repository and often the user. So every absolute path in a message, an exception or a breadcrumb is replaced by the placeholder `<path>` (the constant `PATH`). The host name, the user, and the query string, headers, cookies and body of a request are dropped. A loaded program, and its debug file, are named by file name alone, and so is the source file of a log record.
 
 ## Source
 
@@ -16,7 +16,7 @@ Removes private data from an error report before it leaves the machine. The logs
 
 ## How it works
 
-`event` clears the server name and user. It strips the request's query, cookies, body, headers and environment, and cuts the query and fragment from its URL. It then runs `scrub_string` over the message, log entry, culprit, exception values and breadcrumb messages. Debug image names are cut to the file name.
+`event` clears the server name and user. It strips the request's query, cookies, body, headers and environment, and cuts the query and fragment from its URL. It then runs `scrub_string` over the message, log entry, culprit, exception values and breadcrumb messages. For each debug image it cuts both the program name and the debug file (the PDB, which the linker names with a path of the build machine) to the file name.
 
 The log integration adds a context of free-form fields (`Context::Other`) to each event. It names the record's source file as the build wrote it: an absolute path of the machine that built the program. So `event` keeps only the file name of the field `logger.file`, and runs `scrub_string` over every other string value of such a context. Values that are not strings, such as `logger.line`, stay as they are.
 
@@ -34,7 +34,7 @@ At last `event` tags the event with the program name. `breadcrumb` scrubs one br
 - `fn file_name(path: &str) -> &str` — the last part of a Windows or Unix path.
 - `pub fn paths(text: &str) -> Cow<'_, str>` — `text` with every absolute Windows path replaced by `PATH`: one that starts with a drive (`C:\`, `D:/`), a share (`\\server\`) or the verbatim prefix (`\\?\`). A path runs to a quote, a colon, a pipe, an angle bracket or a space. Past a space it goes on when one of the next three words holds its separator, as in `C:\Users\Software Tester\AppData`, or when one of the next eight words ends in a file extension, so that a file name with spaces (`Delegation Pattern.md`) is not left behind. Punctuation that ends a sentence stays outside it.
 - `fn path_at(text: &str, at: usize) -> Option<usize>` — the end of the absolute path that starts at byte `at`, if one does.
-- `const WORDS_AHEAD: usize` — how many words after a space are looked at for the rest of a path, as in `C:\Program Files (x86)\CodeWiki`.
+- `const WORDS_AHEAD: usize` — how many words after a space are looked at for the rest of a path, as in `C:\Program Files (x86)\CodeLore`.
 - `const NAME_WORDS: usize` — how many words after a space are looked at for a file name that ends the path, as in `D:\notes\Delegation Pattern.md`.
 - `fn ends_in_extension(word: &[u8]) -> bool` — whether `word` ends in a `.` and 1 to 8 ASCII letters or digits, leaving out the punctuation that ends a sentence.
 - `fn continued(bytes: &[u8], end: usize, separator: u8) -> Option<usize>` — where a path that stopped at a space at `end` goes on to: the end of the first of the next `WORDS_AHEAD` words that holds its `separator`, or of the first of the next `NAME_WORDS` words that ends in a file extension (a `.` and 1 to 8 letters or digits). `None` when none does and the path ends at `end`.
@@ -47,7 +47,7 @@ At last `event` tags the event with the program name. `breadcrumb` scrubs one br
 
 ## Tested by
 
-10 tests inline in `crates/cw-telemetry/src/scrub.rs`.
+11 tests inline in `crates/cw-telemetry/src/scrub.rs`.
 
 ```sh
 cargo test -p cw-telemetry --lib scrub::
@@ -60,7 +60,7 @@ The inline tests hold the privacy promise of a report:
 - `paths` replaces absolute Windows paths with the placeholder: drive paths with either slash, shares, the verbatim prefix, quoted and escaped paths, paths in brackets or tuples, and a folder name with a space inside it. Sentence punctuation after a path stays outside it.
 - A file name with spaces, such as a note title, does not leak its tail. A path with no extension in reach ends at the space.
 - Text that only looks like a path is returned untouched and uncopied: URLs, clock times, ratios, a lone backslash, empty text. Text around a path in other scripts keeps its characters.
-- `event` drops the host name, the user, and the request's query, cookies, body, headers and the URL's query and fragment. It scrubs the message, log entry, exception values and breadcrumb messages, cuts loaded program names to file names, and tags the program.
+- `event` drops the host name, the user, and the request's query, cookies, body, headers and the URL's query and fragment. It scrubs the message, log entry, exception values and breadcrumb messages, cuts loaded program names and their debug files to file names, and tags the program.
 - The source file of a log record keeps only its name, while other fields of that context are scrubbed and numbers stay.
 - `breadcrumb` loses its paths.
 

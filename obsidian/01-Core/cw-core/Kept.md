@@ -47,10 +47,12 @@ Members:
 
 14 tests inline in `crates/cw-core/src/hook_briefed.rs`.
 
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
 
 ```sh
 cargo test -p cw-core --lib hook_briefed::
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 ```
 
@@ -58,7 +60,9 @@ cargo test -p cw-wiki --test briefing
 
 The tests in `crates/cw-core/src/hook_briefed.rs` guard that each agent and each session is judged on its own, that two spellings of one folder are the same key, and that a file, a line, a file with no note, a root and the search reminder never mix. A line or a no-note file does not raise the card count. Older files without prefixes still read. A held lock keeps nothing and gives up fast, a stale lock is taken over, parallel changes lose no value, nothing new writes nothing, and only the newest sessions are kept.
 
-The briefing tests of `cw-wiki` do not exercise `Kept` itself. They leave unprotected a hook killed between draft and rename, and two hooks taking over a stale lock at once.
+The plugin tests in `crates/codelore/tests/plugins.rs` only check that both plugins register the before-tool hook with a short timeout; they never call `Kept`. The briefing tests of `cw-wiki` check the session-start text and do not use `Kept` either.
+
+Left unprotected: a hook killed between draft and rename, two hooks taking over a stale lock at once, and the switch from full cards to one-liners after the agent's share of cards, which `Kept::cards` only counts.
 
 ## Gotchas
 

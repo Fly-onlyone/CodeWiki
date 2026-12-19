@@ -4,11 +4,11 @@ tags: [core, cw-illustrate]
 
 # cw-illustrate
 
-> The pictures of a CodeWiki note: their components, their limits and the file that keeps them.
+> The pictures of a CodeLore note: their components, their limits and the file that keeps them.
 
 ## What it does
 
-`cw-illustrate` is the one place that defines what a picture in a CodeWiki note may be. A coding agent writes a picture as a short OpenUI Lang program with four components: Picture, Flow, Step and Callout. The app draws it natively; nothing is fetched or run. This crate holds the component list, the size limits, the check a submission must pass, and the file format that stores a note's pictures. Because the backend check and the app renderer share it, they cannot drift apart.
+`cw-illustrate` is the one place that defines what a picture in a CodeLore note may be. A coding agent writes a picture as a short OpenUI Lang program with four components: Picture, Flow, Step and Callout. The app draws it natively; nothing is fetched or run. This crate holds the component list, the size limits, the check a submission must pass, and the file format that stores a note's pictures. Because the backend check and the app renderer share it, they cannot drift apart. It depends only on `openui-lang` (the parser) and `serde`.
 
 ## Source
 
@@ -73,8 +73,8 @@ And 4 more items.
 - [[Explanations Module]] — from `brief`, `pictures_of`, `record`
 - [[Moves Module]] — from `carry_moves`, `follow_units`
 - [[Sync Module]] — from `drop_unexplained_pictures`, `remove_leaving`
-- [[codewiki]] — from `picture_reference_follows_the_library`
-- [[codewiki-app]] — from `open_note_as`
+- [[codelore]] — from `picture_reference_follows_the_library`
+- [[codelore-app]] — from `open_note_as`
 - [[Review Module (api)]] — from `get_proposal`
 - [[Generate Module]] — from `keep_placed_pictures`
 

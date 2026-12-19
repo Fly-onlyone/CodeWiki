@@ -72,14 +72,14 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The repository flow test of the API suite asks a registered demo repository for what it knows, and the other API tests use search after a write.
+The repository flow test of the API suite asks a registered demo repository for what it knows, and other API tests use search after a write.
 
 They hold in place:
 
 - A search finds a symbol by a word of its doc comment, and in text mode a word typed half-way finds it while another form of the word does not.
 - The text typed as a note's title lists that note first, in text mode and in the default mode.
 - A search with no kind answers with notes, symbols and files together.
-- A `kind=note` search finds a note after it was written, approved or explained, and no longer finds one that was retired.
+- A `kind=note` search finds a note after it was approved or explained, and no longer finds one that was retired.
 - The symbol route gives the definition and its users, the context route names the notes of a file, the path route gives the chain of two symbols, the graph route gives nodes and the one edge, and `ask` answers with the note that matches.
 
 Left unprotected: the default mode finding another form of a word through the embedder is not asserted, because the embedder is one slot for the whole process and other tests change it. The limits of symbols and search, the listing by file, the listing of files, and the dealing of places between kinds when one kind runs out have no check in these files. The embedding job tests do not reach this code.

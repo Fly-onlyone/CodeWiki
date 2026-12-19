@@ -37,16 +37,16 @@ Members:
 
 4 tests inline in `crates/cw-wiki/src/commands.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 - and 3 more
 
 ```sh
 cargo test -p cw-wiki --lib commands::
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
@@ -54,7 +54,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of the commands module check that a command is labelled by its program and first word, and that lines with flags or `cd` are labelled right. The other test files, the hook tests among them, run the program or the whole wiki build on fixture projects, so they only see labels in the printed notes. A label wrongly set for a rare program is not likely to be caught.
+The inline tests of the commands module check that a command is labelled by its program and first word, that lines with flags, wrappers or a leading `cd` are labelled right, and that each command printed for a sample repository has the label of its own line, with every kind of label seen. The pipeline tests check the commands the operations note prints for several kinds of project.
+
+The other test files, the hook, plugin, briefing and explanation tests among them, run the program or a vault build on fixture projects, so they only reach labels as a side effect and assert nothing about them. A label wrongly set for a rare program is not likely to be caught.
 
 ## Gotchas
 

@@ -1,0 +1,84 @@
+---
+tags: [architecture, flow]
+---
+
+# codelore-app Startup Flow
+
+> Call sequence from the `main` entry point of `codelore-app` across 13 parts of the codebase.
+
+## Source
+
+- `crates/codelore-app/src/main.rs` — entry point
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant p0 as codelore-app
+    participant p1 as Paths Module
+    participant p2 as Env Module
+    participant p3 as Prefs Module
+    participant p4 as Logs Module
+    participant p5 as cw-telemetry
+    participant p6 as Instance Module
+    participant p7 as Startup Module
+    participant p8 as Win32 Module
+    participant p9 as Glass Module
+    participant p10 as Themes Module
+    participant p11 as Motion Module
+    participant p12 as Backdrop Module
+    p0->>p1: move_legacy_folders_patiently()
+    p0->>p2: var()
+    p0->>p3: read()
+    p0->>p4: level_named()
+    p0->>p5: init()
+    p0->>p6: acquire()
+    p0->>p7: launch()
+    p0->>p6: hold()
+    p0->>p8: on_console_stop()
+    p5->>p4: init_with()
+    p0->>p9: lend()
+    p0->>p10: lend()
+    p0->>p11: init()
+    p0->>p12: init()
+```
+
+`main` in `crates/codelore-app/src/main.rs` starts the desktop app. The diagram shows the calls that leave the file. In words, in order:
+
+1. It renames the data folders of the old CodeWiki name to CodeLore's (`move_legacy_folders_patiently`). It waits and tries again, because the updater of CodeWiki 0.10 starts the new app before the old one has ended.
+2. It reads the motion factor from `CODELORE_MOTION_SCALE` and hands it to the `mui` crate, before anything moves.
+3. It reads the log level from the settings, unless `CODELORE_LOG` names another, and starts `cw_telemetry::init` under the name `app`. That sets up the log file and error reports.
+4. It takes the single-instance slot (`instance::acquire`). If another app is running, this launch hands its request over and returns with no window.
+5. It asks Windows to tell it when a console stops, so a stop from an IDE quits the app as the tray's Quit does.
+6. It builds the GPUI application with the app's assets and runs it. `init_app` registers the `mui` host (glass and brand colors), then the motion, backdrop, tab, font, theme and zoom setup, then the key bindings.
+7. `open_main_window` opens the window and builds the app's view. Closing the window hides it when a tray icon exists.
+
+## Depends on
+
+- [[codelore-app]]
+- [[Paths Module]]
+- [[Env Module]]
+- [[Prefs Module]]
+- [[Logs Module]]
+- [[cw-telemetry]]
+- [[Instance Module]]
+- [[Startup Module]]
+- [[Win32 Module]]
+- [[Glass Module]]
+- [[Themes Module]]
+- [[Motion Module]]
+- [[Backdrop Module]]
+
+## Gotchas
+
+- The order inside `init_app` matters. The fonts come before any theme, and zoom comes after the themes because it reads their sizes.
+- A second launch ends in step 4 without opening a window. Everything after it runs in the first app only.
+- The app does not link the engine crates. Everything else it needs comes from the backend over HTTP, except its own update (`cw-update`).
+- A start for the tray (`--tray`) builds the window but does not show it.
+- On quit the app asks its backend to stop, unless the backend is a remote one or an update is being installed.
+
+## See also
+
+- [[_index]]
+- [[Crate Dependency Flow]]

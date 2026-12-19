@@ -8,7 +8,7 @@ tags: [core, cw-graph, module]
 
 ## What it does
 
-This module groups the nodes of the code graph into communities: sets of files or symbols that link to each other more than to the rest. CodeWiki uses the groups to show which parts of a repository belong together. It uses the Louvain method, which picks groups that raise a score called modularity. Nodes are visited in index order and ties go to the lowest community id, so the same graph always gives the same groups.
+This module groups the nodes of the code graph into communities: sets of files or symbols that link to each other more than to the rest. CodeLore uses the groups to show which parts of a repository belong together. It uses the Louvain method, which picks groups that raise a score called modularity. Nodes are visited in index order and ties go to the lowest community id, so the same graph always gives the same groups.
 
 ## Source
 
@@ -53,7 +53,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests hold the plain promises. Two groups of fully linked nodes joined by one bridge come out as two communities, numbered from 0 in order of their lowest node. Isolated nodes stay alone, and an empty graph gives an empty answer.
 
-The wiki test files (`crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/agentdocs.rs` and `crates/cw-wiki/tests/decisions.rs`) run the whole analysis on small repositories, and communities are only one part of what they build. `crates/cw-wiki/tests/health.rs` checks dead code, drift, cycles and file health, and never looks at communities. These tests show that the step runs without failing on real graphs, not that the groups are good.
+The wiki test files `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/agentdocs.rs` and `crates/cw-wiki/tests/decisions.rs` run an update or the whole analysis on small repositories, and communities are only one part of what that builds. `pipeline.rs` generates the vault of a fixture and checks its notes; the other three check dead code and drift, the briefing in `CLAUDE.md`, and decision records. None of them looks at a community. They show that the step runs without failing on real graphs, not that the groups are good.
 
 What they leave unprotected: the second level of the method (collapsing communities and moving again), the sweep cap, weighted edges, and the tie rule. The inline cases are small enough that one level settles them. A change that breaks the collapse step would pass.
 

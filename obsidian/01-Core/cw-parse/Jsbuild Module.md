@@ -92,18 +92,18 @@ cargo test -p cw-wiki --test testmap
 
 The tests in `crates/cw-parse/src/jsbuild/tests.rs` hold the readers of build files, each on literal text:
 
-- `parse_jsonc` drops comments and trailing commas, keeps `//` inside a string, and gives `None` for broken JSON.
-- `TsConfig::lookup` picks the `paths` pattern with the longest prefix, tries every target in order, and honours `baseUrl` for bare names.
-- `read_tsconfig` follows `extends` through a file and a package in `node_modules`, and skips a missing parent. The file's own `paths` replace inherited ones.
+- `parse_jsonc` drops comments and trailing commas, keeps `//` inside a string, takes a byte-order mark, and gives `None` for broken JSON.
+- `TsConfig::lookup` picks the `paths` pattern with the longest prefix, tries every target in order, and honours `baseUrl` for bare names. A relative specifier gives no candidate.
+- `read_tsconfig` follows `extends` through a file and a package in `node_modules`, and skips a missing parent. The file's own `paths` replace inherited ones, and a parent's `baseUrl` is kept.
 - The nearest config applies to a file, and `references` change nothing.
-- Workspace members come from arrays, objects and exclusions. A package that two workspaces list belongs to the first. A specifier names the longest member name, and of two members with one name the later one. Entries come from `exports`, a subpath and `main`.
-- `parse_pnpm_workspace` reads the block and flow forms.
+- Workspace members come from arrays, objects and exclusions. A specifier names the longest member name, and of two members with one name the later one. Entries come from `exports`, a subpath and `main`, which also runs `resolve_source` and `resolve_js_entry`, including the step from `dist` to `src`.
+- `parse_pnpm_workspace` reads the block and flow forms, and `glob_matches` handles `*` and `**`.
 - The package manager comes from the field, then the lock, then npm, with the strict install command of each.
 - `JsLock` reads the pinned version from npm, pnpm, Yarn (classic and Berry) and Bun locks, and gives `None` for a format it does not know.
 
-The `cw-wiki` pipeline tests check that notes show declared and locked versions, workspace packages and commands. The JavaScript cases of `crates/cw-wiki/tests/testmap/js_py.rs` read a pnpm workspace and several lock files and check the runner command each manager gets. The other fixtures of the test map hold no `package.json`, and the health and explanation tests check nothing about build files.
+The wiki pipeline tests run it end to end: aliases of a `tsconfig.json`, a pnpm workspace, lock files of pnpm, Yarn and Bun, and the commands in the notes. The JavaScript cases of `crates/cw-wiki/tests/testmap/js_py.rs` check the runner command each manager gets. The other fixtures hold no `package.json`.
 
-Left unprotected: `resolve_source`, `resolve_js_entry` and `resolve_import` have no direct test that I found, nor does the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, or `strip_jsonc` on odd quotes.
+Left unprotected: the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, and `strip_jsonc` on odd quotes or an unclosed comment. `jsconfig.json` and `.yarnrc.yml` have no test.
 
 ## Gotchas
 

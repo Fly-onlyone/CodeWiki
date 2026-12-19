@@ -32,7 +32,7 @@ Declared as `pub enum Palette`.
 
 - [[cw-mermaid]] — from `natural_size`, `render_png`, `render_png_drawn`, `render_png_scaled`
 - [[Diagrams Module]] — from `Key`, `lookup`
-- [[codewiki-app]] — from `AppView`
+- [[codelore-app]] — from `AppView`
 
 ## Tested by
 
@@ -56,7 +56,7 @@ What they leave unprotected: no test checks the actual colours, so a dark drawin
 - Only the first non-blank text is checked. A directive placed later in the source does not stop the dark one from being added.
 - The palette only changes PNG output. SVG output has no palette, so `render_svg` is always light.
 - The canvas is clear in both palettes, so a dark PNG shown on a light surface looks wrong: pick the palette that matches the surface.
-- The palette sets Mermaid's theme only. The layout does not depend on it: every render uses the Dagre layout.
+- The palette sets Mermaid's theme only. The layout does not depend on it: `renderer` lays every diagram out with Dagre, for both palettes.
 
 ## See also
 

@@ -74,11 +74,11 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The analysis test of the API suite drives the test map, impacted tests, coverage, security and refactor routes end to end against a small demo crate. The repository test file adds the suite note name on the test routes: a test file is named after the suite note when the vault has one, and has no `note` key when the repository was never synced.
+The analysis test of the API suite drives the test map, impacted tests, coverage, security and refactor routes end to end against a small demo crate. The repository test file adds a check of the suite note name on the test routes: a test file is named after its suite note when the vault has one, and has no `note` key when the repository was never synced.
 
 They hold in place:
 
-- The test map lists the test file, names the untested files, and impacted tests turn backslash paths into the same files, give the command to run and the changed file no test reaches. With no body and no git, nothing is impacted.
+- The test map lists the test file and names the untested files. Impacted tests turn backslash paths into the same files, give the command to run, and name the changed file no test reaches. With no body and no git, nothing is impacted.
 - Coverage is read from a conventional report without being stored; an import is stored and survives the deletion of the report file; inline Cobertura text works; a path outside the repository, a missing report and text that is no report are refused with 400 or 404.
 - Security findings carry rule, file and line, the level filter drops findings below it, and an unknown level is refused.
 - A small healthy repository has no refactor plan, and a 650-line file gets a split plan with steps and evidence.

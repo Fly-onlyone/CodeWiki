@@ -52,13 +52,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests render integration notes for some fixtures, and one checks that an integration note says what is taken and at which version. The health test builds a wiki for a small fixture with an internal crate dependency only, so it produces no integration note and adds nothing here. The per-language skeletons have no test I could find that pins their exact shape. A change to the Kotlin, C# or C++ output would not be caught by a named test.
+The pipeline tests render integration notes for some fixtures, and one checks that an integration note says what is taken and at which version. Explained integration and pattern notes are also run through the plan in the explained-note tests, which care about their place and their behind marks, not their text.
+
+The health test builds a wiki for a small fixture with an internal crate dependency only, so it produces no integration note and adds nothing here.
+
+I found no test that pins the exact shape of a per-language skeleton. A change to the Python, Java, Go, Kotlin, C#, C++ or TypeScript output would not be caught by a named test.
 
 ## Gotchas
 
 - Names or manifest texts with a backtick are dropped, not escaped.
 - Skeleton bodies are placeholders (`todo!()`, `TODO()`, `NotImplementedException`) and are not meant to compile as a finished type.
-- Lists are capped, so a widely used package shows only its main users.
+- Lists are capped (`MAX_LISTED`, `MAX_NAMES`, `MAX_MANIFESTS`), so a widely used package shows only its main users.
+- Users are found through the module symbol of each importing file; a file with no module symbol or no linked owner note is not named, though it still counts in the file total.
+- A Go struct pattern is taken on by embedding it, a Go interface by writing methods.
 
 ## See also
 

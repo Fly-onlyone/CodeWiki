@@ -8,7 +8,7 @@ tags: [core, cw-vault, module]
 
 ## What it does
 
-Decides what the updater may do to a note, based on the note's state on disk. CodeWiki rewrites notes when code changes, but a note that a person edited must not be overwritten, and a note that an agent explained must keep its explanation. This module holds those rules in two small functions: `state` classifies a note, and `action` turns the state into a decision.
+Decides what the updater may do to a note, based on the note's state on disk. CodeLore rewrites notes when code changes, but a note that a person edited must not be overwritten, and a note that an agent explained must keep its explanation. This module holds those rules in two small functions: `state` classifies a note, and `action` turns the state into a decision.
 
 ## Source
 
@@ -20,7 +20,7 @@ Decides what the updater may do to a note, based on the note's state on disk. Co
 
 - No file: `Missing`. This wins over everything, even over a gone note.
 - The entry says what it describes is gone: `Gone`.
-- A note counts as edited when its origin is `Adopted`, or when the hash of its body differs from the hash CodeWiki stored (`body_hash` in [[Manifest Module]]).
+- A note counts as edited when its origin is `Adopted`, or when the hash of its body differs from the hash CodeLore stored (`body_hash` in [[Manifest Module]]).
 - Edited or not, crossed with source changed or not, gives `Generated`, `Stale`, `HumanEdited` or `HumanEditedStale`.
 
 `action` takes the entry, the state and the hash of the inputs a rewrite would use now:
@@ -69,13 +69,13 @@ cargo test -p cw-wiki --test test_files
 The inline tests are pure: they build a manifest entry in memory and call `state` and `action` for every case. They hold in place that:
 
 - A note whose subject is gone is `Gone` for any origin and any text, `Keep` for any input, except that a missing file is `Missing`, the stronger fact.
-- Every state is told apart: missing, generated, stale, human edited and human edited stale. A CRLF copy of the body is still generated, and an adopted note counts as edited.
+- Every state is told apart. A CRLF copy of the body is still generated, and an adopted note counts as edited.
 - A note a person edited is never given `Regenerate`, for any state and input.
 - An unchanged input keeps a note, a changed one regenerates it, merges it when an agent explained it, or proposes when a person edited it, unless that input was rejected before.
 
-The pipeline tests (`crates/cw-wiki/tests/pipeline.rs`) run the same decisions through a real sync on a fixture repository: a second run writes nothing, a source change rewrites only the affected notes, and a hand-edited note gets a proposal and is left untouched. The explanation tests in `crates/cw-wiki/tests/explanations/submit.rs` check that a sync leaves an explained note alone. In `crates/cw-wiki/tests/health.rs`, one test saves an agent's text into a note, then checks that the drift report looks only at the agent's sections, not at what the rules wrote. `crates/cw-wiki/tests/briefing.rs` uses the states for stale wikis. `crates/cw-wiki/tests/test_files.rs` runs an update as setup and checks the test map, not notes.
+The pipeline tests (`crates/cw-wiki/tests/pipeline.rs`) run the same decisions through a real sync: a second run writes nothing, a source change rewrites only the affected notes, a hand-edited note gets a proposal and stays untouched, and an adopted note is never overwritten. The explanation tests check that a sync leaves an explained note alone, and that an explained note its owner edited gets a proposal. The briefing test reads a note waiting to be retired as gone. The health tests and the test-file tests use notes only as setup; they check the drift report and the test map, not these decisions.
 
-Unprotected: that `Merge` really leaves the agent's text alone (the weave step's tests hold that), and a note edited by hand after an agent explained it, which is only `HumanEdited` and has no case of its own.
+Unprotected: that `Merge` really keeps the agent's text (the weave tests hold that), and a note edited by hand after an agent explained it, which is only `HumanEdited` and has no inline case.
 
 ## Gotchas
 

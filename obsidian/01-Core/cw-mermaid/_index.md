@@ -8,7 +8,7 @@ tags: [moc, core, cw-mermaid]
 
 ## Notes
 
-- [[cw-mermaid]] — Mermaid diagram rendering for CodeWiki.
+- [[cw-mermaid]] — Mermaid diagram rendering for CodeLore.
 - [[Palette]] — diagram palette.
 
 ## See also

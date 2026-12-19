@@ -55,14 +55,14 @@ cargo test -p cw-wiki --test pipeline
 
 No test checks `as_str` or `parse` of `Visibility` itself. The unit tests in `crates/cw-core/src/model.rs` leave this enum out.
 
-`crates/cw-wiki/tests/health.rs` uses visibility through the dead-code check, and its fixtures state the rules: a public function of a library is never reported dead, a public function in a binary crate is only a possible dead one, and private unused items are likely dead. Private items reached through a trait object or a constant are alive. A parser that marked everything private or everything public would fail these. `crates/cw-wiki/tests/pipeline/explained.rs` prints private items as private in notes. Neither suite names the stored text.
+`crates/cw-wiki/tests/health.rs` uses visibility through the dead-code check, and its fixtures state the rules: a public function of a library is never reported dead, a public function in a binary crate is only a possible dead one, and private unused items are likely dead. A parser that marked everything private or everything public would fail these. `crates/cw-wiki/tests/pipeline/explained.rs` expects the item lists of a note to call a private function "private function". Neither suite names the stored text.
 
 Left unprotected: the three stored names, the fall back to `Private` for unknown text, `Crate` as a level, and each language's own rules for what counts as public.
 
 ## Gotchas
 
 - `parse` never fails. Any text other than `public` or `crate` becomes `Private`, so a misspelled or new value is silently read as private.
-- `Crate` is a middle level. Languages with no such idea (Go, Python) map onto `Public` and `Private` only.
+- `Crate` is a middle level. In Rust it stands for a restricted `pub`, such as `pub(crate)`. Do not assume every language uses it; check its parser's `visibility` helper.
 
 ## See also
 

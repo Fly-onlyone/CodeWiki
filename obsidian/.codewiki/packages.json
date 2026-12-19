@@ -37,5 +37,8 @@
   },
   "windows_registry": {
     "description": "Windows registry"
+  },
+  "windows_sys": {
+    "description": "Rust for Windows"
   }
 }

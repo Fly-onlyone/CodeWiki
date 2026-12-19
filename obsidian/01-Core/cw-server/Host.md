@@ -52,11 +52,13 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The api and embed job tests build servers with their own `Host`, so they hold in place that the backend takes its embedder only through `Host`: a stand-in is used by the job, and no real model server is called. The shutdown test in the repository file of the API suite builds a `Host` for a real `serve` too. They check the behaviour of the server on top of it, not `Host::default` itself. The default wiring to `cw_wiki::semantic` is never exercised by a test, because every test replaces or disables it.
+The api and embed job tests build servers with their own `Host`, so they hold in place that the backend takes its embedder only through `Host`: a stand-in is used by the job, and no real model server is called. The shutdown test in the repository file of the API suite builds a `Host` for a real `serve` too, and the embed job tests start a real `serve` with a stand-in embedder that fails once at the start. They check the behaviour of the server on top of it, not `Host::default` itself.
+
+The embed job tests replace only `embedder` and keep the default `configure_embedder`, after they set the process's embedder slot to the word-form embedder. So the default `configure_embedder` runs in those tests, but no test checks that it makes the settings' embedder the program's embedder, or that a settings change calls it again. The default `embedder` pointer is never used by a test.
 
 ## Gotchas
 
-- The program has one embedder slot for all backends. A test that ran many backends in one process and configured it would change the embedder of other tests, so tests leave `configure_embedder` as a no-op.
+- The program has one embedder slot for all backends. A test that ran many backends in one process and changed it would change the embedder of other tests. The API tests therefore leave `configure_embedder` alone, and the embed job tests live in a test program of their own and set the slot once before each harness.
 - `Host` is `Copy` and holds plain function pointers, so a test stand-in cannot capture state; the tests use statics for counters and gates.
 
 ## See also

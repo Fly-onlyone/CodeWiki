@@ -18,11 +18,13 @@ Everything here is pure: the test map and the units go in, the suites come out. 
 
 ## How it works
 
-`suites` first works out which unit each test file reaches, with `direct_units`. For every source file with direct tests it counts the unit that holds the source, once per list of direct tests. Files of one Go package share one list (`FileTests.direct` is a shared slice, told apart by its address), so the list is counted once for all of them, not once per pair of a file and a test. Those counts become `reaches`, from test file to unit.
+`suites` first works out which unit each test file reaches, with `direct_units`. Files of one Go package share one list of direct tests (`FileTests.direct` is a shared slice, told apart by its address), so the list is counted once for all of them. Those counts become `reaches`, from test file to unit.
 
-`unit_of_test` then picks the unit of each test file: the unit that holds the file, else the unit whose folder is the deepest one holding it, else the unit that holds most of the files the test depends on. `test_folder` finds the outermost folder named for tests below the unit's own folder (the unit's folder itself never counts, whatever its name). Files in one such folder make a folder suite; a large file in a folder of other test files makes a suite of one file; the rest form the unit's tests beside the code. `main_suite` marks which suite of a unit carries the unit's name. Each title goes through `title_safe` so odd marks in a folder or file name cannot break the note's heading.
+`unit_of_test` picks the unit of each test file: the unit that holds the file, else the unit whose folder is the deepest one holding it, else the unit that holds most of the files the test depends on. `test_folder` finds the outermost folder named for tests below the unit's own folder; the unit's folder itself never counts. Files of one folder form a group. Inside a group, `target_of` joins a Rust file under `tests/<stem>/` to the target `<stem>.rs` or `<stem>/main.rs`. When the group holds more than one target, a target with at least `OWN_NOTE_TESTS` tests gets a suite of one file, and the rest form the folder's suite. `main_suite` marks the suite that carries the unit's name, and `title_safe` keeps odd marks in names out of the title.
 
-`name_notes` fills in the note path of the suite that covers each test file, using `suite_for`, which prefers the suite of the file itself, then the deepest folder suite, then the deepest suite beside the code. Besides suites, `scripted_tests` finds scripts and notes whose name holds a whole word like a test word, and `runner_configs` finds configuration files of test runners. Each list is cut at `MAX_SCRIPTED`.
+`name_notes` fills the note path of each test file with `suite_for`, which prefers the suite of the file or its target, then the deepest folder suite, then the deepest suite beside the code.
+
+`scripted_tests` finds scripts and notes whose name holds a whole test word, and `runner_configs` finds test runner configuration files; each list is cut at `MAX_SCRIPTED`. `scripted_tests` skips the repository's own vault and any folder holding a vault manifest under either name of the meta folder, `.codelore` or the older `.codewiki`, so a nested vault made by an older release is left out too.
 
 ## Items
 
@@ -52,13 +54,13 @@ And 8 more items.
 ## Depends on
 
 - [[Testmap Module]] — uses `FileTests`, `ImpactedTestFile`, `TestCase`, `TestFile`
-- [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
 - [[Units]] — uses `Units`, `index_of_file`
+- [[cw-core]] — uses `VAULT_DIR`
+- [[Vault Meta Module]] — uses `NAMES`
 - [[Filemap Module]] — uses `MAX_FILES_LISTED`
 - [[Words Module]] — uses `title_safe`
 - [[Language]] — uses `Language`
 - [[NoteEntry]] — uses `NoteEntry`
-- [[VaultMeta]] — uses `VaultMeta`
 
 ## Used by
 
@@ -71,7 +73,7 @@ And 8 more items.
 
 ## Tested by
 
-21 tests inline in `crates/cw-wiki/src/suites.rs`.
+22 tests inline in `crates/cw-wiki/src/suites.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
@@ -105,10 +107,12 @@ What they leave open: layouts of other languages than the samples use, and odd n
 - The unit's own folder is never its test folder, even when it is named `tests` or `e2e`. Only folders strictly below it count.
 - Paths are read with forward slashes; `suite_for` converts backslashes, but ids and the scan always use forward slashes.
 - A file of inline tests is covered by no suite, so its `note` stays empty.
-- The repository's own vault, the folder `obsidian` at the root, and any folder holding another vault's manifest are skipped when looking for scripted tests. A plain folder named `obsidian` elsewhere counts as normal content.
+- A suite of one file exists only when the group has more than one target. A big file alone in its folder stays in the folder's suite.
+- A test file in no unit joins a folder suite it stands in, if there is one; otherwise it has no suite.
+- When looking for scripted tests, the repository's own vault and every folder with a vault manifest are skipped, whether the vault's meta folder is `.codelore` or the legacy `.codewiki`. A plain folder named `obsidian` elsewhere counts as normal content.
 - Ties between suites go to the first id.
-- To find the unit of a test file that lies outside every unit, `suites` reads only the `direct` list of each source file in the test map. The `indirect` names (cut at 8) and `indirect_total` play no part, so the cut of the map does not change the suites.
-- The `direct` lists are shared between files, and `suites` tells equal lists apart by their address, not by content. A map built by hand with separate copies of one list still gives the same suites, only with more counting.
+- `suites` reads only the `direct` lists of the test map. The `indirect` names (cut at 8) and `indirect_total` play no part, so the cut of the map does not change the suites.
+- Equal lists are told apart by address, not content. A map built by hand with separate copies of one list gives the same suites, only with more counting.
 
 ## See also
 

@@ -58,14 +58,14 @@ The kind of a note fixes its template. `sections` lists the headings in order, `
 
 11 tests inline in `crates/cw-vault/src/note.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`, `crates/cw-wiki/tests/pipeline/testing_notes.rs`
 - and 1 more
 
 ```sh
 cargo test -p cw-vault --lib note::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
@@ -73,11 +73,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, with a `## ` line inside a fence starting no section and a byte order mark and Windows line ends read the same, that `parse` finds title, summary, sections, fenced code and tags (both list forms), that a multi-line summary and a missing title do not fail, that links are found outside code and not inside it, that embeds are marked, and that only prose counts as words.
+The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, with a `## ` line inside a fence starting no section, and a byte order mark and Windows line ends read the same. They check that `parse` finds title, summary, sections, fenced code and tags (both list forms), that a multi-line summary and a missing title do not fail, that links are found outside code and not inside it, that embeds are marked, and that only prose counts as words.
 
 They also pin the layout of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users and its tests section comes before `Gotchas`, and that suite and workflow notes have sections of their own, are explainable, and have no fact fences.
 
-The plugin tests in `crates/codewiki/tests/plugins.rs` check that the skills quote every kind's template, the section names and the word limits. A new kind does not compile there until it is sorted in. The pipeline tests check that every explainable note of two fixtures splits and joins to itself and that the explanation order of a module note is as written. The tests about testing notes check that the tests section is the agent's only for a note that a test reaches, that it is dropped, with the other sections kept, when the tests go, and that suite notes and the `Testing` note wait as never explained. The explanation tests check the same through the brief and the queue.
+The tests of the `codelore` crate check that the Codex style skill quotes every kind's template, and that a new kind does not compile there until it is sorted in. The pipeline tests check that every explainable note of two fixtures splits and joins to itself, and that suite notes, the `Testing` note and tested code notes have the sections they should. The tests about tests sections check that the section is the agent's only for a note a test reaches, and is dropped with the other sections kept when the tests go. The explanation and briefing tests reach the kinds through the brief and the queue.
 
 Unprotected: a `## ` line inside a fence in the middle of a section as a rule of its own, and the loss of an empty section by `join`, which no test names as intended.
 

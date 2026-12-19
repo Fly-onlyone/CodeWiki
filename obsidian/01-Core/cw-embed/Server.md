@@ -16,7 +16,7 @@ tags: [core, cw-embed]
 
 ## How it works
 
-The methods are plain lookups. `id` is the text of the `CODEWIKI_EMBED` choice and the start of a vector's name. `label` is how errors name it. `url_env` and `key_env` give the setting names (mistral.rs has no token setting). `address` reads the address from those settings and falls back to `default_url`, and also reads the token. Defaults are the OpenAI API for OpenAI, port 1234 for LM Studio and mistral.rs, 9931 for llama.cpp and 13305 for Lemonade. [[List Module (cw-embed)]] also uses `Server` to pick which models endpoint and parser to use.
+The methods are plain lookups. `id` is the text of the `CODELORE_EMBED` choice and the start of a vector's name. `label` is how errors name it. `url_env` and `key_env` give the setting names (mistral.rs has no token setting). `address` reads the address from those settings and falls back to `default_url`, and also reads the token. Defaults are the OpenAI API for OpenAI, port 1234 for LM Studio and mistral.rs, 9931 for llama.cpp and 13305 for Lemonade. [[List Module (cw-embed)]] also uses `Server` to pick which models endpoint and parser to use.
 
 ## Items
 
@@ -24,12 +24,16 @@ Declared as `pub enum Server`.
 
 Members:
 
-- `pub fn id(self) -> &'static str` — the provider id: what `CODEWIKI_EMBED` says and a vector's name starts with.
+- `pub fn id(self) -> &'static str` — the provider id: what `CODELORE_EMBED` says and a vector's name starts with.
 - `pub fn label(self) -> &'static str` — how an error names the server.
 - `pub fn url_env(self) -> &'static str` — the setting that holds the server's address.
 - `pub fn key_env(self) -> Option<&'static str>` — the setting that holds the server's API token, when it has one.
 - `fn address(self, lookup: &impl Fn(&str) -> Option<String>) -> (String, Option<String>)` — the address and API token set for this server, the address falling back to the default.
 - `fn default_url(self) -> &'static str` — the address a server listens on when nothing else is set.
+
+## Depends on
+
+- [[Settings Module (cw-core)]] — uses `LEMONADE_KEY`, `LEMONADE_URL`, `LLAMACPP_KEY`, `LLAMACPP_URL`
 
 ## Used by
 
@@ -39,7 +43,7 @@ Members:
 
 ## Tested by
 
-9 tests inline in `crates/cw-embed/src/lib.rs`.
+10 tests inline in `crates/cw-embed/src/lib.rs`.
 
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
@@ -59,7 +63,7 @@ What they leave unprotected: the default addresses of OpenAI, Lemonade and mistr
 ## Gotchas
 
 - LM Studio and mistral.rs share the same default address, so only one can run on it at a time.
-- Only OpenAI has a default model in `from_config`. The others have none, because it depends on what the user loaded.
+- Only OpenAI and Ollama have a default model in `from_config` (`text-embedding-3-small` and `embeddinggemma`). The four local servers have none, because it depends on what the user loaded; choosing one without a model is an error that says to choose one.
 - The `OpenAi` value also stands for any service whose address ends in `/v1`. Its URLs are built differently from the local servers, which use a root plus `/v1`.
 
 ## See also

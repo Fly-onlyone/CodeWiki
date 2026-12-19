@@ -41,7 +41,7 @@ Members:
 - [[cw-wiki]] — from `a_run_counts_the_notes_no_agent_has_explained`, `a_swift_axaml_repository_is_mapped_at_file_level`, `every_explainable_note_splits_and_joins_to_itself`, `explain_all`
 - [[Lint Module]] — from `lint`, `lint_header`, `lint_length`, `lint_lines`
 - [[Explanations Module]] — from `Brief`, `Waiting`, `agent_sections`, `brief`
-- [[codewiki]] — from `has_template`, `skill_describes_the_sections_and_the_numbers`, `skill_explains_the_notes_about_ci`, `skill_explains_the_notes_about_tests`
+- [[codelore]] — from `has_template`, `skill_describes_the_sections_and_the_numbers`, `skill_explains_the_notes_about_ci`, `skill_explains_the_notes_about_tests`
 - [[Submit Module]] — from `explained`, `review_section`, `sections`, `submit`
 - [[Query Module]] — from `NoteInfo`, `agent_view`, `info`
 - [[Explanation Module]] — from `extract`, `weave`
@@ -51,14 +51,14 @@ Members:
 
 11 tests inline in `crates/cw-vault/src/note.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`, `crates/cw-wiki/tests/pipeline/testing_notes.rs`
 - and 1 more
 
 ```sh
 cargo test -p cw-vault --lib note::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
@@ -68,9 +68,9 @@ cargo test -p cw-wiki --test pipeline
 
 The inline tests of [[Note Module]] pin the templates: the sections each kind has, which of them an agent writes, that every agent section is also a section of its kind and never `See also`, that a concept opens with its purpose and lists its tests after its users, and that a suite and a workflow have sections of their own. They also check that a suite and a workflow have no fenced facts, that a workflow has no `Tested by`, and that the kinds are written as `suite` and `workflow`.
 
-In [[Tests of codewiki]], the plugin tests match `has_template` against every kind, so a new kind does not compile there until it is sorted in. They check that the skills carry the section template of each kind, its word limits, and every agent section of every explainable kind. A section renamed here fails those tests until the skills follow.
+In [[Tests of codelore]], the plugin tests match `has_template` against every kind, so a new kind does not compile there until it is sorted in. They check that the skills carry the section template of each kind, its word limits, and every agent section of every explainable kind. A section renamed here fails those tests until the skills follow.
 
-The pipeline, queue, brief and submit tests of [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] build real notes of each kind. They check that every explainable note splits and joins to itself, that a brief lists a concept's agent sections (the tests section only when a test reaches the code), that a section outside the kind is refused, and that a command block is accepted in a workflow note's `Run it locally` but refused in the guide's `How it works`. The tests about testing notes check that suite notes and the `Testing` note are explainable and wait as never explained, and that a concept's tests section goes when its tests go while its other agent sections stay.
+The pipeline, queue, brief and submit tests of [[Tests of cw-wiki (pipeline.rs)]] and [[Tests of cw-wiki]] build real notes of each kind. They check that every explainable note splits and joins to itself, that a brief lists a concept's agent sections (the tests section only when a test reaches the code), that a section outside the kind is refused, and that a command block is accepted in a workflow note's `Run it locally` but refused in the guide's `How it works`. They also check that suite notes and the `Testing` note are explainable and wait as never explained, and that a concept's tests section goes when its tests go.
 
 Unprotected: the snake case names written into `notes.jsonl` for the other kinds, and `from_file_name` for names other than the two map files.
 

@@ -50,11 +50,11 @@ cargo test -p cw-server --test embed_job
 
 The inline tests pin the matching table. Each family matches the names its servers give: with a size tag, with a vendor folder in front, or with a `text-embedding-` lead. Close names that are not in the table get no rule (`bge-m3`, `text-embedding-3-small`, `granite-embedding`, `gte-modernbert-base`). A part must start a word, so `subge-small-v1.5` and `xe5-large` do not match. The qwen3 query text, with its instruction and newline, is held exactly.
 
-The wire tests reach the module through the embedders. They check that a known model gets its document and query prefixes in the request, that the vector name carries the rule id, and that a retry for a too long text keeps the prefix.
+The wire tests in `crates/cw-embed/tests/wire.rs` reach the module through the embedders. They check that a gemma model gets its document and query prefixes in the request, that its vector name ends in `+gemma`, that a nomic model's name ends in `+nomic` and its text starts with `search_document: `, that a retry for a too long text keeps the prefix, and that a model with no rule sends plain text.
 
 `crates/cw-server/tests/embed_job.rs` uses stand-in embedders with no prefix rule, so it does not reach the rules.
 
-What they leave unprotected: the prefix texts are checked exactly only for qwen3, gemma and nomic, so a typo in the mxbai, bge or e5 text would pass. Rule order is not tested.
+What they leave unprotected: the prefix texts are checked exactly only for qwen3, gemma and the nomic document prefix, so a typo in the mxbai, bge or e5 text would pass. Rule order is not tested.
 
 ## Gotchas
 

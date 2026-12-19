@@ -18,7 +18,7 @@ Many places need small answers from git: what is HEAD, has the code moved since 
 
 Two private helpers run `git -C <root>`. `run` returns trimmed output; `raw` returns the output as printed and sets `core.quotepath=off`, so paths with other letters than ASCII stay readable. Both give a result only when git exits with success.
 
-`head_commit` runs `rev-parse --verify HEAD`. `changed_files` runs `diff --name-only base..HEAD`. `vault_is_behind` compares the commit the wiki was generated at with HEAD. If they are equal the wiki is current. If not, it lists the changed files and asks `Unlisted` ([[Scan Module]]) about each. The wiki counts as behind only when at least one file is not covered, that is, one a sync could read. The vault, an editor's folder, skipped folders and what `.codewikiignore` names do not count. If the old commit is unknown (rebased away, shallow clone) the wiki counts as behind.
+`head_commit` runs `rev-parse --verify HEAD`. `changed_files` runs `diff --name-only base..HEAD`. `vault_is_behind` compares the commit the wiki was generated at with HEAD. If they are equal the wiki is current. If not, it lists the changed files and asks `Unlisted` ([[Scan Module]]) about each. The wiki counts as behind only when at least one file is not covered, that is, one a sync could read. The vault, an editor's folder, skipped folders and what `.codeloreignore` names (or the legacy `.codewikiignore`, which is still read) do not count. If the old commit is unknown (rebased away, shallow clone) the wiki counts as behind.
 
 The rest serves notes whose subject is gone or moved:
 
@@ -40,7 +40,7 @@ The rest serves notes whose subject is gone or moved:
 - `pub fn recoverable(root: &Path) -> HashSet<String>` — Vault-relative paths of the notes git can bring back as they are now: tracked, and without a change since their last commit, staged or not. Empty outside a repository.
 - `fn run(root: &Path, args: &[&str]) -> Option<String>` — private function, returns `Option<String>`; called by `changed`, `changed_files`, `head_commit`, `is_linked_worktree` and 2 more.
 - `pub fn head_commit(root: &Path) -> Option<String>` — commit id of `HEAD`, or `None` outside a repository or before the first commit.
-- `pub fn vault_is_behind(root: &Path, generated: Option<&str>) -> bool` — true when the code moved on since the vault was generated at commit `generated`. Commits that touch only what a sync never reads do not count (`cw_parse::Unlisted`): the vault itself, since committing the wiki must not make the wiki look out of date, an editor's folder, and what `.codewikiignore` names. An agent is ordered to sync a wiki that is behind, and such a sync would change nothing.
+- `pub fn vault_is_behind(root: &Path, generated: Option<&str>) -> bool` — true when the code moved on since the vault was generated at commit `generated`. Commits that touch only what a sync never reads do not count (`cw_parse::Unlisted`): the vault itself, since committing the wiki must not make the wiki look out of date, an editor's folder, and what `.codeloreignore` names. An agent is ordered to sync a wiki that is behind, and such a sync would change nothing.
 - `pub fn changed_files(root: &Path, base: &str) -> Option<Vec<String>>` — Repo-relative paths changed between `base` and `HEAD`. `None` when `base` is unknown to the repository (rebased away, shallow clone).
 - `pub fn is_linked_worktree(root: &Path) -> bool` — true when `root` is a linked worktree: its git directory is not the repository's common one. Any failure counts as false. Git 2.31 and later print both directories as absolute paths when asked with `--path-format=absolute`. An older git echoes the flag it does not know as a line of its own and prints paths relative to `root`, so that line is skipped and a relative path is read against `root`.
 - `pub fn repo_name(root: &Path) -> Option<String>` — the name of the repository at `root`, as its wiki calls it: the name of its folder. A linked worktree is a second copy of a repository in a folder named after a task, so it takes the name of its main checkout: a wiki synced in a worktree is the same wiki, and is merged back.
@@ -78,21 +78,22 @@ cargo test -p cw-wiki --test pipeline
 
 The tests in their own file run these functions against real git repositories made in temporary folders. They pin these promises:
 
-- `history_paths` keeps deleted paths, and `moves` follows a chain of renames to its last path;
+- `history_paths` keeps deleted paths, and `moves` follows a chain of renames to its last path while a plain deletion is no move;
 - a deletion that is not committed is still in `at_head`;
-- only a tracked note with no change since its last commit is `recoverable`;
+- only a tracked note with no change since its last commit, staged or not, is `recoverable`;
 - a repository inside a bigger checkout reads its own paths, not the paths of the outer one;
 - with no git repository nothing is known and nothing is recoverable, and no error shows;
-- only a change that a sync would read puts the wiki behind: a commit that touches only the vault or an ignored path does not.
+- only a change that a sync would read puts the wiki behind: a commit that touches only the vault, an editor's folder or a path `.codeloreignore` names does not, while code, a deleted source file, a change to the ignore file, an unknown base commit and a wiki never synced do.
 
-The briefing tests reach this module through the flow that orders a sync when the wiki is behind and no note waits, and through the check that a linked worktree is told from its main checkout. The retire tests in the pipeline suite use it to find gone notes that git can bring back.
+The pipeline tests of retiring notes reach the module through the sync: a deletion that is not committed keeps a note, a commit lets it wait in a retire proposal, a file that moved is followed, and a worktree gets the name of its main checkout (`repo_name` is checked there for both folders). The briefing tests reach it through the order to sync a wiki that is behind and the check that tells a linked worktree from its main checkout.
 
-Unprotected: a missing `git` program (the tests cannot remove it), git older than 2.31 with its relative paths and the echoed flag line, a rebased-away base commit or a shallow clone, and a rename moved back and forth. `repo_name` for a worktree has only the indirect check of the briefing tests.
+Unprotected: a missing `git` program, git older than 2.31 with its relative paths and the echoed flag line, and a rename moved back and forth.
 
 ## Gotchas
 
 - Commits that touch only files a sync never reads (the vault, an editor's folder, ignored paths) never make the wiki look behind. Committing the wiki must not make it stale, and an agent ordered to sync would find nothing to change.
-- `Unlisted` knows less than the real walk: it ignores `.gitignore`, a `.codewikiignore` in a folder below the root, and Go's `vendor` folder. A commit touching only such paths still counts as behind. That errs on the safe side. `Unlisted` only judges a path from its text; it reads no file, so a file removed or replaced by a folder during a scan does not touch it.
+- `Unlisted` knows less than the real walk: it ignores `.gitignore`, an ignore file in a folder below the root, and Go's `vendor` folder. A commit touching only such paths still counts as behind. That errs on the safe side. `Unlisted` only judges a path from its text and reads no file, so a file removed or replaced by a folder during a scan does not touch it.
+- Both ignore files count: `.codeloreignore` wins where the two name a path, and the legacy `.codewikiignore` is read until a later release removes it.
 - Without a HEAD (no repository, or no commit yet) the answers are `None`, and `vault_is_behind` compares the two optional values directly.
 - `changed` and `recoverable` strip the path prefix of `root` inside a bigger checkout, because `status` names paths from the top of the checkout. Without that, a repository inside a bigger one would read wrong paths.
 - Git before 2.31 does not know `--path-format=absolute`. It echoes the flag as an output line and prints relative paths. The code skips that line and reads relative paths against the root.

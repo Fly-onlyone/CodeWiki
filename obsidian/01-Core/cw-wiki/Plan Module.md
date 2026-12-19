@@ -102,15 +102,17 @@ Two inline tests sit in `crates/cw-wiki/src/plan.rs`. One pins `is_test_path`: w
 
 The other tests reach `plan` only through a full generation of fixture repositories. They hold what a reader sees of it:
 
-- which crates, modules, types, flows and integrations get notes, for Rust, React, pnpm workspace, Python and Go fixtures;
-- that a Python project without `__init__.py` files is one unit, and that notes follow a unit that changes its folder or its module path;
-- that suite notes, the `Testing` note and the nearness of tests to a crate appear as the fixtures expect;
-- that a note an agent explained keeps its place when the ranking would drop it, and moves with its subject to a new crate;
-- that a second run of an unchanged repository plans the same notes under the same names.
+- which crates, modules, types, flows and integrations get notes, for Rust, React, pnpm, Python and Go fixtures;
+- that a second run of an unchanged repository plans the same notes under the same names;
+- that a note an agent explained keeps its place when the ranking would drop it, while a note nobody explained follows the ranking;
+- that notes follow their subject when a type moves between crates or a unit changes its folder, and that a move with two possible ends carries nothing;
+- that suite notes are planned per folder, per big test file and for tests beside the code, that a suite lists at most forty files, and that a test file split into modules keeps its note;
+- that a crate with no tests of its own says whether tests of another crate lie within three steps;
+- that an explained note whose subject is gone waits in a retire proposal.
 
 The health, decisions and agent-docs suites use the plan only as the source of the notes they work on.
 
-Left unprotected: no test aims at the numeric caps on modules, types, integrations and patterns, or at the cut rule that drops the rest. The depth and message limits of startup flows are checked only on small fixtures, and the rules for C and C++ header files and .NET build files are exercised only where a fixture happens to use them.
+Left unprotected: the numeric caps on modules, types, integrations and patterns, and the cut rule that drops the rest. Startup flow limits are checked only on small fixtures, and the rules for C and C++ headers and .NET build files only where a fixture happens to use them.
 
 ## Gotchas
 

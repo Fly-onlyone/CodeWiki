@@ -44,7 +44,9 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The api and embed job tests build a `ServerConfig` with a temporary data folder, a fixed token, a no-op environment and a test `Host`. They check that the token guards every route but health, that shutdown needs the token, and that a server which is not writable gives no job route. One test builds a config for a real `serve` on port 0 and checks that the shutdown route ends it. They leave the webhook secret path mostly outside these two files, and nothing checks that real process environment reading works, since tests replace `env`.
+The api and embed job tests build a `ServerConfig` with a temporary data folder, a fixed token, a no-op environment and a test `Host`. They check that the token guards every route but health, that shutdown needs the token, and that a server which is not writable gives no job route (the embed job tests). Two tests build a config for a real `serve` on port 0: one checks that the shutdown route ends it, the other that a backend that starts behind tries its embedding once.
+
+They leave the webhook secret path outside these two files (every test sets `webhook_secret` to `None`), and nothing checks that real process environment reading works, since tests replace `env`. `settings_writable: true` is the only value the API tests use; the refusal is checked by the job tests.
 
 ## Gotchas
 

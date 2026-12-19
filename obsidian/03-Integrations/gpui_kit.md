@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-GPUI Kit (`gpui_kit`) is the user interface toolkit of the desktop app. One dependency brings GPUI (the GPU-drawn UI framework with windows, elements, styling and animation), base helpers such as markdown and text, ready components (inputs, scroll areas, a title bar, a theme), and default assets. The UI source files of `codewiki-app` import from it. Version 1.0.0 runs on Zed's published GPUI 0.3.0. The app also uses the `gpui-mui` crate (GPUI MUI 0.3.1), its port of Material UI. That crate lives in its own repository, is published on crates.io, depends on `gpui_kit` and on the motion crate `gpui-kinetic` (GPUI Kinetic 0.2.1), and is re-exported by the app as `crate::mui`. Buttons, checkboxes, tabs, selects, autocomplete and the app's springs and entrances sit in those two crates on top of the kit.
+GPUI Kit (`gpui_kit`) is the user interface toolkit of the desktop app. One dependency brings GPUI (the GPU-drawn UI framework with windows, elements, styling and animation), base helpers such as markdown and text, ready components (inputs, scroll areas, a title bar, a theme), and default assets. The UI source files of `codelore-app` import from it. Version 1.0.0 runs on Zed's published GPUI 0.3.0. The app also uses the `gpui-mui` crate (GPUI MUI 0.3.1), its port of Material UI. That crate lives in its own repository, is published on crates.io, depends on `gpui_kit` and on the motion crate `gpui-kinetic`, and is re-exported by the app as `crate::mui`. Buttons, checkboxes, tabs, selects, autocomplete and the app's springs and entrances sit in those two crates on top of the kit.
 
 ## Used for
 
@@ -25,7 +25,7 @@ Imported by 21 source files. Main users:
 
 ## Configuration
 
-- `crates/codewiki-app/Cargo.toml` — declares the dependency: version `=1.0.0`, locked `1.0.0`
+- `crates/codelore-app/Cargo.toml` — declares the dependency: version `=1.0.0`, locked `1.0.0`
 
 ## Wire-up
 

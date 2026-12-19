@@ -61,12 +61,12 @@ cargo test -p cw-wiki --test pipeline
 The inline tests call the parsers on literal text and compare the `Library` lists they return:
 
 - `parse_vcpkg` reads bare names and objects with `version>=`, keeps the overrides and the baseline, and gives an empty `Vcpkg` for text that is not JSON. A dependency that names a platform is still listed.
-- The Conan readers return names and versions with the user, channel and revision cut off. They cover `[requires]` of a `conanfile.txt` while skipping `[tool_requires]`, a `conanfile.py` with a class attribute, a tuple or a `requirements()` call, and a `conan.lock` with both `requires` and `build_requires`. A commented-out requirement and a version range are not taken.
-- `names_library` accepts the evident pairs (`boost` and `Boost`, `nlohmann` and `nlohmann_json`, `Eigen` and `Eigen3`) and refuses the weak ones (`gmock` for `GTest`, a one-letter name, `lib` for `libpng`).
+- The Conan readers return names and versions with the user, channel and revision cut off. They cover `[requires]` of a `conanfile.txt` while skipping `[tool_requires]`, a `conanfile.py` with a class attribute, a tuple or a `requirements()` call, and a `conan.lock` with both `requires` and `build_requires`. A commented-out requirement and a version range such as `zlib/[>=1.2 <2]` are not taken.
+- `names_library` accepts the evident pairs (`boost` and `Boost`, `nlohmann` and `nlohmann_json`, `Eigen` and `Eigen3`, `gtest` and `GTest`) and refuses the weak ones (`gmock` for `GTest`, a one-letter name, `lib` for `libpng`).
 
-The `pipeline` tests of `cw-wiki` run whole scans, so this module is exercised end to end. Only the language tests of that suite mention a `vcpkg.json` at all, and they check the written notes, not the parsed lists. The explained-notes and unit tests of the same suite reach this code through the scan and do not read manifests.
+The wiki tests reach this module only in one place: the C and C++ project of `crates/cw-wiki/tests/pipeline/languages_b.rs` has a `vcpkg.json`, and its test checks that the written notes list vcpkg dependencies. The parsed lists are not compared there. The explained-note and unit tests in `explained.rs` and `js_python_units.rs` use other languages and never read these manifests.
 
-Left unprotected: a `conanfile.py` that builds a requirement from a variable, a `conanfile.txt` with an option section after `[requires]`, a vcpkg object with both `version>=` and `version`, and the family rule for names beyond the listed pairs. Nothing tests how a read failure of a file is handled; that sits with the caller.
+Left unprotected: the Conan files in a whole scan, a `conanfile.py` that builds a requirement from a variable, a `conanfile.txt` with an option section after `[requires]`, a vcpkg object with both `version>=` and `version`, and the family rule for names beyond the listed pairs. How a failed read of a file is handled sits with the caller and has no test here.
 
 ## Gotchas
 

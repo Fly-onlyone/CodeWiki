@@ -4,7 +4,7 @@ tags: [core, cw-wiki, module]
 
 # Own Project Tests Module
 
-> Module `cw_wiki::briefing::own_project_tests` defining 27 items, including `note`, `card`, and `NOTE`.
+> Module `cw_wiki::briefing::own_project_tests` defining 28 items, including `note`, `card`, and `NOTE`.
 
 ## What it does
 
@@ -29,7 +29,7 @@ Helpers build the inputs. `call` makes a hook input from a tool name and its inp
 - `fn a_card_starts_with_the_label_and_holds_what_the_note_says()` — private function.
 - `fn project_with_notes(root: &Path, hash: &str)` — A vault in `root` with one note `Serve Module` that cites `src/serve.rs` as it is now, and one crate note that cites it too.
 
-And 19 more private items with no comment.
+And 20 more private items with no comment.
 
 ## Depends on
 
@@ -37,14 +37,14 @@ And 19 more private items with no comment.
 - [[Card Module]] — uses `CARD_LIMIT`, `Card`, `IMPORTERS_LISTED`, `Importers`
 - [[cw-core]] — uses `VAULT_DIR`
 - [[Hash Module]] — uses `source_hash`
+- [[Briefing Module]] — uses `legacy_notice`
 - [[Key]] — uses `path`
 - [[NoteEntry]] — uses `NoteEntry`
 - [[SourceRef]] — uses `SourceRef`
-- [[VaultMeta]] — uses `save`
 
 ## Tested by
 
-21 tests inline in `crates/cw-wiki/src/briefing/own_project_tests.rs`.
+22 tests inline in `crates/cw-wiki/src/briefing/own_project_tests.rs`.
 
 ```sh
 cargo test -p cw-wiki --lib briefing::own_project_tests::
@@ -52,12 +52,13 @@ cargo test -p cw-wiki --lib briefing::own_project_tests::
 
 ## What the tests protect
 
-These tests hold in place: patch parsing; which tools edit for each host; which commands count as a search; the search reminder; path resolution that never looks at another machine; which note is chosen for a file; the card layout, with the label first, what the note says, a line when the note is older than the file, and facts-only notes; the cut order at the cap, `Tested by` first and the label never cut; protection against a note that mimics the hook's lines; the importers from the backend; and a vault that gives or does not give a note, stale or not. They do not exercise the hook through a real agent.
+These tests hold in place: patch parsing; which tools edit for each host; which commands count as a search; the search reminder, also for the plugin from before the rename; the notice that tells an old session about the renamed plugin; path resolution that never looks at another machine; which note is chosen for a file; the card layout, with the label first, what the note says, a line when the note is older than the file, and facts-only notes; the cut order at the cap, `Tested by` first and the label never cut; protection against a note that mimics the hook's lines; the one-line form of a card; the importers from the backend; and what a vault gives for a file: a note, a stale note, an empty hash that is never stale, no note, and an error for a damaged notes file. They do not exercise the hook through a real agent.
 
 ## Gotchas
 
 - The tests that touch the vault write to a temporary folder and hash real files, so they depend on the file hash function; a change of hashing breaks the stale tests.
 - The note text used is a fixed constant; changing a card section name in the code changes these results.
+- Several asserts compare whole sentences, such as the label and the notice for the renamed plugin, so a change of wording in the code fails them on purpose.
 
 ## See also
 

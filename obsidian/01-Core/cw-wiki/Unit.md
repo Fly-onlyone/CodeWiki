@@ -16,7 +16,11 @@ Describes one top-level part of a repository: a Rust crate, a Python package or 
 
 ## How it works
 
-[[Units Module]] fills the fields in `discover`. The `name` is a stable key from which note ids are made. The `package` is the name shown to readers. The `slug` is the safe folder and tag name. `root` is the module every other module of the unit nests in, and `strip` says how many leading path segments carry no meaning inside the unit. `manifests` lists build files, the main one first, with their text. `lock` holds the lock file apart, so it does not count among the files a note describes; for a Gradle module with Kotlin files it is the version catalog. `entries` lists the symbols where execution starts, and `scripts` the script names from `package.json`. `pm` names the package manager of a JavaScript unit. `tests` is true when the unit is a project of tests. `is_rust` tells the language. `declares` returns the manifests that mention a package name as a whole word, ignoring case. [[Units]] holds the list.
+[[Units Module]] fills the fields in `discover`. The `name` is a stable key, unique in the repository, from which note ids are made. The `package` is the name shown to readers. The `slug` is the safe folder and tag name. `dir` is the folder of the unit, empty for the repository root. `description`, `deps` (names of units and outside packages it depends on), `has_lib` and `has_bin` describe what the unit builds, and `language` says which language it is.
+
+`root` is the module every other module of the unit nests in, and `strip` says how many leading path segments carry no meaning inside the unit. `manifests` lists build files, the main one first, with their text; the text is empty when the file was not read. `lock` holds the lock file apart, so it does not count among the files a note describes; for a Gradle module with Kotlin files it is the version catalog. `entries` lists the symbols where execution starts, each marked when it is the unit's one obvious way in, and `scripts` the script names from `package.json`. `pm` names the package manager of a JavaScript unit. `tests` is true when the unit is a project of tests. `is_rust` tells the language.
+
+`declares` returns the manifests that mention a package name as a whole word, ignoring case. A letter, a digit, `_` or `-` next to the name makes it part of a longer word. [[Units]] holds the list and finds the unit of a symbol or a file.
 
 ## Items
 
@@ -48,16 +52,16 @@ Members:
 
 20 tests inline in `crates/cw-wiki/src/units.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 - and 3 more
 
 ```sh
 cargo test -p cw-wiki --lib units::tests::
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
@@ -74,10 +78,11 @@ Left unprotected: `declares` is checked only on a few strings and never against 
 ## Gotchas
 
 - `root` can be `None`. The planner then picks the largest top modules to stand for the unit.
-- `declares` is a text match, not a parse. It cannot tell a dependency from a comment that names it.
+- `declares` is a text match, not a parse. It cannot tell a dependency from a comment that names it. A name that is part of a longer dashed or underscored name does not match.
 - `manifests` text is empty when the file was not read.
 - A unit with `tests` set has no notes about its code. Its files count as test code.
-- `lock` and `pm` are `None` for most units. Only some languages fill them.
+- `lock` and `pm` are `None` for most units. Only some languages fill them; `pm` is only for JavaScript and TypeScript units with a `package.json`.
+- One unit never mixes language families, but Java and Kotlin share a unit, and C and C++ share one.
 
 ## See also
 

@@ -8,7 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-Remembers, for each repository, the last commit an agent hook judged. With auto explaining on, `codewiki hook stop` orders a sync when the wiki is behind the code, and `codewiki hook session-start` does the same at the start of a session. The stop hook runs at the end of every turn, so it must ask once for each commit and not again. Without this memory, an agent that declined, a sync that failed or a backend that is down would be ordered again at every turn.
+Remembers, for each repository, the last commit an agent hook judged. With auto explaining on, `codelore hook stop` orders a sync when the wiki is behind the code, and `codelore hook session-start` does the same at the start of a session. The stop hook runs at the end of every turn, so it must ask once for each commit and not again. Without this memory, an agent that declined, a sync that failed or a backend that is down would be ordered again at every turn.
 
 One small text file for each repository, in the `hook-head` folder of the data directory, holds the commit: either ordered for, or found not to be behind. It is the one thing a hook writes, and it is never in the repository.
 
@@ -53,13 +53,14 @@ cargo test -p cw-core --lib hook_head::
 
 The tests inside `crates/cw-core/src/hook_head.rs` hold these promises:
 
-- The commit judged last is kept for each repository on its own, so saving for one repository never changes what another loads.
+- The commit judged last is kept for each repository on its own, so saving for one repository never changes what another loads. A later commit replaces an earlier one, and trailing newlines are dropped.
+- After saving, the `hook-head` folder holds one `.txt` file for each repository and no draft, and nothing is written inside a repository.
 - A file that holds nothing, or only blanks, reads as no commit.
-- A data folder that cannot be made gives an error from `save`.
+- A data folder that cannot be made gives an error from `save`, and `load` then gives none.
 
-They run against a temporary data folder, so they do not touch the real one.
+They run against a folder under the system's temporary folder, so they do not touch the real data folder.
 
-Left unprotected: the draft and rename step that keeps a reader from seeing half a file, the case of two hooks writing at once, and the choice of `load` to hide a read error as `None`. No integration test runs the stop or session-start hooks against this module.
+Left unprotected: that a reader never sees half a file during the rename, the case of two hooks writing at once, and the choice of `load` to hide a read error as `None`. No integration test runs the stop or session-start hooks against this module.
 
 ## Gotchas
 

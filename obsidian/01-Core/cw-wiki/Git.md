@@ -55,13 +55,13 @@ Members:
 
 3 tests inline in `crates/cw-wiki/src/gone.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - and 9 more
 
 ```sh
 cargo test -p cw-wiki --lib gone::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test decisions
@@ -72,19 +72,19 @@ cargo test -p cw-wiki --test explanations
 
 No test builds this view alone. It is reached through the sync decisions of [[Gone Module]], so the tests protect what those decisions promise when git is asked.
 
-Inline tests in `crates/cw-wiki/src/gone.rs` hold the folder search (`nearest_held_folder` gives the first parent folder in the history set), the shape a code span needs to count as a path, and that a move changes only the moved path and only inside a code span.
+Inline tests in `crates/cw-wiki/src/gone.rs` hold the folder search (`nearest_held_folder` gives the first parent folder in the history set, and none for a path in the root or under an unknown folder), the shape a code span needs to count as a path, and that a move changes only the moved path and only inside a code span.
 
-The pipeline and briefing tests make real git repositories and pin the results that depend on these answers:
+The retire tests in the pipeline suite make real git repositories and pin the results that depend on these answers:
 
-- a hand-written note about deleted code waits in one retire proposal, and a note whose links all lead nowhere waits too;
-- written work outlives its subject until the deletion is committed, and goes once it is;
-- without git the written work stays;
-- a note that git cannot bring back stays;
-- when a file moves, the note follows it, and git names the end of a move that had several possible ends.
+- a hand-written note about deleted code waits in one retire proposal once the deletion is committed, and stays while it is not;
+- a note about a placeholder under a folder that is gone waits, and not when the folder's deletion is uncommitted or the folder still exists;
+- a note whose links all lead nowhere waits too;
+- a note changed after the proposal is not deleted by approving it, because git does not hold it as it is;
+- when a file moves, the note follows it.
 
-The plugin, agent-docs, decisions, health and explanation suites run syncs and submits on repositories where no subject is gone, so they reach this view without asking it anything that matters: a break in it would not show there. In particular the submit tests, which write explained notes and pictures, do not check that git holds a note's picture.
+The plugin, agent-docs, decisions, briefing and explanation suites run syncs and submits on repositories where no subject is gone, so they reach this view without asking it anything that matters: a break in it would not show there. In particular the submit tests, which write explained notes and pictures, do not check that git holds a note's picture.
 
-Unprotected: the once-only caching of each answer (a test would not notice a git command run twice), the condition that a note's picture must also be held by git, and `changed` being `None` outside a repository are not asserted alone.
+Unprotected: the once-only caching of each answer (a test would not notice a git command run twice), the condition that a note's picture must also be held by git, and `changed` being `None` outside a repository.
 
 ## Gotchas
 

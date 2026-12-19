@@ -8,10 +8,10 @@ tags: [moc, architecture]
 
 ## Notes
 
-- [[codewiki Startup Flow]] — call sequence from the `main` entry point of `codewiki` across 10 parts of the codebase.
-- [[codewiki-app Startup Flow]] — call sequence from the `main` entry point of `codewiki-app` across 13 parts of the codebase.
-- [[codewiki-mcp Startup Flow]] — call sequence from the `main` entry point of `codewiki-mcp` across 5 parts of the codebase.
-- [[Crate Dependency Flow]] — how the 18 packages of the repository depend on each other, from entry points down to shared foundations.
+- [[codelore Startup Flow]] — call sequence from the `main` entry point of `codelore` across 11 parts of the codebase.
+- [[codelore-app Startup Flow]] — call sequence from the `main` entry point of `codelore-app` across 13 parts of the codebase.
+- [[codelore-mcp Startup Flow]] — call sequence from the `main` entry point of `codelore-mcp` across 9 parts of the codebase.
+- [[Crate Dependency Flow]] — how the 19 packages of the repository depend on each other, from entry points down to shared foundations.
 
 ## See also
 

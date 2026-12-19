@@ -55,10 +55,11 @@ Members:
 
 ## Depends on
 
-- [[Registry Module]] — uses `Place`, `RegistryEntry`, `Stored`, `StoredRef`
+- [[Registry Module]] — uses `Place`, `Stored`, `StoredRef`, `folder`
 - [[Error Module]] — uses `Result`
 - [[Error]] — uses `invalid`
 - [[NoteKind]] — uses `NoteKind`
+- [[RegistryEntry]] — uses `RegistryEntry`
 
 ## Used by
 
@@ -75,14 +76,14 @@ Members:
 
 6 tests inline in `crates/cw-vault/src/registry.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`
 - and 10 more
 
 ```sh
 cargo test -p cw-vault --lib registry::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 cargo test -p cw-server --test api
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test decisions
@@ -96,10 +97,9 @@ The inline tests work on a sample vault (home map, two folder maps, one ordinary
 - Resolution: a name resolves from any note; `_index` means the note's own folder map, and from a map note the parent's map; `_HOME` means the root map; a path with a slash resolves by path; an unknown name and a bare `_index` from a note outside any folder give nothing.
 - Uniqueness: a second ordinary note with the same name in another folder is refused. `reserve` hands out the title, then the title with the folder's last segment, then a counter, and records each choice.
 - Lookup by id: it gives what a scan of the entries gives, for a missing id and an empty one too. This holds after an entry is replaced by another id at the same path, when one id sits under two names and a map, after `reserve`, and after a registry is written and read back.
-- Name cleaning: `sanitize_name` strips characters that are unsafe in file names and collapses spaces.
-- Saving: a registry written as JSON reads back equal.
+- Saving: a registry written as JSON reads back equal, and `Debug` prints the two maps alone.
 
-The larger suites reach the registry only as a side effect. The manifest save derives `registry.json` from the note entries, so every test that saves a vault runs it, and the submit tests rely on it to refuse a link to a missing note. One submit test makes the save fail by putting a folder where `registry.json` belongs, and checks that the note is put back as it was. None of them checks a registry rule by itself.
+The larger suites reach the registry only as a side effect. The manifest save derives `registry.json` from the note entries, so every test that saves a vault runs it, and the submit tests rely on it to refuse a link to a missing note. One submit test makes the save fail by putting a folder where `registry.json` belongs, and checks that the note, its pictures and its record are put back as they were. The API, briefing, decision and plugin tests check no registry rule by themselves.
 
 Unprotected: lookups that differ only in letter case, `by_name` and `contains_name` alone, the order of `entries`, and reading a damaged or older registry file.
 

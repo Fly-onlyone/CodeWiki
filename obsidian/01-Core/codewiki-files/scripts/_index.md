@@ -8,10 +8,11 @@ tags: [moc, core, scripts]
 
 ## Notes
 
-- [[Scripts Folder]] — PowerShell and Batch source folder `scripts` of `CodeWiki` with 32 source files, mapped at file level.
+- [[Scripts Folder]] — PowerShell and Batch source folder `scripts` of `CodeWiki` with 38 source files, mapped at file level.
 
 ## Folders
 
+- [[01-Core/codewiki-files/scripts/icon/_index|icon]] — 1 notes
 - [[01-Core/codewiki-files/scripts/vm/_index|vm]] — 2 notes
 
 ## See also

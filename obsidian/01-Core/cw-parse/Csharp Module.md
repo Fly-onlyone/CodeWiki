@@ -86,9 +86,11 @@ Left unprotected: no test checks the default access level of members in each kin
 ## Gotchas
 
 - A `global using` is recorded with an empty scope. The scan applies it to every namespace. Other imports are stored as written, and the scan decides later which ones name repository namespaces.
-- Members with no modifier get the default of the enclosing context, so the result depends on what the member sits in.
-- If a file has a namespace, the module symbol comes from the namespace itself. Only a file with no namespace gets an explicit module symbol.
-- Because properties and fields are not symbols, a dead-code or usage view will not list them.
+- Members with no modifier get the default of the enclosing context: private in a class or struct, public in an interface or enum, and crate level at the top of a file. An explicit interface implementation is always public.
+- Every namespace declaration gets a module symbol on its own line, nested ones under their joined name, and a file-scoped namespace applies to everything after it. A file with no namespace gets one module symbol named from its folder.
+- `internal` and `protected` both map to crate level, so the model cannot tell them apart.
+- Because properties, events, indexers and plain fields are not symbols, a dead-code or usage view will not list them. The types they mention are still counted for the owner type.
+- A bare lowercase name in an expression is taken for a variable and recorded nowhere; only capitalized names count as value references.
 
 ## See also
 

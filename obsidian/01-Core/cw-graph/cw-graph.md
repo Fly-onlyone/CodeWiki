@@ -4,11 +4,11 @@ tags: [core, cw-graph]
 
 # cw-graph
 
-> Graph construction, metrics, community detection and layout for CodeWiki.
+> Graph construction, metrics, community detection and layout for CodeLore.
 
 ## What it does
 
-`cw-graph` is the graph math of CodeWiki. It builds a directed weighted graph from the resolved edges of a repository, then measures it: importance, cycles, bridges, shortest routes, communities and a 2D layout for drawing. It has no knowledge of files or databases and does no input or output, so it is small and easy to test. Every algorithm is deterministic: the same input gives the same output, so generated notes and stored layouts do not churn.
+`cw-graph` is the graph math of CodeLore. It builds a directed weighted graph from the resolved edges of a repository, then measures it: importance, cycles, bridges, shortest routes, communities and a 2D layout for drawing. It depends only on `cw-core`, has no knowledge of files or databases and does no input or output, so it is small and easy to test. Every algorithm is deterministic: the same input gives the same output, so generated notes and stored layouts do not churn.
 
 ## Source
 
@@ -38,9 +38,11 @@ cargo test -p cw-graph
 
 ## What the tests protect
 
-The crate's own tests are small checks on hand-made graphs, one group for each module. They hold the promises that the rest of CodeWiki relies on: graph building is deterministic and merges edges, PageRank sums to 1 and favours what is depended on, cycles are found, betweenness finds a bridge, communities separate two linked groups, and the layout is repeatable and finite.
+The crate's own tests are small checks on hand-made graphs, one group for each module. They hold the promises that the rest of CodeLore relies on: graph building is deterministic and merges edges, PageRank sums to 1 and favours what is depended on, cycles are found, betweenness finds a bridge, communities separate two linked groups, and the layout is repeatable and finite.
 
 The wiki crate's tests then run these pieces on real small repositories, as part of building notes, reports and refactor plans.
+
+The crate root `crates/cw-graph/src/lib.rs` only re-exports and has no test of its own.
 
 What they leave unprotected: results on large graphs, weights, and the sampling used for big repositories. Nothing compares output against a known good answer for a repository-sized graph, so a change that keeps the small cases right but alters rankings at scale would pass.
 

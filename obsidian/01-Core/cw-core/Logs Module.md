@@ -8,9 +8,9 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-Gives every CodeWiki program a log file. The desktop app and the backend it starts have no console, so without files their reports would be lost. Each program appends to `<log dir>/<name>.log`. Past 1 MB (`LIMIT`) the file is moved to `<name>.old.log`, replacing the older one, so at most two files per program exist. A program run from a terminal also sees the lines on standard error.
+Gives every CodeLore program a log file. The desktop app and the backend it starts have no console, so without files their reports would be lost. Each program appends to `<log dir>/<name>.log`. Past 1 MB (`LIMIT`) the file is moved to `<name>.old.log`, replacing the older one, so at most two files per program exist. A program run from a terminal also sees the lines on standard error.
 
-The module also keeps secrets out of the files. Below Info, only records of CodeWiki's own crates and GPUI are kept, whatever level is chosen.
+The module also keeps secrets out of the files. Below Info, only records of CodeLore's own crates and GPUI are kept, whatever level is chosen. One record is dropped on purpose at any level: gpui's failure to load the probe font family, which fails by design.
 
 ## Source
 
@@ -18,63 +18,62 @@ The module also keeps secrets out of the files. Below Info, only records of Code
 
 ## How it works
 
-`init` (or `init_with`) builds a `Logger`, sets its level from `CODEWIKI_LOG` or the default given, and installs it as the process logger. It also wraps the panic hook so every panic is logged first, then passed on. A start line with the version, arguments and pid is logged. `init_with` lets [[cw-telemetry]] wrap the file logger inside one that also sends records to Sentry.
+`init` (or `init_with`) builds a `Logger`, sets its level from `CODELORE_LOG` (or the legacy `CODEWIKI_LOG`) or the default given, and installs it as the process logger. It also wraps the panic hook so every panic is logged first, then passed on. A start line with the version, arguments and pid is logged. `init_with` lets [[cw-telemetry]] wrap the file logger inside one that also sends records to Sentry. Records made before a logger exists, such as the move of the data folder, are held and written at install.
 
-`init_console` installs a logger that prints only to standard error, for a command run in a terminal. The `codewiki` program uses it for all commands but `serve`.
+`init_console` installs a logger that prints only to standard error, for a command run in a terminal.
 
-`dir` is `CODEWIKI_LOG_DIR` (made absolute, so a program started elsewhere finds it) or `<data dir>/logs` from [[Paths Module]]. `path(name)` adds the file name.
+`dir` is `CODELORE_LOG_DIR` (or the legacy `CODEWIKI_LOG_DIR`, made absolute so a program started elsewhere finds it) or `<data dir>/logs` from [[Paths Module]]. A legacy variable that only names the old default log folder is read as the default, so it follows the data folder's move. `path(name)` adds the file name.
 
 The level lives in an atomic cell, so `set_level` can change it while the program runs and also sets the `log` crate's maximum level.
 
-Every record passes two checks in `Logger::enabled`: the record's level must be at or above the chosen level, and `kept` must allow it. `kept` allows every record at Info and above. Below Info (Debug, Trace) it allows only targets whose first crate name is `codewiki`, `openui_lang`, `gpui`, or starts with `codewiki_`, `cw_` or `gpui_` (function `own`). So an HTTP client such as `ureq`, which at Debug and Trace writes request addresses with query strings and every byte sent, never reaches the file. That would include the backend token, an embedding server key and note text.
-
-Every line is `timestamp level target: message`, with a UTC timestamp in milliseconds.
+Every record passes `Logger::enabled`: its level must be at or above the chosen level, and `kept` must allow it. `kept` allows every record at Info and above. Below Info it allows only targets whose first crate name is `codelore`, `openui_lang`, `legacy_names` or `gpui`, or starts with `codelore_`, `cw_` or `gpui_`. So an HTTP client such as `ureq`, which at Debug and Trace writes request addresses and every byte sent, never reaches the file. Every line is `timestamp level target: message`, with a UTC timestamp in milliseconds.
 
 ## Items
 
 - `pub const LIMIT: u64` — largest a log file grows before it is moved aside.
 - `pub const LOG_DIR_ENV: &str` — environment variable naming the folder of the log files. A relative path is taken from the working folder.
 - `pub const LEVEL_ENV: &str` — environment variable setting the level: `error`, `warn`, `info`, `debug`, `trace` or `off`.
-- `pub fn dir() -> PathBuf` — the folder of the log files: `CODEWIKI_LOG_DIR` when set, otherwise `<data dir>/logs`.
-- `fn dir_from(value: Option<OsString>) -> PathBuf` — private function, returns `PathBuf`; called by `dir`.
+- `pub fn dir() -> PathBuf` — the folder of the log files: `CODELORE_LOG_DIR` (or the legacy `CODEWIKI_LOG_DIR`) when set, otherwise `<data dir>/logs`.
 - `pub fn path(name: &str) -> PathBuf` — the log file of program `name`: `<log dir>/<name>.log`.
 - `pub fn open(path: &Path) -> io::Result<File>` — open the log at `path` for appending, creating its folder, after moving it aside when it is over `LIMIT`.
 - `pub fn rotate(path: &Path) -> bool` — move `path` to `<name>.old.log` beside it when it is over `LIMIT`. Returns whether it was moved. The file must not be open in this process, or Windows refuses the move.
-- `struct Level` — the level of a logger, which can change while the program runs.
-- `struct Logger` — A `log` logger that appends to a file and echoes to standard error.
-- `pub fn level_from(value: Option<&str>, default: LevelFilter) -> LevelFilter` — the level named by `value` (the value of `CODEWIKI_LOG`), or `default` when it is unset or unknown.
-- `pub fn level_named(name: &str) -> Option<LevelFilter>` — the level `name` names, as `CODEWIKI_LOG` and the settings spell it.
-- `pub fn level_name(level: LevelFilter) -> &'static str` — the name of `level`, as `CODEWIKI_LOG` and the settings spell it.
-- `pub fn level_in_env() -> Option<LevelFilter>` — the level `CODEWIKI_LOG` names, when it names one. It wins over a level the program would choose itself.
+- `pub const FONT_PROBE_FAMILY: &str` — the family `gpui-component` asks gpui for on purpose, to learn the fallback font (`theme/mono_font.rs`, `MISSING_FONT_FAMILY`).
+- `pub fn is_font_probe(record: &Record) -> bool` — whether a record is gpui's `failed to load font` about `FONT_PROBE_FAMILY` (`text_system.rs`, target `gpui::text_system`): a probe that fails by design, noise in the log and in the trail of a report. A real missing font is another record and stays.
+- `pub fn level_from(value: Option<&str>, default: LevelFilter) -> LevelFilter` — the level named by `value` (the value of `CODELORE_LOG`), or `default` when it is unset or unknown.
+- `pub fn level_named(name: &str) -> Option<LevelFilter>` — the level `name` names, as `CODELORE_LOG` and the settings spell it.
+- `pub fn level_name(level: LevelFilter) -> &'static str` — the name of `level`, as `CODELORE_LOG` and the settings spell it.
+- `pub fn level_in_env() -> Option<LevelFilter>` — the level `CODELORE_LOG` names, when it names one. It wins over a level the program would choose itself.
+- `pub fn level_set_by() -> Option<String>` — the variable that sets the level (`level_in_env`): `CODELORE_LOG`, or `CODEWIKI_LOG` when only that one names a level.
 - `pub fn current_level() -> LevelFilter` — the level of the installed logger: records at it and above are kept.
 - `pub fn set_level(level: LevelFilter)` — change the level of the logger `init` installed, from the next record on. Nothing happens in a program that installed none.
-- `pub fn init(name: &str, default: LevelFilter) -> Option<PathBuf>` — send the `log` records of program `name` at `default` and above (or at the level in `CODEWIKI_LOG`) to `<log dir>/<name>.log` and to standard error, and log every panic. Call first in `main`. Returns the file's path, or `None` when the folder is not writable (the records then go to standard error only) or a logger was installed already.
+- `pub fn init(name: &str, default: LevelFilter) -> Option<PathBuf>` — send the `log` records of program `name` at `default` and above (or at the level in `CODELORE_LOG`) to `<log dir>/<name>.log` and to standard error, and log every panic. Call first in `main`. Returns the file's path, or `None` when the folder is not writable (the records then go to standard error only) or a logger was installed already.
 - `init_with` — `init`, with the file logger passed through `wrap` before it is installed: `cw-telemetry` puts it inside the logger that also hands records to Sentry. The level stays the file logger's, so `set_level` still changes it.
-- `pub fn init_console(default: LevelFilter)` — send `log` records at `default` and above (or at the level in `CODEWIKI_LOG`) to standard error only, for a command run in a terminal.
+- `pub fn init_console(default: LevelFilter)` — send `log` records at `default` and above (or at the level in `CODELORE_LOG`) to standard error only, for a command run in a terminal.
 - `pub fn timestamp(time: SystemTime) -> String` — `time` in UTC as `2026-11-13T20:03:13.123Z`, the form every log line starts with.
 
-And 10 more items.
+And 18 more items.
 
 ## Depends on
 
+- [[Paths Module]] — uses `data_dir`, `default_data_dir_in`, `default_folders`, `moving`
+- [[Env Module]] — uses `set_name_with`, `var_os_with`, `var_with`
 - [[cw-core]] — uses `VERSION`
-- [[Paths Module]] — uses `data_dir`
 - [[Resolved]] — uses `load`
 
 ## Used by
 
 - [[cw-client]] — from `a_request_leaves_no_token_query_or_body_in_the_log`, `answering_backend`, `echoing_backend`, `guarded_backend`
-- [[codewiki-app]] — from `connect`, `main`, `open_logs`, `run_settings_action`
-- [[cw-telemetry]] — from `flush`, `init`
-- [[codewiki]] — from `main`
-- [[codewiki-mcp]] — from `start`
+- [[codelore-app]] — from `connect`, `main`, `open_logs`, `run_settings_action`
+- [[cw-telemetry]] — from `flush`, `init`, `map_record`
+- [[codelore]] — from `main`
+- [[codelore-mcp]] — from `start`
 - [[cw-embed]] — from `answer`
 - [[cw-server]] — from `stand_in`
-- [[Proposal Module]] — from `now`
+- [[Local Module]] — from `serve_command`
 
 ## Tested by
 
-18 tests inline in `crates/cw-core/src/logs.rs`.
+21 tests inline in `crates/cw-core/src/logs.rs`.
 
 - [[Tests of cw-client]] — `crates/cw-client/tests/log_secrets.rs`
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
@@ -92,15 +91,15 @@ cargo test -p cw-server --test api
 The unit tests inside `crates/cw-core/src/logs.rs` hold most of the module:
 
 - Timestamps are UTC to the millisecond.
-- A log file is made with its folder and appended to; each program has its own file; the folder is the data folder unless `CODEWIKI_LOG_DIR` names one.
+- A log file is made with its folder and appended to, and each program has its own file. The folder is the data folder unless `CODELORE_LOG_DIR` names one; the legacy name works alone and the new one wins. The old default log folder named under the legacy name counts as the default.
 - A full file is moved aside and the older copy dropped, a file under the limit stays, a failed move is tried again only after more growth, and a file held elsewhere is kept and appended to.
-- The level comes from the environment or the default, changes while the logger runs, and has one name everywhere.
-- Below Info only CodeWiki's own records are kept, every crate of the workspace counts as its own, and another crate's details never reach the file.
-- A logger without a file only prints.
+- The level comes from the environment (new name, then legacy) or the default, changes while the logger runs, and has one name everywhere.
+- Below Info only CodeLore's own records are kept, every crate of the workspace counts as its own, and another crate's details never reach the file.
+- The probe font failure is not written, and a real missing font is.
 
-`crates/cw-client/tests/log_secrets.rs` runs a real request against a local fake server at Trace level and checks that the log holds no token, query or body. This is the end to end proof of the secret filter.
+`crates/cw-client/tests/log_secrets.rs` runs a real request against a local fake server at Trace level and checks that the log holds no token, query or body and no line from `ureq` or `rustls`. This is the end to end proof of the secret filter.
 
-`crates/cw-embed/tests/wire.rs` and `crates/cw-server/tests/api/settings.rs` reach the logger only because the programs under test use it. The settings tests call the HTTP routes of a test server, with stand-in embedding servers, and check what the routes save and answer. They name no log folder, file or level, and I found no check about logs in them or in the wire tests.
+The tests in `crates/cw-embed/tests/wire.rs` and `crates/cw-server/tests/api/settings.rs` reach the logger only because the programs under test use it. They name no log folder, file or level, and I found no check about logs in them.
 
 Left unprotected: the panic hook, the start line text, `init_with` with a wrapper, and `init_console`.
 

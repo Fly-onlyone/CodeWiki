@@ -65,16 +65,16 @@ cargo test -p cw-server --test embed_job
 
 No test names `AppState`. Both integration test files build one through `router` or `serve` and drive the backend with real requests, so they hold what the shared state makes possible.
 
-The API tests hold in place:
+The tests in `crates/cw-server/tests/api/repos.rs` hold in place:
 
-- Every route except health needs the token, and a backend that listens beyond this machine refuses settings changes.
-- Shared state across requests: a registered repository is seen by the next request, an update shows in the status only while it runs, and claims and `notes_rev` are shared between two agents asking in turn.
+- Every route except health needs the token.
+- Shared state across requests: a registered repository is seen by the next request, and an update shows in the status only while it runs, even one that failed.
 - A repository whose folder is gone drops out of the status counts, and a linked worktree whose folder is gone is forgotten when the list is read.
-- `POST /v1/shutdown` ends `serve`.
+- `POST /v1/shutdown` ends `serve`, through the `stop` signal.
 
-The embedding job tests hold the job state in `jobs`: one job at a time, a cancel that stores its first batch and stops, a failed job that says why, a Test that succeeds starting the embedding again, and a backend that starts behind trying once. They also check that a backend listening beyond this machine answers no job route.
+The embedding job tests in `crates/cw-server/tests/embed_job.rs` hold the job state in `jobs`: one job at a time, a cancel that stores its first batch and stops, a failed job that says why, a Test that succeeds starting the embedding again, and a backend that starts behind trying once. They also check that a backend listening beyond this machine answers no job route.
 
-Left unprotected: the lock order between `write_lock` and `claims`, and the separate `settings_lock`, have no test, since a wrong order would only show as a rare hang. The `updates` counter that restarts a running embedding has no direct check. The tidying that `serve` does at start is not driven by these tests; they test its pieces through the repository list.
+Left unprotected: the lock order between `write_lock` and `claims`, and the separate `settings_lock`, have no test, since a wrong order would only show as a rare hang. The `updates` counter that restarts a running embedding has no direct check. The tidying that `serve` does at start, and its one second inline embedding budget, are not driven by these tests; the repository list tests reach the pieces through the list.
 
 ## Gotchas
 

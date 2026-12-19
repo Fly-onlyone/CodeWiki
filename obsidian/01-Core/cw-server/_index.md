@@ -14,7 +14,7 @@ tags: [moc, core, cw-server]
 - [[AppState]] — `AppState` struct defined in `cw_server`.
 - [[Claims]] — `Claims` struct defined in `cw_server::claims` with 5 methods.
 - [[Claims Module]] — which waiting notes an agent holds.
-- [[cw-server]] — HTTP API of the CodeWiki backend.
+- [[cw-server]] — HTTP API of the CodeLore backend.
 - [[Embed Job Module]] — the background embedding job: the one long job that may run.
 - [[Host]] — what the backend asks of the program it runs in: the embedder it embeds with.
 - [[Inner]] — `Inner` struct defined in `cw_server`.
@@ -27,7 +27,7 @@ tags: [moc, core, cw-server]
 - [[ServerConfig]] — `ServerConfig` struct defined in `cw_server`.
 - [[Settings Module (cw-server)]] — what the settings routes do: describe the settings in effect, and change the saved ones.
 - [[Tests of cw-server]] — tests of the `cw-server` crate in `crates/cw-server/tests`: 1 file, 6 tests.
-- [[Tests of cw-server (api.rs)]] — tests of the `cw-server` crate in `crates/cw-server/tests/api.rs` and the files it holds as modules: 8 files, 57 tests.
+- [[Tests of cw-server (api.rs)]] — tests of the `cw-server` crate in `crates/cw-server/tests/api.rs` and the files it holds as modules: 8 files, 59 tests.
 - [[Workspace Module (cw-server)]] — views across every repository the backend manages.
 
 ## Folders

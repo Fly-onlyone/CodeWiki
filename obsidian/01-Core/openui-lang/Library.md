@@ -48,16 +48,18 @@ Members:
 
 7 tests inline in `crates/openui-lang/src/eval.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
 ```sh
 cargo test -p openui-lang --lib eval::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 ```
 
 ## What the tests protect
 
-The inline tests of the evaluator build a small library and run programs against it. They hold that a component call is checked against the library, that an unknown or badly used component gives the error codes of the specification, that a missing root falls back to the library's root component with a warning, and that `signatures` prints the one-line form for prompts. The plugin test `picture_reference_follows_the_library` goes further: it takes the real library of [[cw-illustrate]] and requires the picture reference that agents read to list every component by name, every tone and every limit, and both examples in it to pass review. So the prompt text and the checker cannot drift apart. The explanation tests send pictures through the same checker, and show that a bad picture is refused with its faults named.
+The inline tests of the evaluator build a small library and run programs against it. They hold that a component call is checked against the library, that an unknown or badly used component gives the error codes of the specification, that a missing root falls back to the library's root component with a warning, and that `signatures` prints the one-line form for prompts (`Card(children: array, title?: string)`).
+
+The plugin test `picture_reference_follows_the_library` goes further: it takes the real library of [[cw-illustrate]] and requires the picture reference that agents read to list every component by name, every tone and every limit, and both examples in it to pass the review. So the prompt text and the checker cannot drift apart. The other plugin tests check manifests, hooks and skill wording and do not touch the library.
 
 Left unprotected: that signatures and names come out in alphabetical order, that adding a component with an existing name replaces the old one, and that required parameters must come first. No test names those.
 

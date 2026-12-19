@@ -55,9 +55,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-No test builds a `Symbol` just to check the struct: the unit tests in `crates/cw-core/src/model.rs` cover language detection, display names and enum text, not this type.
+No test builds a `Symbol` just to check the struct: the unit tests in `crates/cw-core/src/model.rs` cover language detection, the names of languages without a parser, and the text round trip of the enums, not this type.
 
-The protection is indirect. `crates/cw-wiki/tests/health.rs` indexes small repositories and checks which symbols are reported dead. That only works when `qualified`, `kind`, `visibility`, `attrs` and `parent` are right: a `#[no_mangle]` item must be only a possible dead one, a private unused function a likely one, a private trait item reached through `&dyn` must be alive, and items local to a function must not show up. `crates/cw-wiki/tests/pipeline/explained.rs` checks that notes list items in source order with their signature and comment. A failing test there tells you the symbols were wrong or were read wrong, not which field.
+The protection is indirect. `crates/cw-wiki/tests/health.rs` indexes small repositories and checks which symbols are reported dead. That only works when `qualified`, `kind`, `visibility`, `attrs` and `parent` are right: a `#[no_mangle]` item must be only a possible dead one, a private unused function a likely one, a private trait item reached through `&dyn` must be alive, and items local to a function must not show up. `crates/cw-wiki/tests/pipeline/explained.rs` checks that a module note lists its items in source order with their signature and comment, and that a long list stops and says how much it leaves out. A failing test there tells you the symbols were wrong or were read wrong, not which field.
 
 Left unprotected: the 1-based and inclusive line range, whitespace collapsing of `signature`, and loading stored data that has no `attrs`.
 

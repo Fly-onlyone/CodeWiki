@@ -8,7 +8,7 @@ tags: [core, cw-embed]
 
 ## What it does
 
-`Embedder` is the one interface that turns text into number vectors for semantic search. The rest of CodeWiki holds a `dyn Embedder` and does not care whether the vectors come from the built-in hashing code, Ollama, or an OpenAI-style server. Two texts with close vectors mean similar things, so a search question can find notes and symbols by meaning.
+`Embedder` is the one interface that turns text into number vectors for semantic search. The rest of CodeLore holds a `dyn Embedder` and does not care whether the vectors come from the built-in hashing code, Ollama, or an OpenAI-style server. Two texts with close vectors mean similar things, so a search question can find notes and symbols by meaning.
 
 ## Source
 
@@ -53,7 +53,7 @@ Implemented by [[LocalEmbedder]], [[OllamaEmbedder]], [[OpenAiEmbedder]], `Faili
 
 ## Tested by
 
-9 tests inline in `crates/cw-embed/src/lib.rs`.
+10 tests inline in `crates/cw-embed/src/lib.rs`.
 
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
@@ -68,11 +68,11 @@ cargo test -p cw-server --test embed_job
 
 A trait has no behaviour of its own except its defaults, so the tests hold the contract through the implementors.
 
-Unit tests inside `crates/cw-embed/src/lib.rs` check that the built-in vectors are unit length and stable, that related texts score above unrelated ones, that a reply with the wrong number of vectors is rejected, that configuration selects the right embedder, and that the first call may wait for a model to load.
+Unit tests inside `crates/cw-embed/src/lib.rs` check that the built-in vectors are unit length and stable, that related texts score above unrelated ones, that a reply with the wrong number of vectors is rejected, that configuration selects the right embedder (also from the legacy `CODEWIKI_*` names), and that the first call may wait for a model to load.
 
 `crates/cw-embed/tests/wire.rs` runs the Ollama and OpenAI-style embedders against a stand-in TCP server. It checks that a batch is posted and vectors are normalized, that a bearer token is sent and replies are ordered by index, that `probe` embeds one word and reports the vector length, and that a failed probe carries the provider's explanation. It also checks the retry rules for a batch refused as too long.
 
-`crates/cw-server/tests/embed_job.rs` implements the trait itself, with a slow stand-in, an embedder whose server is down, and one that comes up later, and drives the background embedding job with them. It checks that `name` decides which documents still wait, that `batch_size` of one lets a job be watched and cancelled between batches, and that a failing `embed` gives a job error and a job that can be started again.
+`crates/cw-server/tests/embed_job.rs` implements the trait itself, with a slow stand-in, an embedder whose server is down, and one that comes up later, and drives the background embedding job with them. It checks that `name` decides which documents still wait, that a `batch_size` of one lets a job be watched and cancelled between batches, and that a failing `embed` gives a job error and a job that can be started again.
 
 Left unprotected: the default `embed_query` (first vector, error when none), the default `batch_size` of 64, and the `Send + Sync` bound.
 

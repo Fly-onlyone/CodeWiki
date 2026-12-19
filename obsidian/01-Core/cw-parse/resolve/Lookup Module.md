@@ -58,7 +58,15 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cw-parse/src/resolve/tests.rs` hold the promise that the grouped Rust lookup gives exactly the answer of the plain scan. They compare `scan_bare_name` and `by_bare_name`, twice each, across languages, modules, names and `private_here`. The cases include visibility, crates a caller cannot reach, a function that `accept` rejects, and crate names with extra colons. Other tests count symbols looked at: a method name that every module declares must cost about its own module per call, not every symbol, and a repeated name in another language is scanned once. The `cw-wiki` integration tests run the resolver end to end and say little about this module in particular. Unprotected: the exact confidence for each tie, `lookup_from` scope walking, and the C# lookup have few direct checks I could name. The work counts are upper bounds, so a slow but within-limit regression passes.
+The tests in `crates/cw-parse/src/resolve/tests.rs` hold the promise that the grouped bare-name lookup gives exactly the answer of the plain scan. One test compares `scan_bare_name` and `by_bare_name`, the second ask coming from the cache, across seven languages, twelve modules (some with extra colons), nine names and both values of `private_here`. The cases include private, public and crate-wide methods, a crate the caller cannot reach, a function that `accept` rejects, and a symbol in an integration test. A test in `crates/cw-parse/src/resolve/tests/growth.rs` does the same for C and C++ callers, with walks kept and with almost no room for them.
+
+Other tests count symbols looked at: a TypeScript method name that every class declares is scanned once, and a Rust or C++ one costs about the caller's own module per call, not every symbol.
+
+Many tests there also run `lookup`, `lookup_from` and `resolve_abs` with every glob visited and with the index, and require equal answers. That covers the glob fallback of `lookup`.
+
+The `cw-wiki` integration tests run the resolver end to end and say little about this module in particular.
+
+Unprotected: the exact confidence for each tie, the walk outward in `lookup_from` beyond the equal-answers check, and `lookup_csharp`, which only an opaque namespace test touches. The work counts are upper bounds, so a slow but within-limit regression passes.
 
 ## Gotchas
 

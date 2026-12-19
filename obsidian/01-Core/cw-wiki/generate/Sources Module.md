@@ -46,12 +46,12 @@ An explanation is written from certain repository files. The vault records a has
 
 ## Tested by
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - and 9 more
 
 ```sh
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test decisions
@@ -68,9 +68,9 @@ The explanation tests check, end to end, the promises this module makes:
 - A file with CRLF line endings holds up no note. A hash of raw bytes still holds while the bytes are the same, is behind once they change, and a sync renews it to the hash every checkout makes, so a checkout with LF endings agrees.
 - A source recorded without a hash holds while its file exists, and goes behind once the file is gone.
 
-The plugin, briefing, decisions and agent-docs tests reach it only through syncs.
+The briefing, decisions and agent-docs tests reach this code only because they sync a wiki first. The queue tests list notes and briefs and need no changed file. The plugin test reads plugin files and never calls this code.
 
-Unprotected: the path guard in `file_bytes` is tested only for a `..` part, an absent file and a path that leaves nothing to read; a colon or a leading slash or backslash has no test of its own. No test names a file that cannot be read for a reason other than being absent.
+Unprotected: the path guard in `file_bytes` is tested only for a `..` part and an absent file; a colon or a leading slash or backslash has no test of its own. No test names a file that cannot be read for a reason other than being absent.
 
 ## Gotchas
 

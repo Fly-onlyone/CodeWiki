@@ -27,7 +27,7 @@ A CI system needs one list of problems it can fail a build on or show on a pull 
 
 The list is sorted by file, line, rule, then message, so output is stable between runs.
 
-`fails` is true when any finding is at or above the threshold [[Level]]. `to_text` prints one line per finding and a summary count. `to_sarif` writes SARIF 2.1.0 with all rules listed. `to_junit` writes one test case per rule in `RULES`; a case fails when a finding of that rule reaches the threshold.
+`fails` is true when any finding is at or above the threshold [[Level]]. `to_text` prints one line per finding and a summary count. `to_sarif` writes SARIF 2.1.0 with all rules listed, the tool named `codelore`. `to_junit` writes one test case per rule in `RULES`, in a test suite named `codelore check`; a case fails when a finding of that rule reaches the threshold.
 
 ## Items
 
@@ -71,7 +71,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests use hand-made findings and hold the output formats: the threshold decides failure, the text output has the expected line shape and totals, SARIF carries the required keys and declares every rule it reports, and JUnit fails only rules at the threshold, escapes XML characters and keeps rule ids unique.
+The inline tests use hand-made findings and hold the output formats: the threshold decides failure, the text output has the expected line shape and totals, SARIF carries the required keys, the tool name `codelore` and every rule it reports, and JUnit fails only rules at the threshold, escapes XML characters, counts all rules in its header and keeps rule ids unique.
 
 Tests of the suites run `check` on a real fixture. The security suite shows that security findings come out as rules, fail at the error level and appear in text, SARIF and JUnit. The test map suite (`crates/cw-wiki/tests/testmap/near.rs`) runs `check` on the fixture of `crates/cw-wiki/tests/testmap.rs` and shows that the one source file no test reaches is reported as a note under `tests/unreached`, with line 0 and the message "No test reaches this file.", and that such a note alone does not fail an error threshold.
 

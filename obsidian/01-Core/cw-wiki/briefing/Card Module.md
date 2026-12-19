@@ -54,15 +54,23 @@ The card is cut to `CARD_LIMIT` characters. Parts are cut in order: `Tested by`,
 
 ## Tested by
 
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
 
 ```sh
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 ```
 
 ## What the tests protect
 
-The tests that name card behaviour sit in the own project tests module: a card starts with the label and holds what the note says, a long card is cut at the cap with `Tested by` first and then `Gotchas`, a note that differs from its file says so after the label, and a note cannot pass for another card or for the hook's own lines. The briefing test file listed here checks the briefing lines, not the card text. The importers parsing and the one-sentence line are checked only through those tests, if at all.
+The tests that hold this code sit inline in the own project tests module. A card starts with the label, then holds the first paragraph of `What it does`, all of `Gotchas`, the names (not files or commands) under `Tested by`, the importers line and the pointer to `read_note`, and ends with the end line. A note that differs from its file says so right after the label. A note with facts only gives just what it has, and an empty text still gives a label, a hint, a pointer and an end line.
+
+The cap is held too: a long card stays within `CARD_LIMIT`, `Tested by` is cut first, and with less to cut `Gotchas` stay whole. The label, the older-version line and the end line are never cut, even for a name of 3,000 characters. A hostile note, with a fake label, a fake end line or odd line-break characters, cannot produce a second label or end line, and every line of its text is quoted. Names of notes, files and importers with line breaks stay on their line. `line_text` and `importers_of` are checked on their answers, including a long sentence cut with an ellipsis and a reply that is not the context of a file.
+
+The briefing and plugin test files listed here do not test the card. The briefing file checks the session-start lines and the end-of-turn order. The plugin file checks plugin manifests, skills and agent files, and only reaches the briefing code through the legacy texts.
+
+Left unprotected: the exact cut length of the sentence in `line_text` beyond a coarse bound, and a card built for a note whose text has `[[Name#section]]` links, which `plain_links` handles.
 
 ## Gotchas
 

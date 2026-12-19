@@ -4,7 +4,7 @@ tags: [core, cw-client, module]
 
 # Remote Module
 
-> A backend on another machine, or in Docker, that the user chose in the app instead of naming it with `CODEWIKI_URL`.
+> A backend on another machine, or in Docker, that the user chose in the app instead of naming it with `CODELORE_URL`.
 
 ## What it does
 
@@ -64,18 +64,20 @@ cargo test -p cw-client --test log_secrets
 The inline tests in the module work on a temporary data folder. They hold these promises:
 
 - An address needs its scheme and loses its last slash.
-- With nothing saved, the answer is the backend on this machine.
-- A saved backend keeps its token encrypted, and the address and flag read back without the token.
+- With nothing saved, the answer is the backend on this machine. Going back to it needs no file, choosing a saved backend that does not exist fails, forgetting nothing succeeds, and a first save needs a real token.
+- A saved backend keeps its token encrypted: the file does not hold the token and no half-written draft file stays behind. The address, the use flag and the hint read back without the token. Going back to the local backend keeps address and token. The same address saves again without a token, and another address without a token is refused.
+
+The last of these tests is compiled on Windows only, since it needs the system's encryption. Elsewhere only the first two run.
 
 The `log_secrets` test lives beside them but guards another promise, that a request leaves no token in the log. It reaches this module only because it connects through a backend named by the environment.
 
-What they leave unprotected: the failure messages in the gotchas. No test here checks that a different address without a token is refused, that the token of another Windows user cannot be read, that `set_in_use_in` behaves differently with nothing saved, or that a broken `remote.json` reads as nothing saved. The atomic rename in `write` is not tested either, so a half-written file would not be noticed.
+What they leave unprotected: the message for a token that another Windows user cannot read, the failure of encryption itself, and a broken `remote.json` reading as nothing saved. The atomic rename in `write` is not tested as such, so a half-written file after a crash would not be noticed.
 
 ## Gotchas
 
 - A token belongs to one address. Saving a different address without a token fails with "enter the token of the backend"; a token is never sent to another backend.
-- A token is encrypted for one Windows user on one machine. Another user or machine gets "the saved token cannot be read ... enter it again". Where encryption is unavailable, saving fails and the message suggests `CODEWIKI_URL` and `CODEWIKI_TOKEN`.
-- `CODEWIKI_URL` wins over this file.
+- A token is encrypted for one Windows user on one machine. Another user or machine gets "the saved token cannot be read ... enter it again". Where encryption is unavailable, saving fails and the message suggests `CODELORE_URL` and `CODELORE_TOKEN`.
+- `CODELORE_URL` (or the legacy `CODEWIKI_URL`) wins over this file.
 - `set_in_use_in(false)` with nothing saved succeeds, because nothing saved already means local. `set_in_use_in(true)` with nothing saved fails.
 - A missing or broken `remote.json` reads as nothing saved, not as an error.
 

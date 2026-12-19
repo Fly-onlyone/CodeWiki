@@ -23,7 +23,7 @@ It runs every Monday at 06:00 and on a manual start. When any crate is newer it 
 
 ## Jobs
 
-- `versions`: Runs on `ubuntu-latest`. Points at [[CodeWiki (codewiki-python)]]. Environment variables: `GH_TOKEN`.
+- `versions`: Runs on `ubuntu-latest`. Points at [[Upstream Check Module]]. Environment variables: `GH_TOKEN`.
   - `actions/checkout@v7`
   - `python3 .github/scripts/upstream_check.py --crate gpui-kit --crate gpui-mui --cr…`
 

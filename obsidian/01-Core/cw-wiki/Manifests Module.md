@@ -18,18 +18,17 @@ Notes about outside packages need facts: the version asked for, the version lock
 
 `Packages::read` takes a reader function for repository files. It reads the root `Cargo.toml` and `Cargo.lock` through it. The lock gives exact versions by crate name, and the published name (for example `tree-sitter` for `tree_sitter`).
 
-`declared` takes the repository's `Units`, the `Packages` and a package name. It does not need a `Repo`. It answers what each build file asks of the package, one entry per file. The reader depends on the unit's language:
+`declared` takes the repository's `Units`, the `Packages` and a package name. It answers what each build file asks of the package, one entry per file. The reader depends on the unit's language:
 
 - Rust: `cargo` reads the dependency spec: requirement, features, and whether default features are off. A `workspace = true` spec is resolved through the root manifest. `Packages::locked` picks the locked version that the requirement accepts, by Cargo's default rule in `accepts`; if that cannot be told and the lock has only one version, that one is used.
-- C#: `nuget` reads project files, central versions and the lock file. Go: `go` reads `go.mod` and `go.sum`. C and C++: `cfamily` reads CMake, vcpkg and Conan files.
-- JavaScript: the requirement comes from `package.json`, the locked version from the unit's lock file via `js_locked`.
+- C#: `nuget`. Go: `go`. C and C++: `cfamily`.
+- JavaScript: the requirement comes from `package.json`, the locked version from the unit's own lock file via `js_locked`, so each workspace package gets its own.
 - Java, Kotlin and Python: `other` matches Maven groups, Gradle strings and version catalogs, and Python specifiers.
 
-`describe` takes the units, the `Packages`, the imports found in the code (`ExternalUse`), the vault folder, the package names and a `PackageInfo`. The import tells it the language of each package. It asks the `PackageInfo` (see [[Machine]]) with the published name, the locked version and the folders of the JavaScript units. If that finds nothing, it takes the text saved by an earlier run in `packages.json`. It rewrites the file only when the result differs. An empty result deletes the file.
+`describe` takes the units, the `Packages`, the imports found in the code (`ExternalUse`), the vault folder, the package names and a `PackageInfo`. The import tells it the language of each package. It asks the `PackageInfo` (see [[Machine]]) with the published name, the locked version and the folders of the JavaScript units. If that finds nothing, it takes the text saved by an earlier run in `packages.json`. The file sits in the vault's metadata folder, found through `cw_core::vault_meta::dir`: `.codelore`, or the legacy folder of an old vault. It is rewritten only when the result differs. An empty result deletes it.
 
 ## Items
 
-- `const SAVED: &str` — file under the vault's manifest folder that keeps the descriptions.
 - `pub struct Declared` — what one build file asks of a package.
 - `pub struct Packages` — what the repository's own files say about outside packages, beyond each unit's build file, and what is known of each package.
 - `pub fn declared(units: &Units, locked: &Packages, package: &str) -> Vec<Declared>` — what each build file that names `package` asks of it, one entry for each file. `package` is the name integrations go by: a crate as used in paths, an npm package, the first segment of a Python import, the first two of a Java one. `units` are the repository's, `locked` what its lock files say.
@@ -43,6 +42,7 @@ Notes about outside packages need facts: the version asked for, the version lock
 - `fn nuget(unit: &Unit, package: &str) -> Vec<Declared>` — what the project files of a C# unit ask of `package`: the version written beside the reference or, for a reference with none, the central one, and the version the lock file pins.
 - `fn in_group(group: &str, package: &str) -> bool` — true when the Maven group `group` is the one a Java import of `package` (its first two segments) comes from.
 - `fn names_package(group: &str, artifact: &str, package: &str) -> bool` — true when the library `group:artifact` is the one a Java or Kotlin import of `package` comes from: its group is the package or starts with it, or, for the `kotlinx` libraries, whose group (`org.jetbrains.kotlinx`) does not say, its artifact (`kotlinx-coroutines-core`) starts with the package's name (`kotlinx.coroutines`).
+- `fn python(text: &str, package: &str) -> Option<(String, Vec<String>)>` — Python build files are of many kinds (`requirements.txt`, `pyproject.toml`, `setup.py`, `Pipfile`), so the text after the name is read as it stands: extras in brackets, then the version specifier.
 - `pub trait PackageInfo` — says what a package from outside the repository is.
 - `pub struct NoPackageInfo` — knows no package. A run with it writes what `packages.json` holds.
 - [[Machine]] — reads the files a build on this machine left behind: the sources cargo unpacked into its registry cache, and `node_modules`.
@@ -60,8 +60,8 @@ And 14 more items.
 - [[Xml Module]] — uses `xml_attribute`, `xml_element`, `xml_elements`
 - [[Language]] — uses `Language`, `from_path`, `is_c_family`
 - [[Unit]] — uses `Unit`, `declares`, `is_rust`
-- [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
 - [[Gomod Module]] — uses `go_sum_versions`, `parse_go_mod`
+- [[Gradle Module]] — uses `accessor`, `parse_version_catalog`
 
 ## Used by
 
@@ -84,20 +84,18 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-Inline tests in `crates/cw-wiki/src/manifests.rs` write small build files into temporary folders and pin what is read from them:
+Tests in `crates/cw-wiki/src/manifests.rs` write small build files into temporary folders and pin what is read from them:
 
 - the locked version a requirement accepts, and the single-version fall-back;
 - requirements and features from Cargo, including a workspace spec resolved through the root manifest;
 - requirements of other languages: Python, Maven and Gradle, and the libraries of a Kotlin build with its version catalog;
-- NuGet requirements from the project file, the props file and the lock file;
-- Go requirements from `go.mod` and `go.sum`;
-- C and C++ requirements from CMake, vcpkg and Conan;
-- descriptions from the cargo cache, `node_modules` (also of a workspace package and pnpm's store) and an unpacked NuGet package;
+- NuGet, Go, and C and C++ requirements from their build files;
+- descriptions from the cargo cache, `node_modules` and an unpacked NuGet package;
 - a description found once is kept in `packages.json` and used when the machine no longer has it.
 
-The pipeline tests, among them the JavaScript and Python unit tests, run whole vaults over repositories that have such build files, so a requirement or locked version that reads wrong shows in the integration notes they check. One of them also checks that a vault written with no package information leaves no `packages.json`.
+The pipeline tests run whole vaults. One checks an integration note end to end: each build file shows as its own line with version and features, a vault written with no package information leaves no `packages.json`, a machine that knows `serde` writes the description, and a later run that knows nothing writes the same note. The JavaScript tests build a pnpm workspace and check that each package shows its own range and locked version, that yarn classic, yarn berry and bun lock files give locked versions, that the binary `bun.lockb` gives none, and that a description is read through `node_modules`.
 
-Unprotected: the removal of a package from `packages.json` when a run no longer names it, and the rule that the file is rewritten only when the result differs, are not asserted. A lock file in a format the JavaScript reader does not know, and ranges like `>=1, <3`, have no case I could name.
+Unprotected: removing a package from `packages.json` when a run no longer names it, and ranges like `>=1, <3`, have no case I could name.
 
 ## Gotchas
 
@@ -107,6 +105,7 @@ Unprotected: the removal of a package from `packages.json` when a run no longer 
 - `NoPackageInfo` knows nothing, so a run with it just replays the saved file.
 - A Rust manifest that was not read still counts: the names the scan found under dependencies give a bare entry without versions.
 - A JavaScript lock file in a format the reader does not know gives no locked version, and is not parsed again.
+- The locked version of a JavaScript package is filled in only for `package.json` files.
 
 ## See also
 

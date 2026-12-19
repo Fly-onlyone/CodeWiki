@@ -8,7 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-Small hashing helpers. CodeWiki hashes file and note content to tell whether anything changed, so regeneration is skipped when nothing did. The same module signs and checks webhook and token data.
+Small hashing helpers. CodeLore hashes file and note content to tell whether anything changed, so regeneration is skipped when nothing did. The same module signs and checks webhook data.
 
 ## Source
 
@@ -38,7 +38,7 @@ Small hashing helpers. CodeWiki hashes file and note content to tell whether any
 ## Used by
 
 - [[cw-wiki]] — from `a_sync_renews_a_raw_byte_hash_so_another_checkout_agrees`, `an_explanation_recorded_from_raw_bytes_is_behind_only_when_they_change`, `input_of`
-- [[codewiki]] — from `hand_made`, `the_other_notes_that_cite_the_file_are_named_and_the_smallest_note_speaks`
+- [[codelore]] — from `hand_made`, `the_other_notes_that_cite_the_file_are_named_and_the_smallest_note_speaks`
 - [[Proposal Module]] — from `create_agent`, `create_retire`
 - [[Own Project Tests Module]] — from `a_file_that_changed_since_its_note_was_written_is_stale`, `the_wiki_of_a_project_answers_for_a_file_from_the_vault_alone`
 - [[Sources Module]] — from `file_hash`, `hash_holds`
@@ -50,13 +50,13 @@ Small hashing helpers. CodeWiki hashes file and note content to tell whether any
 
 6 tests inline in `crates/cw-core/src/hash.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/hook/cards.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`, `crates/codelore/tests/hook/cards.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/webhook.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`
 
 ```sh
 cargo test -p cw-core --lib hash::
-cargo test -p codewiki --test hook
+cargo test -p codelore --test hook
 cargo test -p cw-server --test api
 cargo test -p cw-wiki --test explanations
 ```
@@ -66,16 +66,16 @@ cargo test -p cw-wiki --test explanations
 Unit tests inside `crates/cw-core/src/hash.rs` hold the hash functions themselves in place:
 
 - A hash is stable for the same input.
-- A source file hashes the same with Unix or Windows line endings; a lone CR and other bytes still count as changes.
+- A source file hashes the same with Unix or Windows line endings; a lone CR, a blank line more and other bytes still count as changes.
 - `hmac_sha256` matches the RFC 4231 vectors, long keys included, and GitHub's webhook example, so a signature GitHub sends will verify.
 - `constant_time_eq` tells equal from different content and length.
 - `normalize_text` ignores line endings, a byte-order mark and trailing space.
 
-Integration suites guard the uses. `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs` checks that a note whose sources were hashed from raw bytes is renewed by a sync to the `source_hash` of the file, so another checkout with other line endings agrees. `crates/cw-server/tests/api/webhook.rs` signs webhook bodies with `hmac_sha256` and checks that the webhook is off without a secret, rejects a wrong or unprefixed signature, and rejects a body changed by one byte.
+Integration suites guard the uses. `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs` checks that files with CRLF endings hold up no note, that an explanation recorded from raw bytes is behind only when the bytes change, and that a sync renews a raw-byte hash to the `source_hash` of the file, so another checkout with other line endings agrees. `crates/cw-server/tests/api/webhook.rs` signs webhook bodies with `hmac_sha256` and checks that the webhook is off without a secret, rejects a wrong or unprefixed signature, and rejects a body changed by one byte.
 
-The hook tests in `crates/codewiki/tests/hook.rs` and `crates/codewiki/tests/hook/cards.rs` only use `source_hash` in their hand-made project helper and in one test that adds a crate note, so that a card reads as fresh or stale. They check the hook's output, not the hash.
+The hook tests in `crates/codelore/tests/hook.rs` and `crates/codelore/tests/hook/cards.rs` call `source_hash` only to build their hand-made project: a note's recorded source hash, and a crate note that cites a file. They check what the hook prints, not the hash.
 
-Left unprotected: `constant_time_eq` timing is not measured, and a lone CR or a byte-order mark in `normalize_text` is not checked by name.
+Left unprotected: the timing of `constant_time_eq` is not measured, and `normalize_text` is not checked for a lone CR or for several blank lines at the end.
 
 ## Gotchas
 

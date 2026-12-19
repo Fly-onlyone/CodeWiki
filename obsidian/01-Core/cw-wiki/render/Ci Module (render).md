@@ -70,23 +70,23 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests inline in the module hold the two safety promises of the file: a list stops at the name cap and counts the rest, and invisible and direction-changing characters become spaces in a code span and in a diagram label, with a long text cut to the span's limit.
+The two tests inline in the module hold its safety promises: a list stops at twenty names and counts the rest, and invisible and direction-changing characters become spaces in a code span and in a diagram label, with a long text cut to the span's limit.
 
-The pipeline tests carry the rest. They run real workflow files through the wiki and check the note text: triggers, jobs and links, an unreadable file that still gets a note, hostile names that do not break the lint, a workflow with thousands of names, many workflows in the guide, and a diagram that leaves out what does not fit. They also check that events which start the same workflows are one node of the guide, while events with different sets keep their own.
+The pipeline tests carry the rest by running real workflow files through the wiki and checking the note text: triggers, jobs and links, an unreadable file that still gets a note, hostile names that do not break the lint, a workflow with thousands of names, many workflows in the guide, and a diagram that leaves out what does not fit. Events that start the same workflows form one node of the guide.
 
-The health test builds its wiki from a fixture with no workflow files, so it never reaches this module's output. The agent-docs, decisions and explanation tests only meet the module through the wiki's whole run, and the other pipeline files (explained notes, moved notes, suites, JavaScript and Python units) run it as part of a full sync without checking its text.
+The health, agent-docs, decisions and explained-note tests only meet the module through a whole run, on fixtures that mostly have no workflow files, and do not check its text.
 
-Left unprotected: the exact wording of a job bullet when several facts combine, and the choice of the note a target links to when a file has several candidates.
+Left unprotected: the exact wording of a job bullet when several facts combine, and which note a target links to when a file has several candidates.
 
 ## Gotchas
 
 - The diagram of the guide is limited by the job cap. Events and workflows that do not fit are named in a sentence under it, not drawn.
-- Events with the same set of drawn workflows share one node, so a diagram can show fewer event nodes than the workflow files name events. The node's label lists the events it stands for.
+- Events with the same set of drawn workflows share one node, so the diagram can show fewer event nodes than the files name events.
 - A list stops at the name cap. The rest is only counted.
-- `node_label` replaces quotes, brackets, `|`, `;`, `#`, `%`, `&` and a backslash with spaces. A label that is empty after cleaning becomes `job N`, `event N` or `workflow N`.
+- `node_label` replaces quotes, brackets, `|`, `;`, `#`, `%`, `&` and a backslash with spaces. A label empty after cleaning becomes `job N`, `event N` or `workflow N`.
 - A step with no name and no `uses:` is shown by its first command, cut short. A step with neither is `an unnamed step`.
-- A code span from a file holds at most 120 characters, and a step description at most 80.
-- A workflow that calls another one links to its note only when that file is in the repository and has a note.
+- A code span from a file holds at most 120 characters, a step description at most 80.
+- A target a job points at links to the most specific note that covers it: the file's own note, a suite, its folder, its unit. A called workflow links only when it has a note.
 
 ## See also
 

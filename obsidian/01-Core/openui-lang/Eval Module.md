@@ -54,20 +54,20 @@ And 3 more private items with no comment.
 
 7 tests inline in `crates/openui-lang/src/eval.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
 ```sh
 cargo test -p openui-lang --lib eval::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 ```
 
 ## What the tests protect
 
-The inline tests hold the language rules of the evaluator. A statement may refer forward to one defined later, starting from `root`. The ternary example of the specification gives its value. The specification's error codes are reported. A missing root is handled with the warning first and the error when nothing fits. Expressions are computed and a field of a list is plucked as a column. Static documents refuse actions and cycles. Signatures print for prompts.
+The inline tests hold the language rules of the evaluator. A statement may refer forward to one defined later, starting from `root`. The ternary example of the specification gives its value. The specification's error codes (`unknown-component`, `missing-required`, `excess-args`, `type-mismatch`) are reported, and a bad component becomes null while its siblings still render. A missing root is handled with a warning when a statement calls the library's root component, and with an error when nothing fits. Expressions are computed and a field of a list is plucked as a column. Actions and cycles are refused, and signatures print for prompts.
 
-Outside tests use the evaluator as a client, through `cw_illustrate`. The plugin test `picture_reference_follows_the_library` reads the picture reference that the plugins give to agents (`pictures.md`) and checks that it lists every component of the library, every tone and every limit of the code, and that both programs in its `openui` examples pass the review with no fault. The explanation tests submit notes with pictures and show that a bad picture is refused with its faults named, while a good one is woven into the note and keeps following the section that is sent.
+The plugin test suite touches this code only from the side. `picture_reference_follows_the_library` builds the picture library of `cw-illustrate`, which is a `Library` of this module, and checks that the reference given to agents (`pictures.md`) lists every component, tone and limit of that library, and that both `openui` examples in it pass `review` with no fault. So a change to how a `Library` is built or how `evaluate` judges a program can break those examples. The other plugin tests check manifests, hooks and skill wording, and say nothing about evaluation.
 
-Left unprotected: the built-in list functions beyond what the expression test touches, short-circuit `&&` and `||` returning an operand, division by zero giving null, the depth limit for references, and the once-per-statement error report. A change there passes unless a case happens to use it.
+Left unprotected: the built-in list functions beyond what the expression test touches (`Min`, `Max`, `Avg`, `Round`, `Abs`, `Floor`, `Ceil`), short-circuit `&&` and `||` returning an operand, division by zero giving null, the depth limit for references, and the once-per-statement error report. A change there passes unless a case happens to use it.
 
 ## Gotchas
 

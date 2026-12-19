@@ -16,7 +16,7 @@ This suite guards the wire contract of the embedders: the requests they send to 
 
 ## How it works
 
-Each test starts a small TCP server on a free local port in a thread. `serve_once` answers one request and `serve_many` answers a list of replies in order. Both hand back every request received (path, authorization header and JSON body), so a test can assert on what the embedder sent. Settings for the model list come from a small closure in place of the real environment. A test for a dead server binds a port and closes it. Run one test alone by adding its name to the command in `Tests`.
+Each test starts a small TCP server on a free local port in a thread. `serve_once` answers one request and `serve_many` answers a list of replies in order. Both hand back every request received (path, authorization header and JSON body), so a test can assert on what the embedder sent. The helper `inputs` picks the texts of each embeddings request out of those, which the retry tests compare. llama.cpp and mistral.rs read the model list before they embed, so their tests put a `listing` reply first. Settings for the model list come from a small closure in place of the real environment, using the `CODELORE_*` names. A test for a dead server binds a port and closes it. Run one test alone by adding its name to the command in `Tests`.
 
 ## Tests
 
@@ -30,7 +30,6 @@ Each test starts a small TCP server on a free local port in a thread. `serve_onc
 - [[Logs Module]]
 - [[OllamaEmbedder]]
 - [[OpenAiEmbedder]]
-- [[Paths Module]]
 - [[Prefix Module]]
 - [[Server]]
 

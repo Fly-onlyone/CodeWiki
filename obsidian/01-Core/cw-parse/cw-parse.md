@@ -4,7 +4,7 @@ tags: [core, cw-parse]
 
 # cw-parse
 
-> Source parsing and symbol extraction for CodeWiki.
+> Source parsing and symbol extraction for CodeLore.
 
 ## What it does
 
@@ -69,7 +69,7 @@ Modules:
 
 ## Tested by
 
-235 tests inline in the crate's source files.
+236 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-parse
@@ -96,6 +96,7 @@ Left unprotected: the grammar versions are not pinned by a test, so a grammar up
 - Build files and workflow files are only read, never run. A value that a build script computes is not seen.
 - Each tree-sitter grammar is a separate dependency with its own version (see [[tree_sitter]]), so a grammar upgrade can change which node kinds the extractors see.
 - Workflow files are read with `serde-saphyr` 3, default features off and only `deserialize` on, so the YAML rules of that library decide what a workflow file is. Version 3 keeps the key `on` as text, where 2.x read it as the boolean true; `crates/cw-parse/src/actions.rs` still accepts the key `true` as well.
+- What the walk leaves out is named in `.gitignore` and in `.codeloreignore`. The older `.codewikiignore` is still read, and the new file wins where both name a path.
 - Every scan ends with one Info line that splits its time into the build files, parsing, linking imports and resolving names. `scripts/sync-scale.ps1` reads that line to judge which stage grows too fast with the size of a repository, so keep its wording when you change it, or change the script too.
 
 ## See also

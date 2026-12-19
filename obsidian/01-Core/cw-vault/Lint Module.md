@@ -8,7 +8,7 @@ tags: [core, cw-vault, module]
 
 ## What it does
 
-The style checker for vault notes. It reads a note's text and returns a list of issues, each with a rule name, a severity and a message. Notes that CodeWiki writes are checked in strict mode and must have no errors before they are saved. Notes a person wrote or edited are checked in tolerant mode, where structure rules only warn.
+The style checker for vault notes. It reads a note's text and returns a list of issues, each with a rule name, a severity and a message. Notes that CodeLore writes are checked in strict mode and must have no errors before they are saved. Notes a person wrote or edited are checked in tolerant mode, where structure rules only warn.
 
 ## Source
 
@@ -64,7 +64,7 @@ And 2 more items.
 
 - [[Sync Module]] — from `finish`, `render_drafts`
 - [[Words Module]] — from `path_span`, `span`
-- [[codewiki]] — from `note_style_skill_follows_the_lint`
+- [[codelore]] — from `note_style_skill_follows_the_lint`
 - [[Doctext Module]] — from `clean_line`
 - [[Submit Module]] — from `faults`
 - [[Explain Module]] — from `label`
@@ -74,18 +74,18 @@ And 2 more items.
 
 11 tests inline in `crates/cw-vault/src/lint.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
 ```sh
 cargo test -p cw-vault --lib lint::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 ```
 
 ## What the tests protect
 
 The inline tests lint small notes held in the test file. They hold in place that a well formed note passes with no issue, and that structure problems are flagged. A concept note must explain before it lists, and its test sections come after `Used by`. A longer note is accepted when it explains. The word limit of each kind is checked, with suite and workflow notes sharing the concept limit. Banned constructs (callouts, checklists, inline tags, Markdown links, line numbers in code) are flagged outside code and left alone inside it. Tolerant mode lowers structure issues to warnings, but a broken link stays an error. An index note must link up first. The Mermaid placement warning is checked for flow, workflow, operations and concept notes. The link resolution rate is counted, and `is_line_ref` tells a file with a line number from other code spans.
 
-One test of the `codewiki` crate, listed in [[Tests of codewiki]], reads the note style skill and checks that its templates, its minimum and maximum word counts and the limits of the kinds with their own match this module. A change here that is not copied into the skill fails it.
+One test of the `codelore` crate, in [[Tests of codelore]], reads the Codex note style skill. It checks that the skill lists the section template of every kind that has one, the minimum and maximum word counts, the limits of the kinds with their own, and the rule about Mermaid diagrams. A change here that is not copied into the skill fails it. The other tests of that file check the plugins, hooks and skills, and do not reach this module.
 
 Unprotected: the exact word count at each limit, and the extra section names that tolerant mode accepts.
 
@@ -96,7 +96,7 @@ Unprotected: the exact word count at each limit, and the extra section names tha
 - Inline code is stripped before the tag and link checks, so a code span can hold `#word` safely.
 - Length limits differ by kind: the smallest for most kinds, a large one for module, crate, type, suite and workflow notes, a middle one for integrations. Exceeding them is only a warning.
 - Mermaid diagrams outside a flow, workflow or operations note give a warning in strict mode only.
-- The note-writing skill follows these rules by hand. Tests in the `codewiki` crate check that the skill and the lint agree on templates and limits.
+- The note-writing skills follow these rules by hand. A test in the `codelore` crate checks that the Codex style skill and the lint agree on templates and limits. The Claude Code skill is not checked against the lint by a test.
 
 ## See also
 

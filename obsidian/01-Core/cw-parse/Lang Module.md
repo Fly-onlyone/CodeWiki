@@ -91,17 +91,17 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests cover the path and text rules of this module:
+The inline tests in `crates/cw-parse/src/lang.rs` cover the path and text rules:
 
 - A Python file is named after its outermost package folder, and a script outside any package is named by its path.
-- A relative TypeScript import resolves to a file by trying the path, each extension and an `index` file. A non-relative one gives `None`.
+- A relative TypeScript import resolves by trying the path, each extension and an `index` file; a non-relative one gives `None`. `ts_module` names a file by its path.
 - `ts_package` names an outside package, and gives none for a Node built-in or an alias such as `@/x`.
 - A C# namespace is mapped to its NuGet package, with platform namespaces left out (`System` is not `Systematic`).
 - `collapse` and the other text helpers clean declaration text.
 
-The heavy part, `link_imports`, has no inline test. The `cw-wiki` scan tests (pipeline and test map) hold it from the outside: they scan repositories in several languages and check the written notes and the test links. The Python cases of `crates/cw-wiki/tests/testmap/js_py.rs` use a `src` layout and an `app` package, and check that a test file links to the module it imports, so a wrong module name from `python_module` breaks them. Repository imports become links, outside packages appear as integrations with versions, and the language's own library is dropped. A failing test therefore says an import was classified differently, but not which language branch did it. The health and explanation tests scan Rust fixtures, which this module does not sort.
+`link_imports` has no direct inline test. The `cw-wiki` scan tests hold it from the outside: the pipeline tests scan Go, Java, Kotlin and Python repositories and check the written notes, and the test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` check that a Python test file links to the module it imports, so a wrong name from `python_module` breaks them (their fixtures use `src/shop` and `app` layouts). A failing test says an import was classified differently, but not which language branch did it. The health and explanation tests scan Rust fixtures, which this module does not sort.
 
-Left unprotected: the Python standard library list, the Node built-in list, the Java rule that keeps two segments of an outside package, the Go branch (generated code, host guess, `go.mod` requires), `block_doc`, `dedent` and `marker_name` have no direct test I found. A module missing from a fixed list would be treated as an outside package, and nothing would flag it.
+Left unprotected: the Python standard library list, the Node built-in list, the Java rule that keeps two segments of an outside package, the Go host guess and `go.mod` requires, `block_doc`, `dedent` and `marker_name` have no test of their own that I found. A module missing from a fixed list would be treated as an outside package, and nothing would flag it.
 
 ## Gotchas
 

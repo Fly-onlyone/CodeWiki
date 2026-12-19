@@ -67,7 +67,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-Unit tests inside `crates/cw-core/src/model.rs` cover the vocabulary, and only a part of it. One checks language detection from a path: case-blind extensions, C and C++, Kotlin, and that a Gradle script is `Other`. Another checks the display names given to files without a parser, and the paths that must get none. A third checks that the text of `SymbolKind`, `EdgeKind` and `Confidence` reads back through `parse`, that classes and interfaces count as types, and that `Confidence` is ordered.
+Unit tests inside `crates/cw-core/src/model.rs` cover the vocabulary, and only a part of it. One checks language detection from a path: case-blind extensions, C and C++, Kotlin, and that a Gradle script is `Other`. Another checks the display names given to files without a parser, and the paths that must get none. A third checks that the text of `SymbolKind`, `EdgeKind` and `Confidence` reads back through `parse` (for a few variants each), that classes and interfaces count as types, and that `Confidence` is ordered.
 
 End to end suites use these types through a whole run. `crates/cw-wiki/tests/health.rs` builds small repositories and checks dead code, drift and file health. Those checks lean on the model: a `Low` confidence edge must not make a file look like part of a cycle, and the visibility and attributes of an item decide whether it is a likely or only a possible dead one. `crates/cw-wiki/tests/pipeline/explained.rs` checks notes made from symbols, such as items listed in source order. They would fail if a field of `Symbol` or `Edge` changed meaning, but they check reports and notes, not the types.
 

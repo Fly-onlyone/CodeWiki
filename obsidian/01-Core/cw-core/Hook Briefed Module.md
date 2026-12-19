@@ -8,7 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-The `PreToolUse` hook, `codewiki hook tool-use`, runs before every file and shell call of an agent. It speaks only once about a thing: once for another project that has a wiki, once with a full card for a file of the session's own project, once with one line, and once with a reminder of the search tools. This module is the hook's memory. Without it the hook would repeat the same message at every call.
+The `PreToolUse` hook, `codelore hook tool-use`, runs before every file and shell call of an agent. It speaks only once about a thing: once for another project that has a wiki, once with a full card for a file of the session's own project, once with one line, and once with a reminder of the search tools. This module is the hook's memory. Without it the hook would repeat the same message at every call.
 
 Each session has one small JSON file in the `hook-briefed` folder of the data directory. It lists, for the main agent and for each subagent, what was already judged. A subagent has its own context, so it is briefed on its own.
 
@@ -70,10 +70,12 @@ And 7 more items.
 
 14 tests inline in `crates/cw-core/src/hook_briefed.rs`.
 
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
 
 ```sh
 cargo test -p cw-core --lib hook_briefed::
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 ```
 
@@ -90,7 +92,7 @@ The tests inside `crates/cw-core/src/hook_briefed.rs` hold these promises:
 - Only the newest sessions are kept, a draft left for a day is deleted, and a folder that cannot be made gives an error.
 - A broken file reads as nothing judged, not as an error.
 
-The file `crates/cw-wiki/tests/briefing.rs` tests the briefing text of the session start and the end of a turn. It does not call this module, so it adds no check of the memory.
+The plugin tests in `crates/codelore/tests/plugins.rs` do not call this module. They check that both plugins register the before-tool hook with the commands `codelore hook tool-use` and its Codex form, with a matcher of exact tool names and a timeout of at most 5 seconds, because this hook runs at every file and shell call. The file `crates/cw-wiki/tests/briefing.rs` tests the briefing text of the session start and the end of a turn; it adds no check of this memory either.
 
 Left unprotected: that `prune` never deletes the current session, and two hooks that both find a stale lock at the same instant.
 

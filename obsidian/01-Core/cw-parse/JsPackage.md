@@ -61,16 +61,16 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-No test builds a `JsPackage` alone. The tests in `crates/cw-parse/src/jsbuild/tests.rs` reach it through `JsRepo::read`:
+No test builds a `JsPackage` alone. The tests in `crates/cw-parse/src/jsbuild/tests.rs` reach it through `JsRepo::read` and `resolve_member`:
 
-- A workspace test reads a root `package.json` with `workspaces`, with an exclusion, and as an object. The members are named, and `resolve_member` finds the source file behind `exports` for `.`, behind the subpath `./button`, and behind `main`. It returns `None` for an excluded or unknown package, and for a name that only shares a prefix with a member.
-- A second test holds that a specifier names the longest member name, and that of two members with one name the later one wins. Empty names never match.
-- A package manager test reads the `packageManager` field of a package through `json`, and checks that the field wins over a lock file.
+- A workspace test reads packages with `exports` for `.` (with `types` and `import` conditions), the subpath `./button`, and `main`. `resolve_member` finds the source file behind each, maps a path into `dist` to the file under `src`, and gives `None` for an excluded or unknown package and for a name that only shares a prefix with a member.
+- A second test holds that a specifier names the longest member name, that of two members with one name the later one wins, and that an empty name never matches.
+- The package manager tests read the `packageManager` field through the package's JSON, and check that the field wins over a lock file.
 - The lock file tests do not go through `dependencies`: they hand a name and a requirement straight to the lock reader.
 
-The pipeline tests of `cw-wiki` scan JavaScript and TypeScript workspaces and check that the written notes name a dependency with its declared and locked version. The JavaScript test-map tests in `crates/cw-wiki/tests/testmap/js_py.rs` build a pnpm workspace in which one package imports another by its name, and check the distance of the tests and the runner commands, which name the right package. They check notes and commands, not the order of the tables. The Rust, C#, Go and C++ fixtures in `crates/cw-wiki/tests/testmap.rs` and `crates/cw-wiki/tests/testmap/csharp_go.rs` hold no `package.json`, so they only pass through this code.
+`dependencies` is checked only from outside. The wiki pipeline tests scan a React project, a pnpm workspace and Yarn and Bun projects, and check that the written integration notes name each declared range and the locked version. The JavaScript test-map tests in `crates/cw-wiki/tests/testmap/js_py.rs` build a pnpm workspace in which one package imports another by its name. The Rust, C#, Go and C++ fixtures and the health tests hold no `package.json`, so they only pass through this code.
 
-Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main`, `types` and `typings`, the condition order of `export_targets`, and a `*` pattern in `exports` have no direct test that I found. A string `exports` giving no subpaths is not pinned either.
+Left unprotected: the order of the four dependency tables, a spec that is not a string, the order in which `entry_specs` tries `source`, `module`, `main`, `types` and `typings`, the condition order of `export_targets`, and a `*` pattern in `exports`. A string `exports` giving no subpaths is not pinned either.
 
 ## Gotchas
 

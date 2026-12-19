@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-This module finds three kinds of trouble: code nothing uses, notes that no longer match the code, and files that are too big or too tangled. It reads CodeWiki's own index, not a compiler, so names are matched without full type information. Each dead-code finding therefore says how sure it is. The results feed the app, the API and the CI check.
+This module finds three kinds of trouble: code nothing uses, notes that no longer match the code, and files that are too big or too tangled. It reads CodeLore's own index, not a compiler, so names are matched without full type information. Each dead-code finding therefore says how sure it is. The results feed the app, the API and the CI check.
 
 ## Source
 
@@ -89,8 +89,9 @@ Inline tests hold the small readers of the module: the count of parameters witho
 
 The tests in their own files run the three analyses on fixture repositories:
 
-- dead code: unused private items are found as `Likely` and used ones are not; a private item used through a receiver, a macro, a constant or a private trait called through `&dyn` stays alive; items local to a function are never reported; a method whose name another method of its crate shares is at most `Possible`, while a truly unused one stays `Likely`;
-- test files and a crate's build script are neither dead nor risky code, and unit tests kept in a separate file credit their module and run with it;
+- dead code: unused private items are found as `Likely` and used ones are not; a private item used through a receiver, a macro, a constant or a private trait called through `&dyn` stays alive; items local to a function are never reported; a method whose name another method of its crate shares is at most `Possible`;
+- test files and a crate's build script are neither dead nor risky code, while an unused function in a module whose name merely ends in `build` is still `Likely`; the security scan finds nothing in test folders;
+- unit tests kept in a separate file credit their module and run with it;
 - file health: a file gets a score with reasons for what lowered it, and the worst file comes first;
 - a cycle means two sibling files that use each other, not a module with its parent, and not a guessed low-confidence edge;
 - documentation drift: coverage is counted, and dead paths, broken links and changed sources are reported;
@@ -98,7 +99,7 @@ The tests in their own files run the three analyses on fixture repositories:
 
 The briefing tests reach the module through the flow that decides what an agent is told.
 
-Unprotected: the `Likely` and `Possible` split for languages other than Rust, and the entry points of Go, C#, Kotlin and C, have little or no case here. The thresholds of each penalty in a score, and the `MissingSource` kind, are not asserted one by one.
+Unprotected: the `Likely` and `Possible` split for languages other than Rust, the entry points of Go, C#, Kotlin and C, the thresholds of each penalty in a score, and the `MissingSource` kind.
 
 ## Gotchas
 

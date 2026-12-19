@@ -63,7 +63,7 @@ And 2 more private items with no comment.
 
 ## Tested by
 
-9 tests inline in `crates/cw-embed/src/lib.rs`.
+10 tests inline in `crates/cw-embed/src/lib.rs`.
 
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
@@ -94,10 +94,11 @@ What they leave unprotected: the first-call timeout is checked only as a value, 
 
 ## Gotchas
 
-- llama.cpp and mistral.rs embed with whatever model they hold, even if the request names another. `check_listed` therefore compares the server's list with the chosen model first; a server that does not list it, or cannot be listed, gives an error.
+- llama.cpp and mistral.rs embed with whatever model they hold, even if the request names another. `check_listed` therefore compares the server's list with the chosen model first; a server that does not list it, or cannot be listed, gives an error. The list is read again only until one call has succeeded.
 - mistral.rs gets `truncate_sequence` set in each request.
 - A 401 or 403 from a local server says which setting holds its token. For OpenAI the plain refusal is used.
-- A "too long" refusal is recognised only for status 400, 413, 422 or 500 with words like "context" or "exceed" in the message. A rate limit or bad token is never retried as too long.
+- A "too long" refusal is recognised only for status 400, 413, 422 or 500 with a word such as "context", "too long", "too large", "exceed" or "maximum" in the message. A 429 whose text says "exceeded" is therefore not retried: only those statuses count.
+- The last try of a text sent alone is 400 characters, because llama-server must hold a whole input in one physical batch, and 2,000 characters can be more tokens than that.
 - The vector name is the provider, the model, and `+id` when a prefix rule applies.
 
 ## See also

@@ -8,7 +8,7 @@ tags: [core, cw-parse]
 
 ## What it does
 
-`Trigger` is one event under the `on:` key of a GitHub Actions workflow, such as a push, a pull request, a schedule or a manual start. It records the event name, the filters that narrow it (branches, tags, paths, types or a cron time), the names of the inputs of a manual or reusable workflow, and the names of the secrets a reusable workflow asks for. CodeWiki uses it to write what starts each workflow in the CI notes.
+`Trigger` is one event under the `on:` key of a GitHub Actions workflow, such as a push, a pull request, a schedule or a manual start. It records the event name, the filters that narrow it (branches, tags, paths, types or a cron time), the names of the inputs of a manual or reusable workflow, and the names of the secrets a reusable workflow asks for. CodeLore uses it to write what starts each workflow in the CI notes.
 
 ## Source
 
@@ -34,16 +34,16 @@ Declared as `pub struct Trigger`.
 
 40 tests inline in `crates/cw-parse/src/actions.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`
 - and 5 more
 
 ```sh
 cargo test -p cw-parse --lib actions::tests::
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
@@ -56,7 +56,7 @@ The parser tests in `crates/cw-parse/src/actions/tests.rs` guard the three shape
 
 One test pins how the key `on` is read: the plain key, the quoted key and the key `true` all give the same event, and the parser, with its default options and with strict booleans, keeps `on` as text. If a parser upgrade went back to reading `on` as a boolean, the plain case would still pass through the `true` fallback, but this test would flag the change.
 
-The other test files that reach this type, such as the briefing, hook, health and pipeline tests, run the scan or the binary but do not check the shape of a trigger. The health fixtures and the hook projects hold no workflow at all. A filter on an event outside the list of filter keys is silently left out, and one test uses such a key (`other`) to show it is dropped.
+The other test files that reach this type run a scan or the binary and do not check the shape of a trigger. The briefing, health, pipeline and explanation tests scan fixtures with no workflow file. The hook tests start the binary on small projects with none either. The plugin tests in `crates/codelore/tests/plugins.rs` read the plugin files: they check the skill's text about CI notes, not what `parse_workflow` returns. A filter on an event outside the list of filter keys is silently left out, and one parser test uses such a key (`other`) to show it is dropped. An input or secret listed under an event other than dispatch and call has no check.
 
 ## Gotchas
 

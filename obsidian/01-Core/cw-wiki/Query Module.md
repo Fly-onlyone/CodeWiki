@@ -94,13 +94,14 @@ Unprotected: `write_note` and the rule that it leaves the manifest alone, `symbo
 
 ## Gotchas
 
-- `write_note` leaves the manifest alone on purpose. The changed hash is what marks the note as human-edited, so CodeWiki stops overwriting it. The note must already exist.
+- `write_note` leaves the manifest alone on purpose. The changed hash is what marks the note as human-edited, so CodeLore stops overwriting it. The note must already exist.
 - `check_vault_path` rejects empty paths, `\`, `:`, a leading `/`, empty, `.`, `..` and hidden segments, and anything not ending in `.md`. A bad path gives an invalid error, an unknown note a not-found error.
 - A listed note whose file was deleted outside the app still shows in `list_notes`, but reading it is a not-found error until the next sync. Callers such as the server answer 404 for it.
 - `agent_view` ignores `## ` lines inside code fences. Only Concept notes are cut. Flow and other kinds come back whole.
 - `dependency_path` returns an empty list, not an error, when a symbol is not in the graph or no path exists. An unknown name is a not-found error.
 - A note with no summary adds nothing to `answer`. When no note has one, `answer` returns a fixed hint text.
 - A note kept after its subject went still shows in `list_notes`, with its `gone` reason, though it does not count in the status.
+- A note that is explained and has a changed source reads `Behind`; an adopted note nobody explained reads `None`, not `Waiting`.
 
 ## See also
 

@@ -10,7 +10,7 @@ tags: [core, cw-server, module]
 
 Keeps a small, in-memory record of what the backend is doing, so `GET /v1/status` can answer. A client such as the app cannot see this otherwise. It shows which wiki updates run now, when an agent's MCP bridge last called, and a counter, `notes_rev`, that tells clients when a wiki's notes changed.
 
-The counter moves on every change to the notes, whoever made it: the backend, or a vault written without the backend, such as `codewiki update` on the command line or a `git pull` that brings `obsidian/`.
+The counter moves on every change to the notes, whoever made it: the backend, or a vault written without the backend, such as `codelore update` on the command line or a `git pull` that brings `obsidian/`.
 
 Nothing is saved to disk. A new backend process starts with an empty record.
 
@@ -25,7 +25,7 @@ Nothing is saved to disk. A new backend process starts with an empty record.
 - `begin_update` adds a running update for a repository and returns an `UpdateGuard`. While the guard lives, the update shows in the report. Its `Drop` code removes exactly that update, also on a panic.
 - `bridge_called` stores the time of the latest bridge call.
 - `notes_changed` adds one to the counter. The report shows it as `notes_rev`.
-- `look_at_vault` reads the modification time and length of a repository's `obsidian/.codewiki/notes.jsonl` and passes this stamp to `vault_seen`. Reading the file system, it must run off the async runtime.
+- `look_at_vault` reads the modification time and length of the `notes.jsonl` manifest in a repository's vault metadata folder and passes this stamp to `vault_seen`. Reading the file system, it must run off the async runtime.
 - `vault_seen` keeps the last stamp of each repository. The first stamp only starts the record. A later stamp that differs calls `notes_changed`, once. A file that appears or vanishes counts as a change.
 - `report` builds the JSON body: the version, the current time, the running updates, the last bridge call, and `notes_rev`.
 
@@ -37,7 +37,7 @@ The report carries `now`, the server's own clock. A client works out ages from i
 
 - `fn now() -> u64` — seconds since the Unix epoch, on this machine's clock.
 - [[Activity]] — struct
-- `pub(crate) type Stamp = Option<(SystemTime, u64)>` — what a vault's manifest file looked like when last looked at: its modification time and length, or `None` when it is absent or cannot be read. A vault can be written without the backend (`codewiki update` on the command line, a `git pull` that brings `obsidian/`), and every change to a wiki's set of notes rewrites that file, so a change of stamp tells it.
+- `pub(crate) type Stamp = Option<(SystemTime, u64)>` — what a vault's manifest file looked like when last looked at: its modification time and length, or `None` when it is absent or cannot be read. A vault can be written without the backend (`codelore update` on the command line, a `git pull` that brings `obsidian/`), and every change to a wiki's set of notes rewrites that file, so a change of stamp tells it.
 - `pub(crate) struct UpdateGuard<'a>` — marks an update as running until it is dropped, a panic included.
 
 And 1 more private item with no comment.
@@ -72,9 +72,9 @@ They hold in place:
 - An update is listed from `begin_update` until its guard is dropped. Two updates of one repository are two entries, and dropping one guard removes only its own.
 - The first stamp of a vault moves nothing, with or without a manifest. A different stamp moves `notes_rev` once, the same stamp again does not, and a manifest that appears or vanishes counts. Two repositories are told apart.
 - With no bridge call, `last_call` is null. After `bridge_called` it is a positive time not later than `now`, and the report carries the program version.
-- Through the HTTP routes: `/v1/status` needs the token, starts with no updates and no bridge call, and counts a bridge call only for a request with the bridge's client name and a valid token. The open health check stays as it was. A finished update is no longer listed, even one that failed because the repository is unknown. A repository whose folder is gone is left out of the status.
+- Through the HTTP routes: `/v1/status` needs the token, starts with no updates and no bridge call, and counts a bridge call only for a request with the bridge's client name and a valid token. A bridge of the old CodeWiki, which sends its old client header, is counted too. The open health check stays as it was and now names `codelore`. A finished update is no longer listed, even one that failed because the repository is unknown. A repository whose folder is gone is left out of the status.
 
-The embedding job tests read `/v1/status` for the `model_job` field, not for this module.
+The embedding job tests in `crates/cw-server/tests/embed_job.rs` read `/v1/status` for the `model_job` field, not for this module.
 
 Left unprotected: no test drops a guard during a panic. A poisoned lock, and the rule that the bridge time is never stored as 0, have no test. The tests here call `vault_seen` with made-up stamps; `look_at_vault` reading a real file is not checked in this module's own tests.
 

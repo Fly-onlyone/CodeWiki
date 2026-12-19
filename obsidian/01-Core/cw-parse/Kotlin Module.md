@@ -71,20 +71,20 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The tests in `crates/cw-parse/src/kotlin/tests.rs` call `parse_kotlin` on a sample source and check the symbols and facts. They hold these promises:
+The nine tests in `crates/cw-parse/src/kotlin/tests.rs` call `parse_kotlin` on one large sample and a few short sources. They hold these promises:
 
-- Declarations become the right kinds: classes, interfaces, enums with entries, objects, type aliases, functions and methods. A `fun interface` with a body is an interface and the file stays whole, which is the case `blank_fun_interfaces` exists for. A companion object is no symbol, and a property of a class gives none.
-- An extension function carries `EXTENSION_ATTR`.
-- Imports are recorded as written, including a path through `Companion`.
-- Calls and inheritance are found, and a call knows where it stands. What the grammar reads as a comparison (a generic call shape) is still a call.
-- A signature is one line.
-- A file with no `package` is named after its directory.
-- Tests are found both by annotation and by a class that extends a Kotest spec style.
+- Declarations get the right kind, visibility, signature, doc and attributes: classes, a data class, interfaces, enums with entries, objects, type aliases, annotation classes, functions, methods and secondary constructors. `internal` and `protected` are crate-visible, `private` is private. A `fun interface` with a body is an interface and the file stays whole, which is the case `blank_fun_interfaces` exists for. A companion object is no symbol, and a property of a class, a constructor `val` included, gives none.
+- Extension functions carry `EXTENSION_ATTR`.
+- Imports are recorded as written: glob, alias, and a `Companion` segment dropped from the path.
+- Calls: bare names, `this.` calls with their class, alias calls, trailing lambdas, constructions, and generic calls the grammar reads as comparisons. A call knows its byte offset and comes out in source order. Inheritance edges and type references are checked too.
+- A signature is one line, even for a parameter list written one to a line.
+- A file with no `package` is named after its directory; a declared package wins over the folder.
+- Tests are found by annotation and by a class that extends a Kotest spec style.
 - A `.kts` script is parsed, and error nodes keep their parts.
 
-The `cw-wiki` tests reach this code through a scan and check generated notes, not Kotlin facts. The JVM fixture of `crates/cw-wiki/tests/testmap.rs` holds a Gradle build with Kotlin and Java side by side, a Kotest spec and a Multiplatform module, and its test checks that each Kotlin test links to the code it covers. The health tests scan Rust fixtures only, although the dead-code check treats Kotlin test symbols specially. The briefing, pipeline, explanation and the Python and JavaScript test-map tests in `crates/cw-wiki/tests/testmap/js_py.rs` check nothing about Kotlin.
+The `cw-wiki` tests reach this code only through scans. The JVM fixture of `crates/cw-wiki/tests/testmap.rs` mixes Kotlin and Java and checks that tests link to the code they cover. The health, briefing, pipeline, explanation and `js_py.rs` tests check nothing about Kotlin facts.
 
-Left unprotected: the visibility mapping, destructuring declarations and the other grammar limits beyond `fun interface` have no test of their own that I found. A grammar update could change node kinds in a corner the sample does not hold without any test noticing.
+Left unprotected: destructuring declarations, `object` expressions and the other grammar limits beyond `fun interface`. A grammar update could change node kinds in a corner the sample does not hold without any test noticing.
 
 ## Gotchas
 

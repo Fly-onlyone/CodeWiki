@@ -16,13 +16,15 @@ Keeps the list of note names for a vault. Links between notes use the title only
 
 ## How it works
 
-`sanitize_name` replaces characters that Obsidian or Windows forbid in names or link targets (brackets, pipe, hash, colon, slashes and a few more) with spaces. It collapses repeated spaces and trims dots at the ends. The `stem` helper takes the file name without `.md`. `folder` and `join` build and split vault paths for the lookup of `_index` maps. The [[Registry]] uses them to insert, reserve and resolve names.
+`sanitize_name` replaces characters that Obsidian or Windows forbid in names or link targets (brackets, pipe, hash, caret, colon, slashes, star, question mark, quote, angle brackets) with spaces. It collapses repeated spaces and trims dots at the ends. The `stem` helper takes the file name without `.md`. `folder` and `join` build and split vault paths for the lookup of `_index` maps.
 
-The module also holds the private types of the stored form. `Place` says where an entry sits: under its name, or, for a map note, under its path. The [[Registry]] keeps a set of places for each id, so a lookup by id is one step. `StoredRef` and its reading twin hold the two maps alone, which is all that is written to `registry.json`; the index by id is rebuilt when the file is read.
+The [[Registry]] keeps two maps: named notes under their lower-case stem, and map notes (`_HOME`, `_index`) under their path. `insert` refuses a stem that another path owns. `reserve` picks a free name: the plain title, then the title with the folder's last segment, then a counter.
+
+The module also holds the private types of the stored form. `Place` says where an entry sits: under its name, or, for a map note, under its path. The registry keeps a set of places for each id, so `by_id` is one lookup instead of a scan; `put` keeps that index in step when an entry takes the place of another. `StoredRef` and its reading twin hold the two maps alone, which is all that is written to `registry.json` in the vault's metadata folder; the index by id is rebuilt when the file is read, and equality and `Debug` look at the two maps only.
 
 ## Items
 
-- `pub struct RegistryEntry` — public struct; used by `Registry`, `Registry::by_id`, `Registry::by_name`, `Registry::entries` and 9 more.
+- [[RegistryEntry]] — struct
 - [[Registry]] — maps note names (file stem, compared case-insensitively because Windows file names and Obsidian links are) to entries.
 - `enum Place` — where an entry is: under its name, or, for a map note, its path. Named entries come first, each group in key order, as in `Registry::entries`.
 - `struct StoredRef<'a>` — the stored form of a `Registry`.
@@ -36,13 +38,12 @@ And 1 more private item with no comment.
 
 ## Depends on
 
-- [[NoteKind]] — uses `NoteKind`
+- [[RegistryEntry]] — uses `RegistryEntry`
 
 ## Used by
 
-- [[Registry]] — from `Registry`, `by_id`, `by_name`, `deserialize`
-- [[Sync Module]] — from `freeze_names`, `judge_hand_notes`, `reserve_paths`
-- [[VaultMeta]] — from `registry`, `save`
+- [[Registry]] — from `Registry`, `deserialize`, `insert`, `put`
+- [[Sync Module]] — from `freeze_names`, `judge_hand_notes`
 - [[Decisions Module]] — from `create`
 - [[Adopt Module]] — from `planned_path`
 - [[Gone Module]] — from `dangling`
@@ -51,14 +52,14 @@ And 1 more private item with no comment.
 
 6 tests inline in `crates/cw-vault/src/registry.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/repos.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`
 - and 10 more
 
 ```sh
 cargo test -p cw-vault --lib registry::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 cargo test -p cw-server --test api
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test decisions
@@ -67,16 +68,17 @@ cargo test -p cw-wiki --test explanations
 
 ## What the tests protect
 
-The inline tests work on a small registry in memory and hold the naming promises:
+The inline tests work on a small registry in memory:
 
-- A link target resolves by name, by vault path, and for map notes by their folder. A bare `_index` means the folder's own map, or the parent's map when written from a map note, and a loose note has no map.
-- A name used twice is refused on insert. `reserve` hands out a unique name when a title is taken: first with the folder's last segment added, then with a counter.
+- A link target resolves by name, by vault path, and for map notes by their folder. A bare `_index` means the folder's own map, or the parent's map from a map note, and a loose note has no map.
+- A name used twice is refused on insert. `reserve` hands out a unique name: first with the folder's last segment added, then with a counter.
+- A lookup by id gives what a scan of the entries gives, also after an entry takes the place of another, when one id sits under two names and a map, and after a save and load.
 - Titles are made safe as file names and link targets.
-- A registry written out and read back is the same.
+- A registry written out and read back is the same, and `Debug` prints the two maps alone.
 
-Other suites reach the registry only as a side effect. The manifest save derives `registry.json` from the entries, so every test that saves a vault runs it, and the submit tests rely on the registry to refuse a link to a note that does not exist. The move test in `crates/cw-wiki/tests/pipeline/moves_and_gone.rs` is the one that checks a naming outcome: a note that moves keeps a name that is unique in the vault, instead of failing with a duplicate name. The API, briefing, decision and plugin tests do not check the naming rules.
+Other suites reach the registry as a side effect. The manifest save writes `registry.json`, so every test that saves a vault runs it. The submit tests refuse a link to a note that does not exist, and one of them puts a folder where `registry.json` goes: the save fails and the note, its pictures and its record stay as they were. The move test in `crates/cw-wiki/tests/pipeline/moves_and_gone.rs` checks that a moved note keeps a name that is unique in the vault. The API, briefing, decision and plugin tests do not check the naming rules.
 
-Unprotected: lookups that differ only in letter case, the exact set of forbidden characters (the test uses only a few), and `reserve` with an empty folder or when the folder-qualified name is taken as well.
+Unprotected: lookups that differ only in letter case, the exact set of forbidden characters, and `reserve` with an empty folder or when the folder-qualified name is taken as well.
 
 ## Gotchas
 

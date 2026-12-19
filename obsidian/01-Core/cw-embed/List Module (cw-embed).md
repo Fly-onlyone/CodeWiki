@@ -62,11 +62,11 @@ cargo test -p cw-embed --test wire
 
 ## What the tests protect
 
-The tests promise that each server's documented list shape is read correctly and that the result is what a pick list needs. LM Studio models are told apart by `type` and their loaded state is kept. OpenAI models are kept only when the id says embed. Lemonade models are read from `labels`, and a model with no labels stays in the list as unknown. `arrange` puts known embedders first, then unknown ones, each by id, and drops models known not to embed.
+The inline tests promise that each server's documented list shape is read correctly and that the result is what a pick list needs. LM Studio models are told apart by `type` and their loaded state is kept. OpenAI models are kept only when the id says embed. Lemonade models are read from `labels`, and a model with no labels stays in the list as unknown. `arrange` puts known embedders first, then unknown ones, each by id, and drops models known not to embed.
 
-The tests that run over real HTTP against a stand-in server pin the request side. Ollama is asked for its tags and then once per model. A model whose details fail is still listed, with its embedding value unknown. A token goes out as a bearer header on the right path. `local` and `none` give no list. A server that does not answer gives an error that names it.
+`crates/cw-embed/tests/wire.rs` runs `list_models` over real HTTP against a stand-in server and pins the request side. Ollama is asked for `/api/tags` and then `/api/show` once per model. A model whose details fail is still listed, with its embedding value unknown. LM Studio is asked at `/api/v0/models` with its token as a bearer header. `local` and `none` give no list. A server that does not answer gives an error that names it.
 
-What they leave unprotected: the other servers' paths are only partly covered (llama.cpp, mistral.rs and Lemonade are reached through the embedder tests, not through a list call). Nothing checks the 10 second limit, a server that changes its format and so gives an empty list, or an unknown provider name. The fixtures follow the documentation, not a run against a real server.
+What they leave unprotected: the paths of llama.cpp, mistral.rs, Lemonade and OpenAI are reached only through the embedder tests, not through a list call. Nothing checks the 10 second limit, a server that changes its format and so gives an empty list, or an unknown provider name. The fixtures follow the documentation, not a run against a real server.
 
 ## Gotchas
 

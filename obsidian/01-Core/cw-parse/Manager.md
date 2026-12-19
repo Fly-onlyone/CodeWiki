@@ -55,12 +55,12 @@ No test calls `Manager::name` on its own. The enum is reached through the tests 
 
 - A `packageManager` field such as `pnpm@9.1.0` names pnpm for its folder and every folder below it, even where a lock file of another manager lies.
 - A classic and a Berry `yarn.lock` both give Yarn, and the install command differs.
-- A `bun.lockb` and a `bun@` field give Bun, and the binary `bun.lockb` is not read as a lock.
+- A `bun@` field with a `bun.lockb` gives Bun, and the binary `bun.lockb` is not kept as a lock.
 - A lone `package.json` with nothing else gives npm, with the install command `npm install`.
 
-The `cw-wiki` pipeline tests build a pnpm workspace, Yarn classic and Berry projects and a Bun project, and check that the written operations note holds the commands of each manager. The test-map test in `crates/cw-wiki/tests/testmap/js_py.rs` checks that each manager runs a test file its own way (`npx`, `yarn`, `bun test`, `pnpm --filter`, and `pnpm run test` for a runner it does not know). A wrong manager would show there as a wrong command. The fixtures of `crates/cw-wiki/tests/testmap.rs` for Rust, C#, Go, JVM and C++ and the health and explanation tests say nothing about managers.
+The wiki pipeline tests build a pnpm workspace, Yarn classic and Berry projects and a Bun project, and check that the written operations note holds the commands of each manager. The test-map test in `crates/cw-wiki/tests/testmap/js_py.rs` checks that each manager runs a test file its own way (`npx`, `yarn`, `bun test`, `pnpm --filter`, and `pnpm run test` for a runner it does not know). A wrong manager would show there as a wrong command. The Rust, C#, Go, JVM and C++ fixtures of the test map, and the health and explanation tests, say nothing about managers.
 
-Left unprotected: no test pins the word `name` returns for each manager apart from through those commands. A `pnpm-workspace.yaml` that names pnpm with no field and no lock file is the least covered path; I found no test that checks it alone.
+Left unprotected: the word `name` returns for each manager is checked only through those commands. A `pnpm-workspace.yaml` that names pnpm with no field and no lock file, and the order in which a folder with several lock files is read, have no test.
 
 ## Gotchas
 

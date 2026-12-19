@@ -95,17 +95,17 @@ cargo test -p cw-wiki --test testmap
 
 The inline tests of this file (in `crates/cw-parse/src/cfamily/tests.rs`) cover the path-and-text decisions that come before the parse: `looks_cpp`, the language of a `.h`, the module a file belongs to, and the meaning of an `#include`. They build a `CPlan` from in-memory files and assert on its result. See [[CPlan]] for those promises.
 
-They also hold the include reach of `merge`. `within_three` must answer exactly as a plain walk of three levels does, over chains, cycles, a hub and modules that include nothing. A definition behind an umbrella header must join the declaration of its own header, with the defining source listed, and the number of includes followed must grow with the number of sources, not with its square.
+They also hold the include reach of `merge`. `within_three` must answer exactly as a plain walk of three levels does, over chains, cycles, a hub and modules that include nothing. A definition behind an umbrella header, with hundreds of headers and sources, must join the declaration of its own header with the defining source listed, and the number of includes followed must stay a small multiple of the number of sources.
 
-The rest of `merge` is held only by end to end tests in `cw-wiki`, which scan small C and C++ repositories and read the written notes: `crates/cw-wiki/tests/pipeline/languages_b.rs` and `crates/cw-wiki/tests/testmap/c_cpp.rs`. A header and its source become one module, a class declared in a header and defined in a source becomes one type with both files listed, and the C and C++ test map finds tests a change can break. The health, briefing, note-explaining and Python and JavaScript test-map tests use other fixtures and reach `merge` only through the dependency graph.
+The rest of `merge` is held only by end to end tests in `cw-wiki`, which scan small C and C++ repositories: `crates/cw-wiki/tests/pipeline/languages_b.rs` reads the written notes, and `crates/cw-wiki/tests/testmap/c_cpp.rs` checks the test map, where tests are named by their framework, found through a header, and given a CTest or executable command. The health, briefing, test-file, note-explaining and Python and JavaScript tests use other fixtures and reach `merge` only through the dependency graph.
 
-Left unprotected: the visibility lowering of macros and statics, the rewrite of calls to renamed symbols, and the `_2` suffix of module names that still collide. A bug there changes notes without any test noticing.
+Left unprotected: the lowering of visibility for macros and statics, the rewrite of calls to renamed symbols, and the fold of a definition into a header of another module when two headers declare the name. A bug there changes notes without any test noticing.
 
 ## Gotchas
 
 - Vendored folders (`third_party`, `vendor`, `external`, `deps` and the like) are skipped only when the repository has C or C++ outside them.
 - `merge` empties the `symbols` of every C file in `files` and returns them all. A caller must use the returned list, not the per-file one.
-- Matching a header to a source in different folders works only when each is the only one of its name. Two such pairs stay separate and get `_2` style suffixes.
+- Matching a header to a source in different folders works only when each is the only one of its name. Otherwise they stay separate modules. Same-named modules get their full path as a name, and a `_2` style suffix only if those collide too.
 - Include reach is limited to three hops (`within_three`), so a deep include chain can leave a definition unmerged. A declaration is folded only if exactly one candidate header is within reach.
 - Conditions of `#if` are never evaluated, in this module or in the walker.
 - `module_name` makes each folder or file name safe with `sanitize`, which lives in the [[Ident Module]], shared by every parser. A change there changes the module names of all languages, not only C.

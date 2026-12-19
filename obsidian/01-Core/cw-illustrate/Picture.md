@@ -35,20 +35,20 @@ Declared as `pub struct Picture`.
 
 7 tests inline in `crates/cw-illustrate/src/lib.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
 ```sh
 cargo test -p cw-illustrate --lib
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 ```
 
 ## What the tests protect
 
 An inline test holds the file format of a note's pictures. Writing and reading gives back the same pictures, each under a `# section: ` line, with a blank line between. Each picture of the file passes the check on its own. Text before the first mark, a mark with no name and a mark with no source are dropped, and no pictures give an empty file.
 
-The explanation tests in `crates/cw-wiki/tests/explanations.rs` follow pictures through a submission. A section sent again without a picture loses the picture it had, while the pictures of sections that were not sent stay. When the last picture is gone, no picture file is kept and the note's record shows none. A picture sent for a note that its owner edited by hand is queued as a proposal and written nowhere.
+The submission tests in `crates/cw-wiki/tests/explanations/submit.rs` follow pictures through a submission. Pictures saved with a note stand in the order of the note's sections, and the note's record keeps the file. A picture that names a section the note lacks, a picture with an unknown component, and two pictures for one section are each refused with a line of their own, and nothing is written. When the record of a submission cannot be saved, no picture file is left behind.
 
-The plugin tests in `crates/codewiki/tests/plugins.rs` use the picture library to check that the writer's pictures reference matches it: the component names, the tones, every limit it states, and that its examples pass the same review a submitted picture gets. A limit changed in the library without the reference fails there.
+The plugin tests in `crates/codelore/tests/plugins.rs` use the picture library to check that the writer's pictures reference matches it: the component names, the tones, every limit it states, and that its two examples pass the same review a submitted picture gets. A limit changed in the library without the reference fails there.
 
 What they leave unprotected: a section name with odd characters, a source whose last line has no newline, and files edited by hand outside the tools.
 

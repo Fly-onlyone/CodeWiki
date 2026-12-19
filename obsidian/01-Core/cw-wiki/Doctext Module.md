@@ -77,20 +77,20 @@ cargo test -p cw-wiki --test pipeline
 Inline tests in the module hold its promise that cleaned text always obeys the note rules:
 
 - a comment is cut into sentences, and the summary ends with a period;
-- links, wikilink brackets and stray tags are cleaned from inline text;
+- links, wikilink brackets and stray tags are cleaned from inline text, while code spans keep their brackets and `#`;
 - the whole comment can be taken, with or without its first sentence;
-- a heading in a comment becomes a label, never a heading of the note;
-- lists and code blocks are kept, and a fence the comment never closes is closed;
-- no code span reads as a file with a line number;
+- a heading in a comment, written with `#` or underlined, becomes a label, never a heading of the note;
+- lists and code blocks are kept, a checklist box is dropped, hidden doctest lines of a Rust block are dropped, and a fence the comment never closes is closed;
+- no code span reads as a file with a line number, and an unpaired backtick becomes an apostrophe;
 - an untagged block in a Go comment gets the language of the source;
-- Javadoc and JSDoc tags become list items;
-- a comment as one list item runs its paragraphs on and nests its lists.
+- Javadoc and JSDoc tags become list items, and `@author` and `@since` with their following lines are dropped;
+- a comment as one list item runs its paragraphs on, nests its lists and drops a label that stands over only an example.
 
 One larger test reaches the module on purpose. The pipeline test of a module note feeds a Rust module comment with a heading, a hidden doctest line and a code span holding an address with a port. It checks that the note shows a label, the doctest without its hidden line, and the address without backticks.
 
-The other large tests (rest of the pipeline, explanations, health, agent docs, decisions) reach this module only because they generate and lint whole vaults. They would fail if a doc comment put a forbidden heading or link into a note, but they name no doctext rule.
+The other large tests (the rest of the pipeline, test-suite notes, explanations, health, agent docs, decisions) reach this module only because they generate and lint whole vaults. They would fail if a doc comment put a forbidden heading or link into a note, but they name no doctext rule.
 
-Unprotected: the Python doctest block in a whole vault, the dropped `@author` and `@since` tags with their following lines, the abbreviation list in the sentence cut (a sentence ending in another abbreviation is cut early), and tables.
+Unprotected: the abbreviation list in the sentence cut, and tables.
 
 ## Gotchas
 

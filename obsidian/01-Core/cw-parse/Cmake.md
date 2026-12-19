@@ -63,15 +63,15 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-No test builds a `Cmake` by hand. Its three methods are reached through `read_cmake`, in the inline tests of [[Cmake Module]]:
+No test builds a `Cmake` by hand. Its methods are reached through `read_cmake`, in the inline tests of [[Cmake Module]]:
 
-- `include_dirs` is checked once: an executable that links a library gets that library's include directories. The test also checks a folder-wide `include_directories` call, reached through `dir_includes`.
-- `target_of` is checked for a header that has no listing (it falls to the target of its folder, also from a deeper folder), and for a file in a folder with no target, which gives `None`.
-- The `Cmake` fields `targets`, `packages` and `tests` are checked as the data `read_cmake` fills.
+- `include_dirs` is checked once: an executable that links a library gets that library's include directories. The folder-wide `include_directories` call is checked only as the stored `dir_includes` field, not through `include_dirs`.
+- `target_of` is checked for a header with no listing (it falls to the target of its folder, also from a deeper folder), and for a file in a folder with no target, which gives `None`.
+- The fields `targets`, `packages` and `tests` are checked as the data `read_cmake` fills.
 
-The `pipeline` and `testmap` tests of `cw-wiki` reach the type through the scan, where the units and the test map ask it for targets; only the C++ fixture of the test-map tests holds a `CMakeLists.txt`. They check the notes and test links that result, not the answers of `Cmake` itself. The C#, Go, Python and JavaScript test-map tests do not reach it.
+Of the wiki tests, only the C++ test-map tests in `crates/cw-wiki/tests/testmap/c_cpp.rs` (fixture in `crates/cw-wiki/tests/testmap.rs`) hold a `CMakeLists.txt`. They check the results that depend on the target lookup: which test file a source change reaches through its header, and the commands built from each target. They do not call the `Cmake` methods themselves. The C#, Go, JVM, Python and JavaScript test-map tests, the test-file tests and the explained-note tests use no CMake file.
 
-Left unprotected: the 200-step cap on following links, a cycle between targets, the rule that a library wins over an executable at the same depth, and the gotcha that a root target answers for every file. `has_targets` has no test of its own. A change to these rules would pass the inline tests.
+Left unprotected: the 200-step cap on following links, a cycle between targets, the rule that a library wins over an executable at the same depth, and the rule that a root target answers for every file. `has_targets` has no test of its own. A change to these rules would pass the inline tests.
 
 ## Gotchas
 

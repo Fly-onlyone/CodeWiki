@@ -16,7 +16,7 @@ This is the HTTP face of the backend. `routes` builds one axum router with every
 
 ## How it works
 
-`routes` makes two groups. The protected group sits under `/v1` behind `require_token`, which wants an `Authorization: Bearer` token and compares it in constant time. A request that also carries the MCP client header counts as a bridge call, and only after the token passed. Outside that layer sit `/v1/health` and `/v1/hooks/git`. The webhook proves itself by signature instead.
+`routes` makes two groups. The protected group sits under `/v1` behind `require_token`, which wants an `Authorization: Bearer` token and compares it in constant time. A request that also carries the MCP client header, under its current or its legacy name, counts as a bridge call, and only after the token passed. Outside that layer sit `/v1/health` and `/v1/hooks/git`. The webhook proves itself by signature instead.
 
 The whole router is wrapped by `log_request` and `trace_request`. The log shows method, path, status and time, never the query, headers or body. `request_level` picks the level: a server error is Warn, a refused or slow request (1 second or more) is Info, and the rest is Debug. The trace is a Sentry transaction, only while error reports are on, named by method and route. It skips `/v1/health` and `/v1/status`.
 
@@ -24,7 +24,7 @@ Handlers do blocking work through `blocking`, which uses `spawn_blocking`. An er
 
 Writes take the shared write lock. `run_update` registers a running update first, so a waiting update still shows as running, then takes the lock, updates, runs `embed_job::after_update`, and calls `notes_changed`.
 
-`backend_status` answers `/v1/status`. It expires claims that ran out, without waiting for the claims lock. Then it looks at the manifest file of every registered vault (`look_at_vault`, in `spawn_blocking`, under a timeout of `pending::WAIT`), so that a vault written without the backend moves `notes_rev` before the report is built. After that it adds the embedding job and the pending proposals per repository.
+`backend_status` answers `/v1/status`. It expires claims that ran out, without waiting for the claims lock. Then it looks at the manifest file of every registered vault (`look_at_vault`, in `spawn_blocking`, under a timeout of `pending::WAIT`), so that a vault written without the backend moves `notes_rev` first. After that it adds the embedding job and the pending proposals per repository.
 
 `git_hook` checks the secret (GitHub HMAC or GitLab token), matches the pushed repository to a registered folder, and answers 202. The update runs detached.
 
@@ -57,7 +57,7 @@ Submodules: [[Analysis Module (api)]], [[Notes Module (api)]], [[Query Module (a
 - [[Query Module (api)]] — uses `ask`, `context`, `dependency_path`, `find_symbols`
 - [[Settings Module (api)]] — uses `cancel_embed_job`, `embed_models`, `read_embed_job`, `read_settings`
 - [[Review Module (api)]] — uses `approve_proposal`, `decide_proposals`, `get_proposal`, `list_proposals`
-- [[cw-core]] — uses `CLIENT_HEADER`, `MCP_CLIENT`, `VAULT_DIR`, `VERSION`
+- [[cw-core]] — uses `CLIENT_HEADER`, `LEGACY_CLIENT_HEADER`, `MCP_CLIENT`, `VAULT_DIR`
 - [[Activity]] — uses `bridge_called`, `look_at_vault`, `notes_changed`, `report`
 
 ## Used by
@@ -89,16 +89,16 @@ Small tests in the `tests` submodule of `crates/cw-server/src/api.rs` pin the lo
 
 They hold in place what the API promises:
 
-- Only `/v1/health` is open. Every other route, shutdown included, needs the token, and the status counts only bridge calls made with the token. The shutdown route also ends a running `serve`.
+- Only `/v1/health` is open. It answers `status`, the name `codelore` and the version, nothing more. Every other route, shutdown included, needs the token, and the status counts only bridge calls made with the token. A bridge of the old CodeWiki, with its old client header, is counted too. The shutdown route also ends a running `serve`.
 - The status lists an update only while it runs, even one that failed, and leaves out a repository whose folder is gone.
-- A backend that listens beyond this machine takes no settings changes and answers no embedding job route (403).
+- A backend that listens beyond this machine answers no embedding job route (403).
 - The repository flow works end to end: listing with a present flag that is never stored, a missing note or a path outside the vault answers not found, a note from a newer version does not hide the others, and a linked worktree is filed under its repository and forgotten when gone.
 - A note is read whole by default and without its walk-through for an agent; an unknown view is a 400.
-- A search with no kind answers with notes, symbols and files together, and the text typed as a note's title lists that note first.
+- A search with no kind answers with every kind that matches, and a note's title lists that note first.
 - An edited note is proposed, approved, and then settles.
 - The embedding job runs one at a time, can be cancelled, reports why it failed and starts again.
 
-Unprotected: the lock order, the constant-time token comparison, the webhook size limit and the GitLab token path, slow-request timing, and the 400 answer without the "invalid data:" prefix, which no test in these files asserts.
+Unprotected: the lock order, the constant-time token comparison, the webhook size limit and the GitLab token path, and slow-request timing.
 
 ## Gotchas
 

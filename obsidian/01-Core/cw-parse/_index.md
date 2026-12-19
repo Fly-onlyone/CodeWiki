@@ -17,7 +17,7 @@ tags: [moc, core, cw-parse]
 - [[CPlan]] — what the scan knows about the C and C++ files of one repository.
 - [[CrateInfo]] — one Cargo package found in the repository.
 - [[Csharp Module]] — C# symbol and fact extraction.
-- [[cw-parse]] — source parsing and symbol extraction for CodeWiki.
+- [[cw-parse]] — source parsing and symbol extraction for CodeLore.
 - [[Go Module]] — go symbol and fact extraction.
 - [[Gomod Module]] — what Go's build files say: `go.mod`, `go.work` and `go.sum`, read as text.
 - [[GoModules]] — the Go modules of a repository: the folder of each `go.mod` and the module path it declares.

@@ -9,7 +9,7 @@ tags: [moc, core, cw-update]
 ## Notes
 
 - [[Apps Entry Module]] — the setup program's entry in Windows Settings > Apps.
-- [[cw-update]] — Self-update of an installed CodeWiki: release check, download, verification and file swap.
+- [[cw-update]] — Self-update of an installed CodeLore: release check, download, verification and file swap.
 - [[Download Module]] — downloading a package and checking it against its `.sha256` file.
 - [[Release]] — A release newer than the running program.
 - [[Release Module]] — asking GitHub for the latest release.

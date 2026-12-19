@@ -4,7 +4,7 @@ tags: [core, cw-embed]
 
 # cw-embed
 
-> Text embeddings for CodeWiki's semantic search: a word-form hashing embedder and HTTP providers.
+> Text embeddings for CodeLore's semantic search: a word-form hashing embedder and HTTP providers.
 
 ## What it does
 
@@ -17,7 +17,7 @@ tags: [core, cw-embed]
 
 ## How it works
 
-`from_config` takes a lookup function for settings. It reads `CODEWIKI_EMBED`: no value or `local` gives the local embedder, `none` gives no embedder (semantic search off), `ollama` and `openai` build their own embedders, and the four local servers go through `local_server`, which requires `CODEWIKI_EMBED_MODEL`. `from_env` uses the process environment; `from_settings` uses the settings in effect, where the environment wins over the settings file.
+`from_config` takes a lookup function for settings. It reads `CODELORE_EMBED`: no value or `local` gives the local embedder, `none` gives no embedder (semantic search off), `ollama` and `openai` build their own embedders, and the four local servers go through `local_server`, which requires `CODELORE_EMBED_MODEL`. `from_env` uses the process environment, where a `CODELORE_` name falls back to its old `CODEWIKI_` name and a blank value counts as unset; `from_settings` uses the settings in effect, where the environment wins over the settings file.
 
 The HTTP embedders share helpers. `post_json` and `get_json` make the call with a timeout and return `Posted`: either the JSON or the refusal with the server's explanation. `prefixed` puts the model's prefix in front, `clip` and `cut` limit length on a character boundary, and `checked` verifies the vector count and equal lengths. `normalize` scales every vector to unit length, so `similarity` is just a dot product.
 
@@ -30,8 +30,8 @@ Modules:
 
 Defined at the crate root:
 
-- `pub const EMBED_ENV: &str` — environment variable selecting the embedder.
-- `pub const EMBED_MODEL_ENV: &str` — model name for the HTTP embedders.
+- `pub const EMBED_ENV: &str` — environment variable selecting the embedder: the setting's.
+- `pub const EMBED_MODEL_ENV: &str` — model name for the HTTP embedders: the setting's.
 - `pub const PROVIDERS: [&str; 8]` — the embedders a user can choose, in the order a page lists them.
 - [[Embedder]] — trait
 - `pub fn normalize(vector: &mut [f32])` — scale `vector` to unit length. A zero vector stays zero.
@@ -51,18 +51,18 @@ Defined at the crate root:
 - `pub fn from_env() -> Result<Option<Box<dyn Embedder>>>` — the embedder chosen by the environment; `None` turns semantic search off.
 - `pub fn from_settings(resolved: &cw_core::settings::Resolved) -> Result<Option<Box<dyn Embedder>>>` — the embedder chosen by the settings in effect: the environment over the settings file.
 
-And 26 more items.
+And 27 more items.
 
 ## Depends on
 
 - [[Server]] — uses `Server`, `address`, `default_url`, `id`
 - [[Error]] — uses `Error`, `external`, `invalid`
 - [[OpenAiEmbedder]] — uses `OpenAiEmbedder`, `new`, `post`
+- [[Settings Module (cw-core)]] — uses `EMBED_MODEL`, `EMBED_PROVIDER`
 - [[List Module (cw-embed)]] — uses `Listed`, `list_models`
 - [[LocalEmbedder]] — uses `default`, `embed_one`
+- [[Env Module]] — uses `named_with`
 - [[Error Module]] — uses `Result`
-- [[Logs Module]] — uses `flush`
-- [[Prefix Module]] — uses `Rule`
 
 ## Used by
 
@@ -76,7 +76,7 @@ And 26 more items.
 
 ## Tested by
 
-16 tests inline in the crate's source files.
+17 tests inline in the crate's source files.
 
 - [[Tests of cw-embed]]
 
@@ -86,11 +86,11 @@ cargo test -p cw-embed
 
 ## What the tests protect
 
-The tests hold the promises that decide whether stored vectors stay valid. The local embedder is stable, unit length and named `local-hash-v1:384`. Provider answers are parsed in their documented shapes, ordered by `index`, and a wrong count or unequal lengths is an error. `from_config` picks the right embedder for each name, refuses an unknown one, and tells the user to choose a model for the local servers.
+The tests hold the promises that decide whether stored vectors stay valid. The local embedder is stable, unit length and named `local-hash-v1:384`. Provider answers are parsed in their documented shapes, ordered by `index`, and a wrong count or unequal lengths is an error. `from_config` picks the right embedder for each name, refuses an unknown one, and tells the user to choose a model for the local servers. A test also holds that the environment is read under the `CODELORE_` names first and the old `CODEWIKI_` names after, and that a blank new value falls back to the old one.
 
 A separate test file runs the HTTP embedders against a stand-in server and checks requests, tokens, prefixes, error messages, and the retries for texts that are too long. Model lists for each server are tested the same way.
 
-What they leave unprotected: no real server is called, so the code depends on the documented shapes being true. The rejection of `builtin` is not tested, nor is the 120 or 300 second timing against a slow server. `from_env` and `from_settings` are thin wrappers that no test calls directly.
+What they leave unprotected: no real server is called, so the code depends on the documented shapes being true. The rejection of `builtin` is not tested, nor is the 120 or 300 second timing against a slow server. `from_settings` is a thin wrapper that no test calls directly.
 
 ## Gotchas
 

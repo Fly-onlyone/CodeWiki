@@ -8,7 +8,7 @@ tags: [core, cw-index, module]
 
 ## What it does
 
-This module is keyword search over everything CodeWiki indexes: wiki notes, symbols and files. It stores [[Document]] rows in a SQLite FTS5 table and ranks matches with BM25. The query box, the answer tool and the API use it. Semantic (meaning-based) search lives apart, in [[Vectors Module]]; both return the same `Hit` type, so callers can mix them.
+This module is keyword search over everything CodeLore indexes: wiki notes, symbols and files. It stores [[Document]] rows in a SQLite FTS5 table and ranks matches with BM25. The query box, the answer tool and the API use it. Semantic (meaning-based) search lives apart, in [[Vectors Module]]; both return the same `Hit` type, so callers can mix them.
 
 ## Source
 
@@ -83,7 +83,7 @@ Inline tests run real searches on an in-memory index. They hold these promises:
 - A one-letter query reads only as many rows as the limits allow.
 - `documents` gives back only the kinds asked for, and replacing one kind leaves the others.
 
-The API test in `crates/cw-server/tests/api/agents.rs` saves an explanation through the routes, then searches for a word only the new text holds, and finds the note at once. The embedding job tests and the other wiki tests fill the index through an update and check no ranking.
+The API test in `crates/cw-server/tests/api/agents.rs` saves an explanation through the routes, then searches for a word only the new text holds, and finds the note at once. The embedding job tests and the other wiki tests (briefings, contracts, coverage, decisions, submissions) fill the index through an update and check no ranking.
 
 Left unprotected: the snippet text, the exact weight of five and of `TIER_BONUS` (only the order is checked), and very long queries.
 

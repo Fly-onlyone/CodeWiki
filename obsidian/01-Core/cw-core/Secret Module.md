@@ -20,7 +20,7 @@ Stores secrets, such as API keys and a remote backend's token, in settings files
 
 `hint` returns the last 4 characters of a secret so the owner can tell which key is saved. Secrets shorter than 12 characters give an empty hint. [[Remote Module]] and [[Settings]] store the hint next to the encrypted value.
 
-On Windows the call also mixes in a fixed text (`CodeWiki settings v1`) so another program run by the same user does not decrypt a CodeWiki secret by accident. It is not a key. The user account is the protection.
+On Windows the call also mixes in a fixed text (`CodeLore settings v1`) so another program run by the same user does not decrypt a CodeLore secret by accident. It is not a key. The user account is the protection.
 
 ## Items
 
@@ -43,7 +43,7 @@ Submodules: [[Platform Module]].
 
 - [[Remote Module]] — from `save_in`, `token_in`
 - [[Settings Module (cw-server)]] — from `apply`, `describe`
-- [[codewiki]] — from `a_saved_backend_on_this_machine_is_asked`
+- [[codelore]] — from `a_saved_backend_on_this_machine_is_asked`
 - [[Resolved]] — from `saved_secret`
 - [[Settings]] — from `set`
 
@@ -51,11 +51,11 @@ Submodules: [[Platform Module]].
 
 5 tests inline in `crates/cw-core/src/secret.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook/worktree_backend.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook/worktree_backend.rs`
 
 ```sh
 cargo test -p cw-core --lib secret::
-cargo test -p codewiki --test hook
+cargo test -p codelore --test hook
 ```
 
 ## What the tests protect
@@ -70,7 +70,7 @@ On other systems, `available` is false and `protect` and `unprotect` fail.
 
 On every system, an empty secret and an empty or non-hex stored text are refused. The hint is the last four characters of a long secret, counted in characters not bytes, and empty for a secret shorter than twelve characters.
 
-One test of the hook suite, in `crates/codewiki/tests/hook/worktree_backend.rs`, uses `protect` on Windows to write a saved backend token into `remote.json`, then checks that the hook reads it back and asks that backend on this machine. It shows the token round trip works for a caller outside the module. It is not compiled on other systems.
+One test of the hook suite, in `crates/codelore/tests/hook/worktree_backend.rs`, uses `protect` on Windows to write a saved backend token into `remote.json`, then checks that the hook reads it back and asks that backend on this machine. It shows the token round trip works for a caller outside the module. It is not compiled on other systems.
 
 The server tests in `crates/cw-server/tests/api/settings.rs` save an API key through the settings endpoint and check that it never appears in an answer or in the file in clear.
 
@@ -79,6 +79,7 @@ Left unprotected: the fixed mix-in text of the Windows call, decryption by anoth
 ## Gotchas
 
 - A stored secret cannot be moved. Copy the settings file to another user or machine and `unprotect` fails; the user must enter the secret again.
+- The fixed text mixed into the Windows call is part of the stored form. No test pins it, so changing it would make every secret saved so far fail to read, and nothing would say so until a user's key stopped working.
 - On non-Windows systems `protect` cannot save. Use environment variables.
 - Never log a plain secret. Only the hint is meant to be shown.
 - The Windows code uses `unsafe` calls and frees the system buffer with `LocalFree` after copying.

@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-When a coding agent starts a session in a repository, this module builds the short plain-text briefing it is given. The briefing says whether a wiki exists, whether it is stale, how many proposals and unexplained notes wait, and which CodeWiki tools to call first. It also builds the text of the `PreToolUse` hook: when a tool call works in another project that has a wiki, the agent is told, with facts only, what CodeWiki knows of that project. It reads only the vault manifest and one git call, never the index, so a hook never waits on a scan or a backend.
+When a coding agent starts a session in a repository, this module builds the short plain-text briefing it is given. The briefing says whether a wiki exists, whether it is stale, how many proposals and unexplained notes wait, and which CodeLore tools to call first. It also builds the text of the `PreToolUse` hook: when a tool call works in another project that has a wiki, the agent is told, with facts only, what CodeLore knows of that project. A session that the plugin of before the rename started gets a notice that CodeWiki is now CodeLore. It reads only the vault manifest and one git call, never the index, so a hook never waits on a scan or a backend.
 
 ## Source
 
@@ -18,40 +18,40 @@ When a coding agent starts a session in a repository, this module builds the sho
 
 `vault_root` walks up from the start folder to the nearest folder that holds a vault, so a session opened in a subfolder still finds the wiki.
 
-`brief` builds the session-start text. With no notes or no home note it says no wiki exists and points to `sync_wiki`. Otherwise it states the note count and the home note, compares the manifest's last indexed commit with git HEAD, counts pending proposals, and adds a line about waiting notes from `waiting_counts`. `waiting_parts` words its parentheses: notes behind the code, notes never explained and, only when some exist, notes without the section about their tests. It ends with a pointer to `get_overview` and `get_context`.
+`brief` builds the session-start text. With no notes or no home note it says no wiki exists and points to `sync_wiki`. Otherwise it states the count of live notes and the home note, compares the manifest's last indexed commit with git HEAD, counts pending proposals, and adds a line about waiting notes from `waiting_counts`. It ends with a pointer to `get_overview` and `get_context`.
 
-The proposals line is a fact. When the user chose auto review, `review_for` gives `Review::ClaudeCode` or `Review::Codex` under the same rules as `explain_for`, and `review_sentence` adds an order to review the proposals no reviewer held yet.
+The proposals line is a fact. When the user chose auto review, `review_for` gives `Review::ClaudeCode` or `Review::Codex`, and `review_sentence` adds an order to review the proposals no reviewer held yet. `explain_for` returns an order only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. `launch_order` caps one agent at `MAX_LIMIT` (20) notes. When the wiki is behind but no note waits, `sync_sentence` orders a sync, and `ordered_head` carries the commit ordered for.
 
-`explain_for` returns an order only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. Otherwise it returns `Facts`. `launch_order` caps one agent at `MAX_LIMIT` (20) notes. When the wiki is behind but no note waits, `sync_sentence` orders a sync, and `ordered_head` carries the commit ordered for.
+The `legacy` flag, set when the old plugin started the session, makes an order name that plugin's agents (`plugin_name`); `legacy_notice` adds the lines that tell how to bring the renamed plugin.
 
 `stop` serves the end-of-turn hook: `Stop::Silent` with no commit, a commit judged before, or no wiki; `Stop::Judged` when the wiki is not behind; `Stop::Order` when it is.
 
-For the tool-use hook, `tool_place` returns the folder a call works in, and `other_project` its vault root unless it is the session's own. `other_project_briefing` builds facts with no order, and `other_project_text` cuts them at 9,000 characters. The hook handlers that call all of these are in `crates/codewiki/src/hook.rs` and `crates/codewiki/src/hook/tool_use.rs`; `crates/codewiki/src/main.rs` only routes the hook command.
+For the tool-use hook, `tool_place` returns the folder a call works in, and `other_project` its vault root unless it is the session's own. `other_project_briefing` builds facts with no order, and `other_project_text` cuts them at 9,000 characters. The handlers that call all of these are in `crates/codelore/src/hook.rs` and `crates/codelore/src/hook/tool_use.rs`; they check the closed folders, plan mode and worktrees first.
 
 ## Items
 
 - `pub fn vault_root(start: &Path) -> Option<PathBuf>` — the nearest folder at or above `start` that holds a vault, so a session started in a subfolder still finds the repository's wiki.
-- `fn short(commit: &str) -> &str` — private function, returns `&str`; called by `brief_for`, `stop_reason`.
+- `fn plugin_agent(agent: &str, legacy: bool) -> String` — the plugin agent `agent`, qualified by `plugin_name`.
 - `pub enum Host` — the agent host a briefing is for.
 - `pub enum Explain` — what the line about waiting notes asks of the agent.
 - `explain_for` — whether the waiting-notes line orders a batch: only when auto explaining is on, the session starts fresh (`startup`, `resume`, `clear`), it is not in plan mode and not in a linked worktree. `count` is how many notes the user chose (`cw_core::auto_explain::load_count`).
 - `pub enum Review` — what the line about waiting proposals asks of the agent.
 - `review_for` — whether the briefing orders a review of the waiting proposals: only when the user chose auto review (`mode`, from `cw_core::proposal_review`), the session starts fresh (`startup`, `resume`, `clear`), it is not in plan mode and not in a linked worktree, as for `explain_for`.
-- `fn explain_sentence(explain: Explain, waiting: usize) -> String` — the order or the fact that ends the line about the `waiting` notes.
-- `fn sync_sentence(explain: Explain) -> Option<String>` — the order that ends the line about a wiki that is behind the code, when no note waits yet: sync it, and explain what waits then. `None` when the line stays a fact. Which notes are behind the code, and which describe code that is gone, is only found by a sync. A session that starts after code changed, with every note explained at the last sync, has no waiting note to order a batch for, and without this order nothing would ever start that sync.
+- `fn explain_sentence(explain: Explain, waiting: usize, legacy: bool) -> String` — the order or the fact that ends the line about the `waiting` notes.
+- `fn sync_sentence(explain: Explain, legacy: bool) -> Option<String>` — the order that ends the line about a wiki that is behind the code, when no note waits yet: sync it, and explain what waits then. `None` when the line stays a fact. Which notes are behind the code, and which describe code that is gone, is only found by a sync. A session that starts after code changed, with every note explained at the last sync, has no waiting note to order a batch for, and without this order nothing would ever start that sync.
 - `pub struct Briefing` — A briefing, and what it ordered.
+- `pub fn legacy_notice(host: Host) -> String` — the lines a session started by the plugin installed before the rename gets after its briefing (`cw_core::env::legacy_launch`): that CodeWiki is now CodeLore, and how the host brings the renamed plugin. Quoted under a label that says it is information, as every text of a hook that is no order of the user's settings.
 - `pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<String>` — `brief`, its text alone.
-- `pub fn brief(root: &Path, explain: Explain, review: Review) -> Result<Briefing>` — Plain-text briefing for an agent starting work in the repository at `root`: whether a wiki exists, where its home note is, whether it is behind `HEAD`, how many proposals wait for review, how many notes wait for an explanation, and which tools read it. The lines state facts; an agent host adds them to the session as context. The line about waiting notes is a fact too, and says so: an agent that took it as an order would spend its user's allowance on notes at the start of every session. It becomes an order for the batch the user chose only when the user turned auto explaining on (`cw_core::auto_explain`), the session starts fresh (startup, resume, clear), is not in plan mode and is not in a linked worktree; `explain` says which, see `explain_for`. The line about a wiki that is behind the code becomes an order in the same cases, when no note waits yet (`sync_sentence`). The line about proposals is a fact too, unless the user turned on auto review: then `review` adds a line that orders a review of those that wait (`review_for`), and nothing when none waits.
-- `fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Result<Briefing>` — `brief`. With `other` the lines are facts about the project at `root` for an agent that works in another one (`other_project_briefing`): none names a tool without `repo` or tells the agent to write notes, since nothing of it is the session's to do.
+- `pub fn brief(root: &Path, explain: Explain, review: Review, legacy: bool) -> Result<Briefing>` — Plain-text briefing for an agent starting work in the repository at `root`: whether a wiki exists, where its home note is, whether it is behind `HEAD`, how many proposals wait for review, how many notes wait for an explanation, and which tools read it. The lines state facts; an agent host adds them to the session as context. The line about waiting notes is a fact too, and says so: an agent that took it as an order would spend its user's allowance on notes at the start of every session. It becomes an order for the batch the user chose only when the user turned auto explaining on (`cw_core::auto_explain`), the session starts fresh (startup, resume, clear), is not in plan mode and is not in a linked worktree; `explain` says which, see `explain_for`. The line about a wiki that is behind the code becomes an order in the same cases, when no note waits yet (`sync_sentence`). The line about proposals is a fact too, unless the user turned on auto review: then `review` adds a line that orders a review of those that wait (`review_for`), and nothing when none waits. `legacy` says that the plugin of before the rename started the session (`cw_core::env::legacy_launch`): an order then names that plugin's agents (`plugin_name`), the only ones its host has.
 - `pub fn tool_place(input: &serde_json::Value) -> Option<PathBuf>` — the folder a tool call of an agent works in, from the JSON the host pipes to a `PreToolUse` hook: the file the call names (`tool_input.file_path`, `notebook_path`, `path`), else the folder the call runs in (`cwd`), which is all a shell command gives (commands are not parsed). A relative path is read against `cwd`. The folder is the nearest one that exists, canonical; `None` when the input names nothing usable.
 - `pub fn is_remote(path: &str) -> bool` — whether `path` names another machine: it starts with two separators (`\\host\share`, `//host/share`, `\\?\UNC\host\share`, `\\.\device`), unless it is a drive in the long form (`\\?\D:\...`).
 - `pub fn other_project(place: &Path, own_root: &Path) -> Option<PathBuf>` — the root of another project that has a wiki, when `place` lies in one: the vault root of `place`, unless `place` is in the session's own project (`own_root`, which has a wiki or not) or that root is the session's own. Both paths are canonical.
 - `pub fn other_project_text(session: &Path, root: &Path, facts: &str) -> String` — what an agent is told when a tool call works in `root`, another project than the session's (`session`): facts only, no order. `facts` is the briefing of `root` without its closing line about tools, which is about the session's own project.
 - `pub fn other_project_briefing(session: &Path, root: &Path) -> Result<Option<String>>` — `other_project_text` for the project at `root`, read from its vault. `None` when the vault holds no wiki yet (no notes, or no home note): a folder that only has the manifest folder is no project to tell about.
 - `pub enum Stop` — what the hook at the end of an agent's turn does (`stop`).
-- `pub fn stop(root: &Path, count: Count, seen: Option<&str>) -> Result<Stop>` — what the hook at the end of an agent's turn does in the repository at `root`: order a sync when the wiki is behind `HEAD`, once for each commit. `seen` is the commit a hook judged last (`cw_core::hook_head`), and `count` how many notes the user lets a session explain. A commit made in the session is the moment the wiki falls behind, and nothing else would start the sync that finds the notes behind the code and removes those of code that is gone: the session-start briefing is over by then. Changes that are not committed order nothing, or every turn of an edit would end in a sync. The caller decides whether an order may be given at all (auto explaining, plan mode, a linked worktree, a folder kept from agents); this only reads the vault's manifest and asks git. Its usual answer, `Stop::Silent` for a commit seen before, costs one `git` call.
+- `pub fn stop(root: &Path, count: Count, seen: Option<&str>, legacy: bool) -> Result<Stop>` — what the hook at the end of an agent's turn does in the repository at `root`: order a sync when the wiki is behind `HEAD`, once for each commit. `seen` is the commit a hook judged last (`cw_core::hook_head`), and `count` how many notes the user lets a session explain. A commit made in the session is the moment the wiki falls behind, and nothing else would start the sync that finds the notes behind the code and removes those of code that is gone: the session-start briefing is over by then. Changes that are not committed order nothing, or every turn of an edit would end in a sync. The caller decides whether an order may be given at all (auto explaining, plan mode, a linked worktree, a folder kept from agents); this only reads the vault's manifest and asks git. Its usual answer, `Stop::Silent` for a commit seen before, costs one `git` call. `legacy` names the agents of the plugin of before the rename, as in `brief`.
 
-And 9 more items.
+And 11 more items.
 
 Submodules: [[Card Module]], [[Edit Module]], [[Own Project Tests Module]].
 
@@ -64,7 +64,7 @@ Submodules: [[Card Module]], [[Edit Module]], [[Own Project Tests Module]].
 - [[Git Module]] — uses `head_commit`, `vault_is_behind`
 - [[VaultMeta]] — uses `live_notes`, `load`
 - [[Counts]] — uses `Counts`, `total`
-- [[Error Module]] — uses `Result`
+- [[Env Module]] — uses `plugin_name`
 
 ## Used by
 
@@ -72,16 +72,20 @@ Submodules: [[Card Module]], [[Edit Module]], [[Own Project Tests Module]].
 - [[Tool Use Module]] — from `edit_facts`, `host_of`, `of`, `other_project_hook`
 - [[Edit Module]] — from `edit_paths`, `resolve_file`, `search_reminder`
 - [[Hook Module]] — from `session_start_hook`, `stop_hook`
+- [[codelore]] — from `the_legacy_texts_name_the_old_plugin_and_the_renamed_one`
+- [[Own Project Tests Module]] — from `the_legacy_notice_is_one_quoted_line_under_an_information_label`
 - [[HookPlace]] — from `at`
 
 ## Tested by
 
-13 tests inline in `crates/cw-wiki/src/briefing.rs`.
+15 tests inline in `crates/cw-wiki/src/briefing.rs`.
 
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`
 
 ```sh
 cargo test -p cw-wiki --lib briefing::tests::
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 ```
 
@@ -89,16 +93,15 @@ cargo test -p cw-wiki --test briefing
 
 The integration tests run against a real temporary git repository and a generated vault. They hold these promises:
 
-- A repository with no wiki gets a briefing that points to `sync_wiki`. After a sync, the briefing names the home note and says the wiki is up to date, also after the wiki itself is committed, because that moves HEAD but no code. A folder without git is never called stale.
-- The waiting-notes line counts what the explanation rules count, including notes that lack only the tests section. The text for another project carries the same counts but no order. When no note waits, the line is left out for every host.
-- A wiki behind the code with no waiting note orders a sync, worded for each host. With notes waiting, the batch order is kept. A commit that touches only ignored files changes nothing. `stop` orders once for a commit, stays silent for one it saw, and orders nothing without a wiki or a commit.
-- The proposals line orders a review for each host, uses the singular for one proposal, orders nothing when none waits, and skips proposals a reviewer held. `review_for` orders only for auto review in a fresh, plain session, and the other-project text never orders a review.
-- A linked worktree is told from its main checkout. A note waiting to be retired does not count as live.
-- The briefing stays at five lines or fewer.
+- A repository with no wiki gets a briefing that points to `sync_wiki`. After a sync, the briefing names the home note and says the wiki is up to date, also after the wiki itself is committed. A folder without git is never called stale.
+- The waiting-notes line counts what the explanation rules count, including notes that lack only the tests section. The text for another project carries the same counts but no order.
+- A wiki behind the code with no waiting note orders a sync, worded for each host. With notes waiting, the batch order is kept. `stop` orders once for a commit, stays silent for one it saw, and orders nothing without a wiki or a commit.
+- The proposals line orders a review for each host, orders nothing when none waits, and skips held proposals. `review_for` orders only for auto review in a fresh, plain session.
+- A linked worktree is told from its main checkout. A note waiting to be retired does not count as live. The briefing stays at five lines or fewer.
 
-The inline unit tests pin the wording of the orders, the split over several agents, and how `tool_place`, `other_project` and remote paths are read.
+The inline tests pin the wording of the orders and how `tool_place`, `other_project` and remote paths are read. The plugin tests in `crates/codelore/tests/plugins.rs` check that the agents and skills the briefing names exist, that the legacy notice names the old and the renamed plugin, and that the hook configuration matches the commands.
 
-Left unprotected: the hook handlers in `crates/codewiki/src/hook.rs`, which decide whether an order may be given at all, and the character cut against a real host.
+Unprotected: the hook handlers' decisions (closed folders, plan mode, worktrees) and the character cut against a real host.
 
 ## Gotchas
 
@@ -107,9 +110,10 @@ Left unprotected: the hook handlers in `crates/codewiki/src/hook.rs`, which deci
 - Linked worktrees never get the order, so parallel sessions do not all write notes at once.
 - `stop` judges each commit once. The caller must keep the commit that `Judged` and `Order` carry, or every turn ends in the same order. Uncommitted edits order nothing.
 - `stop` does not check auto explaining, plan mode, worktrees or closed folders. The caller must do that first.
-- The other-project text is facts only, never an order, because nothing of that project is the session's to do. A folder holding only the manifest folder is no wiki, and gets no text.
+- The other-project text is facts only, never an order. A folder holding only the manifest folder is no wiki, and gets no text.
 - A path on another machine (`\\host\share`) is not a place for `other_project`.
 - A count above 20 launches several agents in one message.
+- A session started by the old plugin must be told the old agent names, or the order names agents its host does not have.
 - `HOME_NOTE` is fixed as `_HOME.md`; a vault without that file counts as having no wiki.
 
 ## See also

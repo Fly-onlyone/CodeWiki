@@ -65,7 +65,7 @@ An inline test builds a `GoModules` by hand with a root module and a nested one,
 - A path outside every module gives `None`, and so does a path that only shares letters with a module path (`example.com/application`).
 - With no module at all, a file is named by its folder, and a root file by `""`.
 
-The tests of `cw-wiki` reach this type only through a whole scan. The Go test-map fixture in `crates/cw-wiki/tests/testmap/csharp_go.rs` has a module at the root and a second one in `tools/gen`; it checks that a package that imports another is linked to its tests and that the nested module's tests run from their own folder. The health tests scan Rust fixtures, and the pipeline, explanation and the Python and JavaScript test-map tests hold no Go module.
+The tests of `codelore`'s wiki crate reach this type only through a whole scan. The Go test-map fixture in `crates/cw-wiki/tests/testmap/csharp_go.rs` has a module at the root and a second one in `tools/gen`; it checks that a package that imports another is linked to its tests and that the nested module's tests run from their own folder. The health tests scan Rust fixtures, and the pipeline, explanation and the Python and JavaScript test-map tests hold no Go module.
 
 Left unprotected: `of` has no direct assertion, and the tie when two modules have equal folders is not tested. Neither is the claim that `package_of` and the name an import turns into stay equal when `sanitize` changes. A change to `sanitize` would pass these tests only if the fixtures hold no odd characters.
 

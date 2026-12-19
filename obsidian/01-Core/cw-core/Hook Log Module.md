@@ -8,7 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-This module is a small local log that lets the owner see what the tool-use hook costs. For each card, one-line note and search reminder the hook prints, it adds one line to `hook-facts.log` in the data folder: the UTC date, the host, the kind, the number of characters, the milliseconds the hook took, and whether the card had a part from the backend. No path, note name or text is written, and nothing is sent anywhere. `codewiki hook stats` reads the log back and prints totals.
+This module is a small local log that lets the owner see what the tool-use hook costs. For each card, one-line note and search reminder the hook prints, it adds one line to `hook-facts.log` in the data folder: the UTC date, the host, the kind, the number of characters, the milliseconds the hook took, and whether the card had a part from the backend. No path, note name or text is written, and nothing is sent anywhere. `codelore hook stats` reads the log back and prints totals.
 
 ## Source
 
@@ -35,7 +35,7 @@ This module is a small local log that lets the owner see what the tool-use hook 
 - `fn record_on(data_dir: &Path, date: &str, entries: &[Entry]) -> Result<()>` — private function, returns `Result<()>`; called by `record`.
 - `pub struct Total` — what the log says about one host and kind.
 - `pub fn totals(text: &str) -> Vec<Total>` — the totals of the lines in `text`, for each host and kind. A line that is not a line of the log is left out.
-- `pub fn stats_text(text: &str) -> String` — what `codewiki hook stats` prints for the log text `text`.
+- `pub fn stats_text(text: &str) -> String` — what `codelore hook stats` prints for the log text `text`.
 - `pub fn read_all(data_dir: &Path) -> String` — the log and the generation moved aside, oldest first, as text. A file that is missing or cannot be read adds nothing.
 
 ## Depends on

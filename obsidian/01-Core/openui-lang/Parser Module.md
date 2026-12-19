@@ -51,20 +51,20 @@ And 10 more private items with no comment.
 
 7 tests inline in `crates/openui-lang/src/parser.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
 ```sh
 cargo test -p openui-lang --lib parser::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 ```
 
 ## What the tests protect
 
-The inline tests pin the promise that the parser never fails and reads the language as the reference does. The example of the specification parses to the expected tree. Operators bind in the right order. Members, indexes, objects and function calls parse. A statement may span lines inside brackets and before a ternary. Invalid lines are skipped, and the last definition of a name wins. Partial input is closed and marked `incomplete`. Hostile nesting does not overflow the stack.
+The inline tests pin the promise that the parser never fails and reads the language as the reference does. The example of the specification parses to the expected tree. Operators bind in the right order, and subtraction is left-associative. Members, indexes, objects and function calls parse, and a PascalCase word without parentheses is a reference. A statement may span lines inside brackets and before a ternary. Invalid lines are skipped, and the last definition of a name wins. Partial input is closed and marked `incomplete`. Hostile nesting does not overflow the stack, though the test only checks that parsing returns.
 
-The plugin test `picture_reference_follows_the_library` and the explanation tests reach the parser through pictures that agents write: both programs in the picture reference must pass review, and valid pictures get through while bad ones are refused with their faults named.
+The plugin test `picture_reference_follows_the_library` reaches the parser from the side: it reviews the two picture examples of the reference, which are parsed on the way, and expects no fault. The other plugin tests do not parse OpenUI Lang.
 
-Left unprotected: the exact depth limit (the nesting test checks only that parsing survives), the number printing of `format_number` above 1e15, a left-hand name in PascalCase or `$state` form, and each odd token that is eaten as `Null`. A change there passes unless a case uses it.
+Left unprotected: the exact depth limit, the number printing of `format_number` above 1e15, a left-hand name in PascalCase or `$state` form, and each odd token that is eaten as `Null`. A change there passes unless a case uses it.
 
 ## Gotchas
 

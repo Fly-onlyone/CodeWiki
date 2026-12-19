@@ -4,11 +4,11 @@ tags: [core, cw-index]
 
 # cw-index
 
-> SQLite index: files, symbols, edges, metrics and full-text search for CodeWiki.
+> SQLite index: files, symbols, edges, metrics and full-text search for CodeLore.
 
 ## What it does
 
-Keeps what CodeWiki knows about a repository in one SQLite database: files, symbols, edges between them, the crates found, the external crates each file imports, graph metrics, full-text documents and embedding vectors. Other crates read it to answer questions fast, without parsing the code again.
+Keeps what CodeLore knows about a repository in one SQLite database: files, symbols, edges between them, the crates found, the external crates each file imports, graph metrics, full-text documents and embedding vectors. Other crates read it to answer questions fast, without parsing the code again.
 
 The index is a cache. Everything in it can be rebuilt from the repository and the vault, so it is safe to delete at any time.
 

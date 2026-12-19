@@ -8,7 +8,7 @@ tags: [core, openui-lang]
 
 ## What it does
 
-`Token` is one word of OpenUI Lang, the small text language CodeWiki uses to describe pictures in notes. `tokenize` cuts the source text into tokens, and the parser reads them. The lexer follows the token rules of the reference implementation: newlines count, `//` and `#` start line comments, PascalCase words are component names, `$name` is a state variable and `@Name` is a built-in function call.
+`Token` is one word of OpenUI Lang, the small text language CodeLore uses to describe pictures in notes. `tokenize` cuts the source text into tokens, and the parser reads them. The lexer follows the token rules of the reference implementation: newlines count, `//` and `#` start line comments, PascalCase words are component names, `$name` is a state variable and `@Name` is a built-in function call.
 
 ## Source
 
@@ -31,16 +31,18 @@ Declared as `pub enum Token`.
 
 3 tests inline in `crates/openui-lang/src/lexer.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
 ```sh
 cargo test -p openui-lang --lib lexer::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 ```
 
 ## What the tests protect
 
-Three tests inside the lexer check a full statement, the difference between a negative number and subtraction, and strings, variables, comments, operators and skipped characters. The plugin tests in the `codewiki` crate use pictures and so run the lexer in passing. They do not check line numbers in tokens, since tokens carry none, nor very long input.
+Three tests inside the lexer check a full statement, the difference between a negative number and subtraction, and strings, variables, comments, operators and skipped characters. The plugin test `picture_reference_follows_the_library` runs the two picture examples through the review, so tokens are produced in passing; it checks no token. Tokens carry no positions, so nothing checks those.
+
+Left unprotected: the variants `EqEq`, `NotEq`, `GreaterEq` and `LessEq` are never asserted, and nothing tests a very long input.
 
 ## Gotchas
 

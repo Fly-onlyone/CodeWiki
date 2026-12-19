@@ -53,7 +53,7 @@ And 1 more private item with no comment.
 
 ## Tested by
 
-9 tests inline in `crates/cw-embed/src/lib.rs`.
+10 tests inline in `crates/cw-embed/src/lib.rs`.
 
 - [[Tests of cw-embed]] — `crates/cw-embed/tests/wire.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
@@ -68,7 +68,7 @@ cargo test -p cw-server --test embed_job
 
 The inline tests hold the promises that stored vectors depend on. A vector has the full length and unit length. The same text always gives the same vector. Empty text gives a zero vector. The name stays `local-hash-v1:384`. Word splitting breaks identifiers at underscores and camel-case humps, and stemming makes `computes`, `computed` and `computing` meet. Related texts score clearly above unrelated ones, and stem variants share trigrams.
 
-The wire tests use the local embedder for one thing: its probe needs no server and returns the vector length. `crates/cw-server/tests/embed_job.rs` uses it as the engine of its stand-in embedders, under another name, so a background embedding job can be run, held, cancelled and restarted without a model server. Those tests do not judge the local embedder's quality.
+The wire tests use the local embedder for one thing: its probe needs no server and returns the vector length of `embed_one`. `crates/cw-server/tests/embed_job.rs` uses it as the engine of its stand-in embedders, under another name, so a background embedding job can be run, held, cancelled and restarted without a model server. Those tests do not judge the local embedder's quality.
 
 What they leave unprotected: the exact weights (1 plus the log of the count, 0.35 for trigrams, 0.6 for pairs), the hash values themselves, and the stop word list. A change to any of these keeps every test green if the scores stay inside the loose thresholds, yet it would make old stored vectors wrong without the name changing. No test compares against a fixed vector.
 

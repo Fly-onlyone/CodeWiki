@@ -48,11 +48,13 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-No test reaches these two items by themselves. The `cw-wiki` pipeline tests build JavaScript repositories with lock files and `package.json` files and check the resulting notes, so they would notice if a manager was clearly wrong.
+No test reaches these two items by themselves. The `cw-wiki` tests build JavaScript repositories with lock files and `package.json` files, and they would notice a manager that is clearly wrong.
 
-The nearest check is in `crates/cw-wiki/tests/testmap/js_py.rs`. One test gives the same test file to a project with no lock file, with a Yarn 1 lock file, with a Yarn Berry one, with `bun.lock` and with `pnpm-lock.yaml`, and checks the command that runs it: `npx jest`, `yarn jest`, `bun test`, `pnpm run test`. A pnpm workspace test also checks the `pnpm --filter` form. These tests hold that the lock file chooses the tool, without naming this module.
+The pipeline tests in `crates/cw-wiki/tests/pipeline/js_python_units.rs` check the install and build commands the wiki prints. A pnpm workspace (a `pnpm-lock.yaml` and a `packageManager` field of `pnpm@9.1.0`) must print `pnpm install --frozen-lockfile` and `pnpm --filter` commands, and no `npm run`. A Yarn 1 lock file, a Yarn Berry one, a `bun.lock` and a binary `bun.lockb` must print `yarn install --frozen-lockfile`, `yarn install --immutable`, `bun install --frozen-lockfile` and plain `bun install`. The test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` give one test file to a project with no lock file and to projects with each lock file, and check the command that runs it: `npx jest`, `yarn jest`, `bun test`, `pnpm run test`.
 
-The health, test files and the C, C++, C# and Go test-map tests scan fixtures with no JavaScript manager evidence, so they only run the scan past this code. Nothing checks the priority when two lock files exist, a `packageManager` field with a hash or a prerelease, or the binary `bun.lockb`.
+The health, test files and the C, C++, C# and Go test-map tests, and the pipeline tests on Rust fixtures, have no JavaScript manager evidence, so they only run the scan past this code.
+
+Left unprotected: the priority when two lock files exist, the `packageManager` field read without a lock file, a field with a hash or a prerelease, and the npm lock names have no check.
 
 ## Gotchas
 

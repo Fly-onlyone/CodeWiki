@@ -70,16 +70,16 @@ And 17 more items.
 
 40 tests inline in `crates/cw-parse/src/actions.rs`.
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`
 - and 5 more
 
 ```sh
 cargo test -p cw-parse --lib actions::tests::
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
@@ -88,13 +88,15 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests inline in the module hold the promise that a workflow is read into the right facts and that nothing the file holds as a value leaks out. They check each form of `on:`, the filters and schedule, the inputs and secrets of a call, `needs`, `runs-on` and matrix forms, steps, secret names found only in expressions, and working directories at the workflow, job and step level. They check that no value of `env`, `with` or `secrets` is kept, even from a file that also has names and runners.
+The tests inline in the module hold the promise that a workflow is read into the right facts and that nothing the file holds as a value leaks out. They check each form of `on:`, the filters and schedule, the inputs and secrets of a call, `needs`, `runs-on` and matrix forms, steps, secret names found only in expressions, and working directories at the workflow, job and step level. No value of `env`, `with` or `secrets` is kept, even from a file that also has names and runners.
 
 They also hold the limits. An empty file, a file with no mapping, a broken file, a duplicate key and a file indented with tabs each give one problem sentence that quotes nothing from the source. A file over the size limit, a file of nested aliases, a deeply nested file and a job with tens of thousands of names are read quickly or refused.
 
-The workflow tests of `cw-wiki` (`crates/cw-wiki/tests/pipeline/workflows.rs`, run with the pipeline suite) read workflows through the whole wiki run: a note appears with its triggers, jobs and links, an unreadable or empty file still gets a note that says it could not be read and quotes nothing of the file, and odd or hostile file names and contents do not fail the lint. The plugin tests only check that the writer instructions name the CI sections. The hook tests (`crates/codewiki/tests/hook.rs`), the health tests (Rust fixtures only), the note-explaining tests and the other explanation test files reach this code only through the dependency graph and never read a workflow.
+The workflow tests of `cw-wiki` (`crates/cw-wiki/tests/pipeline/workflows.rs`) read workflows through the whole wiki run: a note appears with its triggers, jobs and links, an unreadable or empty file still gets a note that quotes nothing of the file, odd or hostile names and contents do not fail the lint, and line endings change no note.
 
-Left unprotected: the exact values of the parser's budget, the cut of an unknown parser message at 200 characters, and each form of a number written in base 8 or 2.
+The other listed tests reach this code only through the dependency graph and read no workflow. The hook tests run the `codelore` program as a host does. The plugin tests check that plugin files, skills and agent texts agree with the backend, including the CI part of the skill.
+
+Left unprotected: the exact values of the parser's budget, the cut of an unknown parser message at 200 characters, and numbers written in base 8 or 2.
 
 ## Gotchas
 

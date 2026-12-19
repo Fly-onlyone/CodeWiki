@@ -69,10 +69,10 @@ It holds in place:
 - The workspace view lists every registered repository with its counts and at most three hotspots, and a repository whose folder is gone is listed with zero counts and an `error` instead of failing the call.
 - A package that two repositories declare (`serde`) is shared, one that only one uses is not, and the shared entry names both repositories.
 - The single-repository contracts route lists the provided routes with method, path, file and line, nest prefixes included, and the client's calls as consumed.
-- The workspace contracts view pairs the client's calls with the server's routes, reports a call nobody answers, a route nobody calls, and the repository that could not be read under `errors`.
+- The workspace contracts view pairs the client's calls with the server's routes, reports a call nobody answers and a route nobody calls, and lists the repository that could not be read under `errors`.
 - All three routes need the token, and an unknown repository id is not found.
 
-The repository tests and the job tests only register and list repositories around it. The gone-folder test of the repository file covers the status route, not this view.
+The repository test file and the job tests only register and list repositories around it. Its gone-folder test covers the status route, not this view.
 
 Left unprotected: the top-hotspot cut with real history, crates that the source imports without declaring them, and contracts from paths built at run time, which the scan does not see by design.
 

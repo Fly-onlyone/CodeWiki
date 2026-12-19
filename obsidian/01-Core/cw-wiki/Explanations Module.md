@@ -78,19 +78,19 @@ Submodules: [[Submit Module]].
 - [[Briefing Module]] — from `brief_for`, `explain_sentence`, `launch_order`, `stop_launch`
 - [[Review Module (api)]] — from `approve_proposal`, `decide_proposals`, `reject_proposal`, `review_proposal`
 - [[Notes Module (api)]] — from `list_explanations`, `read_explanation`, `write_explanation`
-- [[codewiki]] — from `batch_and_claim_texts_follow_the_backend`, `skill_describes_the_sections_and_the_numbers`
+- [[codelore]] — from `batch_and_claim_texts_follow_the_backend`, `skill_describes_the_sections_and_the_numbers`
 - [[Proposals Module]] — from `approve`, `reject`
 - [[Update Module (commands)]] — from `approve_everything`
 
 ## Tested by
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/queue.rs`, `crates/cw-wiki/tests/explanations/submit.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`
 - and 3 more
 
 ```sh
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test health
@@ -118,7 +118,7 @@ Unprotected: `approve`, `reject` and `hold` are reached mostly through the serve
 ## Gotchas
 
 - Every refusal of a submission is an `Outcome`, not an error. A real failure (the metadata cannot be saved, or this version cannot write a newer wiki) is an error, and the note is put back.
-- A submit that sends only some sections of a note that is behind can still leave it behind: the kept sections stand on their old file hashes. Name every changed file you read in `read`, or send every section that is yours.
+- A submit that sends only some sections of a note that is behind can still leave it behind: the kept sections stand on their old file hashes, and the `Saved` answer then says how many notes are still behind. Name every changed file you read in `read`, or send every section that is yours.
 - One submit names at most `MAX_READ` files in `read`. When more files changed, send every section again.
 - A section sent again without a picture loses its old picture. Pictures of sections not sent stay.
 - Files the agent names as read are hashed and added as sources. A file named as read that is gone is not added.

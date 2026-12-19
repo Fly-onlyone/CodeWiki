@@ -18,7 +18,7 @@ tags: [core, cw-server]
 
 Four kinds of state sit inside. `last_bridge_call` is an atomic time stamp, set by `bridge_called`. `notes` is an atomic counter that counts every change to a wiki's notes, whoever made it. `updates` is a mutex-guarded list, filled by `begin_update`, which returns a guard. Dropping the guard removes the entry. `vaults` holds the last stamp seen of each repository.
 
-A stamp is the modified time and length of `obsidian/.codewiki/notes.jsonl`, or `None` when the file is absent. `look_at_vault` reads it from disk and passes it to `vault_seen`. The first stamp of a repository only starts the record. A later stamp that differs calls `notes_changed`. So `codewiki update` on the command line, or a `git pull` that brings `obsidian/`, moves the counter too.
+A stamp is the modified time and length of the `notes.jsonl` manifest in the vault's metadata folder, or `None` when the file is absent. `look_at_vault` reads it from disk and passes it to `vault_seen`. The first stamp of a repository only starts the record. A later stamp that differs calls `notes_changed`. So `codelore update` on the command line, or a `git pull` that brings `obsidian/`, moves the counter too.
 
 A client that sees `notes_rev` move reads its note list again. `report` turns the state into JSON: the version, the current time, the running updates, the last bridge call and `notes_rev`. See [[Activity Module]] for the guard and the clock helper.
 
@@ -38,7 +38,8 @@ Members:
 ## Depends on
 
 - [[Activity Module]] — uses `RunningUpdate`, `Stamp`, `UpdateGuard`, `now`
-- [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`, `VERSION`
+- [[cw-core]] — uses `VAULT_DIR`, `VERSION`
+- [[Vault Meta Module]] — uses `dir`
 
 ## Used by
 
@@ -71,10 +72,10 @@ They hold in place:
 - A running update shows in the report until its guard is dropped, with one entry for each update, also for the same repository. Dropping a guard removes only that entry.
 - A new `Activity` reports no updates and no bridge call. A bridge call sets `last_call` to a positive time that is not after `now`, and the report names the version.
 - The first stamp of a vault moves nothing. A different stamp moves `notes_rev` once, and the same stamp again does not. A manifest that appears or vanishes counts as a change. Two repositories are told apart.
-- Over HTTP, `/v1/status` needs the token, and only a request that carries the bridge's client name and the right token counts as a bridge call.
-- An update, even one that failed, is no longer listed once it ended.
+- Over HTTP, `/v1/status` needs the token, and only a request that carries the bridge's client name and the right token counts as a bridge call. A bridge of the old CodeWiki, with its old header, is counted too.
+- An update, even one that failed, is no longer listed once it ended. A repository whose folder is gone is left out of the status.
 
-The embedding job tests read `/v1/status` only for the `model_job` field, not for this struct.
+The embedding job tests in `crates/cw-server/tests/embed_job.rs` read `/v1/status` only for the `model_job` field, not for this struct.
 
 Left unprotected: the counters use relaxed ordering and no test runs two threads against them. `look_at_vault` reading a real file is not tested here, only `vault_seen` with made-up stamps. The loss of state at a restart is not tested.
 

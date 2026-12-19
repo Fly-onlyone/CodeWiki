@@ -80,23 +80,23 @@ cargo test -p cw-wiki --test testmap
 The tests in `crates/cw-parse/src/jsbuild/tests.rs` build a `JsRepo` from a list of paths and file texts, with no disk, and check what it answers:
 
 - Config choice: the nearest `tsconfig.json` applies to a file, a root config covers files outside a sub-package, and `references` change nothing.
-- Workspaces: members come from `workspaces` as an array or an object, and from `pnpm-workspace.yaml` in block and flow form, with `!` exclusions. The workspace root's own package is not a member. A package that two workspaces list belongs to the first.
+- Workspaces: members come from `workspaces` as an array or an object, with `!` exclusions. The workspace root's own package is not a member. A package that two workspaces list belongs to the first, also among 400 packages.
 - Names: `resolve_member` finds the source file behind `exports`, a subpath and `main`, gives `None` for an excluded or unknown name, takes the longest member name, and the later of two members with one name.
 - Package manager: the `packageManager` field wins, then the lock file, then npm. The tests cover pnpm, classic Yarn, Yarn Berry and Bun.
-- Lock files: the pinned version is read from npm, pnpm, Yarn and Bun locks. An unknown lock format claims no version.
+- `parse_pnpm_workspace` is tested alone, in block and flow form.
 
-The `cw-wiki` pipeline tests scan JavaScript and TypeScript workspaces and check the written notes. The test-map tests in `crates/cw-wiki/tests/testmap/js_py.rs` build a pnpm workspace in which one package imports another by name, and check the test distances and that each package's tests run through its own manager and runner (npm, Yarn, Bun, pnpm). The fixtures of `crates/cw-wiki/tests/testmap.rs` for Rust, C#, Go, JVM and C++ hold no `package.json`. The health and explanation tests check nothing about build files.
+The wiki pipeline tests run `resolve_import` end to end. A React project links its modules through the `@/` and `~lib/` aliases of a `tsconfig.json` that extends a preset, and a pnpm workspace links `web` to `@acme/ui` by name. The same tests check the pnpm, Yarn classic, Yarn Berry and Bun commands and locked versions in the notes. The test-map tests in `crates/cw-wiki/tests/testmap/js_py.rs` check that each package's tests run through its own manager. The other fixtures hold no `package.json`, and the health and explanation tests check nothing about build files.
 
-Left unprotected: `resolve_import` as a whole has no direct test that I found. The order of `paths`, `baseUrl` and a workspace name is checked only through pieces. A Berry decision from `.yarnrc.yml` is not pinned.
+Left unprotected: `jsconfig.json`, which is read only where no tsconfig stands, and a Yarn Berry decision from `.yarnrc.yml` have no test. A pnpm project told only by `pnpm-workspace.yaml`, with no field and no lock file, is not checked either.
 
 ## Gotchas
 
-- A `packageManager` field wins over a lock file of another manager. A lock file of that manager is then looked for.
+- A `packageManager` field wins over a lock file of another manager. Only lock files of that manager are then looked for.
 - `bun.lockb` is binary. It names bun but counts as no lock file, so the install command has no frozen flag.
 - A yarn lock counts as Berry from a `packageManager` major of 2 or more, else from `.yarnrc.yml` or the lock header.
 - The alias flag can be true with no file found. It means the import is the repository's own, not an outside package.
 - A package with no `name` can never be resolved by name. Of two members with the same name, the later one answers.
-- A package listed by two workspaces belongs to the one that is read first (the shorter root path sorts first).
+- A package listed by two workspaces belongs to the workspace whose root sorts first, so the root workspace wins over one below it.
 
 ## See also
 

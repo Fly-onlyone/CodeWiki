@@ -56,13 +56,13 @@ cargo test -p cw-wiki --test health
 
 `CrateInfo` is plain data, so the tests hold the code that fills and reads it, in `crates/cw-parse/src/workspace.rs`:
 
-- `parse_manifest` turns a `Cargo.toml` into a `CrateInfo`: dashes become underscores in `name`, `package` keeps the manifest form, `deps` holds only `[dependencies]`, and `code_deps` adds dev and target-table dependencies, sorted and without duplicates. A workspace-only manifest gives no crate.
-- `module_path` maps a file to its Rust path for `lib.rs`, `mod.rs`, `main.rs`, `tests/`, `src/bin/` and `build.rs`, for a crate in a folder and for one at the repository root.
+- `parse_manifest` turns a `Cargo.toml` into a `CrateInfo`: dashes become underscores in `name`, `package` keeps the manifest form, `deps` holds only `[dependencies]`, and `code_deps` adds dev and target-table dependencies, sorted and without duplicates. A workspace-only manifest gives no crate. `has_lib` is checked as true from a `src/lib.rs` in the list.
+- `module_path` maps a file to its Rust path for `lib.rs`, `mod.rs`, `main.rs` beside a library, `tests/`, `src/bin/` and `build.rs`, for a crate in a folder and for one at the repository root.
 - Dependency specs, lock files and descriptions are read in neighbouring tests. They cover the neighbours, not the struct itself.
 
-The `cw-wiki` tests scan small Rust repositories, so a crate with the wrong name, folder or dependencies shows up as a wrong note, a missing link or a wrong test command there. The health tests lean on the struct most: their fixtures have a library crate and a binary crate that names it by a path dependency. The dead-code test expects a public function of the library to count as alive, because outsiders can call it, and a public function of the binary crate to be only a possible finding, because nobody can. That holds `has_lib` and `has_bin` in place by effect, and shows that `use shapes::...` finds the crate. The other tests (agent docs, briefing, submit, decisions) only run an update first and would notice a broken scan only by accident.
+The `cw-wiki` tests scan small Rust repositories, so a crate with the wrong name, folder or dependencies shows up as a wrong note, a missing link or a wrong test command there. The health tests lean on the struct most: their fixtures have a library crate and a binary crate that names it by a path dependency, and a public function of the library must count as alive while one of the binary crate is only a possible finding. That holds `has_lib` and `has_bin` in place by effect. The agent-docs, briefing, submit, decisions, contracts, coverage, git and pipeline tests only run a scan first, and would notice a broken crate list only by accident.
 
-Left unprotected: `has_bin` from a `src/bin/` folder or a `bin` key is never checked as true. `description` is not asserted by the manifest test. The serde default that lets old saved data load with an empty `code_deps` has no test. No test checks that a caller picks `deps` or `code_deps` correctly.
+Left unprotected: `has_bin` from a `src/bin/` folder, a `src/main.rs` or a `bin` key is never checked as true by the manifest test. `description` is not asserted there either. The serde default that lets old saved data load with an empty `code_deps` has no test. No test checks that a caller picks `deps` or `code_deps` correctly.
 
 ## Gotchas
 

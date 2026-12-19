@@ -21,12 +21,12 @@ A note about an outside package, such as a crate, an npm package or a NuGet pack
 The `describe` and `describe_in` methods depend on the language:
 
 - Rust: it looks in each registry for a folder named after the package and its locked version, reads its `Cargo.toml` and takes the package description. Without a locked version it takes the newest copy whose folder name starts with the package name and a digit.
-- TypeScript and JavaScript: it reads `package.json` under `node_modules/<package>`, with whitespace folded to single spaces. `describe_in` also looks in the `node_modules` of each workspace folder it is given first, then at the repository root, and for each of these also in pnpm's hoisted store (`node_modules/.pnpm/node_modules`).
+- TypeScript and JavaScript: it reads `package.json` under `node_modules/<package>`, with whitespace folded to single spaces. `describe_in` also looks in the `node_modules` of each workspace folder it is given first, then at the repository root, and for each of these also in pnpm's hoisted store (`node_modules/.pnpm/node_modules`). An empty description is skipped and the next place is tried.
 - C#: it finds the NuGet folder named like the package, else the first that continues it, takes the locked version folder or the newest, and reads `description` from the `.nuspec`.
 
 Other languages give nothing.
 
-The free function `describe` in [[Manifests Module]] calls `describe_in`. It gets the repository's units, lock data and imports as arguments, not a `Repo`, and passes the folders of the JavaScript units as `dirs`.
+The free function `describe` in [[Manifests Module]] calls `describe_in` with the package's published name, its locked version and the folders of the JavaScript units. What `Machine` finds wins; what it does not find is taken from the `packages.json` an earlier run kept in the vault's manifest folder.
 
 ## Items
 

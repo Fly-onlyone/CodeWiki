@@ -63,18 +63,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests of the crate run whole syncs on sample repositories and read the generated notes. They hold in place that a code note with tests carries a `Tested by` section with the right suite links and commands, that code no test reaches says so in the exact words, that a crate with no tests of its own says how near the tests of others are, that suite notes list at most the cap of files and say how many more, that the guide to the tests tells how to run them and what they miss, and that odd names in test files and folders leave the vault lint clean. The explanation tests also hold that the agents' queue notices a note that lacks the section about tests, and that a note whose tests changed waits as behind.
+The suite tests of the pipeline run whole syncs on sample repositories and read the generated notes. They hold in place that a code note with tests carries a `Tested by` section with suite links and commands, that code no test reaches says so in the exact words, that suite notes cap the files they list and say how many more, that the guide to the tests appears for a repository with tests, and that odd names in test files and folders leave the vault lint clean. The explained-note tests hold that a note whose tests changed is marked as behind.
 
-The health test generates a wiki for a small fixture whose only tests are inline, and reads only the unit note and the drift report. It does not check a `Tested by` section, so it adds no protection here.
+The health test generates a wiki for a small fixture whose only tests are inline, and reads only the unit note and the drift report. It adds no protection here.
 
 What they leave open: the caps on listed test names and protected notes are checked only where a sample is large enough to reach them, and the line between near and far tests is checked on a few shapes of dependency.
 
 ## Gotchas
 
-- The two sentences for no tests are fixed texts that other code and tests compare against. Change one and the checks that look for it fail.
-- Near means a small number of steps through the dependency graph. A test that is near says nothing about how well it checks the code.
-- A line with a file name and a number would be refused by the note lint, which is why `code` refuses such text.
-- Lists are cut at fixed caps, and the rest is counted, so a note never shows every name.
+- The two sentences for no tests are fixed texts that other code and tests compare against. Change one and the checks that look for them fail.
+- Near means a few steps through the dependency graph. A near test says nothing about how well it checks the code.
+- A line with a file name and a number would be refused by the note lint, which is why `code` refuses such text and `path_span` guards every path.
+- Lists are cut at fixed caps (40 test names, 20 protected notes, 20 unreached files), and the rest is counted.
+- A crate with no suite and no inline tests reads like a module note, over the files of its unit, so its `Tested by` can name tests of other units.
 
 ## See also
 

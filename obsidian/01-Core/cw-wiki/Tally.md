@@ -16,7 +16,9 @@ A running total for a set of source files: how many files, how many lines, which
 
 ## How it works
 
-`add` is private and counts one file: it adds one to the files, adds its lines, records the file's folder in a set, and adds one to its language. `folders` returns the size of that set. `languages` sorts the counts largest first, ties by name. `language_names` writes the readable list through `names_up_to`: at most three names, then "and N other languages", for example `Lua, Ruby, SQL, and 2 other languages`. The pluralising (`count`) and the list joining (`join_and`) come from [[Words Module]].
+`add` is private and counts one file: it adds one to the files, adds its lines, records the file's own folder (the path up to its last slash, empty for the root) in a set, and adds one to its language. `place_files` calls it for the whole repository, for the file's unit, and for the folder note that holds the file and every folder note above it, so a folder's total covers everything below, notes included.
+
+`folders` returns the size of the set. `languages` sorts the counts largest first, ties by name. `language_names` writes the readable list through `names_up_to` with a limit of three: at most three names, then "and N other languages", for example `Lua, Ruby, SQL, and 2 other languages`. The home note's parser sentence calls `names_up_to` with a limit of six, and the `Holds ...` line of unit and folder notes lists the first five languages with their counts. The pluralising (`count`) and the list joining (`join_and`) come from [[Words Module]].
 
 ## Items
 
@@ -57,19 +59,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-`Tally` has no test of its own. It is reached through the inline tests of the file map, which build units and folders from small lists of files and check the sentences made from the totals, and through the pipeline tests that generate notes for repositories of unparsed languages. There the totals show up as the file, line, folder and language counts in the notes' text.
+The inline tests of the file map reach `Tally` directly. `language_sentences` checks `language_names` (`Swift and AXAML`, and `Lua, Ruby, SQL, and 2 other languages`, where a tie in file count is broken by name) and `folders` (two folders for four files), and the home sentence built from them, including the six-name list. Other inline tests check totals through the map: a folder's total covers the folders with notes below it (six files in a folder that holds three itself), and a unit's total counts every file folded into it.
 
-Through them the tests hold that a language list is ordered by file count and then by name, and that a folder counts once.
+The pipeline tests generate whole wikis for repositories that a parser maps. The suites for explanations, health, decisions, agent docs, test suites, JavaScript and Python units, and moves reach `Tally` only if a fixture has files of an unmapped language, and none asserts a total.
 
-The suites in the list that I read (explanations, health, decisions, agent docs, and the pipeline files for Rust, JavaScript, Python and moves) generate wikis for repositories that a parser maps, so they reach `Tally` only if a fixture has files of an unmapped language, and none of them asserts a total.
-
-Left unprotected: no test counts lines or folders for a tally alone, and the exact cut at three names is checked only where a fixture reaches it.
+Left unprotected: no test counts lines for a tally alone, and no test shows the five-language cut of the `Holds` line.
 
 ## Gotchas
 
-- Only [[Filemap Module]] can add files, because `add` is private.
-- A folder counts once however many files it holds.
-- The folder set is keyed by each file's own folder, not its parents.
+- Only the file map can add files, because `add` is private.
+- The folder set is keyed by each file's own folder, not its parents. A folder counts once however many files it holds, and a folder that holds only subfolders does not count.
+- A file at the repository root counts as the folder with an empty name.
+- The cut differs by place: three names in a note's summary, six in the home note, five counted one by one in the `Holds` line. Change the limit in one place and the others do not follow.
+- A folder's total includes the folders with notes below it, but its file list does not.
 
 ## See also
 

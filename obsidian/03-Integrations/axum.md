@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-axum is the web framework behind the CodeWiki backend. It maps each HTTP route to a handler function, passes shared state to the handlers, and wraps routes in middleware. The backend serves data only, as JSON. The app, the MCP bridge and a git host are its clients.
+axum is the web framework behind the CodeLore backend. It maps each HTTP route to a handler function, passes shared state to the handlers, and wraps routes in middleware. The backend serves data only, as JSON. The app, the MCP bridge and a git host are its clients.
 
 ## Used for
 
@@ -23,7 +23,7 @@ Imported by 4 source files. Main users:
 
 ## Wire-up
 
-`routes` in the API module builds the `Router`. Handlers are plain async functions. They take extractors such as `State`, `Path`, `Query`, `Json` and `Bytes`. Errors become JSON `{ "error": ... }` with a status chosen by `ApiError`: 404 for not found, 400 for invalid input, 500 otherwise. A 500 is also logged at error level. The text sent is the error's `user_message`, so a 400 carries the bare reason without the `invalid data:` prefix, because a user reads it in a banner.
+`routes` in the API module builds the `Router`. Handlers are plain async functions. They take extractors such as `State`, `Path`, `Query`, `Json` and `Bytes`. Errors become JSON `{ "error": ... }` with a status chosen by `ApiError`: 404 for not found, 400 for invalid input, 500 otherwise. A 500 is also logged at error level. The text sent is the error's `user_message`, so a 400 carries the bare reason a user reads in a banner.
 
 The router has two parts.
 
@@ -32,15 +32,17 @@ The router has two parts.
 
 Two more layers wrap the outer router: `log_request`, and outside it `trace_request`, so what the log reports joins the trace. `with_state` hands the shared [[AppState]] to all of it.
 
-`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`, so a test sends one request straight to the app. A test replaces the `Host` field of `ServerConfig`, which names the embedder, with stand-ins so no model server is called. The embedding job tests do the same, in a test program of their own, because `serve` sets process-wide state.
+`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`. Before it builds the router, a test configures the process's embedder with empty settings, so that no model server is called. Its `Host` replaces `configure_embedder` with a function that does nothing, because tests run in parallel in one process. The embedding job tests use a stand-in embedder in a test program of their own, because `serve` sets process-wide state.
 
-`serve` binds a TCP listener and publishes the bound address. It then configures semantic search, marks linked worktrees and forgets those whose folder is gone, resumes the background embedding job and runs `axum::serve` with a graceful shutdown that ends on the caller's signal or on `POST /v1/shutdown`. Slow work such as SQLite or file access goes through `blocking`, which uses `spawn_blocking`.
+`serve` binds a TCP listener and publishes the bound address. It then configures semantic search, marks linked worktrees and forgets those whose folder is gone, resumes the background embedding job and runs `axum::serve` with a graceful shutdown that ends on the caller's signal or on `POST /v1/shutdown`. Slow work goes through `blocking`, which uses `spawn_blocking`.
 
 ## Auth mode
 
 Every protected route needs the header `Authorization: Bearer <token>`. `require_token` compares it with the configured token using `constant_time_eq`. A mismatch gets HTTP 401. The token comes from the server config, never from this code.
 
-The git webhook cannot send that token. It is signed instead. `webhook_signed` accepts GitHub's `X-Hub-Signature-256` (an HMAC of the raw body) or GitLab's `X-Gitlab-Token`, both checked against the webhook secret. Without a secret in the config, the route answers 404.
+The MCP bridge also names itself in a client header. The middleware accepts the current header and the legacy one that bridges of CodeWiki send, and counts a call as the bridge's only after the token passed.
+
+The git webhook cannot send that token. It is signed instead. `webhook_signed` accepts GitHub's `X-Hub-Signature-256` (an HMAC of the raw body) or GitLab's `X-Gitlab-Token`, both checked against the webhook secret, which the environment variable `CODELORE_WEBHOOK_SECRET` can supply. Without a secret in the config, the route answers 404.
 
 ## Gotchas
 

@@ -16,7 +16,7 @@ The answer to "what value does this setting have right now?" For each of the 12 
 
 ## How it works
 
-`from_parts` goes through every [[Key]]. A set, non-blank environment variable wins (`Source::Env`). Otherwise a saved value from [[Settings]] is used (`Source::Saved`). Otherwise the key's default is used, which may be none (`Source::Default`).
+`from_parts` goes through every [[Key]]. A set, non-blank environment variable wins (`Source::Env`). The variable is read under its `CODELORE_` name first and, if that is blank, under its legacy `CODEWIKI_` name, so a setup made before the rename still works and the new name wins when both are set. Otherwise a saved value from [[Settings]] is used (`Source::Saved`). Otherwise the key's default is used, which may be none (`Source::Default`).
 
 Secrets are handled apart. If the variable is not set, `saved_secret` decrypts the stored value with [[Secret Module]]. The `SecretState` records unset, from the environment, saved with a hint, or saved but unreadable.
 
@@ -30,7 +30,7 @@ Members:
 
 - `pub fn load(data_dir: &Path) -> Self` — the settings in effect for this process: its environment over the file in `data_dir`.
 - `pub fn from_env() -> Self` — the environment alone, as before there was a settings file.
-- `pub fn from_parts(saved: &Settings, env: impl Fn(&str) -> Option<String>) -> Self` — resolve `saved` under the environment `env` reads. A variable that is blank counts as not set.
+- `pub fn from_parts(saved: &Settings, env: impl Fn(&str) -> Option<String>) -> Self` — resolve `saved` under the environment `env` reads. A variable that is blank counts as not set; a `CODELORE_` variable is also read under its legacy `CODEWIKI_` name (`crate::env::named_with`).
 - `fn saved_secret(saved: &Settings, key: Key) -> Entry` — private method, returns `Entry`; called by `Resolved::from_parts`.
 - `pub fn get(&self, env: &str) -> Option<String>` — the value in effect for the setting an environment variable names. `None` for a name that is not a setting, and for a setting with neither a value nor a default.
 - `pub fn source(&self, key: Key) -> Source` — where the value of `key` comes from.
@@ -40,11 +40,13 @@ Members:
 
 - [[Settings Module (cw-core)]] — uses `ALL`, `Entry`, `SecretState`, `Source`
 - [[Settings]] — uses `Settings`, `secret`, `value`
+- [[Env Module]] — uses `named_with`
 - [[Secret Module]] — uses `unprotect`
 - [[Key]] — uses `Key`
 
 ## Used by
 
+- [[Paths Module]] — from `data_dir`, `migrated`, `moving`, `roaming_dir`
 - [[Settings Module (cw-server)]] — from `change`, `describe`, `listing_problem`, `resolved`
 - [[cw-embed]] — from `from_settings`, `list_models_in`
 - [[cw-server]] — from `no_model_server`
@@ -52,38 +54,39 @@ Members:
 - [[Commands Module (codewiki)]] — from `run`
 - [[Serve Module]] — from `run`
 - [[Logs Module]] — from `get`
-- [[Semantic Module]] — from `configure`
 
 ## Tested by
 
-14 tests inline in `crates/cw-core/src/settings.rs`.
+16 tests inline in `crates/cw-core/src/settings.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/plugins.rs`, `crates/codewiki/tests/proposals_cli.rs`
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/hook/cards.rs`, `crates/codewiki/tests/hook/other_project.rs`, `crates/codewiki/tests/hook/turn_end.rs`, `crates/codewiki/tests/hook/worktree_backend.rs`
-- and 41 more
+- [[Tests of codelore-mcp]] — `crates/codelore-mcp/tests/stdin_eof.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/agents.rs`, `crates/codelore/tests/folder_roots.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`, `crates/codelore/tests/hook/cards.rs`, `crates/codelore/tests/hook/other_project.rs`, `crates/codelore/tests/hook/turn_end.rs`, `crates/codelore/tests/hook/worktree_backend.rs`
+- and 45 more
 
 ```sh
 cargo test -p cw-core --lib settings::
-cargo test -p codewiki --test agents
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
-cargo test -p codewiki --test proposals_cli
+cargo test -p codelore-mcp --test stdin_eof
+cargo test -p codelore --test agents
+cargo test -p codelore --test folder_roots
+cargo test -p codelore --test hook
 ```
 
 ## What the tests protect
 
 The tests inside `crates/cw-core/src/settings.rs` hold the order of lookup and the secret rules in place:
 
-- The variable wins, then the saved file, then the default. A blank variable counts as not set. With nothing saved and nothing set, the defaults apply, and a setting CodeWiki once had is no setting.
+- The variable wins, then the saved file, then the default. A blank variable counts as not set. With nothing saved and nothing set, the defaults apply, and a setting the old writer once had is no setting.
+- A legacy `CODEWIKI_` variable still sets its setting, the new name wins when both are set, and a blank new name lets the legacy one through.
 - A secret from the environment is used and not described.
 - On Windows, a saved secret is encrypted in the file and read back, and the variable still wins over it.
 - A secret that cannot be decrypted gives no value and the state `unreadable` with its hint.
 
-The server tests in `crates/cw-server/tests/api/settings.rs` reach `Resolved` through the settings endpoint. A fresh server reports the defaults with source `default` and writes no file. A saved provider or model shows as `saved`, a blank or null one falls back to the default, and a value set by the environment shows as `env` and cannot be changed through the endpoint. The same tests check that an environment that still names the removed built-in embedder gives a problem text saying it was removed, and that each local server has its default address. On Windows an API key is never echoed back, only its hint.
+The server tests in `crates/cw-server/tests/api/settings.rs` reach `Resolved` through the settings endpoint. A fresh server reports the defaults with source `default` and writes no file. A saved provider or model shows as `saved`, a blank or null one falls back to the default, and a value set by the environment shows as `env` and cannot be changed through the endpoint. A value set under the legacy name counts as set by the environment and the page names that legacy variable. An environment that still names the removed built-in embedder gives a problem text saying it was removed, and each local server has its default address. On Windows an API key is never echoed back, only its hint.
 
-The hook and CLI suites (`crates/codewiki/tests/hook.rs` and the files beside it, `agents.rs`, `plugins.rs`, `proposals_cli.rs`) start the binary with its own `CODEWIKI_DATA_DIR`, so no test reads the developer's real settings. They check their own behaviour, not these settings.
+The hook and command line suites in the `codelore` crate and the stdin test of `codelore-mcp` start the binary with their own `CODELORE_DATA_DIR`, so no test reads the developer's real settings. They check their own behaviour, not these settings.
 
-Left unprotected: `get` for a name that is not a setting through the server, and the `unreadable` state on systems other than Windows. The saved-secret tests run on Windows only.
+Left unprotected: the `unreadable` state on systems other than Windows, since the saved-secret tests run on Windows only.
 
 ## Gotchas
 

@@ -89,9 +89,11 @@ The inline tests hold the promises of the scanner:
 - whole words and statement ends are found, so `unsafe_thing` is not a hit for `unsafe`;
 - unit-test files are test paths and credit the module they test, while look-alikes such as `contests.rs` or a `src` folder inside `tests` are not; the build script path is right for the root and a crate folder.
 
-The test-map tests (`crates/cw-wiki/tests/testmap.rs`) pin the found test names and lines from fixture crates, including unit tests in a `#[cfg(test)]` module, an async `tokio::test`, and a build script that is neither dead nor risky. The security and contracts tests show that a comment or a test router is never read as code. The health, coverage, refactor and briefing tests run the scanner only by indexing Rust fixtures. They name no scanner rule.
+The test-map tests (`crates/cw-wiki/tests/testmap.rs`) pin the found test names and lines from fixture crates. The security and contracts tests show that a comment or a test router is never read as code.
 
-Unprotected: an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the attributes `rstest` and `test_case` have no case. The scan is lexical, so macros that generate tests are outside what any test claims.
+The health, coverage, refactor and briefing tests reach the scanner only when they index or generate a Rust fixture. The briefing tests check the text of the session briefing, the counts of waiting notes and proposals, and the stale-wiki rules. Their fixtures hold a test file, but they assert nothing a scanner rule decides. A failure there is not a failure of this module.
+
+Unprotected: an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the attributes `rstest` and `test_case` have no case I could name. The scan is lexical, so macros that generate tests are outside what any test claims.
 
 ## Gotchas
 

@@ -8,7 +8,7 @@ tags: [core, cw-core, module]
 
 ## What it does
 
-Lets a user close chosen folders to coding agents. In a closed folder, CodeWiki's session-start hook and MCP tools stay silent. One JSON file in the data directory (`agents-off.json`) holds the list. The MCP bridge, the hook, the command line (`codewiki agents`) and the desktop app all read and change it through this module, so they agree on what is closed.
+Lets a user close chosen folders to coding agents. In a closed folder, CodeLore's session-start hook and MCP tools stay silent. One JSON file in the data directory (`agents-off.json`) holds the list. The MCP bridge, the hook, the command line (`codelore agents`) and the desktop app all read and change it through this module, so they agree on what is closed.
 
 ## Source
 
@@ -16,13 +16,13 @@ Lets a user close chosen folders to coding agents. In a closed folder, CodeWiki'
 
 ## How it works
 
-`load` reads the file. A missing file is an empty list. A file that cannot be read, parsed, has another version number, or holds a non-absolute entry is an error.
+`load` reads the file. A missing file is an empty list. A file that cannot be read, cannot be parsed, has another version number, or holds a non-absolute entry is an error.
 
 Matching is done on path components, not text. `forms` gives up to two spellings of a path: as written after `normalize`, and as the disk has it (links followed, the Windows `\\?\` prefix removed by `strip_verbatim`). Components are lower-cased on Windows. `covering` finds an entry that equals the path or is its parent. `blocking` adds the other direction: an entry lying inside the folder gives `Block::Contains`, because indexing the folder would index the entry's code. A covering entry is reported first as `Block::Covered`.
 
 `add` skips a folder already covered and returns `Added::CoveredBy`. `remove` takes off only an exact entry; a folder covered only by a listed parent returns `Removed::CoveredBy` and nothing is written. `save` writes a temporary file and renames it, so a reader never sees half a list. `reset` overwrites even a broken file.
 
-`refusal`, `repo_refusal` and `unreadable` build the fixed messages an agent or user sees. The refusal text tells the agent to stop calling CodeWiki tools.
+`refusal`, `repo_refusal` and `unreadable` build the fixed messages an agent or user sees. The refusal text tells the agent to stop calling CodeLore tools.
 
 ## Items
 
@@ -34,7 +34,7 @@ Matching is done on path components, not text. `forms` gives up to two spellings
 - `pub fn load(data_dir: &Path) -> Result<Vec<PathBuf>>` — the listed folders. A missing file is an empty list; a file that cannot be read or understood is an error, and so is an entry that is empty or not absolute: `""` would cover every folder and `"secret"` would mean a different folder to each reader.
 - `pub fn normalize(path: &Path, base: &Path) -> PathBuf` — make `path` absolute (relative paths are joined to `base`), resolve `.` and `..` without touching the disk, and drop any trailing separator. A path that joining leaves relative (on Windows a drive without a root, `D:secret`) is resolved by the system first, against the process's folder on that drive. Only when the system cannot do that, for a path with a NUL in it or one too long for it, is the result still relative; the backend cannot open such a path either, and `load` and `add` refuse it.
 - `pub fn covering(entries: &[PathBuf], path: &Path) -> Option<PathBuf>` — the listed entry that is `path` or a parent of it, if any. Both sides are compared as they are on disk (links followed) when they exist, and as written otherwise. Windows ignores case. `path` must be absolute.
-- `pub enum Block` — why coding agents get no CodeWiki in a folder.
+- `pub enum Block` — why coding agents get no CodeLore in a folder.
 - `pub fn blocking(entries: &[PathBuf], path: &Path) -> Option<Block>` — whether `entries` keep coding agents out of `path`: an entry that covers it comes first, then one inside it. Compared as `covering` compares, so `D:\work\client` neither holds `D:\work\clients\x` nor lies in it. `path` must be absolute.
 - `pub fn refusal(entry: &Path) -> String` — what an agent is told when a folder of its session is kept from coding agents: `entry` is the listed folder that keeps it out.
 - `pub fn repo_refusal() -> &'static str` — what an agent is told when only the repository a tool names is kept from coding agents. It names no path, so it tells nothing about the folder.
@@ -55,10 +55,10 @@ And 4 more private items with no comment.
 
 ## Used by
 
-- [[codewiki-mcp]] — from `a_session_in_a_folder_that_holds_a_kept_one_is_refused`, `cross_project_tools_refuse_when_the_list_is_broken`, `repo_refusal`, `scene`
+- [[codelore-mcp]] — from `a_session_in_a_folder_that_holds_a_kept_one_is_refused`, `cross_project_tools_refuse_when_the_list_is_broken`, `repo_refusal`, `scene`
 - [[Guard Module]] — from `direct_path`, `find_by_path`, `hide_repos`, `repo_arg`
-- [[codewiki-app]] — from `keep_agents_out`, `let_agents_in`, `run_agent_settings_action`
-- [[codewiki]] — from `a_broken_list_is_reported_and_left_alone`, `skills_stop_at_the_agents_refusal`
+- [[codelore-app]] — from `keep_agents_out`, `let_agents_in`, `run_agent_settings_action`
+- [[codelore]] — from `a_broken_list_is_reported_and_left_alone`, `skills_stop_at_the_agents_refusal`
 - [[Tool Use Module]] — from `edit_facts`, `other_project_hook`
 - [[Bridge]] — from `call`, `screen`
 - [[Agents Module]] — from `run`
@@ -68,12 +68,12 @@ And 4 more private items with no comment.
 
 15 tests inline in `crates/cw-core/src/agents_off.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/agents.rs`, `crates/codelore/tests/plugins.rs`
 
 ```sh
 cargo test -p cw-core --lib agents_off::
-cargo test -p codewiki --test agents
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test agents
+cargo test -p codelore --test plugins
 ```
 
 ## What the tests protect
@@ -88,9 +88,9 @@ The inline tests use temporary folders and check the matching rules:
 - A missing file is an empty list. A broken file is an error, `add` and `remove` leave it as it is, and only `reset` clears it. A relative entry is named in the error.
 - Adding, loading and removing round trip, and the fixed refusal texts are exact.
 
-The end to end tests run the real `codewiki agents` command against a temporary data folder. They check that `off` lists a folder and status sees it, that a second `off` names the entry, that `on` removes it, that `on` for a child of a listed parent exits with 1 and says the parent still covers it, that status says a folder holds a listed one, that a failed write says what failed, and that a broken list is reported and left alone.
+The end to end tests run the real `codelore agents` command with its own data folder (`CODELORE_DATA_DIR`). They check that `off` lists a folder and status sees it, that a second `off` names the entry, that `on` removes it, that `on` for a child of a listed parent exits with 1 and says the parent still covers it, that status says a folder holds a listed one, that a failed write says what failed, and that a broken list is reported and left alone.
 
-One plugin test ties the two refusal texts to the skills and agent texts of both plugins. Each refusal must start with its fixed phrase, and every skill and agent must carry the matching sentence. Reword a refusal and that test fails until the plugin texts follow.
+One plugin test ties the two refusal texts to the skill and agent texts of both plugins. Each refusal must start with its fixed phrase, and every skill and agent must carry the matching sentence. Reword a refusal and that test fails until the plugin texts follow.
 
 What they leave unprotected: the hook, MCP bridge and app that read the list. No test here proves that each treats an unreadable list as closed.
 

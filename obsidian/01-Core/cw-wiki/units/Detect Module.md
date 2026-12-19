@@ -8,7 +8,7 @@ tags: [core, cw-wiki, module]
 
 ## What it does
 
-CodeWiki must tell test code from product code, and find where a program starts, in languages other than Rust. Both depend on naming habits and folder layouts, and this module holds those rules. Its answers decide which files count as tests, which functions count as entry points (so they are not reported as dead code), and which files the test map considers.
+CodeLore must tell test code from product code, and find where a program starts, in languages other than Rust. Both depend on naming habits and folder layouts, and this module holds those rules. Its answers decide which files count as tests, which functions count as entry points (so they are not reported as dead code), and which files the test map considers.
 
 ## Source
 
@@ -72,18 +72,23 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The test-file tests check that C and C++, C# and Go test files are recognised, and the test map tests rely on this for every language: the C#, Go, JVM, Python and JavaScript fixtures in `crates/cw-wiki/tests/testmap/` only find their test files because these rules accept them. The briefing tests use the same checks to leave test code out of what they report.
+The testmap tests are the main guard. Their C and C++, C#, Go and JVM fixtures only find their test files, test names and run commands because these rules accept the files: `list_test.c`, `stack_test.cpp`, the files of a `Core.Tests` project, Go `_test.go` files, and Kotlin and Java files in Gradle source sets such as `src/commonTest` and `src/jvmTest`. The Python and JavaScript fixtures in the same folder rely on the file-name rules too, and they keep `conftest.py` out of the test files.
 
-The health tests reach the module through the dead-code and cycle checks, on Rust fixtures. They hold that test-only items (a `#[cfg(test)]` module and constant) are never reported dead, and that a file in a crate's `tests` folder, with its own private method of a common name, does not count as a caller of the library's method and so does not create a false cycle. They do not touch the other languages' rules.
+The test-files test covers Rust test files kept apart and a build script, through the test map, dead code and the security scan. It does not exercise the rules of the other languages.
 
-Not pinned down one by one: each Kotlin and Java suffix rule, the Kotlin and C# entry signatures, and the list of linked C test libraries.
+The health tests reach the module through the dead-code and cycle checks, on Rust fixtures. They hold that test-only items are never reported dead and that a file in a crate's `tests` folder does not create a false cycle.
+
+Not pinned down one by one: each Kotlin and Java suffix rule, the Kotlin and C# entry signatures, the list of C test libraries, and the briefing tests, which use these checks only through their fixtures.
 
 ## Gotchas
 
 - The rules are name-based. A file called `latest.py` is not a test, but a folder called `spec` makes everything under it one.
-- Java source sets are deliberately excluded from `is_test_file`, so old Java notes do not change. Use `is_jvm_test_file` for the test map.
+- Java source sets are deliberately left out of `is_test_file`, so old Java notes do not change. Use `is_jvm_test_file` for the test map. A Kotlin file in a source set is a test in both.
 - `DllMain` is not an entry point: a library calls it.
+- A Kotlin `main` that is private is not an entry point.
 - C# attribute names are matched without package prefix and without the `Attribute` suffix.
+- `is_test_name` accepts a `Specs` suffix for a project name, but the folder rule in `is_test_file` does not.
+- A C test target is decided in discovery from CMake, not from these name rules alone.
 
 ## See also
 

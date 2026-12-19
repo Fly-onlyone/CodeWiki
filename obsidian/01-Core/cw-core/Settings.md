@@ -50,18 +50,19 @@ Members:
 
 ## Tested by
 
-14 tests inline in `crates/cw-core/src/settings.rs`.
+16 tests inline in `crates/cw-core/src/settings.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/agents.rs`, `crates/codewiki/tests/plugins.rs`, `crates/codewiki/tests/proposals_cli.rs`
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`, `crates/codewiki/tests/hook/cards.rs`, `crates/codewiki/tests/hook/other_project.rs`, `crates/codewiki/tests/hook/turn_end.rs`, `crates/codewiki/tests/hook/worktree_backend.rs`
-- and 41 more
+- [[Tests of codelore-mcp]] — `crates/codelore-mcp/tests/stdin_eof.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/agents.rs`, `crates/codelore/tests/folder_roots.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`, `crates/codelore/tests/hook/cards.rs`, `crates/codelore/tests/hook/other_project.rs`, `crates/codelore/tests/hook/turn_end.rs`, `crates/codelore/tests/hook/worktree_backend.rs`
+- and 45 more
 
 ```sh
 cargo test -p cw-core --lib settings::
-cargo test -p codewiki --test agents
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
-cargo test -p codewiki --test proposals_cli
+cargo test -p codelore-mcp --test stdin_eof
+cargo test -p codelore --test agents
+cargo test -p codelore --test folder_roots
+cargo test -p codelore --test hook
 ```
 
 ## What the tests protect
@@ -72,11 +73,11 @@ The unit tests inside `crates/cw-core/src/settings.rs` reach `Settings` through 
 - A failed change writes nothing.
 - A missing or damaged file loads as nothing saved, and the next save keeps the damaged file as `settings.broken.json`.
 - On Windows a saved secret is stored encrypted with its hint and read back; it is not readable as a plain value.
-- The writer settings CodeWiki once had are removed from the file, and the file is not written when none are there.
+- The retired writer sections are removed from the file, and the file is not written when none are there.
 
 The server tests in `crates/cw-server/tests/api/settings.rs` add a view from outside: a saved value reads back as saved, a null or blank value clears it so the default shows again, a field that is not named stays, and a change that is refused (unknown setting, wrong type, a bad address) changes nothing. A saved API key is neither returned nor written in plain text; this test runs on Windows only.
 
-The hook suite and the other CLI suites in `crates/codewiki/tests` only run the binary on a temporary data folder and do not check settings.
+The hook suite, the agents test, the folder roots test and the `codelore-mcp` stdin test only start the real programs on a temporary data folder and do not check settings.
 
 Left unprotected: that `put` replaces a section that is not an object, and that `secret` gives `None` for a plain setting.
 

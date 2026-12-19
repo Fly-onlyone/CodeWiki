@@ -62,7 +62,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests in `crates/cw-parse/src/pyroots.rs` build a `PythonRoots` from lists of file paths and build-file texts, then ask `module` for the name of a file. Most of what `PythonRoots` promises is held there.
+The four inline tests in `crates/cw-parse/src/pyroots.rs` build a `PythonRoots` from lists of file paths and build-file texts, then ask `module` for the name of a file. Most of what `PythonRoots` promises is held there.
 
 They hold in place:
 
@@ -70,11 +70,11 @@ They hold in place:
 - Roots declared by each supported build file give the module name that starts below the root, and a prefixed root puts its prefix first.
 - A `setup.py` whose root is computed in code is not followed: the file falls back to a folder-based name.
 - With no build file, the outermost folder with an `__init__.py` starts the name, and a `lib` or `src` at the top is dropped.
-- `in_package` tells a regular package from a namespace folder.
+- `in_package` tells a regular package from a namespace folder, and a top-level file is in none.
 
-The `cw-wiki` pipeline tests run a whole scan over a Python `src` layout and check that it is one unit whose imports resolve, and that an explained module keeps its note when the build file changes its module path. The test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` use a `src` layout run with `uv` and a project below the root run with `poetry`, and check that a change reaches their tests. A scan test in `crates/cw-parse/src/scan/tests/python.rs` checks that absolute imports resolve from the roots. The health tests scan Rust fixtures only.
+The pipeline tests in `crates/cw-wiki/tests/pipeline/js_python_units.rs` run a whole scan over a Python `src` layout and check that it is one unit whose imports resolve, and that an explained module keeps its note when a build file changes its module path. The test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` use a `uv` `src` layout and a `poetry` project below the root, and check that a change reaches their tests. A scan test in `crates/cw-parse/src/scan/tests/python.rs` checks that absolute imports resolve from the roots. The health tests scan Rust fixtures only.
 
-Left unprotected: `project_of` is only used through `module`, so a nested project or two build files in one folder are not tested. The `__init__` fallback name for a file with no segments, the cleaning of odd folder names, and a `.pyi` file counting as an init are not checked.
+Left unprotected: `project_of` is only used through `module`, so two nested projects or two build files in one folder are not tested. The `__init__` name for a file with no segments, odd folder names, and a `.pyi` file counting as an init are not checked.
 
 ## Gotchas
 

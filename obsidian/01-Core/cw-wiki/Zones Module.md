@@ -50,11 +50,13 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-This module has no test of its own. The pipeline tests build whole vaults from fixture repositories and look at the paths of the notes, so they hold the folder names in place: a note lands under its zone folder (the first test reads `01-Core/engine/OrderBook.md` and the home note), JavaScript and Python units land under `01-Core`, outside packages under `03-Integrations`, and build and test guides under `05-Operations`. Pipeline tests also protect the pinned part of `cut`: an explained note keeps its place when the ranking would drop it, for a type note and for a folder note.
+This module has no test of its own. The pipeline tests build whole vaults from fixture repositories and read the notes by path, so they hold the folder names in place. The first run reads `01-Core/engine/OrderBook.md`, `00-Architecture/Crate Dependency Flow.md` and the home note's architecture heading. The explained-note tests read `03-Integrations/serde.md` and unit notes under `01-Core`. The test-suite tests read `05-Operations/Testing.md` and check that the operations map and the home note name it. The JavaScript and Python tests read units under `01-Core`, outside packages under `03-Integrations` and `05-Operations/Build and Test.md`. A renamed constant would move every one of those paths and these tests would fail.
 
-The health suite also depends on the zone paths: it reads `01-Core/shapes/shapes.md` and writes a hand-made note under `04-Patterns`, then checks drift on them. A renamed constant would break those paths too.
+The pipeline tests also protect the pinned part of `cut`: when a crate holds more types than the limit of notes, the explained note for the twelfth type keeps its place while a note nobody explained is removed, and the choice does not change on a later run.
 
-Left unprotected: the exact text of the folder constants beyond what a path assertion happens to show, and `cut` with a limit of zero, with nothing pinned, or with a list that is not ranked. A renamed constant moves every note and only the path tests would notice. The explanation, decisions and agent-docs suites only generate a wiki and check nothing about zones.
+The agent-docs suite reads the folder names back through the routing table of the briefing. The health suite writes a hand-made note under `04-Patterns` and reads `01-Core/shapes/shapes.md`, so it depends on the same paths. The decisions suite only generates a wiki as setup.
+
+Left unprotected: the text of the constants beyond what a path assertion shows, and `cut` with a limit of zero, with nothing pinned, or with a list that is not ranked.
 
 ## Gotchas
 

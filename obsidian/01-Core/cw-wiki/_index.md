@@ -16,11 +16,11 @@ tags: [moc, core, cw-wiki]
 - [[Contracts Module]] — HTTP contracts: the endpoints a repository provides and the ones it calls.
 - [[Counts]] — how many notes wait for an agent.
 - [[Coverage Module]] — test coverage imported from LCOV (`lcov.info`) and Cobertura XML reports.
-- [[cw-wiki]] — concept selection and wiki generation pipeline for CodeWiki.
+- [[cw-wiki]] — concept selection and wiki generation pipeline for CodeLore.
 - [[Decisions Module]] — decision records and the "why" query.
 - [[Doctext Module]] — from a doc comment to text that may stand in a note.
 - [[Explanations Module]] — explanations: what a coding agent writes into a note, and how.
-- [[Filemap Module]] — the file-level map: units and folders for source files of a language CodeWiki has no parser for.
+- [[Filemap Module]] — the file-level map: units and folders for source files of a language CodeLore has no parser for.
 - [[Generate Module]] — the generation pipeline: scan, plan, freeze names, render, lint, write.
 - [[Git]] — what git knows about a repository, each answer asked for once and only when a note needs it: most syncs remove nothing.
 - [[Git Module]] — minimal git access through the `git` command line.

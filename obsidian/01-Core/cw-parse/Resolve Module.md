@@ -98,17 +98,17 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob index, and the scan tests in `crates/cw-parse/src/scan/tests/` hold the edges and outside uses the whole resolver produces from a small repository. The `cw-wiki` test files scan fixtures too, but check the generated wiki. One health test pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge, and the cycle check does not count it.
+The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob index and the bare-name lookup, and the scan tests in `crates/cw-parse/src/scan/tests/` hold the edges and outside uses the whole resolver produces from a small repository. The `cw-wiki` test files (agent docs, contracts, coverage, decisions, git intelligence, briefing, pipeline) scan fixtures too, but check the wiki and reports built on the scan, not resolver rules. One health test pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge, and the cycle check does not count it.
 
-The resolve tests promise that every speed-up leaves the answer unchanged. They build worlds of barrels, chains, diamonds, cycles, aliases, folder modules and opaque Go, Kotlin and C# namespaces, and compare the indexed lookup with a mode that visits every glob target. A bare name gives the same answer cached and scanned, in every language, C and C++ included. They also hold in place:
+The resolve tests promise that every speed-up leaves the answer unchanged. They build worlds of barrels, chains, diamonds, cycles, aliases, folder modules, names with colons and opaque Go, Kotlin and C# namespaces, and compare the indexed lookup with a mode that visits every glob target. A bare name gives the same answer cached and scanned in every language, C and C++ included. They also hold in place:
 
-- A search goes six globs deep and no further, and a name the module defines beats its globs.
-- A segment that holds a colon, or one ambiguous path, never hides an answer.
+- A search goes six links deep and no further, and a name the module defines beats its globs.
+- A segment with a colon, or one ambiguous path, never hides an answer.
 - With no room for names, a barrel tests each target and the answers stay the same.
 
-The tests in `crates/cw-parse/src/resolve/tests/growth.rs` count work at growing sizes: sources behind an umbrella header, names imported from the top of a Python package, and a C++ method name that every class declares must cost a little each, not the square of the repository.
+The tests in `crates/cw-parse/src/resolve/tests/growth.rs` and the large cases of `tests.rs` count work at growing sizes, so the cost stays near the size of the repository, not its square: barrels of 20,000 modules, umbrella headers, Python package imports, and a method name every class declares.
 
-The scan tests hold the edge rules: re-export calls are High confidence, outside uses carry their names, and names never match across languages except C with C++.
+One test compares the full and indexed search on this repository; it runs only with `--ignored`.
 
 Unprotected: no test names the `COMMON_*_METHODS` lists, and the work counts are upper bounds, so a small slowdown passes.
 

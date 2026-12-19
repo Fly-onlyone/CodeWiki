@@ -42,23 +42,25 @@ And 1 more private item with no comment.
 
 - [[Eval Module]] — from `Document`, `binary`, `component`, `eval`
 - [[cw-illustrate]] — from `Props`, `element`, `review`, `text`
-- [[codewiki-app]] — from `AppView`, `Page`, `open_note_as`
+- [[codelore-app]] — from `AppView`, `Page`, `open_note_as`
 - [[Illustration Module]] — from `Props`, `list_of`, `render`
 
 ## Tested by
 
 7 tests inline in `crates/openui-lang/src/eval.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
 ```sh
 cargo test -p openui-lang --lib eval::
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test plugins
 ```
 
 ## What the tests protect
 
-The inline tests of the evaluator read the tree through `Node`: forward references resolve to the right elements, the ternary example gives the right value for a true and a false state variable, expressions are computed, a field of a list is plucked as a column, and numbers joined into text print as `6.5` and `2`. They show that the tree has the shape a renderer expects. The plugin test `picture_reference_follows_the_library` and the explanation tests only send picture programs through the checker and see that valid ones pass and bad ones are refused.
+The inline tests of the evaluator read the tree through `Node`: forward references resolve to the right elements, the ternary example gives the right element for a true and a false state variable, expressions are computed, a field of a list is plucked as a column, and numbers joined into text print as `6.5`. They show that the tree has the shape a renderer expects.
+
+The plugin test `picture_reference_follows_the_library` only runs the two picture examples of the reference through the review, which evaluates them into nodes and expects no fault. It checks no node value. The other plugin tests do not touch nodes.
 
 Left unprotected: `truthy` on empty text, empty lists, maps and NaN, `display` giving an empty string for `Null`, lists, maps and elements when `+` joins text, and `as_text` on a node that is not text. A change in any of these passes unless an expression test happens to touch it.
 

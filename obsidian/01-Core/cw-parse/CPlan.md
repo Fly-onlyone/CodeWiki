@@ -73,15 +73,15 @@ cargo test -p cw-wiki --test testmap
 
 The inline tests (in `crates/cw-parse/src/cfamily/tests.rs`) build a `CPlan` from a list of paths and file texts, with no disk, and check what the plan decides. They hold these promises:
 
-- `looks_cpp` calls a header C++ when it holds C++-only words (class, namespace, template, `std::`), and not when those words sit in comments, strings, a name such as `class_id`, or a `__cplusplus` guard. The same words outside the guard count again.
+- `looks_cpp` calls a header C++ when it holds C++-only words (class, namespace, template, `std::`, an `#include` of a name with no extension), and not when those words sit in comments, strings, a name such as `class_id`, or a `__cplusplus` guard. The same words outside the guard count again.
 - A `.h` gets its language in the order the plan promises: its own text, then the source of the same name, then the folder's sources, else C. A `.hpp` is C++.
 - A header and its source of one stem become one module, also across folders when each name is unique. Two same-named sources with no header stay separate modules.
-- `include` resolves an include to a repository file, a library the build files declare (CMake `find_package`, vcpkg), a vendored library named by its folder, or `Include::Unknown`. Platform headers and unknown names are never guessed.
+- `include` resolves an include to a repository file (next to the file, or through a CMake include directory), a library the build files declare (CMake `find_package`, vcpkg), a vendored library named by its folder, or `Include::Unknown`. Platform headers and unknown names are never guessed.
 - A repository of only vendored code is still parsed.
 
-Of the wiki test files, only the pipeline suite reaches this code, through the C and C++ projects of `crates/cw-wiki/tests/pipeline/languages_b.rs`, where modules, units and build files show up in the written notes. They check the notes, not the plan's choices one by one. The health, briefing, note-explaining and Python and JavaScript test-map tests use other languages and reach the plan only through the dependency graph.
+The wiki tests reach the plan only through the C and C++ projects of `crates/cw-wiki/tests/pipeline/languages_b.rs`, where modules, units and build files show up in the written notes. They check the notes, not the plan's choices one by one. The health, briefing, test-file, note-explaining and Python and JavaScript test-map tests use Rust, Python or JavaScript fixtures and touch the plan only through the dependency graph.
 
-Left unprotected: the Conan files in the plan are not exercised here, and neither is the order of `include_dirs` across several CMake levels, or the walk up through `include`, `src` and `lib`. The unit test gives one include directory. A header shared by two folders of different languages has no test.
+Left unprotected: the Conan files are not exercised, and neither is the order of `include_dirs` across several nested levels. A header whose name two folders share, in different languages, has no test.
 
 ## Gotchas
 

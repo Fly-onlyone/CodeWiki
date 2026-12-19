@@ -8,7 +8,7 @@ tags: [core, cw-vault, module]
 
 ## What it does
 
-A CodeWiki note has two authors. Rules write the facts from the code: where the thing is, its items, what it depends on. A coding agent writes the explanation: what the thing is for, how it works, what can go wrong. This module says which sections are the agent's, through [[NoteKind]], and puts the two parts together into one note.
+A CodeLore note has two authors. Rules write the facts from the code: where the thing is, its items, what it depends on. A coding agent writes the explanation: what the thing is for, how it works, what can go wrong. This module says which sections are the agent's, through [[NoteKind]], and puts the two parts together into one note.
 
 It works in two directions. When an agent sends its text, the text goes into the note on disk. When the code changes and rules write the note again, the agent's text must survive into the new note. Both use the same function, `weave`, so the facts stay fresh and the explanation stays. Its callers are [[Explanations Module]] and [[Generate Module]]. The pictures of a note are not woven here: [[Explanations Module]] stores them in their own file, found with `cw_illustrate::file_for`.
 
@@ -71,22 +71,30 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests call `weave`, `extract` and `unlink_dead` on small notes. They hold in place that the agent's sections take their places while the facts stay as the base has them, that the facts can change under an explanation that stays, and that a diagram inside an agent section is a fact and remains first. Text under a heading the kind lost is found and placed in another section, and a section the template does not know stays. A link that leads nowhere becomes plain words. Code blocks and prose are told apart.
+The inline tests call `weave`, `extract` and `unlink_dead` on small notes. They hold in place that the agent's sections take their places while the facts stay as the base has them, that the facts can change under an explanation that stays, and that a diagram inside an agent section is a fact and remains first. Text under a heading the kind lost is found and placed in another section, and a section the template does not know, such as one the owner added, stays. A link that leads nowhere becomes plain words. Code blocks and prose are told apart.
 
-The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] run the whole sync on fixture repositories and check this module's promises through it: a code change refreshes the facts and keeps the explanation, a change the rules do not show marks it behind, a note edited by hand gets a proposal that carries the explanation, a dead link of the agent's is mended, a section the kind lost moves and its picture goes, an explained note keeps its place when ranking would drop it, and every explainable note splits and joins to itself.
+The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] run the whole sync on fixture repositories and check these promises through it:
 
-Unprotected: the backtick-counting rule of `unlink_dead` for a span opened with two backticks, an agent code block sent into a fact section (`submit` refuses it, and the pipeline tests do not send one here), and a blank agent section, which leaves the base's text.
+- A code change refreshes the facts and keeps the explanation and its picture, and the note is marked behind until an agent writes again. A change the rules do not show marks it behind too.
+- A new way of writing the facts keeps the explanation without marking it behind.
+- A note edited by hand gets a proposal with the new facts, the explanation and the owner's line. A change the note does not show queues none.
+- A link of the agent's to a removed note becomes plain words, and the note records why it is behind.
+- A section the kind lost moves and its picture goes.
+- A deleted explained note is written by rules again, without the explanation.
+- An explained note keeps its place when ranking would drop it.
+
+Unprotected: the backtick rule of `unlink_dead` for a span opened with two backticks, an agent code block sent into a fact section (`submit` refuses it first), and a blank agent section.
 
 ## Gotchas
 
-- Even with nothing new to put in, `weave` sends an explainable note through `split` and `join`. Blank lines are evened out and empty sections dropped, so a note laid out differently comes back changed. A test in [[cw-wiki]] checks that every explainable note splits and joins to itself.
-- Which sections hold agent text comes from the headings the manifest (CodeWiki's record of each note) stores for it, not from the kind. A section of the agent's that still holds rule text is not read back, so rule text is never kept as an explanation.
-- Text is never dropped for want of a place. When a section moves, [[Generate Module]] records a reason that keeps the note marked behind until an agent writes it again. The text of a heading the kind no longer has goes into the first section the agent wrote, or the kind's first agent section.
+- Even with nothing new to put in, `weave` sends an explainable note through `split` and `join`. Blank lines are evened out and empty sections dropped. A test in [[cw-wiki]] checks that every explainable note splits and joins to itself.
+- Which sections hold agent text comes from the headings the manifest (CodeLore's record of each note) stores for it, not from the kind. A section that still holds rule text is not read back, so rule text is never kept as an explanation.
+- Text is never dropped for want of a place. When a section moves, [[Generate Module]] records a reason that keeps the note marked behind until an agent writes it again. The text goes into the first section the agent wrote, or the kind's first agent section.
 - A blank agent section is skipped and the base's text stays. Sending one cannot clear a section. `submit` refuses an empty text outright.
-- In a section whose code blocks are facts, `weave` drops any code block the agent sent; `submit` refuses such a block before that. A block the base leaves open is closed at the end of its section.
-- `weave` does not decide whether a note is behind. `submit` does that after the weave, from the files the kept sections were written from, so a submit of only some sections can leave the note waiting.
+- In a section whose code blocks are facts, `weave` drops any code block the agent sent. A block the base leaves open is closed at the end of its section.
+- `weave` does not decide whether a note is behind. `submit` does that after the weave, from the files the kept sections were written from.
 - `unlink_dead` runs only on a sync. On a submit, a link to a missing note is refused instead.
-- `unlink_dead` finds inline code by counting single backticks on a line. A link inside a span opened with two backticks counts as outside code and may be unlinked. Fenced blocks are never touched.
+- `unlink_dead` finds inline code by counting single backticks on a line. A link inside a span opened with two backticks may be unlinked. Fenced blocks are never touched.
 
 ## See also
 

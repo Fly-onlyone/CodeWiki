@@ -8,9 +8,9 @@ tags: [core, cw-vault, module]
 
 ## What it does
 
-The review queue for notes a person edited. CodeWiki never overwrites such a note. When new text is ready, a proposal stores it beside the note, with a diff to read. Nothing in the vault changes until a person approves.
+The review queue for notes a person edited. CodeLore never overwrites such a note. When new text is ready, a proposal stores it beside the note, with a diff to read. Nothing in the vault changes until a person approves.
 
-Three kinds of proposal exist. A sync proposes when the code under a note changed. A coding agent proposes when it explained a note whose owner had edited it. A retire proposal asks to delete notes the owner wrote about code that is gone. All are stored as files and shown in the app.
+Three kinds of proposal exist. A sync proposes when the code under a note changed. A coding agent proposes when it explained a note whose owner had edited it. A retire proposal asks to delete notes the owner wrote about code that is gone. All are stored as files and shown in the app and on the command line.
 
 ## Source
 
@@ -70,7 +70,7 @@ And 14 more items.
 - [[Review Module (api)]] — from `ProposalDetail`, `approve_proposal`, `get_proposal`, `list_proposals`
 - [[Sync Module]] — from `Run`, `choose_leaving`, `judge_hand_notes`, `propose_retire`
 - [[Gone Module]] — from `Cited`, `cited`, `keep_all`, `pending_retire`
-- [[codewiki]] — from `approve_everything_approves_what_an_update_queues`, `approving_a_retire_proposal_deletes_its_notes_except_those_kept`
+- [[codelore]] — from `approve_everything_approves_what_an_update_queues`, `approving_a_retire_proposal_deletes_its_notes_except_those_kept`
 - [[cw-server]] — from `repo_with_proposals`, `the_status_names_a_proposal_that_replaced_another`
 - [[Submit Module]] — from `file_proposal`, `submit`
 
@@ -78,7 +78,7 @@ And 14 more items.
 
 20 tests inline in `crates/cw-vault/src/proposal.rs`.
 
-- [[Tests of codewiki]] — `crates/codewiki/tests/proposals_cli.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/proposals_cli.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/retire.rs`
@@ -86,7 +86,7 @@ And 14 more items.
 
 ```sh
 cargo test -p cw-vault --lib proposal::
-cargo test -p codewiki --test proposals_cli
+cargo test -p codelore --test proposals_cli
 cargo test -p cw-server --test api
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
@@ -95,18 +95,20 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests work on a temporary vault and hold the queue's promises:
+The inline tests work on a temporary vault:
 
 - Creating a proposal never touches the note. Approving writes it. Approval refuses, and marks the proposal overtaken, when the note changed meanwhile. Rejecting leaves the note alone.
-- Only pending proposals count. A newer proposal for the same note replaces the pending one, and a replacement keeps the count but changes the ids.
-- An agent's proposal carries what it explained and its pictures. A sync's and an agent's proposals do not replace each other. An old proposal written before agents existed reads as a sync's.
-- One retire proposal names every note and touches none. The same notes give one proposal, other notes replace it, and a decided retire proposal stays decided.
-- Who decided is recorded for a rejection and a retire decision. A reviewer's hold and a decider survive a save and load, only a pending proposal can be held, and an identical resubmission keeps the hold while a different one clears it.
-- Ids that try to leave the proposals folder are refused.
+- Only pending proposals count. A newer proposal for the same note replaces the pending one; a replacement keeps the count but changes the ids.
+- An agent's proposal carries what it explained and its pictures. Sync and agent proposals do not replace each other. An old proposal reads as a sync's.
+- One retire proposal names every note and touches none. The same notes give one proposal, other notes replace it, a decided one stays decided.
+- Who decided is recorded. A hold survives a save, only a pending proposal can be held, and an identical resubmission keeps the hold.
+- Ids that leave the proposals folder are refused.
 
-The wiki suites add the flows around it: a note its owner edited gets a proposal and is not written, a fault the owner wrote is not held against the agent, and notes about gone code wait to be retired. The briefing tests check that a pending retire note is not counted as a note of the wiki, the CLI tests check approving from the command line, and the API suite adds the status counts and the approve, reject and retire routes.
+The wiki suites add the flows around it. Hand-written notes about deleted files, a placeholder in a gone folder, or links that all lead nowhere wait in one retire proposal. Approving deletes all but the notes left out, which stay as history. Rejecting keeps every note. A note edited after the proposal is not deleted, and a file that comes back takes its note out. Approving everything decides all three kinds in one call and records who decided. Links to retired notes become plain words.
 
-Unprotected: that approving also updates the note's manifest entry (the caller does that), a proposal file that is damaged or half written, and two people deciding at once.
+The command line tests of [[Tests of codelore]] check that `update` queues a proposal and `approve` applies it, `reject` leaves the note, approving everything records `approve everything`, `--keep` keeps a retire note, and `approve --help` mentions `--keep`. The API suite checks the status counts and the routes.
+
+Unprotected: a damaged or half written proposal file, and two people deciding at once.
 
 ## Gotchas
 

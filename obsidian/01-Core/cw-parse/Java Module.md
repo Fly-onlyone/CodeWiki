@@ -63,15 +63,15 @@ cargo test -p cw-wiki --test testmap
 
 The inline tests call `parse_java` on short Java sources and check the symbols and facts. They hold these promises:
 
-- Classes, interfaces, enums, records, methods, constructors and constants become symbols with the right kind, and the module is named after the `package`. Plain fields give no symbol.
-- Imports are recorded as written.
-- A call knows where it stands: a bare call, `this.x()`, `Type.x()` and a call on another receiver are told apart.
-- Calls and inheritance (`extends` and `implements`) are found.
+- Classes, interfaces, enums, records, methods, constructors, `static final` fields, interface constants and enum constants become symbols with the right kind, visibility, signature, Javadoc and annotations. The module is named after the `package`. Plain fields give no symbol.
+- Imports are recorded as written: single, glob and static. A static import also records its class.
+- A call knows where it stands: calls come out in source order, a bare call, `this.x()`, `Type.x()`, a constructor and a call on another receiver are told apart, and a member of the enclosing or a nested type is named in full.
+- Value references keep only capitalised names, and `extends` and `implements` are found, for classes, interfaces and enums.
 - A file with no package is named after its directory.
 
-The tests of `cw-wiki` that scan Java and mixed Java and Kotlin Gradle and Maven repositories sit in the JVM test-map file, beside the files the brief lists. They check that tests link to the code they cover, and they show that `link_imports` in [[Lang Module]] keeps imports of repository packages and drops platform ones. That behaviour belongs to the scan step, not to this parser alone. The health tests scan Rust fixtures only, and the pipeline, explanation and the Python and JavaScript test-map tests, including `crates/cw-wiki/tests/testmap/js_py.rs`, check nothing about Java.
+The wiki pipeline tests scan a small Java Maven repository and a repository that mixes Java and Kotlin. They check that the notes carry the package, the types, a pattern stub and the Maven commands, and that one package holds both languages. That shows `link_imports` in [[Lang Module]] at work, which belongs to the scan step and not to this parser alone. The health tests scan Rust fixtures only, and the explanation and the Python and JavaScript test-map tests hold no Java file.
 
-Left unprotected: the visibility mapping of `protected` and package-private, interface members as public, the rule that only capitalised names are value references, static imports, annotations and Javadoc tags have no test of their own that I found. A bare call that should find an inherited method is not followed, and no test pins that limit.
+Left unprotected: the visibility of `protected` and package-private members has no assertion of its own beyond the cases in the sample file. Annotation types, compact record constructors, nested generics, and imports of a name that shadows a member have no test. A bare call that should find an inherited method is not followed, and no test pins that limit.
 
 ## Gotchas
 

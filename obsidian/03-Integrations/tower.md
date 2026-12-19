@@ -8,7 +8,7 @@ tags: [integration]
 
 ## What it does
 
-`tower` is a library of reusable service building blocks for clients and servers. In CodeWiki it is used for one thing: its `ServiceExt::oneshot`, which sends a single request into the server's axum router in memory. Tests then call the HTTP API without opening a port.
+`tower` is a library of reusable service building blocks for clients and servers. In CodeLore it is used for one thing: its `ServiceExt::oneshot`, which sends a single request into the server's axum router in memory. Tests then call the HTTP API without opening a port.
 
 ## Used for
 

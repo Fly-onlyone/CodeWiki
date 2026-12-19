@@ -54,15 +54,15 @@ Submodules: [[Deps Module]].
 
 ## Tested by
 
-- [[Tests of codewiki (hook.rs)]] — `crates/codewiki/tests/hook.rs`
-- [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
+- [[Tests of codelore (hook.rs)]] — `crates/codelore/tests/hook.rs`
+- [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/explanations/crlf_and_pictures.rs`, `crates/cw-wiki/tests/explanations/tests_section.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
 - and 3 more
 
 ```sh
-cargo test -p codewiki --test hook
-cargo test -p codewiki --test plugins
+cargo test -p codelore --test hook
+cargo test -p codelore --test plugins
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test explanations
 cargo test -p cw-wiki --test pipeline
@@ -70,16 +70,22 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests run discovery through full syncs. They check that a React project resolves its imports through `tsconfig` aliases, that a pnpm workspace gets a unit per package, that a Python source layout without init files is one unit, that an explained Python module survives a change of its module path, and that notes follow their unit when its folder changes. The plugin, hook and briefing tests run it only on their small fixtures (the hook tests start the real program on a demo crate) and check nothing about units.
+The pipeline tests run discovery through full syncs. They check that a React project resolves its imports through `tsconfig` aliases, that a pnpm workspace gets a unit per package, that a Python source layout without init files is one unit, that an explained Python module survives a change of its module path, and that notes follow their unit when its folder changes. The explained-note tests build on the units this module finds.
 
-Not pinned down: Go workspaces and C targets are covered by the language vault tests only broadly, and the naming collision step `unique_name` has no test I could name.
+The hook and plugin tests of `codelore` only reach it by running the real program on small demo repositories (the hook tests) or by reading plugin files (the plugin tests), and they check nothing about units. The briefing tests and the explanation tests use small fixtures in the same way.
+
+The test map tests in this crate also depend on discovery, since test commands name a package, project or module that discovery found, but they are not listed as tests of this module.
+
+Not pinned down: Go workspaces and C targets are covered only broadly, and the naming collision step `unique_name` has no test I could name.
 
 ## Gotchas
 
-- A unit that is only configuration files and test suites makes no unit.
-- The key of the repository's own unit must survive a rename of the checkout folder.
+- A group that holds only configuration files and test suites makes no unit. A C# test project is still a project, and a C group of tests only lists its files as test code.
+- The key of the repository's own unit is `root-` plus the family suffix, so it survives a rename of the checkout folder.
 - Go sums are kept apart from the C# lock file handling.
 - Build files are read as text, never executed.
+- A lone `main` in Java, C#, Go or C counts as the unit's declared entry; a lone Python script does not.
+- A Kotlin module takes the nearest Gradle version catalog in place of a lock file; a module of Java alone has none.
 
 ## See also
 

@@ -63,9 +63,18 @@ cargo test -p cw-server --test embed_job
 
 ## What the tests protect
 
-The two listed test files do not reach the review routes. The full repository flow in `crates/cw-server/tests/api/repos.rs` edits a note, sees the update propose a change, reads the proposal with its patch and approves it through the plain approve route, and checks that the note then holds the text and that the next update proposes nothing. The embedding job tests are about another module.
+The review routes are held by the review and proposal files of the API suite, which the brief's listed files do not name. In-process, with a real vault in a temporary folder, they check:
 
-Left unprotected in these files: the reviewer route (hold, the refusal to approve a proposal that deletes notes, the length limits of `by` and `reason`), rejection, `keep` on a retire proposal and the batch route. Check for tests of those in the other api test files before changing them.
+- A reviewer's hold needs `by` and a reason, both cut to one line, with limits of 128 and 500 characters; the proposal stays pending, the note is unchanged, and an unknown or decided proposal is refused.
+- A reviewer's approval records who decided and writes the text. A reviewer cannot approve a proposal that deletes notes; the notes stay, and a person may approve it later.
+- The old hold route is gone, and an approval by a person names nobody, whatever `by` it carries.
+- The batch route approves or rejects what it can, gives each id its own result, refuses an empty list or an unknown decision, and refreshes the index.
+- A retire proposal takes `keep`, and approving it twice is refused.
+- The full repository flow reads a proposal with its patch and approves it.
+
+The embedding job tests do not reach this code.
+
+Left unprotected: the pictures an agent's proposal would add to `ProposalDetail`, and the plain reject route beyond its effect on the status count.
 
 ## Gotchas
 

@@ -21,7 +21,7 @@ Reads Cargo files and answers two questions. Which packages does the repository 
 `owning_crate` picks the crate whose directory is the longest prefix of the file. The root crate has an empty directory and matches every file. `module_path` then maps the path inside the crate:
 
 - `src/lib.rs` gives the crate name alone.
-- `src/main.rs` gives the crate name alone, or `crate::main` when the crate also has a library.
+- `src/main.rs` gives the crate name alone, or the crate name followed by `main` when the crate also has a library.
 - `a/mod.rs` drops `mod`; `bin/x/main.rs` drops `main`.
 - Any other file gives its path split on `/`, with `src/` removed.
 
@@ -91,9 +91,9 @@ They hold in place:
 - `package_description` folds a multi-line description to one line.
 - `module_path` maps `lib.rs`, `mod.rs`, plain files, `main.rs` of a crate with a library, `tests`, a root crate, `src/bin` files and `build.rs` to the module names.
 
-The `cw-wiki` tests scan fixture repositories and check the wiki built from these facts, so a wrong module path or package list would show there as a wrong note. The health tests build a workspace of two crates, one depending on the other by path, and need qualified names such as `shapes::...` to be right. Several other tests use the scan only as setup.
+The `cw-wiki` tests scan fixture repositories and check the wiki built from these facts, so a wrong module path or package list would show there as a wrong note. The briefing test for `CLAUDE.md` and `AGENTS.md` uses an engine crate and a binary crate that depends on it by path, and needs the crate description in the routing table to be right. The health tests need names such as `shapes::...` to be right.
 
-Left unprotected: `has_bin` and the `[[bin]]` key are never asserted, `owning_crate` is tested only through `module_path`, and a crate nested inside another crate's folder, a path that is not repo-relative, and a dependency with both a version and a git source are not checked.
+Left unprotected: `has_bin` is asserted only as false for a library crate, so the `[[bin]]` key and a `src/bin` folder are never checked. `owning_crate` is tested only through `module_path`. A nested crate, a path that is not repo-relative, and a dependency with both a version and a git source are not checked.
 
 ## Gotchas
 

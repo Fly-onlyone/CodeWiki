@@ -48,11 +48,11 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-`TestFn` has no logic, so no test checks the struct itself. The inline tests of `crates/cw-wiki/src/rustscan.rs` check the records it holds: a `#[test]` and a `#[tokio::test]` function are found with the right names and lines, in source order, an `#[ignore]` attribute does not hide one, and a `#[test]` written inside a string literal produces no record.
+`TestFn` has no logic, so no test checks the struct itself. The inline tests of `crates/cw-wiki/src/rustscan.rs` check the records it holds: a `#[test]` and a `#[tokio::test]` function are found with the right names and lines (`adds` on line 8, `waits` on line 12, the line of `fn`, not of the attribute), in source order, an `#[ignore]` attribute between them does not hide one, helpers inside the test module are no records, and a `#[test]` written inside a string literal produces no record.
 
-The test-map tests in `crates/cw-wiki/tests/testmap.rs` check the same records from fixture crates. They expect the names of the tests of each file and the line of one test, which is the line of the `fn`, not of its attribute. They also expect the total count of tests. The security, contracts, coverage, refactor, health and briefing tests run through the scan without naming it.
+The test-map tests in `crates/cw-wiki/tests/testmap.rs` check the same records through a fixture workspace. They expect the names of the tests of each file (`squares`, `square_area` and `zero_side`, and `runs` under `#[tokio::test]`), the line of one test, and the total of four tests. The briefing, contracts, coverage, health, refactor, security and test-file tests only build a fixture and scan it; they never assert on a `TestFn`.
 
-Left unprotected: the `rstest` and `test_case` attributes, and a function that repeats a name and line already stored. No test names them.
+Left unprotected: the `rstest` and `test_case` attributes, and the rule that a function with the same name and line is stored once. No test names them.
 
 ## Gotchas
 

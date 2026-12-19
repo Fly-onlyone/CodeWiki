@@ -62,7 +62,10 @@ Unprotected: an unterminated string that ends at the end of the file, C strings,
 
 - `value` keeps escapes as written. A `\n` stays two characters.
 - Offsets are byte offsets in the source. They stay valid in the masked code because only ASCII bytes are overwritten.
-- An unterminated string ends at the end of the file.
+- An unterminated string ends at the end of the file, and its `close` is clamped to the source length.
+- Only strings are literals. A character literal such as `'c'` is blanked in the masked code but is not recorded, and a lifetime is left as it is.
+- Plain, byte (`b""`), C (`c""`) and raw (`r""`, `br""`, `cr""`) strings are all cut out. For a raw string, `close` lies past the closing quote and its hashes.
+- Literals come in source order, so `literal_at` finds one by binary search on its opening offset.
 
 ## See also
 

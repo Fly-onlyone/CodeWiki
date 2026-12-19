@@ -66,13 +66,13 @@ No test calls the functions of this module directly; they reach it through the H
 
 What the API suite holds in place:
 
-- Registering a repository through `POST /v1/repos` works as a whole in the long repository-flow test: a path that does not exist is refused, adding twice gives the same id, listing, updating and removing follow. Removing keeps the vault.
-- The repository list says whether each folder is still there, and the flag is worked out per request, never written to `repos.json`. Removing the entry of a gone folder leaves the other one listed.
+- Registering through `POST /v1/repos` works as a whole in the long repository-flow test: a path that does not exist is refused, adding twice gives the same id, and listing, updating and removing follow. Removing keeps the vault.
+- The repository list says whether each folder is still there. The flag is worked out per request and never written to `repos.json`. Removing the entry of a gone folder leaves the other one listed.
 - A linked git worktree is filed under its main repository (`worktree_of`) and forgotten, with its index file, once its folder is gone. This runs real `git` commands, so it needs git installed. The main repository carries no `worktree_of`.
 - A repository whose folder is gone is left out of the status.
 - The job suite registers a repository the same way, so every job test uses `add` and `load`.
 
-What they leave unprotected: a damaged `repos.json` (only a missing file is a known case), removing an unknown id as an error, the Windows case where an open index file keeps a gone worktree listed (the test only retries until the index is gone), `mark_worktrees` for entries registered before worktrees were told apart, and the `\\?\` prefix cut. Two spellings of one path giving one entry is not asserted either.
+Left unprotected: a damaged `repos.json` (only a missing file is a known case), removing an unknown id as an error, the Windows case where an open index file keeps a gone worktree listed (the test only retries until the index is gone), `mark_worktrees` for entries registered before worktrees were told apart (the startup tidy in `serve` is not driven with such entries), and the `\\?\` prefix cut. Two spellings of one path giving one entry is not asserted either.
 
 ## Gotchas
 

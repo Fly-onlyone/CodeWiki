@@ -25,6 +25,9 @@
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-update/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-telemetry/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/cw-client/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/codelore-mcp/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/legacy-names/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/legacy-names/tests" isTestSource="true" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />

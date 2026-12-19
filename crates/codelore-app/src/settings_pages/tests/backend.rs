@@ -51,7 +51,7 @@ fn a_setting_from_the_environment_is_locked_and_says_which_variable() {
     settings["embed"]["provider"]["value"] = json!("openai");
     settings["embed"]["provider"]["source"] = json!("env");
     settings["embed"]["model"] = json!({
-        "value": "text-embedding-3-small", "source": "env", "env": "CODEWIKI_EMBED_MODEL"
+        "value": "text-embedding-3-small", "source": "env", "env": "CODELORE_EMBED_MODEL"
     });
     settings["openai"]["api_key"]["state"] = json!("env");
     settings["embed"]["name"] = json!(null);
@@ -61,11 +61,11 @@ fn a_setting_from_the_environment_is_locked_and_says_which_variable() {
     let doc = fixture.page(Category::Search);
     let words = doc.words();
     assert!(
-        words.contains("[Set by CODEWIKI_EMBED in the backend's environment]"),
+        words.contains("[Set by CODELORE_EMBED in the backend's environment]"),
         "{words}"
     );
     assert!(
-        words.contains("Model: <typed> [Set by CODEWIKI_EMBED_MODEL in the backend's environment]"),
+        words.contains("Model: <typed> [Set by CODELORE_EMBED_MODEL in the backend's environment]"),
         "{words}"
     );
     assert!(words.contains("[Set by OPENAI_API_KEY in the backend's environment]"));
@@ -289,7 +289,7 @@ fn a_server_that_does_not_answer_keeps_the_typed_model_and_says_why() {
         "{words}"
     );
     assert!(
-        words.contains("CodeWiki tries again on its own."),
+        words.contains("CodeLore tries again on its own."),
         "{words}"
     );
     assert!(doc.fields().contains(&FieldId::EmbedModel));
@@ -375,7 +375,7 @@ fn a_model_set_by_the_environment_is_not_offered_for_choosing() {
         let settings = fixture.settings.as_mut().unwrap();
         settings["embed"]["provider"]["value"] = json!("lmstudio");
         settings["embed"]["model"] = json!({
-            "value": "a", "source": "env", "env": "CODEWIKI_EMBED_MODEL"
+            "value": "a", "source": "env", "env": "CODELORE_EMBED_MODEL"
         });
     }
     fixture.embed_models = Some(json!({
@@ -386,7 +386,7 @@ fn a_model_set_by_the_environment_is_not_offered_for_choosing() {
     let words = doc.words();
     assert!(
         words.contains(
-            "Model: a (a / b) [Set by CODEWIKI_EMBED_MODEL in the backend's environment]"
+            "Model: a (a / b) [Set by CODELORE_EMBED_MODEL in the backend's environment]"
         ),
         "{words}"
     );
@@ -535,13 +535,13 @@ fn the_backend_page_names_the_backend_and_offers_another() {
 
     // A try that failed says why.
     fixture.connect = Some(Note::Error(
-        "no CodeWiki backend answers at http://nas:7411".into(),
+        "no CodeLore backend answers at http://nas:7411".into(),
     ));
     assert!(
         fixture
             .page(Category::Backend)
             .words()
-            .contains("no CodeWiki backend answers")
+            .contains("no CodeLore backend answers")
     );
 }
 
@@ -553,10 +553,10 @@ fn the_variable_wins_over_a_saved_backend_and_locks_the_fields() {
     fixture.url = fixture.env_url.clone();
     let doc = fixture.page(Category::Backend);
     let words = doc.words();
-    assert!(words.contains("CODEWIKI_URL names it."));
+    assert!(words.contains("CODELORE_URL names it."));
     assert!(
         words
-            .contains("Address: <typed> [CODEWIKI_URL is set and wins over an address saved here]")
+            .contains("Address: <typed> [CODELORE_URL is set and wins over an address saved here]")
     );
     assert!(!doc.actions().contains(&Action::ConnectRemote));
 }

@@ -12,7 +12,7 @@ pub(crate) struct RepoParam {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct CloseParam {
-    /// The project to remove from CodeWiki's list: its id, its name or its folder path. Required: without it the tool refuses, because the folder the agent runs in would be added again by the agent's next call.
+    /// The project to remove from CodeLore's list: its id, its name or its folder path. Required: without it the tool refuses, because the folder the agent runs in would be added again by the agent's next call.
     #[serde(default)]
     pub(crate) repo: Option<String>,
 }

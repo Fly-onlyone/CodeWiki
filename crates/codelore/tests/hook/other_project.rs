@@ -49,7 +49,7 @@ fn a_file_in_another_project_with_a_wiki_briefs_once() {
     assert!(
         !other
             .path()
-            .join("obsidian/.codewiki/hook-briefed")
+            .join("obsidian/.codelore/hook-briefed")
             .exists(),
         "a hook writes nothing in a repository"
     );
@@ -280,7 +280,7 @@ fn a_vault_with_no_notes_is_no_wiki() {
     let data = tempfile::tempdir().unwrap();
     let session = project_with_wiki(data.path());
     let empty = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(empty.path().join("obsidian/.codewiki")).unwrap();
+    std::fs::create_dir_all(empty.path().join("obsidian/.codelore")).unwrap();
     std::fs::write(empty.path().join("a.txt"), "x").unwrap();
     let input = read_of("s1", session.path(), &empty.path().join("a.txt"));
     assert_eq!(tool_use(session.path(), data.path(), &input), "");

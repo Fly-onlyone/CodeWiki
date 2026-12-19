@@ -221,7 +221,7 @@ impl RenderCtx<'_> {
                 return self.plan.files.home_summary(self.repo_name, tail);
             }
             return format!(
-                "**{}** is a repository of {files} files with no code in a language CodeWiki maps. {tail}",
+                "**{}** is a repository of {files} files with no code in a language CodeLore maps. {tail}",
                 self.repo_name
             );
         }

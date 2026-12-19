@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="codewiki backend (release)" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
+  <configuration default="false" name="codelore backend (release)" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
     <option name="buildProfileId" value="release" />
-    <option name="command" value="build -p codewiki" />
+    <option name="command" value="build -p codelore" />
     <option name="workingDirectory" value="file://$PROJECT_DIR$" />
     <envs />
     <option name="emulateTerminal" value="false" />

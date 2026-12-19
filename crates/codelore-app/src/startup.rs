@@ -16,7 +16,7 @@
 //! The recent list holds the folders of the repositories opened in the app,
 //! newest first. Home orders the registered repositories by it.
 //!
-//! The command line is `codewiki-app [--tray] [<folder> [<view>]]`. Flags
+//! The command line is `codelore-app [--tray] [<folder> [<view>]]`. Flags
 //! may stand anywhere; the folder and the view are the first and second
 //! argument that is not a flag.
 
@@ -98,7 +98,7 @@ pub fn set_open_last(on: bool) {
 }
 
 /// Whether `dir` looks like a repository: it holds `.git` (a folder, or a
-/// file in a git worktree or submodule) or a CodeWiki vault.
+/// file in a git worktree or submodule) or a CodeLore vault.
 pub fn looks_like_repo(dir: &Path) -> bool {
     dir.join(".git").exists()
         || dir
@@ -191,7 +191,7 @@ mod tests {
     impl Scratch {
         fn new(test: &str) -> Self {
             let path = std::env::temp_dir()
-                .join(format!("codewiki-startup-{test}-{}", std::process::id()));
+                .join(format!("codelore-startup-{test}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&path);
             fs::create_dir_all(&path).unwrap();
             Self(path)
@@ -223,10 +223,10 @@ mod tests {
         assert!(looks_like_repo(&worktree.0));
 
         let vault = Scratch::new("vault");
-        fs::create_dir_all(vault.0.join("obsidian").join(".codewiki")).unwrap();
+        fs::create_dir_all(vault.0.join("obsidian").join(".codelore")).unwrap();
         assert!(looks_like_repo(&vault.0));
 
-        // An obsidian folder alone is not CodeWiki's vault.
+        // An obsidian folder alone is not CodeLore's vault.
         let notes = Scratch::new("notes");
         fs::create_dir(notes.0.join("obsidian")).unwrap();
         assert!(!looks_like_repo(&notes.0));

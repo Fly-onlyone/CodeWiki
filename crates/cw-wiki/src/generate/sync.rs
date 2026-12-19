@@ -401,7 +401,7 @@ impl Run<'_> {
         Ok(())
     }
 
-    /// Notes CodeWiki wrote whose subject no longer exists go at the end of
+    /// Notes CodeLore wrote whose subject no longer exists go at the end of
     /// this run. They are known now, since a link to one of them is dead
     /// already. One that holds written work, an agent's explanation or its
     /// owner's edits, goes only when git can bring it back and the deletion

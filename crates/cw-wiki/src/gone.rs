@@ -140,7 +140,7 @@ pub(crate) enum Verdict {
     Keep(Gone),
 }
 
-/// The verdict for a note CodeWiki wrote that holds written work and has no
+/// The verdict for a note CodeLore wrote that holds written work and has no
 /// place in the plan any more.
 ///
 /// A note an agent explained is never deleted by a sync, whatever the
@@ -416,7 +416,7 @@ pub(crate) struct Cleanup {
     pub attachments: Vec<String>,
 }
 
-/// Folder of a vault for the files notes show. CodeWiki writes no note
+/// Folder of a vault for the files notes show. CodeLore writes no note
 /// there and judges none.
 const ATTACHMENTS: &str = "_Attachments";
 
@@ -507,7 +507,7 @@ pub(crate) fn after_removal(
         }
         std::fs::write(&full, &changed).map_err(|e| Error::io(&full, e))?;
         if by_hand {
-            // A note CodeWiki wrote and its owner edited stays its owner's:
+            // A note CodeLore wrote and its owner edited stays its owner's:
             // the hash on record is still not the text's.
             if entry.origin == cw_vault::Origin::Adopted {
                 entry.body_hash = body_hash(&changed);

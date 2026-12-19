@@ -1,6 +1,6 @@
 [package]
 name = "cw-index"
-description = "SQLite index: files, symbols, edges, metrics and full-text search for CodeWiki"
+description = "SQLite index: files, symbols, edges, metrics and full-text search for CodeLore"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

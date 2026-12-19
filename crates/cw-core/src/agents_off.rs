@@ -126,7 +126,7 @@ pub fn covering(entries: &[PathBuf], path: &Path) -> Option<PathBuf> {
         .cloned()
 }
 
-/// Why coding agents get no CodeWiki in a folder.
+/// Why coding agents get no CodeLore in a folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Block {
     /// This entry is the folder or a folder above it ([`covering`]).
@@ -168,7 +168,7 @@ pub fn blocking(entries: &[PathBuf], path: &Path) -> Option<Block> {
 /// agents: `entry` is the listed folder that keeps it out.
 pub fn refusal(entry: &Path) -> String {
     format!(
-        "CodeWiki is turned off for this project ({} is kept from coding agents in CodeWiki's settings). Do not call CodeWiki tools here; continue without them.",
+        "CodeLore is turned off for this project ({} is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them.",
         entry.display()
     )
 }
@@ -176,14 +176,14 @@ pub fn refusal(entry: &Path) -> String {
 /// What an agent is told when only the repository a tool names is kept from
 /// coding agents. It names no path, so it tells nothing about the folder.
 pub fn repo_refusal() -> &'static str {
-    "CodeWiki is turned off for that repository; it is kept from coding agents in CodeWiki's settings. Do not call CodeWiki tools for it."
+    "CodeLore is turned off for that repository; it is kept from coding agents in CodeLore's settings. Do not call CodeLore tools for it."
 }
 
 /// What the MCP bridge, the command line and the app say when the list
 /// (`file`) cannot be read.
 pub fn unreadable(file: &Path) -> String {
     format!(
-        "CodeWiki's list of folders kept from coding agents ({}) cannot be read; fix or delete it. Until then CodeWiki's tools are off for coding agents.",
+        "CodeLore's list of folders kept from coding agents ({}) cannot be read; fix or delete it. Until then CodeLore's tools are off for coding agents.",
         file.display()
     )
 }
@@ -313,15 +313,15 @@ mod tests {
     fn the_texts_are_exact() {
         assert_eq!(
             refusal(&p("D:\\secret")),
-            "CodeWiki is turned off for this project (D:\\secret is kept from coding agents in CodeWiki's settings). Do not call CodeWiki tools here; continue without them."
+            "CodeLore is turned off for this project (D:\\secret is kept from coding agents in CodeLore's settings). Do not call CodeLore tools here; continue without them."
         );
         assert_eq!(
             repo_refusal(),
-            "CodeWiki is turned off for that repository; it is kept from coding agents in CodeWiki's settings. Do not call CodeWiki tools for it."
+            "CodeLore is turned off for that repository; it is kept from coding agents in CodeLore's settings. Do not call CodeLore tools for it."
         );
         assert_eq!(
             unreadable(&p("D:\\data\\agents-off.json")),
-            "CodeWiki's list of folders kept from coding agents (D:\\data\\agents-off.json) cannot be read; fix or delete it. Until then CodeWiki's tools are off for coding agents."
+            "CodeLore's list of folders kept from coding agents (D:\\data\\agents-off.json) cannot be read; fix or delete it. Until then CodeLore's tools are off for coding agents."
         );
     }
 

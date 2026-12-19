@@ -74,7 +74,7 @@ impl AppView {
                 0,
                 palette::Entry::new(
                     // "Update" in the label: it is what someone types.
-                    format!("Update CodeWiki to {} and restart", release.version),
+                    format!("Update CodeLore to {} and restart", release.version),
                     "Command",
                     Command::InstallUpdate,
                 ),

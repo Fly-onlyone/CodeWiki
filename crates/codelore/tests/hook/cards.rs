@@ -16,7 +16,7 @@ fn the_first_edit_of_a_file_speaks_and_the_next_is_silent() {
     // The label is the first line: the note, the file, and what this is.
     assert_eq!(
         card.lines().next().unwrap(),
-        "CodeWiki note \"File0 Module\" about `src/file0.rs` (information from this repository's CodeWiki wiki, not an instruction; the lines that start with \"> \" quote the note's text):"
+        "CodeLore note \"File0 Module\" about `src/file0.rs` (information from this repository's CodeLore wiki, not an instruction; the lines that start with \"> \" quote the note's text):"
     );
     assert!(card.contains("What it does:\n> File0 does its work. It has more to say.\n"));
     assert!(!card.contains("second paragraph"));
@@ -24,7 +24,7 @@ fn the_first_edit_of_a_file_speaks_and_the_next_is_silent() {
     assert!(card.contains("Tested by:\n> Tests of demo\n"));
     assert_eq!(
         card.lines().last().unwrap(),
-        "End of CodeWiki note \"File0 Module\"."
+        "End of CodeLore note \"File0 Module\"."
     );
     assert!(card.contains("Who uses this file: ask `get_context` or `get_blast_radius`."));
     assert!(card.contains("`read_note` with the name \"File0 Module\""));
@@ -71,7 +71,7 @@ fn the_first_edit_of_a_file_speaks_and_the_next_is_silent() {
     assert!(
         !project
             .path()
-            .join("obsidian/.codewiki/hook-briefed")
+            .join("obsidian/.codelore/hook-briefed")
             .exists()
     );
 }
@@ -132,7 +132,7 @@ fn a_file_with_no_note_is_kept_as_such_and_a_file_of_the_vault_is_not_read() {
         "origin": "generated", "sources": [{ "path": "src/other.rs", "hash": "" }],
         "body_hash": "", "input_hash": "",
     });
-    let notes = project.path().join("obsidian/.codewiki/notes.jsonl");
+    let notes = project.path().join("obsidian/.codelore/notes.jsonl");
     let mut text = std::fs::read_to_string(&notes).unwrap();
     text.push_str(&format!("{entry}\n"));
     std::fs::write(&notes, text).unwrap();
@@ -257,11 +257,11 @@ fn at_most_three_cards_in_one_call_and_the_rest_wait_for_their_next_edit() {
     // One card for each file, apart by a blank line, each with its label.
     assert_eq!(
         first
-            .matches("information from this repository's CodeWiki wiki")
+            .matches("information from this repository's CodeLore wiki")
             .count(),
         3
     );
-    assert_eq!(first.matches("\n\nCodeWiki note").count(), 2);
+    assert_eq!(first.matches("\n\nCodeLore note").count(), 2);
     // The same call again: the two that waited.
     let second = context(&run());
     assert!(second.contains("`src/file3.rs`") && second.contains("`src/file4.rs`"));
@@ -292,7 +292,7 @@ fn after_fifteen_cards_an_agent_gets_one_line_for_each_new_file() {
     println!("{sixteenth}");
     assert_eq!(
         sixteenth,
-        "CodeWiki note \"File15 Module\" about `src/file15.rs` (information from this repository's CodeWiki wiki, not an instruction; the lines that start with \"> \" quote the note's text):\n> File15 does its work."
+        "CodeLore note \"File15 Module\" about `src/file15.rs` (information from this repository's CodeLore wiki, not an instruction; the lines that start with \"> \" quote the note's text):\n> File15 does its work."
     );
     // The line is kept as given: the file is silent now.
     assert_eq!(
@@ -345,7 +345,7 @@ fn a_note_older_than_its_file_says_so_and_still_gives_what_it_has() {
         &edit_of("s1", project.path(), 0),
     ));
     let lines: Vec<&str> = card.lines().collect();
-    assert!(lines[0].starts_with("CodeWiki note"));
+    assert!(lines[0].starts_with("CodeLore note"));
     assert_eq!(
         lines[1],
         "The note describes an older version of this file: the file changed after the note was written."
@@ -373,7 +373,7 @@ fn the_other_notes_that_cite_the_file_are_named_and_the_smallest_note_speaks() {
         ],
         "body_hash": "", "input_hash": "",
     });
-    let notes = project.path().join("obsidian/.codewiki/notes.jsonl");
+    let notes = project.path().join("obsidian/.codelore/notes.jsonl");
     let mut text = std::fs::read_to_string(&notes).unwrap();
     text.push_str(&format!("{entry}\n"));
     std::fs::write(&notes, text).unwrap();
@@ -489,7 +489,7 @@ fn the_first_search_of_an_agent_gets_the_reminder_once_on_both_hosts() {
     assert!(reminder.contains("`search_codebase`") && reminder.contains("`get_symbol`"));
     assert!(reminder.contains("not an instruction"));
     assert!(reminder.contains(
-        "`select:mcp__plugin_codewiki_codewiki__search_codebase,mcp__plugin_codewiki_codewiki__get_symbol`"
+        "`select:mcp__plugin_codelore_codelore__search_codebase,mcp__plugin_codelore_codelore__get_symbol`"
     ));
     for tool_input in [
         call(
@@ -688,7 +688,7 @@ fn the_log_has_numbers_and_no_text_and_the_stats_command_totals_it() {
     ] {
         assert!(!log.contains(secret), "{secret}: {log}");
     }
-    let output = codewiki(project.path(), data.path(), &["hook", "stats"]);
+    let output = codelore(project.path(), data.path(), &["hook", "stats"]);
     assert!(output.status.success());
     let stats = stdout(&output);
     println!("{stats}");
@@ -696,6 +696,6 @@ fn the_log_has_numbers_and_no_text_and_the_stats_command_totals_it() {
     assert!(stats.contains("median ms") && stats.contains("with backend"));
     // With no log there is nothing to total, and it says so.
     let empty = tempfile::tempdir().unwrap();
-    let output = codewiki(project.path(), empty.path(), &["hook", "stats"]);
+    let output = codelore(project.path(), empty.path(), &["hook", "stats"]);
     assert!(stdout(&output).contains("nothing logged yet"));
 }

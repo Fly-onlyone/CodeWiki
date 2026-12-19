@@ -1,6 +1,6 @@
 # Pictures in a wiki note
 
-A picture is a short program. The CodeWiki app draws it; nothing else reads it. It is sent in `submit_note` as one entry of `pictures`: the `section` it stands in, and its `source`.
+A picture is a short program. The CodeLore app draws it; nothing else reads it. It is sent in `submit_note` as one entry of `pictures`: the `section` it stands in, and its `source`.
 
 ## The four components
 

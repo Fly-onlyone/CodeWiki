@@ -1,4 +1,4 @@
-//! `codewiki search`: every kind of hit keeps its share of the places.
+//! `codelore search`: every kind of hit keeps its share of the places.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -6,13 +6,13 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 /// Run the binary on the repository `repo` against its own data folder `data`.
-fn codewiki(repo: &Path, data: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_codewiki"))
+fn codelore(repo: &Path, data: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_codelore"))
         .current_dir(repo)
         .args(args)
-        .env("CODEWIKI_DATA_DIR", data)
+        .env("CODELORE_DATA_DIR", data)
         .output()
-        .expect("the codewiki binary runs")
+        .expect("the codelore binary runs")
 }
 
 fn stdout(output: &Output) -> String {
@@ -59,9 +59,9 @@ fn a_search_lists_notes_beside_the_many_symbols_that_match() {
     let repo = repository();
     let data = tempfile::tempdir().unwrap();
     let (r, d) = (repo.path(), data.path());
-    stdout(&codewiki(r, d, &["update"]));
+    stdout(&codelore(r, d, &["update"]));
 
-    let json = stdout(&codewiki(
+    let json = stdout(&codelore(
         r,
         d,
         &["--json", "search", "test", "--limit", "5"],
@@ -77,7 +77,7 @@ fn a_search_lists_notes_beside_the_many_symbols_that_match() {
     assert_eq!(of_kind("symbol"), 2, "{json}");
 
     // One kind asked for by name gets every place.
-    let json = stdout(&codewiki(
+    let json = stdout(&codelore(
         r,
         d,
         &[

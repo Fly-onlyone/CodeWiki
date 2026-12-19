@@ -1,4 +1,4 @@
-//! Source parsing and symbol extraction for CodeWiki.
+//! Source parsing and symbol extraction for CodeLore.
 
 pub mod actions;
 pub mod c;

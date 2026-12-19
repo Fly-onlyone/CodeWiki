@@ -82,7 +82,7 @@ impl State {
             Self::Unavailable(why) => format!("{current}; could not check: {why}"),
             Self::Installing(version) => format!("{current}, installing {version}…"),
             Self::Installed(version) => {
-                format!("{version} is installed; close CodeWiki and open it again to use it")
+                format!("{version} is installed; close CodeLore and open it again to use it")
             }
         }
     }
@@ -147,7 +147,7 @@ mod tests {
     fn release() -> Release {
         Release {
             version: Version::new(9, 0, 0),
-            zip_name: "CodeWiki-9.0.0-windows-x64.zip".into(),
+            zip_name: "CodeLore-9.0.0-windows-x64.zip".into(),
             zip_url: "https://example.invalid/z".into(),
             sha256_url: "https://example.invalid/s".into(),
         }

@@ -1,7 +1,7 @@
 //! Native renderer for the pictures of a note.
 //!
 //! Turns an evaluated OpenUI Lang tree into GPUI elements, drawn with the
-//! `mui` components. Every component of the CodeWiki library
+//! `mui` components. Every component of the CodeLore library
 //! (`cw_illustrate::library`) has a branch here; a component this renderer
 //! does not know is drawn as its name, never dropped silently.
 //!

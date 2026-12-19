@@ -1,4 +1,4 @@
-//! Client for the CodeWiki backend.
+//! Client for the CodeLore backend.
 //!
 //! Clients hold no index of their own. They find a running backend, starting
 //! a local one when none is running, and send every request to it.
@@ -15,9 +15,9 @@ use serde_json::Value;
 pub use remote::Remote;
 
 /// Explicit backend address, for a backend running in Docker or on another
-/// machine. Requires `CODEWIKI_TOKEN`.
-const URL_ENV: &str = "CODEWIKI_URL";
-const TOKEN_ENV: &str = "CODEWIKI_TOKEN";
+/// machine. Requires `CODELORE_TOKEN`.
+const URL_ENV: &str = "CODELORE_URL";
+const TOKEN_ENV: &str = "CODELORE_TOKEN";
 const BACKEND_FILE: &str = "backend.json";
 /// How long a backend started here may take to answer. It answers in under a
 /// second on a warm machine; a cold disk or a virus scan of a new program can
@@ -27,7 +27,7 @@ const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 /// How a client came to the backend it uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
-    /// Named by `CODEWIKI_URL`.
+    /// Named by `CODELORE_URL`.
     Env,
     /// The backend saved in the app's settings (`remote.json`).
     Saved,
@@ -72,14 +72,14 @@ fn process_env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-/// The address `CODEWIKI_URL` names, when it is set. It wins over a saved
+/// The address `CODELORE_URL` names, when it is set. It wins over a saved
 /// backend.
 pub fn env_remote() -> Option<String> {
     process_env(URL_ENV)
 }
 
 /// Whether clients use a backend in Docker or on another machine, named by
-/// `CODEWIKI_URL` or saved in the app's settings, rather than one on this
+/// `CODELORE_URL` or saved in the app's settings, rather than one on this
 /// machine. Such a backend is not this user's to stop.
 pub fn uses_remote() -> bool {
     env_remote().is_some() || saved_remote().is_some_and(|remote| remote.in_use)
@@ -90,7 +90,7 @@ pub fn saved_remote() -> Option<Remote> {
     remote::saved_in(&cw_core::paths::data_dir())
 }
 
-/// The address of the backend that is named, by `CODEWIKI_URL` or else by
+/// The address of the backend that is named, by `CODELORE_URL` or else by
 /// the app's settings when they use it, read without a network call. `None`
 /// when the backend on this machine is the one to use.
 pub fn named_url() -> Option<String> {
@@ -116,7 +116,7 @@ pub fn is_loopback_url(url: &str) -> bool {
     }
 }
 
-/// Check that a CodeWiki backend answers at `url` and accepts `token`, and
+/// Check that a CodeLore backend answers at `url` and accepts `token`, and
 /// return its version. `token: None` checks with the saved token. Nothing is
 /// saved.
 pub fn check_remote(url: &str, token: Option<&str>) -> Result<String, String> {
@@ -130,7 +130,7 @@ fn check_remote_in(data_dir: &Path, url: &str, token: Option<&str>) -> Result<St
         None => remote::token_in(data_dir)?,
     };
     let version =
-        health_version(&url).ok_or_else(|| format!("no CodeWiki backend answers at {url}"))?;
+        health_version(&url).ok_or_else(|| format!("no CodeLore backend answers at {url}"))?;
     // Health needs no token; a request that does shows a wrong one now, not
     // after it is saved.
     Backend::new(url.clone(), token, Origin::Saved)
@@ -229,7 +229,7 @@ struct Starts {
     /// The backend this process started last. Until `backend.json` names its
     /// process it may still be starting, however long that takes (a cold
     /// disk, a virus scan of a new program), and a second start would only
-    /// race it: `codewiki serve` takes no lock of its own, and the two would
+    /// race it: `codelore serve` takes no lock of its own, and the two would
     /// write `backend.json` in turn. The app may try twice at once, by itself
     /// and by the user's "Try again". One that listened once and does not
     /// answer now is ending or hung, and a new one may start beside it: a
@@ -312,7 +312,7 @@ impl Starts {
     /// are held.
     fn claim(&mut self, data_dir: &Path) -> Result<(), String> {
         if self.held {
-            return Err("no backend is started while CodeWiki is being updated".into());
+            return Err("no backend is started while CodeLore is being updated".into());
         }
         // The file names no backend that answers, or one that is ending: it
         // would only mislead the wait for the new one. A backend that ends
@@ -344,20 +344,20 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[cfg(windows)]
 const NORMAL_PRIORITY_CLASS: u32 = 0x0000_0020;
 
-/// Start `codewiki serve` in the background.
+/// Start `codelore serve` in the background.
 fn spawn_backend(data_dir: &Path) -> Result<Child, String> {
-    let binary = codewiki_binary();
+    let binary = codelore_binary();
     log::info!("starting a backend: {}", binary.display());
     let mut serve = Command::new(&binary);
     serve
         .arg("serve")
         // The backend writes `backend.json` where this program waits for
-        // it. Without the variable, a release `codewiki` found on `PATH`
-        // would use the installed CodeWiki's folder, not a development
+        // it. Without the variable, a release `codelore` found on `PATH`
+        // would use the installed CodeLore's folder, not a development
         // build's (`cw_core::paths::APP_FOLDER`).
         .env(cw_core::paths::DATA_DIR_ENV, data_dir)
         // The backend writes `backend.log` itself, in the folder this
-        // program logs to, a relative `CODEWIKI_LOG_DIR` included.
+        // program logs to, a relative `CODELORE_LOG_DIR` included.
         .env(cw_core::logs::LOG_DIR_ENV, cw_core::logs::dir())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -365,7 +365,7 @@ fn spawn_backend(data_dir: &Path) -> Result<Child, String> {
         // IDE that stopped this program, an agent host) fills up and
         // stalls the backend. Its own log has what it reports.
         .stderr(Stdio::null());
-    // `codewiki` is a console program. Started by the desktop app, which
+    // `codelore` is a console program. Started by the desktop app, which
     // has no console, it would get a console window of its own: a black
     // terminal on top of the app, and on Windows 11 the backend then waits
     // for that terminal before it serves (147 s on a slow machine, against
@@ -396,9 +396,9 @@ fn start_failure(binary: &Path, error: &std::io::Error) -> String {
         |n| n.to_string_lossy().into(),
     );
     if error.kind() == std::io::ErrorKind::NotFound {
-        format!("CodeWiki's backend program ({name}) is missing. Reinstall CodeWiki.")
+        format!("CodeLore's backend program ({name}) is missing. Reinstall CodeLore.")
     } else {
-        format!("CodeWiki's backend program ({name}) could not be started: {error}")
+        format!("CodeLore's backend program ({name}) could not be started: {error}")
     }
 }
 
@@ -423,20 +423,20 @@ fn request_failure(error: &ureq::Error) -> String {
     if not_answering {
         // No log line here: the status poll asks every few seconds, and the
         // app logs once when the backend stops answering.
-        "CodeWiki's backend is not answering. The app is reconnecting; try again in a moment."
+        "CodeLore's backend is not answering. The app is reconnecting; try again in a moment."
             .to_string()
     } else {
         format!("backend request failed: {error}")
     }
 }
 
-/// The `codewiki` binary: beside this executable when installed together,
+/// The `codelore` binary: beside this executable when installed together,
 /// otherwise whatever `PATH` provides.
-fn codewiki_binary() -> PathBuf {
+fn codelore_binary() -> PathBuf {
     let name = if cfg!(windows) {
-        "codewiki.exe"
+        "codelore.exe"
     } else {
-        "codewiki"
+        "codelore"
     };
     std::env::current_exe()
         .ok()
@@ -468,7 +468,7 @@ fn noted<T>(
 }
 
 impl Backend {
-    /// The backend that was named: by `CODEWIKI_URL`, or else by the app's
+    /// The backend that was named: by `CODELORE_URL`, or else by the app's
     /// settings. `None` when neither names one, and the backend on this
     /// machine is the one to use.
     ///
@@ -505,7 +505,7 @@ impl Backend {
     }
 
     /// Find a backend that runs, and never start one: the one named by
-    /// `CODEWIKI_URL` or in the app's settings, or else the one on this
+    /// `CODELORE_URL` or in the app's settings, or else the one on this
     /// machine that `backend.json` names, when it answers `/v1/health`.
     /// `Ok(None)` when nothing is named and no backend runs here.
     pub fn find() -> Result<Option<Self>, String> {
@@ -665,7 +665,7 @@ impl Backend {
         self.origin
     }
 
-    /// Whether the backend was named, by `CODEWIKI_URL` or in the app's
+    /// Whether the backend was named, by `CODELORE_URL` or in the app's
     /// settings, rather than found or started on this machine. A named
     /// backend is not this client's to stop.
     pub fn is_remote(&self) -> bool {

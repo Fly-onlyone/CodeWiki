@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="codewiki backend" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
+  <configuration default="false" name="codelore backend" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
     <option name="buildProfileId" value="dev" />
-    <option name="command" value="build -p codewiki" />
+    <option name="command" value="build -p codelore" />
     <option name="workingDirectory" value="file://$PROJECT_DIR$" />
     <envs />
     <option name="emulateTerminal" value="false" />
@@ -17,9 +17,9 @@
       <option name="CARGO.BUILD_TASK_PROVIDER" enabled="true" />
     </method>
   </configuration>
-  <configuration default="false" name="codewiki backend" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
+  <configuration default="false" name="codelore backend" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
     <option name="buildProfileId" value="dev" />
-    <option name="command" value="build -p codewiki" />
+    <option name="command" value="build -p codelore" />
     <option name="workingDirectory" value="file://$PROJECT_DIR$" />
     <envs />
     <option name="emulateTerminal" value="false" />

@@ -1,5 +1,5 @@
 //! Which tool calls coding agents may make: folders closed to them in
-//! CodeWiki's settings get no tools, and cross-project tools do not show
+//! CodeLore's settings get no tools, and cross-project tools do not show
 //! listed projects. Plain functions, no backend, so they test without one.
 
 use std::collections::HashSet;

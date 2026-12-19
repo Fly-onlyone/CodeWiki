@@ -3,10 +3,10 @@
 //!
 //! A program reports only when one of these holds:
 //! - `SENTRY_DSN` is set in its environment, as on a developer's machine;
-//! - the program was built with a DSN (`CODEWIKI_SENTRY_DSN` at compile time,
+//! - the program was built with a DSN (`CODELORE_SENTRY_DSN` at compile time,
 //!   which the release workflow sets) and the user turned on "Send error
 //!   reports" in Settings → Diagnostics, which writes [`CONSENT_FILE`] in
-//!   `%APPDATA%\CodeWiki`.
+//!   `%APPDATA%\CodeLore`.
 //!
 //! Each program reads that file itself, so the MCP bridge and a backend an
 //! agent started follow the switch too. Turning it on takes effect at each
@@ -55,12 +55,12 @@ pub const TRACES_RATE_ENV: &str = "SENTRY_TRACES_SAMPLE_RATE";
 /// The share of backend requests traced when [`TRACES_RATE_ENV`] is unset.
 pub const DEFAULT_TRACES_RATE: f32 = 0.1;
 
-/// The file in `%APPDATA%\CodeWiki` that holds the user's choice: `on`, or
+/// The file in `%APPDATA%\CodeLore` that holds the user's choice: `on`, or
 /// absent.
 pub const CONSENT_FILE: &str = "error_reports.txt";
 
 /// The DSN the build carries, set by the release workflow.
-const BUILT_IN_DSN: Option<&str> = option_env!("CODEWIKI_SENTRY_DSN");
+const BUILT_IN_DSN: Option<&str> = option_env!("CODELORE_SENTRY_DSN");
 
 /// How long the switch, once read, is trusted before it is read again.
 const RECHECK: Duration = Duration::from_secs(5);
@@ -114,8 +114,8 @@ fn choose(
     }
 }
 
-/// Where the user's choice is kept: `%APPDATA%\CodeWiki\error_reports.txt`,
-/// or under `CodeWiki-Dev` in a development build
+/// Where the user's choice is kept: `%APPDATA%\CodeLore\error_reports.txt`,
+/// or under `CodeLore-Dev` in a development build
 /// ([`cw_core::paths::APP_FOLDER`]).
 pub fn consent_path() -> Option<PathBuf> {
     std::env::var_os("APPDATA")
@@ -230,7 +230,7 @@ fn start(name: &'static str) -> Option<sentry::ClientInitGuard> {
     // program.
     let dsn = dsn.trim().parse().ok()?;
     let mut options = sentry::ClientOptions::new()
-        .release(format!("codewiki@{}", cw_core::VERSION))
+        .release(format!("codelore@{}", cw_core::VERSION))
         .environment(environment())
         .send_default_pii(false)
         // An Error record has no backtrace of its own; this gives it the
@@ -283,7 +283,7 @@ fn traces_rate(value: Option<String>) -> f32 {
 fn log_filter(metadata: &log::Metadata<'_>) -> LogFilter {
     let target = metadata.target();
     // "page" is the app's line about the page it drew (`ready.rs` in
-    // `codewiki-app`), which names the note: it stays on the machine.
+    // `codelore-app`), which names the note: it stays on the machine.
     if target == "panic"
         || target == "page"
         || ["sentry", "ureq", "rustls"]
@@ -385,7 +385,7 @@ mod tests {
     impl Scratch {
         fn new(test: &str) -> Self {
             let path = std::env::temp_dir()
-                .join(format!("codewiki-telemetry-{test}-{}", std::process::id()));
+                .join(format!("codelore-telemetry-{test}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&path);
             Self(path)
         }
@@ -420,7 +420,7 @@ mod tests {
     #[test]
     fn the_switch_is_a_file_that_says_on() {
         let scratch = Scratch::new("consent");
-        let path = scratch.0.join("CodeWiki").join(CONSENT_FILE);
+        let path = scratch.0.join("CodeLore").join(CONSENT_FILE);
         assert!(!read_consent(&path));
         write_consent(&path, true).unwrap();
         assert!(read_consent(&path));
@@ -460,7 +460,7 @@ mod tests {
             LogFilter::Breadcrumb
         );
         assert_eq!(
-            filtered(log::Level::Info, "codewiki_app"),
+            filtered(log::Level::Info, "codelore_app"),
             LogFilter::Breadcrumb
         );
         assert_eq!(filtered(log::Level::Debug, "cw_wiki"), LogFilter::Ignore);
@@ -568,7 +568,7 @@ mod tests {
     fn other_records_map_as_the_filter_says() {
         assert_eq!(mapped(log::Level::Error, "cw_server", "failed"), "E");
         assert_eq!(mapped(log::Level::Warn, "cw_server", "slow"), "B");
-        assert_eq!(mapped(log::Level::Info, "codewiki_app", "started"), "B");
+        assert_eq!(mapped(log::Level::Info, "codelore_app", "started"), "B");
         assert_eq!(mapped(log::Level::Debug, "cw_wiki", "detail"), "");
         assert_eq!(mapped(log::Level::Error, "panic", "boom"), "");
         assert_eq!(mapped(log::Level::Error, "ureq::unversioned", "x"), "");

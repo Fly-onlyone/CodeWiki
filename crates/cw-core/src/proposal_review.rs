@@ -2,7 +2,7 @@
 //!
 //! A proposal is a change to a note its owner edited by hand, and it waits
 //! for a decision. One small text file in the data directory says who makes
-//! that decision. `codewiki hook session-start`, the backend and the desktop
+//! that decision. `codelore hook session-start`, the backend and the desktop
 //! app read it; the app changes it. A file that is missing, cannot be read or
 //! cannot be understood means [`Mode::Ask`], so a damaged file never turns
 //! approval on.

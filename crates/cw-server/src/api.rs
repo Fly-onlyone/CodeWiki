@@ -250,7 +250,7 @@ pub fn routes(state: AppState) -> Router {
 }
 
 async fn health() -> Json<Value> {
-    Json(json!({ "status": "ok", "name": "codewiki", "version": cw_core::VERSION }))
+    Json(json!({ "status": "ok", "name": "codelore", "version": cw_core::VERSION }))
 }
 
 /// The claims on waiting notes. Take it inside the write lock, never the
@@ -280,7 +280,7 @@ async fn backend_status(State(state): State<AppState>) -> Json<Value> {
     if expired {
         state.0.activity.notes_changed();
     }
-    // A vault written without the backend (`codewiki update` on the command
+    // A vault written without the backend (`codelore update` on the command
     // line, a `git pull`) moves no counter by itself, so look at each
     // manifest first. This runs before the report is built, so that the
     // answer already counts a change this very request found. The backend's

@@ -1,4 +1,4 @@
-//! Shared identifiers, hashing, configuration and error types for CodeWiki.
+//! Shared identifiers, hashing, configuration and error types for CodeLore.
 
 pub mod agent_facts;
 pub mod agent_projects;
@@ -26,21 +26,21 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Whether this is a development build (debug assertions on). A development
 /// build keeps its own folders ([`paths::APP_FOLDER`]) and its own name, so
 /// that one run from the sources never shares a backend, an index or settings
-/// with an installed CodeWiki on the same machine.
+/// with an installed CodeLore on the same machine.
 pub const DEV_BUILD: bool = cfg!(debug_assertions);
 
 /// The name the app shows in its title, its tray icon and its notifications.
 pub const APP_NAME: &str = if DEV_BUILD {
-    "CodeWiki Dev"
+    "CodeLore Dev"
 } else {
-    "CodeWiki"
+    "CodeLore"
 };
 
 /// Folder, relative to a repository root, that holds the generated vault.
 pub const VAULT_DIR: &str = "obsidian";
 
 /// Folder inside the vault that holds machine metadata. Never rendered as notes.
-pub const MANIFEST_DIR: &str = ".codewiki";
+pub const MANIFEST_DIR: &str = ".codelore";
 
 /// How many minutes a note listed for a coding agent stays reserved for it.
 /// Other agents are not offered the note until this time has passed.
@@ -48,7 +48,7 @@ pub const CLAIM_MINUTES: u64 = 30;
 
 /// Request header in which a client of the backend says what it is. Only the
 /// MCP bridge sends it; the backend reports when a bridge last called.
-pub const CLIENT_HEADER: &str = "x-codewiki-client";
+pub const CLIENT_HEADER: &str = "x-codelore-client";
 
 /// What the MCP bridge sends in [`CLIENT_HEADER`].
 pub const MCP_CLIENT: &str = "mcp";

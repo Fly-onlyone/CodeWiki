@@ -225,7 +225,7 @@ impl AppView {
                         } else {
                             "Update".to_string()
                         })
-                        .tooltip("Download it, install it and restart CodeWiki")
+                        .tooltip("Download it, install it and restart CodeLore")
                         .small()
                         .contained()
                         .disabled(self.busy.is_some())

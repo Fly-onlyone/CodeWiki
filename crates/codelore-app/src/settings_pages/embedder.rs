@@ -218,7 +218,7 @@ pub(super) fn model_rows(model: &Model, settings: &Value) -> Vec<Block> {
                 // The page asks again by itself; the Refresh button below
                 // asks at once.
                 text: format!(
-                    "{}. CodeWiki tries again on its own.",
+                    "{}. CodeLore tries again on its own.",
                     problem.trim_end_matches('.')
                 ),
                 button: None,

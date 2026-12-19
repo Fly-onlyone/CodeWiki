@@ -142,7 +142,7 @@ impl RenderCtx<'_> {
         };
         if item.workflow.problem.is_some() {
             return format!(
-                "GitHub Actions workflow in {}, which CodeWiki could not read.",
+                "GitHub Actions workflow in {}, which CodeLore could not read.",
                 span(path)
             );
         }
@@ -436,7 +436,7 @@ impl RenderCtx<'_> {
         if let Some(problem) = &item.workflow.problem {
             doc.section(
                 "Jobs",
-                format!("CodeWiki could not read this file: {}", sentence(problem)),
+                format!("CodeLore could not read this file: {}", sentence(problem)),
             );
         } else {
             doc.section("Triggers", self.triggers(item));

@@ -184,14 +184,14 @@ fn a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called()
     let data = tempfile::tempdir().unwrap();
     let project = hand_made(1);
     let url = stand_in_backend(project.path(), &["src/user.rs"], false);
-    // `CODEWIKI_URL` on a loopback address: this machine's backend. (The
+    // `CODELORE_URL` on a loopback address: this machine's backend. (The
     // stand-in listens on IPv4 only, so `localhost`, which may resolve to
     // `::1` first, is left to the unit test of the address.)
     let (card, log) = card_with(
         project.path(),
         data.path(),
         "s1",
-        &[("CODEWIKI_URL", &url), ("CODEWIKI_TOKEN", "t")],
+        &[("CODELORE_URL", &url), ("CODELORE_TOKEN", "t")],
     );
     assert!(card.contains("Imported by 1 file: src/user.rs."), "{card}");
     assert!(log.ends_with(" yes"), "{log}");
@@ -201,7 +201,7 @@ fn a_backend_named_on_this_machine_is_asked_and_one_on_another_is_never_called()
         project.path(),
         data.path(),
         "s3",
-        &[("CODEWIKI_URL", ANOTHER_MACHINE), ("CODEWIKI_TOKEN", "t")],
+        &[("CODELORE_URL", ANOTHER_MACHINE), ("CODELORE_TOKEN", "t")],
     );
     assert!(card.contains("Who uses this file"), "{card}");
     assert!(log.ends_with(" skipped"), "not asked: {log}");

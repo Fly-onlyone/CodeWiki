@@ -271,7 +271,7 @@ mod tests {
         assert_eq!(label("home:"), "home:");
         assert_eq!(label("settings:search"), "settings:search");
         assert_eq!(label("edit:_HOME"), "edit:_HOME");
-        assert_eq!(label("palette:Quit CodeWiki"), "palette:");
+        assert_eq!(label("palette:Quit CodeLore"), "palette:");
         assert_eq!(label(r"file:C:\Users\me\secret plan.rs"), "file:");
         assert_eq!(label("Logs Module"), "Logs Module");
     }

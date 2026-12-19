@@ -85,7 +85,7 @@ pub struct Report {
     /// that exist. They stay as they are.
     #[serde(default)]
     pub partly_gone: Vec<String>,
-    /// Notes their owner wrote that name no file CodeWiki can check and
+    /// Notes their owner wrote that name no file CodeLore can check and
     /// link to no missing note: nothing says whether they are still true.
     /// They stay as they are.
     #[serde(default)]
@@ -119,7 +119,7 @@ pub struct Report {
     /// from before the breakdown has none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lint_rules: Vec<LintRuleCount>,
-    /// Share of wikilinks in CodeWiki-written notes that resolve.
+    /// Share of wikilinks in CodeLore-written notes that resolve.
     pub link_rate: f64,
     pub commit: Option<String>,
     /// What the run did about notes whose subject is gone or moved, one
@@ -234,7 +234,7 @@ impl Report {
         }
         if !self.retire.is_empty() {
             lines.push(format!(
-                "{} written by hand name only files that are gone: {}. None was deleted. They wait in one retire proposal; approve or reject it on the Review page of the CodeWiki app.",
+                "{} written by hand name only files that are gone: {}. None was deleted. They wait in one retire proposal; approve or reject it on the Review page of the CodeLore app.",
                 notes(self.retire.len()),
                 some_of(&self.retire)
             ));
@@ -242,7 +242,7 @@ impl Report {
         for (why, text) in [
             (
                 Gone::Pending,
-                "were explained by an agent and describe something the wiki has no note for any more. None was deleted. They wait in one retire proposal; approve or reject it on the Review page of the CodeWiki app",
+                "were explained by an agent and describe something the wiki has no note for any more. None was deleted. They wait in one retire proposal; approve or reject it on the Review page of the CodeLore app",
             ),
             (
                 Gone::Uncommitted,
@@ -272,7 +272,7 @@ impl Report {
         }
         if !self.unjudged.is_empty() {
             lines.push(format!(
-                "{} written by hand name no file CodeWiki can check: {}. They stay as they are.",
+                "{} written by hand name no file CodeLore can check: {}. They stay as they are.",
                 notes(self.unjudged.len()),
                 some_of(&self.unjudged)
             ));
@@ -464,7 +464,7 @@ fn write_readme(vault: &Path, repo_name: &str) -> Result<()> {
         return Ok(());
     }
     let text = format!(
-        "# {repo_name} — Obsidian vault\n\nThis folder is an Obsidian vault maintained by CodeWiki.\n\n1. In Obsidian choose **Open folder as vault** and select this folder.\n2. Start at `_HOME.md`.\n\nNotes you edit are never overwritten: CodeWiki queues a proposal for your review instead. Machine metadata lives in `.codewiki/` and should be committed with the notes.\n"
+        "# {repo_name} — Obsidian vault\n\nThis folder is an Obsidian vault maintained by CodeLore.\n\n1. In Obsidian choose **Open folder as vault** and select this folder.\n2. Start at `_HOME.md`.\n\nNotes you edit are never overwritten: CodeLore queues a proposal for your review instead. Machine metadata lives in `.codelore/` and should be committed with the notes.\n"
     );
     std::fs::write(&path, text).map_err(|e| Error::io(path, e))
 }

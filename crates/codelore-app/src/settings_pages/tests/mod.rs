@@ -10,9 +10,9 @@ fn defaults() -> Value {
         "secrets": "dpapi",
         "writable": true,
         "embed": {
-            "provider": { "value": "local", "source": "default", "env": "CODEWIKI_EMBED",
+            "provider": { "value": "local", "source": "default", "env": "CODELORE_EMBED",
                 "options": ["local", "lmstudio", "ollama", "llamacpp", "lemonade", "mistralrs", "openai", "none"] },
-            "model": { "value": null, "source": "default", "env": "CODEWIKI_EMBED_MODEL" },
+            "model": { "value": null, "source": "default", "env": "CODELORE_EMBED_MODEL" },
             "name": "local-hash-v1:384", "problem": null,
         },
         "openai": {
@@ -21,19 +21,19 @@ fn defaults() -> Value {
         },
         "ollama": { "host": { "value": "http://127.0.0.1:11434", "source": "default", "env": "OLLAMA_HOST" } },
         "lmstudio": {
-            "url": { "value": "http://127.0.0.1:1234", "source": "default", "env": "CODEWIKI_LMSTUDIO_URL" },
-            "api_key": { "state": "unset", "hint": "", "env": "CODEWIKI_LMSTUDIO_KEY" },
+            "url": { "value": "http://127.0.0.1:1234", "source": "default", "env": "CODELORE_LMSTUDIO_URL" },
+            "api_key": { "state": "unset", "hint": "", "env": "CODELORE_LMSTUDIO_KEY" },
         },
         "llamacpp": {
-            "url": { "value": "http://127.0.0.1:9931", "source": "default", "env": "CODEWIKI_LLAMACPP_URL" },
-            "api_key": { "state": "unset", "hint": "", "env": "CODEWIKI_LLAMACPP_KEY" },
+            "url": { "value": "http://127.0.0.1:9931", "source": "default", "env": "CODELORE_LLAMACPP_URL" },
+            "api_key": { "state": "unset", "hint": "", "env": "CODELORE_LLAMACPP_KEY" },
         },
         "lemonade": {
-            "url": { "value": "http://127.0.0.1:13305", "source": "default", "env": "CODEWIKI_LEMONADE_URL" },
-            "api_key": { "state": "unset", "hint": "", "env": "CODEWIKI_LEMONADE_KEY" },
+            "url": { "value": "http://127.0.0.1:13305", "source": "default", "env": "CODELORE_LEMONADE_URL" },
+            "api_key": { "state": "unset", "hint": "", "env": "CODELORE_LEMONADE_KEY" },
         },
         "mistralrs": {
-            "url": { "value": "http://127.0.0.1:1234", "source": "default", "env": "CODEWIKI_MISTRALRS_URL" },
+            "url": { "value": "http://127.0.0.1:1234", "source": "default", "env": "CODELORE_MISTRALRS_URL" },
         },
     })
 }
@@ -262,7 +262,7 @@ fn the_start_with_windows_is_offered_only_to_an_installed_copy() {
     for page in [off, on, dev] {
         assert!(
             page.words()
-                .contains("Closing the window keeps CodeWiki running in the tray")
+                .contains("Closing the window keeps CodeLore running in the tray")
         );
     }
 }
@@ -726,10 +726,10 @@ fn the_appearance_page_offers_every_zoom_level() {
     assert!(zoom.iter().any(|option| option.label == "100% (default)"));
 }
 
-const AGENTS_LINE: &str = "Claude Code and Codex get no CodeWiki tools in these folders and everything below them. The app and the command line still work there.";
+const AGENTS_LINE: &str = "Claude Code and Codex get no CodeLore tools in these folders and everything below them. The app and the command line still work there.";
 
 fn missing_folder() -> PathBuf {
-    std::env::temp_dir().join("codewiki-no-such-folder-for-a-test")
+    std::env::temp_dir().join("codelore-no-such-folder-for-a-test")
 }
 
 #[test]
@@ -853,7 +853,7 @@ fn updates_offer_what_the_state_allows() {
 
     let release = cw_update::Release {
         version: cw_update::Version::new(9, 0, 0),
-        zip_name: "CodeWiki-9.0.0-windows-x64.zip".into(),
+        zip_name: "CodeLore-9.0.0-windows-x64.zip".into(),
         zip_url: String::new(),
         sha256_url: String::new(),
     };
@@ -933,7 +933,7 @@ fn diagnostics_offer_the_log_level_and_the_two_folders() {
     // The variable fixes the level for this run.
     fixture.log_level_locked = true;
     let doc = fixture.page(Category::Diagnostics);
-    assert!(doc.words().contains("[Set by CODEWIKI_LOG]"));
+    assert!(doc.words().contains("[Set by CODELORE_LOG]"));
     assert!(
         !doc.actions()
             .iter()

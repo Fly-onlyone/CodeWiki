@@ -8,8 +8,8 @@
 #
 # The prune keeps what the RustRover run configurations in .run\ build in the
 # dev profile, so that starting the app afterwards compiles nothing:
-# `codewiki backend` (cargo build -p codewiki) and `codewiki-app`
-# (cargo run -p codewiki-app). It makes those two builds first, reads the
+# `codelore backend` (cargo build -p codelore) and `codelore-app`
+# (cargo run -p codelore-app). It makes those two builds first, reads the
 # artifacts cargo reports for them, and deletes every other debug artifact:
 # test binaries, clippy output, stale versions, builds made from worktrees.
 # If either build fails, nothing is deleted. Release artifacts are left alone.
@@ -29,8 +29,8 @@ if ($All -and $DryRun) { throw "-DryRun lists what the prune would remove; -All 
 # One cargo invocation per run configuration: features are unified per
 # invocation, so building both packages at once could hash differently.
 $RunConfigBuilds = @(
-    @("build", "-p", "codewiki"),
-    @("build", "-p", "codewiki-app")
+    @("build", "-p", "codelore"),
+    @("build", "-p", "codelore-app")
 )
 
 # A unit hash at the start of a name or after a dash, not inside a longer run
@@ -105,8 +105,8 @@ function Get-KeepHashes($metadata) {
 # A requested package's own files are reported where cargo copies them for
 # the user, without a hash, and this cargo keeps no hashed copy of a binary at
 # all. Its unit is found by its fingerprint instead: a `<package>-<hash>`
-# folder holding a `<kind>-<target>` file, such as `bin-codewiki-app`; a test
-# of the same target holds `test-bin-codewiki-app` and is not kept. The check
+# folder holding a `<kind>-<target>` file, such as `bin-codelore-app`; a test
+# of the same target holds `test-bin-codelore-app` and is not kept. The check
 # that clippy makes of the target matches as well and is kept; it is small.
 function Add-RootHashes($keep, $roots, $dirs) {
     foreach ($root in $roots | Sort-Object Package, Target -Unique) {

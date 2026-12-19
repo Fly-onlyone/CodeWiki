@@ -340,7 +340,7 @@ fn notes_with_a_live_link_or_no_judgeable_link_stay_unjudged() {
     assert_eq!(report.unjudged, sorted);
     assert!(
         report.summary.iter().any(|line| line
-            .contains("written by hand name no file CodeWiki can check:")
+            .contains("written by hand name no file CodeLore can check:")
             && line.contains("`06-Notes/Plain.md`")
             && line.ends_with("They stay as they are.")),
         "{:?}",

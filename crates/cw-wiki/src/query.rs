@@ -45,7 +45,7 @@ pub struct NoteInfo {
 #[serde(rename_all = "snake_case")]
 pub enum Explanation {
     /// A note no agent explains: a map, a glossary entry, a decision, or a
-    /// note that was in the vault before CodeWiki.
+    /// note that was in the vault before CodeLore.
     #[default]
     None,
     /// Rules wrote it; no agent has explained it yet.
@@ -527,7 +527,7 @@ mod tests {
             "/abs.md",
             "C:/x.md",
             "a\\b.md",
-            ".codewiki/x.md",
+            ".codelore/x.md",
             "a/b.txt",
             "",
         ] {

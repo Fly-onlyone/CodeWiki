@@ -13,7 +13,7 @@
 //! asks the same of this workspace.
 //!
 //! A finding is silenced by a comment on its line or the line above:
-//! `// codewiki-allow: security/<rule>`, or `// codewiki-allow` for any rule.
+//! `// codelore-allow: security/<rule>`, or `// codelore-allow` for any rule.
 
 use std::path::Path;
 
@@ -716,9 +716,9 @@ fn has_safety_comment(lines: &[&str], at: usize) -> bool {
     false
 }
 
-/// True when a `codewiki-allow` comment on `line` covers `rule`.
+/// True when a `codelore-allow` comment on `line` covers `rule`.
 fn allows(line: &str, rule: &str) -> bool {
-    line.split_once("codewiki-allow")
+    line.split_once("codelore-allow")
         .is_some_and(|(before, after)| {
             before.contains("//") && (!after.contains("security/") || after.contains(rule))
         })
@@ -855,7 +855,7 @@ mod tests {
         );
         // An allowance still silences it.
         silent(
-            "fn f(p: *const u8) -> u8 {\n    // codewiki-allow: security/unsafe-block\n    unsafe { *p }\n}\n",
+            "fn f(p: *const u8) -> u8 {\n    // codelore-allow: security/unsafe-block\n    unsafe { *p }\n}\n",
         );
     }
 
@@ -881,7 +881,7 @@ mod tests {
         );
         for source in [
             // The name of an environment variable, not a secret.
-            "const TOKEN_ENV: &str = \"CODEWIKI_TOKEN\";\nconst KEY: &str = \"AWS_SECRET_ACCESS_KEY_2\";\n",
+            "const TOKEN_ENV: &str = \"CODELORE_TOKEN\";\nconst KEY: &str = \"AWS_SECRET_ACCESS_KEY_2\";\n",
             // Low entropy, placeholders and templates.
             "const PASSWORD: &str = \"password\";\nlet api_key = \"your-api-key-goes-here-1234\";\n",
             "let token = format!(\"Bearer {raw_token_value_1234}\");\nlet secret = \"${VAULT_SECRET_ID_12345}\";\n",
@@ -1041,18 +1041,18 @@ mod tests {
         assert_eq!(scan_source("crates/x/src/net/contests.rs", risky).len(), 1);
 
         silent(
-            "// codewiki-allow: security/env-set-var\nfn f() { std::env::set_var(\"A\", \"b\"); }\n",
+            "// codelore-allow: security/env-set-var\nfn f() { std::env::set_var(\"A\", \"b\"); }\n",
         );
-        silent("fn f() { std::env::set_var(\"A\", \"b\"); } // codewiki-allow\n");
+        silent("fn f() { std::env::set_var(\"A\", \"b\"); } // codelore-allow\n");
         // An allowance for another rule does not cover this one.
         fires(
             ENV_SET_VAR,
-            "// codewiki-allow: security/unsafe-block\nfn f() { std::env::set_var(\"A\", \"b\"); }\n",
+            "// codelore-allow: security/unsafe-block\nfn f() { std::env::set_var(\"A\", \"b\"); }\n",
         );
         // The marker only counts inside a comment.
         fires(
             ENV_SET_VAR,
-            "fn f() { std::env::set_var(\"codewiki-allow\", \"b\"); }\n",
+            "fn f() { std::env::set_var(\"codelore-allow\", \"b\"); }\n",
         );
     }
 

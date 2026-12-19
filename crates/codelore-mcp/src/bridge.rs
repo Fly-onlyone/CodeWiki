@@ -88,7 +88,7 @@ impl Bridge {
                 )
             } else if !may_open {
                 Some(backend.get("/v1/repos").map_err(|e| {
-                    failed(format!("CodeWiki cannot read its list of projects: {e}"))
+                    failed(format!("CodeLore cannot read its list of projects: {e}"))
                 })?)
             } else if matches!(arg, Some(guard::RepoArg::IdOrName(_))) {
                 backend.get("/v1/repos").ok()
@@ -165,13 +165,13 @@ impl Bridge {
     }
 }
 
-/// The answer to a call that would add a project to CodeWiki's list while the
+/// The answer to a call that would add a project to CodeLore's list while the
 /// owner has not let agents do that.
-pub(crate) const OPEN_OFF: &str = "CodeWiki did not use this folder: it is not in CodeWiki's project list, and the setting \"Agents may open new projects\" is off, so no tool adds it. The user can open the folder in the CodeWiki app, or turn that setting on (Settings, Repositories).";
+pub(crate) const OPEN_OFF: &str = "CodeLore did not use this folder: it is not in CodeLore's project list, and the setting \"Agents may open new projects\" is off, so no tool adds it. The user can open the folder in the CodeLore app, or turn that setting on (Settings, Repositories).";
 
 /// The answer to `close_project` while the owner has not let agents remove
 /// projects.
-pub(crate) const CLOSE_OFF: &str = "CodeWiki did not remove the project: the setting \"Agents may close projects\" is off. The user can remove a project in the CodeWiki app, or turn that setting on (Settings, Repositories).";
+pub(crate) const CLOSE_OFF: &str = "CodeLore did not remove the project: the setting \"Agents may close projects\" is off. The user can remove a project in the CodeLore app, or turn that setting on (Settings, Repositories).";
 
 /// [`OPEN_OFF`], with one more clause when the folder is a linked git worktree
 /// of the listed project `parent`: a worktree is a project of its own.
@@ -187,13 +187,13 @@ pub(crate) fn open_off(parent: Option<&str>) -> String {
 /// Why a call that must check the repository it reaches cannot go ahead.
 pub(crate) fn unchecked(error: &str) -> String {
     format!(
-        "CodeWiki cannot check this repository against the folders kept from coding agents: {error}"
+        "CodeLore cannot check this repository against the folders kept from coding agents: {error}"
     )
 }
 
 /// Marks an error that is a refusal, found once the backend has answered:
 /// [`answered`] gives the agent its text as a normal result.
-pub(crate) const REFUSED: &str = "codewiki_refused";
+pub(crate) const REFUSED: &str = "codelore_refused";
 
 /// A refusal that a tool's work returns as an error, to stop it there.
 pub(crate) fn refused(text: impl Into<String>) -> McpError {
@@ -238,7 +238,7 @@ impl Bridge {
             return None;
         }
         let Ok(cwd) = std::env::current_dir() else {
-            return Some("CodeWiki cannot read the working directory, so it cannot tell whether this project is kept from coding agents. CodeWiki's tools are off for now.".to_string());
+            return Some("CodeLore cannot read the working directory, so it cannot tell whether this project is kept from coding agents. CodeLore's tools are off for now.".to_string());
         };
         let project = std::env::var_os("CLAUDE_PROJECT_DIR").filter(|d| !d.is_empty());
         let folders = guard::session_folders(&cwd, project.as_deref().map(Path::new));

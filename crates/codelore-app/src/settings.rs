@@ -201,7 +201,7 @@ mod tests {
         }
         assert_eq!(Category::from_slug(" Search "), Category::Search);
         // `settings:` alone, a name nobody knows, and the page of the AI
-        // model that CodeWiki once had, open the first.
+        // model that CodeLore once had, open the first.
         assert_eq!(Category::from_slug("ai"), Category::Appearance);
         assert_eq!(Category::from_slug(""), Category::Appearance);
         assert_eq!(Category::from_slug("colours"), Category::Appearance);

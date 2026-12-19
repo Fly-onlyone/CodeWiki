@@ -1,17 +1,17 @@
-//! `codewiki tests` and `codewiki impacted-tests`: the suite note of a test file.
+//! `codelore tests` and `codelore impacted-tests`: the suite note of a test file.
 
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
 /// Run the binary on the repository `repo` against its own data folder `data`.
-fn codewiki(repo: &Path, data: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_codewiki"))
+fn codelore(repo: &Path, data: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_codelore"))
         .current_dir(repo)
         .args(args)
-        .env("CODEWIKI_DATA_DIR", data)
+        .env("CODELORE_DATA_DIR", data)
         .output()
-        .expect("the codewiki binary runs")
+        .expect("the codelore binary runs")
 }
 
 fn stdout(output: &Output) -> String {
@@ -59,9 +59,9 @@ fn tests_and_impacted_tests_carry_the_suite_note() {
     let repo = repository();
     let data = tempfile::tempdir().unwrap();
     let (r, d) = (repo.path(), data.path());
-    stdout(&codewiki(r, d, &["update"]));
+    stdout(&codelore(r, d, &["update"]));
 
-    let text = stdout(&codewiki(r, d, &["tests"]));
+    let text = stdout(&codelore(r, d, &["tests"]));
     assert!(text.contains("1 tests in 1 files"), "{text}");
     assert!(
         text.lines()
@@ -69,16 +69,16 @@ fn tests_and_impacted_tests_carry_the_suite_note() {
         "{text}"
     );
     let json: serde_json::Value =
-        serde_json::from_str(&stdout(&codewiki(r, d, &["--json", "tests"]))).unwrap();
+        serde_json::from_str(&stdout(&codelore(r, d, &["--json", "tests"]))).unwrap();
     assert_eq!(json["test_files"][0]["note"], NOTE);
 
-    let text = stdout(&codewiki(r, d, &["impacted-tests", "src/math.rs"]));
+    let text = stdout(&codelore(r, d, &["impacted-tests", "src/math.rs"]));
     assert!(
         text.lines()
             .any(|line| line == format!("  1 hops  tests/math.rs (1 tests)  {NOTE}")),
         "{text}"
     );
-    let json: serde_json::Value = serde_json::from_str(&stdout(&codewiki(
+    let json: serde_json::Value = serde_json::from_str(&stdout(&codelore(
         r,
         d,
         &["--json", "impacted-tests", "src/math.rs"],
@@ -93,12 +93,12 @@ fn without_a_vault_the_text_and_the_json_carry_no_note() {
     let data = tempfile::tempdir().unwrap();
     let (r, d) = (repo.path(), data.path());
 
-    let text = stdout(&codewiki(r, d, &["tests"]));
+    let text = stdout(&codelore(r, d, &["tests"]));
     assert!(!text.contains("suite"), "{text}");
     let json: serde_json::Value =
-        serde_json::from_str(&stdout(&codewiki(r, d, &["--json", "tests"]))).unwrap();
+        serde_json::from_str(&stdout(&codelore(r, d, &["--json", "tests"]))).unwrap();
     assert!(json["test_files"][0].get("note").is_none(), "{json}");
-    let text = stdout(&codewiki(r, d, &["impacted-tests", "src/math.rs"]));
+    let text = stdout(&codelore(r, d, &["impacted-tests", "src/math.rs"]));
     assert!(
         text.contains("  1 hops  tests/math.rs (1 tests)\n"),
         "{text}"

@@ -1,9 +1,9 @@
-//! Self-update of an installed CodeWiki.
+//! Self-update of an installed CodeLore.
 //!
 //! The desktop app asks GitHub for the latest release ([`check`]). When the
 //! user accepts, [`install`] downloads the package into the installation's
 //! `.update` folder, verifies it against the release's `.sha256` file, unpacks
-//! it, checks that the new `codewiki.exe` starts, stops the backend and swaps
+//! it, checks that the new `codelore.exe` starts, stops the backend and swaps
 //! the files ([`swap`]). Windows lets a running program be renamed but not
 //! replaced, so every file that is replaced is first renamed to `<name>.old`;
 //! programs still running (the app, an agent's MCP bridge) keep running from
@@ -35,7 +35,7 @@ pub use swap::{leftovers, recover_and_clean, swap};
 pub const REPOSITORY: &str = "Fly-onlyone/CodeWiki";
 
 /// Overrides the GitHub API address, for tests against a stand-in server.
-pub const URL_ENV: &str = "CODEWIKI_UPDATE_URL";
+pub const URL_ENV: &str = "CODELORE_UPDATE_URL";
 
 pub(crate) const GITHUB_API: &str = "https://api.github.com";
 
@@ -45,7 +45,7 @@ pub(crate) const GITHUB_API: &str = "https://api.github.com";
 pub const UPDATE_DIR: &str = ".update";
 
 /// The programs a package must hold.
-pub const PROGRAMS: [&str; 3] = ["codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe"];
+pub const PROGRAMS: [&str; 3] = ["codelore.exe", "codelore-mcp.exe", "codelore-app.exe"];
 
 /// Address of the GitHub API: [`URL_ENV`] when set, otherwise GitHub's.
 pub fn api_base() -> String {
@@ -97,7 +97,7 @@ pub fn install(
     let staged = dir.join("stage");
     log::info!("update: unpacking {}", zip.display());
     stage(&zip, &staged, &release.version).map_err(unchanged)?;
-    if let Ok(current) = program_version(&install.join("codewiki.exe"))
+    if let Ok(current) = program_version(&install.join("codelore.exe"))
         && current >= release.version
     {
         log::info!("update: {current} is already installed");
@@ -120,7 +120,7 @@ pub fn install(
 
 /// Start the installed app with `args`, the way the Start Menu shortcut does.
 pub fn relaunch(install: &Path, args: &[OsString]) -> Result<(), String> {
-    let app = install.join("codewiki-app.exe");
+    let app = install.join("codelore-app.exe");
     let mut command = Command::new(&app);
     command
         .args(args)

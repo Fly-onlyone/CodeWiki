@@ -25,7 +25,7 @@ pub struct Issue {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    /// For notes CodeWiki writes.
+    /// For notes CodeLore writes.
     Strict,
     /// For notes a human wrote or edited.
     Tolerant,

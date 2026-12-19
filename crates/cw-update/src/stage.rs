@@ -9,12 +9,12 @@ use semver::Version;
 
 use crate::PROGRAMS;
 
-/// How long `codewiki --version` may take. It prints at once; a virus scan
+/// How long `codelore --version` may take. It prints at once; a virus scan
 /// of a program never run before can hold it for a few seconds.
 const VERSION_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// Unpack `zip` into an empty `to` and check that it is a CodeWiki package of
-/// `version` whose `codewiki.exe` starts on this machine.
+/// Unpack `zip` into an empty `to` and check that it is a CodeLore package of
+/// `version` whose `codelore.exe` starts on this machine.
 pub fn stage(zip: &Path, to: &Path, version: &Version) -> Result<(), String> {
     if to.exists() {
         std::fs::remove_dir_all(to)
@@ -31,10 +31,10 @@ pub fn stage(zip: &Path, to: &Path, version: &Version) -> Result<(), String> {
             return Err(format!("the package holds no {program}"));
         }
     }
-    let found = program_version(&to.join("codewiki.exe"))?;
+    let found = program_version(&to.join("codelore.exe"))?;
     if found != *version {
         return Err(format!(
-            "the package's codewiki.exe is version {found}, not {version}"
+            "the package's codelore.exe is version {found}, not {version}"
         ));
     }
     Ok(())
@@ -90,7 +90,7 @@ pub fn program_version(exe: &Path) -> Result<Version, String> {
         .ok_or_else(|| format!("{} printed no version: {output:?}", exe.display()))
 }
 
-/// The version in clap's `--version` line, `codewiki 0.2.0`.
+/// The version in clap's `--version` line, `codelore 0.2.0`.
 fn parse_version_line(text: &str) -> Option<Version> {
     Version::parse(text.split_whitespace().nth(1)?).ok()
 }
@@ -102,10 +102,10 @@ mod tests {
     #[test]
     fn reads_clap_version_lines() {
         assert_eq!(
-            parse_version_line("codewiki 0.2.0\n"),
+            parse_version_line("codelore 0.2.0\n"),
             Some(Version::new(0, 2, 0))
         );
-        assert_eq!(parse_version_line("codewiki\n"), None);
+        assert_eq!(parse_version_line("codelore\n"), None);
         assert_eq!(parse_version_line(""), None);
     }
 
@@ -122,7 +122,7 @@ mod tests {
 
         let to = dir.path().join("stage");
         let error = stage(&zip_path, &to, &Version::new(0, 2, 0)).unwrap_err();
-        assert!(error.contains("codewiki.exe"), "{error}");
+        assert!(error.contains("codelore.exe"), "{error}");
         assert!(to.join("LICENSE").is_file());
     }
 

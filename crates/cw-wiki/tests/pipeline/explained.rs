@@ -97,7 +97,7 @@ fn an_integration_note_says_what_is_taken_and_at_which_version() {
     );
     // Nothing in the repository says what the package is.
     assert!(!note.contains("## What it does"));
-    assert!(!vault.join(".codewiki/packages.json").exists());
+    assert!(!vault.join(".codelore/packages.json").exists());
 
     // A machine that knows writes it, and keeps it in the vault.
     let facts = scan_repo(root).unwrap();
@@ -261,7 +261,7 @@ fn a_code_change_refreshes_the_facts_and_keeps_the_explanation() {
     // behind now, and the note says so until an agent writes again.
     assert_eq!(report.behind, [PRICE]);
     assert_eq!(entry.behind, ["crates/engine/src/pricing.rs changed"]);
-    // The note is as CodeWiki left it: not one a person edited.
+    // The note is as CodeLore left it: not one a person edited.
     assert_eq!(entry.body_hash, cw_vault::body_hash(&note));
 
     let again = run(dir.path());
@@ -308,7 +308,7 @@ fn a_new_way_of_writing_the_facts_keeps_the_explanation() {
     let dir = explained_price();
     let vault = dir.path().join("obsidian");
     let before = read(&vault, PRICE);
-    // As after an update of CodeWiki that writes the facts otherwise: the
+    // As after an update of CodeLore that writes the facts otherwise: the
     // note was made from another input than a run would use now.
     let mut meta = VaultMeta::load(&vault).unwrap();
     let id = meta.by_path(PRICE).unwrap().id.clone();
@@ -382,7 +382,7 @@ fn an_input_change_the_note_does_not_show_queues_no_proposal() {
     assert!(run(dir.path()).proposed.is_empty());
     let before = entry_of(dir.path(), PRICE);
 
-    // As after an update of CodeWiki that hashes the input otherwise: the
+    // As after an update of CodeLore that hashes the input otherwise: the
     // note's input hash differs, the facts it prints do not.
     let mut meta = VaultMeta::load(&vault).unwrap();
     let id = meta.by_path(PRICE).unwrap().id.clone();

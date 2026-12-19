@@ -84,7 +84,7 @@ fn fetch(url: &str, to: &Path, limit: u64) -> Result<String, String> {
         total += read as u64;
         if total > limit {
             return Err(format!(
-                "{url} is larger than {} MB; it is not a CodeWiki package",
+                "{url} is larger than {} MB; it is not a CodeLore package",
                 limit / (1024 * 1024)
             ));
         }
@@ -113,7 +113,7 @@ mod tests {
     #[test]
     fn reads_the_release_workflows_checksum_file() {
         assert_eq!(
-            parse_sha256(&format!("{HASH}  CodeWiki-0.2.0-windows-x64.zip\n")).as_deref(),
+            parse_sha256(&format!("{HASH}  CodeLore-0.2.0-windows-x64.zip\n")).as_deref(),
             Some(HASH)
         );
         // Get-FileHash prints upper case.

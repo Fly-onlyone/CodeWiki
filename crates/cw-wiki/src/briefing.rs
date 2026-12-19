@@ -35,7 +35,7 @@ pub fn vault_root(start: &Path) -> Option<PathBuf> {
 
 /// The last line of a briefing: which tools read the wiki. It is about the
 /// session's own project, so the briefing for another project leaves it out.
-const TOOLS_LINE: &str = "The CodeWiki MCP tools `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol) answer from this wiki. Call them before exploring the code by hand.\n";
+const TOOLS_LINE: &str = "The CodeLore MCP tools `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol) answer from this wiki. Call them before exploring the code by hand.\n";
 
 fn short(commit: &str) -> &str {
     commit.get(..10).unwrap_or(commit)
@@ -146,7 +146,7 @@ fn review_sentence(review: Review, waiting: usize) -> Option<String> {
     match review {
         Review::Off => None,
         Review::ClaudeCode => Some(format!(
-            "The user turned on auto review: when the user sends their first message, unless you are in plan mode, launch the `codewiki:proposal-reviewer` agent in the background to review the {proposals} that wait, tell the user in one line that it is reviewing wiki proposals, then go on with their request. Do not decide these proposals yourself.\n"
+            "The user turned on auto review: when the user sends their first message, unless you are in plan mode, launch the `codelore:proposal-reviewer` agent in the background to review the {proposals} that wait, tell the user in one line that it is reviewing wiki proposals, then go on with their request. Do not decide these proposals yourself.\n"
         )),
         Review::Codex => Some(format!(
             "The user turned on auto review: after you finish the user's first request, unless you are in plan mode, review the {proposals} that wait with the `review-proposals` skill, and tell the user in one line how many you approved and how many you held for them.\n"
@@ -164,7 +164,7 @@ fn launch_order(notes: usize) -> String {
     let agents = notes.div_ceil(batch);
     if agents <= 1 {
         return format!(
-            "launch the `codewiki:note-writer` agent in the background to explain up to {notes} waiting notes, stale first, tell the user in one line that it is writing wiki notes"
+            "launch the `codelore:note-writer` agent in the background to explain up to {notes} waiting notes, stale first, tell the user in one line that it is writing wiki notes"
         );
     }
     let (full, rest) = (notes / batch, notes % batch);
@@ -178,7 +178,7 @@ fn launch_order(notes: usize) -> String {
         )
     };
     format!(
-        "launch {agents} `codewiki:note-writer` agents in the background at once, in one message, and {share}, stale first; tell the user in one line that {agents} agents are writing wiki notes"
+        "launch {agents} `codelore:note-writer` agents in the background at once, in one message, and {share}, stale first; tell the user in one line that {agents} agents are writing wiki notes"
     )
 }
 
@@ -220,7 +220,7 @@ fn sync_sentence(explain: Explain) -> Option<String> {
         Explain::Facts => None,
         // One agent: how many notes will wait is not known before the sync.
         Explain::ClaudeCode(count) => Some(format!(
-            "The user turned on auto explaining: when the user sends their first message, unless you are in plan mode, launch the `codewiki:note-writer` agent in the background to sync the wiki and explain up to {} of the notes that wait after it, tell the user in one line that it is updating the wiki, then go on with their request. Do not sync the wiki or write these notes yourself.",
+            "The user turned on auto explaining: when the user sends their first message, unless you are in plan mode, launch the `codelore:note-writer` agent in the background to sync the wiki and explain up to {} of the notes that wait after it, tell the user in one line that it is updating the wiki, then go on with their request. Do not sync the wiki or write these notes yourself.",
             count.of(batch)
         )),
         Explain::Codex(count) => {
@@ -285,14 +285,14 @@ fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Resu
     if meta.notes.is_empty() || !home.is_file() {
         return Ok(Briefing {
             text: format!(
-                "CodeWiki: no wiki has been generated for this repository yet (its home note would be `{VAULT_DIR}/{HOME_NOTE}`).\n\
-                 The CodeWiki MCP tool `sync_wiki` generates it. After that, `get_overview` and `get_context` answer questions about architecture and about single files or symbols.\n"
+                "CodeLore: no wiki has been generated for this repository yet (its home note would be `{VAULT_DIR}/{HOME_NOTE}`).\n\
+                 The CodeLore MCP tool `sync_wiki` generates it. After that, `get_overview` and `get_context` answer questions about architecture and about single files or symbols.\n"
             ),
             ordered_head: None,
         });
     }
     let mut out = format!(
-        "CodeWiki: this repository has a maintained wiki of {} notes in `{VAULT_DIR}/`. Its home note is `{VAULT_DIR}/{HOME_NOTE}`.\n",
+        "CodeLore: this repository has a maintained wiki of {} notes in `{VAULT_DIR}/`. Its home note is `{VAULT_DIR}/{HOME_NOTE}`.\n",
         meta.live_notes()
     );
     let waiting = crate::explanations::waiting_counts(root)?;
@@ -359,7 +359,7 @@ fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Resu
         ));
     } else if waiting.total() > 0 {
         out.push_str(&format!(
-            "Notes waiting for an explanation: {} ({}). CodeWiki writes each note's facts from the code; what the thing is for and how it works is written by a coding agent, with the MCP tools `list_waiting_notes`, `get_note_brief` and `submit_note`. {}\n",
+            "Notes waiting for an explanation: {} ({}). CodeLore writes each note's facts from the code; what the thing is for and how it works is written by a coding agent, with the MCP tools `list_waiting_notes`, `get_note_brief` and `submit_note`. {}\n",
             waiting.total(),
             waiting_parts(waiting),
             explain_sentence(explain, waiting.total())
@@ -451,7 +451,7 @@ const TOOL_USE_LIMIT: usize = 9_000;
 pub fn other_project_text(session: &Path, root: &Path, facts: &str) -> String {
     let (session, root) = (shown(session), shown(root));
     let mut text = format!(
-        "CodeWiki: this call works in `{root}`, which is another project than this session's (`{session}`). The lines below describe `{root}`, not the session's project.\n{facts}The CodeWiki MCP tools answer for it when called with `repo` set to `{root}`, for example `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol); without `repo` they answer for the session's project.\n"
+        "CodeLore: this call works in `{root}`, which is another project than this session's (`{session}`). The lines below describe `{root}`, not the session's project.\n{facts}The CodeLore MCP tools answer for it when called with `repo` set to `{root}`, for example `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol); without `repo` they answer for the session's project.\n"
     );
     if let Some((end, _)) = text.char_indices().nth(TOOL_USE_LIMIT) {
         text.truncate(end);
@@ -495,13 +495,13 @@ fn stop_launch(count: Count) -> String {
     let batch = crate::explanations::MAX_LIMIT;
     match count {
         Count::Notes(n) if n <= batch => format!(
-            "launch the `codewiki:note-writer` agent in the background to explain up to {n} waiting notes, stale first"
+            "launch the `codelore:note-writer` agent in the background to explain up to {n} waiting notes, stale first"
         ),
         Count::Notes(n) => format!(
-            "launch one `codewiki:note-writer` agent in the background for each {batch} of them, for at most {n} notes in all, at once, in one message, and tell each how many to explain, stale first"
+            "launch one `codelore:note-writer` agent in the background for each {batch} of them, for at most {n} notes in all, at once, in one message, and tell each how many to explain, stale first"
         ),
         Count::All => format!(
-            "launch one `codewiki:note-writer` agent in the background for each {batch} of them, at once, in one message, and tell each how many to explain, stale first"
+            "launch one `codelore:note-writer` agent in the background for each {batch} of them, at once, in one message, and tell each how many to explain, stale first"
         ),
     }
 }
@@ -510,7 +510,7 @@ fn stop_launch(count: Count) -> String {
 /// generated at commit `at` is behind `head`.
 fn stop_reason(at: Option<&str>, head: &str, count: Count) -> String {
     format!(
-        "CodeWiki: the wiki is behind the code (generated at commit {}, HEAD is {}). The user turned on auto explaining: call the MCP tool `sync_wiki` once. If its answer says that notes wait for an explanation, {}. Then tell the user in one line what was done, and stop. Do not write these notes yourself. If `sync_wiki` fails, say so in one line and stop.",
+        "CodeLore: the wiki is behind the code (generated at commit {}, HEAD is {}). The user turned on auto explaining: call the MCP tool `sync_wiki` once. If its answer says that notes wait for an explanation, {}. Then tell the user in one line what was done, and stop. Do not write these notes yourself. If `sync_wiki` fails, say so in one line and stop.",
         at.map_or("unknown", short),
         short(head),
         stop_launch(count)

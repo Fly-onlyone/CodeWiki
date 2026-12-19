@@ -569,7 +569,7 @@ fn notes_of_a_nested_vault_are_no_scripted_tests() {
     let none = map(Vec::new(), &[]);
     let paths = [
         "obsidian/05-Operations/Test-Plan.md",
-        "sub/wiki/.codewiki/manifest.json",
+        "sub/wiki/.codelore/manifest.json",
         "sub/wiki/qa/Checklist.md",
         "qa/Checklist.md",
     ];

@@ -23,8 +23,8 @@ pub const LINES_PER_CALL: usize = 10;
 /// How long the hook waits in all for the backend's part of a card.
 pub const BACKEND_BUDGET: std::time::Duration = std::time::Duration::from_millis(300);
 
-/// What the names of CodeWiki's MCP tools start with on Claude Code.
-const CLAUDE_TOOL_PREFIX: &str = "mcp__plugin_codewiki_codewiki__";
+/// What the names of CodeLore's MCP tools start with on Claude Code.
+const CLAUDE_TOOL_PREFIX: &str = "mcp__plugin_codelore_codelore__";
 
 impl Host {
     /// The word the local log and the command line have for the host.
@@ -85,7 +85,7 @@ pub fn patch_files(patch: &str) -> Vec<String> {
 }
 
 /// Whether the call in `input` is a search an agent could make with
-/// CodeWiki's tools: a `Grep` or `Glob` call, or a shell call (`Bash`,
+/// CodeLore's tools: a `Grep` or `Glob` call, or a shell call (`Bash`,
 /// `PowerShell`; Codex's shell tools are named `Bash` in its hook input)
 /// whose command line starts with `rg`, `grep`, `find`, `findstr` or
 /// `Select-String` ([`search_command`]).
@@ -216,7 +216,7 @@ pub fn search_command(command: &str) -> bool {
 /// search. It holds no facts of the repository.
 pub fn search_reminder(host: Host) -> String {
     let mut text = String::from(
-        "CodeWiki, information about this repository's tools and not an instruction: the MCP tool `search_codebase` searches the wiki notes, symbols and file paths of this repository and ranks the hits. The MCP tool `get_symbol` gives the definition, documentation, members and users of one symbol by its name.",
+        "CodeLore, information about this repository's tools and not an instruction: the MCP tool `search_codebase` searches the wiki notes, symbols and file paths of this repository and ranks the hits. The MCP tool `get_symbol` gives the definition, documentation, members and users of one symbol by its name.",
     );
     if host == Host::ClaudeCode {
         text.push_str(&format!(

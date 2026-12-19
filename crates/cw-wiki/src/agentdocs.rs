@@ -13,8 +13,8 @@ use cw_vault::{Note, NoteKind, VaultMeta};
 
 use crate::gitintel;
 
-pub const START: &str = "<!-- codewiki:start -->";
-pub const END: &str = "<!-- codewiki:end -->";
+pub const START: &str = "<!-- codelore:start -->";
+pub const END: &str = "<!-- codelore:end -->";
 
 /// Files the briefing is written to.
 pub const TARGETS: [&str; 2] = ["CLAUDE.md", "AGENTS.md"];
@@ -29,10 +29,10 @@ pub fn render(root: &Path, index: &Index) -> Result<String> {
     let mut out = String::new();
     out.push_str("## Codebase wiki\n\n");
     out.push_str(&format!(
-        "This repository has a maintained wiki in `{VAULT_DIR}/`, kept current by CodeWiki. Read `{VAULT_DIR}/_HOME.md` before exploring code; it maps the architecture and links every area.\n"
+        "This repository has a maintained wiki in `{VAULT_DIR}/`, kept current by CodeLore. Read `{VAULT_DIR}/_HOME.md` before exploring code; it maps the architecture and links every area.\n"
     ));
     out.push_str(
-        "\nIf the `codewiki` MCP server is connected, prefer its tools: `get_overview` first, `get_context` before editing a file or symbol, `get_why` before changing behavior that looks deliberate, `get_change_risk` before finishing a change.\n",
+        "\nIf the `codelore` MCP server is connected, prefer its tools: `get_overview` first, `get_context` before editing a file or symbol, `get_why` before changing behavior that looks deliberate, `get_change_risk` before finishing a change.\n",
     );
 
     // One line per area: the note to read and what it covers.
@@ -102,7 +102,7 @@ pub fn render(root: &Path, index: &Index) -> Result<String> {
         }
     }
     out.push_str(&format!(
-        "\nNotes you edit by hand are never overwritten; CodeWiki proposes changes to them for review. Do not edit `{VAULT_DIR}/.codewiki/`.\n"
+        "\nNotes you edit by hand are never overwritten; CodeLore proposes changes to them for review. Do not edit `{VAULT_DIR}/.codelore/`.\n"
     ));
     Ok(out)
 }
@@ -155,9 +155,9 @@ mod tests {
         let existing = "# Project rules\n\nAlways run tests.\n";
         let merged = merge(existing, "## Codebase wiki\n\nRead it.\n");
         assert!(
-            merged.starts_with("# Project rules\n\nAlways run tests.\n\n<!-- codewiki:start -->\n")
+            merged.starts_with("# Project rules\n\nAlways run tests.\n\n<!-- codelore:start -->\n")
         );
-        assert!(merged.ends_with("Read it.\n<!-- codewiki:end -->\n"));
+        assert!(merged.ends_with("Read it.\n<!-- codelore:end -->\n"));
     }
 
     #[test]

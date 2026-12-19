@@ -11,7 +11,7 @@ fn open_project_adds_the_folder_and_says_what_it_found() {
     let path = open.to_string_lossy().into_owned();
     let answer = open_it(&bridge, Some(&path));
     assert!(
-        answer.contains("`open` is in CodeWiki's project list"),
+        answer.contains("`open` is in CodeLore's project list"),
         "{answer}"
     );
     assert!(
@@ -100,7 +100,7 @@ fn close_project_does_not_register_a_path_to_remove_it() {
     let path = other.to_string_lossy().into_owned();
     let answer = close_it(&Bridge::default(), Some(&path));
     assert!(
-        answer.contains("is not in CodeWiki's project list"),
+        answer.contains("is not in CodeLore's project list"),
         "{answer}"
     );
     let seen = backend.seen();

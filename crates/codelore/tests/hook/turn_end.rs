@@ -17,9 +17,9 @@ fn the_end_of_a_turn_orders_one_sync_for_each_commit() {
     change_code(root, "//! Demo crate.\npub fn run() {}\npub fn more() {}\n");
     let reason = order(&turn_end(root, data.path(), TURN_END));
     assert!(
-        reason.starts_with("CodeWiki: the wiki is behind the code")
+        reason.starts_with("CodeLore: the wiki is behind the code")
             && reason.contains("call the MCP tool `sync_wiki` once")
-            && reason.contains("`codewiki:note-writer`")
+            && reason.contains("`codelore:note-writer`")
             && reason.contains("Do not write these notes yourself."),
         "{reason}"
     );
@@ -49,7 +49,7 @@ fn the_end_of_a_turn_orders_nothing_for_what_a_sync_would_not_read() {
     let data = tempfile::tempdir().unwrap();
     let project = project_in_git(data.path());
     let root = project.path();
-    // The guide is named in `.codewikiignore`; `.idea` is an editor's.
+    // The guide is named in `.codeloreignore`; `.idea` is an editor's.
     std::fs::create_dir_all(root.join("docs/guide")).unwrap();
     std::fs::write(root.join("docs/guide/page.md"), "# Page\n").unwrap();
     commit_all(root, "the guide");
@@ -162,7 +162,7 @@ fn an_order_at_the_start_of_a_session_is_not_repeated_at_the_end_of_a_turn() {
     );
     let text = stdout(&briefing);
     assert!(
-        text.contains("The wiki is stale") && text.contains("`codewiki:note-writer`"),
+        text.contains("The wiki is stale") && text.contains("`codelore:note-writer`"),
         "{text}"
     );
     assert_eq!(turn_end(root, data.path(), TURN_END), "");
@@ -190,7 +190,7 @@ fn an_order_at_the_start_of_a_session_is_not_repeated_at_the_end_of_a_turn() {
         &start("startup"),
     );
     assert!(
-        stdout(&again).contains("`codewiki:note-writer`"),
+        stdout(&again).contains("`codelore:note-writer`"),
         "{}",
         stdout(&again)
     );

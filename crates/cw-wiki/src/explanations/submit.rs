@@ -59,7 +59,7 @@ fn review_section(kind: NoteKind, written: &Written, issues: &mut Vec<String>) {
     }
     if fenced && kind.fact_fences(heading) {
         issues.push(format!(
-            "`{heading}`: the code blocks of this section are facts that CodeWiki writes; send prose only"
+            "`{heading}`: the code blocks of this section are facts that CodeLore writes; send prose only"
         ));
     }
 }
@@ -302,7 +302,7 @@ impl Review<'_> {
         agent
     }
 
-    /// The note with the agent's text must pass the check every note CodeWiki
+    /// The note with the agent's text must pass the check every note CodeLore
     /// writes passes. A fault the note had before is not the agent's: its
     /// owner may have written it, and the agent cannot mend it.
     fn faults(&self, registry: &Registry, current: &str, woven: &str, issues: &mut Vec<String>) {

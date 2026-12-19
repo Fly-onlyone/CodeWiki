@@ -24,9 +24,9 @@ fn write(root: &Path, rel: &str, text: &str) {
 fn what_is_told_unlisted_by_its_path_is_never_listed() {
     let dir = tempfile::tempdir().unwrap();
     let r = dir.path();
-    write(r, ".codewikiignore", "docs/guide/\n*.snap\n/ROADMAP.md\n");
+    write(r, ".codeloreignore", "docs/guide/\n*.snap\n/ROADMAP.md\n");
     let listed = [
-        ".codewikiignore",
+        ".codeloreignore",
         ".github/workflows/ci.yml",
         "README.md",
         "docs/notes.md",
@@ -53,7 +53,7 @@ fn what_is_told_unlisted_by_its_path_is_never_listed() {
         write(r, path, "text\n");
     }
     // The fixture wrote over the ignore file.
-    write(r, ".codewikiignore", "docs/guide/\n*.snap\n/ROADMAP.md\n");
+    write(r, ".codeloreignore", "docs/guide/\n*.snap\n/ROADMAP.md\n");
 
     assert_eq!(list_files(r).unwrap(), listed);
     let rules = Unlisted::read(r);
@@ -526,7 +526,7 @@ fn symbol_of<'f>(facts: &'f RepoFacts, qualified: &str) -> &'f Symbol {
         })
 }
 
-/// The shape of `codewiki-app`: the crate root globs `app`, `app` re-exports
+/// The shape of `codelore-app`: the crate root globs `app`, `app` re-exports
 /// some of its children with globs, and every child globs the crate root.
 /// Each path that resolves to nothing used to try every alias of the cycle
 /// (`app::a0::app::a1::…`) to the depth limit, which never ended on the

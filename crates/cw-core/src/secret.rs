@@ -63,9 +63,9 @@ mod platform {
     use crate::{Error, Result};
 
     /// Mixed into the encryption, so that another program's call with the
-    /// same user does not decrypt a CodeWiki secret by accident. It is not a
+    /// same user does not decrypt a CodeLore secret by accident. It is not a
     /// key: the user's account is what protects the secret.
-    const ENTROPY: &[u8] = b"CodeWiki settings v1";
+    const ENTROPY: &[u8] = b"CodeLore settings v1";
 
     fn blob(bytes: &[u8]) -> Result<CRYPT_INTEGER_BLOB> {
         let length = u32::try_from(bytes.len())

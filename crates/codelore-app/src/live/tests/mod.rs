@@ -10,7 +10,7 @@ fn the_offline_page_names_the_log_and_offers_to_try_again() {
     // The app looks for the backend by itself; the button need not be
     // pressed.
     assert!(
-        page.words().contains("CodeWiki keeps trying to connect."),
+        page.words().contains("CodeLore keeps trying to connect."),
         "{}",
         page.words()
     );
@@ -625,7 +625,7 @@ fn the_waiting_page_says_whether_agents_explain_by_themselves() {
         alert(Some(Count::Notes(50))),
         (
             format!(
-                "Auto explaining is on: coding agents with the CodeWiki plugin explain up to 50 \
+                "Auto explaining is on: coding agents with the CodeLore plugin explain up to 50 \
                  of these at the start of a session. Run {WRITE_NOTES} to explain more."
             ),
             settings.clone()
@@ -634,7 +634,7 @@ fn the_waiting_page_says_whether_agents_explain_by_themselves() {
     assert_eq!(
         alert(Some(Count::All)),
         (
-            "Auto explaining is on: coding agents with the CodeWiki plugin explain all of \
+            "Auto explaining is on: coding agents with the CodeLore plugin explain all of \
              these at the start of a session."
                 .to_string(),
             settings.clone()

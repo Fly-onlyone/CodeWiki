@@ -142,8 +142,8 @@ mod tests {
 
     #[test]
     fn the_key_names_the_app_and_its_icon_by_full_path() {
-        let [name, icon] = wanted("CodeWiki", Path::new(r"C:\Data\notification-icon.png"));
-        assert_eq!(name, ("DisplayName", text("CodeWiki", false).unwrap()));
+        let [name, icon] = wanted("CodeLore", Path::new(r"C:\Data\notification-icon.png"));
+        assert_eq!(name, ("DisplayName", text("CodeLore", false).unwrap()));
         assert_eq!(
             icon,
             (
@@ -155,22 +155,22 @@ mod tests {
 
     #[test]
     fn only_what_is_missing_or_different_is_written() {
-        let wanted = wanted("CodeWiki", Path::new(r"C:\Data\notification-icon.png"));
+        let wanted = wanted("CodeLore", Path::new(r"C:\Data\notification-icon.png"));
         // A key GPUI made: the name, and no icon.
-        let gpui = |name: &str| (name == "DisplayName").then(|| text("CodeWiki", false).unwrap());
+        let gpui = |name: &str| (name == "DisplayName").then(|| text("CodeLore", false).unwrap());
         assert_eq!(names(&stale(&wanted, gpui)), ["IconUri"]);
         // Nothing yet.
         assert_eq!(names(&stale(&wanted, |_| None)), ["DisplayName", "IconUri"]);
         // All in place.
         let done = |name: &str| match name {
-            "DisplayName" => text("CodeWiki", false),
+            "DisplayName" => text("CodeLore", false),
             "IconUri" => text(r"C:\Data\notification-icon.png", true),
             _ => None,
         };
         assert!(stale(&wanted, done).is_empty());
         // The icon of another data folder, and a value of the other type.
         let other = |name: &str| match name {
-            "DisplayName" => text("CodeWiki", true),
+            "DisplayName" => text("CodeLore", true),
             "IconUri" => text(r"D:\Elsewhere\notification-icon.png", true),
             _ => None,
         };
@@ -180,9 +180,9 @@ mod tests {
     #[test]
     fn the_values_are_written_once_and_read_back() {
         // A key of the test's own, never the one Windows reads.
-        let path = format!(r"Software\CodeWiki-test-identity-{}", std::process::id());
+        let path = format!(r"Software\CodeLore-test-identity-{}", std::process::id());
         let key = CURRENT_USER.create(&path).unwrap();
-        let wanted = wanted("CodeWiki", Path::new(r"C:\Data\notification-icon.png"));
+        let wanted = wanted("CodeLore", Path::new(r"C:\Data\notification-icon.png"));
         let first = update(&key, &wanted);
         let second = update(&key, &wanted);
         let back = (read(&key, "DisplayName"), read(&key, "IconUri"));
@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn the_icon_file_is_written_only_when_it_differs() {
-        let dir = std::env::temp_dir().join(format!("codewiki-identity-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("codelore-identity-{}", std::process::id()));
         let (path, first) = write_icon(&dir, b"logo").unwrap();
         let (_, second) = write_icon(&dir, b"logo").unwrap();
         let (_, changed) = write_icon(&dir, b"new logo").unwrap();

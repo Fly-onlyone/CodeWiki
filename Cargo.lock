@@ -1117,18 +1117,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
-name = "codespan-reporting"
-version = "0.13.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af491d569909a7e4dee0ad7db7f5341fef5c614d5b8ec8cf765732aba3cff681"
-dependencies = [
- "serde",
- "termcolor",
- "unicode-width",
-]
-
-[[package]]
-name = "codewiki"
+name = "codelore"
 version = "0.10.1"
 dependencies = [
  "clap",
@@ -1148,7 +1137,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "codewiki-app"
+name = "codelore-app"
 version = "0.10.1"
 dependencies = [
  "async-channel",
@@ -1173,7 +1162,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "codewiki-mcp"
+name = "codelore-mcp"
 version = "0.10.1"
 dependencies = [
  "cw-client",
@@ -1184,6 +1173,17 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "codespan-reporting"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "af491d569909a7e4dee0ad7db7f5341fef5c614d5b8ec8cf765732aba3cff681"
+dependencies = [
+ "serde",
+ "termcolor",
+ "unicode-width",
 ]
 
 [[package]]

@@ -84,7 +84,7 @@ pub struct Model<'a> {
     /// The backend in use, and how the app came to it.
     pub backend_url: Option<&'a str>,
     pub origin: Option<Origin>,
-    /// The address `CODEWIKI_URL` names, when it is set.
+    /// The address `CODELORE_URL` names, when it is set.
     pub env_url: Option<&'a str>,
     /// The backend saved in the app's settings, in use or not.
     pub saved_remote: Option<&'a cw_client::Remote>,
@@ -127,7 +127,7 @@ pub struct Model<'a> {
     pub agents_close: bool,
     /// Whether the hook gives coding agents a file's wiki facts before an edit.
     pub agents_facts: bool,
-    /// The level of the app's log, by its name, and whether `CODEWIKI_LOG`
+    /// The level of the app's log, by its name, and whether `CODELORE_LOG`
     /// fixes it.
     pub log_level: &'a str,
     pub log_level_locked: bool,
@@ -352,7 +352,7 @@ fn startup(model: &Model) -> Block {
                     .then(|| "Only an installed copy can start with Windows".into()),
             },
             Block::Text(vec![text(
-                "Closing the window keeps CodeWiki running in the tray, so that agents find its backend at once. Click the tray icon to open the window again; right-click it to quit.",
+                "Closing the window keeps CodeLore running in the tray, so that agents find its backend at once. Click the tray icon to open the window again; right-click it to quit.",
             )]),
         ],
     )
@@ -531,7 +531,7 @@ fn repositories(model: &Model) -> Vec<Block> {
 fn auto_explain_card(model: &Model) -> Block {
     let mut body = vec![Block::Switch {
         label: "Explain waiting notes at the start of a session".into(),
-        help: Some("Coding agents with the CodeWiki plugin explain waiting notes in the background when a session starts, 20 notes per agent. Folders kept from coding agents are skipped.".into()),
+        help: Some("Coding agents with the CodeLore plugin explain waiting notes in the background when a session starts, 20 notes per agent. Folders kept from coding agents are skipped.".into()),
         on: model.auto_explain,
         action: Action::AutoExplain(!model.auto_explain),
         locked: None,
@@ -580,7 +580,7 @@ fn review_detail(mode: Mode) -> &'static str {
     match mode {
         Mode::Ask => "Every proposal waits for you.",
         Mode::Auto => {
-            "When a session with the CodeWiki plugin starts, a reviewer agent approves what it can check against the code and holds the rest for you, with its reason."
+            "When a session with the CodeLore plugin starts, a reviewer agent approves what it can check against the code and holds the rest for you, with its reason."
         }
         Mode::ApproveAll => "Every proposal is applied as it is made, with no review.",
     }
@@ -633,7 +633,7 @@ fn agent_projects_card(model: &Model) -> Block {
         vec![
             Block::Switch {
                 label: "Agents may open new projects".into(),
-                help: Some("When off, the CodeWiki tools answer only in projects that are in your list. Open a new folder from Home to add it.".into()),
+                help: Some("When off, the CodeLore tools answer only in projects that are in your list. Open a new folder from Home to add it.".into()),
                 on: model.agents_open,
                 action: Action::AgentsOpen(!model.agents_open),
                 locked: None,
@@ -655,7 +655,7 @@ fn agent_facts_card(model: &Model) -> Block {
         "Agents and edits",
         vec![Block::Switch {
             label: "Give agents a file's wiki facts before an edit".into(),
-            help: Some("Before an agent's first edit of a file, CodeWiki gives it a short card of what the wiki note says about that file, and reminds it once of CodeWiki's search tools.".into()),
+            help: Some("Before an agent's first edit of a file, CodeLore gives it a short card of what the wiki note says about that file, and reminds it once of CodeLore's search tools.".into()),
             on: model.agents_facts,
             action: Action::AgentsFacts(!model.agents_facts),
             locked: None,
@@ -696,7 +696,7 @@ fn count_choices(current: Count) -> Vec<Choice> {
 /// puts one on it.
 fn agents_card(model: &Model) -> Block {
     let mut body = vec![Block::Text(vec![text(
-        "Claude Code and Codex get no CodeWiki tools in these folders and everything below them. The app and the command line still work there.",
+        "Claude Code and Codex get no CodeLore tools in these folders and everything below them. The app and the command line still work there.",
     )])];
     match model.agents_off {
         // A table, as the repositories above: each path on one line.
@@ -830,7 +830,7 @@ fn diagnostics(model: &Model) -> Vec<Block> {
                         .collect(),
                     locked: model
                         .log_level_locked
-                        .then(|| "Set by CODEWIKI_LOG".to_string()),
+                        .then(|| "Set by CODELORE_LOG".to_string()),
                     note: None,
                     detail: None,
                     // The level is set in this process, at once.
@@ -886,7 +886,7 @@ fn error_reports(model: &Model) -> Block {
                 locked,
             },
             Block::Text(vec![text(
-                "A crash or an error of the app, the backend or the agents' bridge goes to the developer through Sentry: what failed, where in the code, the version of CodeWiki and of Windows, and the log lines just before it, which can name a repository or a note. Never a file path, note text, a search query or a key. Sentry keeps neither the network address a report comes from nor the city and country of that address.",
+                "A crash or an error of the app, the backend or the agents' bridge goes to the developer through Sentry: what failed, where in the code, the version of CodeLore and of Windows, and the log lines just before it, which can name a repository or a note. Never a file path, note text, a search query or a key. Sentry keeps neither the network address a report comes from nor the city and country of that address.",
             )]),
         ],
     )

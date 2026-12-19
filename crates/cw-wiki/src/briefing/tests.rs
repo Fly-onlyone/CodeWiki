@@ -44,7 +44,7 @@ fn everything_else_gets_the_facts() {
 fn a_batch_that_fits_one_agent_launches_one() {
     let text = explain_sentence(Explain::ClaudeCode(Count::Notes(20)), 7);
     assert!(
-        text.contains("launch the `codewiki:note-writer` agent in the background to explain up to 7 waiting notes"),
+        text.contains("launch the `codelore:note-writer` agent in the background to explain up to 7 waiting notes"),
         "{text}"
     );
     let text = explain_sentence(Explain::ClaudeCode(Count::Notes(20)), 218);
@@ -56,12 +56,12 @@ fn a_batch_that_fits_one_agent_launches_one() {
 fn a_larger_batch_launches_one_agent_for_each_twenty() {
     let text = explain_sentence(Explain::ClaudeCode(FIFTY), 218);
     assert!(
-        text.contains("launch 3 `codewiki:note-writer` agents in the background at once, in one message, and tell 2 of them to explain 20 waiting notes each and the last to explain 10"),
+        text.contains("launch 3 `codelore:note-writer` agents in the background at once, in one message, and tell 2 of them to explain 20 waiting notes each and the last to explain 10"),
         "{text}"
     );
     let text = explain_sentence(Explain::ClaudeCode(Count::All), 218);
     assert!(
-        text.contains("launch 11 `codewiki:note-writer` agents")
+        text.contains("launch 11 `codelore:note-writer` agents")
             && text.contains(
                 "tell 10 of them to explain 20 waiting notes each and the last to explain 18"
             ),
@@ -69,13 +69,13 @@ fn a_larger_batch_launches_one_agent_for_each_twenty() {
     );
     let text = explain_sentence(Explain::ClaudeCode(Count::Notes(100)), 218);
     assert!(
-        text.contains("launch 5 `codewiki:note-writer` agents")
+        text.contains("launch 5 `codelore:note-writer` agents")
             && text.contains("tell each to explain 20 waiting notes"),
         "{text}"
     );
     let text = explain_sentence(Explain::ClaudeCode(Count::All), 30);
     assert!(
-        text.contains("launch 2 `codewiki:note-writer` agents")
+        text.contains("launch 2 `codelore:note-writer` agents")
             && text.contains("tell one to explain 20 waiting notes and the other to explain 10"),
         "{text}"
     );
@@ -86,7 +86,7 @@ fn a_wiki_behind_the_code_is_synced_by_one_agent() {
     assert_eq!(sync_sentence(Explain::Facts), None);
     let text = sync_sentence(Explain::ClaudeCode(Count::Notes(5))).unwrap();
     assert!(
-        text.contains("launch the `codewiki:note-writer` agent in the background to sync the wiki and explain up to 5 of the notes that wait after it"),
+        text.contains("launch the `codelore:note-writer` agent in the background to sync the wiki and explain up to 5 of the notes that wait after it"),
         "{text}"
     );
     assert!(
@@ -130,12 +130,12 @@ fn the_order_at_the_end_of_a_turn_syncs_first_and_launches_by_the_answer() {
     let text = stop_reason(Some("fd47a17d1e0987654321"), head, Count::Notes(20));
     assert!(
         text.starts_with(
-            "CodeWiki: the wiki is behind the code (generated at commit fd47a17d1e, HEAD is 4b27e8200b)."
+            "CodeLore: the wiki is behind the code (generated at commit fd47a17d1e, HEAD is 4b27e8200b)."
         ),
         "{text}"
     );
     assert!(
-        text.contains("call the MCP tool `sync_wiki` once. If its answer says that notes wait for an explanation, launch the `codewiki:note-writer` agent in the background to explain up to 20 waiting notes, stale first. Then tell the user in one line what was done, and stop."),
+        text.contains("call the MCP tool `sync_wiki` once. If its answer says that notes wait for an explanation, launch the `codelore:note-writer` agent in the background to explain up to 20 waiting notes, stale first. Then tell the user in one line what was done, and stop."),
         "{text}"
     );
     assert!(
@@ -147,7 +147,7 @@ fn the_order_at_the_end_of_a_turn_syncs_first_and_launches_by_the_answer() {
     let text = stop_reason(None, head, FIFTY);
     assert!(text.contains("generated at commit unknown"), "{text}");
     assert!(
-        text.contains("launch one `codewiki:note-writer` agent in the background for each 20 of them, for at most 50 notes in all, at once, in one message"),
+        text.contains("launch one `codelore:note-writer` agent in the background for each 20 of them, for at most 50 notes in all, at once, in one message"),
         "{text}"
     );
     let text = stop_reason(None, head, Count::All);
@@ -265,7 +265,7 @@ fn only_a_place_in_another_project_with_a_wiki_counts() {
 
 #[test]
 fn the_text_for_another_project_states_facts_and_names_the_repo() {
-    let facts = "CodeWiki: this repository has a maintained wiki of 12 notes in `obsidian/`. Its home note is `obsidian/_HOME.md`.\nThe wiki is up to date with the code at HEAD.\n";
+    let facts = "CodeLore: this repository has a maintained wiki of 12 notes in `obsidian/`. Its home note is `obsidian/_HOME.md`.\nThe wiki is up to date with the code at HEAD.\n";
     let text = other_project_text(
         Path::new(r"\\?\D:\work\session"),
         Path::new(r"\\?\D:\work\other"),
@@ -274,13 +274,13 @@ fn the_text_for_another_project_states_facts_and_names_the_repo() {
     let mut lines = text.lines();
     assert_eq!(
         lines.next().unwrap(),
-        r"CodeWiki: this call works in `D:\work\other`, which is another project than this session's (`D:\work\session`). The lines below describe `D:\work\other`, not the session's project."
+        r"CodeLore: this call works in `D:\work\other`, which is another project than this session's (`D:\work\session`). The lines below describe `D:\work\other`, not the session's project."
     );
     assert!(text.contains(facts), "{text}");
     let last = text.lines().last().unwrap();
     assert!(
         last.starts_with(
-            r"The CodeWiki MCP tools answer for it when called with `repo` set to `D:\work\other`"
+            r"The CodeLore MCP tools answer for it when called with `repo` set to `D:\work\other`"
         ) && last.contains("`get_overview`")
             && last.contains("`get_context`"),
         "{last}"

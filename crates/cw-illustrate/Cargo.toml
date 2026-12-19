@@ -1,6 +1,6 @@
 [package]
 name = "cw-illustrate"
-description = "The pictures of a CodeWiki note: their components, their limits and the file that keeps them"
+description = "The pictures of a CodeLore note: their components, their limits and the file that keeps them"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

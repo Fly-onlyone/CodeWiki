@@ -1,15 +1,15 @@
 ---
 name: review-proposals
-description: Use this skill when the CodeWiki session briefing says auto review is on, or when the user asks to review the wiki proposals that wait. Approves a proposal that is true to the code and holds the others, with a reason, for the user, through the `codewiki` MCP tools.
+description: Use this skill when the CodeLore session briefing says auto review is on, or when the user asks to review the wiki proposals that wait. Approves a proposal that is true to the code and holds the others, with a reason, for the user, through the `codelore` MCP tools.
 ---
 
 # Review wiki proposals
 
-A proposal is a change to a wiki note that its owner edited by hand. CodeWiki does not overwrite such a note: the change waits for a decision. With auto review on, you make that decision for the proposals you can check, and leave the others to the user.
+A proposal is a change to a wiki note that its owner edited by hand. CodeLore does not overwrite such a note: the change waits for a decision. With auto review on, you make that decision for the proposals you can check, and leave the others to the user.
 
-If a CodeWiki tool answers that CodeWiki is turned off for this project, stop using CodeWiki's tools and the `codewiki` command for the rest of this session.
+If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.
 
-If a CodeWiki tool answers that CodeWiki is turned off for that repository, do not call CodeWiki tools for that repository again, and do not run the `codewiki` command on it.
+If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.
 
 Two MCP tools carry the review:
 
@@ -32,5 +32,5 @@ Two MCP tools carry the review:
 ## Rules
 
 - Never reject a proposal. A proposal you hold waits for the user.
-- Never edit a note or a file, and never edit `obsidian/.codewiki/`. Decide only through `decide_proposal`.
+- Never edit a note or a file, and never edit `obsidian/.codelore/`. Decide only through `decide_proposal`.
 - Review the proposals the list gave you that are not held; do not go back to the list for more.

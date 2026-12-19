@@ -1,6 +1,6 @@
 [package]
-name = "codewiki-mcp"
-description = "MCP stdio bridge between coding agents and the CodeWiki backend"
+name = "codelore-mcp"
+description = "MCP stdio bridge between coding agents and the CodeLore backend"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

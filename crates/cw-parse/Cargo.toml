@@ -1,6 +1,6 @@
 [package]
 name = "cw-parse"
-description = "Source parsing and symbol extraction for CodeWiki"
+description = "Source parsing and symbol extraction for CodeLore"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

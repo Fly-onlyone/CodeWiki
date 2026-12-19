@@ -165,7 +165,7 @@ pub fn head_commit(root: &Path) -> Option<String> {
 /// `generated`. Commits that touch only what a sync never reads do not
 /// count (`cw_parse::Unlisted`): the vault itself, since committing the wiki
 /// must not make the wiki look out of date, an editor's folder, and what
-/// `.codewikiignore` names. An agent is ordered to sync a wiki that is
+/// `.codeloreignore` names. An agent is ordered to sync a wiki that is
 /// behind, and such a sync would change nothing.
 pub fn vault_is_behind(root: &Path, generated: Option<&str>) -> bool {
     let head = head_commit(root);

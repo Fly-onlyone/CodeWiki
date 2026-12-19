@@ -334,7 +334,7 @@ pub fn coverage_page(report: &Value) -> Doc {
 pub fn no_coverage_page() -> Doc {
     let mut doc = Doc::new("Coverage").lead("This repository has no coverage report yet.");
     doc.text(
-        "CodeWiki reads line coverage from an LCOV or Cobertura XML report that a test run writes. Save one at one of these places, then open Coverage again:",
+        "CodeLore reads line coverage from an LCOV or Cobertura XML report that a test run writes. Save one at one of these places, then open Coverage again:",
     );
     doc.push(Block::List {
         items: cw_core::COVERAGE_REPORTS
@@ -345,8 +345,8 @@ pub fn no_coverage_page() -> Doc {
     });
     doc.push(Block::Text(vec![
         text("For a report anywhere else in the repository, run "),
-        code("codewiki coverage --report <file>"),
-        text(" once. CodeWiki keeps what it read, and this page shows it."),
+        code("codelore coverage --report <file>"),
+        text(" once. CodeLore keeps what it read, and this page shows it."),
     ]));
     doc
 }
@@ -947,7 +947,7 @@ mod tests {
         for place in cw_core::COVERAGE_REPORTS {
             assert!(words.contains(place), "{place}");
         }
-        assert!(words.contains("codewiki coverage --report <file>"));
+        assert!(words.contains("codelore coverage --report <file>"));
         // No report is a state of the repository, not a failure.
         assert!(
             !page

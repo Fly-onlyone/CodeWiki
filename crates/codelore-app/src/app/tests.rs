@@ -152,7 +152,7 @@ fn a_linked_worktree_is_known_as_one() {
 #[test]
 fn closing_stops_a_local_backend_only_and_not_during_an_update() {
     assert!(stops_backend_on_quit(false, false));
-    // One named by CODEWIKI_URL is not this app's to stop.
+    // One named by CODELORE_URL is not this app's to stop.
     assert!(!stops_backend_on_quit(true, false));
     // An update has stopped it, and may have started the next one.
     assert!(!stops_backend_on_quit(false, true));
@@ -192,7 +192,7 @@ fn the_search_hint_shortens_with_its_field_and_is_never_cut() {
 
 #[test]
 fn the_title_names_the_repository_except_on_home() {
-    // "CodeWiki", or "CodeWiki Dev" in a debug build.
+    // "CodeLore", or "CodeLore Dev" in a debug build.
     let app = cw_core::APP_NAME;
     assert_eq!(
         window_title(Some("cw-core"), false),

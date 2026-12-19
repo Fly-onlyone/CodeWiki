@@ -35,7 +35,7 @@ use gpui_kit::{
 
 use crate::contrast::{self, BLACK, Rgb, WHITE};
 
-/// The least opaque the reading pane may be. Every text color of the CodeWiki
+/// The least opaque the reading pane may be. Every text color of the CodeLore
 /// themes is checked at this value; at 0.85 the status colors of the light
 /// themes fall below AA.
 pub const PANE_FLOOR: f32 = 0.88;

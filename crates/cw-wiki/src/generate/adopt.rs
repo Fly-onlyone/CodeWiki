@@ -1,4 +1,4 @@
-//! Notes found in the vault that CodeWiki did not write.
+//! Notes found in the vault that CodeLore did not write.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -48,7 +48,7 @@ fn list_notes(vault: &Path) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// Kind of a note that CodeWiki did not write, from its name and tags.
+/// Kind of a note that CodeLore did not write, from its name and tags.
 fn adopted_kind(path: &str, note: &Note) -> NoteKind {
     let file = path.rsplit('/').next().unwrap_or(path);
     if let Some(kind) = NoteKind::from_file_name(file) {

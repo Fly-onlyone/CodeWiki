@@ -351,7 +351,7 @@ impl AppView {
             self.set_page(Page::Home, false);
             // After `set_page`, which clears the error of the page it leaves.
             self.error = Some(format!(
-                "CodeWiki has no view named '{first}'. It opened Home."
+                "CodeLore has no view named '{first}'. It opened Home."
             ));
             cx.notify();
             return;
@@ -363,7 +363,7 @@ impl AppView {
     }
 
     /// The backend to stop when the app ends: the one it uses, whoever
-    /// started it. Not one named by `CODEWIKI_URL`, which is not this app's
+    /// started it. Not one named by `CODELORE_URL`, which is not this app's
     /// to stop, and none while an update is installed, which has stopped it
     /// already and may have started the next version's.
     pub(crate) fn backend_to_stop(&self) -> Option<Backend> {

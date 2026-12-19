@@ -91,7 +91,7 @@ pub(crate) fn get_visible(
 #[tool_router(router = projects_tools, vis = "pub(crate)")]
 impl Bridge {
     #[tool(
-        description = "List the repositories the CodeWiki backend manages, with their ids and paths."
+        description = "List the repositories the CodeLore backend manages, with their ids and paths."
     )]
     pub(crate) async fn list_repos(&self) -> Result<CallToolResult, McpError> {
         pretty(
@@ -102,7 +102,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Add a folder to CodeWiki's project list, or find it there, and say what CodeWiki knows of it: name, id, path and whether it has a wiki. Only CodeWiki's own list is written, nothing in the folder. `repo` is a folder path, or the id or name of a listed project; it defaults to the directory the agent runs in. Then call `get_overview`, or `sync_wiki` to write or refresh the wiki. The user can switch it off in CodeWiki's settings (\"Agents may open new projects\"): then no tool adds a folder, and this one answers only for projects already in the list."
+        description = "Add a folder to CodeLore's project list, or find it there, and say what CodeLore knows of it: name, id, path and whether it has a wiki. Only CodeLore's own list is written, nothing in the folder. `repo` is a folder path, or the id or name of a listed project; it defaults to the directory the agent runs in. Then call `get_overview`, or `sync_wiki` to write or refresh the wiki. The user can switch it off in CodeLore's settings (\"Agents may open new projects\"): then no tool adds a folder, and this one answers only for projects already in the list."
     )]
     pub(crate) async fn open_project(
         &self,
@@ -117,7 +117,7 @@ impl Bridge {
             && !path.is_dir()
         {
             return text(format!(
-                "Not added: `{}` is not an existing folder, so there is nothing to add to CodeWiki's project list.",
+                "Not added: `{}` is not an existing folder, so there is nothing to add to CodeLore's project list.",
                 path.display()
             ));
         }
@@ -137,7 +137,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Remove a project from CodeWiki's project list. Nothing on disk is deleted: the folder, its wiki in `obsidian/` and the index stay, and `open_project` brings the project back. `repo` is required: the project's id, name or folder path. A path that is not in the list is reported, not added. Off unless the user turned on \"Agents may close projects\" in CodeWiki's settings."
+        description = "Remove a project from CodeLore's project list. Nothing on disk is deleted: the folder, its wiki in `obsidian/` and the index stay, and `open_project` brings the project back. `repo` is required: the project's id, name or folder path. A path that is not in the list is reported, not added. Off unless the user turned on \"Agents may close projects\" in CodeLore's settings."
     )]
     pub(crate) async fn close_project(
         &self,
@@ -148,7 +148,7 @@ impl Bridge {
         }
         let Some(repo) = p.repo.filter(|r| !r.trim().is_empty()) else {
             return text(
-                "Not removed: name the project in `repo` (its id, name or folder path). Without it the tool would not know which project to remove, and the folder you work in would be added again by your next CodeWiki call.",
+                "Not removed: name the project in `repo` (its id, name or folder path). Without it the tool would not know which project to remove, and the folder you work in would be added again by your next CodeLore call.",
             );
         };
         let closed = self

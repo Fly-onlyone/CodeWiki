@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "codewiki hook session-start --agent codex",
+            "command": "codelore hook session-start --agent codex",
             "timeout": 10
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "codewiki hook tool-use --agent codex",
+            "command": "codelore hook tool-use --agent codex",
             "timeout": 5
           }
         ]

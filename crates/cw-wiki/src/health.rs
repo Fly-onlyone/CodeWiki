@@ -1,6 +1,6 @@
 //! Code health: dead code, documentation drift and per-file health scores.
 //!
-//! Every detector here is written from first principles against CodeWiki's own
+//! Every detector here is written from first principles against CodeLore's own
 //! index. Findings state how sure they are, because name resolution runs
 //! without a compiler.
 
@@ -512,7 +512,7 @@ pub fn doc_drift(root: &Path, index: &Index) -> Result<DocReport> {
                 });
             }
         }
-        // What CodeWiki's own rules wrote in a note nobody edited says what
+        // What CodeLore's own rules wrote in a note nobody edited says what
         // the comments in the source say: a path in it that is not in the
         // repository is an example there (`docs/adr`), and the next sync
         // writes it anew in any case. So such a note is checked only in the

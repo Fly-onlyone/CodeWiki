@@ -403,7 +403,7 @@ impl<V: Render> Shell<V> {
             traffic: Traffic::new(TRAFFIC_SEED),
             clock: 0.0,
             debug_backdrop: debug_backdrop(),
-            always_drift: std::env::var_os("CODEWIKI_BACKDROP_DRIFT").is_some(),
+            always_drift: std::env::var_os("CODELORE_BACKDROP_DRIFT").is_some(),
             software,
             phase: 0.0,
             moved_at: None,
@@ -871,13 +871,13 @@ fn disc((x, y): At, radius: f32) -> [Point<Pixels>; DISC_CORNERS] {
 }
 
 /// An opaque color to paint under every surface instead of the real backdrop,
-/// from `CODEWIKI_BACKDROP=#RRGGBB`.
+/// from `CODELORE_BACKDROP=#RRGGBB`.
 ///
 /// A window capture cannot see Mica, so this is how the glass is checked: with
 /// a known color behind it, a capture shows exactly what each surface lets
 /// through.
 fn debug_backdrop() -> Option<Hsla> {
-    let value = std::env::var("CODEWIKI_BACKDROP").ok()?;
+    let value = std::env::var("CODELORE_BACKDROP").ok()?;
     let [r, g, b] = contrast::parse_hex(value.trim())?;
     Some(Rgba { r, g, b, a: 1.0 }.into())
 }

@@ -1,4 +1,4 @@
-//! Obsidian vault model for CodeWiki: notes, manifest, name registry, linter,
+//! Obsidian vault model for CodeLore: notes, manifest, name registry, linter,
 //! lifecycle and proposals.
 
 pub mod explanation;

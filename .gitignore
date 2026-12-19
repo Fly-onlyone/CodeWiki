@@ -27,8 +27,12 @@ dist/
 # Test reports with screenshots and recordings; kept on the machine that ran them
 report/
 
-# Logs of a run from the RustRover configurations (CODEWIKI_LOG_DIR=logs)
+# Logs of a run from the RustRover configurations (CODELORE_LOG_DIR=logs)
 /logs/
 
 # A local tool's folder (it appeared on 2026-11-28); no part of the project
 .awb/
+
+# Proposals queued by a sync of this repository's own wiki (not committed)
+obsidian/.codewiki/proposals/
+obsidian/.codelore/proposals/

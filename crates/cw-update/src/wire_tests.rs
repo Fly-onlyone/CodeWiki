@@ -66,7 +66,7 @@ fn serve() -> (String, Routes) {
 }
 
 const LATEST: &str = "/repos/Fly-onlyone/CodeWiki/releases/latest";
-const ZIP: &str = "CodeWiki-0.2.0-windows-x64.zip";
+const ZIP: &str = "CodeLore-0.2.0-windows-x64.zip";
 
 fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))

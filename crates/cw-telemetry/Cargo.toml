@@ -1,6 +1,6 @@
 [package]
 name = "cw-telemetry"
-description = "Error reports of CodeWiki's programs to Sentry: opt-in, scrubbed of paths and request data"
+description = "Error reports of CodeLore's programs to Sentry: opt-in, scrubbed of paths and request data"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

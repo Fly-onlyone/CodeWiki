@@ -14,18 +14,18 @@ fn a_logged_route_has_no_query() {
 
 #[test]
 fn a_missing_backend_program_is_told_in_plain_words() {
-    let binary = Path::new("C:/Program Files/CodeWiki/codewiki.exe");
+    let binary = Path::new("C:/Program Files/CodeLore/codelore.exe");
     let missing = std::io::Error::new(std::io::ErrorKind::NotFound, "program not found");
     assert_eq!(
         start_failure(binary, &missing),
-        "CodeWiki's backend program (codewiki.exe) is missing. Reinstall CodeWiki."
+        "CodeLore's backend program (codelore.exe) is missing. Reinstall CodeLore."
     );
 
     // Any other cause keeps a short message and says what the system said.
     let denied = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "access denied");
     let told = start_failure(binary, &denied);
     assert!(
-        told.contains("codewiki.exe") && told.contains("access denied"),
+        told.contains("codelore.exe") && told.contains("access denied"),
         "{told}"
     );
     assert!(!told.contains("Program Files"), "{told}");
@@ -35,7 +35,7 @@ fn a_missing_backend_program_is_told_in_plain_words() {
 fn a_backend_that_does_not_answer_is_told_in_plain_words() {
     use std::io::{Error, ErrorKind};
     let plain =
-        "CodeWiki's backend is not answering. The app is reconnecting; try again in a moment.";
+        "CodeLore's backend is not answering. The app is reconnecting; try again in a moment.";
     for kind in [
         ErrorKind::ConnectionRefused,
         ErrorKind::ConnectionReset,
@@ -369,7 +369,7 @@ fn asking_a_dead_backend_to_stop_fails_at_once() {
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "codewiki-client-{name}-{}-{:?}",
+        "codelore-client-{name}-{}-{:?}",
         std::process::id(),
         std::thread::current().id()
     ));
@@ -395,8 +395,8 @@ fn the_environment_names_the_backend_first() {
     assert!(Backend::named(&dir, no_env).is_none());
 
     let env = |name: &str| match name {
-        "CODEWIKI_URL" => Some("http://docker:7411/".to_string()),
-        "CODEWIKI_TOKEN" => Some("from-env".to_string()),
+        "CODELORE_URL" => Some("http://docker:7411/".to_string()),
+        "CODELORE_TOKEN" => Some("from-env".to_string()),
         _ => None,
     };
     let backend = Backend::named(&dir, env).unwrap().unwrap();
@@ -405,9 +405,9 @@ fn the_environment_names_the_backend_first() {
     assert!(backend.is_remote());
 
     // An address without its token is an error, not a fall back.
-    let env = |name: &str| (name == "CODEWIKI_URL").then(|| "http://docker:7411".to_string());
+    let env = |name: &str| (name == "CODELORE_URL").then(|| "http://docker:7411".to_string());
     let error = Backend::named(&dir, env).unwrap().unwrap_err();
-    assert!(error.contains("CODEWIKI_TOKEN"), "{error}");
+    assert!(error.contains("CODELORE_TOKEN"), "{error}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -456,8 +456,8 @@ fn a_saved_backend_is_used_and_never_replaced_by_a_local_one() {
 
     // The environment still wins over it.
     let env = |name: &str| match name {
-        "CODEWIKI_URL" => Some("http://docker:7411".to_string()),
-        "CODEWIKI_TOKEN" => Some("from-env".to_string()),
+        "CODELORE_URL" => Some("http://docker:7411".to_string()),
+        "CODELORE_TOKEN" => Some("from-env".to_string()),
         _ => None,
     };
     assert_eq!(
@@ -490,7 +490,7 @@ fn a_check_finds_a_dead_address_and_a_wrong_token() {
 
     let dead = dead_address();
     let error = check_remote_in(&dir, &dead, Some("t")).unwrap_err();
-    assert!(error.contains("no CodeWiki backend answers"), "{error}");
+    assert!(error.contains("no CodeLore backend answers"), "{error}");
 
     let url = guarded_backend("right");
     let error = check_remote_in(&dir, &url, Some("wrong")).unwrap_err();
@@ -522,8 +522,8 @@ fn find_uses_a_running_backend_and_starts_none() {
 
     // A named backend wins, as in `connect`.
     let env = |name: &str| match name {
-        "CODEWIKI_URL" => Some("http://docker:7411".to_string()),
-        "CODEWIKI_TOKEN" => Some("from-env".to_string()),
+        "CODELORE_URL" => Some("http://docker:7411".to_string()),
+        "CODELORE_TOKEN" => Some("from-env".to_string()),
         _ => None,
     };
     let named = Backend::find_in(&dir, env).unwrap().unwrap();

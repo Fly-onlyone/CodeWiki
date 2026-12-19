@@ -1,4 +1,4 @@
-//! `codewiki init` and `codewiki update`: bring the wiki up to date and report what changed.
+//! `codelore init` and `codelore update`: bring the wiki up to date and report what changed.
 
 #[cfg(test)]
 mod tests;
@@ -29,7 +29,7 @@ pub(super) fn run(root: &Path, json: bool) -> Result<()> {
     Ok(())
 }
 
-/// The lines `codewiki update` prints for a run.
+/// The lines `codelore update` prints for a run.
 fn report_text(report: &cw_wiki::Report) -> String {
     use std::fmt::Write;
     let mut out = String::new();
@@ -48,7 +48,7 @@ fn report_text(report: &cw_wiki::Report) -> String {
         let _ = writeln!(out, "  {}: {} ({notes})", rule.rule, rule.count);
     }
     let _ = writeln!(out, "links resolved: {:.1}%", report.link_rate * 100.0);
-    // CodeWiki writes a note's facts; a coding agent explains it.
+    // CodeLore writes a note's facts; a coding agent explains it.
     let _ = writeln!(
         out,
         "facts refreshed, explanation kept: {}",
@@ -83,7 +83,7 @@ fn report_text(report: &cw_wiki::Report) -> String {
     if !report.behind.is_empty() || report.unexplained > 0 || report.incomplete > 0 {
         let _ = writeln!(
             out,
-            "A coding agent writes the explanations: in Claude Code with the CodeWiki plugin, run /codewiki:write-notes."
+            "A coding agent writes the explanations: in Claude Code with the CodeLore plugin, run /codelore:write-notes."
         );
     }
     out

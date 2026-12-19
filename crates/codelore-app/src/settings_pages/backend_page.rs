@@ -83,10 +83,10 @@ pub(super) fn job(job: &Value) -> Vec<Block> {
 
 pub(super) fn backend(model: &Model) -> Vec<Block> {
     let how = match model.origin {
-        Some(Origin::Local) => "It runs on this machine and stops when CodeWiki closes.",
-        Some(Origin::Env) => "CODEWIKI_URL names it. It is left running when CodeWiki closes.",
+        Some(Origin::Local) => "It runs on this machine and stops when CodeLore closes.",
+        Some(Origin::Env) => "CODELORE_URL names it. It is left running when CodeLore closes.",
         Some(Origin::Saved) => {
-            "It is the backend saved below. It is left running when CodeWiki closes."
+            "It is the backend saved below. It is left running when CodeLore closes."
         }
         None => "",
     };
@@ -101,7 +101,7 @@ pub(super) fn backend(model: &Model) -> Vec<Block> {
     // The variable wins, so the fields would change nothing.
     let locked = model
         .env_url
-        .map(|_| "CODEWIKI_URL is set and wins over an address saved here".to_string());
+        .map(|_| "CODELORE_URL is set and wins over an address saved here".to_string());
     let saved = model.saved_remote;
     let token_help = match saved {
         Some(remote) if remote.token_hint.is_empty() => {

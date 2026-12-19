@@ -1,4 +1,4 @@
-//! `codewiki approve`, `reject` and `update` on the proposal queue, also
+//! `codelore approve`, `reject` and `update` on the proposal queue, also
 //! under the review mode "approve everything".
 
 use std::fs;
@@ -10,13 +10,13 @@ use cw_core::proposal_review::{self, Mode};
 const NOTE: &str = "obsidian/01-Core/demo/Math Module.md";
 
 /// Run the binary on the repository `repo` against its own data folder `data`.
-fn codewiki(repo: &Path, data: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_codewiki"))
+fn codelore(repo: &Path, data: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_codelore"))
         .current_dir(repo)
         .args(args)
-        .env("CODEWIKI_DATA_DIR", data)
+        .env("CODELORE_DATA_DIR", data)
         .output()
-        .expect("the codewiki binary runs")
+        .expect("the codelore binary runs")
 }
 
 fn stdout(output: &Output) -> String {
@@ -51,7 +51,7 @@ fn repository(data: &Path) -> tempfile::TempDir {
         "src/math.rs",
         "//! Arithmetic helpers.\n\n/// Doubles a number.\npub fn double(x: u64) -> u64 { x * 2 }\n",
     );
-    stdout(&codewiki(r, data, &["update"]));
+    stdout(&codelore(r, data, &["update"]));
     let note = fs::read_to_string(r.join(NOTE)).unwrap();
     write(r, NOTE, &format!("{note}\n## Gotchas\n\n- Mine.\n"));
     write(
@@ -68,13 +68,13 @@ fn an_update_queues_the_proposal_and_approve_applies_it() {
     let repo = repository(data.path());
     let r = repo.path();
 
-    let text = stdout(&codewiki(r, data.path(), &["update"]));
+    let text = stdout(&codelore(r, data.path(), &["update"]));
     assert!(!text.contains("Approved"), "{text}");
-    let listed = stdout(&codewiki(r, data.path(), &["proposals"]));
+    let listed = stdout(&codelore(r, data.path(), &["proposals"]));
     let id = listed.split_whitespace().next().unwrap().to_string();
     assert!(listed.contains("Pending"), "{listed}");
 
-    let text = stdout(&codewiki(r, data.path(), &["approve", &id]));
+    let text = stdout(&codelore(r, data.path(), &["approve", &id]));
     assert!(text.contains(&format!("applied {id}")), "{text}");
     let note = fs::read_to_string(r.join(NOTE)).unwrap();
     assert!(
@@ -88,11 +88,11 @@ fn reject_leaves_the_note_as_its_owner_wrote_it() {
     let data = tempfile::tempdir().unwrap();
     let repo = repository(data.path());
     let r = repo.path();
-    stdout(&codewiki(r, data.path(), &["update"]));
-    let listed = stdout(&codewiki(r, data.path(), &["proposals"]));
+    stdout(&codelore(r, data.path(), &["update"]));
+    let listed = stdout(&codelore(r, data.path(), &["proposals"]));
     let id = listed.split_whitespace().next().unwrap().to_string();
 
-    let text = stdout(&codewiki(r, data.path(), &["reject", &id]));
+    let text = stdout(&codelore(r, data.path(), &["reject", &id]));
     assert!(text.contains(&format!("rejected {id}")), "{text}");
     let note = fs::read_to_string(r.join(NOTE)).unwrap();
     assert!(
@@ -108,7 +108,7 @@ fn approve_everything_approves_what_an_update_queues() {
     let r = repo.path();
     proposal_review::save_in(data.path(), Mode::ApproveAll).unwrap();
 
-    let text = stdout(&codewiki(r, data.path(), &["update"]));
+    let text = stdout(&codelore(r, data.path(), &["update"]));
     assert!(
         text.contains("Approved 1 proposals (approve everything is on)."),
         "{text}"
@@ -120,7 +120,7 @@ fn approve_everything_approves_what_an_update_queues() {
         note.contains("for the demo") && note.contains("Mine."),
         "{note}"
     );
-    let listed = stdout(&codewiki(r, data.path(), &["proposals"]));
+    let listed = stdout(&codelore(r, data.path(), &["proposals"]));
     assert!(
         listed.contains("Approved") && !listed.contains("Pending"),
         "{listed}"
@@ -184,7 +184,7 @@ fn repository_with_a_retire_proposal(data: &Path) -> tempfile::TempDir {
         &format!("obsidian/{TEXT_ONLY}"),
         &hand_note("Text Only", "The helpers live in `legacy/util.cfg`."),
     );
-    stdout(&codewiki(r, data, &["update"]));
+    stdout(&codelore(r, data, &["update"]));
     git(r, &["init", "-q", "-b", "main"]);
     git(r, &["add", "-A"]);
     git(r, &["commit", "-q", "-m", "code and wiki"]);
@@ -192,7 +192,7 @@ fn repository_with_a_retire_proposal(data: &Path) -> tempfile::TempDir {
     fs::remove_file(r.join("legacy/util.cfg")).unwrap();
     git(r, &["add", "-A"]);
     git(r, &["commit", "-q", "-m", "retire legacy"]);
-    stdout(&codewiki(r, data, &["update"]));
+    stdout(&codelore(r, data, &["update"]));
     repo
 }
 
@@ -210,7 +210,7 @@ fn approving_a_retire_proposal_deletes_its_notes_except_those_kept() {
     assert_eq!(pending.len(), 1, "{pending:?}");
     let id = pending[0].id.clone();
 
-    stdout(&codewiki(
+    stdout(&codelore(
         r,
         data.path(),
         &["approve", &id, "--keep", TEXT_ONLY],
@@ -228,7 +228,7 @@ fn approving_a_retire_proposal_deletes_its_notes_except_those_kept() {
 fn approve_says_in_its_help_what_a_retire_proposal_deletes() {
     let data = tempfile::tempdir().unwrap();
     let repo = tempfile::tempdir().unwrap();
-    let help = stdout(&codewiki(repo.path(), data.path(), &["approve", "--help"]));
+    let help = stdout(&codelore(repo.path(), data.path(), &["approve", "--help"]));
     assert!(
         help.contains("--keep") && help.contains("deletes every note it lists, except"),
         "{help}"

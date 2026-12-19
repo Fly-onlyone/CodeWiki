@@ -1,6 +1,6 @@
 [package]
 name = "cw-server"
-description = "HTTP API of the CodeWiki backend"
+description = "HTTP API of the CodeLore backend"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

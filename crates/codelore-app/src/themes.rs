@@ -1,6 +1,6 @@
 //! Bundled color themes and theme switching.
 //!
-//! Every bundled theme was written for CodeWiki from a palette its author
+//! Every bundled theme was written for CodeLore from a palette its author
 //! publishes, with the bundled fonts and a tighter radius; every file carries
 //! the palette author's name and URL. GitHub, Everforest, Solarized and Ayu
 //! come dark and light, and are the reference families (`bundled_themes`).
@@ -14,7 +14,7 @@
 //! No two bundled themes of one mode share a main color: their hues stand at
 //! least `MAIN_APART` apart, so that each theme has a look of its own.
 //!
-//! User themes dropped into `%APPDATA%\CodeWiki\themes` are loaded as well,
+//! User themes dropped into `%APPDATA%\CodeLore\themes` are loaded as well,
 //! and redrawn on the reference families' levels (`standard.rs`).
 
 use std::rc::Rc;
@@ -177,7 +177,7 @@ pub fn init(cx: &mut App) {
     cx.set_global(baseline);
     for content in BUNDLED {
         if let Err(error) = ThemeRegistry::global_mut(cx).load_themes_from_str(content) {
-            eprintln!("codewiki: skipping a bundled theme: {error}");
+            eprintln!("codelore: skipping a bundled theme: {error}");
         }
     }
     if let Some(dir) = user_theme_dir()
@@ -189,7 +189,7 @@ pub fn init(cx: &mut App) {
                 && let Ok(content) = std::fs::read_to_string(&path)
                 && let Err(error) = ThemeRegistry::global_mut(cx).load_themes_from_str(&content)
             {
-                eprintln!("codewiki: skipping theme {}: {error}", path.display());
+                eprintln!("codelore: skipping theme {}: {error}", path.display());
             }
         }
     }

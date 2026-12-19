@@ -12,7 +12,7 @@
 //!   also serves LM Studio, llama.cpp, Lemonade and mistral.rs, which take the
 //!   same request at `/v1/embeddings` (see [`Server`]).
 //!
-//! `CODEWIKI_EMBED` selects one: `local` (default), `lmstudio`,
+//! `CODELORE_EMBED` selects one: `local` (default), `lmstudio`,
 //! `ollama`, `llamacpp`, `lemonade`, `mistralrs`, `openai` or `none`.
 
 pub mod list;
@@ -28,9 +28,9 @@ use cw_core::{Error, Result};
 use serde_json::{Value, json};
 
 /// Environment variable selecting the embedder.
-pub const EMBED_ENV: &str = "CODEWIKI_EMBED";
+pub const EMBED_ENV: &str = "CODELORE_EMBED";
 /// Model name for the HTTP embedders.
-pub const EMBED_MODEL_ENV: &str = "CODEWIKI_EMBED_MODEL";
+pub const EMBED_MODEL_ENV: &str = "CODELORE_EMBED_MODEL";
 /// The embedders a user can choose, in the order a page lists them.
 pub const PROVIDERS: [&str; 8] = [
     "local",
@@ -528,7 +528,7 @@ pub enum Server {
 }
 
 impl Server {
-    /// The provider id: what `CODEWIKI_EMBED` says and a vector's name starts
+    /// The provider id: what `CODELORE_EMBED` says and a vector's name starts
     /// with.
     pub fn id(self) -> &'static str {
         match self {
@@ -555,10 +555,10 @@ impl Server {
     pub fn url_env(self) -> &'static str {
         match self {
             Self::OpenAi => "OPENAI_BASE_URL",
-            Self::LmStudio => "CODEWIKI_LMSTUDIO_URL",
-            Self::LlamaCpp => "CODEWIKI_LLAMACPP_URL",
-            Self::Lemonade => "CODEWIKI_LEMONADE_URL",
-            Self::MistralRs => "CODEWIKI_MISTRALRS_URL",
+            Self::LmStudio => "CODELORE_LMSTUDIO_URL",
+            Self::LlamaCpp => "CODELORE_LLAMACPP_URL",
+            Self::Lemonade => "CODELORE_LEMONADE_URL",
+            Self::MistralRs => "CODELORE_MISTRALRS_URL",
         }
     }
 
@@ -566,9 +566,9 @@ impl Server {
     pub fn key_env(self) -> Option<&'static str> {
         match self {
             Self::OpenAi => Some("OPENAI_API_KEY"),
-            Self::LmStudio => Some("CODEWIKI_LMSTUDIO_KEY"),
-            Self::LlamaCpp => Some("CODEWIKI_LLAMACPP_KEY"),
-            Self::Lemonade => Some("CODEWIKI_LEMONADE_KEY"),
+            Self::LmStudio => Some("CODELORE_LMSTUDIO_KEY"),
+            Self::LlamaCpp => Some("CODELORE_LLAMACPP_KEY"),
+            Self::Lemonade => Some("CODELORE_LEMONADE_KEY"),
             Self::MistralRs => None,
         }
     }
@@ -957,22 +957,22 @@ mod tests {
         };
         let name = |pairs| from_config(with(pairs)).unwrap().map(|e| e.name());
         assert_eq!(name(&[]).as_deref(), Some("local-hash-v1:384"));
-        assert_eq!(name(&[("CODEWIKI_EMBED", "none")]), None);
+        assert_eq!(name(&[("CODELORE_EMBED", "none")]), None);
         assert_eq!(
-            name(&[("CODEWIKI_EMBED", "Ollama")]).as_deref(),
+            name(&[("CODELORE_EMBED", "Ollama")]).as_deref(),
             Some("ollama:embeddinggemma+gemma")
         );
         assert_eq!(
             name(&[
-                ("CODEWIKI_EMBED", "openai"),
+                ("CODELORE_EMBED", "openai"),
                 ("OPENAI_API_KEY", "k"),
-                ("CODEWIKI_EMBED_MODEL", "m")
+                ("CODELORE_EMBED_MODEL", "m")
             ])
             .as_deref(),
             Some("openai:m")
         );
-        assert!(from_config(with(&[("CODEWIKI_EMBED", "openai")])).is_err());
-        assert!(from_config(with(&[("CODEWIKI_EMBED", "magic")])).is_err());
+        assert!(from_config(with(&[("CODELORE_EMBED", "openai")])).is_err());
+        assert!(from_config(with(&[("CODELORE_EMBED", "magic")])).is_err());
     }
 
     #[test]
@@ -986,22 +986,22 @@ mod tests {
             }
         };
         let name = from_config(with(&[
-            ("CODEWIKI_EMBED", "lmstudio"),
-            ("CODEWIKI_EMBED_MODEL", "m"),
+            ("CODELORE_EMBED", "lmstudio"),
+            ("CODELORE_EMBED_MODEL", "m"),
         ]))
         .unwrap()
         .map(|e| e.name());
         assert_eq!(name.as_deref(), Some("lmstudio:m"));
 
-        let lookup = with(&[("CODEWIKI_EMBED_MODEL", "m")]);
+        let lookup = with(&[("CODELORE_EMBED_MODEL", "m")]);
         let e = local_server(Server::LmStudio, &lookup).unwrap();
         assert_eq!(e.base_url, "http://127.0.0.1:1234");
         let e = local_server(Server::LlamaCpp, &lookup).unwrap();
         assert_eq!(e.base_url, "http://127.0.0.1:9931");
         let lookup = with(&[
-            ("CODEWIKI_EMBED_MODEL", "m"),
-            ("CODEWIKI_LEMONADE_URL", "http://h:1/v1"),
-            ("CODEWIKI_LEMONADE_KEY", "t"),
+            ("CODELORE_EMBED_MODEL", "m"),
+            ("CODELORE_LEMONADE_URL", "http://h:1/v1"),
+            ("CODELORE_LEMONADE_KEY", "t"),
         ]);
         let e = local_server(Server::Lemonade, &lookup).unwrap();
         assert_eq!(e.base_url, "http://h:1/v1");
@@ -1013,7 +1013,7 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(error.contains("choose a model"), "{error}");
-        let error = from_config(with(&[("CODEWIKI_EMBED", "lmstudio")]))
+        let error = from_config(with(&[("CODELORE_EMBED", "lmstudio")]))
             .err()
             .unwrap()
             .to_string();

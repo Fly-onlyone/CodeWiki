@@ -32,7 +32,7 @@ pub fn register(cx: &App) {
         Cow::Borrowed(include_bytes!("../fonts/JetBrainsMono-Bold.ttf")),
     ];
     if let Err(error) = cx.text_system().add_fonts(fonts) {
-        eprintln!("codewiki: bundled fonts were not loaded: {error}");
+        eprintln!("codelore: bundled fonts were not loaded: {error}");
         return;
     }
     // A family the text system does not list falls back to the system font
@@ -41,7 +41,7 @@ pub fn register(cx: &App) {
         let known = cx.text_system().all_font_names();
         for family in [UI_FAMILY, MONO_FAMILY] {
             if !known.iter().any(|name| name == family) {
-                eprintln!("codewiki: bundled font family {family:?} is not registered");
+                eprintln!("codelore: bundled font family {family:?} is not registered");
             }
         }
     }

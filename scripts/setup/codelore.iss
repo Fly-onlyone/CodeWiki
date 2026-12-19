@@ -1,6 +1,6 @@
-; The setup program on the release page: CodeWiki-<version>-windows-x64-setup.exe.
+; The setup program on the release page: CodeLore-<version>-windows-x64-setup.exe.
 ;
-; It does not copy CodeWiki's files itself. It carries the package the zip
+; It does not copy CodeLore's files itself. It carries the package the zip
 ; holds, unpacks it to its temporary folder and runs install.ps1 from there;
 ; its uninstaller runs the installed uninstall.ps1. So the installed folder is
 ; exactly what install.cmd makes and what self-update expects (uninstall.ps1
@@ -9,8 +9,8 @@
 ; Built by scripts\package.ps1 with Inno Setup 6, which passes:
 ;   /DAppVersion=<full version, e.g. 0.3.1-rc.1>
 ;   /DFileVersion=<numeric part, e.g. 0.3.1>
-;   /DStage=<absolute path of dist\CodeWiki-<version>-windows-x64>
-;   /DIcon=<absolute path of crates\codewiki-app\resources\codewiki.ico>
+;   /DStage=<absolute path of dist\CodeLore-<version>-windows-x64>
+;   /DIcon=<absolute path of crates\codelore-app\resources\codelore.ico>
 
 #ifndef AppVersion
   #error AppVersion is not defined. Build the setup program with scripts\package.ps1, which passes /DAppVersion, /DFileVersion, /DStage and /DIcon to ISCC.
@@ -31,18 +31,18 @@
 ; under HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall; self-update
 ; writes the new version there. "{{" is a literal "{".
 AppId={{7DEA7959-917F-46EC-80A8-625E2A9B24F5}
-AppName=CodeWiki
+AppName=CodeLore
 AppVersion={#AppVersion}
-AppPublisher=CodeWiki
+AppPublisher=CodeLore
 VersionInfoVersion={#FileVersion}
-; The Apps entry's name; without it Inno shows "CodeWiki version <version>".
-UninstallDisplayName=CodeWiki
-UninstallDisplayIcon={app}\codewiki-app.exe
+; The Apps entry's name; without it Inno shows "CodeLore version <version>".
+UninstallDisplayName=CodeLore
+UninstallDisplayIcon={app}\codelore-app.exe
 SetupIconFile={#Icon}
-; Per user, no administrator rights: %LOCALAPPDATA%\Programs\CodeWiki, the
+; Per user, no administrator rights: %LOCALAPPDATA%\Programs\CodeLore, the
 ; folder install.cmd uses.
 PrivilegesRequired=lowest
-DefaultDirName={userpf}\CodeWiki
+DefaultDirName={userpf}\CodeLore
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Ready to install, progress, finish: no welcome, folder, Start Menu group or
@@ -51,7 +51,7 @@ DisableWelcomePage=yes
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=no
-; install.ps1 stops a running CodeWiki under the install folder itself.
+; install.ps1 stops a running CodeLore under the install folder itself.
 CloseApplications=no
 ; No Cancel while Inno writes its uninstaller and Apps entry (the Preparing
 ; page, where install.ps1 runs, has none either): a cancel there would undo
@@ -59,13 +59,13 @@ CloseApplications=no
 AllowCancelDuringInstall=no
 ; One setup program at a time: two would run install.ps1 into the same folder
 ; at once.
-SetupMutex=CodeWikiSetup
+SetupMutex=CodeLoreSetup
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
 ; package.ps1 passes /O and /F; these keep a compile by hand in dist\ too.
 OutputDir=..\..\dist
-OutputBaseFilename=CodeWiki-{#AppVersion}-windows-x64-setup
+OutputBaseFilename=CodeLore-{#AppVersion}-windows-x64-setup
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -79,10 +79,10 @@ Source: "{#Stage}\*"; DestDir: "{tmp}\pkg"; Flags: dontcopy recursesubdirs
 [Run]
 ; The way the Start Menu shortcut starts it: the app takes a working folder
 ; that is a repository as the one to open.
-Filename: "{app}\codewiki-app.exe"; WorkingDir: "{app}"; Description: "Start CodeWiki"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\codelore-app.exe"; WorkingDir: "{app}"; Description: "Start CodeLore"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
-; Only what CodeWiki leaves once uninstall.ps1 has run: the script itself and
+; Only what CodeLore leaves once uninstall.ps1 has run: the script itself and
 ; uninstall.cmd. uninstall.ps1 has already deleted what a self-update leaves
 ; (<name>.old, <name>.old2 ... and the .update folder). No wildcard here:
 ; "*.old???" matches a folder of the user's such as notes.older, and since
@@ -96,9 +96,9 @@ Type: files; Name: "{app}\uninstall.cmd"
 Type: dirifempty; Name: "{app}"
 
 [Code]
-// Windows PowerShell 5.1: every Windows that CodeWiki runs on has it. In 64-bit
+// Windows PowerShell 5.1: every Windows that CodeLore runs on has it. In 64-bit
 // install mode Exec turns WOW64 file system redirection off, so this is the
-// 64-bit PowerShell: the scripts find running CodeWiki programs by
+// 64-bit PowerShell: the scripts find running CodeLore programs by
 // Get-Process ... .Path, which a 32-bit PowerShell cannot read for them.
 function PowerShellExe: String;
 begin
@@ -169,9 +169,9 @@ begin
   // Only the folder install.cmd uses. /DIR=, a /LOADINF file's Dir= or an
   // older entry's folder could name another one, and uninstall.ps1 deletes
   // LICENSE, NOTICE, plugins, cuda and *.old* from it: there, the user's own.
-  if CompareText(ExpandConstant('{app}'), ExpandConstant('{userpf}\CodeWiki')) <> 0 then
+  if CompareText(ExpandConstant('{app}'), ExpandConstant('{userpf}\CodeLore')) <> 0 then
   begin
-    Result := 'CodeWiki installs only to ' + ExpandConstant('{userpf}\CodeWiki') + '.';
+    Result := 'CodeLore installs only to ' + ExpandConstant('{userpf}\CodeLore') + '.';
     Exit;
   end;
   Result := '';
@@ -180,12 +180,12 @@ begin
     // their subfolders (plugins\...).
     ExtractTemporaryFiles('{tmp}\pkg\*');
   except
-    Result := 'CodeWiki could not be installed:' + #13#10 + GetExceptionMessage;
+    Result := 'CodeLore could not be installed:' + #13#10 + GetExceptionMessage;
     Exit;
   end;
   if not RunScript(ExpandConstant('{tmp}\pkg\install.ps1'), ExpandConstant('{app}'), '',
     ExpandConstant('{tmp}\install.log'), Output) then
-    Result := 'CodeWiki could not be installed:' + #13#10 + Output;
+    Result := 'CodeLore could not be installed:' + #13#10 + Output;
 end;
 
 // Whether the command line holds a switch such as /PURGEDATA, in any case.
@@ -211,9 +211,9 @@ begin
   Result := HasSwitch('/PURGEDATA');
   if Result or UninstallSilent then
     Exit;
-  Result := MsgBox('Delete your CodeWiki data and settings as well?' + #13#10#13#10 +
-    'Data: ' + ExpandConstant('{localappdata}\CodeWiki') + ' (the search index, the logs and the list of repositories)' + #13#10 +
-    'Settings: ' + ExpandConstant('{userappdata}\CodeWiki') + #13#10#13#10 +
+  Result := MsgBox('Delete your CodeLore data and settings as well?' + #13#10#13#10 +
+    'Data: ' + ExpandConstant('{localappdata}\CodeLore') + ' (the search index, the logs and the list of repositories)' + #13#10 +
+    'Settings: ' + ExpandConstant('{userappdata}\CodeLore') + #13#10#13#10 +
     'The wiki notes in your repositories stay either way. Choose No to keep the data and settings for a later install.',
     mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;
@@ -234,7 +234,7 @@ begin
     ExpandConstant('{tmp}\uninstall.log'), Output) then
   begin
     if not UninstallSilent then
-      MsgBox('CodeWiki could not be uninstalled:' + #13#10 + Output, mbError, MB_OK);
+      MsgBox('CodeLore could not be uninstalled:' + #13#10 + Output, mbError, MB_OK);
     Abort;
   end;
 end;

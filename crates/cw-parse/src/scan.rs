@@ -157,17 +157,17 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
-/// The file that names what CodeWiki leaves out of a repository, written
+/// The file that names what CodeLore leaves out of a repository, written
 /// like a `.gitignore`.
-const IGNORE_FILE: &str = ".codewikiignore";
+const IGNORE_FILE: &str = ".codeloreignore";
 
 /// What [`list_files`] never lists, told from a repo-relative path alone,
 /// without a walk: the vault, a folder of [`SKIP_DIRS`], a `.git` link, and
-/// what the `.codewikiignore` at the root names. A change to such a path
+/// what the `.codeloreignore` at the root names. A change to such a path
 /// cannot change the wiki.
 ///
 /// It is not the whole of what the walk leaves out: `.gitignore`, a
-/// `.codewikiignore` in a folder below the root and Go's `vendor` are not
+/// `.codeloreignore` in a folder below the root and Go's `vendor` are not
 /// asked. A path this does not cover may therefore still be left out, so a
 /// caller that takes "not covered" for "may matter" errs on the safe side
 /// only.
@@ -176,7 +176,7 @@ pub struct Unlisted {
 }
 
 impl Unlisted {
-    /// The rules of the repository at `root`. A `.codewikiignore` that is
+    /// The rules of the repository at `root`. A `.codeloreignore` that is
     /// missing or cannot be read covers nothing.
     pub fn read(root: &Path) -> Self {
         let file = root.join(IGNORE_FILE);

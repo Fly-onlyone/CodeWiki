@@ -15,7 +15,7 @@ pub enum Kept {
     /// exactly this folder, whose removal would not let agents in.
     Under(PathBuf),
     /// Nothing covers the folder, but this entry lies inside it, so agents
-    /// get no CodeWiki for the project.
+    /// get no CodeLore for the project.
     Contains(PathBuf),
 }
 
@@ -108,12 +108,12 @@ pub struct HomeInput<'a> {
 pub fn home_page(home: &HomeInput) -> Doc {
     // Home fills the window, so it carries the app's name, as a welcome
     // screen does.
-    let mut doc = Doc::new("CodeWiki").lead("Open a project, or pick up one you opened before.");
+    let mut doc = Doc::new("CodeLore").lead("Open a project, or pick up one you opened before.");
     doc.push(Block::Logo);
     if let Some(version) = home.update {
         doc.push(Block::Alert {
             tone: Tone::Info,
-            text: format!("CodeWiki {version} is available."),
+            text: format!("CodeLore {version} is available."),
             button: Some((format!("Update to {version}"), Action::InstallUpdate)),
         });
     }

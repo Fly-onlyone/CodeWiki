@@ -1,5 +1,5 @@
 //! The file-level map: units and folders for source files of a language
-//! CodeWiki has no parser for.
+//! CodeLore has no parser for.
 //!
 //! A file counts when [`Language::file_level_name`] names its language. Such a
 //! file has a folder, a language and a size in lines, and nothing else is
@@ -240,7 +240,7 @@ impl FileMap {
             "a"
         };
         format!(
-            "**{repo_name}** is {article} {headline} codebase of {} and {}, mapped at file level: CodeWiki has no parser for {names} yet. {tail}",
+            "**{repo_name}** is {article} {headline} codebase of {} and {}, mapped at file level: CodeLore has no parser for {names} yet. {tail}",
             count(self.total.folders(), "folder"),
             count(self.total.files, "source file"),
         )
@@ -250,7 +250,7 @@ impl FileMap {
     pub fn mixed_sentence(&self) -> String {
         let files = self.total.files;
         format!(
-            "{} in {} {} mapped at file level: CodeWiki has no parser for them yet.",
+            "{} in {} {} mapped at file level: CodeLore has no parser for them yet.",
             count(files, "source file"),
             self.total.names_up_to(MAX_LANGUAGES_ALL),
             if files == 1 { "is" } else { "are" },
@@ -1017,7 +1017,7 @@ mod tests {
         let home = two.home_summary("ta", "Tail.");
         assert_eq!(
             home,
-            "**ta** is a Swift and AXAML codebase of 2 folders and 4 source files, mapped at file level: CodeWiki has no parser for Swift and AXAML yet. Tail."
+            "**ta** is a Swift and AXAML codebase of 2 folders and 4 source files, mapped at file level: CodeLore has no parser for Swift and AXAML yet. Tail."
         );
         let many = map(
             &[
@@ -1036,7 +1036,7 @@ mod tests {
         // The headline names two, the parser sentence all.
         assert_eq!(
             many.home_summary("x", "T."),
-            "**x** is a Lua and Ruby codebase of 1 folder and 5 source files, mapped at file level: CodeWiki has no parser for Lua, Ruby, SQL, Shell, and Zig yet. T."
+            "**x** is a Lua and Ruby codebase of 1 folder and 5 source files, mapped at file level: CodeLore has no parser for Lua, Ruby, SQL, Shell, and Zig yet. T."
         );
     }
 }

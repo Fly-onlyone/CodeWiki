@@ -1,12 +1,15 @@
 {
   "name": "codewiki",
-  "description": "CodeWiki's plugin for Claude Code, as the Windows package installs it.",
+  "description": "CodeLore's plugin for Claude Code, as the Windows package installs it.",
   "owner": {
-    "name": "CodeWiki contributors"
+    "name": "CodeLore contributors"
+  },
+  "renames": {
+    "codewiki": "codelore"
   },
   "plugins": [
     {
-      "name": "codewiki",
+      "name": "codelore",
       "source": "./claude-code",
       "description": "Maintained wiki and structural index of the repository, served to Claude Code over MCP."
     }

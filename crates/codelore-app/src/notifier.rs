@@ -274,10 +274,10 @@ mod tests {
 
     #[test]
     fn a_tag_is_short_and_the_same_for_the_same_notice() {
-        let tag = windows_tag("review:codewiki-e48ec587");
+        let tag = windows_tag("review:codelore-e48ec587");
         assert_eq!(tag.len(), 16);
         assert!(tag.chars().all(|c| c.is_ascii_hexdigit()));
-        assert_eq!(tag, windows_tag("review:codewiki-e48ec587"));
+        assert_eq!(tag, windows_tag("review:codelore-e48ec587"));
         assert_ne!(tag, windows_tag("review:demo-64c61950"));
         // A long key still fits Windows' 64 characters.
         assert_eq!(windows_tag(&"k".repeat(500)).len(), 16);

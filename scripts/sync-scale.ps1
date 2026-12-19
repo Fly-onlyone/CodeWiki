@@ -5,8 +5,8 @@ Measures how the time and the memory of a sync grow with the size of a repositor
 
 .DESCRIPTION
 For each shape of repository the script generates it at growing sizes, and at each size runs
-`codewiki init`, `codewiki update` with nothing changed, `codewiki update` after one file
-changed, `codewiki tests`, `codewiki impacted-tests <file>` and `codewiki check`. It records the
+`codelore init`, `codelore update` with nothing changed, `codelore update` after one file
+changed, `codelore tests`, `codelore impacted-tests <file>` and `codelore check`. It records the
 processor time and the peak memory of each command.
 
 A measure that doubles when the repository doubles is in step with it. One that grows four
@@ -26,11 +26,11 @@ freshly written files depend on the antivirus and on free memory, and vary sever
 between identical runs. The memory is the higher of the peak working set and the peak commit.
 
 Everything is written under <Work>\cw-sync-scale and deleted at the end. The settings and the
-index of the runs go there too (CODEWIKI_DATA_DIR, APPDATA), never to the user's own.
+index of the runs go there too (CODELORE_DATA_DIR, APPDATA), never to the user's own.
 
 .PARAMETER Exe
-The program to measure. Default: target\release\codewiki.exe of this repository
-(`cargo build --release -p codewiki`). A debug build is several times slower and proves little.
+The program to measure. Default: target\release\codelore.exe of this repository
+(`cargo build --release -p codelore`). A debug build is several times slower and proves little.
 
 .PARAMETER Shape
 The shapes to run. Default: all of them. -List prints them.
@@ -528,8 +528,8 @@ if ($List) {
 }
 
 # ---------------------------------------------------------------- set-up
-if (-not $Exe) { $Exe = Join-Path $repo "target\release\codewiki.exe" }
-if (-not (Test-Path $Exe)) { throw "no program at ${Exe}: build it with 'cargo build --release -p codewiki', or pass -Exe" }
+if (-not $Exe) { $Exe = Join-Path $repo "target\release\codelore.exe" }
+if (-not (Test-Path $Exe)) { throw "no program at ${Exe}: build it with 'cargo build --release -p codelore', or pass -Exe" }
 $Exe = (Resolve-Path $Exe).Path
 # `pwsh -File` hands a list over as one text, "a,b": split it here.
 $wanted = if ($Shape) { @($Shape | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) } else { @($shapes.Keys) }
@@ -609,11 +609,11 @@ function Invoke-Measured([string]$Dir, [string[]]$Arguments) {
     $start.CreateNoWindow = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
-    $start.Environment["CODEWIKI_DATA_DIR"] = "$root\data"
+    $start.Environment["CODELORE_DATA_DIR"] = "$root\data"
     $start.Environment["APPDATA"] = "$root\appdata"
-    $start.Environment["CODEWIKI_LOG"] = "info"
+    $start.Environment["CODELORE_LOG"] = "info"
     [void]$start.Environment.Remove("SENTRY_DSN")
-    [void]$start.Environment.Remove("CODEWIKI_LOG_DIR")
+    [void]$start.Environment.Remove("CODELORE_LOG_DIR")
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $process = [System.Diagnostics.Process]::Start($start)
     $handle = $process.Handle

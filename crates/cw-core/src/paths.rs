@@ -7,30 +7,30 @@ use crate::DEV_BUILD;
 use crate::hash::sha256_hex;
 
 /// Environment variable that overrides the data directory (used in Docker).
-pub const DATA_DIR_ENV: &str = "CODEWIKI_DATA_DIR";
+pub const DATA_DIR_ENV: &str = "CODELORE_DATA_DIR";
 
-/// The name of CodeWiki's folders under `%LOCALAPPDATA%` and `%APPDATA%`. A
+/// The name of CodeLore's folders under `%LOCALAPPDATA%` and `%APPDATA%`. A
 /// development build has folders of its own ([`crate::DEV_BUILD`]): a run
 /// from the sources would otherwise use, and on Quit stop, the backend of an
-/// installed CodeWiki, and read and write its index and settings.
+/// installed CodeLore, and read and write its index and settings.
 pub const APP_FOLDER: &str = if DEV_BUILD {
-    "CodeWiki-Dev"
+    "CodeLore-Dev"
 } else {
-    "CodeWiki"
+    "CodeLore"
 };
 
 /// [`APP_FOLDER`] as it is spelled under `$XDG_DATA_HOME` and `~/.local/share`.
 const UNIX_FOLDER: &str = if DEV_BUILD {
-    "codewiki-dev"
+    "codelore-dev"
 } else {
-    "codewiki"
+    "codelore"
 };
 
 /// Directory for indexes and backend state.
 ///
-/// `CODEWIKI_DATA_DIR` when set, otherwise `%LOCALAPPDATA%\CodeWiki` on
-/// Windows and `$XDG_DATA_HOME/codewiki` or `~/.local/share/codewiki` elsewhere.
-/// A development build uses `CodeWiki-Dev` and `codewiki-dev` instead
+/// `CODELORE_DATA_DIR` when set, otherwise `%LOCALAPPDATA%\CodeLore` on
+/// Windows and `$XDG_DATA_HOME/codelore` or `~/.local/share/codelore` elsewhere.
+/// A development build uses `CodeLore-Dev` and `codelore-dev` instead
 /// ([`APP_FOLDER`]).
 pub fn data_dir() -> PathBuf {
     data_dir_from(|name| std::env::var_os(name))
@@ -53,7 +53,7 @@ fn data_dir_from(env: impl Fn(&str) -> Option<OsString>) -> PathBuf {
             .join(".local")
             .join("share")
             .join(UNIX_FOLDER),
-        None => PathBuf::from(".codewiki-data"),
+        None => PathBuf::from(".codelore-data"),
     }
 }
 
@@ -145,16 +145,16 @@ mod tests {
     #[cfg(debug_assertions)]
     #[test]
     fn a_development_build_keeps_folders_and_a_name_of_its_own() {
-        assert_eq!(APP_FOLDER, "CodeWiki-Dev");
-        assert_eq!(UNIX_FOLDER, "codewiki-dev");
-        assert_eq!(crate::APP_NAME, "CodeWiki Dev");
+        assert_eq!(APP_FOLDER, "CodeLore-Dev");
+        assert_eq!(UNIX_FOLDER, "codelore-dev");
+        assert_eq!(crate::APP_NAME, "CodeLore Dev");
     }
 
     #[cfg(not(debug_assertions))]
     #[test]
     fn a_release_build_uses_the_installed_folders_and_name() {
-        assert_eq!(APP_FOLDER, "CodeWiki");
-        assert_eq!(UNIX_FOLDER, "codewiki");
-        assert_eq!(crate::APP_NAME, "CodeWiki");
+        assert_eq!(APP_FOLDER, "CodeLore");
+        assert_eq!(UNIX_FOLDER, "codelore");
+        assert_eq!(crate::APP_NAME, "CodeLore");
     }
 }

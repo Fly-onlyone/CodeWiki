@@ -1,4 +1,4 @@
-//! `codewiki hook tool-use`: what an agent is told before a tool call.
+//! `codelore hook tool-use`: what an agent is told before a tool call.
 
 use std::path::PathBuf;
 
@@ -8,7 +8,7 @@ use super::{HookAgent, HookPlace, hook_input_up_to};
 /// things, each for each agent of the session (`cw_core::hook_briefed`):
 ///
 /// 1. Claude Code only: when the call works in another project that has a
-///    wiki, tell the agent what CodeWiki knows of it ([`other_project_hook`]).
+///    wiki, tell the agent what CodeLore knows of it ([`other_project_hook`]).
 /// 2. Both hosts, in the session's own project when it has a wiki and the
 ///    owner's switch is on (`cw_core::agent_facts`): at the agent's first edit
 ///    of a file, a card of what the wiki's note says about it, and at its first
@@ -85,7 +85,7 @@ fn print_context(text: &str) {
 
 /// The call works in `root`, another project than the session's `own`: when it
 /// has a wiki and was not judged before for this agent, tell the agent what
-/// CodeWiki knows of it. Silent for a folder kept from coding agents, a state
+/// CodeLore knows of it. Silent for a folder kept from coding agents, a state
 /// that cannot be kept, a root another hook of the same moment kept first, a
 /// linked worktree, and any error. No git call is made before the last two
 /// checks.
@@ -409,7 +409,7 @@ fn edit_facts(
 /// Whether the backend's part of a card is not asked for: the session works
 /// in a linked git worktree, a card is of a file of one, or the backend that
 /// is named is on another machine (it does not see this machine's folders).
-/// The last is told from `CODEWIKI_URL` and the app's settings, with no
+/// The last is told from `CODELORE_URL` and the app's settings, with no
 /// network call; a backend named by a loopback address is this machine's.
 fn backend_skipped(own: &HookPlace, cards: &[&Edited]) -> bool {
     own.in_worktree()
@@ -421,7 +421,7 @@ fn backend_skipped(own: &HookPlace, cards: &[&Edited]) -> bool {
 
 /// The variable that sets, in milliseconds, how long the hook waits for the
 /// backend's part of a card.
-const BACKEND_BUDGET_ENV: &str = "CODEWIKI_HOOK_BACKEND_MS";
+const BACKEND_BUDGET_ENV: &str = "CODELORE_HOOK_BACKEND_MS";
 
 /// How long the hook waits in all for the backend's part of a card:
 /// `cw_wiki::briefing::BACKEND_BUDGET`, or the milliseconds that

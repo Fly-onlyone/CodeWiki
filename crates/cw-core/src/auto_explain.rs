@@ -2,7 +2,7 @@
 //!
 //! When it is on, coding agents explain the waiting wiki notes on their own at
 //! the start of a session. One small text file in the data directory holds the
-//! switch. `codewiki hook session-start` and the desktop app read it; the app
+//! switch. `codelore hook session-start` and the desktop app read it; the app
 //! changes it. It is on by default. A file that cannot be read or understood
 //! means off, so a broken file never spends anyone's allowance.
 //!

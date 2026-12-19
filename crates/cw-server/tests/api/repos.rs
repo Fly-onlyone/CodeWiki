@@ -87,7 +87,7 @@ async fn backend_status_needs_the_token_and_counts_only_bridge_calls() {
     let (_, health) = h.call("GET", "/v1/health", None, None).await;
     assert_eq!(
         health,
-        json!({ "status": "ok", "name": "codewiki", "version": cw_core::VERSION })
+        json!({ "status": "ok", "name": "codelore", "version": cw_core::VERSION })
     );
 }
 
@@ -196,8 +196,8 @@ async fn a_line_from_a_newer_version_does_not_hide_the_other_notes() {
     let id = repo["id"].as_str().unwrap().to_string();
     h.post(&format!("/v1/repos/{id}/update"), None).await;
 
-    // A newer CodeWiki wrote a note of a kind this version does not know.
-    let jsonl = h.repo.path().join("obsidian/.codewiki/notes.jsonl");
+    // A newer CodeLore wrote a note of a kind this version does not know.
+    let jsonl = h.repo.path().join("obsidian/.codelore/notes.jsonl");
     let text = fs::read_to_string(&jsonl).unwrap();
     let first = text.lines().next().unwrap();
     let future = first.replacen(r#""id":""#, r#""id":"future-"#, 1);

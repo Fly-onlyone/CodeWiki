@@ -1,6 +1,6 @@
 [package]
 name = "cw-graph"
-description = "Graph construction, metrics, community detection and layout for CodeWiki"
+description = "Graph construction, metrics, community detection and layout for CodeLore"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

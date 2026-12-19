@@ -1,9 +1,9 @@
 {
-  "name": "codewiki",
+  "name": "codelore",
   "version": "0.10.1",
-  "description": "Gives Claude Code a maintained wiki and structural index of the repository through the CodeWiki backend.",
+  "description": "Gives Claude Code a maintained wiki and structural index of the repository through the CodeLore backend.",
   "author": {
-    "name": "CodeWiki contributors"
+    "name": "CodeLore contributors"
   },
   "license": "Apache-2.0",
   "keywords": ["wiki", "documentation", "code-intelligence", "mcp"]

@@ -82,7 +82,7 @@ fn close_journal(install: &Path) {
 
 /// The folder and program of the removed graphics-card embedding worker.
 const OLD_CUDA_DIR: &str = "cuda";
-const OLD_CUDA_WORKER: &str = "codewiki-embed-cuda.exe";
+const OLD_CUDA_WORKER: &str = "codelore-embed-cuda.exe";
 
 fn remove(path: &Path) -> std::io::Result<()> {
     if path.is_dir() {
@@ -192,7 +192,7 @@ pub fn swap(install: &Path, stage: &Path) -> Result<(), String> {
         }
         // The journal stays: the next start tries again.
         return Err(format!(
-            "{e}; then could not put back {}; the next start of CodeWiki tries again",
+            "{e}; then could not put back {}; the next start of CodeLore tries again",
             failed.join("; ")
         ));
     }
@@ -280,7 +280,7 @@ pub fn leftovers(install: &Path) -> Vec<String> {
     names
 }
 
-/// For `codewiki.exe.old` or `codewiki.exe.old2`, the name it replaced.
+/// For `codelore.exe.old` or `codelore.exe.old2`, the name it replaced.
 fn replaced_name(file_name: &str) -> Option<&str> {
     let (name, suffix) = file_name.rsplit_once(".old")?;
     (!name.is_empty() && suffix.bytes().all(|b| b.is_ascii_digit())).then_some(name)
@@ -328,7 +328,7 @@ mod tests {
     /// which adds a file and carries the installer.
     fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
-        let install = dir.path().join("CodeWiki");
+        let install = dir.path().join("CodeLore");
         let stage = install.join(UPDATE_DIR).join("2.0.0").join("stage");
         for root in [&install, &stage] {
             let version = if root == &install { "1" } else { "2" };
@@ -349,8 +349,8 @@ mod tests {
         let (_dir, install, stage) = fixture();
         swap(&install, &stage).unwrap();
         let files = snapshot(&install);
-        assert_eq!(files["codewiki.exe"], "2");
-        assert_eq!(files["codewiki.exe.old"], "1");
+        assert_eq!(files["codelore.exe"], "2");
+        assert_eq!(files["codelore.exe.old"], "1");
         assert_eq!(files["plugins/claude/plugin.json"], "2");
         assert_eq!(files["plugins.old/claude/plugin.json"], "1");
         // A file new in this release is installed too.
@@ -365,9 +365,9 @@ mod tests {
             leftovers(&install),
             [
                 ".update",
-                "codewiki-app.exe.old",
-                "codewiki-mcp.exe.old",
-                "codewiki.exe.old",
+                "codelore-app.exe.old",
+                "codelore-mcp.exe.old",
+                "codelore.exe.old",
                 "plugins.old",
                 "uninstall.ps1.old"
             ]
@@ -377,13 +377,13 @@ mod tests {
         let report = recover_and_clean(&install);
         assert!(leftovers(&install).is_empty());
         assert!(
-            report.iter().any(|line| line == "deleted codewiki.exe.old"),
+            report.iter().any(|line| line == "deleted codelore.exe.old"),
             "{report:?}"
         );
         let files = snapshot(&install);
         assert!(files.keys().all(|name| !name.contains(".old")), "{files:?}");
         assert!(!install.join(UPDATE_DIR).exists());
-        assert_eq!(files["codewiki-app.exe"], "2");
+        assert_eq!(files["codelore-app.exe"], "2");
     }
 
     #[test]
@@ -397,17 +397,17 @@ mod tests {
             report.iter().all(|line| !line.contains("undid")),
             "{report:?}"
         );
-        assert_eq!(snapshot(&install)["codewiki.exe"], "2");
+        assert_eq!(snapshot(&install)["codelore.exe"], "2");
         assert!(!journal_path(&install).exists());
     }
 
     #[test]
     fn a_stale_old_file_is_replaced() {
         let (_dir, install, stage) = fixture();
-        write(&install, "codewiki.exe.old", "0");
+        write(&install, "codelore.exe.old", "0");
         swap(&install, &stage).unwrap();
         assert_eq!(
-            fs::read_to_string(install.join("codewiki.exe.old")).unwrap(),
+            fs::read_to_string(install.join("codelore.exe.old")).unwrap(),
             "1"
         );
     }
@@ -432,7 +432,7 @@ mod tests {
         assert_eq!(snapshot(&install), before);
         assert!(!journal_path(&install).exists());
         // The package is still there to try again.
-        assert!(stage.join("codewiki.exe").is_file());
+        assert!(stage.join("codelore.exe").is_file());
     }
 
     #[test]
@@ -443,16 +443,16 @@ mod tests {
         // recorded but not made.
         let moves = vec![
             Move {
-                from: install.join("codewiki-app.exe"),
-                to: install.join("codewiki-app.exe.old"),
+                from: install.join("codelore-app.exe"),
+                to: install.join("codelore-app.exe.old"),
             },
             Move {
-                from: stage.join("codewiki-app.exe"),
-                to: install.join("codewiki-app.exe"),
+                from: stage.join("codelore-app.exe"),
+                to: install.join("codelore-app.exe"),
             },
             Move {
-                from: install.join("codewiki-mcp.exe"),
-                to: install.join("codewiki-mcp.exe.old"),
+                from: install.join("codelore-mcp.exe"),
+                to: install.join("codelore-mcp.exe.old"),
             },
         ];
         fs::rename(&moves[0].from, &moves[0].to).unwrap();
@@ -469,14 +469,14 @@ mod tests {
     fn an_old_file_without_its_replacement_is_put_back() {
         let (_dir, install, _stage) = fixture();
         fs::rename(
-            install.join("codewiki.exe"),
-            install.join("codewiki.exe.old"),
+            install.join("codelore.exe"),
+            install.join("codelore.exe.old"),
         )
         .unwrap();
         let report = recover_and_clean(&install);
-        assert!(report.contains(&"put codewiki.exe.old back as codewiki.exe".to_string()));
+        assert!(report.contains(&"put codelore.exe.old back as codelore.exe".to_string()));
         assert_eq!(
-            fs::read_to_string(install.join("codewiki.exe")).unwrap(),
+            fs::read_to_string(install.join("codelore.exe")).unwrap(),
             "1"
         );
     }
@@ -484,7 +484,7 @@ mod tests {
     #[test]
     fn the_old_cuda_worker_folder_is_removed() {
         let (_dir, install, _stage) = fixture();
-        write(&install, "cuda/codewiki-embed-cuda.exe", "w");
+        write(&install, "cuda/codelore-embed-cuda.exe", "w");
         write(&install, "cuda/cublas64_13.dll", "d");
         let report = recover_and_clean(&install);
         assert!(report.contains(&"cuda".to_string()), "{report:?}");
@@ -502,10 +502,10 @@ mod tests {
 
     #[test]
     fn names_of_old_files() {
-        assert_eq!(replaced_name("codewiki.exe.old"), Some("codewiki.exe"));
-        assert_eq!(replaced_name("codewiki.exe.old12"), Some("codewiki.exe"));
+        assert_eq!(replaced_name("codelore.exe.old"), Some("codelore.exe"));
+        assert_eq!(replaced_name("codelore.exe.old12"), Some("codelore.exe"));
         assert_eq!(replaced_name("plugins.old"), Some("plugins"));
-        assert_eq!(replaced_name("codewiki.exe"), None);
+        assert_eq!(replaced_name("codelore.exe"), None);
         assert_eq!(replaced_name("notes.older"), None);
         assert_eq!(replaced_name(".old"), None);
     }

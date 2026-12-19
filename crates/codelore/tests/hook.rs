@@ -1,4 +1,4 @@
-//! `codewiki hook session-start` as an agent host runs it: it briefs, and it
+//! `codelore hook session-start` as an agent host runs it: it briefs, and it
 //! never fails.
 
 use std::path::Path;
@@ -16,10 +16,10 @@ mod worktree_backend;
 /// The binary, with no backend named by the machine's environment and the
 /// default wait for the backend: a test names its own or none.
 fn bin() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_codewiki"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_codelore"));
     command
-        .env_remove("CODEWIKI_URL")
-        .env_remove("CODEWIKI_TOKEN")
+        .env_remove("CODELORE_URL")
+        .env_remove("CODELORE_TOKEN")
         .env_remove(BACKEND_WAIT.0);
     command
 }
@@ -30,19 +30,19 @@ fn bin() -> Command {
 /// the other tests of this binary on every core), and the card then comes
 /// without that answer, so such a test must not depend on it. A stand-in that
 /// answers does so in a few milliseconds; one that fails ends the wait at once.
-const BACKEND_WAIT: (&str, &str) = ("CODEWIKI_HOOK_BACKEND_MS", "10000");
+const BACKEND_WAIT: (&str, &str) = ("CODELORE_HOOK_BACKEND_MS", "10000");
 
 /// Run the binary in `dir` against its own data folder `data`, so no test
 /// reads the developer's real settings or list of closed folders.
-fn codewiki(dir: &Path, data: &Path, args: &[&str]) -> Output {
+fn codelore(dir: &Path, data: &Path, args: &[&str]) -> Output {
     bin()
         .current_dir(dir)
         .args(args)
-        .env("CODEWIKI_DATA_DIR", data)
+        .env("CODELORE_DATA_DIR", data)
         // The host's project folder must not leak into the test.
         .env_remove("CLAUDE_PROJECT_DIR")
         .output()
-        .expect("the codewiki binary runs")
+        .expect("the codelore binary runs")
 }
 
 fn stdout(output: &Output) -> String {
@@ -53,7 +53,7 @@ fn stdout(output: &Output) -> String {
 fn briefs_an_agent_in_a_repository_without_a_wiki() {
     let dir = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
-    let output = codewiki(dir.path(), data.path(), &["hook", "session-start"]);
+    let output = codelore(dir.path(), data.path(), &["hook", "session-start"]);
     assert!(output.status.success());
     let text = stdout(&output);
     assert!(text.contains("no wiki has been generated"), "{text}");
@@ -82,10 +82,10 @@ fn briefs_from_a_subfolder_of_a_repository_with_a_wiki() {
     let init = bin()
         .current_dir(dir.path())
         .arg("init")
-        .env("CODEWIKI_DATA_DIR", data.path())
+        .env("CODELORE_DATA_DIR", data.path())
         // No model and no embedding service: the structural wiki is enough.
-        .env_remove("CODEWIKI_LLM")
-        .env_remove("CODEWIKI_EMBED")
+        .env_remove("CODELORE_LLM")
+        .env_remove("CODELORE_EMBED")
         .output()
         .unwrap();
     assert!(
@@ -94,7 +94,7 @@ fn briefs_from_a_subfolder_of_a_repository_with_a_wiki() {
         String::from_utf8_lossy(&init.stderr)
     );
 
-    let output = codewiki(
+    let output = codelore(
         &dir.path().join("src"),
         data.path(),
         &["hook", "session-start"],
@@ -123,18 +123,18 @@ fn never_fails_and_prints_nothing_on_an_error() {
         &["hook", "stop", "--unknown-flag"],
         &["hook", "stop", "--agent", "bogus"],
     ] {
-        let output = codewiki(dir.path(), data.path(), args);
+        let output = codelore(dir.path(), data.path(), args);
         assert!(output.status.success(), "{args:?}");
         assert!(output.stdout.is_empty(), "{args:?}: {}", stdout(&output));
     }
     // A broken manifest is an error like any other.
-    std::fs::create_dir_all(dir.path().join("obsidian/.codewiki")).unwrap();
+    std::fs::create_dir_all(dir.path().join("obsidian/.codelore")).unwrap();
     std::fs::write(
-        dir.path().join("obsidian/.codewiki/manifest.json"),
+        dir.path().join("obsidian/.codelore/manifest.json"),
         "{ nope",
     )
     .unwrap();
-    let output = codewiki(dir.path(), data.path(), &["hook", "session-start"]);
+    let output = codelore(dir.path(), data.path(), &["hook", "session-start"]);
     assert!(output.status.success());
     assert!(output.stdout.is_empty(), "{}", stdout(&output));
     let output = hook_with_stdin(dir.path(), data.path(), &["hook", "stop"], TURN_END);
@@ -160,9 +160,9 @@ fn project_with_wiki(data: &Path) -> tempfile::TempDir {
     let init = bin()
         .current_dir(dir.path())
         .arg("init")
-        .env("CODEWIKI_DATA_DIR", data)
-        .env_remove("CODEWIKI_LLM")
-        .env_remove("CODEWIKI_EMBED")
+        .env("CODELORE_DATA_DIR", data)
+        .env_remove("CODELORE_LLM")
+        .env_remove("CODELORE_EMBED")
         .output()
         .unwrap();
     assert!(
@@ -188,7 +188,7 @@ fn a_listed_project_gets_no_briefing() {
     let data = tempfile::tempdir().unwrap();
     let project = project_with_wiki(data.path());
     close_folders(data.path(), &[project.path()]);
-    let output = codewiki(project.path(), data.path(), &["hook", "session-start"]);
+    let output = codelore(project.path(), data.path(), &["hook", "session-start"]);
     assert!(output.status.success());
     assert!(output.stdout.is_empty(), "{}", stdout(&output));
 }
@@ -198,7 +198,7 @@ fn a_listed_parent_silences_a_subfolder() {
     let data = tempfile::tempdir().unwrap();
     let project = project_with_wiki(data.path());
     close_folders(data.path(), &[project.path()]);
-    let output = codewiki(
+    let output = codelore(
         &project.path().join("src"),
         data.path(),
         &["hook", "session-start"],
@@ -213,7 +213,7 @@ fn a_listed_vault_root_silences_the_hook() {
     let project = project_with_wiki(data.path());
     std::fs::create_dir(project.path().join("src/inner")).unwrap();
     close_folders(data.path(), &[project.path()]);
-    let output = codewiki(
+    let output = codelore(
         &project.path().join("src/inner"),
         data.path(),
         &["hook", "session-start"],
@@ -227,7 +227,7 @@ fn a_project_that_holds_a_listed_folder_gets_no_briefing() {
     let data = tempfile::tempdir().unwrap();
     let project = project_with_wiki(data.path());
     close_folders(data.path(), &[&project.path().join("src")]);
-    let output = codewiki(project.path(), data.path(), &["hook", "session-start"]);
+    let output = codelore(project.path(), data.path(), &["hook", "session-start"]);
     assert!(output.status.success());
     assert!(output.stdout.is_empty(), "{}", stdout(&output));
 }
@@ -239,7 +239,7 @@ fn a_vault_root_that_holds_a_listed_folder_silences_the_hook() {
     // The session starts in `docs`; the vault root above it holds `src`.
     std::fs::create_dir(project.path().join("docs")).unwrap();
     close_folders(data.path(), &[&project.path().join("src")]);
-    let output = codewiki(
+    let output = codelore(
         &project.path().join("docs"),
         data.path(),
         &["hook", "session-start"],
@@ -253,7 +253,7 @@ fn a_broken_list_silences_the_hook() {
     let data = tempfile::tempdir().unwrap();
     let project = project_with_wiki(data.path());
     std::fs::write(data.path().join("agents-off.json"), "{").unwrap();
-    let output = codewiki(project.path(), data.path(), &["hook", "session-start"]);
+    let output = codelore(project.path(), data.path(), &["hook", "session-start"]);
     assert!(output.status.success());
     assert!(output.stdout.is_empty(), "{}", stdout(&output));
 }
@@ -264,7 +264,7 @@ fn an_unlisted_project_still_gets_its_briefing() {
     let project = project_with_wiki(data.path());
     let other = tempfile::tempdir().unwrap();
     close_folders(data.path(), &[other.path()]);
-    let output = codewiki(project.path(), data.path(), &["hook", "session-start"]);
+    let output = codelore(project.path(), data.path(), &["hook", "session-start"]);
     assert!(output.status.success());
     let text = stdout(&output);
     assert!(text.contains("Pending proposals: 0."), "{text}");
@@ -279,13 +279,13 @@ fn hook_with_stdin(dir: &Path, data: &Path, args: &[&str], stdin: &str) -> Outpu
     let mut child = bin()
         .current_dir(dir)
         .args(args)
-        .env("CODEWIKI_DATA_DIR", data)
+        .env("CODELORE_DATA_DIR", data)
         .env_remove("CLAUDE_PROJECT_DIR")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("the codewiki binary runs");
+        .expect("the codelore binary runs");
     // The hook may exit before it reads; a broken pipe is not a failure.
     let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
     child.wait_with_output().unwrap()
@@ -308,7 +308,7 @@ fn a_fresh_claude_code_session_is_ordered_to_launch_the_agent() {
         );
         assert!(output.status.success());
         let text = stdout(&output);
-        assert!(text.contains("`codewiki:note-writer`"), "{source}: {text}");
+        assert!(text.contains("`codelore:note-writer`"), "{source}: {text}");
         assert!(!text.contains(FACTS), "{text}");
     }
 }
@@ -467,13 +467,13 @@ fn a_worktree_inside_the_checkout_with_no_vault_gets_the_facts() {
     let mut child = bin()
         .current_dir(elsewhere.path())
         .args(["hook", "session-start"])
-        .env("CODEWIKI_DATA_DIR", data.path())
+        .env("CODELORE_DATA_DIR", data.path())
         .env("CLAUDE_PROJECT_DIR", &linked)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("the codewiki binary runs");
+        .expect("the codelore binary runs");
     let _ = child
         .stdin
         .take()
@@ -488,7 +488,7 @@ fn a_worktree_inside_the_checkout_with_no_vault_gets_the_facts() {
         "{text}"
     );
     assert!(
-        text.contains(FACTS) && !text.contains("codewiki:note-writer"),
+        text.contains(FACTS) && !text.contains("codelore:note-writer"),
         "{text}"
     );
 }
@@ -501,7 +501,7 @@ fn an_open_stdin_does_not_hold_the_session() {
     let mut child = bin()
         .current_dir(project.path())
         .args(["hook", "session-start"])
-        .env("CODEWIKI_DATA_DIR", data.path())
+        .env("CODELORE_DATA_DIR", data.path())
         .env_remove("CLAUDE_PROJECT_DIR")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -538,7 +538,7 @@ fn project_in_git(data: &Path) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"demo\"\n").unwrap();
-    std::fs::write(root.join(".codewikiignore"), "docs/guide/\n").unwrap();
+    std::fs::write(root.join(".codeloreignore"), "docs/guide/\n").unwrap();
     std::fs::create_dir(root.join("src")).unwrap();
     std::fs::write(
         root.join("src/lib.rs"),
@@ -562,9 +562,9 @@ fn sync(root: &Path, data: &Path) {
     let update = bin()
         .current_dir(root)
         .arg("update")
-        .env("CODEWIKI_DATA_DIR", data)
-        .env_remove("CODEWIKI_LLM")
-        .env_remove("CODEWIKI_EMBED")
+        .env("CODELORE_DATA_DIR", data)
+        .env_remove("CODELORE_LLM")
+        .env_remove("CODELORE_EMBED")
         .output()
         .unwrap();
     assert!(
@@ -606,7 +606,7 @@ fn changed(root: &Path) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-/// Run `codewiki hook tool-use` as Claude Code does for a session that started
+/// Run `codelore hook tool-use` as Claude Code does for a session that started
 /// in `project`, with `input` on stdin; the answer is what it printed.
 fn tool_use(project: &Path, data: &Path, input: &serde_json::Value) -> String {
     tool_use_as(project, data, &input.to_string(), &["hook", "tool-use"])
@@ -640,14 +640,14 @@ fn hook_run(
     let mut child = bin()
         .current_dir(dir)
         .args(args)
-        .env("CODEWIKI_DATA_DIR", data)
+        .env("CODELORE_DATA_DIR", data)
         .env_remove("CLAUDE_PROJECT_DIR")
         .envs(env.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("the codewiki binary runs");
+        .expect("the codelore binary runs");
     let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
     let output = child.wait_with_output().unwrap();
     assert!(output.status.success(), "{args:?}");
@@ -699,13 +699,13 @@ fn tool_use_writing(project: &Path, data: &Path, stdin: Vec<u8>) -> (String, boo
     let mut child = bin()
         .current_dir(project)
         .args(["hook", "tool-use"])
-        .env("CODEWIKI_DATA_DIR", data)
+        .env("CODELORE_DATA_DIR", data)
         .env("CLAUDE_PROJECT_DIR", project)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("the codewiki binary runs");
+        .expect("the codelore binary runs");
     let mut pipe = child.stdin.take().unwrap();
     // A writer of its own, as a host has: the hook may answer before the end.
     let writer = std::thread::spawn(move || pipe.write_all(&stdin).is_ok());
@@ -733,7 +733,7 @@ fn hand_made(count: usize) -> tempfile::TempDir {
     let root = dir.path();
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::create_dir_all(root.join("obsidian/01-Core")).unwrap();
-    std::fs::create_dir_all(root.join("obsidian/.codewiki")).unwrap();
+    std::fs::create_dir_all(root.join("obsidian/.codelore")).unwrap();
     let mut lines = String::new();
     for n in 0..count {
         let source = format!("pub fn file{n}() {{}}\n");
@@ -754,7 +754,7 @@ fn hand_made(count: usize) -> tempfile::TempDir {
         });
         lines.push_str(&format!("{entry}\n"));
     }
-    std::fs::write(root.join("obsidian/.codewiki/notes.jsonl"), lines).unwrap();
+    std::fs::write(root.join("obsidian/.codelore/notes.jsonl"), lines).unwrap();
     dir
 }
 
@@ -902,7 +902,7 @@ fn fake_backend(data: &Path, root: &Path, imported_by: &[&str], hang: bool) -> S
 /// just built can be slow (the machine scans it).
 fn warm_up() {
     let data = tempfile::tempdir().unwrap();
-    let output = codewiki(data.path(), data.path(), &["hook", "stats"]);
+    let output = codelore(data.path(), data.path(), &["hook", "stats"]);
     assert!(output.status.success());
 }
 

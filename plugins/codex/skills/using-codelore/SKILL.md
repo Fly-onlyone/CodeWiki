@@ -1,11 +1,11 @@
 ---
-name: using-codewiki
-description: Use when working in a repository that has a CodeWiki wiki (an `obsidian/` folder with `_HOME.md`, or a session briefing that starts with "CodeWiki:"), before exploring unfamiliar code, before editing a file or symbol, after a change, or when asked to write or refresh the wiki. Says which `codewiki` MCP tool to call at each step.
+name: using-codelore
+description: Use when working in a repository that has a CodeLore wiki (an `obsidian/` folder with `_HOME.md`, or a session briefing that starts with "CodeLore:"), before exploring unfamiliar code, before editing a file or symbol, after a change, or when asked to write or refresh the wiki. Says which `codelore` MCP tool to call at each step.
 ---
 
-# Using CodeWiki
+# Using CodeLore
 
-CodeWiki keeps a wiki of the repository in `obsidian/` and a structural index of the code. The `codewiki` MCP tools answer from both. They are faster and more complete than reading files one by one, so call them before you explore by hand.
+CodeLore keeps a wiki of the repository in `obsidian/` and a structural index of the code. The `codelore` MCP tools answer from both. They are faster and more complete than reading files one by one, so call them before you explore by hand.
 
 Every tool except `list_repos`, `get_workspace` and `close_project` takes an optional `repo` path. It defaults to the folder Codex runs in. `close_project` needs a `repo`.
 
@@ -20,19 +20,19 @@ Every tool except `list_repos`, `get_workspace` and `close_project` takes an opt
 | Before you change a file others depend on | `get_risk` for one file, `get_blast_radius` for what a change in behaviour reaches, `get_dependency_path` for how two symbols connect. |
 | After a change, before you finish | `get_change_risk` on the uncommitted changes, then `get_impacted_tests` for the tests to run. |
 | Code health questions | `get_hotspots`, `get_health`, `get_dead_code`, `get_coverage`, `get_security_findings`, `get_refactoring_plan`, `get_contracts`. |
-| Several repositories | `list_repos`, `get_workspace`. `open_project` adds a folder to CodeWiki's project list, `close_project` removes one; neither touches the folder. |
+| Several repositories | `list_repos`, `get_workspace`. `open_project` adds a folder to CodeLore's project list, `close_project` removes one; neither touches the folder. |
 
 ## Writing and refreshing the wiki
 
 - **No wiki yet.** `get_overview` says so, and the session briefing says "no wiki has been generated". Call `sync_wiki`. It indexes the repository and writes the wiki into `obsidian/`.
 - **Wiki behind the code.** The briefing says "The wiki is stale", or `get_overview` reports it. Call `sync_wiki` after substantial code changes, and before you rely on notes about code that just changed.
-- `sync_wiki` never overwrites a note a person edited. It turns the change it wanted to make into a proposal that waits for review in the CodeWiki app, or through `codewiki proposals`, `codewiki approve <id>` and `codewiki reject <id>`. Do not approve proposals yourself unless the user asks; the exception is auto review, when the session briefing orders the `review-proposals` skill.
+- `sync_wiki` never overwrites a note a person edited. It turns the change it wanted to make into a proposal that waits for review in the CodeLore app, or through `codelore proposals`, `codelore approve <id>` and `codelore reject <id>`. Do not approve proposals yourself unless the user asks; the exception is auto review, when the session briefing orders the `review-proposals` skill.
 
 ## Rules
 
-- If a CodeWiki tool answers that CodeWiki is turned off for this project, stop using CodeWiki's tools and the `codewiki` command for the rest of this session.
-- If a CodeWiki tool answers that CodeWiki is turned off for that repository, do not call CodeWiki tools for that repository again, and do not run the `codewiki` command on it.
-- Never edit `obsidian/.codewiki/`. It holds CodeWiki's manifest and proposals.
-- To change a note by hand, follow the `wiki-note-style` skill. A note you edit counts as edited by a person from then on: CodeWiki proposes changes to it instead of rewriting it.
-- To record a decision, run `codewiki decisions --new "<title>"` and fill in the note it creates.
-- A tool error that says the backend is not reachable usually means `codewiki-mcp` could not start one. Tell the user, and do not work around it by editing the wiki's files.
+- If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.
+- If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.
+- Never edit `obsidian/.codelore/`. It holds CodeLore's manifest and proposals.
+- To change a note by hand, follow the `wiki-note-style` skill. A note you edit counts as edited by a person from then on: CodeLore proposes changes to it instead of rewriting it.
+- To record a decision, run `codelore decisions --new "<title>"` and fill in the note it creates.
+- A tool error that says the backend is not reachable usually means `codelore-mcp` could not start one. Tell the user, and do not work around it by editing the wiki's files.

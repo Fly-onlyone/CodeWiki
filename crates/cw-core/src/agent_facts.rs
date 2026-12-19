@@ -2,7 +2,7 @@
 //! own project.
 //!
 //! One small text file in the data directory holds it. The desktop app
-//! changes it, and `codewiki hook tool-use` reads it at every call, so a
+//! changes it, and `codelore hook tool-use` reads it at every call, so a
 //! change takes effect without restarting an agent. When it is on, the hook
 //! gives an agent what the repository's wiki says about a file at the agent's
 //! first edit of it, and once reminds the agent of the search tools. Off, it

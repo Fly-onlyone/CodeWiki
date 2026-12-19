@@ -1,5 +1,5 @@
 //! A backend on another machine, or in Docker, that the user chose in the
-//! app instead of naming it with `CODEWIKI_URL`.
+//! app instead of naming it with `CODELORE_URL`.
 //!
 //! Its address and token are in `remote.json` in the data directory. Only
 //! clients write that file: the backend keeps its own settings in another
@@ -86,7 +86,7 @@ pub(crate) fn save_in(data_dir: &Path, url: &str, token: Option<&str>) -> Result
     let token = match token.map(str::trim).filter(|token| !token.is_empty()) {
         Some(token) => {
             let protected = secret::protect(token).map_err(|_| {
-                "this system cannot save the token; set CODEWIKI_URL and CODEWIKI_TOKEN instead"
+                "this system cannot save the token; set CODELORE_URL and CODELORE_TOKEN instead"
                     .to_string()
             })?;
             json!({ "dpapi": protected, "hint": secret::hint(token) })
@@ -135,7 +135,7 @@ mod tests {
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "codewiki-remote-{name}-{}-{:?}",
+            "codelore-remote-{name}-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));

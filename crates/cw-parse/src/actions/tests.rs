@@ -393,7 +393,7 @@ fn a_deeply_nested_file_gives_a_problem() {
 
 #[test]
 fn a_typical_pair_of_workflows_reads_as_it_is_written() {
-    const CI: &str = "name: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\nenv:\n  CARGO_TERM_COLOR: always\n\njobs:\n  check:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n    steps:\n      - uses: actions/checkout@v4\n      - run: cargo test --workspace --locked\n  deny:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: EmbarkStudios/cargo-deny-action@v2\n  wiki-check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo run --locked -p codewiki -- update\n";
+    const CI: &str = "name: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\nenv:\n  CARGO_TERM_COLOR: always\n\njobs:\n  check:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n    steps:\n      - uses: actions/checkout@v4\n      - run: cargo test --workspace --locked\n  deny:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: EmbarkStudios/cargo-deny-action@v2\n  wiki-check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo run --locked -p codelore -- update\n";
     const RELEASE: &str = "name: Release\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        required: true\n  push:\n    tags: ['v*']\njobs:\n  package:\n    runs-on: windows-latest\n    steps:\n      - run: ./scripts/package.ps1\n";
     let read = parse_workflow;
     let jobs = |workflow: &Workflow| -> Vec<(String, Vec<String>)> {

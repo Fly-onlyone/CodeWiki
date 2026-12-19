@@ -18,9 +18,9 @@ async fn settings_need_the_token_and_start_at_the_defaults() {
     );
     assert_eq!(
         settings["embed"]["model"],
-        json!({ "value": null, "source": "default", "env": "CODEWIKI_EMBED_MODEL", "default": null })
+        json!({ "value": null, "source": "default", "env": "CODELORE_EMBED_MODEL", "default": null })
     );
-    // CodeWiki calls no AI model: the settings of the writer it once had
+    // CodeLore calls no AI model: the settings of the writer it once had
     // are no settings.
     for retired in ["llm", "anthropic", "cliproxy"] {
         assert_eq!(settings.get(retired), None, "{retired}");
@@ -163,7 +163,7 @@ async fn a_change_that_cannot_be_applied_changes_nothing() {
             json!({ "paint": { "colour": "red" } }),
             "unknown setting 'paint.colour'",
         ),
-        // The writer CodeWiki once had is no setting any more.
+        // The writer CodeLore once had is no setting any more.
         (
             json!({ "llm": { "provider": "ollama" } }),
             "unknown setting 'llm.provider'",
@@ -201,11 +201,11 @@ async fn a_change_that_cannot_be_applied_changes_nothing() {
 
 /// An environment in which only the embedder's model is set.
 fn model_from_env(name: &str) -> Option<String> {
-    (name == "CODEWIKI_EMBED_MODEL").then(|| "env-model".to_string())
+    (name == "CODELORE_EMBED_MODEL").then(|| "env-model".to_string())
 }
 
 fn builtin_from_env(name: &str) -> Option<String> {
-    (name == "CODEWIKI_EMBED").then(|| "builtin".to_string())
+    (name == "CODELORE_EMBED").then(|| "builtin".to_string())
 }
 
 #[tokio::test]
@@ -222,12 +222,12 @@ async fn a_setting_given_by_the_environment_cannot_be_changed() {
     let settings = h.get("/v1/settings").await;
     assert_eq!(
         settings["embed"]["model"],
-        json!({ "value": "env-model", "source": "env", "env": "CODEWIKI_EMBED_MODEL", "default": null })
+        json!({ "value": "env-model", "source": "env", "env": "CODELORE_EMBED_MODEL", "default": null })
     );
     let (status, error) = h.refused(json!({ "embed": { "model": "other" } })).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(
-        error.contains("embed.model is set by the environment variable CODEWIKI_EMBED_MODEL"),
+        error.contains("embed.model is set by the environment variable CODELORE_EMBED_MODEL"),
         "{error}"
     );
     // The settings beside it can still be changed, and work with it.

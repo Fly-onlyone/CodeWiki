@@ -20,7 +20,7 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 
 use crate::status;
 
-/// The icon in the program's resources (`resources/codewiki.rc`).
+/// The icon in the program's resources (`resources/codelore.rc`).
 const ICON_RESOURCE: u16 = 1;
 /// How many repositories "Recent repositories" lists.
 pub const RECENT_ROWS: usize = 8;
@@ -356,11 +356,11 @@ mod tests {
 
     fn snapshot() -> Snapshot {
         Snapshot {
-            repo: Some("CodeWiki".into()),
+            repo: Some("CodeLore".into()),
             state: "Idle".into(),
             mcp: "active".into(),
             can_sync: true,
-            recent: vec![r"D:\code\CodeWiki".into(), r"D:\code\other".into()],
+            recent: vec![r"D:\code\CodeLore".into(), r"D:\code\other".into()],
             update: None,
         }
     }
@@ -381,7 +381,7 @@ mod tests {
     #[test]
     fn the_menu_starts_with_what_the_app_is_doing() {
         let rows = rows(&snapshot());
-        assert_eq!(rows[0], Row::Label("CodeWiki".into()));
+        assert_eq!(rows[0], Row::Label("CodeLore".into()));
         assert_eq!(rows[1], Row::Label("Idle".into()));
         assert_eq!(rows[2], Row::Label("MCP: active".into()));
         // With no newer release the fourth row names the version, greyed.

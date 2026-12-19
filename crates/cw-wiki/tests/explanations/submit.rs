@@ -108,7 +108,7 @@ fn a_submission_whose_record_cannot_be_saved_leaves_the_note_as_it_was() {
     sent.pictures = vec![picture("Gotchas", CALLOUT)];
 
     // A folder where the registry goes: the save of the record fails.
-    let registry = vault.join(".codewiki/registry.json");
+    let registry = vault.join(".codelore/registry.json");
     fs::remove_file(&registry).unwrap();
     fs::create_dir(&registry).unwrap();
     assert!(explanations::submit(root, PRICE, &sent).is_err());

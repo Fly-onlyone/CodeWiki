@@ -1,11 +1,11 @@
 //! A local log of what the tool-use hook told agents about their own project.
 //!
-//! `codewiki hook tool-use` adds one line to `hook-facts.log` in the data
+//! `codelore hook tool-use` adds one line to `hook-facts.log` in the data
 //! directory for each card, one-line note and reminder of the search tools it
 //! prints: the UTC date, the host, the kind, how many characters, how many
 //! milliseconds the hook took, and whether the card holds a part from the
 //! backend. No path, no note name and no text is written, and nothing is ever
-//! sent anywhere. `codewiki hook stats` prints the totals.
+//! sent anywhere. `codelore hook stats` prints the totals.
 //!
 //! The file is moved aside to `hook-facts.log.old` (one generation) when it
 //! grows over [`MAX_BYTES`]. A failure to write is the caller's to ignore: it
@@ -229,7 +229,7 @@ pub fn totals(text: &str) -> Vec<Total> {
         .collect()
 }
 
-/// What `codewiki hook stats` prints for the log text `text`.
+/// What `codelore hook stats` prints for the log text `text`.
 pub fn stats_text(text: &str) -> String {
     let totals = totals(text);
     if totals.is_empty() {

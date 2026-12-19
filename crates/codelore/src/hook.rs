@@ -1,4 +1,4 @@
-//! The three hooks of a coding agent's lifecycle, `codewiki hook ...`, and what they share.
+//! The three hooks of a coding agent's lifecycle, `codelore hook ...`, and what they share.
 
 mod tool_use;
 
@@ -262,7 +262,7 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
     }
 }
 
-/// What `codewiki hook stats` prints: the totals of the local log
+/// What `codelore hook stats` prints: the totals of the local log
 /// (`cw_core::hook_log`).
 fn stats_hook() {
     print!(

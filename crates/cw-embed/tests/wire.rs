@@ -106,7 +106,7 @@ fn ollama_lists_each_model_with_its_capabilities() {
     ]);
     let url: &'static str = Box::leak(url.into_boxed_str());
     let pairs: &'static [(&str, &str)] = Box::leak(Box::new([
-        ("CODEWIKI_EMBED", "ollama"),
+        ("CODELORE_EMBED", "ollama"),
         ("OLLAMA_HOST", url),
     ]));
     let listed = list_models(settings(pairs)).unwrap().unwrap();
@@ -137,7 +137,7 @@ fn an_ollama_model_whose_details_fail_is_still_listed() {
     ]);
     let url: &'static str = Box::leak(url.into_boxed_str());
     let pairs: &'static [(&str, &str)] = Box::leak(Box::new([
-        ("CODEWIKI_EMBED", "ollama"),
+        ("CODELORE_EMBED", "ollama"),
         ("OLLAMA_HOST", url),
     ]));
     let listed = list_models(settings(pairs)).unwrap().unwrap();
@@ -158,9 +158,9 @@ fn a_server_lists_with_its_token_and_path() {
     );
     let url: &'static str = Box::leak(format!("{url}/v1").into_boxed_str());
     let pairs: &'static [(&str, &str)] = Box::leak(Box::new([
-        ("CODEWIKI_EMBED", "lmstudio"),
-        ("CODEWIKI_LMSTUDIO_URL", url),
-        ("CODEWIKI_LMSTUDIO_KEY", "tok"),
+        ("CODELORE_EMBED", "lmstudio"),
+        ("CODELORE_LMSTUDIO_URL", url),
+        ("CODELORE_LMSTUDIO_KEY", "tok"),
     ]));
     let listed = list_models(settings(pairs)).unwrap().unwrap();
     assert_eq!(listed[0].loaded, Some(true));
@@ -172,7 +172,7 @@ fn a_server_lists_with_its_token_and_path() {
 #[test]
 fn providers_without_a_list_give_none() {
     for chosen in ["local", "none"] {
-        let pairs: &'static [(&str, &str)] = Box::leak(Box::new([("CODEWIKI_EMBED", chosen)]));
+        let pairs: &'static [(&str, &str)] = Box::leak(Box::new([("CODELORE_EMBED", chosen)]));
         assert!(list_models(settings(pairs)).unwrap().is_none());
     }
 }
@@ -186,8 +186,8 @@ fn a_server_that_does_not_answer_is_an_error_naming_it() {
     };
     let url: &'static str = Box::leak(closed.into_boxed_str());
     let pairs: &'static [(&str, &str)] = Box::leak(Box::new([
-        ("CODEWIKI_EMBED", "lmstudio"),
-        ("CODEWIKI_LMSTUDIO_URL", url),
+        ("CODELORE_EMBED", "lmstudio"),
+        ("CODELORE_LMSTUDIO_URL", url),
     ]));
     let error = list_models(settings(pairs)).unwrap_err().to_string();
     assert!(error.contains("LM Studio"), "{error}");
@@ -380,7 +380,7 @@ fn a_refused_token_says_which_setting_holds_it() {
     let e = OpenAiEmbedder::new(Server::LmStudio, &url, None, "m");
     let error = e.embed(&["a".into()]).unwrap_err().to_string();
     assert!(
-        error.contains("CODEWIKI_LMSTUDIO_KEY") && error.contains("token"),
+        error.contains("CODELORE_LMSTUDIO_KEY") && error.contains("token"),
         "{error}"
     );
     srv.join().unwrap();

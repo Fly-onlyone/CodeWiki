@@ -28,7 +28,7 @@ pub(crate) fn no_such_note(note: &str) -> String {
 #[tool_router(router = notes_tools, vis = "pub(crate)")]
 impl Bridge {
     #[tool(
-        description = "Read one wiki note, by note name or vault path: what the thing is for, where its source is, what each of its items does, its gotchas and what it depends on. While `How it works` is only the walk-through of calls that CodeWiki makes by rule, it is left out, since the code shows it; pass `full: true` to get it too. Once an agent explained that section, it is always included."
+        description = "Read one wiki note, by note name or vault path: what the thing is for, where its source is, what each of its items does, its gotchas and what it depends on. While `How it works` is only the walk-through of calls that CodeLore makes by rule, it is left out, since the code shows it; pass `full: true` to get it too. Once an agent explained that section, it is always included."
     )]
     pub(crate) async fn read_note(
         &self,
@@ -50,7 +50,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Re-index the repository and bring the wiki up to date with the working tree. Notes a human edited are never overwritten; changes to them are queued as proposals for review in the CodeWiki app."
+        description = "Re-index the repository and bring the wiki up to date with the working tree. Notes a human edited are never overwritten; changes to them are queued as proposals for review in the CodeLore app."
     )]
     pub(crate) async fn sync_wiki(
         &self,
@@ -65,7 +65,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "List the wiki notes that wait for you to explain them. CodeWiki writes each note's facts from the code; what the thing is for and how it works is yours to write. Notes whose explanation may be behind the code come first, then notes never explained. Narrow the list with `folder` or `files`. Pass `claim: true` when you will write the listed notes now: they are kept for you for 30 minutes and other agents get other notes. Then call get_note_brief for a note."
+        description = "List the wiki notes that wait for you to explain them. CodeLore writes each note's facts from the code; what the thing is for and how it works is yours to write. Notes whose explanation may be behind the code come first, then notes never explained. Narrow the list with `folder` or `files`. Pass `claim: true` when you will write the listed notes now: they are kept for you for 30 minutes and other agents get other notes. Then call get_note_brief for a note."
     )]
     pub(crate) async fn list_waiting_notes(
         &self,
@@ -123,7 +123,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Send the sections you wrote for one wiki note, with pictures where one explains more than text. Send only your sections; CodeWiki puts them into the note and keeps its facts. The answer is `saved`, or a list of faults to fix and send again, or a request to read the brief again. A note its owner edited is not written: your text is queued for the owner to review."
+        description = "Send the sections you wrote for one wiki note, with pictures where one explains more than text. Send only your sections; CodeLore puts them into the note and keeps its facts. The answer is `saved`, or a list of faults to fix and send again, or a request to read the brief again. A note its owner edited is not written: your text is queued for the owner to review."
     )]
     pub(crate) async fn submit_note(
         &self,

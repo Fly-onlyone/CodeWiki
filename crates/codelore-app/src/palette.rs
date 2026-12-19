@@ -158,7 +158,7 @@ pub fn actions() -> Vec<Entry> {
         ("Open folder…", Command::OpenFolder),
         ("Check for updates", Command::CheckUpdates),
         ("Open logs folder", Command::OpenLogs),
-        ("Quit CodeWiki", Command::Quit),
+        ("Quit CodeLore", Command::Quit),
     ]
     .into_iter()
     .map(|(label, command)| Entry::new(label, "Command", command))

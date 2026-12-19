@@ -26,10 +26,10 @@ static PROCESS_STATE: Mutex<()> = Mutex::new(());
 
 /// The variables a session sets, and puts back when it ends.
 const SESSION_VARS: [&str; 4] = [
-    "CODEWIKI_DATA_DIR",
+    "CODELORE_DATA_DIR",
     "CLAUDE_PROJECT_DIR",
-    "CODEWIKI_URL",
-    "CODEWIKI_TOKEN",
+    "CODELORE_URL",
+    "CODELORE_TOKEN",
 ];
 
 struct Session {
@@ -45,7 +45,7 @@ impl Session {
         Session::start_with(folder, data, project, None)
     }
 
-    /// [`Session::start`], with `backend` as `CODEWIKI_URL`: the bridge
+    /// [`Session::start`], with `backend` as `CODELORE_URL`: the bridge
     /// then talks to it and never starts a backend of its own.
     #[allow(unsafe_code)]
     fn start_with(
@@ -66,19 +66,19 @@ impl Session {
         std::env::set_current_dir(folder).unwrap();
         // SAFETY: every test that touches the environment holds PROCESS_STATE.
         unsafe {
-            std::env::set_var("CODEWIKI_DATA_DIR", data);
+            std::env::set_var("CODELORE_DATA_DIR", data);
             match project {
                 Some(dir) => std::env::set_var("CLAUDE_PROJECT_DIR", dir),
                 None => std::env::remove_var("CLAUDE_PROJECT_DIR"),
             }
             match backend {
                 Some(url) => {
-                    std::env::set_var("CODEWIKI_URL", url);
-                    std::env::set_var("CODEWIKI_TOKEN", "stand-in-token");
+                    std::env::set_var("CODELORE_URL", url);
+                    std::env::set_var("CODELORE_TOKEN", "stand-in-token");
                 }
                 None => {
-                    std::env::remove_var("CODEWIKI_URL");
-                    std::env::remove_var("CODEWIKI_TOKEN");
+                    std::env::remove_var("CODELORE_URL");
+                    std::env::remove_var("CODELORE_TOKEN");
                 }
             }
         }

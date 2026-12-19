@@ -1,6 +1,6 @@
 [package]
-name = "codewiki-app"
-description = "CodeWiki desktop app for Windows"
+name = "codelore-app"
+description = "CodeLore desktop app for Windows"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

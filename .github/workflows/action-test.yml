@@ -1,7 +1,7 @@
 name: Action
 
 # Tests the action in `action.yml` as another repository would use it: with a
-# released CodeWiki, on a small repository made here. `ci.yml` tests this
+# released CodeLore, on a small repository made here. `ci.yml` tests this
 # repository's own code; this workflow tests only the action's steps.
 on:
   push:
@@ -42,7 +42,7 @@ jobs:
           mkdir -p fixture/src fixture/tools
           cd fixture
           git init -q -b main
-          git config user.name "CodeWiki action test"
+          git config user.name "CodeLore action test"
           git config user.email "action-test@users.noreply.github.com"
           printf 'pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n' > src/lib.rs
           printf '[package]\nname = "fixture"\nversion = "0.1.0"\nedition = "2021"\n' > Cargo.toml
@@ -71,9 +71,9 @@ jobs:
           grep -q '"version"' "$REPORT"
           test "$CHANGED" = true
           test -f fixture/obsidian/_HOME.md
-          test -f fixture/obsidian/.codewiki/manifest.json
+          test -f fixture/obsidian/.codelore/manifest.json
           # The program is on PATH for later steps.
-          codewiki --version
+          codelore --version
           git -C fixture add -A
           git -C fixture commit -q -m "the wiki"
 

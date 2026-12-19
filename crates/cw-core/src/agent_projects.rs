@@ -1,4 +1,4 @@
-//! What coding agents may do with CodeWiki's project list.
+//! What coding agents may do with CodeLore's project list.
 //!
 //! Two switches, each one small text file in the data directory, hold it. The
 //! desktop app changes them, and the MCP bridge reads them at every call, so

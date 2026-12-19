@@ -1,7 +1,7 @@
 {
   "mcpServers": {
-    "codewiki": {
-      "command": "codewiki-mcp",
+    "codelore": {
+      "command": "codelore-mcp",
       "args": []
     }
   }

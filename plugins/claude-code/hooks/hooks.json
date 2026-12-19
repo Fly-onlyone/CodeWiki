@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "codewiki hook session-start",
+            "command": "codelore hook session-start",
             "timeout": 10
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "codewiki hook tool-use",
+            "command": "codelore hook tool-use",
             "timeout": 5
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "codewiki hook stop",
+            "command": "codelore hook stop",
             "timeout": 10
           }
         ]

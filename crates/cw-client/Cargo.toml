@@ -1,6 +1,6 @@
 [package]
 name = "cw-client"
-description = "Client for the CodeWiki backend: discovery, autostart and HTTP calls"
+description = "Client for the CodeLore backend: discovery, autostart and HTTP calls"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

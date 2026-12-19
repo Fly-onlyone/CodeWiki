@@ -138,7 +138,7 @@ impl AppView {
         self.busy = Some(format!("Updating to {version}"));
         self.error = None;
         self.refresh_settings(cx);
-        // A backend named by CODEWIKI_URL runs elsewhere; it is not ours.
+        // A backend named by CODELORE_URL runs elsewhere; it is not ours.
         let backend = self.backend.clone().filter(|_| !cw_client::uses_remote());
         // The new app opens the same repository; without one, the one used
         // last.
@@ -156,7 +156,7 @@ impl AppView {
                 .spawn(async move {
                     let installed = cw_update::install(&install, &release, || match &backend {
                         Some(backend) if !backend.stop() => Err(
-                            "CodeWiki's backend is still busy with other work; try again when it finishes"
+                            "CodeLore's backend is still busy with other work; try again when it finishes"
                                 .to_string(),
                         ),
                         _ => Ok(()),
@@ -198,7 +198,7 @@ impl AppView {
                     Ok(false) => {
                         this.update = update::State::Installed(version.clone());
                         this.error = Some(format!(
-                            "CodeWiki {version} is installed, but it could not restart itself. Close CodeWiki and open it again."
+                            "CodeLore {version} is installed, but it could not restart itself. Close CodeLore and open it again."
                         ));
                     }
                     Err((release, e)) => {

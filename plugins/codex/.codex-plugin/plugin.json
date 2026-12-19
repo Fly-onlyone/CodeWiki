@@ -1,9 +1,9 @@
 {
-  "name": "codewiki",
+  "name": "codelore",
   "version": "0.10.1",
-  "description": "Gives Codex a maintained wiki and structural index of the repository through the CodeWiki backend.",
+  "description": "Gives Codex a maintained wiki and structural index of the repository through the CodeLore backend.",
   "author": {
-    "name": "CodeWiki contributors"
+    "name": "CodeLore contributors"
   },
   "homepage": "https://fly-3.gitbook.io/codewiki/",
   "repository": "https://github.com/Fly-onlyone/CodeWiki",
@@ -13,10 +13,10 @@
   "mcpServers": "./.mcp.json",
   "hooks": "./hooks/hooks.json",
   "interface": {
-    "displayName": "CodeWiki",
+    "displayName": "CodeLore",
     "shortDescription": "Codebase wiki for your agent",
-    "longDescription": "Gives Codex the repository's CodeWiki: a wiki that writes itself and stays current, and a structural index of the code. 31 MCP tools read it and write its explanations, a briefing at the start of each session says whether it is up to date, and four skills cover when to call which tool, how to write the notes that wait, how to review the proposals that wait, and how to edit a note by hand.",
-    "developerName": "CodeWiki contributors",
+    "longDescription": "Gives Codex the repository's CodeLore: a wiki that writes itself and stays current, and a structural index of the code. 31 MCP tools read it and write its explanations, a briefing at the start of each session says whether it is up to date, and four skills cover when to call which tool, how to write the notes that wait, how to review the proposals that wait, and how to edit a note by hand.",
+    "developerName": "CodeLore contributors",
     "category": "Coding",
     "capabilities": [],
     "websiteURL": "https://fly-3.gitbook.io/codewiki/",
@@ -25,7 +25,7 @@
       "What should I know before I change this file?",
       "Bring the wiki up to date with the code."
     ],
-    "composerIcon": "./assets/codewiki.png",
-    "logo": "./assets/codewiki.png"
+    "composerIcon": "./assets/codelore.png",
+    "logo": "./assets/codelore.png"
   }
 }

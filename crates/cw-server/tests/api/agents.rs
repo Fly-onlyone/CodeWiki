@@ -349,7 +349,7 @@ async fn a_vault_written_without_the_backend_moves_notes_rev() {
 
     // Another program rewrites the manifest; the length changes, so the test
     // does not depend on the clock's resolution.
-    let manifest = h.repo.path().join("obsidian/.codewiki/notes.jsonl");
+    let manifest = h.repo.path().join("obsidian/.codelore/notes.jsonl");
     let mut text = std::fs::read_to_string(&manifest).unwrap();
     text.push('\n');
     std::fs::write(&manifest, text).unwrap();
@@ -369,7 +369,7 @@ async fn a_vault_written_after_its_list_was_read_moves_notes_rev() {
     // A client reads its list first, and the status only afterwards.
     let listed = h.get(&format!("/v1/repos/{id}/notes")).await;
     assert!(!listed.as_array().unwrap().is_empty());
-    let manifest = h.repo.path().join("obsidian/.codewiki/notes.jsonl");
+    let manifest = h.repo.path().join("obsidian/.codelore/notes.jsonl");
     let mut text = std::fs::read_to_string(&manifest).unwrap();
     text.push('\n');
     std::fs::write(&manifest, text).unwrap();

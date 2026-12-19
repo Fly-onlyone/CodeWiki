@@ -64,7 +64,7 @@ pub fn answered_by_sync(error: Option<&str>, list_changed: bool) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Missing {
     /// The backend still lists it: its file was deleted or renamed outside
-    /// CodeWiki, and the next sync puts the wiki right.
+    /// CodeLore, and the next sync puts the wiki right.
     FileGone,
     /// The list was out of date and the backend had counted the change, or
     /// does not count: the click came before the poll read the list again.
@@ -243,8 +243,8 @@ pub fn state_text(
     }
 }
 
-/// The tooltip of the tray icon: `CodeWiki - <repo> - <state> - MCP: <mcp>`,
-/// at most [`TOOLTIP_UNITS`] long, with `CodeWiki Dev` in a development
+/// The tooltip of the tray icon: `CodeLore - <repo> - <state> - MCP: <mcp>`,
+/// at most [`TOOLTIP_UNITS`] long, with `CodeLore Dev` in a development
 /// build ([`cw_core::APP_NAME`]). The repository's name comes first and is
 /// what gets shortened when the whole does not fit, so that the state and
 /// the MCP status stay readable.
@@ -355,7 +355,7 @@ mod tests {
         ));
         assert!(!is_no_such_note("not found: repository 'x'"));
         assert!(!is_no_such_note(
-            "CodeWiki's backend is not answering. The app is reconnecting; try again in a moment."
+            "CodeLore's backend is not answering. The app is reconnecting; try again in a moment."
         ));
     }
 
@@ -561,8 +561,8 @@ mod tests {
     fn the_tooltip_names_repository_state_and_mcp() {
         let app = cw_core::APP_NAME;
         assert_eq!(
-            tooltip(Some("CodeWiki"), "Updating wiki", "active"),
-            format!("{app} - CodeWiki - Updating wiki - MCP: active")
+            tooltip(Some("CodeLore"), "Updating wiki", "active"),
+            format!("{app} - CodeLore - Updating wiki - MCP: active")
         );
         assert_eq!(
             tooltip(None, "Idle", "no calls yet"),

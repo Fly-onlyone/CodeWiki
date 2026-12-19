@@ -1,11 +1,11 @@
 //! Text preparation for the note viewer. No UI types, so it is unit-tested.
 
 /// URL scheme the viewer uses for links between notes.
-pub const NOTE_SCHEME: &str = "codewiki://note/";
+pub const NOTE_SCHEME: &str = "codelore://note/";
 /// Language of the code block that stands where a drawn diagram is shown.
 /// The block holds the diagram's index among the page's diagrams, and the
 /// viewer draws that diagram in its place, at the size its scale gives it.
-pub const DIAGRAM_BLOCK: &str = "codewiki-diagram";
+pub const DIAGRAM_BLOCK: &str = "codelore-diagram";
 
 pub(crate) fn encode(value: &str) -> String {
     cw_client::encode(value)
@@ -55,7 +55,7 @@ pub const DRAWING: &str = "*Drawing diagram…*";
 /// Language of the code block that stands where one of a note's pictures
 /// is drawn. The block holds the picture's number among the note's
 /// pictures, and the viewer draws that picture in its place.
-pub const FIGURE_BLOCK: &str = "codewiki-figure";
+pub const FIGURE_BLOCK: &str = "codelore-figure";
 
 /// A value the app makes for each page it prepares, and writes into the
 /// fences it adds ([`DIAGRAM_BLOCK`], [`FIGURE_BLOCK`]). The note is
@@ -234,7 +234,7 @@ mod tests {
         });
         assert_eq!(
             out,
-            "\n# Autostart Module\n\n`core` `module`\n\n> Starting the app at sign-in.\n\n## What it does\n\n```codewiki-figure\nn0:1\n```\n\nText.\n\n## Source\n\n- `a.rs`\n\n## How it works\n\n```codewiki-figure\nn0:0\n```\n\nSteps.\n"
+            "\n# Autostart Module\n\n`core` `module`\n\n> Starting the app at sign-in.\n\n## What it does\n\n```codelore-figure\nn0:1\n```\n\nText.\n\n## Source\n\n- `a.rs`\n\n## How it works\n\n```codelore-figure\nn0:0\n```\n\nSteps.\n"
         );
         // The block names its picture by number, and carries the nonce.
         assert_eq!(
@@ -267,7 +267,7 @@ mod tests {
         let out = prepare_note_with(tricky, &["Gotchas"], "n0", |_| Diagram::Source);
         assert_eq!(out.matches(FIGURE_BLOCK).count(), 1);
         assert!(out.contains(
-            "```md\n## Gotchas\n```\n\n## Gotchas\n\n```codewiki-figure\nn0:0\n```\n\nA.\n"
+            "```md\n## Gotchas\n```\n\n## Gotchas\n\n```codelore-figure\nn0:0\n```\n\nA.\n"
         ));
     }
 
@@ -352,7 +352,7 @@ mod tests {
 
     #[test]
     fn the_names_of_the_apps_fences_in_a_notes_text_stay_as_written() {
-        let note = "# T\n\nThe fence codewiki-diagram and codewiki-figure in a paragraph.\n\n```md\n```codewiki-figure\ncodewiki-diagram\n~~~\n```\n";
+        let note = "# T\n\nThe fence codelore-diagram and codelore-figure in a paragraph.\n\n```md\n```codelore-figure\ncodelore-diagram\n~~~\n```\n";
         let out = prepare_note_with(note, &[], "n0", |_| Diagram::Image(0));
         assert_eq!(out, note);
     }
@@ -363,8 +363,8 @@ mod tests {
         let out = prepare_note(note);
         assert!(!out.contains("tags: ["));
         assert!(out.contains("# Title\n\n`core` `demo`\n"));
-        assert!(out.contains("[Other Note](codewiki://note/Other%20Note)"));
-        assert!(out.contains("[demo](codewiki://note/01-Core%2Fdemo%2F_index)"));
+        assert!(out.contains("[Other Note](codelore://note/Other%20Note)"));
+        assert!(out.contains("[demo](codelore://note/01-Core%2Fdemo%2F_index)"));
         assert!(out.contains("`[[not a link]]`"));
         assert!(out.contains("A[[stays]] --> B"));
     }
@@ -376,9 +376,9 @@ mod tests {
         );
         assert_eq!(
             out,
-            "[Overview](codewiki://note/_index), [Overview](codewiki://note/01-Core%2F_index), \
-             [Wiki map](codewiki://note/_HOME), [Zone](codewiki://note/a%2F_index), \
-             [Foo#_index](codewiki://note/Foo)"
+            "[Overview](codelore://note/_index), [Overview](codelore://note/01-Core%2F_index), \
+             [Wiki map](codelore://note/_HOME), [Zone](codelore://note/a%2F_index), \
+             [Foo#_index](codelore://note/Foo)"
         );
     }
 
@@ -395,7 +395,7 @@ mod tests {
             }
         });
         assert_eq!(seen, ["flowchart LR\n    A --> B\n", "broken\n"]);
-        assert!(out.contains("```codewiki-diagram\nn0:0\n```\n"));
+        assert!(out.contains("```codelore-diagram\nn0:0\n```\n"));
         assert!(!out.contains("flowchart LR"));
         assert!(out.contains("```mermaid\nbroken\n```"));
         assert!(out.contains("```rust\nlet x = 1;\n```"));
@@ -409,7 +409,7 @@ mod tests {
         assert!(out.contains(&format!("before\n\n{DRAWING}\n\nafter ")));
         assert!(!out.contains("flowchart LR"));
         assert!(!out.contains("```"));
-        assert!(out.contains("[Other](codewiki://note/Other)"));
+        assert!(out.contains("[Other](codelore://note/Other)"));
     }
 
     #[test]

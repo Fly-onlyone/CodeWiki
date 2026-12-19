@@ -1,6 +1,6 @@
 //! Static evaluation of a program into a tree of elements.
 //!
-//! Illustrations in CodeWiki are static documents: there are no queries,
+//! Illustrations in CodeLore are static documents: there are no queries,
 //! mutations or user actions. Evaluation resolves references from the `root`
 //! statement, computes expressions, and checks every component call against a
 //! library. Problems are collected with the error codes of the OpenUI Lang

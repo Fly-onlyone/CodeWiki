@@ -1,5 +1,5 @@
 @echo off
-rem Remove CodeWiki: double-click this file in the installation folder.
+rem Remove CodeLore: double-click this file in the installation folder.
 rem
 rem Runs uninstall.ps1 past Windows's default script policy, for that one
 rem process only. Arguments are passed on: `uninstall.cmd -PurgeData` also

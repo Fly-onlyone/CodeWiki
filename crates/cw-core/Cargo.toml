@@ -1,6 +1,6 @@
 [package]
 name = "cw-core"
-description = "Shared identifiers, hashing, configuration and error types for CodeWiki"
+description = "Shared identifiers, hashing, configuration and error types for CodeLore"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -88,9 +88,9 @@ fn first_run_writes_a_linked_vault() {
         meta.manifest.last_indexed_commit.as_deref(),
         Some("commit-1")
     );
-    assert!(vault.join(".codewiki/registry.json").exists());
+    assert!(vault.join(".codelore/registry.json").exists());
     assert!(
-        !book.contains("codewiki"),
+        !book.contains("codelore"),
         "machine metadata stays out of notes"
     );
 }

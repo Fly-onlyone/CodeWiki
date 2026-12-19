@@ -12,14 +12,14 @@ pub(crate) fn open_text(entry: &Value, notes: Option<u64>) -> String {
         None => String::new(),
     };
     let mut body = format!(
-        "`{name}` is in CodeWiki's project list.\nid: {id}\npath: {}\n",
+        "`{name}` is in CodeLore's project list.\nid: {id}\npath: {}\n",
         field(entry, "path")
     );
     if !wiki.is_empty() {
         body.push_str(&format!("{wiki}\n"));
     }
     body.push_str(&format!(
-        "Only CodeWiki's own project list was written; nothing in the folder changed.\nNext: `get_overview` with `repo` set to `{id}` answers about the architecture, and `sync_wiki` with `repo` set to `{id}` writes or refreshes the wiki in `{VAULT_DIR}/`.\n"
+        "Only CodeLore's own project list was written; nothing in the folder changed.\nNext: `get_overview` with `repo` set to `{id}` answers about the architecture, and `sync_wiki` with `repo` set to `{id}` writes or refreshes the wiki in `{VAULT_DIR}/`.\n"
     ));
     body
 }
@@ -29,12 +29,12 @@ pub(crate) fn open_text(entry: &Value, notes: Option<u64>) -> String {
 pub(crate) fn close_text(closed: &Value) -> String {
     if let Some(path) = closed["not_listed"].as_str() {
         return format!(
-            "`{path}` is not in CodeWiki's project list, so nothing was removed and nothing was added."
+            "`{path}` is not in CodeLore's project list, so nothing was removed and nothing was added."
         );
     }
     let entry = &closed["removed"];
     format!(
-        "Removed `{}` (id {}) from CodeWiki's project list. Nothing on disk was deleted: the folder `{}`, its wiki in `{VAULT_DIR}/` and the index stay. `open_project` brings the project back. A project open in the CodeWiki app stays on its screen until the app reloads its list.\n",
+        "Removed `{}` (id {}) from CodeLore's project list. Nothing on disk was deleted: the folder `{}`, its wiki in `{VAULT_DIR}/` and the index stay. `open_project` brings the project back. A project open in the CodeLore app stays on its screen until the app reloads its list.\n",
         field(entry, "name"),
         field(entry, "id"),
         field(entry, "path")
@@ -357,7 +357,7 @@ pub(crate) fn brief_text(brief: &Value) -> String {
         body.push_str(&format!("- {}: {state}", field(section, "heading")));
         if section["prose_only"] == true {
             body.push_str(
-                ". Its code block is a fact CodeWiki writes: send prose only, it goes under the block",
+                ". Its code block is a fact CodeLore writes: send prose only, it goes under the block",
             );
         }
         body.push('\n');
@@ -367,7 +367,7 @@ pub(crate) fn brief_text(brief: &Value) -> String {
         .filter_map(Value::as_str)
         .collect();
     body.push_str(&format!(
-        "\nCodeWiki writes these sections from the code, and you cannot change them: {}.\n",
+        "\nCodeLore writes these sections from the code, and you cannot change them: {}.\n",
         rules.join(", ")
     ));
     body.push_str("\nRead these files before you write:\n");

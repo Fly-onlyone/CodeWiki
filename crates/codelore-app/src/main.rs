@@ -1,4 +1,4 @@
-//! CodeWiki desktop app.
+//! CodeLore desktop app.
 //!
 //! A native viewer for the vault and the live index. All data comes from the
 //! backend over HTTP; this binary links none of the engine crates. The one
@@ -99,7 +99,7 @@ use panes::Pane;
 use zoom::px;
 
 actions!(
-    codewiki,
+    codelore,
     [
         TogglePalette,
         NewTab,
@@ -195,11 +195,11 @@ const RECHECK_PAUSE: std::time::Duration = std::time::Duration::from_secs(60 * 6
 const TRAY_HINT: &str = "tray_hint";
 /// What Windows knows the app as when it shows a notification. A development
 /// build has its own, so that its notifications and taskbar button are not
-/// taken for an installed CodeWiki's.
+/// taken for an installed CodeLore's.
 const APP_IDENTITY: &str = if cw_core::DEV_BUILD {
-    "CodeWiki.App.Dev"
+    "CodeLore.App.Dev"
 } else {
-    "CodeWiki.App"
+    "CodeLore.App"
 };
 /// The smallest window: the sidebar, the details pane, and a reading pane
 /// about as wide as the two together.
@@ -788,7 +788,7 @@ fn first_bounds(free: Bounds<Pixels>) -> Bounds<Pixels> {
 }
 
 /// Whether ending the app also stops the backend. `remote` says that the
-/// backend is the one `CODEWIKI_URL` names; `installing` that an update is
+/// backend is the one `CODELORE_URL` names; `installing` that an update is
 /// being installed or waits for a restart.
 fn stops_backend_on_quit(remote: bool, installing: bool) -> bool {
     !remote && !installing
@@ -809,17 +809,17 @@ const FILTER_ROW_GAP: f32 = 8.0;
 const FILTER_ROW_HEIGHT: f32 = mui::text_field::HEIGHT + FILTER_ROW_GAP;
 
 fn main() {
-    // Set `CODEWIKI_MOTION_SCALE` to a number above 1 to stretch every motion
+    // Set `CODELORE_MOTION_SCALE` to a number above 1 to stretch every motion
     // by that factor, so that a window capture can catch an animation half
     // way. Read once, before anything moves.
     mui::motion::speed::set(mui::motion::parse_scale(
-        std::env::var("CODEWIKI_MOTION_SCALE").ok().as_deref(),
+        std::env::var("CODELORE_MOTION_SCALE").ok().as_deref(),
     ));
     // A release build has no console, so nothing the app or GPUI reports
     // would be kept anywhere: every record at Info and above goes to
     // `logs\app.log`, GPUI's own included (it names the graphics adapter it
     // picked), and so does every panic.
-    // The level is the one chosen in the settings, unless `CODEWIKI_LOG`
+    // The level is the one chosen in the settings, unless `CODELORE_LOG`
     // names another for this run.
     let level = prefs::read(settings_view::LOG_LEVEL_PREF)
         .and_then(|name| cw_core::logs::level_named(&name))

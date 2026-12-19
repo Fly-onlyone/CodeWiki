@@ -1,5 +1,5 @@
-//! Small per-user settings, one value per file under `%APPDATA%\CodeWiki`
-//! (`CodeWiki-Dev` for a development build, [`cw_core::paths::APP_FOLDER`]).
+//! Small per-user settings, one value per file under `%APPDATA%\CodeLore`
+//! (`CodeLore-Dev` for a development build, [`cw_core::paths::APP_FOLDER`]).
 //!
 //! Each setting is a name and a text, mostly one line; the recent list puts
 //! one folder on each line. A missing or unreadable file is
@@ -66,7 +66,7 @@ mod tests {
     impl Scratch {
         fn new(test: &str) -> Self {
             let path =
-                std::env::temp_dir().join(format!("codewiki-prefs-{test}-{}", std::process::id()));
+                std::env::temp_dir().join(format!("codelore-prefs-{test}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&path);
             Self(path)
         }

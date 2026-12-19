@@ -1,6 +1,6 @@
 //! The projects an agent hook has already judged for a session.
 //!
-//! `codewiki hook tool-use` runs before every file and shell call. When a call
+//! `codelore hook tool-use` runs before every file and shell call. When a call
 //! touches another project that has a wiki, the hook tells the agent about it
 //! once. Without a memory it would say the same thing at every call, so each
 //! session has one small file in `hook-briefed` under the data directory. It

@@ -265,7 +265,7 @@ pub fn to_sarif(findings: &[CheckFinding]) -> Value {
         "version": "2.1.0",
         "runs": [{
             "tool": { "driver": {
-                "name": "codewiki",
+                "name": "codelore",
                 "version": cw_core::VERSION,
                 "rules": rules,
             }},
@@ -298,7 +298,7 @@ pub fn to_junit(findings: &[CheckFinding], threshold: Level) -> String {
         let hits: Vec<&CheckFinding> = findings.iter().filter(|f| f.rule == rule).collect();
         let blocking = hits.iter().any(|f| f.level >= threshold);
         cases.push_str(&format!(
-            "  <testcase classname=\"codewiki\" name=\"{}\">",
+            "  <testcase classname=\"codelore\" name=\"{}\">",
             xml_escape(rule)
         ));
         if blocking {
@@ -323,7 +323,7 @@ pub fn to_junit(findings: &[CheckFinding], threshold: Level) -> String {
         cases.push_str("</testcase>\n");
     }
     format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"codewiki check\" tests=\"{}\" failures=\"{failed}\">\n{cases}</testsuite>\n",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"codelore check\" tests=\"{}\" failures=\"{failed}\">\n{cases}</testsuite>\n",
         RULES.len()
     )
 }
@@ -384,7 +384,7 @@ mod tests {
         let sarif = to_sarif(&findings());
         assert_eq!(sarif["version"], "2.1.0");
         let run = &sarif["runs"][0];
-        assert_eq!(run["tool"]["driver"]["name"], "codewiki");
+        assert_eq!(run["tool"]["driver"]["name"], "codelore");
         assert_eq!(
             run["tool"]["driver"]["rules"].as_array().unwrap().len(),
             RULES.len()
@@ -409,15 +409,15 @@ mod tests {
     #[test]
     fn junit_fails_only_rules_at_the_threshold_and_escapes_text() {
         let xml = to_junit(&findings(), Level::Warning);
-        assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"codewiki check\" tests=\"24\" failures=\"2\">"));
+        assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"codelore check\" tests=\"24\" failures=\"2\">"));
         assert!(xml.contains(
-            "<testcase classname=\"codewiki\" name=\"security/tls-verification-disabled\">\n    <failure message=\"1 findings: TLS certificate or hostname verification is turned off.\">src/net.rs:40:"
+            "<testcase classname=\"codelore\" name=\"security/tls-verification-disabled\">\n    <failure message=\"1 findings: TLS certificate or hostname verification is turned off.\">src/net.rs:40:"
         ));
         assert!(xml.contains("private &amp; never &lt;used&gt;"));
         assert!(!xml.contains("<used>"));
         // The note-level rule passes at a warning threshold.
         assert!(
-            xml.contains("<testcase classname=\"codewiki\" name=\"health/long-file\"></testcase>")
+            xml.contains("<testcase classname=\"codelore\" name=\"health/long-file\"></testcase>")
         );
         assert!(to_junit(&findings(), Level::Note).contains("failures=\"3\""));
         // Rule ids are unique, so each is one test case.

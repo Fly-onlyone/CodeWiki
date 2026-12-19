@@ -291,9 +291,9 @@ impl AppView {
     }
 
     /// Number of synthetic nodes to draw instead of the real graph, for
-    /// measuring drawing speed: `CODEWIKI_GRAPH_STRESS=50000`.
+    /// measuring drawing speed: `CODELORE_GRAPH_STRESS=50000`.
     pub(crate) fn stress_nodes() -> Option<usize> {
-        std::env::var("CODEWIKI_GRAPH_STRESS").ok()?.parse().ok()
+        std::env::var("CODELORE_GRAPH_STRESS").ok()?.parse().ok()
     }
 
     pub(crate) fn open_graph(&mut self, cx: &mut Context<Self>) {

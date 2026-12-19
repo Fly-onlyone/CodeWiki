@@ -1,4 +1,4 @@
-//! Graph construction, metrics, community detection and layout for CodeWiki.
+//! Graph construction, metrics, community detection and layout for CodeLore.
 //!
 //! Every algorithm here is deterministic: the same input always yields the
 //! same output, so generated notes and stored layouts do not churn.

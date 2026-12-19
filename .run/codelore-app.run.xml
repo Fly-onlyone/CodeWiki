@@ -1,10 +1,10 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="codewiki-app" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
+  <configuration default="false" name="codelore-app" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
     <option name="buildProfileId" value="dev" />
-    <option name="command" value="run -p codewiki-app -- &quot;$PROJECT_DIR$&quot;" />
+    <option name="command" value="run -p codelore-app -- &quot;$PROJECT_DIR$&quot;" />
     <option name="workingDirectory" value="file://$PROJECT_DIR$" />
     <envs>
-      <env name="CODEWIKI_LOG_DIR" value="logs" />
+      <env name="CODELORE_LOG_DIR" value="logs" />
     </envs>
     <option name="emulateTerminal" value="false" />
     <option name="channel" value="DEFAULT" />
@@ -16,7 +16,7 @@
     <option name="isRedirectInput" value="false" />
     <option name="redirectInputPath" value="" />
     <method v="2">
-      <option name="RunConfigurationTask" enabled="true" run_configuration_name="codewiki backend" run_configuration_type="CargoCommandRunConfiguration" />
+      <option name="RunConfigurationTask" enabled="true" run_configuration_name="codelore backend" run_configuration_type="CargoCommandRunConfiguration" />
       <option name="CARGO.BUILD_TASK_PROVIDER" enabled="true" />
     </method>
   </configuration>

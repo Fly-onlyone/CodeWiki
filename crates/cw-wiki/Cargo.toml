@@ -1,6 +1,6 @@
 [package]
 name = "cw-wiki"
-description = "Concept selection and wiki generation pipeline for CodeWiki"
+description = "Concept selection and wiki generation pipeline for CodeLore"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

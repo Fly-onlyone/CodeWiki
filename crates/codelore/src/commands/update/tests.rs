@@ -51,13 +51,13 @@ fn report_names_incomplete_notes_only_when_there_are_some() {
         text.contains("not explained yet: 2\nwithout the section about their tests: 3\n"),
         "{text}"
     );
-    assert!(text.contains("/codewiki:write-notes"), "{text}");
+    assert!(text.contains("/codelore:write-notes"), "{text}");
 
     // Only incomplete notes wait: the agent is still pointed at.
     let only = cw_wiki::Report {
         incomplete: 1,
         ..Default::default()
     };
-    assert!(report_text(&only).contains("/codewiki:write-notes"));
-    assert!(!report_text(&cw_wiki::Report::default()).contains("/codewiki:write-notes"));
+    assert!(report_text(&only).contains("/codelore:write-notes"));
+    assert!(!report_text(&cw_wiki::Report::default()).contains("/codelore:write-notes"));
 }

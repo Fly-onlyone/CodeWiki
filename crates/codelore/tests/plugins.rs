@@ -22,7 +22,7 @@ fn read(rel: &str) -> String {
 }
 
 /// The folder of the bridge's source files.
-const BRIDGE: &str = "crates/codewiki-mcp/src";
+const BRIDGE: &str = "crates/codelore-mcp/src";
 
 /// The text of the bridge's source files, those of its tests left out: the
 /// bridge is several files, and a sentence only a test says is not one the
@@ -71,7 +71,7 @@ fn plugin_versions_follow_the_workspace() {
         format!("{CODEX}/.codex-plugin/plugin.json"),
     ] {
         let manifest_json = json(&manifest);
-        assert_eq!(manifest_json["name"], "codewiki", "{manifest}");
+        assert_eq!(manifest_json["name"], "codelore", "{manifest}");
         assert_eq!(
             manifest_json["version"],
             env!("CARGO_PKG_VERSION"),
@@ -84,10 +84,10 @@ fn plugin_versions_follow_the_workspace() {
 fn both_plugins_start_the_same_server_and_hook() {
     let codex = json(&format!("{CODEX}/.mcp.json"));
     assert_eq!(json(&format!("{CLAUDE}/.mcp.json")), codex);
-    let server = &codex["mcpServers"]["codewiki"];
-    assert_eq!(server["command"], "codewiki-mcp");
+    let server = &codex["mcpServers"]["codelore"];
+    assert_eq!(server["command"], "codelore-mcp");
     // Without `cwd` the agent starts the server in the session's folder, which
-    // `codewiki-mcp` takes as the default repository. Codex's portable format
+    // `codelore-mcp` takes as the default repository. Codex's portable format
     // (`type: stdio`) would start it in the plugin's own folder instead.
     assert!(server.get("cwd").is_none() && server.get("type").is_none());
 
@@ -100,9 +100,9 @@ fn both_plugins_start_the_same_server_and_hook() {
             .filter_map(|hook| hook["command"].as_str())
             .collect();
         let expected = if plugin == CODEX {
-            "codewiki hook session-start --agent codex"
+            "codelore hook session-start --agent codex"
         } else {
-            "codewiki hook session-start"
+            "codelore hook session-start"
         };
         assert_eq!(commands, [expected], "{plugin}");
 
@@ -117,7 +117,7 @@ fn both_plugins_start_the_same_server_and_hook() {
             .filter_map(|hook| hook["command"].as_str())
             .collect();
         if plugin == CLAUDE {
-            assert_eq!(stops, ["codewiki hook stop"], "{plugin}");
+            assert_eq!(stops, ["codelore hook stop"], "{plugin}");
         } else {
             assert!(stops.is_empty(), "{plugin}: {stops:?}");
         }
@@ -132,10 +132,10 @@ fn both_plugins_start_the_same_server_and_hook() {
         let (matcher, command) = if plugin == CLAUDE {
             (
                 "Read|Edit|Write|NotebookEdit|Grep|Glob|Bash|PowerShell",
-                "codewiki hook tool-use",
+                "codelore hook tool-use",
             )
         } else {
-            ("apply_patch|Bash", "codewiki hook tool-use --agent codex")
+            ("apply_patch|Bash", "codelore hook tool-use --agent codex")
         };
         assert_eq!(uses[0]["matcher"], matcher, "{plugin}");
         let commands: Vec<&str> = uses[0]["hooks"]
@@ -287,10 +287,12 @@ fn every_marketplace_lists_a_plugin_that_exists() {
     ];
     for (file, root, manifest) in marketplaces {
         let marketplace = json(file);
+        // The marketplace keeps its old name until the repository is renamed;
+        // the plugin in it is CodeLore.
         assert_eq!(marketplace["name"], "codewiki", "{file}");
         let plugins = marketplace["plugins"].as_array().expect(file);
         assert_eq!(plugins.len(), 1, "{file}");
-        assert_eq!(plugins[0]["name"], "codewiki", "{file}");
+        assert_eq!(plugins[0]["name"], "codelore", "{file}");
         // Claude Code takes a path; Codex a `local` source with a path. Both
         // are relative to the marketplace root.
         let source = &plugins[0]["source"];
@@ -392,7 +394,7 @@ fn codex_skills_are_named_after_their_folders() {
         names,
         [
             "review-proposals",
-            "using-codewiki",
+            "using-codelore",
             "wiki-note-style",
             "write-notes"
         ]
@@ -458,7 +460,7 @@ fn note_style_skill_follows_the_lint() {
     // and a command keeps its expressions as written.
     for needle in [
         "- Put Mermaid diagrams only in architecture flow, CI workflow and operations notes.",
-        "In a CI workflow note, CodeWiki writes **Source**, **Triggers** and **Jobs**",
+        "In a CI workflow note, CodeLore writes **Source**, **Triggers** and **Jobs**",
         "Name a secret or an environment variable, never give its value: a command keeps an expression of `env`, `secrets` or `vars` as written, and a literal credential in a command is replaced by its name.",
     ] {
         assert!(skill.contains(needle), "the skill lacks `{needle}`");
@@ -503,9 +505,9 @@ fn claude_skills_are_named_after_their_folders() {
         names.push(folder);
     }
     // Claude Code makes a skill a slash command by its folder's name:
-    // `/codewiki:write-notes`.
+    // `/codelore:write-notes`.
     names.sort();
-    assert_eq!(names, ["using-codewiki", "write-notes"]);
+    assert_eq!(names, ["using-codelore", "write-notes"]);
 }
 
 #[test]
@@ -537,7 +539,7 @@ fn ci_part(text: &str) -> String {
 fn the_claude_readme_names_the_notes_about_ci() {
     let readme = read(&format!("{CLAUDE}/README.md"));
     for needle in [
-        "- **CI.** A workflow note (`CI Workflow (<file>)`) has `Source`, `Triggers` and `Jobs` from CodeWiki",
+        "- **CI.** A workflow note (`CI Workflow (<file>)`) has `Source`, `Triggers` and `Jobs` from CodeLore",
         "Claude writes `What it checks`, `When it fails` and `Run it locally`",
         "Secrets and environment variables are named, never valued.",
         "Claude explains the path from a push to a release in words.",
@@ -711,7 +713,7 @@ fn skill_explains_the_notes_about_ci(plugin: &str, skill: &str) {
         "  - `Run it locally`: the commands of the workflow",
         "**Secrets and environment variables** are named, never valued",
         "Never write a value, a token, or a guess of one",
-        "**A workflow note CodeWiki could not read** says so in its `Jobs` section",
+        "**A workflow note CodeLore could not read** says so in its `Jobs` section",
         "Say in `When it fails` that the file cannot be read",
         // Only the guidance for the guide holds this.
         "**`From Push to Release`** is an operations note",
@@ -753,11 +755,11 @@ fn skill_explains_the_notes_about_ci(plugin: &str, skill: &str) {
     }
 }
 
-/// The tools the skill `using-codewiki` and the bridge's instructions name
+/// The tools the skill `using-codelore` and the bridge's instructions name
 /// are tools the bridge has, the skill names every lookup tool, and the
 /// Claude Code copy says how to load deferred tools.
 #[test]
-fn using_codewiki_skills_name_the_tools_the_bridge_has() {
+fn using_codelore_skills_name_the_tools_the_bridge_has() {
     let bridge = bridge_source();
     let tools = [
         "get_overview",
@@ -788,10 +790,10 @@ fn using_codewiki_skills_name_the_tools_the_bridge_has() {
         "close_project",
     ];
     for plugin in [CLAUDE, CODEX] {
-        let skill = read(&format!("{plugin}/skills/using-codewiki/SKILL.md"));
+        let skill = read(&format!("{plugin}/skills/using-codelore/SKILL.md"));
         assert_eq!(
             frontmatter(&skill, "name").as_deref(),
-            Some("using-codewiki"),
+            Some("using-codelore"),
             "{plugin}"
         );
         assert!(
@@ -808,9 +810,9 @@ fn using_codewiki_skills_name_the_tools_the_bridge_has() {
     }
     // Claude Code defers MCP tools; the skill says how to load them, with the
     // prefix the plugin's other texts use.
-    let claude = read(&format!("{CLAUDE}/skills/using-codewiki/SKILL.md"));
+    let claude = read(&format!("{CLAUDE}/skills/using-codelore/SKILL.md"));
     assert!(claude.contains("`ToolSearch`") && claude.contains("`select:`"));
-    assert!(claude.contains("mcp__plugin_codewiki_codewiki__"));
+    assert!(claude.contains("mcp__plugin_codelore_codelore__"));
     assert!(claude.contains("`write-notes` skill"));
 
     // The server's instructions name the groups they left out and point to
@@ -843,24 +845,24 @@ fn using_codewiki_skills_name_the_tools_the_bridge_has() {
             "the bridge has no tool {tool}"
         );
     }
-    assert!(instructions.contains("the using-codewiki skill"));
+    assert!(instructions.contains("the using-codelore skill"));
 }
 
 #[test]
 fn skills_stop_at_the_agents_refusal() {
     // The bridge's refusal and the skills use one phrase, so an agent that
     // reads the skill knows the refusal when it sees it.
-    // A refusal for the session stops CodeWiki for the session; one for a
+    // A refusal for the session stops CodeLore for the session; one for a
     // repository a tool named stops it for that repository.
     let session = (
-        "CodeWiki is turned off for this project",
+        "CodeLore is turned off for this project",
         cw_core::agents_off::refusal(Path::new("x")),
-        "If a CodeWiki tool answers that CodeWiki is turned off for this project, stop using CodeWiki's tools and the `codewiki` command for the rest of this session.",
+        "If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.",
     );
     let repo = (
-        "CodeWiki is turned off for that repository",
+        "CodeLore is turned off for that repository",
         cw_core::agents_off::repo_refusal().to_string(),
-        "If a CodeWiki tool answers that CodeWiki is turned off for that repository, do not call CodeWiki tools for that repository again, and do not run the `codewiki` command on it.",
+        "If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.",
     );
     for (phrase, said, _) in [&session, &repo] {
         assert!(said.starts_with(phrase), "the bridge never says `{phrase}`");
@@ -869,9 +871,9 @@ fn skills_stop_at_the_agents_refusal() {
         format!("{CLAUDE}/skills/write-notes/SKILL.md"),
         format!("{CLAUDE}/agents/note-writer.md"),
         format!("{CLAUDE}/agents/proposal-reviewer.md"),
-        format!("{CLAUDE}/skills/using-codewiki/SKILL.md"),
+        format!("{CLAUDE}/skills/using-codelore/SKILL.md"),
         format!("{CODEX}/skills/write-notes/SKILL.md"),
-        format!("{CODEX}/skills/using-codewiki/SKILL.md"),
+        format!("{CODEX}/skills/using-codelore/SKILL.md"),
         format!("{CODEX}/skills/wiki-note-style/SKILL.md"),
         format!("{CODEX}/skills/review-proposals/SKILL.md"),
     ] {
@@ -936,11 +938,11 @@ fn note_writer_agent_claims_and_names_its_model() {
     assert_eq!(frontmatter(&agent, "background").as_deref(), Some("true"));
     let tools = frontmatter(&agent, "tools").expect("tools");
     assert!(
-        tools.contains("mcp__plugin_codewiki_codewiki__*"),
+        tools.contains("mcp__plugin_codelore_codelore__*"),
         "{tools}"
     );
     assert!(tools.contains("Skill"), "{tools}");
-    assert!(agent.contains("codewiki:write-notes"));
+    assert!(agent.contains("codelore:write-notes"));
     assert!(agent.contains("`claim: true`"));
     assert!(agent.contains("`model: claude-code`"));
     // Several agents run at once for a large batch; each lists once.
@@ -951,7 +953,7 @@ fn note_writer_agent_claims_and_names_its_model() {
     assert!(agent.contains("now tests this code"));
     // The briefing names the agent as the plugin namespaces it.
     let briefing = read("crates/cw-wiki/src/briefing.rs");
-    assert!(briefing.contains("`codewiki:note-writer`"));
+    assert!(briefing.contains("`codelore:note-writer`"));
 }
 
 /// Each number of minutes `text` says a listed note is kept for.
@@ -1031,7 +1033,7 @@ fn proposal_reviewer_agent_decides_through_the_review_tools() {
         "read_note",
         "get_context",
     ] {
-        let name = format!("mcp__plugin_codewiki_codewiki__{tool}");
+        let name = format!("mcp__plugin_codelore_codelore__{tool}");
         assert!(tools.contains(&name.as_str()), "{name}: {tools:?}");
     }
     for forbidden in ["Edit", "Write", "Bash", "PowerShell", "NotebookEdit"] {
@@ -1039,7 +1041,7 @@ fn proposal_reviewer_agent_decides_through_the_review_tools() {
     }
     // The briefing names the agent as the plugin namespaces it.
     let briefing = read("crates/cw-wiki/src/briefing.rs");
-    assert!(briefing.contains("`codewiki:proposal-reviewer`"));
+    assert!(briefing.contains("`codelore:proposal-reviewer`"));
     assert!(briefing.contains("`review-proposals`"));
 }
 

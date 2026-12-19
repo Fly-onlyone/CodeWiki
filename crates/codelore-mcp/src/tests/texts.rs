@@ -411,7 +411,7 @@ fn a_brief_tells_an_agent_what_is_its_own() {
     for expected in [
         "Note: 00-Architecture/app Startup Flow.md\nbase: abc123  (send this value back in submit_note)\n",
         "The explanation may be behind the code:\n- src/main.rs changed\n",
-        "- How it works: holds text made by rule from the code; replace it with an explanation. Its code block is a fact CodeWiki writes: send prose only, it goes under the block\n",
+        "- How it works: holds text made by rule from the code; replace it with an explanation. Its code block is a fact CodeLore writes: send prose only, it goes under the block\n",
         "- Gotchas: not in the note yet\n",
         "you cannot change them: Source, See also.\n",
         "- src/main.rs  (changed since the note was explained)\n- src/app.rs\n",

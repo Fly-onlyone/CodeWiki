@@ -1,5 +1,5 @@
-CodeWiki
-Copyright 2026 The CodeWiki contributors
+CodeLore
+Copyright 2026 The CodeLore contributors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
@@ -11,14 +11,14 @@ and contain no text copied from GPL-licensed template files.
 Third-party material bundled with this product
 -----------------------------------------------
 
-The theme files in crates/codewiki-app/themes/ (ayu.json, dracula.json,
+The theme files in crates/codelore-app/themes/ (ayu.json, dracula.json,
 everforest.json, github.json, gruvbox.json, nord.json, rose-pine.json and
-solarized.json) were written for CodeWiki. They use the color values
+solarized.json) were written for CodeLore. They use the color values
 published by the palette authors named in each file's "author" and "url"
 fields (Ayu, Dracula, Everforest, GitHub's Primer primitives, Gruvbox, Nord,
 Rosé Pine, Solarized), whose projects are MIT licensed.
 
-The fonts in crates/codewiki-app/fonts/ are embedded in the desktop app,
+The fonts in crates/codelore-app/fonts/ are embedded in the desktop app,
 unmodified, under the SIL Open Font License, Version 1.1:
 Inter 4.1, Copyright 2016 The Inter Project Authors
 (https://github.com/rsms/inter), license text in Inter-OFL.txt; and
@@ -26,7 +26,7 @@ JetBrains Mono 2.304, Copyright 2020 The JetBrains Mono Project Authors
 (https://github.com/JetBrains/JetBrainsMono), license text in
 JetBrainsMono-OFL.txt.
 
-The icons in crates/codewiki-app/icons are Material Icons by Google, licensed
+The icons in crates/codelore-app/icons are Material Icons by Google, licensed
 under the Apache License 2.0. Their path data is taken from
 @mui/icons-material 6 (MIT, Copyright (c) 2014 Call-Em-All); each file wraps
 that data in an SVG element and is otherwise unmodified.

@@ -1,4 +1,4 @@
-//! SQLite index for CodeWiki.
+//! SQLite index for CodeLore.
 //!
 //! The index is a cache: everything in it can be rebuilt from the repository
 //! and the vault. It is safe to delete at any time.

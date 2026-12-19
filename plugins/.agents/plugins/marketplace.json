@@ -1,11 +1,11 @@
 {
   "name": "codewiki",
   "interface": {
-    "displayName": "CodeWiki"
+    "displayName": "CodeLore"
   },
   "plugins": [
     {
-      "name": "codewiki",
+      "name": "codelore",
       "source": {
         "source": "local",
         "path": "./codex"

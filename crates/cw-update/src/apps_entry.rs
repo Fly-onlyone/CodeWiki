@@ -32,17 +32,17 @@ mod tests {
     use windows_registry::CURRENT_USER;
 
     fn test_key(name: &str) -> String {
-        format!(r"Software\CodeWiki-test\{name}-{}", std::process::id())
+        format!(r"Software\CodeLore-test\{name}-{}", std::process::id())
     }
 
     fn clean_up(key: &str) {
         let _ = CURRENT_USER.remove_tree(key);
         if CURRENT_USER
-            .open(r"Software\CodeWiki-test")
+            .open(r"Software\CodeLore-test")
             .and_then(|key| key.keys().map(|mut keys| keys.next().is_none()))
             .unwrap_or(false)
         {
-            let _ = CURRENT_USER.remove_tree(r"Software\CodeWiki-test");
+            let _ = CURRENT_USER.remove_tree(r"Software\CodeLore-test");
         }
     }
 
@@ -59,14 +59,14 @@ mod tests {
         let key = test_key("apps-entry-existing");
         let made = CURRENT_USER.create(&key).unwrap();
         made.set_string("DisplayVersion", "0.3.0").unwrap();
-        made.set_string("DisplayName", "CodeWiki").unwrap();
+        made.set_string("DisplayName", "CodeLore").unwrap();
         drop(made);
 
         assert_eq!(record_version(&key, "0.3.1"), Ok(true));
 
         let opened = CURRENT_USER.open(&key).unwrap();
         assert_eq!(opened.get_string("DisplayVersion").unwrap(), "0.3.1");
-        assert_eq!(opened.get_string("DisplayName").unwrap(), "CodeWiki");
+        assert_eq!(opened.get_string("DisplayName").unwrap(), "CodeLore");
         drop(opened);
         clean_up(&key);
     }

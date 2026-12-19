@@ -64,7 +64,7 @@ fn a_workflow_file_that_does_not_parse_still_gets_its_note() {
     let broken = read(&vault, "05-Operations/CI Workflow (broken.yml).md");
     assert!(
         broken.contains(
-            "> GitHub Actions workflow in `.github/workflows/broken.yml`, which CodeWiki could not read.\n\n## Source\n\n- `.github/workflows/broken.yml` — workflow file\n\n## Jobs\n\nCodeWiki could not read this file: line 1, column "
+            "> GitHub Actions workflow in `.github/workflows/broken.yml`, which CodeLore could not read.\n\n## Source\n\n- `.github/workflows/broken.yml` — workflow file\n\n## Jobs\n\nCodeLore could not read this file: line 1, column "
         ),
         "{broken}"
     );
@@ -72,7 +72,7 @@ fn a_workflow_file_that_does_not_parse_still_gets_its_note() {
     assert!(!broken.contains("oops"), "{broken}");
     let empty = read(&vault, "05-Operations/CI Workflow (empty.yml).md");
     assert!(
-        empty.contains("## Jobs\n\nCodeWiki could not read this file: The file is empty.\n"),
+        empty.contains("## Jobs\n\nCodeLore could not read this file: The file is empty.\n"),
         "{empty}"
     );
     // The others are rendered as before.

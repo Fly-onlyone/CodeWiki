@@ -1,16 +1,16 @@
 # Build release binaries and assemble a Windows package:
-#   dist\CodeWiki-<version>-windows-x64.zip
-#   dist\CodeWiki-<version>-windows-x64-setup.exe
+#   dist\CodeLore-<version>-windows-x64.zip
+#   dist\CodeLore-<version>-windows-x64-setup.exe
 #
 # The zip holds the three programs, the agent plugins, the licence files,
 # install.ps1 / uninstall.ps1 and the install.cmd / uninstall.cmd launchers
 # that run them past Windows's default script policy. The setup program
-# (scripts\setup\codewiki.iss) carries the same files and runs install.ps1;
+# (scripts\setup\codelore.iss) carries the same files and runs install.ps1;
 # it is built when the Inno Setup 6 compiler, ISCC.exe, is found.
 # Run from the repository root:
 #   pwsh scripts\package.ps1
 #
-# Error reports: a build made while CODEWIKI_SENTRY_DSN is set carries that
+# Error reports: a build made while CODELORE_SENTRY_DSN is set carries that
 # DSN, and sends reports once the user turns them on (crates/cw-telemetry).
 # The programs' debug files go to dist\symbols-<version>\, never into the
 # zip; the release workflow uploads them to Sentry, which needs them to name
@@ -32,7 +32,7 @@ $env:CARGO_PROFILE_RELEASE_DEBUG = "line-tables-only"
 $env:CARGO_PROFILE_RELEASE_STRIP = "none"
 
 if (-not $NoBuild) {
-    cargo build --release --locked -p codewiki -p codewiki-mcp -p codewiki-app
+    cargo build --release --locked -p codelore -p codelore-mcp -p codelore-app
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 }
 
@@ -40,13 +40,13 @@ $manifest = Get-Content (Join-Path $root "Cargo.toml") -Raw
 if ($manifest -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw "no workspace version in Cargo.toml" }
 $version = $Matches[1]
 
-$name = "CodeWiki-$version-windows-x64"
+$name = "CodeLore-$version-windows-x64"
 $dist = Join-Path $root "dist"
 $stage = Join-Path $dist $name
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
 
-foreach ($exe in "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") {
+foreach ($exe in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe") {
     $source = Join-Path $root "target\release\$exe"
     if (-not (Test-Path $source)) { throw "missing $source; build first" }
     Copy-Item $source $stage
@@ -57,14 +57,14 @@ foreach ($exe in "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") {
 $symbols = Join-Path $dist "symbols-$version"
 if (Test-Path $symbols) { Remove-Item -Recurse -Force $symbols }
 New-Item -ItemType Directory -Force $symbols | Out-Null
-$programs = @("codewiki", "codewiki-mcp", "codewiki-app")
+$programs = @("codelore", "codelore-mcp", "codelore-app")
 foreach ($program in $programs) {
     $pdb = Join-Path $root "target\release\$($program.Replace('-', '_')).pdb"
     if (-not (Test-Path $pdb)) { throw "missing $pdb; the release build wrote no debug file" }
     Copy-Item $pdb $symbols
     Copy-Item (Join-Path $root "target\release\$program.exe") $symbols
 }
-$reports = if ($env:CODEWIKI_SENTRY_DSN) { "carries a DSN" } else { "carries no DSN" }
+$reports = if ($env:CODELORE_SENTRY_DSN) { "carries a DSN" } else { "carries no DSN" }
 "error reports: this build $reports; debug files in $symbols"
 
 foreach ($file in "LICENSE", "NOTICE") { Copy-Item (Join-Path $root $file) $stage }
@@ -93,9 +93,9 @@ if (-not $NoSetup) {
         if (Test-Path $setup) { Remove-Item -Force $setup }
         # The file version takes numbers only: 0.3.1 for 0.3.1-rc.1.
         $fileVersion = $version -replace '-.*$', ''
-        $icon = Join-Path $root "crates\codewiki-app\resources\codewiki.ico"
+        $icon = Join-Path $root "crates\codelore-app\resources\codelore.ico"
         & $iscc /Q "/DAppVersion=$version" "/DFileVersion=$fileVersion" "/DStage=$stage" "/DIcon=$icon" `
-            "/O$dist" "/F$setupName" (Join-Path $PSScriptRoot "setup\codewiki.iss")
+            "/O$dist" "/F$setupName" (Join-Path $PSScriptRoot "setup\codelore.iss")
         if ($LASTEXITCODE -ne 0) { throw "ISCC failed (exit code $LASTEXITCODE)" }
         $size = [math]::Round((Get-Item $setup).Length / 1MB, 1)
         "packaged $setup ($size MB)"

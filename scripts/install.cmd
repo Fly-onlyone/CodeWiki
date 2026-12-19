@@ -1,5 +1,5 @@
 @echo off
-rem Install CodeWiki for the current user: double-click this file.
+rem Install CodeLore for the current user: double-click this file.
 rem
 rem Windows's default script policy refuses to run install.ps1 itself. This
 rem runs it with the policy bypassed for that one process only. Arguments are

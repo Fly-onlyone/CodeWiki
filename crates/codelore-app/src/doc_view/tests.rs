@@ -224,7 +224,7 @@ fn floors_that_never_break_are_kept_and_the_table_scrolls_sideways() {
             share: 0.42,
             tone: Tone::Neutral,
         },
-        crate::doc::file("crates/codewiki-app/src/settings_pages.rs").into(),
+        crate::doc::file("crates/codelore-app/src/settings_pages.rs").into(),
         Cell::text(12),
         Cell::text(900),
         Cell::text("someone"),

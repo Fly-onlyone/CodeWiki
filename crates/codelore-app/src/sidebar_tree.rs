@@ -603,8 +603,8 @@ mod tests {
     #[test]
     fn each_repository_saves_in_a_file_of_its_own_with_a_safe_name() {
         assert_eq!(
-            saved_name("codewiki-1a2b3c"),
-            "sidebar_folders-codewiki-1a2b3c"
+            saved_name("codelore-1a2b3c"),
+            "sidebar_folders-codelore-1a2b3c"
         );
         assert_ne!(saved_name("a-1"), saved_name("b-1"));
         assert_eq!(saved_name(r"C:\x/y:z*?"), "sidebar_folders-C__x_y_z__");

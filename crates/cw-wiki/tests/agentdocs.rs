@@ -69,10 +69,10 @@ fn apply_writes_both_files_and_preserves_the_authors_text() {
     let changed = agentdocs::apply(dir.path(), &index).unwrap();
     assert_eq!(changed, ["CLAUDE.md", "AGENTS.md"]);
     let claude = fs::read_to_string(dir.path().join("CLAUDE.md")).unwrap();
-    assert!(claude.starts_with("# My rules\n\nNever push to main.\n\n<!-- codewiki:start -->"));
-    assert!(claude.trim_end().ends_with("<!-- codewiki:end -->"));
+    assert!(claude.starts_with("# My rules\n\nNever push to main.\n\n<!-- codelore:start -->"));
+    assert!(claude.trim_end().ends_with("<!-- codelore:end -->"));
     let agents = fs::read_to_string(dir.path().join("AGENTS.md")).unwrap();
-    assert!(agents.starts_with("<!-- codewiki:start -->\n## Codebase wiki"));
+    assert!(agents.starts_with("<!-- codelore:start -->\n## Codebase wiki"));
 
     // A second run with unchanged facts touches nothing.
     assert!(agentdocs::apply(dir.path(), &index).unwrap().is_empty());

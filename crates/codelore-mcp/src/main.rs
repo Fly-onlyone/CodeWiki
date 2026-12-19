@@ -1,4 +1,4 @@
-//! MCP stdio bridge between coding agents and the CodeWiki backend.
+//! MCP stdio bridge between coding agents and the CodeLore backend.
 //!
 //! Standard output carries the MCP protocol, so nothing else may be printed
 //! there; diagnostics go to standard error.
@@ -32,17 +32,17 @@ async fn main() -> std::process::ExitCode {
             // no fault of the bridge: an Error record would be a report that
             // says nothing a developer can act on.
             if matches!(e, ServerInitializeError::ConnectionClosed(_)) {
-                log::warn!("codewiki-mcp: the client left before its first message: {e}");
+                log::warn!("codelore-mcp: the client left before its first message: {e}");
             } else {
-                log::error!("codewiki-mcp: failed to start: {e}");
+                log::error!("codelore-mcp: failed to start: {e}");
             }
             return std::process::ExitCode::FAILURE;
         }
     };
     if let Err(e) = service.waiting().await {
-        log::error!("codewiki-mcp: stopped with an error: {e}");
+        log::error!("codelore-mcp: stopped with an error: {e}");
         return std::process::ExitCode::FAILURE;
     }
-    log::info!("codewiki-mcp: the agent closed the connection");
+    log::info!("codelore-mcp: the agent closed the connection");
     std::process::ExitCode::SUCCESS
 }

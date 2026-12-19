@@ -1,6 +1,6 @@
 [package]
 name = "cw-vault"
-description = "Obsidian vault model for CodeWiki: notes, manifest, name registry, linter, lifecycle and proposals"
+description = "Obsidian vault model for CodeLore: notes, manifest, name registry, linter, lifecycle and proposals"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

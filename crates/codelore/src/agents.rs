@@ -1,11 +1,11 @@
-//! `codewiki agents`: the folders kept from coding agents.
+//! `codelore agents`: the folders kept from coding agents.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use crate::AgentsAction;
 
-/// Run `codewiki agents`. A list that cannot be read is reported, never
+/// Run `codelore agents`. A list that cannot be read is reported, never
 /// overwritten, and every action then fails.
 pub(crate) fn run(action: AgentsAction, json: bool) -> ExitCode {
     use cw_core::agents_off::{self, Added, Block, Removed};

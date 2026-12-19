@@ -142,7 +142,7 @@ fn only_a_change_a_sync_would_read_puts_the_wiki_behind() {
     let dir = tempfile::tempdir().unwrap();
     let r = dir.path();
     git(r, &["init", "-q", "-b", "main"]);
-    write(r, ".codewikiignore", "docs/guide/\n");
+    write(r, ".codeloreignore", "docs/guide/\n");
     write(r, "src/a.rs", BODY);
     write(r, "docs/guide/page.md", "# Page\n");
     commit(r, "first");
@@ -177,7 +177,7 @@ fn only_a_change_a_sync_would_read_puts_the_wiki_behind() {
     let synced = wiki_git::head_commit(r).unwrap();
 
     // The ignore file decides what is read, so a change to it counts.
-    write(r, ".codewikiignore", "docs/guide/\ndocs/notes.md\n");
+    write(r, ".codeloreignore", "docs/guide/\ndocs/notes.md\n");
     commit(r, "ignore more");
     assert!(wiki_git::vault_is_behind(r, Some(&synced)));
 

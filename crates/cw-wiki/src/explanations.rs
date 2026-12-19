@@ -132,7 +132,7 @@ fn tidy(path: &str) -> String {
         .to_string()
 }
 
-/// Whether the note is as CodeWiki last wrote it: nobody edited it.
+/// Whether the note is as CodeLore last wrote it: nobody edited it.
 fn untouched(vault: &Path, entry: &NoteEntry) -> bool {
     entry.origin == Origin::Generated
         && std::fs::read_to_string(vault.join(&entry.path))

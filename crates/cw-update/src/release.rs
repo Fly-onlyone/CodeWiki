@@ -11,7 +11,7 @@ use crate::REPOSITORY;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
     pub version: Version,
-    /// File name of the Windows package, `CodeWiki-<version>-windows-x64.zip`.
+    /// File name of the Windows package, `CodeLore-<version>-windows-x64.zip`.
     pub zip_name: String,
     pub zip_url: String,
     /// The package's `.sha256` file, written by the release workflow.
@@ -62,7 +62,7 @@ pub(crate) fn agent(https_only: bool) -> ureq::Agent {
 }
 
 pub(crate) fn user_agent() -> String {
-    format!("CodeWiki/{}", env!("CARGO_PKG_VERSION"))
+    format!("CodeLore/{}", env!("CARGO_PKG_VERSION"))
 }
 
 /// Ask `api_base` (GitHub's API, or a stand-in) for the latest release of
@@ -99,7 +99,7 @@ pub fn check(api_base: &str, current: &str) -> Check {
 
 /// A release that GitHub described must have its files among this
 /// repository's release downloads at GitHub. The package is run before it is
-/// installed (`codewiki.exe --version`), and its checksum comes from the same
+/// installed (`codelore.exe --version`), and its checksum comes from the same
 /// answer, so the address is what says whose package it is. A stand-in
 /// (another `api_base`) may serve its files from anywhere.
 fn from_repository(api_base: &str, check: Check) -> Check {
@@ -144,7 +144,7 @@ pub(crate) fn parse(text: &str, current: &Version) -> Check {
     if !version.pre.is_empty() || version <= *current {
         return Check::UpToDate;
     }
-    let zip_name = format!("CodeWiki-{version}-windows-x64.zip");
+    let zip_name = format!("CodeLore-{version}-windows-x64.zip");
     let sha256_name = format!("{zip_name}.sha256");
     let url_of = |name: &str| {
         release
@@ -175,15 +175,15 @@ mod tests {
         let release = |zip_url: &str| {
             Check::Newer(Release {
                 version: Version::new(0, 2, 0),
-                zip_name: "CodeWiki-0.2.0-windows-x64.zip".into(),
+                zip_name: "CodeLore-0.2.0-windows-x64.zip".into(),
                 zip_url: zip_url.into(),
                 sha256_url: "https://github.com/Fly-onlyone/CodeWiki/releases/download/v0.2.0/CodeWiki-0.2.0-windows-x64.zip.sha256".into(),
             })
         };
         let ours = "https://github.com/Fly-onlyone/CodeWiki/releases/download/v0.2.0/CodeWiki-0.2.0-windows-x64.zip";
-        let elsewhere = "https://example.com/CodeWiki-0.2.0-windows-x64.zip";
+        let elsewhere = "https://example.com/CodeLore-0.2.0-windows-x64.zip";
         let plain = "http://github.com/Fly-onlyone/CodeWiki/releases/download/v0.2.0/CodeWiki-0.2.0-windows-x64.zip";
-        let other_repository = "https://github.com/someone/CodeWiki/releases/download/v0.2.0/CodeWiki-0.2.0-windows-x64.zip";
+        let other_repository = "https://github.com/someone/CodeLore/releases/download/v0.2.0/CodeLore-0.2.0-windows-x64.zip";
 
         assert_eq!(
             from_repository(crate::GITHUB_API, release(ours)),
@@ -231,7 +231,7 @@ mod tests {
             "html_url": format!("https://github.com/Fly-onlyone/CodeWiki/releases/tag/{tag}"),
             "id": 1,
             "tag_name": tag,
-            "name": format!("CodeWiki {}", tag.trim_start_matches('v')),
+            "name": format!("CodeLore {}", tag.trim_start_matches('v')),
             "draft": false,
             "prerelease": prerelease,
             "published_at": "2026-11-20T10:00:00Z",
@@ -251,19 +251,19 @@ mod tests {
             "v0.2.0",
             false,
             &[
-                "CodeWiki-0.2.0-windows-x64.zip",
-                "CodeWiki-0.2.0-windows-x64.zip.sha256",
+                "CodeLore-0.2.0-windows-x64.zip",
+                "CodeLore-0.2.0-windows-x64.zip.sha256",
             ],
         );
         let Check::Newer(release) = parse(&text, &v("0.1.0")) else {
             panic!("expected a newer release");
         };
         assert_eq!(release.version, v("0.2.0"));
-        assert_eq!(release.zip_name, "CodeWiki-0.2.0-windows-x64.zip");
+        assert_eq!(release.zip_name, "CodeLore-0.2.0-windows-x64.zip");
         assert!(
             release
                 .zip_url
-                .ends_with("/v0.2.0/CodeWiki-0.2.0-windows-x64.zip")
+                .ends_with("/v0.2.0/CodeLore-0.2.0-windows-x64.zip")
         );
         assert!(release.sha256_url.ends_with(".zip.sha256"));
     }
@@ -278,8 +278,8 @@ mod tests {
     #[test]
     fn pre_releases_are_never_offered() {
         let assets = [
-            "CodeWiki-0.3.0-rc.1-windows-x64.zip",
-            "CodeWiki-0.3.0-rc.1-windows-x64.zip.sha256",
+            "CodeLore-0.3.0-rc.1-windows-x64.zip",
+            "CodeLore-0.3.0-rc.1-windows-x64.zip.sha256",
         ];
         assert_eq!(
             parse(&answer("v0.3.0-rc.1", true, &assets), &v("0.2.0")),
@@ -294,10 +294,10 @@ mod tests {
 
     #[test]
     fn a_release_without_the_package_or_its_checksum_cannot_be_installed() {
-        let only_zip = answer("v0.2.0", false, &["CodeWiki-0.2.0-windows-x64.zip"]);
+        let only_zip = answer("v0.2.0", false, &["CodeLore-0.2.0-windows-x64.zip"]);
         assert!(matches!(
             parse(&only_zip, &v("0.1.0")),
-            Check::Unavailable(why) if why.contains("CodeWiki-0.2.0-windows-x64.zip")
+            Check::Unavailable(why) if why.contains("CodeLore-0.2.0-windows-x64.zip")
         ));
     }
 

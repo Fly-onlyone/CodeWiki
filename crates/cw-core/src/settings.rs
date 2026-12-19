@@ -53,14 +53,14 @@ impl Key {
 }
 
 pub const EMBED_PROVIDER: Key = Key {
-    env: "CODEWIKI_EMBED",
+    env: "CODELORE_EMBED",
     section: "embed",
     field: "provider",
     secret: false,
     default: Some("local"),
 };
 pub const EMBED_MODEL: Key = Key {
-    env: "CODEWIKI_EMBED_MODEL",
+    env: "CODELORE_EMBED_MODEL",
     section: "embed",
     field: "model",
     secret: false,
@@ -89,42 +89,42 @@ pub const OLLAMA_HOST: Key = Key {
 };
 
 pub const LMSTUDIO_URL: Key = Key {
-    env: "CODEWIKI_LMSTUDIO_URL",
+    env: "CODELORE_LMSTUDIO_URL",
     section: "lmstudio",
     field: "url",
     secret: false,
     default: Some("http://127.0.0.1:1234"),
 };
 pub const LMSTUDIO_KEY: Key = Key {
-    env: "CODEWIKI_LMSTUDIO_KEY",
+    env: "CODELORE_LMSTUDIO_KEY",
     section: "lmstudio",
     field: "api_key",
     secret: true,
     default: None,
 };
 pub const LLAMACPP_URL: Key = Key {
-    env: "CODEWIKI_LLAMACPP_URL",
+    env: "CODELORE_LLAMACPP_URL",
     section: "llamacpp",
     field: "url",
     secret: false,
     default: Some("http://127.0.0.1:9931"),
 };
 pub const LLAMACPP_KEY: Key = Key {
-    env: "CODEWIKI_LLAMACPP_KEY",
+    env: "CODELORE_LLAMACPP_KEY",
     section: "llamacpp",
     field: "api_key",
     secret: true,
     default: None,
 };
 pub const LEMONADE_URL: Key = Key {
-    env: "CODEWIKI_LEMONADE_URL",
+    env: "CODELORE_LEMONADE_URL",
     section: "lemonade",
     field: "url",
     secret: false,
     default: Some("http://127.0.0.1:13305"),
 };
 pub const LEMONADE_KEY: Key = Key {
-    env: "CODEWIKI_LEMONADE_KEY",
+    env: "CODELORE_LEMONADE_KEY",
     section: "lemonade",
     field: "api_key",
     secret: true,
@@ -132,7 +132,7 @@ pub const LEMONADE_KEY: Key = Key {
 };
 /// mistral.rs has no key setting: its server takes none by default.
 pub const MISTRALRS_URL: Key = Key {
-    env: "CODEWIKI_MISTRALRS_URL",
+    env: "CODELORE_MISTRALRS_URL",
     section: "mistralrs",
     field: "url",
     secret: false,
@@ -156,7 +156,7 @@ pub const ALL: [Key; 12] = [
 ];
 
 /// Sections of `settings.json` that held the settings of the AI writer
-/// CodeWiki once called itself: its provider and model, the Anthropic key,
+/// CodeLore once called itself: its provider and model, the Anthropic key,
 /// the CLIProxyAPI address and client key. Nothing reads them any more, and
 /// two of them hold an API key, encrypted. They are taken out of the file,
 /// since a key no program uses should not lie on a disk.
@@ -164,12 +164,12 @@ pub const RETIRED_SECTIONS: [&str; 3] = ["llm", "anthropic", "cliproxy"];
 /// The environment variables of those settings. A program that finds one
 /// set says so in its log: its user expects an effect that no longer comes.
 pub const RETIRED_VARIABLES: [&str; 6] = [
-    "CODEWIKI_EMBED_DEVICE",
-    "CODEWIKI_LLM",
-    "CODEWIKI_MODEL",
+    "CODELORE_EMBED_DEVICE",
+    "CODELORE_LLM",
+    "CODELORE_MODEL",
     "ANTHROPIC_API_KEY",
-    "CODEWIKI_CLIPROXY_URL",
-    "CODEWIKI_CLIPROXY_KEY",
+    "CODELORE_CLIPROXY_URL",
+    "CODELORE_CLIPROXY_KEY",
 ];
 
 /// The setting an environment variable names.
@@ -606,7 +606,7 @@ mod tests {
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "codewiki-settings-{name}-{}-{:?}",
+            "codelore-settings-{name}-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));
@@ -647,8 +647,8 @@ mod tests {
                 assert_eq!(key.default, None);
             }
         }
-        assert_eq!(LMSTUDIO_KEY.env, "CODEWIKI_LMSTUDIO_KEY");
-        assert_eq!(MISTRALRS_URL.env, "CODEWIKI_MISTRALRS_URL");
+        assert_eq!(LMSTUDIO_KEY.env, "CODELORE_LMSTUDIO_KEY");
+        assert_eq!(MISTRALRS_URL.env, "CODELORE_MISTRALRS_URL");
     }
 
     #[test]
@@ -671,18 +671,18 @@ mod tests {
         saved.set(EMBED_PROVIDER, "ollama").unwrap();
         saved.set(EMBED_MODEL, "saved-model").unwrap();
         let env = |name: &str| match name {
-            "CODEWIKI_EMBED_MODEL" => Some("env-model".to_string()),
+            "CODELORE_EMBED_MODEL" => Some("env-model".to_string()),
             // Blank: counts as not set.
-            "CODEWIKI_EMBED" => Some("  ".to_string()),
+            "CODELORE_EMBED" => Some("  ".to_string()),
             _ => None,
         };
         let resolved = Resolved::from_parts(&saved, env);
         assert_eq!(
-            resolved.get("CODEWIKI_EMBED_MODEL").as_deref(),
+            resolved.get("CODELORE_EMBED_MODEL").as_deref(),
             Some("env-model")
         );
         assert_eq!(resolved.source(EMBED_MODEL), Source::Env);
-        assert_eq!(resolved.get("CODEWIKI_EMBED").as_deref(), Some("ollama"));
+        assert_eq!(resolved.get("CODELORE_EMBED").as_deref(), Some("ollama"));
         assert_eq!(resolved.source(EMBED_PROVIDER), Source::Saved);
         assert_eq!(
             resolved.get("OLLAMA_HOST").as_deref(),
@@ -693,22 +693,22 @@ mod tests {
         // No default of its own: it depends on the provider.
         let resolved = Resolved::from_parts(&saved, no_env);
         assert_eq!(
-            resolved.get("CODEWIKI_EMBED_MODEL").as_deref(),
+            resolved.get("CODELORE_EMBED_MODEL").as_deref(),
             Some("saved-model")
         );
         let resolved = Resolved::from_parts(&Settings::default(), no_env);
-        assert_eq!(resolved.get("CODEWIKI_EMBED_MODEL"), None);
+        assert_eq!(resolved.get("CODELORE_EMBED_MODEL"), None);
         assert_eq!(resolved.source(EMBED_MODEL), Source::Default);
     }
 
     #[test]
     fn nothing_saved_and_nothing_set_gives_the_defaults() {
         let resolved = Resolved::from_parts(&Settings::default(), no_env);
-        assert_eq!(resolved.get("CODEWIKI_EMBED").as_deref(), Some("local"));
+        assert_eq!(resolved.get("CODELORE_EMBED").as_deref(), Some("local"));
         assert_eq!(resolved.get("OPENAI_API_KEY"), None);
         assert_eq!(resolved.secret_state(OPENAI_API_KEY), SecretState::Unset);
-        // A setting CodeWiki once had is no setting.
-        assert_eq!(resolved.get("CODEWIKI_LLM"), None);
+        // A setting CodeLore once had is no setting.
+        assert_eq!(resolved.get("CODELORE_LLM"), None);
         assert_eq!(super::key("ANTHROPIC_API_KEY"), None);
         for key in ALL {
             assert_eq!(resolved.source(key), Source::Default);
@@ -809,7 +809,7 @@ mod tests {
     }
 
     #[test]
-    fn the_settings_of_the_writer_codewiki_once_had_leave_the_file() {
+    fn the_settings_of_the_writer_codelore_once_had_leave_the_file() {
         let dir = temp_dir("retired");
         // Nothing to take out: no file is made.
         assert!(!drop_retired(&dir).unwrap());

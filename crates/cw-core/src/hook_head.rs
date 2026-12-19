@@ -1,7 +1,7 @@
 //! The commit an agent hook last judged, for each repository.
 //!
-//! With auto explaining on, `codewiki hook stop` orders a sync when the wiki
-//! is behind the code, and `codewiki hook session-start` does at the start
+//! With auto explaining on, `codelore hook stop` orders a sync when the wiki
+//! is behind the code, and `codelore hook session-start` does at the start
 //! of a session. The stop hook runs at the end of every turn, so it must ask
 //! once for each commit and not again: an agent that declined, a sync that
 //! failed or a backend that is down would otherwise be ordered at every
@@ -56,7 +56,7 @@ mod tests {
     impl Scratch {
         fn new(test: &str) -> Self {
             let path = std::env::temp_dir()
-                .join(format!("codewiki-hook-head-{test}-{}", std::process::id()));
+                .join(format!("codelore-hook-head-{test}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&path);
             std::fs::create_dir_all(&path).unwrap();
             Self(path)

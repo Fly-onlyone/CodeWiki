@@ -1,4 +1,4 @@
-//! HTTP API of the CodeWiki backend.
+//! HTTP API of the CodeLore backend.
 //!
 //! The server exposes data only; it serves no web frontend. Every route except
 //! `/v1/health` requires `Authorization: Bearer <token>`. `/v1/hooks/git` is
@@ -91,7 +91,7 @@ impl Default for Host {
 const INLINE_BUDGET: Duration = Duration::from_secs(1);
 
 /// Environment variable that holds the webhook secret.
-pub const WEBHOOK_SECRET_ENV: &str = "CODEWIKI_WEBHOOK_SECRET";
+pub const WEBHOOK_SECRET_ENV: &str = "CODELORE_WEBHOOK_SECRET";
 
 pub(crate) struct Inner {
     pub config: ServerConfig,

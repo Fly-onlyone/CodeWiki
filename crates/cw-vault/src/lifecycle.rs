@@ -9,9 +9,9 @@ use crate::manifest::{NoteEntry, Origin, body_hash};
 pub enum NoteState {
     /// In the manifest but the file is gone.
     Missing,
-    /// As CodeWiki wrote it, sources unchanged.
+    /// As CodeLore wrote it, sources unchanged.
     Generated,
-    /// As CodeWiki wrote it, but a cited source changed.
+    /// As CodeLore wrote it, but a cited source changed.
     Stale,
     /// A human wrote or changed it; sources unchanged since last review.
     HumanEdited,

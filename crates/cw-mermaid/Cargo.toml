@@ -1,6 +1,6 @@
 [package]
 name = "cw-mermaid"
-description = "Mermaid diagram rendering for CodeWiki"
+description = "Mermaid diagram rendering for CodeLore"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

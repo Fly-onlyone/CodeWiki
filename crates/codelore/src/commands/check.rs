@@ -1,4 +1,4 @@
-//! `codewiki check`: every analysis, for CI.
+//! `codelore check`: every analysis, for CI.
 
 use std::path::{Path, PathBuf};
 

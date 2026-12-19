@@ -166,7 +166,7 @@ fn path_at(text: &str, at: usize) -> Option<usize> {
 }
 
 /// How many words after a space are looked at for the rest of a path, as in
-/// `C:\Program Files (x86)\CodeWiki`.
+/// `C:\Program Files (x86)\CodeLore`.
 const WORDS_AHEAD: usize = 3;
 
 /// How many words after a space are looked at for a file name that ends the
@@ -261,7 +261,7 @@ mod tests {
             "could not read <path>: denied"
         );
         assert_eq!(
-            scrubbed(r"in C:\Program Files (x86)\CodeWiki\codewiki.exe now"),
+            scrubbed(r"in C:\Program Files (x86)\CodeLore\codelore.exe now"),
             "in <path> now"
         );
         assert_eq!(scrubbed(r"from C:\a to D:\b"), "from <path> to <path>");
@@ -342,7 +342,7 @@ mod tests {
             image_vmaddr: 0.into(),
             id: Default::default(),
             code_id: None,
-            debug_file: Some("codewiki.pdb".into()),
+            debug_file: Some("codelore.pdb".into()),
         })
     }
 
@@ -418,7 +418,7 @@ mod tests {
             ..Default::default()
         };
         event.debug_meta.to_mut().images = vec![
-            image(r"C:\Users\me\AppData\Local\Programs\CodeWiki\codewiki.exe"),
+            image(r"C:\Users\me\AppData\Local\Programs\CodeLore\codelore.exe"),
             image(r"C:\Windows\System32\ntdll.dll"),
         ];
 
@@ -453,7 +453,7 @@ mod tests {
                 _ => "",
             })
             .collect();
-        assert_eq!(names, ["codewiki.exe", "ntdll.dll"]);
+        assert_eq!(names, ["codelore.exe", "ntdll.dll"]);
         assert_eq!(
             event.tags.get("program").map(String::as_str),
             Some("backend")
@@ -464,7 +464,7 @@ mod tests {
     fn a_breadcrumb_loses_its_paths() {
         let crumb = breadcrumb(Breadcrumb {
             message: Some(
-                r"backend started; logs in C:\Users\me\AppData\Local\CodeWiki\logs".into(),
+                r"backend started; logs in C:\Users\me\AppData\Local\CodeLore\logs".into(),
             ),
             ..Default::default()
         });

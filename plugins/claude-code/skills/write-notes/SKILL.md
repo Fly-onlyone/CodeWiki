@@ -1,18 +1,18 @@
 ---
 name: write-notes
-description: This skill should be used when the user asks to "write the wiki notes", "explain the notes", "write notes for this folder", "explain this note", "update the wiki explanations", "write the notes that wait", or runs `/codewiki:write-notes`. Also use it after finishing a code change in a repository that has a CodeWiki wiki, to refresh the notes about the changed files. Writes the explanation and the pictures of CodeWiki notes through the `codewiki` MCP tools.
+description: This skill should be used when the user asks to "write the wiki notes", "explain the notes", "write notes for this folder", "explain this note", "update the wiki explanations", "write the notes that wait", or runs `/codelore:write-notes`. Also use it after finishing a code change in a repository that has a CodeLore wiki, to refresh the notes about the changed files. Writes the explanation and the pictures of CodeLore notes through the `codelore` MCP tools.
 argument-hint: "[note | folder/ | waiting | changed] [max | all]"
 ---
 
 # Write wiki notes
 
-CodeWiki writes each wiki note from the code: where the thing is, its items, what it depends on. Those are facts, and CodeWiki keeps them current. It cannot say what the thing is for, how it works, or what can go wrong. Writing that is this skill's task.
+CodeLore writes each wiki note from the code: where the thing is, its items, what it depends on. Those are facts, and CodeLore keeps them current. It cannot say what the thing is for, how it works, or what can go wrong. Writing that is this skill's task.
 
-If a CodeWiki tool answers that CodeWiki is turned off for this project, stop using CodeWiki's tools and the `codewiki` command for the rest of this session.
+If a CodeLore tool answers that CodeLore is turned off for this project, stop using CodeLore's tools and the `codelore` command for the rest of this session.
 
-If a CodeWiki tool answers that CodeWiki is turned off for that repository, do not call CodeWiki tools for that repository again, and do not run the `codewiki` command on it.
+If a CodeLore tool answers that CodeLore is turned off for that repository, do not call CodeLore tools for that repository again, and do not run the `codelore` command on it.
 
-A note is written through three MCP tools. Never edit a file in `obsidian/` to do it: a note edited as a file counts as edited by a person, and CodeWiki stops updating it.
+A note is written through three MCP tools. Never edit a file in `obsidian/` to do it: a note edited as a file counts as edited by a person, and CodeLore stops updating it.
 
 | Tool | Use |
 |---|---|
@@ -33,7 +33,7 @@ The request: `$ARGUMENTS`
 | any other text | That one note, by name or by path. Skip the list and get its brief. |
 | a number, or `all`, at the end | The most notes to write, or every waiting note. |
 
-**Starting without being asked.** After finishing a code change, write the notes about the changed files, at most 3, and tell the user in one line that the notes were written. When the session briefing says auto explaining is on, follow it: in Claude Code it launches the `codewiki:note-writer` agent. CodeWiki may order a sync alone, when the wiki is behind the code and no note waits: at the start of a session, or at the end of a turn after a commit. Step 1 of the procedure is that sync; it also removes the notes of code that is gone, and the run ends at step 5 when the list of step 2 is empty. Otherwise a count of waiting notes is not a request: writing many notes spends the user's usage allowance, so it needs their request.
+**Starting without being asked.** After finishing a code change, write the notes about the changed files, at most 3, and tell the user in one line that the notes were written. When the session briefing says auto explaining is on, follow it: in Claude Code it launches the `codelore:note-writer` agent. CodeLore may order a sync alone, when the wiki is behind the code and no note waits: at the start of a session, or at the end of a turn after a commit. Step 1 of the procedure is that sync; it also removes the notes of code that is gone, and the run ends at step 5 when the list of step 2 is empty. Otherwise a count of waiting notes is not a request: writing many notes spends the user's usage allowance, so it needs their request.
 
 ## Procedure
 
@@ -56,7 +56,7 @@ The request: `$ARGUMENTS`
 
 ## The sections
 
-Write only the sections the brief lists as yours. The brief also lists the sections CodeWiki writes; a heading from that list is refused.
+Write only the sections the brief lists as yours. The brief also lists the sections CodeLore writes; a heading from that list is refused.
 
 | Section | What it holds |
 |---|---|
@@ -81,7 +81,7 @@ Rules for every section:
 - At most 300 words in a section.
 - Link to another note as `[[Note Name]]`, and only to a note whose name appears in this note or in the list of waiting notes. A link to a note that does not exist is refused.
 - No `#` or `##` heading inside a section; `###` is allowed. No Markdown link, no callout (`> [!note]`), no checklist, no file name with a line number such as `main.rs:42`.
-- A path in backticks names a file or folder of this repository: write it whole, from the repository root (`src/net/socket.rs`). Write an import specifier with its quotes, as the code has it (`"./util/text"`), and a made-up path or another project's file in plain words. CodeWiki reports a path in backticks that the repository does not hold.
+- A path in backticks names a file or folder of this repository: write it whole, from the repository root (`src/net/socket.rs`). Write an import specifier with its quotes, as the code has it (`"./util/text"`), and a made-up path or another project's file in plain words. CodeLore reports a path in backticks that the repository does not hold.
 - Never copy a secret, a token or a key from the code into a note.
 
 ### Notes about tests
@@ -105,13 +105,13 @@ Rules write the facts about tests and you write what they cannot see. Never copy
 
 Rules write the facts about a repository's GitHub Actions workflows and you write what they cannot see. Never copy their facts into your sections: they keep them current and a copy goes stale.
 
-- **A workflow note** (`CI Workflow (<file>)`) is about one file of `.github/workflows`. CodeWiki writes `Source`, `Triggers` and `Jobs` from the file. You write three sections. Read the workflow file itself (it is the brief's first source), the local actions it uses (they are sources too), and open the scripts and commands it runs.
+- **A workflow note** (`CI Workflow (<file>)`) is about one file of `.github/workflows`. CodeLore writes `Source`, `Triggers` and `Jobs` from the file. You write three sections. Read the workflow file itself (it is the brief's first source), the local actions it uses (they are sources too), and open the scripts and commands it runs.
   - `What it checks`: what the workflow guards, in the product's terms: which properties of the code or the release hold when it is green, and for which events. Do not list the jobs: `Jobs` has them.
   - `When it fails`: for each job or group of steps that can fail for a different reason, what a failure usually means and what to do first: which step's output to read, which command to run again locally, which file to fix or regenerate. Write only causes that the file and its scripts show, never a guess.
   - `Run it locally`: the commands of the workflow that a developer can run on their own machine, in the order the workflow runs them, in a `sh` code fence, copied from the file as written: never resolve an expression of `env`, `secrets` or `vars`, leave it as written, and replace a literal credential that stands in a command by its name. Then say in one or two sentences what cannot be run locally and why: a secret, a runner's operating system, a service, a signing key.
 - **Secrets and environment variables** are named, never valued. Never write a value, a token, or a guess of one. A command keeps an expression of `env`, `secrets` or `vars` as written, and a literal credential in a command is replaced by its name.
-- **A workflow note CodeWiki could not read** says so in its `Jobs` section. Write `What it checks` from the file as far as it can be read. Say in `When it fails` that the file cannot be read, and repeat what the sentence in `Jobs` says. Leave `Run it locally` to the commands that are readable.
-- **`From Push to Release`** is an operations note. Its `How it works` holds a diagram that CodeWiki draws, from events to workflows: keep it. Explain the path in words (`How it works` takes prose only, and a code block there is refused), after the diagram: what happens on a push, on a pull request, on a tag, on a schedule and on a manual start; which workflow gates which; where a release is built and published; and what Dependabot does when its configuration is among the sources. `Gotchas` holds what is easy to get wrong in the order of things: a tag pushed before the checks are green, a required secret, a workflow that runs only on the default branch.
+- **A workflow note CodeLore could not read** says so in its `Jobs` section. Write `What it checks` from the file as far as it can be read. Say in `When it fails` that the file cannot be read, and repeat what the sentence in `Jobs` says. Leave `Run it locally` to the commands that are readable.
+- **`From Push to Release`** is an operations note. Its `How it works` holds a diagram that CodeLore draws, from events to workflows: keep it. Explain the path in words (`How it works` takes prose only, and a code block there is refused), after the diagram: what happens on a push, on a pull request, on a tag, on a schedule and on a manual start; which workflow gates which; where a release is built and published; and what Dependabot does when its configuration is among the sources. `Gotchas` holds what is easy to get wrong in the order of things: a tag pushed before the checks are green, a required secret, a workflow that runs only on the default branch.
 - The general rules above hold for these notes too: the cap on words, no line numbers, and a section left out when nothing true can be said, with no exception here.
 
 ## Pictures

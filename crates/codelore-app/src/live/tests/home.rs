@@ -82,7 +82,7 @@ fn a_project_says_how_many_worktrees_it_has_and_an_open_worktree_whose_it_is() {
 #[test]
 fn home_without_projects_asks_for_a_folder() {
     let page = home_page(&home(&[], &[]));
-    assert_eq!(page.title, "CodeWiki");
+    assert_eq!(page.title, "CodeLore");
     assert_eq!(page.blocks.first(), Some(&Block::Logo));
     assert!(page.words().contains("Open folder…"));
     assert!(page.words().contains("No projects yet"));
@@ -609,7 +609,7 @@ fn home_offers_a_waiting_update() {
         update: Some("0.2.0"),
         ..home(&[ALPHA], &[])
     });
-    assert!(page.words().contains("CodeWiki 0.2.0 is available."));
+    assert!(page.words().contains("CodeLore 0.2.0 is available."));
     assert_eq!(page.actions()[0], Action::InstallUpdate);
 
     let page = home_page(&home(&[ALPHA], &[]));

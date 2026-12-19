@@ -6,7 +6,7 @@
 //!
 //! "The same app" is the same program file. An installed copy and a build
 //! from the sources are two apps, each with its window; otherwise a build
-//! under test would hand over to the installed version. `CODEWIKI_INSTANCE=new`
+//! under test would hand over to the installed version. `CODELORE_INSTANCE=new`
 //! starts a separate app whatever is running, for tests and for checks that
 //! must not bring another window to the front.
 //!
@@ -42,7 +42,7 @@ use crate::prefs;
 use crate::startup::{self, Launch};
 
 /// Set to `new` to start a separate app whatever is running.
-const INSTANCE_ENV: &str = "CODEWIKI_INSTANCE";
+const INSTANCE_ENV: &str = "CODELORE_INSTANCE";
 /// Version of the line a launch sends. A running app of another version
 /// answers `no` to a line it does not know, and the launch runs by itself.
 const PROTOCOL: u64 = 1;
@@ -399,7 +399,7 @@ mod tests {
     impl Scratch {
         fn new(test: &str) -> Self {
             let path = std::env::temp_dir()
-                .join(format!("codewiki-instance-{test}-{}", std::process::id()));
+                .join(format!("codelore-instance-{test}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&path);
             Self(path)
         }
@@ -422,19 +422,19 @@ mod tests {
     #[test]
     fn the_key_is_the_same_for_the_same_program_file() {
         let installed = key(Path::new(
-            r"C:\Users\Me\AppData\Local\Programs\CodeWiki\codewiki-app.exe",
+            r"C:\Users\Me\AppData\Local\Programs\CodeLore\codelore-app.exe",
         ));
         assert_eq!(installed.len(), 16);
         assert_eq!(
             installed,
             key(Path::new(
-                r"c:\users\me\appdata\local\programs\codewiki\CODEWIKI-APP.EXE"
+                r"c:\users\me\appdata\local\programs\codelore\CODELORE-APP.EXE"
             ))
         );
         // A build from the sources is another app.
         assert_ne!(
             installed,
-            key(Path::new(r"D:\code\CodeWiki\target\debug\codewiki-app.exe"))
+            key(Path::new(r"D:\code\CodeLore\target\debug\codelore-app.exe"))
         );
     }
 

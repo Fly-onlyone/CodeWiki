@@ -73,8 +73,8 @@ fn formats_lists_and_labels() {
     assert_eq!(lower_first("HTTP server."), "HTTP server.");
     assert_eq!(lower_first("`code` first."), "`code` first.");
     assert_eq!(
-        lower_first("CodeWiki command line."),
-        "CodeWiki command line."
+        lower_first("CodeLore command line."),
+        "CodeLore command line."
     );
     assert_eq!(
         lower_first("Obsidian vault model."),

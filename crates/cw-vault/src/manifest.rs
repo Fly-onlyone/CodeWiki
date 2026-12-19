@@ -1,4 +1,4 @@
-//! Machine metadata stored in `obsidian/.codewiki/`.
+//! Machine metadata stored in `obsidian/.codelore/`.
 //!
 //! Notes keep the owner's frontmatter convention (tags only), so everything the
 //! generator needs to track a note lives here instead. The files are plain text
@@ -39,9 +39,9 @@ impl Default for Manifest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Origin {
-    /// Written by CodeWiki.
+    /// Written by CodeLore.
     Generated,
-    /// Existed before CodeWiki managed the vault.
+    /// Existed before CodeLore managed the vault.
     Adopted,
 }
 
@@ -95,7 +95,7 @@ pub struct NoteEntry {
     pub origin: Origin,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sources: Vec<SourceRef>,
-    /// Hash of the normalized note text as CodeWiki last wrote or adopted it.
+    /// Hash of the normalized note text as CodeLore last wrote or adopted it.
     pub body_hash: String,
     /// Hash of everything that fed generation; unchanged input means no rewrite.
     pub input_hash: String,
@@ -121,7 +121,7 @@ pub struct NoteEntry {
     /// an agent explains the note again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub behind: Vec<String>,
-    /// Repository paths a note that CodeWiki did not write names anywhere
+    /// Repository paths a note that CodeLore did not write names anywhere
     /// in its text, whether they still exist or not. Read again at each
     /// sync; a note none of whose cited paths exists describes nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -146,7 +146,7 @@ pub fn body_hash(text: &str) -> String {
 }
 
 /// A line of `notes.jsonl` this version cannot read, likely written by a
-/// newer CodeWiki.
+/// newer CodeLore.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unreadable {
     /// One-based line number in `notes.jsonl`.
@@ -159,12 +159,12 @@ pub struct Unreadable {
 /// out too. It holds no parser error.
 fn refusal(line: usize, more: &str) -> String {
     format!(
-        "notes.jsonl line {line} cannot be read by this version of CodeWiki{more}; \
-         it was likely written by a newer CodeWiki. Update CodeWiki to change this wiki."
+        "notes.jsonl line {line} cannot be read by this version of CodeLore{more}; \
+         it was likely written by a newer CodeLore. Update CodeLore to change this wiki."
     )
 }
 
-/// Everything under `.codewiki/`, loaded.
+/// Everything under `.codelore/`, loaded.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VaultMeta {
     pub manifest: Manifest,
@@ -249,10 +249,10 @@ impl VaultMeta {
         };
         // The parser's reason ("unknown variant ...") is for the log; the
         // message is what the user reads in a banner. The words "cannot be
-        // read by this version of CodeWiki" stay in both, so a log line can be
+        // read by this version of CodeLore" stay in both, so a log line can be
         // told from a bare parser error.
         log::warn!(
-            "notes.jsonl line {} cannot be read by this version of CodeWiki: {}{more}",
+            "notes.jsonl line {} cannot be read by this version of CodeLore: {}{more}",
             first.line,
             first.reason
         );
@@ -417,7 +417,7 @@ mod tests {
         kept.gone = Some(Gone::History);
         meta.notes.insert(kept.id.clone(), kept);
         meta.save(dir.path()).unwrap();
-        let jsonl = std::fs::read_to_string(dir.path().join(".codewiki/notes.jsonl")).unwrap();
+        let jsonl = std::fs::read_to_string(dir.path().join(".codelore/notes.jsonl")).unwrap();
         assert!(jsonl.contains(r#""gone":"history""#), "{jsonl}");
         assert_eq!(VaultMeta::load(dir.path()).unwrap(), meta);
 
@@ -436,7 +436,7 @@ mod tests {
         let first = entry("a", "01-Core/A.md", "src/a.rs");
         meta.notes.insert(first.id.clone(), first);
         meta.save(dir.path()).unwrap();
-        let path = dir.path().join(".codewiki/notes.jsonl");
+        let path = dir.path().join(".codelore/notes.jsonl");
         let line = std::fs::read_to_string(&path).unwrap();
         let future = line
             .trim_end()
@@ -459,7 +459,7 @@ mod tests {
         match VaultMeta::load_for_change(dir.path()) {
             Err(Error::Invalid(text)) => {
                 assert!(text.contains("line 2"), "{text}");
-                assert!(text.contains("written by a newer CodeWiki"), "{text}");
+                assert!(text.contains("written by a newer CodeLore"), "{text}");
                 // The parser's reason is for the log, not for the banner.
                 assert!(
                     !text.contains("future_kind") && !text.contains("unknown variant"),
@@ -475,8 +475,8 @@ mod tests {
     #[test]
     fn a_garbled_line_still_fails_the_load() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(dir.path().join(".codewiki")).unwrap();
-        std::fs::write(dir.path().join(".codewiki/notes.jsonl"), "{\"id\":\n").unwrap();
+        std::fs::create_dir_all(dir.path().join(".codelore")).unwrap();
+        std::fs::write(dir.path().join(".codelore/notes.jsonl"), "{\"id\":\n").unwrap();
         assert!(VaultMeta::load(dir.path()).is_err());
     }
 
@@ -494,14 +494,14 @@ mod tests {
         meta.save(dir.path()).unwrap();
         assert_eq!(VaultMeta::load(dir.path()).unwrap(), meta);
 
-        let jsonl = std::fs::read_to_string(dir.path().join(".codewiki/notes.jsonl")).unwrap();
+        let jsonl = std::fs::read_to_string(dir.path().join(".codelore/notes.jsonl")).unwrap();
         let ids: Vec<&str> = jsonl.lines().map(|l| &l[7..8]).collect();
         assert_eq!(ids, ["a", "b"], "entries are written sorted by id");
         assert!(
             !jsonl.contains("rejected_inputs"),
             "empty fields are omitted"
         );
-        assert!(dir.path().join(".codewiki/registry.json").exists());
+        assert!(dir.path().join(".codelore/registry.json").exists());
     }
 
     /// git maps a file over 32 KB to hash it for `git status`, and Windows
@@ -515,7 +515,7 @@ mod tests {
         let e = entry("a", "01-Core/A.md", "src/a.rs");
         meta.notes.insert(e.id.clone(), e);
         meta.save(dir.path()).unwrap();
-        let files = dir.path().join(".codewiki");
+        let files = dir.path().join(".codelore");
         let views = ["manifest.json", "notes.jsonl", "registry.json"]
             .map(|name| mapped::View::new(&files.join(name)));
 

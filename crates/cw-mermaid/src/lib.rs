@@ -1,4 +1,4 @@
-//! Mermaid diagram rendering for CodeWiki.
+//! Mermaid diagram rendering for CodeLore.
 //!
 //! All rendering goes through this crate so the renderer can be replaced in
 //! one place. Flowcharts, sequence diagrams and state diagrams are supported;

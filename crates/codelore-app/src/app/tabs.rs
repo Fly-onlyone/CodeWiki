@@ -302,7 +302,7 @@ impl AppView {
 /// Short name for a tab.
 pub(crate) fn page_title(page: &Page) -> String {
     match page {
-        Page::Message(_) | Page::Notice(_) => "CodeWiki".into(),
+        Page::Message(_) | Page::Notice(_) => "CodeLore".into(),
         Page::Home => "Home".into(),
         Page::Waiting => "Waiting notes".into(),
         Page::Note { path, .. } => {

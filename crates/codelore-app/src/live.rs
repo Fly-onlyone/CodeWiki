@@ -78,7 +78,7 @@ const HIT_GROUPS: [(&str, &str); 3] = [("note", "Notes"), ("symbol", "Symbols"),
 /// The line breaker may break after a `/`, which left "Run /" at a line's end
 /// in a narrow window; the invisible word joiner keeps the command whole. An
 /// alert's text cannot be selected, so it never reaches a clipboard.
-pub(crate) const WRITE_NOTES: &str = "/\u{2060}codewiki:write-notes";
+pub(crate) const WRITE_NOTES: &str = "/\u{2060}codelore:write-notes";
 
 /// The hits of `GET /search` that the app opens, under the heading of their
 /// kind, in the order of [`HIT_GROUPS`] and then of the backend's ranking. A
@@ -657,7 +657,7 @@ pub fn sync_page(report: &Value) -> Doc {
             ),
         ),
     ]));
-    // CodeWiki writes each note's facts; a coding agent explains it.
+    // CodeLore writes each note's facts; a coding agent explains it.
     let unexplained = report["unexplained"].as_u64().unwrap_or(0) as usize;
     let incomplete = report["incomplete"].as_u64().unwrap_or(0) as usize;
     let waiting = count("behind") + unexplained + incomplete;
@@ -688,7 +688,7 @@ pub fn sync_page(report: &Value) -> Doc {
         doc.push(Block::Alert {
             tone: Tone::Info,
             text: format!(
-                "{waiting} notes wait for a coding agent to explain them. In Claude Code with the CodeWiki plugin, run {WRITE_NOTES}."
+                "{waiting} notes wait for a coding agent to explain them. In Claude Code with the CodeLore plugin, run {WRITE_NOTES}."
             ),
             button: None,
         });
@@ -737,11 +737,11 @@ pub fn waiting_page(queue: Option<&Value>, auto: Option<Count>) -> Doc {
     doc.push(Block::Alert {
         tone: Tone::Info,
         text: match auto {
-            Some(Count::All) => "Auto explaining is on: coding agents with the CodeWiki plugin \
+            Some(Count::All) => "Auto explaining is on: coding agents with the CodeLore plugin \
                  explain all of these at the start of a session."
                 .to_string(),
             Some(Count::Notes(n)) => format!(
-                "Auto explaining is on: coding agents with the CodeWiki plugin explain up to {n} \
+                "Auto explaining is on: coding agents with the CodeLore plugin explain up to {n} \
                  of these at the start of a session. Run {WRITE_NOTES} to explain more."
             ),
             None => format!(
@@ -848,7 +848,7 @@ pub fn explanation_lines(explanation: &str, by: &str, behind: &[String]) -> Vec<
 
 /// A page that only says something, such as that there is no wiki yet.
 pub fn message_page(message: &str) -> Doc {
-    let mut doc = Doc::new("CodeWiki");
+    let mut doc = Doc::new("CodeLore");
     if !message.is_empty() {
         doc.push(Block::Text(vec![strong(message)]));
     }
@@ -864,7 +864,7 @@ pub fn message_page(message: &str) -> Doc {
 /// offers it.
 pub fn offline_page(log: &str, logs: &str, remote: Option<&str>) -> Doc {
     let mut doc = message_page("The backend is not reachable.");
-    doc.push(Block::Text(vec![text("CodeWiki keeps trying to connect.")]));
+    doc.push(Block::Text(vec![text("CodeLore keeps trying to connect.")]));
     if let Some(remote) = remote {
         doc.push(Block::Text(vec![
             text("The backend at "),

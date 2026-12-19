@@ -7,7 +7,7 @@
 #   - how to install and how to check a download,
 #   - the link to the full changelog.
 #
-# GitHub's generated notes list merged pull requests, and CodeWiki's work
+# GitHub's generated notes list merged pull requests, and CodeLore's work
 # lands by local merges, so they would list nothing. The release workflow
 # publishes what this script writes, and an older release gets the same
 # notes with `gh release edit <tag> --notes-file <file>`.
@@ -55,8 +55,8 @@ git -C $root cat-file -e "${ref}:scripts/setup" 2>$null
 $hasSetup = $LASTEXITCODE -eq 0
 $global:LASTEXITCODE = 0
 
-$zip = "CodeWiki-$version-windows-x64.zip"
-$setup = "CodeWiki-$version-windows-x64-setup.exe"
+$zip = "CodeLore-$version-windows-x64.zip"
+$setup = "CodeLore-$version-windows-x64-setup.exe"
 $download = "https://github.com/$Repo/releases/download/$Tag"
 
 # Markdown in a commit subject would change its meaning: `*.old???` turns to
@@ -173,13 +173,13 @@ if ($hasSetup) {
     $notes.Add("")
     $notes.Add("1. Download ``$setup`` and double-click it.")
     $notes.Add("2. The setup program is not signed, so Windows SmartScreen shows ""Windows protected your PC"": click **More info**, then **Run anyway**.")
-    $notes.Add("3. Follow the wizard. ""Start CodeWiki"" is checked on the last page. Open a new terminal before you start a coding agent: the install changed your ``PATH``.")
+    $notes.Add("3. Follow the wizard. ""Start CodeLore"" is checked on the last page. Open a new terminal before you start a coding agent: the install changed your ``PATH``.")
     $notes.Add("")
     # The uninstaller asks about data and settings since 0.4.0; 0.3.1's kept them.
     if ([version]($version -replace '-.*$', '') -ge [version]"0.4.0") {
-        $notes.Add("CodeWiki goes to ``%LOCALAPPDATA%\Programs\CodeWiki``, with a Start Menu shortcut and an entry in Settings $arrow Apps. Uninstall it there: it asks whether to delete your data (``%LOCALAPPDATA%\CodeWiki``) and settings (``%APPDATA%\CodeWiki``) as well, and keeps them unless you say Yes. A silent uninstall deletes them with ``/PURGEDATA``.")
+        $notes.Add("CodeLore goes to ``%LOCALAPPDATA%\Programs\CodeLore``, with a Start Menu shortcut and an entry in Settings $arrow Apps. Uninstall it there: it asks whether to delete your data (``%LOCALAPPDATA%\CodeLore``) and settings (``%APPDATA%\CodeLore``) as well, and keeps them unless you say Yes. A silent uninstall deletes them with ``/PURGEDATA``.")
     } else {
-        $notes.Add("CodeWiki goes to ``%LOCALAPPDATA%\Programs\CodeWiki``, with a Start Menu shortcut and an entry in Settings $arrow Apps. Uninstall it there: that keeps your data (``%LOCALAPPDATA%\CodeWiki``) and settings (``%APPDATA%\CodeWiki``); delete those two folders by hand to remove them as well.")
+        $notes.Add("CodeLore goes to ``%LOCALAPPDATA%\Programs\CodeLore``, with a Start Menu shortcut and an entry in Settings $arrow Apps. Uninstall it there: that keeps your data (``%LOCALAPPDATA%\CodeLore``) and settings (``%APPDATA%\CodeLore``); delete those two folders by hand to remove them as well.")
     }
     $notes.Add("")
     $notes.Add("**The zip** installs the same without the Settings $arrow Apps entry: unpack ``$zip`` and double-click ``install.cmd``. ``uninstall.cmd`` in the install folder removes a zip installation; ``uninstall.cmd -PurgeData`` also deletes the index, the logs and the settings.")
@@ -188,7 +188,7 @@ if ($hasSetup) {
     $notes.Add("Requires Windows 11; no administrator rights.")
     $notes.Add("")
     $notes.Add("1. Download ``$zip`` and unpack it.")
-    $notes.Add("2. Double-click ``install.cmd``. It copies the programs to ``%LOCALAPPDATA%\Programs\CodeWiki``, adds that folder to your ``PATH`` and creates a Start Menu shortcut.")
+    $notes.Add("2. Double-click ``install.cmd``. It copies the programs to ``%LOCALAPPDATA%\Programs\CodeLore``, adds that folder to your ``PATH`` and creates a Start Menu shortcut.")
     $notes.Add("")
     $notes.Add("``uninstall.cmd`` in that folder reverses it; ``uninstall.cmd -PurgeData`` also deletes the index, the logs and the settings. Newer releases also come as a setup program: see the [latest release](https://github.com/$Repo/releases/latest).")
     $check = $zip

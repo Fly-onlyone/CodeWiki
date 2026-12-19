@@ -43,7 +43,7 @@ pub(crate) struct Activity {
 
 /// What a vault's manifest file looked like when last looked at: its
 /// modification time and length, or `None` when it is absent or cannot be
-/// read. A vault can be written without the backend (`codewiki update` on the
+/// read. A vault can be written without the backend (`codelore update` on the
 /// command line, a `git pull` that brings `obsidian/`), and every change to a
 /// wiki's set of notes rewrites that file, so a change of stamp tells it.
 pub(crate) type Stamp = Option<(SystemTime, u64)>;

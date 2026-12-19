@@ -1,4 +1,4 @@
-//! Concept selection and wiki generation pipeline for CodeWiki.
+//! Concept selection and wiki generation pipeline for CodeLore.
 
 pub mod agentdocs;
 pub mod analyze;

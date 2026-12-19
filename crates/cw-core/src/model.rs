@@ -120,7 +120,7 @@ impl Language {
         matches!(self, Self::C | Self::Cpp)
     }
 
-    /// Display name of the language of a source file that CodeWiki has no
+    /// Display name of the language of a source file that CodeLore has no
     /// parser for, read from the extension alone: `C#` for `Program.cs`.
     ///
     /// Such a file is mapped at file level: its folder, language and size

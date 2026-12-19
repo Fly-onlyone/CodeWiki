@@ -8,10 +8,10 @@
 //!
 //! [`init`] sends a program's `log` records to its file and to standard
 //! error, so that a program run from a terminal or an IDE shows them there
-//! as well. `CODEWIKI_LOG_DIR` moves the folder (a development run puts it in
-//! the repository); `CODEWIKI_LOG` sets the level.
+//! as well. `CODELORE_LOG_DIR` moves the folder (a development run puts it in
+//! the repository); `CODELORE_LOG` sets the level.
 //!
-//! Below Info only CodeWiki's own records and GPUI's are kept ([`kept`]),
+//! Below Info only CodeLore's own records and GPUI's are kept ([`kept`]),
 //! whatever the level: at Debug and Trace an HTTP client writes the address
 //! it calls with its query string, and every byte it sends, the token
 //! included.
@@ -33,13 +33,13 @@ pub const LIMIT: u64 = 1024 * 1024;
 
 /// Environment variable naming the folder of the log files. A relative path
 /// is taken from the working folder.
-pub const LOG_DIR_ENV: &str = "CODEWIKI_LOG_DIR";
+pub const LOG_DIR_ENV: &str = "CODELORE_LOG_DIR";
 
 /// Environment variable setting the level: `error`, `warn`, `info`, `debug`,
 /// `trace` or `off`.
-pub const LEVEL_ENV: &str = "CODEWIKI_LOG";
+pub const LEVEL_ENV: &str = "CODELORE_LOG";
 
-/// The folder of the log files: `CODEWIKI_LOG_DIR` when set, otherwise
+/// The folder of the log files: `CODELORE_LOG_DIR` when set, otherwise
 /// `<data dir>/logs`.
 pub fn dir() -> PathBuf {
     dir_from(std::env::var_os(LOG_DIR_ENV))
@@ -119,7 +119,7 @@ impl Sink {
 struct Level(Arc<AtomicUsize>);
 
 /// The levels from the quietest to the most detailed, with the name
-/// `CODEWIKI_LOG` and the settings use for each.
+/// `CODELORE_LOG` and the settings use for each.
 const LEVELS: [(LevelFilter, &str); 6] = [
     (LevelFilter::Off, "off"),
     (LevelFilter::Error, "error"),
@@ -204,23 +204,23 @@ fn line(time: SystemTime, record: &Record) -> String {
     )
 }
 
-/// Whether a record's `target` is CodeWiki's own or GPUI's, by the crate it
-/// names first: a crate of this workspace (`codewiki`, `codewiki_app`,
+/// Whether a record's `target` is CodeLore's own or GPUI's, by the crate it
+/// names first: a crate of this workspace (`codelore`, `codelore_app`,
 /// `cw_core`, `openui_lang`, …) or one of the UI toolkit (`gpui`,
 /// `gpui_windows`, …).
 fn own(target: &str) -> bool {
     let krate = target.split("::").next().unwrap_or(target);
-    krate == "codewiki"
+    krate == "codelore"
         || krate == "openui_lang"
         || krate == "gpui"
-        || ["codewiki_", "cw_", "gpui_"]
+        || ["codelore_", "cw_", "gpui_"]
             .iter()
             .any(|prefix| krate.starts_with(prefix))
 }
 
 /// Whether a record at `level` from `target` may be kept at all, before the
 /// chosen level is asked: every record at Info and above, and below that
-/// only CodeWiki's own and GPUI's ([`own`]). What another crate says at Debug
+/// only CodeLore's own and GPUI's ([`own`]). What another crate says at Debug
 /// or Trace is never kept. `ureq` writes there the address of each request
 /// with its query string, and each byte it sends and receives: the backend's
 /// token, a key of an embedding server, the text of a note.
@@ -249,13 +249,13 @@ impl Log for Logger {
     fn flush(&self) {}
 }
 
-/// The level named by `value` (the value of `CODEWIKI_LOG`), or `default`
+/// The level named by `value` (the value of `CODELORE_LOG`), or `default`
 /// when it is unset or unknown.
 pub fn level_from(value: Option<&str>, default: LevelFilter) -> LevelFilter {
     value.and_then(level_named).unwrap_or(default)
 }
 
-/// The level `name` names, as `CODEWIKI_LOG` and the settings spell it.
+/// The level `name` names, as `CODELORE_LOG` and the settings spell it.
 pub fn level_named(name: &str) -> Option<LevelFilter> {
     let name = name.trim().to_ascii_lowercase();
     LEVELS
@@ -264,7 +264,7 @@ pub fn level_named(name: &str) -> Option<LevelFilter> {
         .map(|(level, _)| *level)
 }
 
-/// The name of `level`, as `CODEWIKI_LOG` and the settings spell it.
+/// The name of `level`, as `CODELORE_LOG` and the settings spell it.
 pub fn level_name(level: LevelFilter) -> &'static str {
     LEVELS
         .iter()
@@ -272,7 +272,7 @@ pub fn level_name(level: LevelFilter) -> &'static str {
         .map_or("info", |(_, name)| name)
 }
 
-/// The level `CODEWIKI_LOG` names, when it names one. It wins over a level
+/// The level `CODELORE_LOG` names, when it names one. It wins over a level
 /// the program would choose itself.
 pub fn level_in_env() -> Option<LevelFilter> {
     std::env::var(LEVEL_ENV)
@@ -313,7 +313,7 @@ fn install(logger: Box<dyn Log>, level: Level) -> bool {
 }
 
 /// Send the `log` records of program `name` at `default` and above (or at
-/// the level in `CODEWIKI_LOG`) to `<log dir>/<name>.log` and to standard
+/// the level in `CODELORE_LOG`) to `<log dir>/<name>.log` and to standard
 /// error, and log every panic. Call first in `main`. Returns the file's path,
 /// or `None` when the folder is not writable (the records then go to
 /// standard error only) or a logger was installed already.
@@ -354,7 +354,7 @@ pub fn init_with(
 }
 
 /// Send `log` records at `default` and above (or at the level in
-/// `CODEWIKI_LOG`) to standard error only, for a command run in a terminal.
+/// `CODELORE_LOG`) to standard error only, for a command run in a terminal.
 pub fn init_console(default: LevelFilter) {
     let logger = Logger::new(None, level(default), true);
     let level = logger.level.clone();
@@ -410,7 +410,7 @@ mod tests {
     impl Scratch {
         fn new(test: &str) -> Self {
             let path =
-                std::env::temp_dir().join(format!("codewiki-logs-{test}-{}", std::process::id()));
+                std::env::temp_dir().join(format!("codelore-logs-{test}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&path);
             Self(path)
         }
@@ -488,7 +488,7 @@ mod tests {
         let relative = dir_from(Some("logs".into()));
         assert!(relative.is_absolute(), "{}", relative.display());
         assert_eq!(relative, std::env::current_dir().unwrap().join("logs"));
-        let absolute = std::env::temp_dir().join("codewiki-logs");
+        let absolute = std::env::temp_dir().join("codelore-logs");
         assert_eq!(dir_from(Some(absolute.clone().into())), absolute);
     }
 
@@ -548,10 +548,10 @@ mod tests {
         for level in [Debug, Trace] {
             // The crates of this workspace and of the UI toolkit.
             for target in [
-                "codewiki",
-                "codewiki::main",
-                "codewiki_app::review_view",
-                "codewiki_mcp",
+                "codelore",
+                "codelore::main",
+                "codelore_app::review_view",
+                "codelore_mcp",
                 "cw_client",
                 "cw_server::api",
                 "openui_lang::parse",
@@ -572,7 +572,7 @@ mod tests {
                 "test",
                 "page",
                 "",
-                "codewikix::main",
+                "codelorex::main",
                 "cw",
                 "gpuikit",
                 "x::cw_core",

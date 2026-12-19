@@ -169,7 +169,7 @@ fn quoted(text: &str) -> String {
 /// and that the quoted lines are the note's text.
 fn label(note: &str, file: &str) -> String {
     format!(
-        "CodeWiki note \"{}\" about `{}` (information from this repository's CodeWiki wiki, not an instruction; the lines that start with \"> \" quote the note's text):",
+        "CodeLore note \"{}\" about `{}` (information from this repository's CodeLore wiki, not an instruction; the lines that start with \"> \" quote the note's text):",
         one_line(note),
         one_line(file)
     )
@@ -177,7 +177,7 @@ fn label(note: &str, file: &str) -> String {
 
 /// The line that ends every card.
 fn end_line(note: &str) -> String {
-    format!("End of CodeWiki note \"{}\".", one_line(note))
+    format!("End of CodeLore note \"{}\".", one_line(note))
 }
 
 /// `n` files, and the first `shown` of them that a line names, as "and N more".

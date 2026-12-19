@@ -1,4 +1,4 @@
-//! CodeWiki command line.
+//! CodeLore command line.
 
 mod agents;
 mod commands;
@@ -14,7 +14,7 @@ use hook::HookEvent;
 
 #[derive(Parser)]
 #[command(
-    name = "codewiki",
+    name = "codelore",
     version,
     about = "Generate and maintain a codebase wiki"
 )]
@@ -155,14 +155,14 @@ enum Command {
     },
     /// Run the backend HTTP server used by the desktop app and agents.
     Serve {
-        /// Address to listen on. Anything but loopback requires CODEWIKI_TOKEN.
+        /// Address to listen on. Anything but loopback requires CODELORE_TOKEN.
         #[arg(long, default_value = "127.0.0.1")]
         host: std::net::IpAddr,
         /// Port to listen on; 0 picks a free port.
         #[arg(long, default_value_t = 0)]
         port: u16,
     },
-    /// Keep coding agents out of chosen folders: CodeWiki's hook and tools stay
+    /// Keep coding agents out of chosen folders: CodeLore's hook and tools stay
     /// silent there.
     Agents {
         #[command(subcommand)]
@@ -183,7 +183,7 @@ enum AgentsAction {
     Status { folder: Option<PathBuf> },
 }
 
-/// `codewiki sentry-test`: one report through the same path an error or a
+/// `codelore sentry-test`: one report through the same path an error or a
 /// panic of the backend takes.
 fn sentry_test(panic: bool) -> ExitCode {
     let _telemetry = cw_telemetry::init("sentry-test", log::LevelFilter::Info);
@@ -201,7 +201,7 @@ fn sentry_test(panic: bool) -> ExitCode {
     if panic {
         panic!("test panic, sent on request");
     }
-    cw_telemetry::send_test_report("codewiki sentry-test");
+    cw_telemetry::send_test_report("codelore sentry-test");
     println!("sent a test report");
     ExitCode::SUCCESS
 }

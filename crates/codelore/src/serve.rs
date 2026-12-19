@@ -1,4 +1,4 @@
-//! `codewiki serve`: run the backend HTTP server.
+//! `codelore serve`: run the backend HTTP server.
 
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
@@ -9,7 +9,7 @@ use cw_server::ServerConfig;
 use serde_json::json;
 
 /// Environment variable carrying a fixed access token (used in Docker).
-pub const TOKEN_ENV: &str = "CODEWIKI_TOKEN";
+pub const TOKEN_ENV: &str = "CODELORE_TOKEN";
 
 /// File in the data directory that tells local clients how to connect.
 pub const BACKEND_FILE: &str = "backend.json";
@@ -80,7 +80,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
         env: cw_core::settings::process_env,
         host: cw_server::Host::default(),
     };
-    // The AI writer CodeWiki once called itself is gone. Its settings, an
+    // The AI writer CodeLore once called itself is gone. Its settings, an
     // API key among them, leave the file; a variable still set for it gets
     // a line in the log, since whoever set it expects an effect.
     match cw_core::settings::drop_retired(&data_dir) {
@@ -106,7 +106,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
     for variable in cw_core::settings::RETIRED_VARIABLES {
         if std::env::var_os(variable).is_some() && cw_core::settings::key(variable).is_none() {
             log::warn!(
-                "{variable} is set, but CodeWiki no longer reads it; the variable has no effect"
+                "{variable} is set, but CodeLore no longer reads it; the variable has no effect"
             );
         }
     }
@@ -128,7 +128,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
             |bound| {
                 publish(&data_dir, bound, &token)?;
                 log::info!(
-                    "codewiki backend listening on http://{bound}; data in {}; embedder: {}",
+                    "codelore backend listening on http://{bound}; data in {}; embedder: {}",
                     data_dir.display(),
                     cw_wiki::semantic::embedder().map_or("none".into(), |e| e.name())
                 );
@@ -139,7 +139,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
         .await?;
         // Leave no stale connection file behind.
         withdraw(&data_dir);
-        log::info!("codewiki backend stopped");
+        log::info!("codelore backend stopped");
         Ok(())
     });
     // A job's batch may still be with the embedder, in a blocking task that

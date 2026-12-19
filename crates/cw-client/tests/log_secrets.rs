@@ -61,7 +61,7 @@ fn serve(listener: TcpListener) {
 #[test]
 #[allow(unsafe_code)]
 fn a_request_leaves_no_token_query_or_body_in_the_log() {
-    let dir = std::env::temp_dir().join(format!("codewiki-log-secrets-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("codelore-log-secrets-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -69,11 +69,11 @@ fn a_request_leaves_no_token_query_or_body_in_the_log() {
     // SAFETY: this program has one test, and no other thread reads the
     // environment before the variables are set.
     unsafe {
-        std::env::set_var("CODEWIKI_LOG_DIR", dir.join("logs"));
-        std::env::set_var("CODEWIKI_LOG", "trace");
-        std::env::set_var("CODEWIKI_DATA_DIR", &dir);
-        std::env::set_var("CODEWIKI_URL", &url);
-        std::env::set_var("CODEWIKI_TOKEN", TOKEN);
+        std::env::set_var("CODELORE_LOG_DIR", dir.join("logs"));
+        std::env::set_var("CODELORE_LOG", "trace");
+        std::env::set_var("CODELORE_DATA_DIR", &dir);
+        std::env::set_var("CODELORE_URL", &url);
+        std::env::set_var("CODELORE_TOKEN", TOKEN);
     }
     let log = cw_core::logs::init("client-test", log::LevelFilter::Info).expect("a log file");
     assert_eq!(cw_core::logs::current_level(), log::LevelFilter::Trace);

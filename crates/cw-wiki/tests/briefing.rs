@@ -40,7 +40,7 @@ fn commit(root: &Path, message: &str) {
     git(root, &["commit", "-q", "-m", message]);
 }
 
-/// Scan and generate the vault the way `codewiki update` does, with the
+/// Scan and generate the vault the way `codelore update` does, with the
 /// index kept in memory.
 fn update(root: &Path) {
     let mut index = Index::open_in_memory().unwrap();
@@ -182,7 +182,7 @@ fn the_waiting_line_names_the_notes_that_lack_the_section_about_their_tests() {
     let text = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(
         waiting_line(&text).starts_with(&format!(
-            "Notes waiting for an explanation: {n} (0 whose explanation may be behind the code, {n} never explained). CodeWiki writes each note's facts"
+            "Notes waiting for an explanation: {n} (0 whose explanation may be behind the code, {n} never explained). CodeLore writes each note's facts"
         )),
         "{text}"
     );
@@ -222,7 +222,7 @@ fn the_waiting_line_names_the_notes_that_lack_the_section_about_their_tests() {
     let text = briefing::session_start(r, Explain::Facts, Review::Off).unwrap();
     assert!(
         waiting_line(&text).starts_with(&format!(
-            "Notes waiting for an explanation: {all} (0 whose explanation may be behind the code, {u} never explained, 1 without the section about their tests). CodeWiki writes each note's facts"
+            "Notes waiting for an explanation: {all} (0 whose explanation may be behind the code, {u} never explained, 1 without the section about their tests). CodeLore writes each note's facts"
         )),
         "{text}"
     );
@@ -297,7 +297,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     let dir = tempfile::tempdir().unwrap();
     let r = dir.path();
     git(r, &["init", "-q", "-b", "main"]);
-    write(r, ".codewikiignore", "docs/guide/\n");
+    write(r, ".codeloreignore", "docs/guide/\n");
     write(r, "Cargo.toml", "[package]\nname = \"demo\"\n");
     write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
     commit(r, "first");
@@ -353,7 +353,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     let claude = briefing::brief(r, Explain::ClaudeCode(Count::All), Review::Off).unwrap();
     assert!(
         claude.text.contains("The MCP tool `sync_wiki` brings it up to date. The user turned on auto explaining:")
-            && claude.text.contains("launch the `codewiki:note-writer` agent in the background to sync the wiki and explain up to 20 of the notes that wait after it"),
+            && claude.text.contains("launch the `codelore:note-writer` agent in the background to sync the wiki and explain up to 20 of the notes that wait after it"),
         "{}",
         claude.text
     );
@@ -434,7 +434,7 @@ fn a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order() {
     assert!(
         claude.text.contains("Notes waiting for an explanation:")
             && claude.text.contains(
-                "launch the `codewiki:note-writer` agent in the background to explain up to"
+                "launch the `codelore:note-writer` agent in the background to explain up to"
             ),
         "{}",
         claude.text
@@ -489,7 +489,7 @@ fn the_waiting_line_orders_a_batch_for_each_host() {
 
     let claude = briefing::session_start(r, Explain::ClaudeCode(Count::All), Review::Off).unwrap();
     assert!(
-        claude.contains("launch the `codewiki:note-writer` agent")
+        claude.contains("launch the `codelore:note-writer` agent")
             && claude.contains(&up_to)
             && claude.contains("plan mode"),
         "{claude}"
@@ -638,7 +638,7 @@ fn the_proposals_line_orders_a_review_for_each_host() {
     assert!(
         claude.contains("The user turned on auto review: when the user sends their first message")
             && claude.contains("unless you are in plan mode")
-            && claude.contains("launch the `codewiki:proposal-reviewer` agent in the background")
+            && claude.contains("launch the `codelore:proposal-reviewer` agent in the background")
             && claude.contains("to review the 3 proposals that wait")
             && claude.contains("it is reviewing wiki proposals")
             && claude.contains("Do not decide these proposals yourself."),

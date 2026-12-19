@@ -62,7 +62,7 @@ fn a_swift_axaml_repository_is_mapped_at_file_level() {
     let home = read(&vault, "_HOME.md");
     assert!(
         home.contains(
-            "**sampleapp** is a Swift and AXAML codebase of 6 folders and 12 source files, mapped at file level: CodeWiki has no parser for Swift and AXAML yet."
+            "**sampleapp** is a Swift and AXAML codebase of 6 folders and 12 source files, mapped at file level: CodeLore has no parser for Swift and AXAML yet."
         ),
         "{home}"
     );
@@ -145,7 +145,7 @@ fn a_flat_repository_with_two_unmapped_languages_has_one_unit() {
     let home = read(&vault, "_HOME.md");
     assert!(
         home.contains(
-            "is a Ruby and SQL codebase of 2 folders and 6 source files, mapped at file level: CodeWiki has no parser for Ruby and SQL yet."
+            "is a Ruby and SQL codebase of 2 folders and 6 source files, mapped at file level: CodeLore has no parser for Ruby and SQL yet."
         ),
         "{home}"
     );
@@ -194,7 +194,7 @@ fn a_mixed_repository_keeps_its_rust_notes_and_gains_file_level_ones() {
         "{home}"
     );
     assert!(
-        home.contains("3 source files in Shell and PowerShell are mapped at file level: CodeWiki has no parser for them yet."),
+        home.contains("3 source files in Shell and PowerShell are mapped at file level: CodeLore has no parser for them yet."),
         "{home}"
     );
 }
@@ -323,7 +323,7 @@ fn a_repository_of_documents_alone_keeps_the_old_sentence() {
     run_settled(&root);
     let home = read(&root.join("obsidian"), "_HOME.md");
     assert!(
-        home.contains("is a repository of 7 files with no code in a language CodeWiki maps."),
+        home.contains("is a repository of 7 files with no code in a language CodeLore maps."),
         "{home}"
     );
     let meta = VaultMeta::load(&root.join("obsidian")).unwrap();

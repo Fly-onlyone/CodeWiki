@@ -25,8 +25,9 @@ Imported by 35 source files. Main users:
 
 ## Configuration
 
-- `crates/codewiki-mcp/Cargo.toml`, `crates/cw-illustrate/Cargo.toml`, `crates/cw-server/Cargo.toml`, and 3 more — declare the dependency: version `1`, locked `1.0.230`, features `derive`
+- `crates/codewiki-mcp/Cargo.toml`, `crates/cw-illustrate/Cargo.toml`, `crates/cw-server/Cargo.toml`, and 2 more — declare the dependency: version `1`, locked `1.0.230`, features `derive`
 - `crates/cw-core/Cargo.toml`, `crates/cw-index/Cargo.toml`, `crates/cw-parse/Cargo.toml` — declare the dependency: version `1.0.229`, locked `1.0.230`, features `derive`
+- `crates/cw-wiki/Cargo.toml` — declares the dependency: version `1`, locked `1.0.230`, features `derive`, `rc`
 
 ## Wire-up
 

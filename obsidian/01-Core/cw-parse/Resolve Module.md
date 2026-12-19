@@ -16,13 +16,15 @@ This module is name resolution without a compiler. It takes the per-file facts o
 
 ## How it works
 
-`Resolved` is the result: a list of edges and a list of `ExternalUse` rows. An `ExternalUse` says that a file uses a package outside the repository, and which names it takes from it. `leaves` trims that list so a module is left out when a name inside it is listed, for example `de` beside `de::Visitor`.
+`Resolved` is the result: a list of edges and a list of `ExternalUse` rows. An `ExternalUse` says that a file uses a package outside the repository, and which names it takes from it. `leaves` drops a module from that list when a name inside it is listed, for example `de` beside `de::Visitor`.
 
-For Rust visibility, `home_module` gives the module a symbol lives in. `within` tests nesting. `visible_from` decides whether code in a module can name a symbol: private items only inside their module, `pub(crate)` items only inside their crate. `is_separate_target` marks files under `tests`, `benches` or `examples` outside `src`, which behave as crates of their own.
+For Rust visibility, `home_module` gives the module a symbol lives in. `visible_from` decides whether code in a module can name a symbol: private items only inside their module, `pub(crate)` items only inside their crate. `is_separate_target` marks files under `tests`, `benches` or `examples` outside `src`, which behave as crates of their own.
 
-The `COMMON_*_METHODS` lists hold method names that the platform library has almost everywhere. The resolver uses them to refuse a name-only guess on a receiver of unknown type. `Want` tells the C and C++ lookup whether a name stands for a module, a type, a call or a value.
+The `COMMON_*_METHODS` lists hold method names that the platform library has almost everywhere, so the resolver refuses a name-only guess on a receiver of unknown type.
 
-A module with glob imports (`use a::*`, or a barrel file that re-exports others) must ask each glob target whether it can give a name. To avoid asking every target for every name, the resolver builds a glob index the first time a module is asked. It splits the graph of glob targets into strongly connected components, so a cycle of barrels is one unit. Each `Comp` knows which first segments it provides within `GLOB_HOPS` links. A module with at most `FEW_GLOBS` targets keeps one component for each target. A bigger one, a barrel, groups targets by shared component and maps each name to its groups. A component that cannot be told is `open` and is always searched. `INDEX_NAMES` bounds the names all indexes may hold; past it each target is tested, with the same answer.
+A module with glob imports (`use a::*`, or a barrel file) must ask each glob target whether it can give a name. So the resolver builds a glob index the first time a module is asked. It splits the graph of glob targets into components, so a cycle of barrels is one unit. Each `Comp` knows which first segments it provides within `GLOB_HOPS` links. A barrel (more than `FEW_GLOBS` targets) groups targets by shared component. A component that cannot be told is `open` and is always searched; `leads_anywhere` decides that. `INDEX_NAMES` bounds the names all indexes may hold; past it each target is tested, with the same answer.
+
+A call on a receiver of unknown type goes to `by_bare_name`, which groups the symbols of a name once: Rust by module and crate, C and C++ by declaring module (field `c_bare`). Other caches are in [[Lookup Module]] and [[C Module (resolve)]].
 
 ## Items
 
@@ -39,7 +41,7 @@ A module with glob imports (`use a::*`, or a barrel file that re-exports others)
 - `const COMMON_KOTLIN_METHODS: [&str; 81]` — the same for Kotlin: the scope functions, the collection and string extensions and the infix functions of its standard library, which any receiver of unknown type may be given. They are extension functions of the platform, so a repository function of the same name is no answer.
 - `const COMMON_C_METHODS: &[&str]` — the same for C and C++: the calls of the standard library, the C library and the usual containers that a receiver of unknown type nearly always means.
 - `enum Want` — what a name stands for at the place it is written, in C and C++ code.
-- `fn same_language(a: Language, b: Language) -> bool` — private function, returns `bool`; called by `Resolver::scan_bare_name`.
+- `fn same_language(a: Language, b: Language) -> bool` — private function, returns `bool`; called by `BareIndex::new`, `Resolver::scan_bare_name`.
 - [[Resolver]] — struct
 - `type BareKey = (String, Language, String, bool)` — what `Resolver::by_bare_name` answers for: the name, the language of the caller, the crate of its module, and `private_here`.
 - `const FEW_GLOBS: usize` — A module with at most this many glob targets tests each of them: a test is one probe of a set the targets share, and stores nothing for the module.
@@ -49,18 +51,18 @@ A module with glob imports (`use a::*`, or a barrel file that re-exports others)
 
 And 2 more items.
 
-Submodules: [[Comp Module]], [[Edges Module]].
+Submodules: [[C Module (resolve)]], [[Comp Module]], [[Edges Module]], [[Lookup Module]].
 
 ## Depends on
 
-- [[cw-parse]] — uses `by_bare_name`, `lookup_from`, `scan_bare_name`
-- [[Resolver]] — uses `Resolver`, `new`, `resolve_abs`
+- [[cw-parse]] — uses `by_bare_name`, `c_depth`, `lookup_c`, `lookup_from`
+- [[Resolver]] — uses `Resolver`, `new`, `resolve_abs`, `with_crates`
 - [[Language]] — uses `Language`, `is_c_family`
 - [[Model Module]] — uses `Edge`
+- [[C Module (resolve)]] — uses `shed`
 - [[Scan Module]] — uses `scan_repo`
 - [[Symbol]] — uses `Symbol`
 - [[SymbolKind]] — uses `SymbolKind`
-- [[ParsedFile]] — uses `ParsedFile`
 
 ## Used by
 
@@ -69,20 +71,21 @@ Submodules: [[Comp Module]], [[Edges Module]].
 - [[Resolver]] — from `Resolver`, `new`, `resolve_abs`
 - [[cw-wiki]] — from `render_integration`
 - [[Comp Module]] — from `GLOB_HOPS`
+- [[Lookup Module]] — from `new`
 - [[Manifests Module]] — from `describe`
 - [[Index]] — from `external_uses`
-- [[RepoFacts]] — from `RepoFacts`
 
 ## Tested by
 
-32 tests inline in `crates/cw-parse/src/resolve.rs`.
+40 tests inline in `crates/cw-parse/src/resolve.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
-- and 8 more
+- and 9 more
 
 ```sh
 cargo test -p cw-parse --lib resolve::tests::
+cargo test -p cw-parse --lib resolve::tests::growth::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test contracts
@@ -95,18 +98,19 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob index, and the scan tests in `crates/cw-parse/src/scan/tests/` hold the edges and outside uses the whole resolver produces from a small repository. The `cw-wiki` test files scan fixtures too, but they check the generated wiki. One health test also pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere in the repository, gives exactly one Low confidence edge, and the file cycle check does not count it.
+The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob index, and the scan tests in `crates/cw-parse/src/scan/tests/` hold the edges and outside uses the whole resolver produces from a small repository. The `cw-wiki` test files scan fixtures too, but check the generated wiki. One health test pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge, and the cycle check does not count it.
 
-The resolve tests promise one thing about the index: it never changes an answer. They build worlds of barrels, chains, diamonds, cycles, aliases, folder modules and opaque Go, Kotlin and C# namespaces, and compare the indexed lookup with a mode that visits every glob target. They also hold in place:
+The resolve tests promise that every speed-up leaves the answer unchanged. They build worlds of barrels, chains, diamonds, cycles, aliases, folder modules and opaque Go, Kotlin and C# namespaces, and compare the indexed lookup with a mode that visits every glob target. A bare name gives the same answer cached and scanned, in every language, C and C++ included. They also hold in place:
 
 - A search goes six globs deep and no further, and a name the module defines beats its globs.
 - A segment that holds a colon, or one ambiguous path, never hides an answer.
 - With no room for names, a barrel tests each target and the answers stay the same.
-- A bare name gives the same answer cached and scanned.
 
-The scan tests hold the edge rules: calls through a re-export are High confidence, outside uses carry their names, names never match across languages except C with C++, a bare method name matches only in a crate the caller depends on, and a scan run twice gives the same result.
+The tests in `crates/cw-parse/src/resolve/tests/growth.rs` count work at growing sizes: sources behind an umbrella header, names imported from the top of a Python package, and a C++ method name that every class declares must cost a little each, not the square of the repository.
 
-Left unprotected: no test names the `COMMON_*_METHODS` lists, so a name added to or removed from one passes unless a fixture uses it. `visible_from`, the separate-target rule for tests, benches and examples, and `leaves` are checked only if a fixture reaches them.
+The scan tests hold the edge rules: re-export calls are High confidence, outside uses carry their names, and names never match across languages except C with C++.
+
+Unprotected: no test names the `COMMON_*_METHODS` lists, and the work counts are upper bounds, so a small slowdown passes.
 
 ## Gotchas
 

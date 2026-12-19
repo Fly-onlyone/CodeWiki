@@ -32,12 +32,12 @@ Declared as `pub struct Symbol`.
 ## Used by
 
 - [[Health Module]] — from `dead_code`, `file_health`, `is_c_api`, `is_csharp_main`
+- [[cw-parse]] — from `by_bare_name`, `c_bare_index`, `c_bare_name`, `c_callee`
 - [[Explain Module]] — from `Callers`, `Step`, `Walk`, `callers_sentence`
-- [[cw-parse]] — from `by_bare_name`, `c_callee`, `c_home`, `c_sees`
-- [[Cfamily Module]] — from `fold_declared_elsewhere`, `home_of`, `join_declarations`, `join_parts`
+- [[Cfamily Module]] — from `definitions_behind_an_umbrella_header_follow_a_few_includes_each`, `fold_declared_elsewhere`, `home_of`, `join_declarations`
 - [[Discover Module]] — from `Ctx`, `Part`, `add_group`, `entries_of`
-- [[Scan Module]] — from `merge_package`, `merge_partial`, `rust_file`, `scans_csharp_namespaces_symbols`
 - [[Repo]] — from `Repo`, `build`, `children_of`, `is_go_test_package`
+- [[Scan Module]] — from `merge_package`, `merge_partial`, `rust_file`, `scans_csharp_namespaces_symbols`
 - [[Resolve Module]] — from `World`, `home_module`, `is_method`, `symbol`
 
 ## Tested by

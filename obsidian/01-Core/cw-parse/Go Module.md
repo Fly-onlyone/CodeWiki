@@ -83,7 +83,7 @@ The inline tests call `parse_go` on short Go sources and check the symbols and f
 - A generated file is marked, an external `_test` package is a module of its own, and a file with no module gets its name from the `package` clause, which `package_name` reads without a parser.
 - A neighbour's documentation is not taken, and a syntax error is reported.
 
-The tests of `cw-wiki` do not hand this parser a Go file in every case. The health tests scan Rust fixtures only, so they go through the scan but never reach Go code. The pipeline, explanation, JavaScript and Python unit and briefing tests run a scan in the same way. The test files and test map tests that hold Go repositories with a `go.mod` check which Go tests cover which files, so a parser that lost a call would show there as a missing test link.
+The Go test-map tests in `crates/cw-wiki/tests/testmap/csharp_go.rs` scan a small Go module with an in-package test file, an external test package, a package that imports another and a second module below the root. They check which functions count as tests, the `go test` commands, and that the tests of a package reach every file of it, so a parser that lost a call or a package name would show there as a missing test link. The health, pipeline, briefing and the Python and JavaScript test-map tests in `crates/cw-wiki/tests/testmap/js_py.rs` hold no Go file that matters here.
 
 Left unprotected: the `var _ Iface = (*T)(nil)` idiom, an embedded interface in an interface, the builtin list, `is_exported` and the directive filter have no named test that I found. A change there would pass until a fixture happens to hold the construct.
 

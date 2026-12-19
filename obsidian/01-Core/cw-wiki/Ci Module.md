@@ -73,9 +73,9 @@ cargo test -p cw-wiki --test testmap
 
 The inline tests use hand-made findings and hold the output formats: the threshold decides failure, the text output has the expected line shape and totals, SARIF carries the required keys and declares every rule it reports, and JUnit fails only rules at the threshold, escapes XML characters and keeps rule ids unique.
 
-Tests of the suites run `check` on a real fixture. The security suite shows that security findings come out as rules, fail at the error level and appear in text, SARIF and JUnit. The test map suite shows that a source file no test reaches is reported as a note under `tests/unreached`, and that such a note alone does not fail an error threshold.
+Tests of the suites run `check` on a real fixture. The security suite shows that security findings come out as rules, fail at the error level and appear in text, SARIF and JUnit. The test map suite (`crates/cw-wiki/tests/testmap/near.rs`) runs `check` on the fixture of `crates/cw-wiki/tests/testmap.rs` and shows that the one source file no test reaches is reported as a note under `tests/unreached`, with line 0 and the message "No test reaches this file.", and that such a note alone does not fail an error threshold.
 
-Left unprotected: the mapping of dead code, file health, doc drift and stale decisions into findings has no test here, so a wrong level for one of those rules would pass. The sort order and the whole-file line 0 case are checked only through the fixtures, not by a test aimed at them.
+Left unprotected: the mapping of dead code, file health, doc drift and stale decisions into findings has no test here, so a wrong level for one of those rules would pass. The sort order is checked only through the fixtures, not by a test aimed at it.
 
 ## Gotchas
 

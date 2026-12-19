@@ -41,8 +41,8 @@ Members:
 - [[Units]] — from `Units`, `all_rust`, `by_name`, `of_file`
 - [[Stages Module]] — from `build_note`, `module_notes`, `owners`
 - [[Repo]] — from `module_count`, `top_modules`, `unit_of`
+- [[Suites Module]] — from `unit`, `units`
 - [[Discover Module]] — from `add_crates`, `add_group`
-- [[Plan Module]] — from `module_dir`
 
 ## Tested by
 

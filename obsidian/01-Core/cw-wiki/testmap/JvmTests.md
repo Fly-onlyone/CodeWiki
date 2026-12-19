@@ -61,7 +61,9 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The JVM testmap tests check that tests map to the command that runs them and that a change lists the tests it can break. Not pinned down by a test I could find: multiplatform source sets, Maven aggregators, and the starred nested class form.
+The tests in `crates/cw-wiki/tests/testmap/jvm.rs`, with the fixture built in `crates/cw-wiki/tests/testmap.rs`, run `JvmTests` on Gradle modules, a Kotlin Multiplatform module, a nested Gradle build with no wrapper, and two Maven builds. They hold the exact command for each: `./gradlew :core:test --tests` with the class name, a star after a class that has a nested class with tests, `allTests` for shared multiplatform tests and `jvmTest` with a filter for a target set, `gradle -p` for a build without a wrapper, `mvn -f` for a single module and `-pl` below an aggregator. They also hold that a Java change reaches the Kotlin tests too, that two changes in one module are one run while modules are separate runs, that a test in another module reaches the code it imports, and that nine test classes in one module run the module whole.
+
+Unprotected: a module with both Gradle and Maven files, and a `projectDir` set in `settings.gradle`.
 
 ## Gotchas
 

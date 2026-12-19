@@ -18,15 +18,21 @@ Keeps the list of note names for a vault. Links between notes use the title only
 
 `sanitize_name` replaces characters that Obsidian or Windows forbid in names or link targets (brackets, pipe, hash, colon, slashes and a few more) with spaces. It collapses repeated spaces and trims dots at the ends. The `stem` helper takes the file name without `.md`. `folder` and `join` build and split vault paths for the lookup of `_index` maps. The [[Registry]] uses them to insert, reserve and resolve names.
 
+The module also holds the private types of the stored form. `Place` says where an entry sits: under its name, or, for a map note, under its path. The [[Registry]] keeps a set of places for each id, so a lookup by id is one step. `StoredRef` and its reading twin hold the two maps alone, which is all that is written to `registry.json`; the index by id is rebuilt when the file is read.
+
 ## Items
 
-- `pub struct RegistryEntry` — public struct; used by `Registry`, `Registry::by_id`, `Registry::by_name`, `Registry::entries` and 6 more.
+- `pub struct RegistryEntry` — public struct; used by `Registry`, `Registry::by_id`, `Registry::by_name`, `Registry::entries` and 9 more.
 - [[Registry]] — maps note names (file stem, compared case-insensitively because Windows file names and Obsidian links are) to entries.
+- `enum Place` — where an entry is: under its name, or, for a map note, its path. Named entries come first, each group in key order, as in `Registry::entries`.
+- `struct StoredRef<'a>` — the stored form of a `Registry`.
 - `const FORBIDDEN: [char; 12]` — characters Obsidian or Windows forbid in file names or link targets.
 - `pub fn sanitize_name(title: &str) -> String` — make a title safe to use as a file name and link target.
 - `fn stem(path: &str) -> &str` — private function, returns `&str`; called by `Registry::insert`.
 - `fn folder(path: &str) -> &str` — private function, returns `&str`; called by `Registry::resolve`.
 - `fn join(dir: &str, file: &str) -> String` — private function, returns `String`; called by `Registry::resolve`.
+
+And 1 more private item with no comment.
 
 ## Depends on
 
@@ -34,7 +40,7 @@ Keeps the list of note names for a vault. Links between notes use the title only
 
 ## Used by
 
-- [[Registry]] — from `Registry`, `by_id`, `by_name`, `entries`
+- [[Registry]] — from `Registry`, `by_id`, `by_name`, `deserialize`
 - [[Sync Module]] — from `freeze_names`, `judge_hand_notes`, `reserve_paths`
 - [[VaultMeta]] — from `registry`, `save`
 - [[Decisions Module]] — from `create`
@@ -43,7 +49,7 @@ Keeps the list of note names for a vault. Links between notes use the title only
 
 ## Tested by
 
-4 tests inline in `crates/cw-vault/src/registry.rs`.
+6 tests inline in `crates/cw-vault/src/registry.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/repos.rs`

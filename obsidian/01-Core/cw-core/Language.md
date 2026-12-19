@@ -37,7 +37,7 @@ Members:
 
 ## Used by
 
-- [[cw-parse]] — from `by_bare_name`, `lookup_c`, `lookup_from`, `resolve_calls`
+- [[cw-parse]] — from `by_bare_name`, `c_bare_index`, `c_bare_name`, `lookup_c`
 - [[cw-wiki]] — from `describe`, `link_units`, `render_crate`, `render_module`
 - [[Health Module]] — from `doc_drift`, `file_health`, `is_c_api`, `shared_method_names`
 - [[Explain Module]] — from `facts`, `is_rust`, `items`, `name_in`

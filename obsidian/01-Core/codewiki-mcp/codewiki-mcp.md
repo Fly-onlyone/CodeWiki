@@ -89,7 +89,7 @@ What they leave unprotected: the real stdio protocol with an MCP host, most tool
 - `search_codebase` and `get_refactoring_plan` clamp `limit` to 1 to 50, and `list_waiting_notes` caps the batch it asks for.
 - `get_architecture` reads at most six flow notes.
 - A host that only checks that the program starts and then closes the pipe is logged as a warning, so it makes no error report.
-- In `crates/codewiki-mcp/Cargo.toml` only the `cw-client` dependency carries a version next to its path, so it must follow the workspace version (0.10.0 now). The bridge links no engine crate.
+- In `crates/codewiki-mcp/Cargo.toml` only the `cw-client` dependency carries a version next to its path, so it must follow the workspace version (0.10.1 now). The bridge links no engine crate.
 
 ## See also
 

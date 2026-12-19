@@ -82,7 +82,8 @@ Files:
 - The stand-in servers stop on a request to `/stop`, and the sampler when `stop.flag` appears or after `-MaxSeconds`.
 - `mcp-write.ps1` asks for only a few notes when it tests claims: a claim lasts 30 minutes, and taking all of them left a later case with nothing free.
 - `agent.ps1` ends itself after an in-process script times out, since its runspace may still run. The host starts a new helper.
-- `scan-race.ps1` is a race: the update must still be reading the slow files when the late ones go. A fast guest ends the update first, and the case then fails as inconclusive, not as a pass. On Windows, reading a folder answers "Access is denied", not "not found".
+- `scan-race.ps1` is a race: the update must still be reading the slow files when the late ones go. A fast guest ends the update first, and the case then fails as inconclusive. Reading a folder on Windows answers "Access is denied", not "not found".
+- Not every guest case has a file here. The size cases SC1 and SC4 send their script from `scripts/vm/test-release.ps1` as text.
 
 ## See also
 

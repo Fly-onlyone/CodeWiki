@@ -21,7 +21,7 @@ The crate is a library with seven modules, all declared in its root. The root re
 
 1. [[Note Module]] parses a note into title, summary, sections and links, and defines [[NoteKind]].
 2. [[Manifest Module]] stores the bookkeeping for every note, loaded as [[VaultMeta]].
-3. [[Registry Module]] holds the unique note names and resolves links.
+3. [[Registry Module]] holds the unique note names and resolves links. It also keeps an index by note id, so that finding a note by id is one lookup and not a scan of every entry. The index is rebuilt on load and is not part of the stored file.
 4. [[Lint Module]] checks a note's style.
 5. [[Lifecycle Module]] turns a note's state into an action: keep, regenerate, merge or propose.
 6. [[Proposal Module]] stores proposals for notes a person edited, and retire proposals for notes whose code is gone. A reviewer can hold a pending proposal for a person.
@@ -48,7 +48,7 @@ Modules:
 
 ## Tested by
 
-68 tests inline in the crate's source files.
+70 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-vault
@@ -77,6 +77,7 @@ Unprotected: two writers using one vault at once, a manifest with another schema
 - Metadata sits in plain sorted files so that git diffs stay small. Hand edits to them change how CodeWiki sees a note.
 - The metadata is saved by writing drafts and renaming them over the old files, never by cutting a file short, because git may hold a view of the file open on Windows. The test that proves it needs `windows-sys`, which the crate lists only as a Windows dev dependency: it does not build or run on other systems.
 - A save and a load of a wiki written by a newer CodeWiki differ: a load shows what it can read, but a save is refused while any line of `notes.jsonl` is unreadable. The refusal message is plain words for a banner and holds no parser error.
+- A printed `Registry` shows the two maps only, not the index by id.
 
 ## See also
 

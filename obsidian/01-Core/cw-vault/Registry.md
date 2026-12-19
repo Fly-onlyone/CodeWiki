@@ -25,6 +25,10 @@ The table of all note names in a vault. It answers one question: which note does
 - `_HOME` means the root map.
 - Anything else is looked up by name, ignoring case.
 
+`by_id` finds a note by its id through a small index kept beside the two maps. Every link of every note names its target by id, so a scan of all entries for each link would grow with notes times links. `put` is the one place that writes an entry; it moves the index along, and drops the id of an entry it replaces. When an id sits under several places, `by_id` answers with the first in the order of `entries`, the same one a scan would find.
+
+The index is not stored and not compared. Saving writes the two maps alone, and reading rebuilds the index from them.
+
 `entries` lists named notes first, then maps, each in path order. `VaultMeta::registry` in [[VaultMeta]] builds the registry from the note entries.
 
 ## Items
@@ -33,20 +37,25 @@ Declared as `pub struct Registry`.
 
 Members:
 
+- `fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result` — public method, returns `std::fmt::Result`.
+- `fn eq(&self, other: &Self) -> bool` — public method, returns `bool`.
+- `fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>` — public method, returns `std::result::Result<S::Ok, S::Error>`.
+- `fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error>` — public method, returns `std::result::Result<Self, D::Error>`.
 - `pub fn new() -> Self` — public method, returns `Self`; called by `VaultMeta::registry`, `reserve_paths`.
+- `fn put(&mut self, place: Place, entry: RegistryEntry)` — put `entry` at `place`, in place of the entry there, if any.
 - `pub fn insert(&mut self, entry: RegistryEntry) -> Result<()>` — register a note. Fails when another note already owns the name.
 - `pub fn reserve(&mut self, id: &str, dir: &str, title: &str, kind: NoteKind) -> RegistryEntry` — reserve a unique name for `title` in `folder`, appending the folder's last segment and then a counter when the plain title is taken.
 - `pub fn by_name(&self, name: &str) -> Option<&RegistryEntry>` — public method, returns `Option<&RegistryEntry>`.
-- `pub fn by_id(&self, id: &str) -> Option<&RegistryEntry>` — public method, returns `Option<&RegistryEntry>`.
+- `pub fn by_id(&self, id: &str) -> Option<&RegistryEntry>` — the entry of the note `id`; the first in `Registry::entries` when several have it.
 - `pub fn contains_name(&self, name: &str) -> bool` — public method, returns `bool`.
 - `pub fn entries(&self) -> impl Iterator<Item = &RegistryEntry>` — all entries, named notes first, each group in path order.
 - `pub fn len(&self) -> usize` — public method, returns `usize`; called by `Registry::is_empty`.
-- `pub fn is_empty(&self) -> bool` — public method, returns `bool`; called by `Registry::reserve`.
+- `pub fn is_empty(&self) -> bool` — public method, returns `bool`; called by `Registry::put`, `Registry::reserve`.
 - `pub fn resolve(&self, target: &str, from_path: &str) -> Option<&RegistryEntry>` — resolve a wikilink target written in the note at `from_path`.
 
 ## Depends on
 
-- [[Registry Module]] — uses `RegistryEntry`, `folder`, `join`, `sanitize_name`
+- [[Registry Module]] — uses `Place`, `RegistryEntry`, `Stored`, `StoredRef`
 - [[Error Module]] — uses `Result`
 - [[Error]] — uses `invalid`
 - [[NoteKind]] — uses `NoteKind`
@@ -64,7 +73,7 @@ Members:
 
 ## Tested by
 
-4 tests inline in `crates/cw-vault/src/registry.rs`.
+6 tests inline in `crates/cw-vault/src/registry.rs`.
 
 - [[Tests of codewiki]] — `crates/codewiki/tests/plugins.rs`
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/proposals.rs`, `crates/cw-server/tests/api/repos.rs`
@@ -85,11 +94,12 @@ cargo test -p cw-wiki --test explanations
 The inline tests work on a sample vault (home map, two folder maps, one ordinary note) and hold the naming promises.
 
 - Resolution: a name resolves from any note; `_index` means the note's own folder map, and from a map note the parent's map; `_HOME` means the root map; a path with a slash resolves by path; an unknown name and a bare `_index` from a note outside any folder give nothing.
-- Uniqueness: a second ordinary note with the same name in another folder is refused. `reserve` hands out the title, then the title with the folder's last segment, then a counter, and records each choice. `by_id` finds a reserved entry.
+- Uniqueness: a second ordinary note with the same name in another folder is refused. `reserve` hands out the title, then the title with the folder's last segment, then a counter, and records each choice.
+- Lookup by id: it gives what a scan of the entries gives, for a missing id and an empty one too. This holds after an entry is replaced by another id at the same path, when one id sits under two names and a map, after `reserve`, and after a registry is written and read back.
 - Name cleaning: `sanitize_name` strips characters that are unsafe in file names and collapses spaces.
 - Saving: a registry written as JSON reads back equal.
 
-The larger suites reach the registry only as a side effect. The manifest save derives `registry.json` from the note entries, so every test that saves a vault runs it, and the submit tests rely on it to refuse a link to a missing note. One submit test makes the save fail by putting a folder where `registry.json` belongs, and checks that the note is put back as it was. None of them checks a registry rule by itself. The plugin tests do not touch the registry's rules.
+The larger suites reach the registry only as a side effect. The manifest save derives `registry.json` from the note entries, so every test that saves a vault runs it, and the submit tests rely on it to refuse a link to a missing note. One submit test makes the save fail by putting a folder where `registry.json` belongs, and checks that the note is put back as it was. None of them checks a registry rule by itself.
 
 Unprotected: lookups that differ only in letter case, `by_name` and `contains_name` alone, the order of `entries`, and reading a damaged or older registry file.
 
@@ -99,6 +109,7 @@ Unprotected: lookups that differ only in letter case, `by_name` and `contains_na
 - Lookups ignore case, but the stored path keeps its case.
 - `reserve` changes the registry even if the caller later drops the note.
 - The registry is saved as `registry.json`, but it is rebuilt from the note entries on every save. Editing the file by hand has no lasting effect.
+- `Debug` is written by hand and prints the two maps alone, as the derived one did before the index by id existed. The index is left out of the output, so a printed registry looks the same as before.
 
 ## See also
 

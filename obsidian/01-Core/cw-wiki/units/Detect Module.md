@@ -52,10 +52,10 @@ Entry checks: `is_c_entry` accepts `main`, `wmain`, `WinMain` and `wWinMain` as 
 - [[Units Module]] — from `go_modules_depend_on_each_other`, `recognises_c_and_cpp_test_files`, `recognises_csharp_test_files`, `recognises_go_test_files`
 - [[Discover Module]] — from `add_group`, `c_tests_target`, `entries_of`, `register_files`
 - [[Health Module]] — from `dead_code`, `is_test_symbol`
+- [[Testmap Module]] — from `gather`, `old_go_package_edges`
 - [[Csharp Module (testmap)]] — from `is_csharp_test`, `is_test_file`
-- [[Go Module (testmap)]] — from `add_go_package_dependents`, `is_test_file`
+- [[Go Module (testmap)]] — from `go_package_groups`, `is_test_file`
 - [[Commands Module]] — from `python_commands`
-- [[Testmap Module]] — from `gather`
 - [[Repo]] — from `is_test`
 
 ## Tested by
@@ -72,7 +72,7 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The test-file tests check that C and C++, C# and Go test files are recognised, and the test map tests rely on this for every language. The briefing tests use the same checks to leave test code out of what they report.
+The test-file tests check that C and C++, C# and Go test files are recognised, and the test map tests rely on this for every language: the C#, Go, JVM, Python and JavaScript fixtures in `crates/cw-wiki/tests/testmap/` only find their test files because these rules accept them. The briefing tests use the same checks to leave test code out of what they report.
 
 The health tests reach the module through the dead-code and cycle checks, on Rust fixtures. They hold that test-only items (a `#[cfg(test)]` module and constant) are never reported dead, and that a file in a crate's `tests` folder, with its own private method of a common name, does not count as a caller of the library's method and so does not create a false cycle. They do not touch the other languages' rules.
 

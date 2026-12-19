@@ -76,9 +76,9 @@ They hold in place:
 - Inheritance, type mentions (generic parameters excluded) and value uses.
 - A TSX file parses and a component used as an element counts as a reference.
 
-The `cw-wiki` pipeline tests (`crates/cw-wiki/tests/pipeline/js_python_units.rs`) run a React project and check that imports through tsconfig aliases become links between its modules and not outside packages. The test map and explanation tests only scan fixtures. The health tests hold a Rust fixture and a `.gitignore`d JavaScript file, so no TypeScript reaches them.
+The `cw-wiki` pipeline tests run a React project and check that imports through tsconfig aliases become links between its modules and not outside packages. The test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` scan JavaScript and TypeScript projects (pnpm workspace, Node test runner, Playwright specs) and check that a test file is reached through the imports this parser records, including one workspace package importing another by name. The health tests hold a Rust fixture and a `.gitignore`d JavaScript file, so no TypeScript reaches them.
 
-Left unprotected: `parse_typescript_with` with a true `is_alias` is tested only through that scan. A plain `.ts` file with a type cast is not tested against the TSX grammar. Doc-comment fallbacks (a run of `//` lines) and broken source have no check.
+Left unprotected: `parse_typescript_with` with a true `is_alias` is tested only through the scan. A plain `.ts` file with a type cast is not tested against the TSX grammar. Doc-comment fallbacks and broken source have no check.
 
 ## Gotchas
 

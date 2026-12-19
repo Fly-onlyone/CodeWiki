@@ -54,7 +54,11 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The tests that reach this module are the `cw-wiki` pipeline and test-map tests, mainly the JavaScript and Python unit tests, which build small repositories with lock files and check what the wiki says about packages and versions. They protect the end result: a locked version shows up as the version of an outside package. The health, test files and other test-map tests scan fixtures with no JavaScript lock file, so they only run the scan past this module. Nothing isolates the readers, so a wrong indentation case in a pnpm file, a Yarn Berry file of a new version, or a rejected Bun version may be missed. I found no test that feeds each reader its own edge cases.
+The tests that reach this module are the `cw-wiki` pipeline and test-map tests. The pipeline tests, mainly the JavaScript and Python unit tests, build small repositories with lock files and check what the wiki says about packages and versions. They protect the end result: a locked version shows up as the version of an outside package.
+
+The test map tests of `crates/cw-wiki/tests/testmap/js_py.rs` put tiny lock files (`pnpm-lock.yaml`, two kinds of `yarn.lock`, `bun.lock`) beside a `package.json`, and check which command runs a test file. They check the manager the files point to, and assert no locked version. The health, test files, C, C++, C# and Go test-map tests scan fixtures with no JavaScript lock file, so they only run the scan past this module.
+
+Nothing isolates the readers, so a wrong indentation case in a pnpm file, a Yarn Berry file of a new version, or a rejected Bun version may be missed. I found no test that feeds each reader its own edge cases.
 
 ## Gotchas
 

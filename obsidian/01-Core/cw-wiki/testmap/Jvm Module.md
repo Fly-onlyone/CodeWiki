@@ -49,7 +49,9 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The JVM testmap tests check that Java and Kotlin tests map to the command that runs them and that a change lists the tests it can break. They do not pin down the Kotest branch of `is_jvm_test` or the cut-off of eight classes, as far as I could find.
+The tests in `crates/cw-wiki/tests/testmap/jvm.rs` use a fixture (built in `crates/cw-wiki/tests/testmap.rs`) with Gradle and Maven builds, Kotlin and Java side by side, and a Kotest spec. They hold what counts as a test: methods with a test annotation of any framework, in either language, and a Kotest spec class, while a helper method is not one. They hold that a nested class with tests is covered by the outer class's filter, and that more than eight test classes in one module make the module run whole. Commands of several files in one module fold into one run, which shows that `split_jvm_command` reads back what the command writer wrote.
+
+Unprotected: annotation names are compared without their package, and no test uses a custom annotation named `Test`.
 
 ## Gotchas
 

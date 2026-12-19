@@ -46,7 +46,7 @@ Members:
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
-- and 8 more
+- and 9 more
 
 ```sh
 cargo test -p cw-wiki --test agentdocs
@@ -63,9 +63,11 @@ cargo test -p cw-wiki --test pipeline
 
 No test calls `Comp` directly, but the tests in `crates/cw-parse/src/resolve/tests.rs` reach it through the resolver. They build barrels, chains, diamonds, cycles and opaque namespaces, and require that the indexed lookup gives the same answers as a visit of every glob target. That holds `provides` and `closure` to their promise: the answer never differs from the full search. They also hold the depth limit of six globs, the fallback when a union has no room for its names (`TooMany` and open), and the cost rules: a chain costs a little for each link and a shared target is stored once.
 
-The listed `cw-wiki` tests run the whole indexer on fixtures and reach this code only when a fixture has glob imports. The health tests have none.
+A test in `crates/cw-parse/src/resolve/tests/growth.rs` counts the glob targets tried for names imported from the top of a Python package, and requires a few for each name. The other growth tests there are about C includes and do not reach `Comp`.
 
-Left unprotected: no test builds a chain long enough to show that the hand-written `Drop` avoids a stack overflow, and the debug-only assertion that a component without `all` has at most one link has no check.
+The listed `cw-wiki` tests run the whole indexer on fixtures and reach this code only when a fixture has glob imports.
+
+Unprotected: no test builds a chain long enough to show that the hand-written `Drop` avoids a stack overflow, and the debug-only assertion that a component without `all` has at most one link has no check.
 
 ## Gotchas
 

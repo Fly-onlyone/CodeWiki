@@ -16,15 +16,17 @@ This module walks a whole repository and produces every structural fact the inde
 
 ## How it works
 
-`list_files` walks the folder with the `ignore` crate. It honors `.gitignore` and a `.codewikiignore` file, skips `.git`, `target`, `node_modules` and a few more, skips the top-level vault folder and a Go `vendor` folder that has a `modules.txt`, and returns a sorted list. `Unlisted` answers the same question for one path without a walk; it knows less, so "not covered" only means "may matter".
+`list_files` walks the folder with the `ignore` crate. It honors `.gitignore` and a `.codewikiignore` file, skips `.git`, `target`, `node_modules` and a few more, the top-level vault folder and a Go `vendor` folder that has a `modules.txt`, and returns a sorted list. `Unlisted` answers the same question for one path without a walk; it knows less, so "not covered" only means "may matter".
 
-`scan_repo` is `list_files` followed by the private `scan_listed(root, paths)`, which scans exactly the paths it is given. First it reads every `Cargo.toml` through `parse_manifest` in [[Workspace Module]]; a broken manifest is skipped. Then it prepares what some languages need from other files: the TypeScript configs, the Python import roots, the Go modules, and a plan for C and C++.
+`scan_repo` is `list_files` followed by the private `scan_listed(root, paths)`, which scans exactly the paths it is given. First `Scan::read` reads every `Cargo.toml` through `parse_manifest` in [[Workspace Module]]; a broken manifest is skipped. It also prepares what some languages need from other files: TypeScript configs, Python import roots, Go modules, and a plan for C and C++.
 
-For each file it records a path, hash, byte count and line count and parses it by language. Symbols with the same qualified name are merged or dropped: C# partial types through `merge_partial`, Go packages through `merge_package`, anything else keeps the first. C and C++ symbols are put together afterwards, because a declaration and its definition stand in different files.
+For each file it records a path, hash, byte count and line count and parses it by language. Symbols with the same qualified name are merged or dropped: C# partial types through `merge_partial`, Go packages through `merge_package`, anything else keeps the first. C and C++ symbols are put together afterwards.
 
-Then `link_imports` ([[Lang Module]]) sorts out the imports, a [[Resolver]] is built, and `resolve` returns the edges and outside uses. `read_workflows` reads the workflow files with `parse_workflow` from [[Actions Module]].
+`Scan::resolve` runs `link_imports` ([[Lang Module]]), builds a [[Resolver]] and gets the edges and outside uses. It returns how long the linking took. `read_workflows` reads the workflow files with `parse_workflow` from [[Actions Module]].
 
-The listing can be minutes older than the reads. `is_gone` decides whether a listed file is still there: the read fails with not found, or the path is a folder now (Windows answers a read of a folder with "access is denied"). A gone manifest, source file or workflow is left out like a deleted file: no record, and no edge from a file that imported it. `left_the_scan` logs this at Info. Any other read error, such as a file another program holds open, fails the scan.
+One Info line ends every scan: "scanned N files in X ms", with the time on the build files, parsing, linking imports and resolving names.
+
+The listing can be minutes older than the reads. `is_gone` decides whether a listed file is still there: the read fails with not found, or the path is a folder now. A gone manifest, source file or workflow is left out like a deleted file, with no edge from a file that imported it. `left_the_scan` logs this at Info. Any other read error, such as a file another program holds open, fails the scan.
 
 ## Items
 
@@ -69,9 +71,9 @@ And 5 more items.
 - [[Resolve Module]] — from `the_indexed_scan_of_this_repository_matches_the_full_one`
 - [[Git Module]] — from `vault_is_behind`
 - [[Manifests Module]] — from `a_description_found_once_is_kept_in_the_vault`
+- [[Render Module]] — from `the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds`
 - [[Service Module]] — from `reindex`
-- [[Units Module]] — from `discovery`
-- [[RepoFacts]] — from `RepoFacts`
+- [[Testmap Module]] — from `the_files_of_a_go_package_share_one_list_of_direct_tests`
 
 ## Tested by
 
@@ -106,9 +108,11 @@ They hold in place:
 - A Rust fixture with two crates gives the right crates, symbols, doc text, edges with confidence and outside uses. Scanning twice gives the same facts.
 - Per language, names, packages and imports link, and clean fixtures leave `files_with_errors` empty.
 - Workflow files are found only directly in `.github/workflows`, come back in path order, and a size verdict is the same in LF and CRLF form.
-- A listing older than the files: a source file, a manifest and a workflow that are gone are left out, and no record, not even an edge from a file that imported one, names them. A listed path that cannot be read as a file, here a folder, still fails the scan.
+- A listing older than the files: a source file, a manifest and a workflow that are gone are left out, and no record names them. A listed path that cannot be read as a file, here a folder, still fails the scan.
 
-Left unprotected: the source size limit, non-UTF-8 source files, a nested ignore file, and a file that vanishes between the size check and the read of a source file.
+The test map tests of `cw-wiki` (`crates/cw-wiki/tests/testmap/js_py.rs`) scan fixtures of every language and check that the test map made from the scan equals the one made from the index.
+
+Left unprotected: the source size limit, non-UTF-8 source files, a nested ignore file, and a file that vanishes between the size check and the read.
 
 ## Gotchas
 
@@ -121,6 +125,7 @@ Left unprotected: the source size limit, non-UTF-8 source files, a nested ignore
 - A read error on one file stops the whole scan, because the error is returned, not skipped.
 - JavaScript is parsed with the TSX grammar.
 - A C or C++ file with no module in the plan, such as vendored code, is not parsed at all.
+- `scripts/sync-scale.ps1` matches the wording of the timing line with a regular expression, so rewording it means changing the script too. The script also fails when a first sync logs the line twice.
 
 ## See also
 

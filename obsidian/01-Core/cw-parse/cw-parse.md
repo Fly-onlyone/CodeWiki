@@ -53,23 +53,23 @@ Modules:
 
 - [[C Module]] — uses `BLOCK_TESTS`, `Ctx`, `DECLARATION_ATTR`, `Declared`
 - [[Resolve Module]] — uses `COMMON_CSHARP_METHODS`, `COMMON_C_METHODS`, `COMMON_GO_METHODS`, `COMMON_KOTLIN_METHODS`
+- [[C Module (resolve)]] — uses `CBareIndex`, `C_INCLUDE_DEPTH`, `add`, `ended`
 - [[Sink]] — uses `Sink`, `between`, `import_external`, `inherits`
 - [[Lang Module]] — uses `collapse`, `field_all`, `named`, `split_qualified`
 - [[Edges Module]] — uses `Found`, `add`, `callable`
 - [[Typescript Module]] — uses `Ctx`, `string`, `target`
 - [[Language]] — uses `Language`, `from_path`, `is_c_family`
-- [[Resolver]] — uses `absolutize`, `is_opaque`, `resolve_abs`
 
 ## Used by
 
-- [[Resolve Module]] — from `a_bare_name_gives_the_same_answer_cached_and_scanned`, `a_method_name_that_repeats_is_scanned_once`, `assert_same_answers`
+- [[Resolve Module]] — from `a_bare_name_gives_the_same_answer_cached_and_scanned`, `a_c_bare_name_gives_the_same_answer_grouped_and_scanned`, `a_cpp_method_name_that_every_class_declares_costs_what_the_caller_sees`, `a_header_nobody_includes_is_seen_by_no_other_module_at_no_cost`
 - [[Resolver]] — from `new`, `resolve_abs`
 - [[C Module]] — from `parse_c`
 - [[Typescript Module]] — from `item`
 
 ## Tested by
 
-223 tests inline in the crate's source files.
+235 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-parse
@@ -96,6 +96,7 @@ Left unprotected: the grammar versions are not pinned by a test, so a grammar up
 - Build files and workflow files are only read, never run. A value that a build script computes is not seen.
 - Each tree-sitter grammar is a separate dependency with its own version (see [[tree_sitter]]), so a grammar upgrade can change which node kinds the extractors see.
 - Workflow files are read with `serde-saphyr` 3, default features off and only `deserialize` on, so the YAML rules of that library decide what a workflow file is. Version 3 keeps the key `on` as text, where 2.x read it as the boolean true; `crates/cw-parse/src/actions.rs` still accepts the key `true` as well.
+- Every scan ends with one Info line that splits its time into the build files, parsing, linking imports and resolving names. `scripts/sync-scale.ps1` reads that line to judge which stage grows too fast with the size of a repository, so keep its wording when you change it, or change the script too.
 
 ## See also
 

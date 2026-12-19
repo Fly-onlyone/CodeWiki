@@ -85,9 +85,9 @@ The tests in `crates/cw-parse/src/jsbuild/tests.rs` build a `JsRepo` from a list
 - Package manager: the `packageManager` field wins, then the lock file, then npm. The tests cover pnpm, classic Yarn, Yarn Berry and Bun.
 - Lock files: the pinned version is read from npm, pnpm, Yarn and Bun locks. An unknown lock format claims no version.
 
-The `cw-wiki` pipeline and test map tests scan JavaScript and TypeScript workspaces and check the written notes: a React project whose imports follow tsconfig aliases, a pnpm workspace with its commands and locked versions, Yarn and Bun lock files, and the commands that run each test file. The health and explanation tests scan Rust fixtures and check nothing about build files.
+The `cw-wiki` pipeline tests scan JavaScript and TypeScript workspaces and check the written notes. The test-map tests in `crates/cw-wiki/tests/testmap/js_py.rs` build a pnpm workspace in which one package imports another by name, and check the test distances and that each package's tests run through its own manager and runner (npm, Yarn, Bun, pnpm). The fixtures of `crates/cw-wiki/tests/testmap.rs` for Rust, C#, Go, JVM and C++ hold no `package.json`. The health and explanation tests check nothing about build files.
 
-Left unprotected: `resolve_import` as a whole has no direct test that I found, though the React pipeline test shows alias imports linking. The order of `paths`, `baseUrl` and a workspace name is checked only through pieces. A Berry decision from `.yarnrc.yml` is not pinned.
+Left unprotected: `resolve_import` as a whole has no direct test that I found. The order of `paths`, `baseUrl` and a workspace name is checked only through pieces. A Berry decision from `.yarnrc.yml` is not pinned.
 
 ## Gotchas
 

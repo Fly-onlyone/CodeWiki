@@ -68,11 +68,11 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-This module has no inline tests. Its tests are the Python cases of the test map integration files, which build fixture projects and check the exact commands.
+This module has no inline tests. Its tests are the Python cases in `crates/cw-wiki/tests/testmap/js_py.rs`, which build fixture projects and check the exact commands.
 
-They hold that `conftest.py` is support and holds no test, that a method of a class that is no `Test*` class is not collected by pytest, and that every Python test counts as an integration test. A project that names pytest and has `uv.lock` gets one `uv run pytest` line with node ids. A project with no pytest runs `python -m unittest` by module name, and a `TestCase` class that derives from another class of the same file is found. A plain function in such a file is listed as a test but is left out of the command, because unittest cannot run it. A file with more than eight tests is named whole while another keeps its ids, and past eight files the whole project runs. A project below the root is entered with `cd` first, and `poetry.lock` gives `poetry run`.
+They hold that `conftest.py` is support and holds no test, that a method of a class that is no `Test*` class is not collected by pytest, and that every Python test counts as an integration test. A project that names pytest and has `uv.lock` gets one `uv run pytest` line with node ids. A project with no pytest runs `python -m unittest` by module name, and a `TestCase` class that derives from another class of the same file is found. A plain function in such a file is listed as a test but left out of the command, because unittest cannot run it. A file with more than eight tests is named whole while another keeps its ids, and past eight files the whole project runs. A project below the root is entered with `cd` first, and `poetry.lock` gives `poetry run`.
 
-Left unprotected: the `pdm run` and `hatch run` wrappers, the reading of `tox.ini`, `setup.cfg` and `Pipfile` as signs of pytest, a file that imports `pytest` in a project that names none, and the quoting of odd paths. A change in those would pass these tests.
+Left unprotected: the `pdm run` and `hatch run` wrappers, the reading of `tox.ini`, `setup.cfg` and `Pipfile` as signs of pytest, and the quoting of odd paths. A change in those would pass these tests.
 
 ## Gotchas
 

@@ -82,7 +82,7 @@ The tests in `crates/cw-parse/src/kotlin/tests.rs` call `parse_kotlin` on a samp
 - Tests are found both by annotation and by a class that extends a Kotest spec style.
 - A `.kts` script is parsed, and error nodes keep their parts.
 
-The tests of `cw-wiki` reach this code through a scan and check generated notes, not Kotlin facts. Test files and test map tests that hold Kotlin or mixed Java and Kotlin Gradle repositories check that a Kotlin test links to the code it covers. The health tests scan Rust fixtures only, so they never feed this parser a file, although the dead-code check they run is the one that treats Kotlin test symbols specially. The briefing, pipeline and explanation tests run a scan and check nothing about Kotlin.
+The `cw-wiki` tests reach this code through a scan and check generated notes, not Kotlin facts. The JVM fixture of `crates/cw-wiki/tests/testmap.rs` holds a Gradle build with Kotlin and Java side by side, a Kotest spec and a Multiplatform module, and its test checks that each Kotlin test links to the code it covers. The health tests scan Rust fixtures only, although the dead-code check treats Kotlin test symbols specially. The briefing, pipeline, explanation and the Python and JavaScript test-map tests in `crates/cw-wiki/tests/testmap/js_py.rs` check nothing about Kotlin.
 
 Left unprotected: the visibility mapping, destructuring declarations and the other grammar limits beyond `fun interface` have no test of their own that I found. A grammar update could change node kinds in a corner the sample does not hold without any test noticing.
 

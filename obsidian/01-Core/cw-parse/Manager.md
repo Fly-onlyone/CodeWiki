@@ -58,7 +58,7 @@ No test calls `Manager::name` on its own. The enum is reached through the tests 
 - A `bun.lockb` and a `bun@` field give Bun, and the binary `bun.lockb` is not read as a lock.
 - A lone `package.json` with nothing else gives npm, with the install command `npm install`.
 
-The `cw-wiki` pipeline tests build a pnpm workspace, Yarn classic and Berry projects and a Bun project, and check that the written operations note holds the commands of each manager. The test map tests check that each manager runs a test file its own way (`npx`, `yarn`, `bun test`, `pnpm --filter`). A wrong manager would show there as a wrong command. The health and explanation tests scan Rust fixtures and say nothing about managers.
+The `cw-wiki` pipeline tests build a pnpm workspace, Yarn classic and Berry projects and a Bun project, and check that the written operations note holds the commands of each manager. The test-map test in `crates/cw-wiki/tests/testmap/js_py.rs` checks that each manager runs a test file its own way (`npx`, `yarn`, `bun test`, `pnpm --filter`, and `pnpm run test` for a runner it does not know). A wrong manager would show there as a wrong command. The fixtures of `crates/cw-wiki/tests/testmap.rs` for Rust, C#, Go, JVM and C++ and the health and explanation tests say nothing about managers.
 
 Left unprotected: no test pins the word `name` returns for each manager apart from through those commands. A `pnpm-workspace.yaml` that names pnpm with no field and no lock file is the least covered path; I found no test that checks it alone.
 

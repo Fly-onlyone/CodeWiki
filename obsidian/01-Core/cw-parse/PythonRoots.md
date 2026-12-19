@@ -72,7 +72,7 @@ They hold in place:
 - With no build file, the outermost folder with an `__init__.py` starts the name, and a `lib` or `src` at the top is dropped.
 - `in_package` tells a regular package from a namespace folder.
 
-The `cw-wiki` pipeline tests run a whole scan over a Python `src` layout and check that it is one unit whose imports resolve, and that an explained module keeps its note when the build file changes its module path. The test map tests enter a Python project below the root first, with `uv` or `poetry`. A scan test in `crates/cw-parse/src/scan/tests/python.rs` checks that absolute imports resolve from the roots. The health tests scan Rust fixtures and do not reach this type with a Python file.
+The `cw-wiki` pipeline tests run a whole scan over a Python `src` layout and check that it is one unit whose imports resolve, and that an explained module keeps its note when the build file changes its module path. The test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` use a `src` layout run with `uv` and a project below the root run with `poetry`, and check that a change reaches their tests. A scan test in `crates/cw-parse/src/scan/tests/python.rs` checks that absolute imports resolve from the roots. The health tests scan Rust fixtures only.
 
 Left unprotected: `project_of` is only used through `module`, so a nested project or two build files in one folder are not tested. The `__init__` fallback name for a file with no segments, the cleaning of odd folder names, and a `.pyi` file counting as an init are not checked.
 

@@ -63,9 +63,9 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The C++ testmap tests hold the mapping of tests to the command that runs them, the list of tests a change can break, and the fallback to a whole run when many tests are in one run. They use CMake fixtures.
+The tests in `crates/cw-wiki/tests/testmap/c_cpp.rs` run `CTests` against CMake fixtures. They hold that tests are named as each framework names them (`Circle.Area` for GoogleTest, the title for Catch2, the case name for Boost.Test), that tests CTest discovers get an anchored `ctest -R` regex (an unanchored one for a parameterized test), that a plain `add_test` program is named by its registration, and that Catch2 and Boost.Test executables get their own filters. They also hold that a folder with no build file has no command, that many tests in one run fall back to the whole `ctest` or the whole executable, and that a header nothing includes is untested.
 
-Unprotected: the Boost, doctest and Catch filters have no test I could name, and neither does a Catch name that holds a comma or bracket, which falls back to the whole CTest run.
+Unprotected: the doctest filter, and the whole-`ctest` fallback for a Catch title with a quote or bracket. A title with a comma is checked only as a name, not as a command.
 
 ## Gotchas
 

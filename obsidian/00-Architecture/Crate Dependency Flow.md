@@ -129,14 +129,15 @@ The diagram leaves out dev-dependencies.
 
 - Keep the arrows pointing down. The app must not depend on the engine crates. It goes through [[cw-client]] over HTTP, and takes [[cw-core]] only for paths and log files.
 - [[cw-core]] is the base of most crates. A change to it rebuilds nearly the whole workspace.
+- [[cw-wiki]] depends on seven workspace crates: [[cw-core]], [[cw-embed]], [[cw-graph]], [[cw-illustrate]], [[cw-index]], [[cw-parse]] and [[cw-vault]]. Its dev-dependencies are not in the diagram.
 - [[cw-vault]] depends on [[cw-core]] alone, plus `serde`, `serde_json` and `similar`, and a Windows-only dev-dependency, `windows-sys`, for a test. Do not add an engine crate to it.
-- [[cw-parse]] depends on [[cw-core]] among the workspace crates, and logs through the `log` crate. It reads workflow files with `serde-saphyr` 3, default features off and only `deserialize` on. `crates/cw-parse/src/actions.rs` sets its own size and alias limits on it.
+- [[cw-parse]] depends on [[cw-core]] among the workspace crates, and logs through the `log` crate. It reads workflow files with `serde-saphyr` 3, default features off and only `deserialize` on.
 - [[openui-lang]] has no dependencies on purpose. Do not add a UI dependency to it.
 - A change to the controls or the motion is made in the `gpui-mui` or `gpui-kinetic` repository and released there. The app takes it by raising the `gpui-mui` version. A weekly check keeps one issue open while crates.io holds a newer `gpui-kit`, `gpui-mui` or `gpui-kinetic` than the lock file. See [[From Push to Release]].
 - The workspace needs Rust 1.100, because GPUI 0.3.0 calls `str::trim_prefix`.
 - The root `Cargo.toml` patches `gpui-base` to `vendor/gpui-base`: version 1.0.0 plus a few additions. Drop or re-patch it when `gpui-kit` is bumped.
-- A dependency with both a path and a version must keep that version equal to the target crate's own (0.10.0 now, the workspace version). Raise them together.
-- [[cw-mermaid]] has one dependency, `merman`, with default features off on purpose: they pull in the EPL-2.0 ELK layout. It asks for the Dagre layout, three diagram kinds, `svg`, `png` and `system-fonts`. Without `system-fonts` every PNG render fails.
+- A dependency with both a path and a version must keep that version equal to the target crate's own (0.10.1 now, the workspace version). Raise them together.
+- [[cw-mermaid]] has one dependency, `merman`, with default features off on purpose: they pull in the EPL-2.0 ELK layout. Without `system-fonts` every PNG render fails.
 - `windows` and `windows-sys` are 0.101 in the app, [[cw-core]] and [[cw-vault]]; `windows-registry` 0.6 is shared by the app and [[cw-update]]. Keep them in line.
 
 ## See also

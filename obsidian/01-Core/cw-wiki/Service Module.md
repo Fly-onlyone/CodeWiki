@@ -16,13 +16,13 @@ The entry points for the main jobs of CodeWiki: open the index of a repository, 
 
 ## How it works
 
-`open_index` and `open_index_in` open the index file for a repository. They then call `built`, which checks the `built` meta key. If it is missing, the index has never been filled, so `built` runs `reindex` and, when a vault folder exists, `index_notes`. Without this, a new data folder or a schema change would leave an empty index, and every query would answer as if the repository had nothing in it.
+`open_index` and `open_index_in` open the index file for a repository, then call `built`. If the `built` meta key is missing, the index was never filled, so `built` runs `reindex` and, when a vault folder exists, `index_notes`. Otherwise a new data folder or a schema change would leave an empty index, and every query would answer as if the repository had nothing in it.
 
-`reindex` scans the repository, computes graph metrics, and replaces facts and metrics in the index. It sets the `built` key, writes search documents for symbols and files, refreshes their vectors, records the head commit, and saves mined git data. It does not touch notes.
+`reindex` scans the repository, computes graph metrics, and replaces facts and metrics in the index. It sets the `built` key, writes search documents for symbols and files, refreshes their vectors, records the head commit, and saves mined git data. It does not touch notes. A lap timer times each stage, and one Info line ends the function.
 
-`index_notes` reads the notes listed in the vault metadata and replaces the note documents. It leaves out notes that wait to be retired (their code is gone), so a search does not answer from them. A note kept by its owner as history stays findable. A note file that cannot be read is skipped. The body of each document is `search_text` of the note: every line of a ```mermaid block, with its fences, is dropped, because a diagram's node names and arrows are no words of the note. An unclosed block takes the rest of the text. Other code blocks stay.
+`index_notes` reads the notes listed in the vault metadata and replaces the note documents. It leaves out notes that wait to be retired. A note kept by its owner as history stays findable. An unreadable note file is skipped. The body of each document is `search_text` of the note: every mermaid block, fences included, is dropped, because a diagram's node names and arrows are no words of the note. An unclosed block takes the rest of the text.
 
-`update` (or `update_in` with an explicit data folder) is the full run. `run_update` opens the index, reindexes, reads the metrics back, generates the vault notes with `generate_with`, then indexes the notes. `update_in` times the run and logs a summary of written, proposed, removed and kept notes, or a warning on failure. `is_stale` compares the commit the vault was made at with the current head.
+`update` (or `update_in` with an explicit data folder) is the full run. `run_update` opens the index with `Index::open`, not through `built`: the update scans and indexes the notes itself, and going through `built` would scan a never-built index and then scan again. So a first sync scans once. It then runs `reindex`, reads the metrics back, generates the vault notes with `generate_with`, and indexes the notes. `update_in` times the run and logs a summary of written, proposed, removed and kept notes, or a warning on failure. `is_stale` compares the commit the vault was made at with the current head.
 
 ## Items
 
@@ -66,7 +66,7 @@ And 1 more private item with no comment.
 
 ## Tested by
 
-2 tests inline in `crates/cw-wiki/src/service.rs`.
+3 tests inline in `crates/cw-wiki/src/service.rs`.
 
 - [[Tests of cw-server (api.rs)]] — `crates/cw-server/tests/api/agents.rs`
 - [[Tests of cw-server]] — `crates/cw-server/tests/embed_job.rs`
@@ -89,13 +89,13 @@ cargo test -p cw-wiki --test gitintel
 
 Almost every integration test of the crate builds a fixture repository and calls `reindex` or `update` first, so the service runs all the time as set-up. What the tests then pin down is that its results are usable: the index holds the facts, edges, metrics, git history, decisions, coverage and notes that later queries read.
 
-The two tests inside `crates/cw-wiki/src/service.rs` check `search_text`: a diagram's source goes with its fences while prose and other code blocks stay, an unclosed diagram takes the rest, and a note without one is kept whole.
+The three tests inside `crates/cw-wiki/src/service.rs` check two things. One counts scans: the first `update_in` on a fresh repository scans once and leaves a built index with files and notes, and `open_index_in` on a never-built index still fills it, with one scan. The others check `search_text`: a diagram's source goes with its fences while prose and other code blocks stay, an unclosed diagram takes the rest, and a note without one is kept whole.
 
-The health tests index small Rust crates and expect dead code, cycles and file scores from what the index holds. One checks that a guessed call is stored as a low-confidence edge.
+The health tests index small Rust crates and expect dead code, cycles and file scores from the index. One checks that a guessed call is stored as a low-confidence edge.
 
-The briefing tests show the freshness rules around `is_stale`: a wiki missing, behind the code or up to date, a folder without git not called stale, a linked worktree judged from the main checkout, and a note that waits to be retired not counted as a note of the wiki and not searchable after `index_notes`. A test shows that an index never built is not opened as an empty one by the background job path. The embed job tests run `update` and the embedding that follows it. The server's agents tests use `update_in` once to make a wiki, then check that the backend notices the vault change.
+The briefing tests show the freshness rules around `is_stale`: a wiki missing, behind or up to date, a folder without git not called stale, a linked worktree judged from the main checkout, and a note that waits to be retired not counted and not searchable after `index_notes`. A test shows that a never-built index is not opened as an empty one by the background job path. The embed job tests run `update` and the embedding after it. The server's agents tests use `update_in` once to make a wiki.
 
-Left unprotected: nothing checks `reindex` and `index_notes` as separate steps against each other, the early `built` key after a later failure, the summary that `update_in` logs, or a vault folder that cannot be read. No test searches for a word that only a diagram held, through the index.
+Left unprotected: `reindex` and `index_notes` as separate steps, the early `built` key after a later failure, the summary `update_in` logs, and a vault folder that cannot be read.
 
 ## Gotchas
 
@@ -106,6 +106,7 @@ Left unprotected: nothing checks `reindex` and `index_notes` as separate steps a
 - A diagram's source is not search text, so a search never finds a note by a node name that only its diagram holds. Only blocks fenced as `mermaid` are dropped.
 - Vector refresh runs inside `reindex` and `index_notes`, and a slow model can make them take minutes unless an inline budget is set.
 - The scan inside `reindex` leaves out a listed file that was deleted, or replaced by a folder, while it ran, instead of failing. Any other read error still fails the scan, so a file locked for a moment does not retire its notes.
+- `scripts/sync-scale.ps1` parses the stage lines this module logs ("indexed N files and M symbols ...", "indexed N notes ..."). Rewording one breaks the sweep's stage judgment, not the sync.
 
 ## See also
 

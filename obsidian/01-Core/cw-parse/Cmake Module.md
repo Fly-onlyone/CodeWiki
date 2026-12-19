@@ -90,7 +90,7 @@ The inline tests (in `crates/cw-parse/src/cmake/tests.rs`) feed `CMakeLists.txt`
 - `PARENT_SCOPE` hands a variable to the parent. Function bodies are skipped, a source behind an unknown variable or a generator expression is dropped, and both branches of an `if` give targets.
 - `find_package`, `FetchContent_Declare` and CPM calls become packages with their versions. `gtest_discover_tests` and `add_test` register tests, and a link to an alias lands on the real target.
 
-The `pipeline` and `testmap` tests of `cw-wiki` use small C and C++ projects with a real `CMakeLists.txt`. They check that the build file shows up in the written unit and operations notes as a CMake build file, that the build commands (configure, build, `ctest`) are written, and that the test executable is not a unit and CTest runs it.
+The `pipeline` and `testmap` tests of `cw-wiki` use small C and C++ projects with a real `CMakeLists.txt`; the C++ fixture of `crates/cw-wiki/tests/testmap.rs` is read through this module and checked in `crates/cw-wiki/tests/testmap/c_cpp.rs`. They check that the build file shows up in the written unit and operations notes, that the build commands (configure, build, `ctest`) are written, and that the test executable is not a unit and CTest runs it. The C#, Go, Python and JavaScript test-map tests use no CMake file; they do not reach this module except through the scan.
 
 Left unprotected: `GLOB_RECURSE`, `list(PREPEND)` and `REMOVE_ITEM`, the depth limit of 16 for subdirectories, and `declared_packages` on its own have no test. `normalize` for paths that leave the repository is also untested here.
 

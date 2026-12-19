@@ -24,7 +24,7 @@ After parsing, `merge` takes every file's symbols and:
 
 1. Gives each out-of-line definition (`Foo::bar`) its class. It looks in the same module first, then by name across the repository.
 2. Folds symbols with the same qualified name into one. Headers go first, so the symbol sits where it is declared, and the defining sources are listed as `impl:` attributes (`join_parts`).
-3. Merges a function that one module's header declares and another module defines, when the defining module reaches that header through includes (`reach`, up to three levels).
+3. Merges a function that one module's header declares and another module defines (`fold_declared_elsewhere`). For each definition it takes the few headers that declare its name and asks `within_three` whether each is the module itself or reachable through three includes at most. It does not list everything the module sees. `within_three` checks from the side with fewer entries: what an included module includes, or what includes the target. Behind an umbrella header the cost per source stays a few includes. The fold happens only when exactly one such declaration matches.
 4. Lowers visibility for things only a source file uses: macros become private, other public functions and statics become crate level, except entry points such as `main`.
 5. Rewrites calls and references that named a renamed symbol.
 
@@ -48,16 +48,16 @@ Small helpers (`is_header`, `is_source`, `dir_of`, `stem_of`, `is_vendored`) wor
 - `fn module_names(own: &[&&String]) -> HashMap<String, String>` — private function, returns `HashMap<String, String>`; called by `CPlan::build`, `c_module_map`.
 - `declared_libraries` — the libraries the repository declares, in the order it does.
 - `fn normalize(path: &str) -> Option<String>` — private function, returns `Option<String>`; called by `CPlan::find`.
-- `fn module_name(path: &str, strip: bool) -> String` — the module a file's name makes: its path without the extension and, when `strip`, without the folders that only say where sources and headers go (`src`, `lib`, `include`).
 - `pub fn declares_for_others(file: &str) -> bool` — true for a file of a header's kind, where a name is declared for others.
 - `pub fn merge(files: &mut [(String, ParsedFile)], plan: &CPlan) -> Vec<Symbol>` — apply what only all the files together tell: the class an out-of-line definition belongs to, one symbol for a declaration and its definition, and the modules. Returns the symbols of every C and C++ file; the facts that mention a symbol that was renamed are rewritten in `files`.
 - `fn join_parts(base: &mut Symbol, part: &Symbol)` — fold `part`, another declaration or definition of the symbol `base`.
+- `within_three` — whether `to` is `from` or a module reachable from it through three includes at most. Each definition asks this of the few headers that declare its name: listing everything its module sees instead costs every header for each source that includes an umbrella header.
 
 And 16 more items.
 
 ## Depends on
 
-- [[C Module]] — uses `DECLARATION_ATTR`, `ENTRY_NAMES`, `IMPL_ATTR`, `OUTLINE_ATTR`
+- [[C Module]] — uses `CInput`, `DECLARATION_ATTR`, `ENTRY_NAMES`, `IMPL_ATTR`
 - [[Cdeps Module]] — uses `parse_conan_lock`, `parse_conanfile_py`, `parse_conanfile_txt`, `parse_vcpkg`
 - [[CPlan]] — uses `CPlan`, `build`, `find`
 - [[SymbolKind]] — uses `SymbolKind`, `is_type`
@@ -77,7 +77,7 @@ And 16 more items.
 
 ## Tested by
 
-5 tests inline in `crates/cw-parse/src/cfamily.rs`.
+7 tests inline in `crates/cw-parse/src/cfamily.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap/js_py.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
@@ -93,28 +93,22 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The inline tests of this file (in `crates/cw-parse/src/cfamily/tests.rs`) cover the path-and-text decisions that come before the parse: `looks_cpp`, the language of a `.h`, the module a file belongs to, and the meaning of an `#include`. They build a `CPlan` from in-memory files and assert on its result. Read the note [[CPlan]] for the exact promises.
+The inline tests of this file (in `crates/cw-parse/src/cfamily/tests.rs`) cover the path-and-text decisions that come before the parse: `looks_cpp`, the language of a `.h`, the module a file belongs to, and the meaning of an `#include`. They build a `CPlan` from in-memory files and assert on its result. See [[CPlan]] for those promises.
 
-The second phase, `merge`, has no inline test. It is held by end to end tests in `cw-wiki`, which scan small C and C++ repositories and read the written notes. The ones that matter here are in `crates/cw-wiki/tests/pipeline/languages_b.rs` and `crates/cw-wiki/tests/testmap/c_cpp.rs`, outside the files the brief lists:
+They also hold the include reach of `merge`. `within_three` must answer exactly as a plain walk of three levels does, over chains, cycles, a hub and modules that include nothing. A definition behind an umbrella header must join the declaration of its own header, with the defining source listed, and the number of includes followed must grow with the number of sources, not with its square.
 
-- A header and its source become one module, and a class declared in a header and defined in a source becomes one type with the methods of both and both files listed.
-- A class of pure virtual members is an interface that its subclass implements.
-- A template function of a header is one symbol, and a call to it is found.
-- A typedef'd struct is one type.
-- The C and C++ test map finds the tests a change can break.
+The rest of `merge` is held only by end to end tests in `cw-wiki`, which scan small C and C++ repositories and read the written notes: `crates/cw-wiki/tests/pipeline/languages_b.rs` and `crates/cw-wiki/tests/testmap/c_cpp.rs`. A header and its source become one module, a class declared in a header and defined in a source becomes one type with both files listed, and the C and C++ test map finds tests a change can break. The health, briefing, note-explaining and Python and JavaScript test-map tests use other fixtures and reach `merge` only through the dependency graph.
 
-The health, briefing and note-explaining tests listed in the brief use Rust and other fixtures, so they reach `merge` only through the dependency graph and say nothing about it. What a failing pipeline test tells you: a note's text changed, so look at which fact vanished, a method, a file or a call, and trace it back to `merge`.
-
-Left unprotected: the three-hop include reach for merging a declaration with a definition in another module has no test, and neither does the visibility lowering of macros and statics, the rewrite of calls to renamed symbols, or the `_2` suffix of module names that still collide. A bug there changes notes without any test noticing.
+Left unprotected: the visibility lowering of macros and statics, the rewrite of calls to renamed symbols, and the `_2` suffix of module names that still collide. A bug there changes notes without any test noticing.
 
 ## Gotchas
 
 - Vendored folders (`third_party`, `vendor`, `external`, `deps` and the like) are skipped only when the repository has C or C++ outside them.
 - `merge` empties the `symbols` of every C file in `files` and returns them all. A caller must use the returned list, not the per-file one.
 - Matching a header to a source in different folders works only when each is the only one of its name. Two such pairs stay separate and get `_2` style suffixes.
-- Include reach is limited to three hops, so a deep include chain can leave a definition unmerged.
+- Include reach is limited to three hops (`within_three`), so a deep include chain can leave a definition unmerged. A declaration is folded only if exactly one candidate header is within reach.
 - Conditions of `#if` are never evaluated, in this module or in the walker.
-- `module_name` makes each folder or file name safe with `sanitize`, which now lives in the [[Ident Module]], shared by every parser. A change there changes the module names of all languages, not only C.
+- `module_name` makes each folder or file name safe with `sanitize`, which lives in the [[Ident Module]], shared by every parser. A change there changes the module names of all languages, not only C.
 
 ## See also
 

@@ -4,7 +4,7 @@ tags: [core, cw-wiki]
 
 # RenderCtx
 
-> `RenderCtx` struct defined in `cw_wiki::render` with 9 methods.
+> `RenderCtx` struct defined in `cw_wiki::render` with 11 methods.
 
 ## What it does
 
@@ -16,11 +16,13 @@ Holds everything needed to write the rule-made part of every planned note: the r
 
 ## How it works
 
-`new` walks all dependency edges. When both ends have an owner note and the owners differ, it records the link in two maps: `depends_on` (from owner to owner, with symbol names) and `used_by` (the reverse). A Go test does not count as a user of the code it tests. It also works out which tests reach each module, type and crate note, and it calls `summary` for every planned note and stores the results, so `render` can print a summary without work.
+`new` walks all dependency edges. When both ends have an owner note and the owners differ, it records the link in two maps: `depends_on` (from owner to owner, with symbol names) and `used_by` (the reverse). A Go test does not count as a user of the code it tests. It also works out which tests reach each module, type and crate note, groups the planned notes by folder once (`Dirs`, so each folder's map does not scan every note), and calls `summary` for every planned note and stores the results.
+
+Some tables are built only when first asked and then reused, because a pass for each note would grow with notes times symbols. `functions_of` groups the functions and methods outside test code by the note that owns them; the walk of each note reads it. `entry_points` and the table of notes that cover each source file work the same way.
 
 `link` turns a note id into a wikilink. It returns `None` unless the note is planned in this run (or adopted). The registry may still hold notes from older runs that are about to be deleted, and linking to those would leave dead links.
 
-`render` builds a `Doc` and calls the renderer for the note's subject. Crate, module and type notes share one shape: What it does from the doc comment, Source, How it works from the explain walk (see [[Explain Module]]), Items, Depends on, Used by, Tested by, See also. Flow notes carry a Mermaid diagram. Integration notes list who imports the package and what build files ask of it. Pattern notes show a code skeleton in the language of the trait. The operations note lists commands read from the repository's build files. Suite notes and the Testing guide come from the test notes module (see [[Test Notes Module]]). Workflow notes and the push-to-release guide are rendered from the workflow view of the repository's `.github/workflows` files. Notes for unmapped source take their sections from the file map. `render_index` and `render_home` write the maps and the reading path by hand, with folder names from [[Zones Module]].
+`render` builds a `Doc` and calls the renderer for the note's subject. Crate, module and type notes share one shape: What it does, Source, How it works from the explain walk (see [[Explain Module]]), Items, Depends on, Used by, Tested by, See also. Flow notes carry a Mermaid diagram. Integration notes list who imports the package. Pattern notes show a code skeleton. The operations note lists commands read from the build files. Suite notes and the Testing guide come from [[Test Notes Module]]. Workflow notes and the push-to-release guide come from the workflow view. `render_index` and `render_home` write the maps by hand.
 
 ## Items
 
@@ -29,6 +31,8 @@ Declared as `pub struct RenderCtx<'a>`.
 Members:
 
 - `new` — public method, returns `Self`; called by `generate_with`.
+- `pub(crate) fn functions_of(&self, id: &str) -> &[&'a Symbol]` — the functions and methods outside test code that the note `id` documents, in the order of the facts.
+- `pub(crate) fn entry_points(&self) -> &std::collections::HashSet<&'a str>` — the symbols programs start at, of every unit.
 - `pub fn link(&self, id: &str) -> Option<String>` — wikilink to the note with `id`, or `None` when it is not in the vault.
 - `fn name(&self, id: &str) -> String` — private method, returns `String`; called by `RenderCtx::hand_zone_section`, `RenderCtx::job_lines`, `RenderCtx::listed_files`, `RenderCtx::new` and 9 more.
 - `fn unit_language(&self, unit: &Unit) -> String` — the language a unit is called after: the one with more files. A Gradle or Maven module that holds both Java and Kotlin is named for both, the larger first (`Kotlin and Java`, and Kotlin on a tie).
@@ -45,10 +49,10 @@ And 1 more private item with no comment.
 - [[Render Module]] — uses `HandZone`, `MAX_NAMES`, `NoteDeps`, `finish`
 - [[Filemap Module]] — uses `folder`, `folder_sections`, `unit`, `unit_sections`
 - [[Plan Module]] — uses `Plan`, `Planned`
+- [[Render Module (render)]] — uses `Dirs`, `new`
 - [[Test Notes Module]] — uses `Tested`, `tested`
 - [[Language]] — uses `Language`, `from_path`
 - [[Registry]] — uses `Registry`, `by_id`
-- [[Analyze Module]] — uses `DEPENDENCY_KINDS`
 
 ## Used by
 
@@ -56,10 +60,11 @@ And 1 more private item with no comment.
 - [[Explain Module]] — from `callers_sentence`, `facts`, `items`, `text`
 - [[Generate Module]] — from `Pass`, `generate_with`
 - [[Sync Module]] — from `render_drafts`
+- [[Render Module]] — from `the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds`
 
 ## Tested by
 
-5 tests inline in `crates/cw-wiki/src/render.rs`.
+6 tests inline in `crates/cw-wiki/src/render.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
@@ -94,7 +99,7 @@ Left unprotected: summaries are checked only where a fixture quotes them. The ca
 - The operations note gives standard Cargo commands for Rust. Other languages get commands only when a build file was read.
 - `hand_zones` is set by the caller after `new`. Without it the home note lists no hand-written folders.
 - The tests of each note are worked out once in `new`. A test file the scan did not see does not reach any note.
-- The table of notes that cover each source file is built only when a workflow note first links a file, and then reused.
+- The functions of a note, the entry points and the notes that cover each file are built on first use and then kept for the run. A `RenderCtx` is meant to live for one run; it does not follow later changes to the facts.
 
 ## See also
 

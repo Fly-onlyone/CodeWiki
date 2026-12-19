@@ -18,7 +18,9 @@ Everything here is pure: the test map and the units go in, the suites come out. 
 
 ## How it works
 
-`suites` goes through the test files of the map. `unit_of_test` picks the unit of each: the unit that holds the file, else the unit whose folder is the deepest one holding it, else the unit that holds most of the files the test depends on. `test_folder` then finds the outermost folder named for tests below the unit's own folder (the unit's folder itself never counts, whatever its name). Files in one such folder make a folder suite; a large file in a folder of other test files makes a suite of one file; the rest form the unit's tests beside the code. `main_suite` marks which suite of a unit carries the unit's name. Each suite gets a title, which goes through `title_safe` so a folder or file name with odd marks cannot break the note's heading.
+`suites` first works out which unit each test file reaches, with `direct_units`. For every source file with direct tests it counts the unit that holds the source, once per list of direct tests. Files of one Go package share one list (`FileTests.direct` is a shared slice, told apart by its address), so the list is counted once for all of them, not once per pair of a file and a test. Those counts become `reaches`, from test file to unit.
+
+`unit_of_test` then picks the unit of each test file: the unit that holds the file, else the unit whose folder is the deepest one holding it, else the unit that holds most of the files the test depends on. `test_folder` finds the outermost folder named for tests below the unit's own folder (the unit's folder itself never counts, whatever its name). Files in one such folder make a folder suite; a large file in a folder of other test files makes a suite of one file; the rest form the unit's tests beside the code. `main_suite` marks which suite of a unit carries the unit's name. Each title goes through `title_safe` so odd marks in a folder or file name cannot break the note's heading.
 
 `name_notes` fills in the note path of the suite that covers each test file, using `suite_for`, which prefers the suite of the file itself, then the deepest folder suite, then the deepest suite beside the code. Besides suites, `scripted_tests` finds scripts and notes whose name holds a whole word like a test word, and `runner_configs` finds configuration files of test runners. Each list is cut at `MAX_SCRIPTED`.
 
@@ -30,32 +32,33 @@ Everything here is pure: the test map and the units go in, the suites come out. 
 - `const TEST_FOLDERS: [&str; 7]` — folders that hold tests, by name.
 - `const CSHARP_TEST_PROJECTS: [&str; 4]` — how the folder of a C# test project ends, as `units::is_test_file` reads it: `Core.Tests`.
 - `suites` — the suites of a repository, by id. `paths` are the repository's files (repository-relative, with forward slashes): the file that roots a Rust test target may hold no test itself, and is no test file then.
-- `fn suite(place: Place, unit: usize, files: &[&TestFile]) -> Suite` — A suite of `files`, untitled.
 - `fn target_of(path: &str, folder: &str, exists: &HashSet<&str>) -> String` — the file that roots the test target of the test file `path` in the test folder `folder`. In a folder named `tests`, a Rust file under `<stem>/` belongs to the target `<stem>.rs`, else `<stem>/main.rs`, when that file is among `exists`: cargo builds it as a module of that target (`mod x;`, `#[path = "<stem>/x.rs"]`). Any other file is a target of its own. `target_folder` reads the same rule back.
 - `fn target_folder(file: &str) -> Option<&str>` — the folder whose files belong to the test target rooted at `file`, as `target_of` groups them: `tests/<stem>` for `tests/<stem>.rs` and for `tests/<stem>/main.rs`. None for a file that roots no Rust target.
-- `fn unit_of_test(units: &Units, path: &str, reached: &[&str]) -> Option<usize>` — the unit a test file belongs to: the unit that holds it, else the unit whose folder is the deepest one that holds it, else the unit that holds most of the files it depends on directly (`reached`).
+- `type UnitCounts = BTreeMap<usize, usize>` — how many units count each one for a test file's direct reach.
+- `fn direct_units<'a>(map: &'a TestMap, units: &Units) -> HashMap<&'a str, UnitCounts>` — the units of the source files each test file depends on directly, with how many of those files each unit holds. Source files that share their list of direct tests (every file of a Go package) are counted once for the list: a count for each pair of a file and a test grows with files times tests.
+- `fn unit_of_test(units: &Units, path: &str, reached: Option<&UnitCounts>) -> Option<usize>` — the unit a test file belongs to: the unit that holds it, else the unit whose folder is the deepest one that holds it, else the unit that holds most of the files it depends on directly (`reached`: how many of those files each unit holds).
 - `pub(crate) fn unit_of_file(units: &Units, path: &str) -> Option<usize>` — index of the unit that holds the file `path`: the unit it is a file of, else the unit whose folder is the deepest one that holds it.
 - `fn test_folder(path: &str, unit_dir: &str) -> Option<String>` — the test folder of a test file: the outermost folder that holds it and is named for tests (JVM `src/test` among them) or is a C# test project. When the file stands in the unit's folder `unit_dir`, only folders strictly below it count: the unit's own folder is never its test folder, whatever its name (`crates/testing`, a package folder `e2e`).
 - `fn within(path: &str, dir: &str) -> bool` — whether the folder `dir` holds `path`; the root holds everything.
 - `pub fn suite_for<'a>(path: &str, ids: impl IntoIterator<Item = &'a str>) -> Option<&'a str>` — the id among `ids` of the suite that covers the test file `path`: the suite of the file itself or of the test target it is a module of, else the deepest folder suite that holds it, else the deepest suite of tests beside the code whose unit holds it. `path` is repository-relative; a path written with backslashes is read with forward slashes, as the ids and the scan write them.
 - `name_notes` — fill in `TestFile::note` and `ImpactedTestFile::note` with the vault path of the suite note that covers each file, as the manifest `meta` records it. A file of inline tests is covered by none.
 - `pub(crate) const MAX_SCRIPTED: usize` — scripted or manual test files a note cites, and, counted apart, runner configuration files it cites: each kind is cut at this many.
-- `const SCRIPTED_EXTENSIONS: [&str; 6]` — files that run tests or tell how to run them by hand.
 - `scripted_tests` — scripts and notes of tests that the test map does not list, among the repository's `paths` (repository-relative, with forward slashes, as the scan writes them): a script or a note whose name, or the name of one of whose folders, holds a whole word of `TEST_WORDS`. The first `MAX_SCRIPTED` by path. The scan leaves out the repository's own vault, the folder `obsidian` at the root. Notes of another vault inside the repository, such as a nested project's, are no tests either: a file in a folder that holds a vault's manifest is left out. A plain folder named `obsidian` elsewhere is ordinary content.
 - `fn words(name: &str) -> Vec<&str>` — the words of a name: its parts between `-`, `_` and `.`, split again where the case changes (`ReleaseQA` is `Release` and `QA`, `E2ETests` is `E2E` and `Tests`).
 - `pub(crate) fn runner_configs<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<String>` — the configuration files of test runners among the repository's `paths`: Jest, Vitest, Playwright and Cypress by name anywhere, `pytest.ini` and `tox.ini`, and at the root `conftest.py` and `.config/nextest.toml`. The first `MAX_SCRIPTED` by path.
 
-And 6 more items.
+And 8 more items.
 
 ## Depends on
 
-- [[Testmap Module]] — uses `ImpactedTestFile`, `TestFile`, `TestMap`
+- [[Testmap Module]] — uses `FileTests`, `ImpactedTestFile`, `TestCase`, `TestFile`
 - [[cw-core]] — uses `MANIFEST_DIR`, `VAULT_DIR`
 - [[Units]] — uses `Units`, `index_of_file`
 - [[Filemap Module]] — uses `MAX_FILES_LISTED`
 - [[Words Module]] — uses `title_safe`
+- [[Language]] — uses `Language`
+- [[NoteEntry]] — uses `NoteEntry`
 - [[VaultMeta]] — uses `VaultMeta`
-- [[TestKind]] — uses `TestKind`
 
 ## Used by
 
@@ -68,13 +71,13 @@ And 6 more items.
 
 ## Tested by
 
-20 tests inline in `crates/cw-wiki/src/suites.rs`.
+21 tests inline in `crates/cw-wiki/src/suites.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
 
 ```sh
-cargo test -p cw-wiki --lib suites::
+cargo test -p cw-wiki --lib suites::tests::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test decisions
 cargo test -p cw-wiki --test health
@@ -104,6 +107,8 @@ What they leave open: layouts of other languages than the samples use, and odd n
 - A file of inline tests is covered by no suite, so its `note` stays empty.
 - The repository's own vault, the folder `obsidian` at the root, and any folder holding another vault's manifest are skipped when looking for scripted tests. A plain folder named `obsidian` elsewhere counts as normal content.
 - Ties between suites go to the first id.
+- To find the unit of a test file that lies outside every unit, `suites` reads only the `direct` list of each source file in the test map. The `indirect` names (cut at 8) and `indirect_total` play no part, so the cut of the map does not change the suites.
+- The `direct` lists are shared between files, and `suites` tells equal lists apart by their address, not by content. A map built by hand with separate copies of one list still gives the same suites, only with more counting.
 
 ## See also
 

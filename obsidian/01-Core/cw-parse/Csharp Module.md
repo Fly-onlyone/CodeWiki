@@ -79,7 +79,7 @@ The inline tests call `parse_csharp` on short source texts and check the symbols
 - Every branch of `#if` is kept.
 - XML doc comments of every form become plain text, with generic and attribute syntax read.
 
-The tests of `cw-wiki` do not feed this parser a C# file. The health tests scan Rust fixtures only (dead code, documentation drift, file scores), so they pass through the scan but never reach C# code. The pipeline, explanation and JavaScript and Python unit tests run a scan in the same way, and the test map tests that do hold C# fixtures sit in files beside them. They would show a broken parser only as a wrong note or a missing test link.
+The C# test-map tests in `crates/cw-wiki/tests/testmap/csharp_go.rs` scan a small solution of xunit projects and check which test files the map finds and the `dotnet test` commands. They reach this parser, but they check the map, not the symbols. The health tests scan Rust fixtures only, and the pipeline, explanation and the Python and JavaScript tests in `crates/cw-wiki/tests/testmap/js_py.rs` use other languages. A broken parser would show there only as a wrong note or a missing test link.
 
 Left unprotected: no test checks the default access level of members in each kind of container, and the mapping of `file`, `protected` and `internal` has no table test. Properties' accessors, events, indexers and operators are left out on purpose, and no test says so. A grammar change that shifts node kinds would show up only where a test text uses that construct.
 

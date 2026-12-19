@@ -50,9 +50,11 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The C and C++ test map tests check that C++ tests are mapped to the command that runs them, that a change lists the C++ tests it can break, and that many tests in one run fall back to the whole run. The shared test map tests check the nearest-test logic that all languages use.
+The tests in `crates/cw-wiki/tests/testmap/c_cpp.rs` build a CMake fixture and hold three promises of this module. A C++ test file is mapped to the command that runs it: a regex run through `ctest` for tests CTest knows by name, a test executable with its framework's filter for the rest, and no command when no build file exists. A change to a source reaches the tests that include its header, and several `ctest` regexes fold into one run while each executable keeps its own. And past the limit of names in one run, the whole `ctest` or the whole executable runs.
 
-Not pinned down: each framework's filter spelling beyond what the fixtures use, and `split_c_command` on unusual names (a comma or a quote in a Catch name).
+The shared tests of the map hold the nearest-test logic that every language uses, including the cap of eight named files. The fixture map is also checked to equal the map built from a scan.
+
+Not pinned down: the doctest filter, and `split_c_command` on unusual names such as a quote or bracket in a Catch title. A comma in a title is checked only in the name the scan reads, not in a command.
 
 ## Gotchas
 

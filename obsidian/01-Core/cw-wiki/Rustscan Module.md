@@ -52,7 +52,7 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[Testmap Module]] — from `credited_source`, `gather`, `is_test_file`, `map_of`
+- [[Testmap Module]] — from `apart_of`, `credited_source`, `gather`, `is_test_file`
 - [[Refactor Module]] — from `break_cycles`, `extract_types`, `move_functions`, `split_files`
 - [[Scanned]] — from `find`, `matching`, `new`, `statement_end`
 - [[Contracts Module]] — from `scan`, `scan_source`
@@ -89,7 +89,7 @@ The inline tests hold the promises of the scanner:
 - whole words and statement ends are found, so `unsafe_thing` is not a hit for `unsafe`;
 - unit-test files are test paths and credit the module they test, while look-alikes such as `contests.rs` or a `src` folder inside `tests` are not; the build script path is right for the root and a crate folder.
 
-The test-map tests pin the found test names and lines from fixture crates, including unit tests kept in files of their own and a build script that is neither dead nor risky. The security and contracts tests show that a comment or a test router is never read as code. The health, coverage, refactor and briefing tests run the scanner only by indexing Rust fixtures. They name no scanner rule.
+The test-map tests (`crates/cw-wiki/tests/testmap.rs`) pin the found test names and lines from fixture crates, including unit tests in a `#[cfg(test)]` module, an async `tokio::test`, and a build script that is neither dead nor risky. The security and contracts tests show that a comment or a test router is never read as code. The health, coverage, refactor and briefing tests run the scanner only by indexing Rust fixtures. They name no scanner rule.
 
 Unprotected: an unclosed bracket in `matching`, the inner attribute `#![cfg(test)]` that marks the rest of a file, and the attributes `rstest` and `test_case` have no case. The scan is lexical, so macros that generate tests are outside what any test claims.
 

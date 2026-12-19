@@ -50,7 +50,7 @@ tags: [moc, core, cw-parse]
 ## Folders
 
 - [[01-Core/cw-parse/jsbuild/_index|jsbuild]] — 2 notes
-- [[01-Core/cw-parse/resolve/_index|resolve]] — 3 notes
+- [[01-Core/cw-parse/resolve/_index|resolve]] — 5 notes
 
 ## See also
 

@@ -48,7 +48,11 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-No test reaches these two items by itself. The `cw-wiki` pipeline and test-map tests build JavaScript repositories with lock files and `package.json` files and check the resulting notes, so they would notice if a manager was clearly wrong. The health, test files and C, C++, C# and Go test-map tests scan fixtures with no JavaScript manager evidence, so they only run the scan past this code. Nothing checks the priority when two lock files exist, a `packageManager` field with a hash or a prerelease, or the binary `bun.lockb`.
+No test reaches these two items by themselves. The `cw-wiki` pipeline tests build JavaScript repositories with lock files and `package.json` files and check the resulting notes, so they would notice if a manager was clearly wrong.
+
+The nearest check is in `crates/cw-wiki/tests/testmap/js_py.rs`. One test gives the same test file to a project with no lock file, with a Yarn 1 lock file, with a Yarn Berry one, with `bun.lock` and with `pnpm-lock.yaml`, and checks the command that runs it: `npx jest`, `yarn jest`, `bun test`, `pnpm run test`. A pnpm workspace test also checks the `pnpm --filter` form. These tests hold that the lock file chooses the tool, without naming this module.
+
+The health, test files and the C, C++, C# and Go test-map tests scan fixtures with no JavaScript manager evidence, so they only run the scan past this code. Nothing checks the priority when two lock files exist, a `packageManager` field with a hash or a prerelease, or the binary `bun.lockb`.
 
 ## Gotchas
 

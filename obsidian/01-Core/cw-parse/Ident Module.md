@@ -51,8 +51,8 @@ cargo test -p cw-wiki --test testmap
 `sanitize` has no test of its own: the file holds no inline test, and no test file calls it by name. It is reached only through its callers:
 
 - The inline tests of the Go, Kotlin and Python readers check module names such as `example_com::app`, which exist only because `sanitize` turned dots and slashes into underscores.
-- The `cw-wiki` scan tests (briefing, pipeline, test map and test files) run Go, Kotlin, C, C++, Java, C# and Python repositories through a whole scan. A module name that came out wrong would show there as a missing or misnamed note and a broken link. The Python cases in the JavaScript and Python unit tests, such as a `src` layout and a module path that changes, rest on these names too.
-- The health tests scan Rust fixtures, whose module names come from file paths without this function. They reach `sanitize` only through the scan and check nothing about names made from paths. The explanation tests deal with the writer's submit path and only run the scan.
+- The `cw-wiki` scan tests (briefing, pipeline, test map and test files) run Go, Kotlin, C, C++, Java, C# and Python repositories through a whole scan. The fixtures of `crates/cw-wiki/tests/testmap.rs` hold such projects, with a folder name that carries a dot or a dash in several of them, and the Python and Go cases of the test map link tests to code through these names. A module name that came out wrong would show there as a missing or misnamed note and a broken link.
+- The health tests scan Rust fixtures, whose module names come from file paths without this function. The explanation tests deal with the writer's submit path and only run the scan.
 
 So a failing test tells you that some module name changed, not which rule of `sanitize` did it.
 

@@ -26,6 +26,8 @@ Some things are deliberately not symbols: forward declarations, template special
 
 The parse tree goes to an `Extractor` that writes into a `Sink`. It adds one module symbol (with the file's leading doc from `file_doc`), then walks the top-level items. Each item becomes a function, type, typedef, enum, macro, constant or test symbol. Calls, type references and includes are recorded as facts on the way.
 
+A preprocessor branch (`#if`, `#ifndef`) is walked by listing its children once. Each child then goes to `items_of` by its position, so a test macro can see its block next to it. A header with an include guard of thousands of lines therefore costs its length, not its square.
+
 Tests are found two ways: macros the grammar reads as a function (`TEST(Suite, Name)`), and block macros such as `TEST_CASE`. They get `test:` attributes.
 
 If the tree has errors, the sink is told, and what could be read still stands.
@@ -72,7 +74,7 @@ And 8 more items.
 ## Used by
 
 - [[cw-parse]] — from `alias`, `bases`, `block_test`, `call`
-- [[Cfamily Module]] — from `fold_declared_elsewhere`, `join_parts`, `list_defining_sources`, `rename_outlines`
+- [[Cfamily Module]] — from `definitions_behind_an_umbrella_header_follow_a_few_includes_each`, `fold_declared_elsewhere`, `join_parts`, `list_defining_sources`
 - [[CTests]] — from `command`, `framework`, `name_of`, `tests`
 - [[CPlan]] — from `include`, `library`
 - [[Scan Module]] — from `parse_other`
@@ -82,7 +84,7 @@ And 8 more items.
 
 ## Tested by
 
-10 tests inline in `crates/cw-parse/src/c.rs`.
+12 tests inline in `crates/cw-parse/src/c.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/testmap/js_py.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
@@ -103,13 +105,14 @@ The inline tests (in `crates/cw-parse/src/c/tests.rs`) feed small C and C++ snip
 - An `#include` becomes a use of a module or of a library; a missing header or a macro include is left out.
 - Calls are read in both languages, including `this->step()`, which knows its class.
 - Every branch of `#if` is parsed, so three definitions of one function give three symbols.
+- A branch with thousands of lines, as in an umbrella header, is listed once: the work counted grows with the lines, not their square.
 - Test macros of gtest, Catch and Boost are found and get their `test:` attributes.
 - A comment above a declaration becomes its doc, while a license, a detached comment and a line of slashes do not.
-- Code the grammar cannot read, such as `FT_EXPORT( int )` and lone namespace macros, still gives its symbols with no parse error.
+- Code the grammar cannot read, such as `FT_EXPORT( int )`, still gives its symbols with no parse error.
 
-Of the wiki test files in the brief, only the pipeline suite reaches C code, through `crates/cw-wiki/tests/pipeline/languages_b.rs`. It builds a small C project and a small C++ project and checks the notes written from them. The health tests use Rust fixtures only, and the note-explaining tests never parse C. So these end to end tests show that a real repository parses, not that a given construct is read right.
+Of the wiki tests, the pipeline suite reaches C code through `crates/cw-wiki/tests/pipeline/languages_b.rs`: it parses a small C and a small C++ project and checks the notes. The test-map tests for Python and JavaScript, such as `crates/cw-wiki/tests/testmap/js_py.rs`, use no C file and reach this module only through the dependency graph. These tests show that a real repository parses, not that a given construct is read right.
 
-Left unprotected: the scan's later steps that fix visibility, resolve the `outline:` attribute and prefer the defining part of a declaration are not checked here, only the raw parser result. Templates and their specializations, and macro positions other than the two blanked forms, have no test of their own that I found.
+Left unprotected: the scan's later steps (visibility, the `outline:` attribute, preferring the defining part) are not checked here, only the raw parser result. Templates and specializations, and macro positions other than the two blanked forms, have no test of their own that I found.
 
 ## Gotchas
 

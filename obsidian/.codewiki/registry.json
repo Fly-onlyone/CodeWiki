@@ -160,6 +160,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_parse::resolve::c",
+    "path": "01-Core/cw-parse/resolve/C Module (resolve).md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:cw_wiki::testmap::c",
     "path": "01-Core/cw-wiki/testmap/C Module (testmap).md",
     "kind": "concept"
@@ -1020,6 +1025,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:cw_parse::resolve::lookup",
+    "path": "01-Core/cw-parse/resolve/Lookup Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "type:cw_wiki::manifests::Machine",
     "path": "01-Core/cw-wiki/Machine.md",
     "kind": "concept"
@@ -1347,6 +1357,11 @@
   {
     "id": "mod:codewiki_app::app::render",
     "path": "01-Core/codewiki-app/app/Render Module (app).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:cw_wiki::render::index",
+    "path": "01-Core/cw-wiki/render/Render Module (render).md",
     "kind": "concept"
   },
   {

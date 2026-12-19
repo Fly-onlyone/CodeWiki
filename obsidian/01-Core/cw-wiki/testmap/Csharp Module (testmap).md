@@ -52,7 +52,11 @@ cargo test -p cw-wiki --test testmap
 
 ## What the tests protect
 
-The C# testmap tests check that tests are mapped and named, that the right `dotnet test` command comes out, and that a change lists the tests it can break. They leave open the Microsoft.Testing.Platform branch and the merge of several files into one run, which no test I read names.
+The tests in `crates/cw-wiki/tests/testmap/csharp_go.rs` use a fixture with two test projects over one library. They hold that only methods with a test attribute are tests (`[Fact]`, `[Theory]`, not a plain method) and are named `Class.method`; that test projects are not source files while the library files are; and that a file the tests do not reach is untested.
+
+They also hold the commands. A project under VSTest gets a `--filter` over the classes of the file. A project without a VSTest host runs whole. Several files of one project fold into one run with the union of their classes, and a changed test file of a project with no filter runs the project. Changes are listed nearest first, and a path written with backslashes is read as with slashes.
+
+Unprotected: a `global.json` that names Microsoft.Testing.Platform, and nested test types, which have no fixture.
 
 ## Gotchas
 

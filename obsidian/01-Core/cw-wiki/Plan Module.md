@@ -16,7 +16,7 @@ Decides which wiki notes a repository gets. The vault is a set of curated concep
 
 ## How it works
 
-`Repo::new` or `Repo::at` builds lookup tables over the scanned facts: symbols by name, children by parent, callers and callees, implementors, and page rank. `Repo::at` also reads the manifests and builds the test map, which `Repo::new` leaves empty.
+`Repo::new` or `Repo::at` builds lookup tables over the scanned facts. `Repo::at` also reads the manifests and builds the test map, which `Repo::new` leaves empty. The modules of each unit are collected once, when `module_count` or `top_modules` first asks.
 
 `plan` then adds notes in this order:
 
@@ -26,8 +26,8 @@ Decides which wiki notes a repository gets. The vault is a set of curated concep
 4. Ownership: each symbol is mapped to the nearest enclosing note, else its crate note.
 5. A dependency flow for 2 or more units, and up to 3 startup flows per unit.
 6. Integrations (at most 15), patterns (at most 10), a build note, and notes for source no parser maps.
-7. Test notes: one suite note per group of test files, and one `Testing` note when tests or test scripts exist.
-8. CI notes: one note per workflow file, and one `From Push to Release` guide when any workflow exists.
+7. Test notes: one suite note per group of test files, and one `Testing` note.
+8. CI notes: one per workflow file, and one `From Push to Release` guide.
 9. One `_index` map per folder, then the home note.
 
 Test and CI notes come last among the content notes so existing names stay. Folders come from the `ZONE_*` constants of [[Zones Module]].
@@ -43,8 +43,8 @@ Test and CI notes come last among the content notes so existing names stay. Fold
 - `const MIN_MODULE_ITEMS: usize` — outside Rust every file is a module, so only those that hold this many items, or this many symbols counting nested ones, get a note.
 - `pub struct FlowMessage` — one step of a startup flow: `from` note calls into `to` note.
 - `pub enum Subject` — public enum; used by `Planned`.
-- `pub struct Planned` — public struct; used by `Doc::new`, `NoteInput`, `Plan`, `RenderCtx::reading_path` and 44 more.
-- `pub struct Plan` — public struct; used by `Pass`, `RenderCtx`, `RenderCtx::new`, `Run::write_notes` and 4 more.
+- `pub struct Planned` — public struct; used by `Dirs`, `Dirs::in_dir`, `Doc::new`, `NoteInput` and 46 more.
+- `pub struct Plan` — public struct; used by `Dirs::new`, `Pass`, `RenderCtx`, `RenderCtx::new` and 5 more.
 - [[Repo]] — lookup tables over the scanned facts.
 - `fn is_dotnet_build_file(path: &str) -> bool` — A file that builds or configures a .NET solution: the solution itself, the files every project below a folder takes, the SDK pin.
 - `fn module_title(module: &Symbol) -> String` — title of the note about `module`. A TypeScript `index` file is named after its folder.
@@ -76,14 +76,14 @@ Submodules: [[Stages Module]].
 - [[Stages Module]] — from `build_note`, `crate_flow_note`, `file_notes`, `home_note`
 - [[Sync Module]] — from `carry`, `describe_packages`, `freeze_names`, `hand_zones`
 - [[Generate Module]] — from `NoteInput`, `Pass`, `generate_with`
+- [[Render Module (render)]] — from `Dirs`, `in_dir`, `new`
 - [[RenderCtx]] — from `RenderCtx`, `new`, `render`
 - [[Moves Module]] — from `carry_moves`, `follow_units`
-- [[Adopt Module]] — from `planned_path`
-- [[Render Module]] — from `new`
+- [[Render Module]] — from `new`, `the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds`
 
 ## Tested by
 
-1 test inline in `crates/cw-wiki/src/plan.rs`.
+2 tests inline in `crates/cw-wiki/src/plan.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`
@@ -98,14 +98,14 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline test pins `is_test_path`: whole path segments such as `tests` and `benches` mark a test, a similar name does not.
+Two inline tests sit in `crates/cw-wiki/src/plan.rs`. One pins `is_test_path`: whole path segments such as `tests` and `benches` mark a test, a similar name does not. The other builds a repository of several units in several languages and checks that `Repo::module_count` and `Repo::top_modules`, which read a list built once, agree with a pass over all symbols for every unit.
 
 The other tests reach `plan` only through a full generation of fixture repositories. They hold what a reader sees of it:
 
 - which crates, modules, types, flows and integrations get notes, for Rust, React, pnpm workspace, Python and Go fixtures;
 - that a Python project without `__init__.py` files is one unit, and that notes follow a unit that changes its folder or its module path;
-- that suite notes, the `Testing` note and the nearness of tests to a crate appear as the fixtures expect, and that a suite split into module files keeps its note;
-- that a note an agent explained keeps its place when the ranking would drop it, and that a note moves with its subject to a new crate;
+- that suite notes, the `Testing` note and the nearness of tests to a crate appear as the fixtures expect;
+- that a note an agent explained keeps its place when the ranking would drop it, and moves with its subject to a new crate;
 - that a second run of an unchanged repository plans the same notes under the same names.
 
 The health, decisions and agent-docs suites use the plan only as the source of the notes they work on.

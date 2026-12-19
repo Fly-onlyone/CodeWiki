@@ -16,15 +16,15 @@ Turns each planned note into Markdown, with no model involved. Every sentence co
 
 ## How it works
 
-`RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, a file unit or folder (source no parser maps), a test suite, the Testing guide, a CI workflow, or the push-to-release guide. Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout, so agent-written sections and rule-written ones share one format. Map notes (`_index`) and the home note return early: they are built by hand and skip `Doc`.
+`RenderCtx::render` makes a `Doc` from the note's front matter, title and one-line summary. It then picks a renderer by the note's subject: crate, module, type, crate flow, startup flow, integration, pattern, operations, a file unit or folder, a test suite, the Testing guide, a CI workflow, or the push-to-release guide. Each renderer adds named sections to the `Doc`. A section with an empty body is dropped. `Doc::finish` joins them through the vault's own note layout. Map notes (`_index`) and the home note return early: they are built by hand and skip `Doc`.
 
-The larger parts live in child modules. `crate_note` renders crates, modules and types. `flows` renders the architecture flows. `index` renders the operations note, each folder's map and the home note, with links to hand-written folders (`HandZone`). `summary` writes the one-sentence summary each note opens with. `explain` writes the walk-through of calls and the item lists (see [[Explain Module]]). `test_notes` works out which tests reach each note and writes suite notes, the Testing guide and `Tested by` (see [[Test Notes Module]]). `ci` writes the workflow notes and the push-to-release guide (see [[Ci Module (render)]]). `integration` writes integration notes.
+The larger parts live in child modules. `crate_note` renders crates, modules and types. `flows` renders the architecture flows. `index` renders the operations note, each folder's map and the home note, with links to hand-written folders (`HandZone`). Its `Dirs` type groups the planned notes by folder once, with the map notes of the folders below each folder and a count of the notes below it, so the map of each folder is not a scan of every note. `summary` writes the one-sentence summary each note opens with, and reads the same `Dirs` for the count of a folder's notes. `explain` writes the walk-through of calls and the item lists (see [[Explain Module]]). `test_notes` works out which tests reach each note (see [[Test Notes Module]]). `ci` writes the workflow notes (see [[Ci Module (render)]]). `integration` writes integration notes.
 
 `RenderCtx::new` builds the note-level dependency maps from the index's edges. It skips edges inside one note and edges from a Go test file.
 
 Folder names come from the `ZONE_*` constants of [[Zones Module]]. `join_and` and `count` come from [[Words Module]].
 
-The helpers that stay in `crates/cw-wiki/src/render.rs` are small: `zone_label` turns `01-Core` into `Core`, `language_name`, `unit_noun` and `external_noun` choose words, `build_role` names a build file, `lower_first` lowercases a summary's first letter so it fits after a dash, and `cpp_override`, `csharp_override` and `kotlin_override` write the stub a type needs to take on an interface member.
+The helpers that stay in `crates/cw-wiki/src/render.rs` are small: `zone_label`, `language_name`, `unit_noun`, `external_noun`, `build_role`, `lower_first`, and `cpp_override`, `csharp_override` and `kotlin_override`, which write the stub a type needs to take on an interface member.
 
 ## Items
 
@@ -51,18 +51,18 @@ The helpers that stay in `crates/cw-wiki/src/render.rs` are small: `zone_label` 
 
 And 3 more items.
 
-Submodules: [[Ci Module (render)]], [[Explain Module]], [[Integration Module]], [[Test Notes Module]].
+Submodules: [[Ci Module (render)]], [[Explain Module]], [[Render Module (render)]], [[Integration Module]], [[Test Notes Module]].
 
 ## Depends on
 
-- [[Repo]] — uses `Repo`, `children_of`, `subtree_rank`
+- [[Repo]] — uses `Repo`, `at`, `children_of`, `subtree_rank`
+- [[RenderCtx]] — uses `entry_points`, `functions_of`, `new`
+- [[Plan Module]] — uses `Planned`, `plan`
 - [[Language]] — uses `Language`, `from_path`
 - [[C Module]] — uses `IMPL_ATTR`
+- [[Scan Module]] — uses `scan_repo`
 - [[Note Module]] — uses `join`
-- [[Plan Module]] — uses `Planned`
 - [[Words Module]] — uses `join_and`
-- [[Symbol]] — uses `Symbol`
-- [[Section]] — uses `Section`
 
 ## Used by
 
@@ -74,7 +74,7 @@ Submodules: [[Ci Module (render)]], [[Explain Module]], [[Integration Module]], 
 
 ## Tested by
 
-5 tests inline in `crates/cw-wiki/src/render.rs`.
+6 tests inline in `crates/cw-wiki/src/render.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`, `crates/cw-wiki/tests/pipeline/moves_and_gone.rs`, `crates/cw-wiki/tests/pipeline/test_suites.rs`

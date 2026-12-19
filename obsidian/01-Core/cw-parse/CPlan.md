@@ -8,7 +8,7 @@ tags: [core, cw-parse]
 
 ## What it does
 
-`CPlan` holds what the scan decides about all C and C++ files of a repository before it parses them. A parser sees one file. This plan sees every path, so it can answer questions no single file can: is this `.h` C or C++, which module does a file belong to, which files are vendored, and what does `#include "x/y.h"` point at (a file in the repository, a declared library, or the platform).
+`CPlan` holds what the scan decides about all C and C++ files of a repository before it parses them. A parser sees one file. This plan sees every path, so it can answer questions no single file can: is this `.h` C or C++, which module does a file belong to, which files are vendored, and what does `#include "x/y.h"` point at (a file in the repository, a declared library, or the platform). The plan only decides about files and includes. The later reach of includes between modules, used when a definition is merged with a declaration, is in [[Cfamily Module]].
 
 ## Source
 
@@ -55,7 +55,7 @@ And 1 more private item with no comment.
 
 ## Tested by
 
-5 tests inline in `crates/cw-parse/src/cfamily.rs`.
+7 tests inline in `crates/cw-parse/src/cfamily.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/test_files.rs`, `crates/cw-wiki/tests/testmap/js_py.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`, `crates/cw-wiki/tests/pipeline/js_python_units.rs`
@@ -79,7 +79,7 @@ The inline tests (in `crates/cw-parse/src/cfamily/tests.rs`) build a `CPlan` fro
 - `include` resolves an include to a repository file, a library the build files declare (CMake `find_package`, vcpkg), a vendored library named by its folder, or `Include::Unknown`. Platform headers and unknown names are never guessed.
 - A repository of only vendored code is still parsed.
 
-Of the wiki test files in the brief, only the pipeline suite reaches this code, through the C and C++ projects of `crates/cw-wiki/tests/pipeline/languages_b.rs`, where modules, units and build files show up in the written notes. They check the notes, not the plan's choices one by one. The health, briefing and note-explaining tests use other languages and only reach the plan through the dependency graph.
+Of the wiki test files, only the pipeline suite reaches this code, through the C and C++ projects of `crates/cw-wiki/tests/pipeline/languages_b.rs`, where modules, units and build files show up in the written notes. They check the notes, not the plan's choices one by one. The health, briefing, note-explaining and Python and JavaScript test-map tests use other languages and reach the plan only through the dependency graph.
 
 Left unprotected: the Conan files in the plan are not exercised here, and neither is the order of `include_dirs` across several CMake levels, or the walk up through `include`, `src` and `lib`. The unit test gives one include directory. A header shared by two folders of different languages has no test.
 

@@ -26,6 +26,7 @@ Declared as `pub struct CrateInfo`.
 
 - [[Testmap Module]] — from `Env`, `Indexed`, `RepoView`, `command`
 - [[Workspace Module]] — from `module_path`, `owning_crate`, `parse_manifest`
+- [[Resolve Module]] — from `bare_name_crates`
 - [[Scan Module]] — from `read_crates`
 - [[Query Module]] — from `Overview`
 - [[Index]] — from `crates`

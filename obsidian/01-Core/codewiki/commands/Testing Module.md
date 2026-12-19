@@ -16,7 +16,7 @@ This module serves the three commands about tests: `tests` shows which source fi
 
 ## How it works
 
-`tests` builds the test map from the index and, if the vault loads, names the suite note of each test file. It prints the total, one row for each file that has unit tests or is reached directly or indirectly, an `untested` line for each file no test reaches, and a `suite` line for each test file with a note. `--json` prints the whole map.
+`tests` builds the test map from the index and, if the vault loads, names the suite note of each test file. It prints the total, one row for each file that has unit tests or is reached directly or indirectly, an `untested` line for each file no test reaches, and a `suite` line for each test file with a note. The indirect column is the count in `indirect_total`, not the length of the `indirect` list, which holds only the first 8 names. `--json` prints the whole map, with both the names and the count.
 
 `impacted_tests` takes the files given on the command line, or the uncommitted changes of the working tree when none are given. It prints how many tests the change reaches, each test file with its distance in hops, test count and suite note, each changed file no test reaches, and the commands to run.
 
@@ -51,6 +51,7 @@ No test reaches this code.
 - A relative `--report` path is relative to the current folder, not to `--repo`.
 - A missing conventional report is not an error when an older one was saved; the old numbers are then shown again.
 - Suite note names are optional: when the vault cannot be loaded, the commands still work, only without the names.
+- In the `tests` listing the indirect number is the true count, while the JSON names at most 8 indirect test files for a file.
 - The test map says a file is reached, not that it is well checked.
 - No test reaches this module.
 

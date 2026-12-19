@@ -89,7 +89,7 @@ They hold in place:
 - Impl facts, module declarations, type mentions, and the names a constant's value uses.
 - Broken source gives the good symbols and sets `has_errors`.
 
-The `cw-wiki` tests reach this module through a scan of fixtures and check the generated wiki. The health test file leans on the extractor most: a constant read only by another constant or by an anonymous `const _` assertion, a method called inside `format!`, and a `#[cfg(test)]` constant read in `mod tests` must all count as used, and items local to a function body must be seen. A failing one there points at a wiki result, not at an extractor rule.
+The `cw-wiki` tests reach this module through a scan of fixtures and check the generated wiki. The health test file leans on the extractor most: a constant read only by another constant or by an anonymous `const _` assertion, a method called inside `format!`, and a `#[cfg(test)]` constant read in `mod tests` must all count as used, and items local to a function body must be seen. The test map tests, including those in `crates/cw-wiki/tests/testmap/js_py.rs`, scan Rust fixtures and check that the map made from the scan equals the map made from the index. A failing test there points at a wiki result, not at an extractor rule.
 
 Left unprotected: a signature cut at its limit, doc text with attributes between lines, odd macro token shapes, and unions or macro definitions as symbols have no named check.
 

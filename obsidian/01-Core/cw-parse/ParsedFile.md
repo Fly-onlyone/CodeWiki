@@ -37,8 +37,8 @@ Declared as `pub struct ParsedFile`.
 - [[cw-parse]] — from `resolve`, `resolve_calls`, `resolve_impls`, `resolve_mods`
 - [[C Module]] — from `calls`, `kinds`, `parse`, `parse_c`
 - [[Typescript Module]] — from `call_order`, `parse_typescript`, `parse_typescript_with`, `parsed`
+- [[Cfamily Module]] — from `includes_of`, `merge`, `merged`, `rename_facts`
 - [[Csharp Module]] — from `call_order`, `parse_csharp`, `parsed`, `symbol`
-- [[Cfamily Module]] — from `includes_of`, `merge`, `rename_facts`
 - [[Go Module]] — from `parse`, `parse_go`, `symbol`
 - [[Kotlin Module]] — from `parse_kotlin`, `parsed`, `symbol`
 - [[Scan Module]] — from `Scan`, `parse_other`, `take_symbols`
@@ -71,7 +71,7 @@ They hold in place:
 - Impl facts, module declarations, type mentions and the values a constant uses are recorded.
 - Broken source still gives the symbols before the error and sets `has_errors`.
 
-The scan tests in `crates/cw-parse/src/scan/tests/` assert for each language that clean fixtures leave `files_with_errors` empty. The `cw-wiki` tests reach this type through a full scan and check what comes out. The health tests lean on the lists most, by effect: their dead-code fixtures expect a method called on a field receiver, a call inside `format!`, a constant read by another constant, a local item in a function and a constant compiled only for tests to count as used. A list that lost one of these facts would report live code as dead. They never name a list of `ParsedFile`.
+The scan tests in `crates/cw-parse/src/scan/tests/` assert for each language that clean fixtures leave `files_with_errors` empty. The `cw-wiki` tests reach this type through a full scan. The health tests lean on the lists most: their dead-code fixtures expect a method called on a field receiver, a call inside `format!`, a constant read by another constant and a local item in a function to count as used. A list that lost one of these facts would report live code as dead. The test-map tests, such as those in `crates/cw-wiki/tests/testmap/js_py.rs`, rely on the same lists to link a test file to the code it imports.
 
 Left unprotected: nothing checks that the other extractors fill the lists the same way, apart from their own samples, or that a list stays empty for a language that never fills it.
 

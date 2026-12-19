@@ -88,13 +88,13 @@ Defined at the crate root:
 
 - [[Integration Module]] — from `cpp_skeleton`, `csharp_skeleton`, `kotlin_skeleton`, `pattern_skeleton`
 - [[RenderCtx]] — from `dep_bullets`, `new`, `render`
+- [[Testmap Module]] — from `map_of`, `nearest`
 - [[Generate Module]] — from `generate_with`
-- [[Testmap Module]] — from `nearest`
 - [[Discover Module]] — from `discover`
 
 ## Tested by
 
-222 tests inline in the crate's source files.
+232 tests inline in the crate's source files.
 
 - [[Tests of cw-wiki]]
 - [[Tests of cw-wiki (pipeline.rs)]]
@@ -120,8 +120,10 @@ Left unprotected: no test runs the commands the test map writes, so a command ca
 - `commands`, `gone`, `level`, `rustscan`, `words` and `workflows` are private modules. Use them through the public modules that wrap them. `zones` is public. `explain`, `ci` and `test_notes` are not modules of the crate root: they are private children of `render`.
 - `TEMPLATE_VERSION` is exported from `generate`. A change to how notes are laid out is tied to it, so check it when you change a template.
 - `KeptGone`, `LintRuleCount` and `Moved` are re-exported so callers can read what a sync did with notes whose code is gone or moved, and which lint rules warned. They are part of `Report`. `Report` also tells the notes an agent explained that are now behind the code, and keeps those their owner edited apart (`behind_edited`), because no agent's queue lists those.
-- The manifest gives the two sibling crates `cw-embed` and `cw-illustrate` an explicit version (now `0.10.0`) next to their path, while the other workspace crates have a path only. When the workspace version changes, change those two numbers too, or a release build that resolves them by version breaks.
+- The manifest gives the two sibling crates `cw-embed` and `cw-illustrate` an explicit version (now `0.10.1`) next to their path, while the other workspace crates have a path only. When the workspace version changes, change those two numbers too, or a release build that resolves them by version breaks.
 - `cw-illustrate` is listed twice: once as a normal dependency with a version, and once under `[dev-dependencies]` with a path only. Tests use the second entry, so it needs no version bump.
+- `serde` is built with the `rc` feature. The test map keeps one list of paths for many files as a shared `Arc` slice and still saves it as JSON, which needs that feature.
+- A sync logs where its time went: `reindex` and `generate_with` each end with one Info line of stage times. `scripts/sync-scale.ps1` reads them by their wording.
 
 ## See also
 

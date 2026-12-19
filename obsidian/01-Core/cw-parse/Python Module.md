@@ -75,7 +75,7 @@ They hold in place:
 - Plain base classes become inheritance facts, in order.
 - Broken source sets `has_errors`.
 
-The `cw-wiki` tests reach this code through a full scan of fixtures and assert on the generated wiki, not on Python facts. The pipeline tests (`crates/cw-wiki/tests/pipeline/js_python_units.rs`) check a Python `src` layout end to end, including that a project's `requests` import becomes one integration. The test map tests find pytest and unittest files. The health and explanation tests scan Rust fixtures and never feed this parser a file. Scan tests in `crates/cw-parse/src/scan/tests/python.rs` check a Python package through the resolver.
+The `cw-wiki` tests reach this code through a full scan of fixtures and assert on the generated wiki, not on Python facts. The pipeline tests check a Python `src` layout end to end. The test map tests in `crates/cw-wiki/tests/testmap/js_py.rs` read pytest and unittest files through this parser: `test_` functions and `Test*` classes are found, a `Helper` class and `conftest.py` are not tests, and a change reaches the tests through the imports recorded. The health and explanation tests scan Rust fixtures only.
 
 Left unprotected: a metaclass or `Generic[T]` giving no base, the duplicate import for `import a.b.c`, async functions, lambdas, comprehensions and `match` statements are not checked by name.
 

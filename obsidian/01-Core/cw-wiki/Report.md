@@ -84,6 +84,7 @@ What they leave open: the exact wording of every summary line, and the cut at fi
 - `behind` and `behind_edited` are separate on purpose: only `behind` matches the agents' queue.
 - The notes of a lint rule are capped at five, and `more` says how many were cut. The rule's `count` counts warnings, not notes.
 - `summary` is made once at the end of a run; a line added by hand elsewhere would not match the three places that show it.
+- The report holds no timings. How long the plan, naming, rendering and writing took goes only to the log, in one Info line at the end of `generate_with`.
 
 ## See also
 

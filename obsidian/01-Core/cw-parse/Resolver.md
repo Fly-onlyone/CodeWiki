@@ -16,11 +16,13 @@ The `Resolver` turns the loose facts of all files into the edges of the code gra
 
 ## How it works
 
-`new` indexes every symbol by qualified name and by bare name. It collects the Go, Kotlin, C and C++ modules, calls `see_c_modules` and `see_enclosing_namespaces`, then reads every import and stores it as module, alias, absolute path. Globs are stored apart. `with_crates` adds the dependency list of each Cargo package.
+`new` indexes every symbol by qualified name and by bare name. It collects the Go, Kotlin, C and C++ modules, calls `see_c_modules` and `see_enclosing_namespaces`, then reads every import and stores it as module, alias, absolute path. Globs are stored apart, and a target globbed twice is kept once. `with_crates` adds the dependency list of each Cargo package.
 
-`lookup` resolves a path written inside a module. A C or C++ module goes to `lookup_c` and a C# namespace to `lookup_csharp`. Otherwise it builds candidates in order: through an import, relative to the module, as a crate name. If none resolves, it tries the glob imports, but only the targets that `glob_positions` says can provide the first segment, from an index that is built once for each module and shared by targets in the same component. `resolve_abs` follows re-exports through imports and globs up to a fixed depth (`MAX_REEXPORT_DEPTH`). It does not follow imports out of C#, Go or Kotlin modules, because there an import binds a name in one file and re-exports nothing. `lookup_from` also checks the scopes around the caller, so an item declared inside a function is found. A class body is not such a scope.
+`lookup` resolves a path written inside a module. A C or C++ module goes to `lookup_c` and a C# namespace to `lookup_csharp`. Otherwise it builds candidates in order: through an import, relative to the module, as a crate name. If none resolves, it tries the glob imports, but only the targets that `glob_positions` says can provide the first segment. `resolve_abs` follows re-exports through imports and globs up to `MAX_REEXPORT_DEPTH`, but not out of C#, Go or Kotlin modules, where an import binds a name in one file. `lookup_from` also checks the scopes around the caller, so an item declared inside a function is found. A class body is not such a scope.
 
-`resolve` goes file by file. An import that resolves gives a file-to-file Imports edge. One that does not, and names no local module, crate or toolchain crate, becomes an outside use. Module declarations give Declares edges, and impls of a trait give Implements. A plain call that resolves gives a High confidence edge. A method call on a known `self` type is Medium. When the type is unknown, `by_bare_name` matches by name alone and gives Low. Outside Rust and the C family its answer is remembered for each name, language and crate. Value and type mentions give References.
+`resolve` goes file by file. An import that resolves gives an Imports edge. One that does not, and names no local module, crate or toolchain crate, becomes an outside use. Module declarations give Declares edges, and impls of a trait give Implements. A plain call that resolves gives a High confidence edge. A method call on a known `self` type is Medium. When the type is unknown, `by_bare_name` matches by name alone and gives Low. It reads an index built once per name: a `BareIndex` for Rust (field `rust_bare`), a `CBareIndex` for C and C++ (field `c_bare`). `scan_bare_name` is the plain scan both must agree with.
+
+For C and C++, `c_depth` asks how many includes away a module sees another, walking one level further only when a question needs it.
 
 ## Items
 
@@ -39,30 +41,31 @@ Members:
 ## Depends on
 
 - [[Resolve Module]] — uses `BareKey`, `MAX_REEXPORT_DEPTH`, `index_names`
+- [[C Module (resolve)]] — uses `CBareIndex`, `Includes`, `Walks`
 - [[cw-parse]] — uses `glob_positions`, `see_c_modules`
 - [[Comp Module]] — uses `Follows`, `GlobIndex`
+- [[Lookup Module]] — uses `BareIndex`
 - [[Confidence]] — uses `Confidence`
 - [[Language]] — uses `from_path`
 - [[Symbol]] — uses `Symbol`
-- [[Comp]] — uses `Comp`
-- [[ParsedFile]] — uses `ParsedFile`
 
 ## Used by
 
+- [[Resolve Module]] — from `a_bare_name_gives_the_same_answer_cached_and_scanned`, `assert_same_answers`, `resolver`, `steps`
 - [[cw-parse]] — from `glob_successors`, `leads_anywhere`, `lookup`, `lookup_from`
-- [[Resolve Module]] — from `assert_same_answers`, `resolver`, `steps`
 - [[Scan Module]] — from `resolve`
 
 ## Tested by
 
-32 tests inline in `crates/cw-parse/src/resolve.rs`.
+40 tests inline in `crates/cw-parse/src/resolve.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`
-- and 8 more
+- and 9 more
 
 ```sh
 cargo test -p cw-parse --lib resolve::tests::
+cargo test -p cw-parse --lib resolve::tests::growth::
 cargo test -p cw-wiki --test agentdocs
 cargo test -p cw-wiki --test briefing
 cargo test -p cw-wiki --test contracts
@@ -75,19 +78,18 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cw-parse/src/resolve/tests.rs` hold the glob search of the `Resolver`, and the scan tests in `crates/cw-parse/src/scan/tests/` write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce. One health test pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere in the repository, gives exactly one Low confidence edge, and the cycle check ignores it.
+The tests in `crates/cw-parse/src/resolve/tests.rs` and `crates/cw-parse/src/resolve/tests/growth.rs` hold the glob search, the bare-name lookup and the C include walks of the `Resolver`. The scan tests in `crates/cw-parse/src/scan/tests/` write small repositories to a temporary folder, run `scan_repo` and look at the edges. The `cw-wiki` tests scan fixtures too but check the wiki they produce. One health test pins a resolver rule: a call `v.retain(..)` on a receiver of unknown type, with a `retain` method elsewhere, gives exactly one Low confidence edge, and the cycle check ignores it.
 
-The resolve tests hold one promise: the glob index never changes an answer. Barrels, chains, diamonds, cycles, aliases and opaque Go, Kotlin and C# namespaces give the same result with the index as with a visit of every glob target. The search stops six globs away. A name the module defines beats its globs. A colon in a segment, or an ambiguous path, never hides an answer. With no room left for names, the resolver tests each target and answers the same.
+The resolve tests hold one promise: no cache or index changes an answer. Barrels, chains, diamonds, cycles, aliases and opaque Go, Kotlin and C# namespaces give the same result with the glob index as with a visit of every target. The grouped Rust and C bare-name lookups give what a full scan gives, also with almost no room for kept walks. The growth tests count work, which must stay near the size of the repository, not its square: umbrella headers, Python package imports, and a C++ method name that every class declares.
 
 The scan tests hold in place:
 
-- A call through a `pub use` re-export reaches its target with High confidence. Implements, References, file Imports and Declares edges appear.
-- A call edge keeps the place of the first call.
+- A call through a `pub use` re-export reaches its target with High confidence; Implements, References, Imports and Declares edges appear.
 - A bare method name matches only in a crate the caller depends on, and never across languages.
-- Per language: Python roots, TypeScript aliases and pnpm packages, Java and Kotlin in one package, C# namespaces, Go modules, and C and C++ header pairs, including a name that two headers declare, which stays unbound.
+- Per language: Python roots, TypeScript aliases, Java and Kotlin in one package, C# namespaces, Go modules, and C and C++ header pairs, including a name two headers declare, which stays unbound.
 - A scan run twice gives equal results.
 
-Left unprotected: the confidence ladder is checked only where a fixture hits it. The rule that tests, benches and examples are separate crates, Rust visibility in `by_bare_name`, and the drop of a self-calling edge have no named test.
+Unprotected: the confidence ladder is checked only where a fixture hits it. The rule for tests, benches and examples as separate crates, and the drop of a self-calling edge, have no named test.
 
 ## Gotchas
 

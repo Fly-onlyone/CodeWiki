@@ -67,7 +67,7 @@ cargo test -p cw-wiki --test testmap
 
 The inline tests pin the promises the other modules lean on. Masking keeps every byte offset and line count of the source, so an offset found in the masked code is valid in the original. Comments (also nested ones), string contents, raw strings and byte strings are blanked, but lifetimes such as `'static` survive, and each literal is still recorded with its value and its opening and closing offsets. Test discovery finds `#[test]` and `#[tokio::test]` functions with their lines, treats `#[cfg(test)]` and `#[cfg(all(test, ...))]` items as test-only regions, and does not treat `#[cfg(not(test))]` as one. A `#[test]` that only appears inside a string is ignored. `find` matches whole identifiers only, and `statement_end` stops at the right `;`.
 
-The integration tests of the security scan, the contract finder and the test map use `Scanned` indirectly: they show that its answers feed real findings and that test code is skipped. The health, coverage, refactor and briefing tests reach it only by indexing Rust fixtures. None tests `Scanned` on its own.
+The integration tests of the security scan, the contract finder and the test map (`crates/cw-wiki/tests/testmap.rs`) use `Scanned` indirectly: they show that its answers feed real findings and that test code is skipped. The health, coverage, refactor and briefing tests reach it only by indexing Rust fixtures. None tests `Scanned` on its own.
 
 Left unprotected: `matching` on unbalanced input, `literal_at` with an offset that is not a quote, `find` for a word that begins or ends with a symbol, and odd Rust syntax such as macros that generate quotes. A change there would not fail a test directly.
 

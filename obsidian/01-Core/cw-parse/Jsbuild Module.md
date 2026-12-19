@@ -101,7 +101,7 @@ The tests in `crates/cw-parse/src/jsbuild/tests.rs` hold the readers of build fi
 - The package manager comes from the field, then the lock, then npm, with the strict install command of each.
 - `JsLock` reads the pinned version from npm, pnpm, Yarn (classic and Berry) and Bun locks, and gives `None` for a format it does not know.
 
-The `cw-wiki` pipeline and test map tests run JavaScript and TypeScript repositories through a scan. They check that notes show declared and locked versions, workspace packages and commands, and that alias imports link modules. The health and explanation tests scan Rust fixtures and check nothing about build files.
+The `cw-wiki` pipeline tests check that notes show declared and locked versions, workspace packages and commands. The JavaScript cases of `crates/cw-wiki/tests/testmap/js_py.rs` read a pnpm workspace and several lock files and check the runner command each manager gets. The other fixtures of the test map hold no `package.json`, and the health and explanation tests check nothing about build files.
 
 Left unprotected: `resolve_source`, `resolve_js_entry` and `resolve_import` have no direct test that I found, nor does the 8-level limit of `extends`, a path that climbs out of the repository in `join_norm`, or `strip_jsonc` on odd quotes.
 

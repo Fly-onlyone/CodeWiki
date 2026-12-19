@@ -94,7 +94,7 @@ What they leave unprotected: most analysis commands (`hotspots`, `risk`, `covera
 - `sentry-test` fails with an error when error reports are off.
 - `coverage --report` takes a path relative to where the command runs, not to `--repo`.
 - `cw-illustrate` and `tempfile` are dev-dependencies only: the tests use the picture limits.
-- Only the `cw-server` dependency carries a version next to its path, and it must follow the workspace version (0.10.0 now).
+- Only the `cw-server` dependency carries a version next to its path, and it must follow the workspace version (0.10.1 now).
 
 ## See also
 

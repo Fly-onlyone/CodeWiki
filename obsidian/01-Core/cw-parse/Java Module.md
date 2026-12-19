@@ -69,7 +69,7 @@ The inline tests call `parse_java` on short Java sources and check the symbols a
 - Calls and inheritance (`extends` and `implements`) are found.
 - A file with no package is named after its directory.
 
-The tests of `cw-wiki` that scan Java and mixed Java and Kotlin Gradle repositories sit mostly in other test files. They check the written notes and that tests link to the code they cover, and they show that `link_imports` in [[Lang Module]] keeps imports of repository packages and drops platform ones. That behaviour belongs to the scan step, not to this parser alone. The health tests scan Rust fixtures only, so they go through the scan but never feed this parser a Java file. The pipeline, explanation and JavaScript and Python unit tests in the same list check nothing about Java.
+The tests of `cw-wiki` that scan Java and mixed Java and Kotlin Gradle and Maven repositories sit in the JVM test-map file, beside the files the brief lists. They check that tests link to the code they cover, and they show that `link_imports` in [[Lang Module]] keeps imports of repository packages and drops platform ones. That behaviour belongs to the scan step, not to this parser alone. The health tests scan Rust fixtures only, and the pipeline, explanation and the Python and JavaScript test-map tests, including `crates/cw-wiki/tests/testmap/js_py.rs`, check nothing about Java.
 
 Left unprotected: the visibility mapping of `protected` and package-private, interface members as public, the rule that only capitalised names are value references, static imports, annotations and Javadoc tags have no test of their own that I found. A bare call that should find an inherited method is not followed, and no test pins that limit.
 

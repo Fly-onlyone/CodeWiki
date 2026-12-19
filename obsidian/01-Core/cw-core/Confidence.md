@@ -36,7 +36,7 @@ Members:
 
 ## Used by
 
-- [[cw-parse]] — from `by_bare_name`, `scan_bare_name`
+- [[cw-parse]] — from `by_bare_name`, `c_bare_name`, `rust_bare_name`, `scan_bare_name`
 - [[Edges Module]] — from `Found`, `add`
 - [[Model Module]] — from `Edge`
 - [[Store Module]] — from `edge_from_row`

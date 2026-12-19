@@ -4,7 +4,7 @@ tags: [core, codewiki-files, folder]
 
 # Scripts Folder
 
-> PowerShell and Batch source folder `scripts` of `CodeWiki` with 31 source files, mapped at file level.
+> PowerShell and Batch source folder `scripts` of `CodeWiki` with 32 source files, mapped at file level.
 
 ## What it does
 
@@ -12,6 +12,7 @@ The `scripts` folder holds the tools that build, ship and clear away CodeWiki on
 
 ## Source
 
+- `scripts/sync-scale.ps1` — PowerShell, 894 lines
 - `scripts/release-notes.ps1` — PowerShell, 221 lines
 - `scripts/clean.ps1` — PowerShell, 181 lines
 - `scripts/uninstall.ps1` — PowerShell, 114 lines
@@ -39,11 +40,11 @@ The `scripts` folder holds the tools that build, ship and clear away CodeWiki on
 
 Folder `scripts`, in [[CodeWiki (codewiki-files)]].
 
-Holds 31 source files with 16852 lines in 3 folders: 29 in PowerShell and 2 in Batch.
+Holds 32 source files with 17790 lines in 3 folders: 30 in PowerShell and 2 in Batch.
 
 Folders below:
 
-- [[Vm Folder]] — 23 source files, 16076 lines
+- [[Vm Folder]] — 23 source files, 16120 lines
 
 Files:
 
@@ -52,6 +53,7 @@ Files:
 - `install.ps1` — PowerShell, 64 lines
 - `package.ps1` — PowerShell, 105 lines
 - `release-notes.ps1` — PowerShell, 221 lines
+- `sync-scale.ps1` — PowerShell, 894 lines
 - `test-gpui-base.ps1` — PowerShell, 61 lines
 - `uninstall.cmd` — Batch, 15 lines
 - `uninstall.ps1` — PowerShell, 114 lines

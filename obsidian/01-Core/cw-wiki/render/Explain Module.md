@@ -16,7 +16,7 @@ Rules write each note from facts. Two parts of a note need more than a doc comme
 
 ## How it works
 
-`walk` picks the entry points of one note: its functions and methods that a program starts at, or that other notes call. Test code and low-confidence calls are ignored. Entry points are sorted: program starts first, then those called from the most notes, then source order. At most 5 become steps; the rest are named as more entry points. If nothing calls in, the note's own non-private functions that call something become the steps and the text says so.
+`walk` picks the entry points of one note: its functions and methods that a program starts at, or that other notes call. It gets the note's functions from `ctx.functions_of`, a lookup the render context builds once, so a walk does not scan every symbol. Test code and low-confidence calls are ignored. Entry points are sorted: program starts first, then those called from the most notes, then source order. At most 5 become steps; the rest are named as more entry points. If nothing calls in, the note's own non-private functions that call something become the steps and the text says so.
 
 Each step lists up to 6 calls in source order. Up to 2 callees that belong to the same note are described too, each only once in the whole walk. `Walk::text` turns this into numbered sentences with links to other notes, and adds a line that conditions and loops are not shown.
 
@@ -49,10 +49,10 @@ And 7 more items.
 
 ## Depends on
 
+- [[RenderCtx]] — uses `RenderCtx`, `entry_points`, `functions_of`, `link`
 - [[Language]] — uses `Language`, `from_path`, `is_c_family`
 - [[Repo]] — uses `calls_from`, `children_of`, `subtree_rank`
 - [[Doctext Module]] — uses `first_sentence`, `item_text`
-- [[RenderCtx]] — uses `RenderCtx`, `link`
 - [[Lint Module]] — uses `is_line_ref`
 - [[Render Module]] — uses `lower_first`
 - [[Symbol]] — uses `Symbol`

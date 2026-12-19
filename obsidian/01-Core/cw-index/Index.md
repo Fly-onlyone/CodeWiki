@@ -78,7 +78,7 @@ And 1 more private item with no comment.
 5 tests inline in `crates/cw-index/src/store.rs`.
 
 - [[Tests of cw-wiki]] — `crates/cw-wiki/tests/agentdocs.rs`, `crates/cw-wiki/tests/briefing.rs`, `crates/cw-wiki/tests/contracts.rs`, `crates/cw-wiki/tests/coverage.rs`, `crates/cw-wiki/tests/decisions.rs`, `crates/cw-wiki/tests/gitintel.rs`, `crates/cw-wiki/tests/health.rs`, `crates/cw-wiki/tests/refactor.rs`
-- and 5 more
+- and 6 more
 
 ```sh
 cargo test -p cw-index --lib store::
@@ -102,7 +102,7 @@ The inline tests use an in-memory `Index` and one temporary file. They hold in p
 - `set_meta` replaces an earlier value, `meta` is `None` before any write, and metrics round-trip.
 - An index file in a folder that did not exist is created, and its data is still there when it is opened again.
 
-The analysis tests of [[Tests of cw-wiki]], including the health, security, test-map and briefing tests, use `Index` only as a fixture: they fill an in-memory index with `open_in_memory` and a reindex, and check the reports built on it. The health tests also read `edges` directly to check that a guessed edge is stored with low confidence. A failure there points at the report code before it points at the store.
+The analysis tests of [[Tests of cw-wiki]], including the health, security, test-map and briefing tests, use `Index` only as a fixture: they fill an in-memory index with `open_in_memory` and a reindex, and check the reports built on it. The test-map tests write a small project into a temporary folder for each language, reindex it and check the map and the impacted tests built on the index. The health tests also read `edges` directly to check that a guessed edge is stored with low confidence. A failure there points at the report code before it points at the store.
 
 What no test protects: the wipe when `SCHEMA_VERSION` differs, the WAL setting, the silent loss of a symbol with a repeated qualified name, the read-back of an unknown symbol or edge kind, a stored external-use row that does not decode, and `%` in a search needle.
 

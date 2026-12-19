@@ -48,7 +48,8 @@ SetupIconFile={#Icon}
 ; Per user, no administrator rights: %LOCALAPPDATA%\Programs\CodeLore, the
 ; folder install.cmd uses.
 PrivilegesRequired=lowest
-DefaultDirName={userpf}\CodeLore
+; DefaultDir: the same rule as install.ps1 (an old copy without an Apps entry).
+DefaultDirName={code:DefaultDir}
 ; An upgrade of CodeWiki 0.10.x stays in its folder, Programs\CodeWiki: with
 ; the same AppId, Setup reads the folder of the Apps entry and prefers it to
 ; DefaultDirName, though the folder page is off. (Yes is the default; it is
@@ -119,6 +120,22 @@ Type: files; Name: "{userappdata}\Microsoft\Windows\Start Menu\Programs\CodeWiki
 Type: dirifempty; Name: "{app}"
 
 [Code]
+// The install folder when no Apps entry names one (UsePreviousAppDir wins when
+// there is one): the old Programs\CodeWiki when install.ps1 alone put CodeWiki
+// 0.10.x there (uninstall.ps1 is in it) and Programs\CodeLore does not exist,
+// else Programs\CodeLore. install.ps1 applies the same rule.
+function DefaultDir(Param: String): String;
+var
+  NewDir, OldDir: String;
+begin
+  NewDir := ExpandConstant('{userpf}\CodeLore');
+  OldDir := ExpandConstant('{userpf}\CodeWiki');
+  if FileExists(OldDir + '\uninstall.ps1') and not DirExists(NewDir) then
+    Result := OldDir
+  else
+    Result := NewDir;
+end;
+
 // Windows PowerShell 5.1: every Windows that CodeLore runs on has it. In 64-bit
 // install mode Exec turns WOW64 file system redirection off, so this is the
 // 64-bit PowerShell: the scripts find running CodeLore programs by

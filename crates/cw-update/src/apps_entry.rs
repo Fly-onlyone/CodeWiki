@@ -31,6 +31,17 @@ mod tests {
     use super::*;
     use windows_registry::CURRENT_USER;
 
+    /// Held by each test: one test's clean-up removes the shared parent key
+    /// while it is empty, and Windows then refuses to make a key under it in
+    /// another test ("marked for deletion").
+    static REGISTRY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn registry() -> std::sync::MutexGuard<'static, ()> {
+        REGISTRY
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     fn test_key(name: &str) -> String {
         format!(r"Software\CodeLore-test\{name}-{}", std::process::id())
     }
@@ -48,6 +59,7 @@ mod tests {
 
     #[test]
     fn a_missing_entry_is_left_alone() {
+        let _registry = registry();
         let key = test_key("apps-entry-missing");
         assert_eq!(record_version(&key, "0.3.1"), Ok(false));
         assert!(CURRENT_USER.open(&key).is_err());
@@ -56,6 +68,7 @@ mod tests {
 
     #[test]
     fn an_existing_entry_gets_the_new_version() {
+        let _registry = registry();
         let key = test_key("apps-entry-existing");
         let made = CURRENT_USER.create(&key).unwrap();
         made.set_string("DisplayVersion", "0.3.0").unwrap();

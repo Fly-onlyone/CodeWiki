@@ -1349,7 +1349,7 @@ Test-Case "C3" "install.ps1 with -ExecutionPolicy Bypass" "programs, PATH entry 
     $problems = Test-Installed $probe
     Add-Result -Id "C3" -Title "install.ps1 with -ExecutionPolicy Bypass" -Expect "programs, PATH entry and shortcut in place" `
         -Status $(if ($problems -or $run.ExitCode -ne 0) { "fail" } else { "pass" }) -Shots @($shot) -Output $run.Output `
-        -Observed "exit $($run.ExitCode); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); shortcut working directory $($probe.shortcut.workingDirectory), arguments '$($probe.shortcut.arguments)'"
+        -Observed "exit $($run.ExitCode); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); shortcut working directory $($probe.shortcut.workingDirectory), arguments '$($probe.shortcut.arguments)'; read the screenshot: the guest's desktop right after the install, which shows only that no elevation prompt (UAC), error window or console is open over it; the files, PATH entry and shortcut are judged from the probe, not from the picture"
 }
 
 Test-Case "C4" "Install a second time" "nothing duplicated" {
@@ -1457,10 +1457,11 @@ $shim = & cmd.exe /c "codewiki --version" 2>&1
 "shim says: $shim"
 "shim exit: $LASTEXITCODE"
 '@
-    $shot = Shot "cli"
+    # No picture: the commands run in a hidden guest process and print nowhere on the desktop, so a
+    # screenshot (the bare desktop in the pre-pass) showed nothing of what the case is about.
     $ok = $run.Completed -and $run.Output -match "version exit: 0" -and $run.Output -match "shim exit: 0" -and $run.Output -match "shim says: codewiki \d"
     Add-Result -Id "D1" -Title "codelore through PATH" -Expect "codelore and the shim codewiki found on PATH, exit 0; the shim says 'codewiki <version>'" -Status $(if ($ok) { "pass" } else { "fail" }) `
-        -Shots @($shot) -Output $run.Output -Observed $(if ($ok) { "codelore found on PATH and ran; the shim codewiki answered" } else { "did not run, or the shim did not answer with its version; see output and screenshot" })
+        -Output $run.Output -Observed $(if ($ok) { "codelore found on PATH and ran; the shim codewiki answered" } else { "did not run, or the shim did not answer with its version; see the output" })
 }
 
 $noteName = $null
@@ -3056,15 +3057,28 @@ Test-Case "BK1" "A busy backend is waited for, not replaced" "the backend is hel
     $serves = @(Get-GuestServe)
     $mark = Get-AppLogMark
     # Held for 10 s at least, and until the app has shown the banner (its polls come every five seconds and
-    # wait for an answer first), 40 s at most.
+    # wait for an answer first), 90 s at most (the tray check below needs up to 20 s of it; far below the 180 s after which the app replaces a backend).
     $sheet = Save-ShotBurst "backend-busy" -Seconds 45 -Every 1 -TailSec 3 -Until { [bool](Get-AppLogSince $mark "the backend is busy") } -AfterFirst {
-        $script:bk1Held = Start-GuestSuspend -ProcessId $before.Pid -Name "bk1" -Seconds 10 -WithRelease -MaxSeconds 40
+        $script:bk1Held = Start-GuestSuspend -ProcessId $before.Pid -Name "bk1" -Seconds 10 -WithRelease -MaxSeconds 90
     }
     $held = $script:bk1Held
-    # The tray's tooltip while the backend is still held (a best effort: it needs the icon to be reachable).
-    $found = @(try { Get-GuestTrayIcons -Like "*" } catch { @() })
-    $icons = @($found | Where-Object { $_.Name -match "$($script:ProductName)|Backend" })
-    $tooltip = "$(($icons | Select-Object -First 1).Name)"
+    # The tray's tooltip while the backend is still held, read as TR1 reads it (Get-GuestTrayIcons, which
+    # looks in the taskbar and then in the flyout of hidden icons): the pre-pass read it with -Like "*"
+    # inside a try that turned any failure into "no icons", found none, and passed on that. Now the tooltip
+    # is waited for (the app sets it with its next poll), a failure to read is kept, and a tooltip that
+    # never says 'Backend busy' fails the case.
+    $script:bk1Icons = @()
+    $script:bk1Tip = ""
+    $script:bk1TrayError = ""
+    [void](Wait-Until -What "the tray tooltip says Backend busy while the backend is held" -TimeoutSec 20 -IntervalMs 1000 {
+            try {
+                $script:bk1Icons = @(Get-GuestTrayIcons)
+                $script:bk1Tip = (@($script:bk1Icons | ForEach-Object { $_.Name }) -join " | ")
+            } catch { $script:bk1TrayError = $_.Exception.Message }
+            $script:bk1Tip -like "*Backend busy*"
+        })
+    $icons = @($script:bk1Icons)
+    $tooltip = $script:bk1Tip
     Set-GuestSuspendRelease $held
     $released = Wait-Until -What "the helper has put the backend back" -TimeoutSec 60 -IntervalMs 1000 { (Read-GuestSuspendLog $held) -match "released" }
     $answers = Wait-AppLog -Pattern "the backend answers again" -Since $mark -TimeoutSec 90 -What "the app sees the backend answer again"
@@ -3086,7 +3100,8 @@ Test-Case "BK1" "A busy backend is waited for, not replaced" "the backend is hel
     if ($serves2.Count -ne 1 -or $serves2[0] -ne $before.Pid) { $problems += "backends after the hold: $($serves2 -join ',') (expected only $($before.Pid))" }
     if ((Get-App $probe).Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count)" }
     if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) { $problems += "cw-core is no longer registered" }
-    if ($icons.Count -ge 1 -and $tooltip -notlike "*Backend busy*") { $problems += "the tray's tooltip while the backend was held: '$tooltip'" }
+    if ($icons.Count -eq 0) { $problems += "no CodeLore tray icon was found while the backend was held$(if ($script:bk1TrayError) { " (reading the tray failed: $($script:bk1TrayError))" })" }
+    elseif ($tooltip -notlike "*Backend busy*") { $problems += "the tray's tooltip while the backend was held, 20 s of looking: '$tooltip'" }
     $helperLog = Read-GuestSuspendLog $held
     # -PreviousPackage: why the case fails on the previous release. The banner and the tray text are not
     # in 0.10.0 and prove nothing about the bug; what proves it is what the sampler saw while the
@@ -3109,24 +3124,26 @@ Test-Case "BK1" "A busy backend is waited for, not replaced" "the backend is hel
     Stop-GuestApp
 }
 
-# BK2: held for good (200 s: past the 180 s the app allows). The app stops the hung backend and then starts
+# BK2: held for good (260 s: past the 180 s the app allows). The app stops the hung backend and then starts
 # another. A sampler in the guest lists the backends every half second: from the first sample that names the
 # new one, the old must be gone (the sample of that moment may name both), and never two again after it.
-Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held for 200 s the backend is stopped by the app and another starts; at no sample after the new one's first are two backends alive; one codelore serve is left" {
+Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held for 260 s the backend is stopped by the app and another starts; at no sample after the new one's first are two backends alive; one codelore serve is left" {
     $before = Start-BackendCase
     $serves = @(Get-GuestServe)
     $mark = Get-AppLogMark
     $script:bk2Held = $null
-    $sheet = Save-ShotBurst "backend-hung" -Seconds 290 -Every 15 -TailSec 6 -Until {
+    # The burst must outlast the hold (260 s) in case nothing replaces the backend; when it does, the new
+    # one answers at about 205 s and ends the burst.
+    $sheet = Save-ShotBurst "backend-hung" -Seconds 300 -Every 15 -TailSec 6 -Until {
         $now = Get-GuestBackendState
         [bool]($now -and $now.Pid -ne $before.Pid -and $now.Alive -and $now.Health -eq 200)
     } -AfterFirst {
-        $script:bk2Held = Start-GuestSuspend -ProcessId $before.Pid -Name "bk2" -Seconds 200 -TailSeconds 15
+        $script:bk2Held = Start-GuestSuspend -ProcessId $before.Pid -Name "bk2" -Seconds 260 -TailSeconds 15
     }
     $held = $script:bk2Held
     $after = Wait-NewBackend -Not $before.Pid -TimeoutSec 60
-    # The previous package never stops the old backend, and the burst above ends a few seconds in, when a second one answers: the helper then still has its 200 s and its tail to go.
-    $done = Wait-Until -What "the helper has ended its sampling" -TimeoutSec $(if ($PreviousPackage) { 280 } else { 120 }) -IntervalMs 2000 { (Read-GuestSuspendLog $held) -match "(?m)\sdone\s*$" }
+    # The previous package never stops the old backend, and the burst above ends a few seconds in, when a second one answers: the helper then still has its 260 s and its tail to go.
+    $done = Wait-Until -What "the helper has ended its sampling" -TimeoutSec $(if ($PreviousPackage) { 330 } else { 120 }) -IntervalMs 2000 { (Read-GuestSuspendLog $held) -match "(?m)\sdone\s*$" }
     $text = Read-GuestSuspendLog $held
     Hold-For 1.5 -Reason "the banner leaves with an animation"
     $shot = Shot "backend-replaced"
@@ -3149,6 +3166,19 @@ Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held
     }
     $together = if ($first -ge 0) { @($samples[$first] -split "," | Where-Object { $_ }).Count } else { 0 }
     $gone = [bool]($text -match "(?m)\sgone pid=$($before.Pid)\s*$")
+    # When the app replaced the backend, in seconds of the hold: the helper's "suspended" line to its
+    # "gone" line (it samples every half second). The app gives a backend that does not answer 180 s
+    # (HANG_LIMIT) and polls a busy one at 5, 10, 20, then every 30 s, so the first poll past the limit
+    # comes at about 203 s. Earlier is the bug BK1 guards (a busy backend replaced); never within the
+    # 260 s hold is the bug of this case.
+    $stampOf = {
+        param($Line)
+        $found = [regex]::Match($text, "(?m)^(\S+) " + $Line)
+        if ($found.Success) { try { [DateTimeOffset]::Parse($found.Groups[1].Value, [System.Globalization.CultureInfo]::InvariantCulture) } catch { $null } } else { $null }
+    }
+    $heldAt = & $stampOf "suspended pid=$($before.Pid) status=0"
+    $goneAt = & $stampOf "gone pid=$($before.Pid)\s*$"
+    $replacedAfter = if ($heldAt -and $goneAt) { [math]::Round(($goneAt - $heldAt).TotalSeconds, 1) } else { $null }
     $problems = @()
     if ($serves.Count -ne 1) { $problems += "$($serves.Count) backends before the hold" }
     if (-not ($text -match "suspended pid=$($before.Pid) status=0")) { $problems += "the helper did not hold the backend: $(($text -split "`n" | Select-Object -First 3) -join ' | ')" }
@@ -3156,7 +3186,10 @@ Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held
     if ($first -lt 0) { $problems += "no sample names the new backend $newPid" }
     if ($twoAfter -gt 0) { $problems += "$twoAfter samples after the new backend's first still name two backends" }
     if ($oldAfter -gt 0) { $problems += "$oldAfter samples after the new backend's first still name the old one $($before.Pid)" }
-    if (-not $gone) { $problems += "the old backend was not ended while it was held (the helper did not find it gone)" }
+    if (-not $gone) { $problems += "the old backend was not ended while it was held (the helper did not find it gone; the hold ended with: $((($text -split "`n" | Where-Object { $_ -match 'resumed pid=' }) -join ' ').Trim()))" }
+    elseif ($null -eq $replacedAfter) { $problems += "the helper's log has no times to say when the backend was replaced" }
+    elseif ($replacedAfter -lt 180) { $problems += "the backend was replaced $replacedAfter s into the hold, before the 180 s hang limit: a busy backend must be waited for (BK1)" }
+    elseif ($replacedAfter -ge 260) { $problems += "the backend was replaced $replacedAfter s into the hold, not before it ended at 260 s" }
     if ($serves2.Count -ne 1 -or $serves2[0] -ne $(if ($after) { $after.Pid } else { 0 })) { $problems += "backends at the end: $($serves2 -join ',')" }
     if (-not ($lines | Where-Object { $_ -match "the backend stopped answering" })) { $problems += "the app's log never said the backend stopped answering" }
     if (-not ($lines | Where-Object { $_ -match "stopping the backend at .*, which was replaced" })) { $problems += "the app's log never said it stopped the replaced backend" }
@@ -3170,7 +3203,7 @@ Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held
         $evidence = Get-ServeEvidence -Text $text -HeldPid $before.Pid
         $secondStarted = $evidence.Others.Count -gt 0
         $bugText = if ($evidence.Samples -eq 0) { "the helper's log holds no sample of the backends, so nothing can be said" }
-        else { "while backend $($before.Pid) was held for 200 s ($($evidence.Samples) samples, about half a second apart) $(if ($secondStarted) { "a second backend started: $($evidence.Others -join ', '), first seen $($evidence.FirstAtSec) s into the hold" } else { 'no other backend started' }); at most $($evidence.MostAtOnce) backends alive at once, $($evidence.TwoOrMore) samples with two or more; the helper $(if ($gone) { "found the held backend $($before.Pid) gone, stopped while held" } else { "never found the held backend $($before.Pid) gone: nothing stopped it" }); the held backend was $(if ($evidence.HeldInLast) { 'still alive in the last sample' } else { 'not in the last sample' }); the guest's backends at the end: $(if ($serves2) { $serves2 -join ', ' } else { 'none' })" }
+        else { "while backend $($before.Pid) was held for 260 s ($($evidence.Samples) samples, about half a second apart) $(if ($secondStarted) { "a second backend started: $($evidence.Others -join ', '), first seen $($evidence.FirstAtSec) s into the hold" } else { 'no other backend started' }); at most $($evidence.MostAtOnce) backends alive at once, $($evidence.TwoOrMore) samples with two or more; the helper $(if ($gone) { "found the held backend $($before.Pid) gone, stopped while held" } else { "never found the held backend $($before.Pid) gone: nothing stopped it" }); the held backend was $(if ($evidence.HeldInLast) { 'still alive in the last sample' } else { 'not in the last sample' }); the guest's backends at the end: $(if ($serves2) { $serves2 -join ', ' } else { 'none' })" }
         # The bug: two alive at once (a second one started and the first not stopped), judged on the samples
         # alone. The candidate ends the old one first: its samples never hold two after the new one's first.
         $bugged = $secondStarted -and ($evidence.HeldInLast -or -not $gone)
@@ -3179,9 +3212,9 @@ Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held
             -Observed "PREVIOUS PACKAGE, a failure is expected: $bugText"
         $previousNote = "PREVIOUS PACKAGE, a failure is expected (the log lines checked below are not in that release; the bug itself is the line BK2-backends): "
     }
-    Add-Result -Id "BK2" -Title "A backend that hangs for good is replaced, one at a time" -Expect "backend $($before.Pid) held for 200 s: the app logs that it stopped answering and that it stops the replaced backend; a new backend answers; from the first sample that names it the old one is gone and two are never alive again; one $($script:CliProgram) serve is left" `
+    Add-Result -Id "BK2" -Title "A backend that hangs for good is replaced, one at a time" -Expect "backend $($before.Pid) held for 260 s: the old one is ended after at least 180 s of the hold (the app's hang limit; sooner is a busy backend replaced early) and before the hold ends, and the app logs that it stopped answering and that it stops the replaced backend; a new backend answers; from the first sample that names it the old one is gone and two are never alive again; one $($script:CliProgram) serve is left" `
         -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($sheet, $shot) -Output ($text + "`n--- app.log`n" + ($lines -join "`n")).Trim() `
-        -Observed "${previousNote}backend $($before.Pid) held with NtSuspendProcess for 200 s; new backend $(if ($after) { "$($after.Pid), health $($after.Health)" } else { 'none' }); $($samples.Count) samples, the new one first seen in sample $first (that sample names $together backends), samples after it with two backends: $twoAfter, with the old one: $oldAfter; the old one ended while held: $gone; backends at the end: $($serves2 -join ','); $(if ($problems) { $problems -join '; ' } else { 'replaced, one at a time' }); read the contact sheet (a frame each 15 s): the banner 'Backend busy, waiting for it to answer…' above the page from the first frames on, and in the last ones the page without it, on the same repository"
+        -Observed "${previousNote}backend $($before.Pid) held with NtSuspendProcess for 260 s; the old one ended $(if ($null -ne $replacedAfter) { "$replacedAfter s into the hold (allowed: 180 s or more, and before 260 s; the app's first poll past its 180 s limit is at about 203 s)" } else { 'never while held' }); new backend $(if ($after) { "$($after.Pid), health $($after.Health)" } else { 'none' }); $($samples.Count) samples, the new one first seen in sample $first (that sample names $together backends), samples after it with two backends: $twoAfter, with the old one: $oldAfter; the old one ended while held: $gone; backends at the end: $($serves2 -join ','); $(if ($problems) { $problems -join '; ' } else { 'replaced, one at a time' }); read the contact sheet (a frame each 15 s): the banner 'Backend busy, waiting for it to answer…' above the page from the first frames on, and in the last ones the page without it, on the same repository"
     Stop-GuestApp
 }
 
@@ -3190,7 +3223,28 @@ Test-Case "BK3" "Quit ends the backend the app started" "'Quit CodeLore' from th
     $before = Start-BackendCase
     $serves = @(Get-GuestServe)
     $mark = Get-AppLogMark
+    # Start-GuestApp gave the window the keyboard focus, and the wait for the page and the backend (up to
+    # 60 s) came after it. The pre-pass showed no palette after Ctrl+K and the case could not tell whether
+    # something took the focus or the app ignored the key. So: who has the focus right before the key (no
+    # click here to give it back: that would hide a focus that the app does not keep), a picture just
+    # before and just after the key, and the verdict names which of the two it was.
+    $fore = Get-GuestForeground
+    $foreText = if ($fore) { "$($fore.Process) '$($fore.Title)'" } else { "no window" }
+    $hadFocus = [bool]($fore -and $fore.Process -eq $script:AppProgram)
+    $beforeKey = Shot "quit-before-ctrl-k"
     Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+    $opened = Shot "palette-open"
+    $paletteChange = Get-ImageChange (Join-Path $shots $beforeKey) (Join-Path $shots $opened)
+    $paletteShown = $paletteChange -ge 0.03
+    $paletteText = "foreground before Ctrl+K: $foreText; Ctrl+K changed $([math]::Round($paletteChange * 100, 1)) percent of the window"
+    if (-not $hadFocus -or -not $paletteShown) {
+        $why = if (-not $hadFocus) { "the app's window did not have the keyboard focus: $foreText" } else { "the palette did not open" }
+        Stop-GuestApp; Stop-GuestBackend
+        Add-Result -Id "BK3" -Title "Quit ends the backend the app started" -Expect "the backend the app started ($($before.Pid)) and the app are gone after Quit; no codelore serve is left" `
+            -Status fail -Shots @($beforeKey, $opened) -Output $paletteText `
+            -Observed "backend $($before.Pid) started by the app; $paletteText; $why, so Quit was not tried; read the screenshots: 1 the app just before Ctrl+K, 2 the app just after it, with the palette's box over the page when it opened"
+        return
+    }
     Send-Text "quit codelore"; Wait-ScreenSettled -TimeoutSec 2
     $a = Shot "quit-in-palette"
     Send-Keys "enter"
@@ -3204,8 +3258,8 @@ Test-Case "BK3" "Quit ends the backend the app started" "'Quit CodeLore' from th
     if ($serves2.Count -ne 0) { $problems += "codelore serve is left: $($serves2 -join ',')" }
     if (-not ($lines | Where-Object { $_ -match "quitting, as asked" })) { $problems += "the app's log never said it was quitting" }
     Add-Result -Id "BK3" -Title "Quit ends the backend the app started" -Expect "the backend the app started ($($before.Pid)) and the app are gone after Quit; no codelore serve is left" `
-        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a) -Output ($lines -join "`n") `
-        -Observed "backend $($before.Pid) started by the app; palette 'quit codelore', Enter; processes left 60 s later: $left; codelore serve left: $($serves2 -join ',')$(if (-not $serves2) { 'none' }); $(if ($problems) { $problems -join '; ' } else { 'everything ended' }); read the screenshot: the palette typed 'quit codelore' with 'Quit CodeLore' as the first row"
+        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($beforeKey, $opened, $a) -Output (($paletteText, ($lines -join "`n")) -join "`n") `
+        -Observed "backend $($before.Pid) started by the app; $paletteText; palette 'quit codelore', Enter; processes left 60 s later: $left; codelore serve left: $($serves2 -join ',')$(if (-not $serves2) { 'none' }); $(if ($problems) { $problems -join '; ' } else { 'everything ended' }); read the screenshots: 1 the app just before Ctrl+K, 2 just after it with the palette's box over the page, 3 the palette typed 'quit codelore' with 'Quit CodeLore' as the first row"
 }
 
 # RB5: the log level of the backend, named by the old variable. CODELORE_LOG is read first, then CODEWIKI_LOG
@@ -11613,6 +11667,10 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             Wait-AppPage -TimeoutSec 15
             Hold-For 1.5 -Reason "the page's entrance animation"
             $before = Get-SetupState
+            # The app's window, so that the record says what the picture shows: the pre-pass picture was the
+            # bare desktop while the case said the app ran (2 processes).
+            $isWindow = Get-GuestWindowInfo -ProcessName $script:AppProgram
+            $windowText = if (-not $isWindow) { "the app has no window (it runs hidden, in the tray)" } elseif ($isWindow.Minimized) { "the app's window is minimized" } elseif (-not $isWindow.Foreground) { "the app's window is open but not in front" } else { "the app's window is open and in front" }
             $running = Shot "setup-uninstall-app-running"
             $log = "C:\Users\Public\cwvm-is2.log"
             $run = Invoke-GuestUninstall -Log $log -Quiet
@@ -11635,7 +11693,7 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             if ($after.datamarker -ne "True" -or $after.prefsmarker -ne "True") { $problems += "data or settings were deleted (data marker $($after.datamarker), settings marker $($after.prefsmarker))" }
             Add-Result -Id "IS2" -Title "Uninstall from the Apps entry" -Expect "exit 0; programs, folder, PATH entry, shortcut, Run value and Apps entry gone; data and settings stay" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($running, $shot) -Output ("$($run.Command) $($run.Arguments)`n" + $run.Log).Trim() `
-                -Observed "ran QuietUninstallString '$($run.Command)' plus $($run.Arguments) with the app running (processes before: $($before.procs)): exit $($run.ExitCode); after: $(Format-SetupState $after); $(if ($problems) { $problems -join '; ' } else { 'removed, data and settings kept' })"
+                -Observed "ran QuietUninstallString '$($run.Command)' plus $($run.Arguments) with the app running (processes before: $($before.procs)): exit $($run.ExitCode); after: $(Format-SetupState $after); $(if ($problems) { $problems -join '; ' } else { 'removed, data and settings kept' }); read the screenshots: 1 the guest before the uninstall, where $windowText (the script's answer from the window list, so the picture shows the app's window only when that says it is open), 2 the guest after it, with no CodeLore window and no uninstall error on the desktop"
         } finally {
             Reset-SetupGuest -Final
         }
@@ -12048,8 +12106,18 @@ if ('{{ENTRY}}' -eq 'yes') {
     New-ItemProperty -LiteralPath $key -Name 'DisplayVersion' -Value '{{OLD}}' -PropertyType String -Force | Out-Null
     New-ItemProperty -LiteralPath $key -Name 'DisplayIcon' -Value '{{TARGET}}\codewiki-app.exe' -PropertyType String -Force | Out-Null
     New-ItemProperty -LiteralPath $key -Name 'Publisher' -Value 'CodeWiki' -PropertyType String -Force | Out-Null
+    # What Inno Setup always writes besides (0.10.0's scripts/setup/codewiki.iss sets no more than
+    # AppName, AppVersion, AppPublisher, UninstallDisplayName/Icon): InstallLocation is the install
+    # folder WITH a trailing backslash (the app leaves an entry without it alone), "Inno Setup: App
+    # Path" the same without it, and the two uninstall commands that the other cases run.
+    New-ItemProperty -LiteralPath $key -Name 'InstallLocation' -Value '{{TARGET}}\' -PropertyType String -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name 'Inno Setup: App Path' -Value '{{TARGET}}' -PropertyType String -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name 'UninstallString' -Value '"{{TARGET}}\unins000.exe"' -PropertyType String -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name 'QuietUninstallString' -Value '"{{TARGET}}\unins000.exe" /SILENT' -PropertyType String -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name 'NoModify' -Value 1 -PropertyType DWord -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name 'NoRepair' -Value 1 -PropertyType DWord -Force | Out-Null
 }
-'@).Replace('{{TARGET}}', $guestTarget).Replace('{{ENTRY}}', $(if ($AppsEntry) { 'yes' } else { 'no' })).Replace('{{KEY}}', $setupEntryKey).Replace('{{OLD}}', $OldVersion) | Out-Null
+'@).Replace('{{TARGET}}', $guestTarget).Replace('{{ENTRY}}',$(if ($AppsEntry) { 'yes' } else { 'no' })).Replace('{{KEY}}', $setupEntryKey).Replace('{{OLD}}', $OldVersion) | Out-Null
 }
 
 # What must hold once an install over CodeWiki 0.10.x has been started as CodeLore (the app's first start
@@ -12083,6 +12151,7 @@ function Test-RenameMigrated {
             if ($State.e_DisplayName -ne "CodeLore") { $problems += "the Apps entry's DisplayName is '$($State.e_DisplayName)'" }
             if ($State.e_DisplayVersion -ne $Version) { $problems += "the Apps entry's DisplayVersion is '$($State.e_DisplayVersion)'" }
             if ($State.e_DisplayIcon -notlike "*codelore-app.exe*") { $problems += "the Apps entry's DisplayIcon is '$($State.e_DisplayIcon)'" }
+            if ($State.e_Publisher -ne "CodeLore") { $problems += "the Apps entry's Publisher is '$($State.e_Publisher)'" }
         }
     }
     if ("$($State.command)" -ne "$guestTarget\codelore.exe") { $problems += "codelore on PATH is '$($State.command)'" }
@@ -12155,7 +12224,7 @@ Test-Case "RB1" "CodeWiki 0.10 updates itself into CodeLore" "the old in-app upd
         if ((Get-App $probe).Count -ne 1 -or $windows.Count -ne 1) { $problems += "app processes named codelore-app: $((Get-App $probe).Count), with a window: $($windows.Count)" }
         if ($windows.Count -eq 1 -and $titled.Count -ne 1) { $problems += "the window's title is '$($windows[0].title)', not CodeLore" }
         if ($registered.Count -ne 1) { $problems += "rb-repo is not registered after the update" }
-        Add-Result -Id "RB1" -Title "CodeWiki 0.10 updates itself into CodeLore" -Expect "after the update through the old updater: one codelore-app with a CodeLore window; rb-repo registered; settings (zoom, marker files) in the CodeLore folders and none in the CodeWiki ones; Programs\CodeWiki holds both sets of programs and Programs\CodeLore does not exist; CodeLore.lnk only; Run value CodeLore (codelore-app.exe --tray), none named CodeWiki; CodeWiki.App gone; the Apps entry named CodeLore at $newVersion with codelore-app.exe as icon; codewiki --version says 'codewiki $newVersion'; codelore --version answers" `
+        Add-Result -Id "RB1" -Title "CodeWiki 0.10 updates itself into CodeLore" -Expect "after the update through the old updater: one codelore-app with a CodeLore window; rb-repo registered; settings (zoom, marker files) in the CodeLore folders and none in the CodeWiki ones; Programs\CodeWiki holds both sets of programs and Programs\CodeLore does not exist; CodeLore.lnk only; Run value CodeLore (codelore-app.exe --tray), none named CodeWiki; CodeWiki.App gone; the Apps entry (seeded as Inno Setup writes it, InstallLocation with a trailing backslash) named CodeLore at $newVersion with codelore-app.exe as icon and the publisher CodeLore; codewiki --version says 'codewiki $newVersion'; codelore --version answers" `
             -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a, $b, $c) `
             -Output ("requests the stand-in saw:`n$asked`n--- before the update`n$(Format-SetupState $before)`n--- app.log`n$(Get-MovedEntriesLog)").Trim() `
             -Observed "installed $oldVersion by install.cmd (exit $($installed.ExitCode)); update through the old in-app updater (palette 'update codewiki', Enter), stand-in for GitHub serving CodeWiki-$newVersion-windows-x64.zip; then $(Format-SetupState $state); zoom setting '$($state.zoomkept)'; codewiki --version '$($state.shimversion)'; codelore --version '$($state.version)'; window title '$(($windows | ForEach-Object { $_.title }) -join ',')'; rb-repo registered: $($registered.Count); $(if ($problems) { $problems -join '; ' } else { 'all moved' }); read the screenshots: 1 the old CodeWiki app on rb-repo, before the update; 2 its palette typed 'update codewiki' with the update command listed; 3 the new window, drawn, on the same repository, branded CodeLore"
@@ -12199,10 +12268,23 @@ Test-Case "RB2" "The new setup over the old CodeWiki setup" "the new setup upgra
         # The first start of the new app, from the shortcut the setup made, as the Start menu would run it.
         $script:appMark = Get-AppLogMark
         $script:appAsked = "default"
+        $startedAt = Get-Date
         Start-GuestExe -Exe "C:\Windows\explorer.exe" -Arguments $setupShortcut
         [void](Show-GuestWindow -ProcessName "codelore-app")
-        Wait-AppPage -TimeoutSec 25
+        # The first start after an upgrade over 0.10 moves the data folders before it draws, and the
+        # 0.11.0 pre-pass took its picture half drawn (the title, a progress bar, the heading: no icon,
+        # no recent list) while the log line had been waited for only up to 25 s and a timeout went on
+        # silently. So: the page's line, then the backend's answer (the recent list comes from it),
+        # then a screen that stands still; a start that does not get there fails the case.
+        $pageLine = Wait-AppPage -TimeoutSec 90 -PassThru
+        $drawnAfter = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1)
+        $answered = Wait-Until -What "the new app's backend answers after the upgrade" -TimeoutSec 60 -IntervalMs 1000 {
+            $backend = Get-GuestBackendState
+            $backend -and $backend.Alive -and $backend.Health -eq 200
+        }
         Hold-For 1.5 -Reason "the page's entrance animation"
+        $still = Wait-ScreenStill -TimeoutSec 20 -QuietMs 1500 -MinSec 2 -What "the new app's page stands still after the upgrade" -PassThru
+        $settledAfter = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1)
         $a = Shot "rb2-new-app-after-setup"
         $state = Wait-RenameMoved
         $probe = Get-Probe "rb2-after" -Quick
@@ -12213,6 +12295,9 @@ Test-Case "RB2" "The new setup over the old CodeWiki setup" "the new setup upgra
         if ($oldState.e_DisplayName -ne "CodeWiki") { $problems += "the older setup made no Apps entry named CodeWiki ('$($oldState.e_DisplayName)')" }
         if ($windows.Count -ne 1) { $problems += "CodeLore windows after the start from the shortcut: $($windows.Count)" }
         if ($registered.Count -ne 1) { $problems += "rb-repo is not registered after the upgrade" }
+        if (-not $pageLine) { $problems += "the app's log did not say the page was drawn within 90 s of the start from the shortcut" }
+        if (-not $answered) { $problems += "the new app's backend did not answer within 60 s more" }
+        if (-not $still) { $problems += "the screen did not stand still within 20 s more: the picture may be half drawn" }
         $setupLog = Get-GuestLog $log
         # The uninstall, from the Apps entry, with the app running and no purge: it must leave the data and
         # settings folders and nothing else of either name.
@@ -12234,7 +12319,7 @@ Test-Case "RB2" "The new setup over the old CodeWiki setup" "the new setup upgra
         Add-Result -Id "RB2" -Title "The new setup over the old CodeWiki setup" -Expect "after the new setup over $oldVersion's: Programs\CodeWiki still the install folder, the app as CodeLore with everything moved (as RB1), the Apps entry CodeLore at $newVersion; after the uninstall without a purge no file, shortcut, Run value, AppUserModelId key or PATH entry of either name is left, and the data folders are" `
             -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a) `
             -Output ("older setup log $oldLog`n$((Get-GuestLog $oldLog))`n--- new setup log $log`n$setupLog`n--- uninstall log $uninstallLog`n$($gone.Log)`n--- app.log`n$(Get-MovedEntriesLog)").Trim() `
-            -Observed "older setup: exit $($old.ExitCode)$(if ($oldStart -and $oldStart.Status -ne 'started') { ", which Windows refused to start until the rules $($oldStart.Rules -join '; ') were in audit" }), then $(Format-SetupState $oldState); new setup over it: exit $($run.ExitCode); the app started from CodeLore.lnk; then $(Format-SetupState $state); codewiki --version '$($state.shimversion)'; codelore --version '$($state.version)'; Apps entry '$($state.e_DisplayName)' $($state.e_DisplayVersion), icon '$($state.e_DisplayIcon)'; uninstall: exit $($gone.ExitCode), then $(Format-SetupState $after); $(if ($problems) { $problems -join '; ' } else { 'all moved, and all removed but the data folders' }); read the screenshot: the CodeLore window on Home, drawn, with rb-repo among the recent projects"
+            -Observed "older setup: exit $($old.ExitCode)$(if ($oldStart -and $oldStart.Status -ne 'started') { ", which Windows refused to start until the rules $($oldStart.Rules -join '; ') were in audit" }), then $(Format-SetupState $oldState); new setup over it: exit $($run.ExitCode); the app started from CodeLore.lnk (the log's page-drawn line $(if ($pageLine) { "$drawnAfter s after the start" } else { 'never came' }), backend answered: $([bool]$answered), screen still: $([bool]$still), picture taken $settledAfter s after the start); then $(Format-SetupState $state); codewiki --version '$($state.shimversion)'; codelore --version '$($state.version)'; Apps entry '$($state.e_DisplayName)' $($state.e_DisplayVersion), icon '$($state.e_DisplayIcon)'; uninstall: exit $($gone.ExitCode), then $(Format-SetupState $after); $(if ($problems) { $problems -join '; ' } else { 'all moved, and all removed but the data folders' }); read the screenshot: the CodeLore window, taken once the page's line, the backend's answer and a still screen were seen, so Home should show its heading, subtitle, icon, Open folder card and a recent list; whether rb-repo is in that list is for the reader (the probe says it is registered: $($registered.Count)); a half-drawn page (a progress bar and the heading only) is a failure that only the reader of the picture can report"
     } finally {
         Reset-SetupGuest -Final
         Use-NewNames -Fresh
@@ -12340,10 +12425,14 @@ Set-Location $repo
 "update exit: $LASTEXITCODE"
 "old meta: $(Test-Path (Join-Path $repo 'obsidian\.codewiki\notes.jsonl'))"
 "new meta: $(Test-Path (Join-Path $repo 'obsidian\.codelore'))"
-"notes: $(@(Get-ChildItem (Join-Path $repo 'obsidian') -Recurse -File -Filter *.md).Count)"
+$mdFiles = @(Get-ChildItem (Join-Path $repo 'obsidian') -Recurse -File -Filter *.md)
+"md files in obsidian: $($mdFiles.Count) ($(($mdFiles | ForEach-Object { $_.Name }) -join ', '))"
 $global:LASTEXITCODE = 0
 '@).Replace('{{REPO}}', $repo).Replace('{{OLD}}', $guestTarget)
-        $notesMade = if ($made.Output -match "notes: (\d+)") { [int]$Matches[1] } else { 0 }
+        # The count of every .md file in the folder, the measure the checks below use in every step. (The
+        # first run read "notes: (\d+)" here, which is the older version's own summary line "notes: 1 total"
+        # (the notes the sync counts), not the files in the folder: 1 against the folder's 2.)
+        $notesMade = if ($made.Output -match "md files in obsidian: (\d+)") { [int]$Matches[1] } else { 0 }
         $oldMade = $made.Output -match "init exit: 0" -and $made.Output -match "(?m)^update exit: 0" -and $made.Output -match "old meta: True" -and $made.Output -match "new meta: False" -and $notesMade -gt 0
         if (-not $oldMade) { throw "the older version did not make an old wiki: $($made.Output)" }
         # The older version goes; the candidate takes its place.
@@ -12390,13 +12479,26 @@ $global:LASTEXITCODE = 0
         if ($out -notmatch "update in place exit: 0") { $problems += "codelore update on the old wiki did not exit 0" }
         if ($out -notmatch "after update in place: codewiki=True codelore=False") { $problems += "the update in place changed the metadata folder" }
         if ($out -notmatch "migrate exit: 0") { $problems += "codelore migrate-vault did not exit 0" }
-        if ($out -notmatch "after migrate: codewiki=False codelore=True; notes $notesMade; changed 0; notes.jsonl True") { $problems += "migrate-vault did not leave .codelore with every note unchanged" }
+        # The files in the folder at each step, all counted the same way (the guest script's Get-Notes).
+        $notesAt = {
+            param($Step)
+            $line = [regex]::Match($out, "(?m)^" + [regex]::Escape($Step) + ": [^\r\n]*?\bnotes (\d+)")
+            if ($line.Success) { [int]$line.Groups[1].Value } else { -1 }
+        }
+        $nBefore = & $notesAt "before"
+        $nSynced = & $notesAt "after update in place"
+        $nMigrated = & $notesAt "after migrate"
+        $nLast = & $notesAt "after update"
+        if ($nBefore -ne $notesMade) { $problems += "codelore found $nBefore notes in the folder, the older version left $notesMade" }
+        if ($nSynced -lt $notesMade) { $problems += "the update in place left $nSynced notes of the $notesMade the older version made" }
+        if ($out -notmatch "after migrate: codewiki=False codelore=True; notes $nSynced; changed 0; notes.jsonl True" -or $nSynced -lt 0) { $problems += "migrate-vault did not leave .codelore with every note unchanged (notes before it $nSynced, after it $nMigrated)" }
         if ($out -notmatch "update after migrate exit: 0") { $problems += "codelore update after the migration did not exit 0" }
         if ($out -notmatch "after update: codewiki=False codelore=True") { $problems += "the update after the migration brought back .codewiki or lost .codelore" }
+        if ($nLast -ne $nMigrated) { $problems += "the update after the migration left $nLast notes, the migrated wiki had $nMigrated" }
         if ($out -notmatch "migrate again exit: 0") { $problems += "migrate-vault of an already migrated wiki did not exit 0" }
-        Add-Result -Id "RB4" -Title "A wiki made by CodeWiki is read in place and migrated" -Expect "an old wiki of $notesMade notes with only obsidian\.codewiki: opened by the app and registered; synced in place without a .codelore; migrate-vault renames the folder with the notes unchanged; the next sync works" `
+        Add-Result -Id "RB4" -Title "A wiki made by CodeWiki is read in place and migrated" -Expect "an old wiki of $notesMade note files (.md in the folder, counted the same way at every step) with only obsidian\.codewiki: opened by the app and registered; synced in place without a .codelore and without losing a note; migrate-vault renames the folder and leaves the same files with the same content (changed 0); the next sync works and keeps their number" `
             -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a) -Output ("made by the older version:`n" + $made.Output + "`n--- CodeLore`n" + $out).Trim() `
-            -Observed "the older version made $notesMade notes with init and update (exit 0, .codewiki only); the app then opened the folder (registered: $($registered.Count)); $(($out -split "`n" | Where-Object { $_ -match '^(before|after|update|migrate)' }) -join ' | '); $(if ($problems) { $problems -join '; ' } else { 'read in place, migrated, synced again' }); read the screenshot: the CodeLore window on rb-wiki's home note, with its notes in the sidebar and no error banner"
+            -Observed "the older version made $notesMade note files with init and update (exit 0, .codewiki only; its own summary line says 'notes: N total', a different count); note files by step: older $notesMade, codelore first read $nBefore, in place $nSynced, migrated $nMigrated, synced again $nLast; the app then opened the folder (registered: $($registered.Count)); $(($out -split "`n" | Where-Object { $_ -match '^(before|after|update|migrate)' }) -join ' | '); $(if ($problems) { $problems -join '; ' } else { 'read in place, migrated, synced again' }); read the screenshot: the CodeLore window on rb-wiki's home note, with its notes in the sidebar and no error banner"
     } finally {
         Reset-SetupGuest -Final
         Use-NewNames -Fresh

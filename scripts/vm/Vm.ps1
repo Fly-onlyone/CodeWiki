@@ -652,6 +652,35 @@ if (`$h -ne [IntPtr]::Zero) {
     }
 }
 
+# The window that has the keyboard focus in the guest right now: its process's name and its title,
+# without touching anything (the same GetForegroundWindow that Get-GuestWindowInfo asks about the app's
+# own window). Returns null when no window has it (a locked or switching desktop). A case that sends keys
+# and must know whether the app could receive them records this right before them.
+function Get-GuestForeground {
+    $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script @"
+$script:GuestTypes
+if (-not ('VmTest.Foreground' -as [type])) {
+    Add-Type -Namespace VmTest -Name Foreground -MemberDefinition '
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int count);
+'
+}
+`$h = [VmTest.Windows]::GetForegroundWindow()
+if (`$h -eq [IntPtr]::Zero) { "foreground=none" } else {
+    `$owner = [uint32]0
+    [void][VmTest.Windows]::GetWindowThreadProcessId(`$h, [ref]`$owner)
+    `$program = Get-Process -Id `$owner -ErrorAction SilentlyContinue
+    `$text = New-Object System.Text.StringBuilder 256
+    [void][VmTest.Foreground]::GetWindowText(`$h, `$text, 256)
+    "foreground=`$(`$program.ProcessName)|`$(`$text.ToString())"
+}
+"@
+    if ($run.Output -match '(?m)^foreground=none') { return $null }
+    if ($run.Output -notmatch '(?m)^foreground=([^|\r\n]*)\|([^\r\n]*)') {
+        throw "could not read the guest's foreground window: $($run.Output) $($run.Stderr)"
+    }
+    [pscustomobject]@{ Process = $Matches[1]; Title = $Matches[2].Trim() }
+}
+
 # Move and size a program's main window so that its client area (what the app
 # draws in) is at -Left, -Top with the given size, in screen pixels: the same
 # layout on screens of different sizes. Returns the window as Get-GuestWindowInfo does.

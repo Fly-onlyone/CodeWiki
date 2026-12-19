@@ -39,14 +39,16 @@ pub const LOG_DIR_ENV: &str = "CODELORE_LOG_DIR";
 /// `trace` or `off`.
 pub const LEVEL_ENV: &str = "CODELORE_LOG";
 
-/// The folder of the log files: `CODELORE_LOG_DIR` when set, otherwise
-/// `<data dir>/logs`.
+/// The folder of the log files: `CODELORE_LOG_DIR` (or the legacy
+/// `CODEWIKI_LOG_DIR`) when set, otherwise `<data dir>/logs`.
 pub fn dir() -> PathBuf {
-    dir_from(std::env::var_os(LOG_DIR_ENV))
+    dir_in(|name| std::env::var_os(name), data_dir)
 }
 
-fn dir_from(value: Option<OsString>) -> PathBuf {
-    match value.filter(|value| !value.is_empty()) {
+/// [`dir`], with the environment read through `env` and the data folder
+/// given by `data_dir`, which is asked only when no variable names a folder.
+fn dir_in(env: impl Fn(&str) -> Option<OsString>, data_dir: impl FnOnce() -> PathBuf) -> PathBuf {
+    match crate::env::var_os_with("LOG_DIR", env) {
         Some(value) => {
             let dir = PathBuf::from(value);
             // A program this one starts may run in another folder.
@@ -58,7 +60,11 @@ fn dir_from(value: Option<OsString>) -> PathBuf {
 
 /// The log file of program `name`: `<log dir>/<name>.log`.
 pub fn path(name: &str) -> PathBuf {
-    dir().join(format!("{name}.log"))
+    path_in(&dir(), name)
+}
+
+fn path_in(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("{name}.log"))
 }
 
 /// Open the log at `path` for appending, creating its folder, after moving it
@@ -275,9 +281,13 @@ pub fn level_name(level: LevelFilter) -> &'static str {
 /// The level `CODELORE_LOG` names, when it names one. It wins over a level
 /// the program would choose itself.
 pub fn level_in_env() -> Option<LevelFilter> {
-    std::env::var(LEVEL_ENV)
-        .ok()
-        .and_then(|value| level_named(&value))
+    level_in(|name| std::env::var(name).ok())
+}
+
+/// [`level_in_env`], with the environment read through `env`: `CODELORE_LOG`,
+/// else the legacy `CODEWIKI_LOG`.
+fn level_in(env: impl Fn(&str) -> Option<String>) -> Option<LevelFilter> {
+    crate::env::var_with("LOG", env).and_then(|value| level_named(&value))
 }
 
 fn level(default: LevelFilter) -> LevelFilter {
@@ -473,23 +483,84 @@ mod tests {
 
     #[test]
     fn each_program_has_its_own_file_in_the_logs_folder() {
-        let app = path("app");
+        let dir = std::env::temp_dir().join("codelore-logs");
+        let app = path_in(&dir, "app");
         assert_eq!(app.file_name().unwrap(), "app.log");
-        assert_eq!(app.parent().unwrap(), dir());
-        assert_ne!(path("app"), path("backend"));
+        assert_eq!(app.parent().unwrap(), dir);
+        assert_ne!(path_in(&dir, "app"), path_in(&dir, "backend"));
+    }
+
+    /// The environment `vars` describes, with `LOG_DIR` named by its suffix.
+    fn log_dir_env(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<OsString> {
+        let vars: Vec<(String, OsString)> = vars
+            .iter()
+            .map(|(name, value)| (name.to_string(), OsString::from(value)))
+            .collect();
+        move |name| {
+            vars.iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.clone())
+        }
     }
 
     #[test]
     fn the_folder_is_the_data_folder_unless_the_environment_names_one() {
-        assert_eq!(dir_from(None), data_dir().join("logs"));
-        assert_eq!(dir_from(Some(OsString::new())), data_dir().join("logs"));
+        let data = std::env::temp_dir().join("codelore-data-for-logs");
+        let data_dir = || data.clone();
+        assert_eq!(dir_in(log_dir_env(&[]), data_dir), data.join("logs"));
+        assert_eq!(
+            dir_in(log_dir_env(&[(LOG_DIR_ENV, "")]), data_dir),
+            data.join("logs")
+        );
         // A relative folder is fixed against the working folder, so that a
         // program started from here writes to the same place.
-        let relative = dir_from(Some("logs".into()));
+        let relative = dir_in(log_dir_env(&[(LOG_DIR_ENV, "logs")]), data_dir);
         assert!(relative.is_absolute(), "{}", relative.display());
         assert_eq!(relative, std::env::current_dir().unwrap().join("logs"));
         let absolute = std::env::temp_dir().join("codelore-logs");
-        assert_eq!(dir_from(Some(absolute.clone().into())), absolute);
+        let named = absolute.to_str().unwrap();
+        assert_eq!(
+            dir_in(log_dir_env(&[(LOG_DIR_ENV, named)]), data_dir),
+            absolute
+        );
+        // The legacy name works alone; the new one wins over it.
+        let old = std::env::temp_dir().join("codewiki-logs");
+        let old_named = old.to_str().unwrap();
+        assert_eq!(
+            dir_in(log_dir_env(&[("CODEWIKI_LOG_DIR", old_named)]), data_dir),
+            old
+        );
+        assert_eq!(
+            dir_in(
+                log_dir_env(&[(LOG_DIR_ENV, named), ("CODEWIKI_LOG_DIR", old_named)]),
+                data_dir
+            ),
+            absolute
+        );
+    }
+
+    #[test]
+    fn the_level_is_read_under_the_new_name_then_the_legacy_one() {
+        let env = |vars: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                vars.iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| value.to_string())
+            }
+        };
+        assert_eq!(
+            level_in(env(&[("CODEWIKI_LOG", "debug")])),
+            Some(LevelFilter::Debug)
+        );
+        assert_eq!(
+            level_in(env(&[("CODELORE_LOG", "warn"), ("CODEWIKI_LOG", "debug")])),
+            Some(LevelFilter::Warn)
+        );
+        assert_eq!(
+            level_in(env(&[("CODELORE_LOG", ""), ("CODEWIKI_LOG", "trace")])),
+            Some(LevelFilter::Trace)
+        );
+        assert_eq!(level_in(env(&[])), None);
     }
 
     #[test]

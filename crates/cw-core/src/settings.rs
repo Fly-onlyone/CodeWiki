@@ -172,9 +172,27 @@ pub const RETIRED_VARIABLES: [&str; 6] = [
     "CODELORE_CLIPROXY_KEY",
 ];
 
-/// The setting an environment variable names.
+/// The retired variables of [`RETIRED_VARIABLES`] that `env` has set, by the
+/// name they are set under: a `CODELORE_` one is retired under its legacy
+/// `CODEWIKI_` name too. A blank value counts as unset.
+pub fn retired_in_use(env: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let set = |name: &str| env(name).is_some_and(|value| !value.trim().is_empty());
+    RETIRED_VARIABLES
+        .into_iter()
+        .filter_map(|variable| {
+            std::iter::once(variable.to_string())
+                .chain(crate::env::legacy_name(variable))
+                .find(|name| set(name))
+        })
+        .filter(|name| key(name).is_none())
+        .collect()
+}
+
+/// The setting an environment variable names, by its name or, for a
+/// `CODELORE_` variable, by its legacy `CODEWIKI_` name.
 pub fn key(env: &str) -> Option<Key> {
-    ALL.into_iter().find(|key| key.env == env)
+    ALL.into_iter()
+        .find(|key| key.env == env || crate::env::legacy_name(key.env).as_deref() == Some(env))
 }
 
 /// The setting at `section.field`.
@@ -511,14 +529,14 @@ impl Resolved {
     }
 
     /// Resolve `saved` under the environment `env` reads. A variable that is
-    /// blank counts as not set.
+    /// blank counts as not set; a `CODELORE_` variable is also read under its
+    /// legacy `CODEWIKI_` name ([`crate::env::named_with`]).
     pub fn from_parts(saved: &Settings, env: impl Fn(&str) -> Option<String>) -> Self {
+        let trimmed = |name: &str| env(name).map(|v| v.trim().to_string());
         let entries = ALL
             .into_iter()
             .map(|key| {
-                let from_env = env(key.env)
-                    .map(|v| v.trim().to_string())
-                    .filter(|v| !v.is_empty());
+                let from_env = crate::env::named_with(key.env, trimmed);
                 let entry = match from_env {
                     Some(value) => Entry {
                         value: Some(value),
@@ -699,6 +717,53 @@ mod tests {
         let resolved = Resolved::from_parts(&Settings::default(), no_env);
         assert_eq!(resolved.get("CODELORE_EMBED_MODEL"), None);
         assert_eq!(resolved.source(EMBED_MODEL), Source::Default);
+    }
+
+    #[test]
+    fn a_legacy_variable_still_sets_its_setting_and_the_new_one_wins() {
+        let old = |name: &str| match name {
+            "CODEWIKI_EMBED" => Some("ollama".to_string()),
+            "CODEWIKI_LMSTUDIO_KEY" => Some(SAMPLE_KEY.to_string()),
+            _ => None,
+        };
+        let resolved = Resolved::from_parts(&Settings::default(), old);
+        assert_eq!(resolved.get("CODELORE_EMBED").as_deref(), Some("ollama"));
+        assert_eq!(resolved.source(EMBED_PROVIDER), Source::Env);
+        assert_eq!(resolved.secret_state(LMSTUDIO_KEY), SecretState::Env);
+
+        let both = |name: &str| match name {
+            "CODELORE_EMBED" => Some("lmstudio".to_string()),
+            "CODEWIKI_EMBED" => Some("ollama".to_string()),
+            _ => None,
+        };
+        let resolved = Resolved::from_parts(&Settings::default(), both);
+        assert_eq!(resolved.get("CODELORE_EMBED").as_deref(), Some("lmstudio"));
+
+        // A blank new name counts as unset: the legacy one is read.
+        let blank = |name: &str| match name {
+            "CODELORE_EMBED" => Some("  ".to_string()),
+            "CODEWIKI_EMBED" => Some("ollama".to_string()),
+            _ => None,
+        };
+        let resolved = Resolved::from_parts(&Settings::default(), blank);
+        assert_eq!(resolved.get("CODELORE_EMBED").as_deref(), Some("ollama"));
+
+        assert_eq!(super::key("CODEWIKI_EMBED_MODEL"), Some(EMBED_MODEL));
+        assert_eq!(super::key("CODEWIKI_OPENAI_API_KEY"), None);
+    }
+
+    #[test]
+    fn a_retired_variable_is_retired_under_both_prefixes() {
+        let env = |name: &str| match name {
+            "CODEWIKI_LLM" | "CODELORE_MODEL" | "ANTHROPIC_API_KEY" => Some("x".to_string()),
+            "CODEWIKI_CLIPROXY_URL" => Some(String::new()),
+            _ => None,
+        };
+        assert_eq!(
+            retired_in_use(env),
+            ["CODEWIKI_LLM", "CODELORE_MODEL", "ANTHROPIC_API_KEY"]
+        );
+        assert!(retired_in_use(no_env).is_empty());
     }
 
     #[test]

@@ -120,7 +120,7 @@ static HELD: Mutex<Option<Instance>> = Mutex::new(None);
 /// receives, on another thread, each request a later launch hands over; it
 /// returns whether the app took it.
 pub fn acquire(launch: &Launch, deliver: impl Fn(Request) -> bool + Send + 'static) -> Acquired {
-    if std::env::var(INSTANCE_ENV).is_ok_and(|value| value == "new") {
+    if cw_core::env::var("INSTANCE").is_some_and(|value| value == "new") {
         log::info!("{INSTANCE_ENV}=new: a separate app, whatever is running");
         return Acquired::Separate;
     }

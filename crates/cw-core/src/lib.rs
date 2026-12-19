@@ -4,6 +4,7 @@ pub mod agent_facts;
 pub mod agent_projects;
 pub mod agents_off;
 pub mod auto_explain;
+pub mod env;
 pub mod error;
 pub mod hash;
 pub mod hook_briefed;

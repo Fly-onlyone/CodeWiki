@@ -59,8 +59,22 @@ pub const DEFAULT_TRACES_RATE: f32 = 0.1;
 /// absent.
 pub const CONSENT_FILE: &str = "error_reports.txt";
 
-/// The DSN the build carries, set by the release workflow.
-const BUILT_IN_DSN: Option<&str> = option_env!("CODELORE_SENTRY_DSN");
+/// The DSN the build carries, set by the release workflow:
+/// `CODELORE_SENTRY_DSN` at compile time, else the legacy
+/// `CODEWIKI_SENTRY_DSN`.
+const BUILT_IN_DSN: Option<&str> = pick_dsn(
+    option_env!("CODELORE_SENTRY_DSN"),
+    option_env!("CODEWIKI_SENTRY_DSN"),
+);
+
+/// `new` unless it is missing or empty, else `legacy`: a workflow that has no
+/// DSN to give still sets the variable, empty.
+const fn pick_dsn<'a>(new: Option<&'a str>, legacy: Option<&'a str>) -> Option<&'a str> {
+    match new {
+        Some(dsn) if !dsn.is_empty() => Some(dsn),
+        _ => legacy,
+    }
+}
 
 /// How long the switch, once read, is trusted before it is read again.
 const RECHECK: Duration = Duration::from_secs(5);
@@ -376,6 +390,16 @@ pub fn task_hub() -> Arc<sentry::Hub> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_built_in_dsn_is_the_new_variable_then_the_legacy_one() {
+        use super::pick_dsn;
+        assert_eq!(pick_dsn(Some("new"), Some("old")), Some("new"));
+        assert_eq!(pick_dsn(None, Some("old")), Some("old"));
+        assert_eq!(pick_dsn(Some(""), Some("old")), Some("old"));
+        assert_eq!(pick_dsn(Some(""), None), None);
+        assert_eq!(pick_dsn(None, None), None);
+    }
+
     use super::*;
 
     /// A fresh folder under the system's temporary folder, removed when the

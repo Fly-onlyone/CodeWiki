@@ -10,6 +10,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+cw-core = { path = "../cw-core" }
 hex = "0.4.3"
 log = "0.4"
 semver = "1.0.28"

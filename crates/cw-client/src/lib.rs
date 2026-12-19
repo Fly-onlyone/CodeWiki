@@ -75,7 +75,7 @@ fn process_env(name: &str) -> Option<String> {
 /// The address `CODELORE_URL` names, when it is set. It wins over a saved
 /// backend.
 pub fn env_remote() -> Option<String> {
-    process_env(URL_ENV)
+    cw_core::env::var_with("URL", process_env)
 }
 
 /// Whether clients use a backend in Docker or on another machine, named by
@@ -479,9 +479,9 @@ impl Backend {
         data_dir: &Path,
         env: impl Fn(&str) -> Option<String>,
     ) -> Option<Result<Self, String>> {
-        if let Some(url) = env(URL_ENV) {
+        if let Some(url) = cw_core::env::var_with("URL", &env) {
             return Some(
-                env(TOKEN_ENV)
+                cw_core::env::var_with("TOKEN", &env)
                     .ok_or_else(|| format!("{URL_ENV} is set but {TOKEN_ENV} is not"))
                     .map(|token| {
                         Self::new(url.trim_end_matches('/').to_string(), token, Origin::Env)

@@ -419,18 +419,23 @@ fn backend_skipped(own: &HookPlace, cards: &[&Edited]) -> bool {
         || cw_client::named_url().is_some_and(|url| !cw_client::is_loopback_url(&url))
 }
 
-/// The variable that sets, in milliseconds, how long the hook waits for the
-/// backend's part of a card.
-const BACKEND_BUDGET_ENV: &str = "CODELORE_HOOK_BACKEND_MS";
+/// The suffix of the variable that sets, in milliseconds, how long the hook
+/// waits for the backend's part of a card: `CODELORE_HOOK_BACKEND_MS`.
+const BACKEND_BUDGET_VAR: &str = "HOOK_BACKEND_MS";
 
 /// How long the hook waits in all for the backend's part of a card:
 /// `cw_wiki::briefing::BACKEND_BUDGET`, or the milliseconds that
-/// [`BACKEND_BUDGET_ENV`] names. A busy machine can miss the default, and the
+/// [`BACKEND_BUDGET_VAR`] names. A busy machine can miss the default, and the
 /// card then comes without the importers; the tests that check the importers
 /// set a longer wait so that they do not depend on the machine's load.
 fn backend_budget() -> std::time::Duration {
-    std::env::var(BACKEND_BUDGET_ENV)
-        .ok()
+    backend_budget_in(|name| std::env::var(name).ok())
+}
+
+/// [`backend_budget`], with the environment read through `env`: the
+/// variable's `CODELORE_` name, else its legacy `CODEWIKI_` one.
+fn backend_budget_in(env: impl Fn(&str) -> Option<String>) -> std::time::Duration {
+    cw_core::env::var_with(BACKEND_BUDGET_VAR, env)
         .and_then(|ms| ms.trim().parse().ok())
         .map_or(
             cw_wiki::briefing::BACKEND_BUDGET,
@@ -510,4 +515,36 @@ fn listed_id(listing: &serde_json::Value, root: &std::path::Path) -> Option<Stri
             })
         })
         .and_then(|repo| repo["id"].as_str().map(str::to_string))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::backend_budget_in;
+    use std::time::Duration;
+
+    #[test]
+    fn the_backend_wait_is_read_under_the_new_name_then_the_legacy_one() {
+        let env = |vars: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                vars.iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| value.to_string())
+            }
+        };
+        assert_eq!(
+            backend_budget_in(env(&[("CODEWIKI_HOOK_BACKEND_MS", "1234")])),
+            Duration::from_millis(1234)
+        );
+        assert_eq!(
+            backend_budget_in(env(&[
+                ("CODELORE_HOOK_BACKEND_MS", "5"),
+                ("CODEWIKI_HOOK_BACKEND_MS", "1234")
+            ])),
+            Duration::from_millis(5)
+        );
+        assert_eq!(
+            backend_budget_in(env(&[("CODELORE_HOOK_BACKEND_MS", "")])),
+            cw_wiki::briefing::BACKEND_BUDGET
+        );
+    }
 }

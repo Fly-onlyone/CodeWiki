@@ -412,6 +412,30 @@ fn the_environment_names_the_backend_first() {
 }
 
 #[test]
+fn the_legacy_variables_name_the_backend_and_the_new_ones_win() {
+    let dir = temp_dir("legacy-env");
+    let old = |name: &str| match name {
+        "CODEWIKI_URL" => Some("http://old:7411".to_string()),
+        "CODEWIKI_TOKEN" => Some("old-token".to_string()),
+        _ => None,
+    };
+    let backend = Backend::named(&dir, old).unwrap().unwrap();
+    assert_eq!(backend.url(), "http://old:7411");
+    assert_eq!(backend.origin(), Origin::Env);
+
+    let both = |name: &str| match name {
+        "CODELORE_URL" => Some("http://new:7411".to_string()),
+        "CODEWIKI_URL" => Some("http://old:7411".to_string()),
+        "CODELORE_TOKEN" => Some(String::new()),
+        "CODEWIKI_TOKEN" => Some("old-token".to_string()),
+        _ => None,
+    };
+    let backend = Backend::named(&dir, both).unwrap().unwrap();
+    assert_eq!(backend.url(), "http://new:7411");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_loopback_address_is_told_from_another_machine_by_its_text() {
     for url in [
         "http://127.0.0.1:7411",

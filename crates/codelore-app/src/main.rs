@@ -813,7 +813,7 @@ fn main() {
     // by that factor, so that a window capture can catch an animation half
     // way. Read once, before anything moves.
     mui::motion::speed::set(mui::motion::parse_scale(
-        std::env::var("CODELORE_MOTION_SCALE").ok().as_deref(),
+        cw_core::env::var("MOTION_SCALE").as_deref(),
     ));
     // A release build has no console, so nothing the app or GPUI reports
     // would be kept anywhere: every record at Info and above goes to

@@ -56,9 +56,26 @@ fn withdraw(data_dir: &Path) {
     }
 }
 
+/// The secrets the environment gives the backend, each read under its
+/// `CODELORE_` name, else its legacy `CODEWIKI_` one.
+struct Named {
+    token: Option<String>,
+    webhook_secret: Option<String>,
+}
+
+impl Named {
+    fn from_env(env: impl Fn(&str) -> Option<String>) -> Self {
+        Self {
+            token: cw_core::env::var_with("TOKEN", &env),
+            webhook_secret: cw_core::env::var_with("WEBHOOK_SECRET", &env),
+        }
+    }
+}
+
 pub fn run(host: IpAddr, port: u16) -> Result<()> {
     let data_dir = cw_core::paths::data_dir();
-    let token = match std::env::var(TOKEN_ENV).ok().filter(|t| !t.is_empty()) {
+    let named = Named::from_env(cw_core::settings::process_env);
+    let token = match named.token {
         Some(token) => token,
         // Listening beyond this machine with a token nobody chose would leave
         // the operator unable to connect, and tempts disabling auth.
@@ -72,9 +89,7 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
     let config = ServerConfig {
         data_dir: data_dir.clone(),
         token: token.clone(),
-        webhook_secret: std::env::var(cw_server::WEBHOOK_SECRET_ENV)
-            .ok()
-            .filter(|s| !s.is_empty()),
+        webhook_secret: named.webhook_secret,
         // Only a client on this machine may change the settings.
         settings_writable: host.is_loopback(),
         env: cw_core::settings::process_env,
@@ -103,12 +118,10 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
         }
         Err(e) => log::warn!("could not move off the removed built-in embedder: {e}"),
     }
-    for variable in cw_core::settings::RETIRED_VARIABLES {
-        if std::env::var_os(variable).is_some() && cw_core::settings::key(variable).is_none() {
-            log::warn!(
-                "{variable} is set, but CodeLore no longer reads it; the variable has no effect"
-            );
-        }
+    for variable in cw_core::settings::retired_in_use(cw_core::settings::process_env) {
+        log::warn!(
+            "{variable} is set, but CodeLore no longer reads it; the variable has no effect"
+        );
     }
     // The settings in effect, so that the first line of the log names the
     // embedder the backend really uses.
@@ -151,7 +164,31 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::names_process;
+    use super::{Named, names_process};
+
+    #[test]
+    fn the_token_and_the_webhook_secret_are_read_under_both_names() {
+        let env = |vars: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                vars.iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| value.to_string())
+            }
+        };
+        let old = Named::from_env(env(&[
+            ("CODEWIKI_TOKEN", "old-token"),
+            ("CODEWIKI_WEBHOOK_SECRET", "old-secret"),
+        ]));
+        assert_eq!(old.token.as_deref(), Some("old-token"));
+        assert_eq!(old.webhook_secret.as_deref(), Some("old-secret"));
+        let both = Named::from_env(env(&[
+            ("CODELORE_TOKEN", "new-token"),
+            ("CODEWIKI_TOKEN", "old-token"),
+            ("CODELORE_WEBHOOK_SECRET", ""),
+        ]));
+        assert_eq!(both.token.as_deref(), Some("new-token"));
+        assert_eq!(both.webhook_secret, None);
+    }
 
     #[test]
     fn a_connection_file_belongs_to_the_process_it_names() {

@@ -38,10 +38,10 @@ pub fn data_dir() -> PathBuf {
 
 /// [`data_dir`], with the environment read through `env`.
 fn data_dir_from(env: impl Fn(&str) -> Option<OsString>) -> PathBuf {
-    let var = |name: &str| env(name).filter(|value| !value.is_empty());
-    if let Some(dir) = var(DATA_DIR_ENV) {
+    if let Some(dir) = crate::env::var_os_with("DATA_DIR", &env) {
         return PathBuf::from(dir);
     }
+    let var = |name: &str| env(name).filter(|value| !value.is_empty());
     if let Some(local) = var("LOCALAPPDATA") {
         return PathBuf::from(local).join(APP_FOLDER);
     }
@@ -134,6 +134,15 @@ mod tests {
             data_dir_from(env_of(&local)),
             PathBuf::from(r"C:\Users\me\AppData\Local").join(APP_FOLDER)
         );
+
+        // The legacy variable works alone, and the new one wins over it.
+        let legacy = [
+            ("CODEWIKI_DATA_DIR", r"D:\old"),
+            ("LOCALAPPDATA", r"C:\Users\me\AppData\Local"),
+        ];
+        assert_eq!(data_dir_from(env_of(&legacy)), PathBuf::from(r"D:\old"));
+        let both = [(DATA_DIR_ENV, r"D:\new"), ("CODEWIKI_DATA_DIR", r"D:\old")];
+        assert_eq!(data_dir_from(env_of(&both)), PathBuf::from(r"D:\new"));
 
         let xdg = [("XDG_DATA_HOME", "/home/me/.data")];
         assert_eq!(

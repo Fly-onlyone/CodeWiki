@@ -208,6 +208,21 @@ fn builtin_from_env(name: &str) -> Option<String> {
     (name == "CODELORE_EMBED").then(|| "builtin".to_string())
 }
 
+/// The same, under the name the variable had before CodeLore was renamed.
+fn legacy_model_from_env(name: &str) -> Option<String> {
+    (name == "CODEWIKI_EMBED_MODEL").then(|| "old-env-model".to_string())
+}
+
+#[tokio::test]
+async fn a_setting_given_by_its_legacy_variable_counts_as_given_by_the_environment() {
+    let h = Harness::with_config(Some(SECRET), true, legacy_model_from_env);
+    let settings = h.get("/v1/settings").await;
+    assert_eq!(settings["embed"]["model"]["value"], "old-env-model");
+    assert_eq!(settings["embed"]["model"]["source"], "env");
+    let (status, _) = h.refused(json!({ "embed": { "model": "other" } })).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
 #[tokio::test]
 async fn a_built_in_embedder_named_by_the_environment_says_it_was_removed() {
     let h = Harness::with_config(Some(SECRET), true, builtin_from_env);

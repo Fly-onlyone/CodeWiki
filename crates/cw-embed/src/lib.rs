@@ -27,10 +27,10 @@ use std::time::Duration;
 use cw_core::{Error, Result};
 use serde_json::{Value, json};
 
-/// Environment variable selecting the embedder.
-pub const EMBED_ENV: &str = "CODELORE_EMBED";
-/// Model name for the HTTP embedders.
-pub const EMBED_MODEL_ENV: &str = "CODELORE_EMBED_MODEL";
+/// Environment variable selecting the embedder: the setting's.
+pub const EMBED_ENV: &str = cw_core::settings::EMBED_PROVIDER.env;
+/// Model name for the HTTP embedders: the setting's.
+pub const EMBED_MODEL_ENV: &str = cw_core::settings::EMBED_MODEL.env;
 /// The embedders a user can choose, in the order a page lists them.
 pub const PROVIDERS: [&str; 8] = [
     "local",
@@ -555,10 +555,10 @@ impl Server {
     pub fn url_env(self) -> &'static str {
         match self {
             Self::OpenAi => "OPENAI_BASE_URL",
-            Self::LmStudio => "CODELORE_LMSTUDIO_URL",
-            Self::LlamaCpp => "CODELORE_LLAMACPP_URL",
-            Self::Lemonade => "CODELORE_LEMONADE_URL",
-            Self::MistralRs => "CODELORE_MISTRALRS_URL",
+            Self::LmStudio => cw_core::settings::LMSTUDIO_URL.env,
+            Self::LlamaCpp => cw_core::settings::LLAMACPP_URL.env,
+            Self::Lemonade => cw_core::settings::LEMONADE_URL.env,
+            Self::MistralRs => cw_core::settings::MISTRALRS_URL.env,
         }
     }
 
@@ -566,9 +566,9 @@ impl Server {
     pub fn key_env(self) -> Option<&'static str> {
         match self {
             Self::OpenAi => Some("OPENAI_API_KEY"),
-            Self::LmStudio => Some("CODELORE_LMSTUDIO_KEY"),
-            Self::LlamaCpp => Some("CODELORE_LLAMACPP_KEY"),
-            Self::Lemonade => Some("CODELORE_LEMONADE_KEY"),
+            Self::LmStudio => Some(cw_core::settings::LMSTUDIO_KEY.env),
+            Self::LlamaCpp => Some(cw_core::settings::LLAMACPP_KEY.env),
+            Self::Lemonade => Some(cw_core::settings::LEMONADE_KEY.env),
             Self::MistralRs => None,
         }
     }
@@ -787,7 +787,16 @@ impl Embedder for OpenAiEmbedder {
 const OLLAMA_DEFAULT_URL: &str = "http://127.0.0.1:11434";
 
 fn env(name: &str) -> Option<String> {
-    std::env::var(name).ok().filter(|v| !v.trim().is_empty())
+    env_in(name, |name| std::env::var(name).ok())
+}
+
+/// The setting `name` names, from the environment `lookup` reads: a
+/// `CODELORE_` variable falls back to its legacy `CODEWIKI_` name. Blank
+/// counts as unset.
+fn env_in(name: &str, lookup: impl Fn(&str) -> Option<String>) -> Option<String> {
+    cw_core::env::named_with(name, |name| {
+        lookup(name).filter(|value| !value.trim().is_empty())
+    })
 }
 
 /// The embedder for a local model server. It has no default model: what a
@@ -871,6 +880,30 @@ mod tests {
     fn sim(a: &str, b: &str) -> f32 {
         let e = LocalEmbedder::default();
         similarity(&e.embed_one(a), &e.embed_one(b))
+    }
+
+    #[test]
+    fn the_environment_is_read_under_the_new_names_then_the_legacy_ones() {
+        let env = |vars: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                env_in(name, |name| {
+                    vars.iter()
+                        .find(|(key, _)| *key == name)
+                        .map(|(_, value)| value.to_string())
+                })
+            }
+        };
+        let old = env(&[("CODEWIKI_EMBED", "none"), ("CODEWIKI_EMBED_MODEL", "m")]);
+        assert_eq!(old(EMBED_ENV).as_deref(), Some("none"));
+        assert!(from_config(old).unwrap().is_none());
+        let both = env(&[("CODELORE_EMBED", "ollama"), ("CODEWIKI_EMBED", "none")]);
+        assert_eq!(both(EMBED_ENV).as_deref(), Some("ollama"));
+        let blank = env(&[("CODELORE_EMBED", " "), ("CODEWIKI_EMBED", "none")]);
+        assert_eq!(blank(EMBED_ENV).as_deref(), Some("none"));
+        assert_eq!(
+            env(&[("OPENAI_API_KEY", "k")])("OPENAI_API_KEY").as_deref(),
+            Some("k")
+        );
     }
 
     #[test]

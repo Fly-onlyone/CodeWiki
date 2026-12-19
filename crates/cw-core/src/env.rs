@@ -1,0 +1,166 @@
+//! Environment variables of CodeLore, read by their suffix.
+//!
+//! Every variable is `CODELORE_<SUFFIX>`. CodeLore was called CodeWiki, and
+//! its users' environments still name `CODEWIKI_<SUFFIX>`, so a variable is
+//! read under the new name first and under [`LEGACY_PREFIX`] after it. An
+//! empty value counts as unset, under either name.
+
+use std::ffi::OsString;
+
+/// The prefix of CodeLore's environment variables.
+pub const PREFIX: &str = "CODELORE_";
+
+/// The prefix CodeLore's variables had when it was called CodeWiki. Read
+/// after [`PREFIX`]; a later release removes it.
+pub const LEGACY_PREFIX: &str = "CODEWIKI_";
+
+/// `CODELORE_<suffix>`, else `CODEWIKI_<suffix>`, from this process's
+/// environment. A value that is not Unicode counts as unset.
+pub fn var(suffix: &str) -> Option<String> {
+    var_with(suffix, |name| std::env::var(name).ok())
+}
+
+/// [`var`], for a value that need not be Unicode (a path).
+pub fn var_os(suffix: &str) -> Option<OsString> {
+    var_os_with(suffix, |name| std::env::var_os(name))
+}
+
+/// [`var`], with each name read through `lookup`: a test passes its own
+/// environment.
+pub fn var_with(suffix: &str, lookup: impl Fn(&str) -> Option<String>) -> Option<String> {
+    first_set(suffix, lookup, |value: &String| value.is_empty())
+}
+
+/// [`var_os`], with each name read through `lookup`.
+pub fn var_os_with(suffix: &str, lookup: impl Fn(&str) -> Option<OsString>) -> Option<OsString> {
+    first_set(suffix, lookup, |value: &OsString| value.is_empty())
+}
+
+/// The variable a table names in full, such as a setting's
+/// (`cw_core::settings::Key::env`): a `CODELORE_` name is read as [`var_with`]
+/// reads its suffix, with the legacy name after it; any other name
+/// (`OPENAI_API_KEY`) is read as it is. Empty counts as unset.
+pub fn named_with(name: &str, lookup: impl Fn(&str) -> Option<String>) -> Option<String> {
+    match name.strip_prefix(PREFIX) {
+        Some(suffix) => var_with(suffix, lookup),
+        None => lookup(name).filter(|value| !value.is_empty()),
+    }
+}
+
+/// The legacy name of a `CODELORE_` variable: `CODEWIKI_` and the same
+/// suffix. `None` for a name without [`PREFIX`].
+pub fn legacy_name(name: &str) -> Option<String> {
+    name.strip_prefix(PREFIX)
+        .map(|suffix| format!("{LEGACY_PREFIX}{suffix}"))
+}
+
+fn first_set<T>(
+    suffix: &str,
+    lookup: impl Fn(&str) -> Option<T>,
+    empty: impl Fn(&T) -> bool,
+) -> Option<T> {
+    [PREFIX, LEGACY_PREFIX]
+        .into_iter()
+        .find_map(|prefix| lookup(&format!("{prefix}{suffix}")).filter(|value| !empty(value)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env_of<'a>(vars: &'a [(&str, &str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        move |name| {
+            vars.iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| value.to_string())
+        }
+    }
+
+    #[test]
+    fn the_new_name_wins_over_the_legacy_one() {
+        let both = [("CODELORE_URL", "new"), ("CODEWIKI_URL", "old")];
+        assert_eq!(var_with("URL", env_of(&both)).as_deref(), Some("new"));
+    }
+
+    #[test]
+    fn the_legacy_name_works_alone() {
+        let old = [("CODEWIKI_URL", "old")];
+        assert_eq!(var_with("URL", env_of(&old)).as_deref(), Some("old"));
+        assert_eq!(var_with("TOKEN", env_of(&old)), None);
+    }
+
+    #[test]
+    fn an_empty_value_counts_as_unset_under_either_name() {
+        let empty_new = [("CODELORE_URL", ""), ("CODEWIKI_URL", "old")];
+        assert_eq!(var_with("URL", env_of(&empty_new)).as_deref(), Some("old"));
+        let both_empty = [("CODELORE_URL", ""), ("CODEWIKI_URL", "")];
+        assert_eq!(var_with("URL", env_of(&both_empty)), None);
+
+        let os = |vars: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                vars.iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| OsString::from(value))
+            }
+        };
+        assert_eq!(
+            var_os_with(
+                "DATA_DIR",
+                os(&[("CODELORE_DATA_DIR", ""), ("CODEWIKI_DATA_DIR", "D:\\old")])
+            ),
+            Some(OsString::from("D:\\old"))
+        );
+        assert_eq!(
+            var_os_with(
+                "DATA_DIR",
+                os(&[
+                    ("CODELORE_DATA_DIR", "D:\\new"),
+                    ("CODEWIKI_DATA_DIR", "D:\\old")
+                ])
+            ),
+            Some(OsString::from("D:\\new"))
+        );
+        assert_eq!(
+            var_os_with("DATA_DIR", os(&[("CODELORE_DATA_DIR", "")])),
+            None
+        );
+    }
+
+    #[test]
+    fn a_name_in_full_falls_back_only_when_it_is_codelores() {
+        let vars = [("CODEWIKI_EMBED", "ollama"), ("OPENAI_API_KEY", "k")];
+        assert_eq!(
+            named_with("CODELORE_EMBED", env_of(&vars)).as_deref(),
+            Some("ollama")
+        );
+        assert_eq!(
+            named_with("OPENAI_API_KEY", env_of(&vars)).as_deref(),
+            Some("k")
+        );
+        assert_eq!(named_with("OPENAI_BASE_URL", env_of(&vars)), None);
+        assert_eq!(
+            named_with("OPENAI_API_KEY", env_of(&[("OPENAI_API_KEY", "")])),
+            None
+        );
+    }
+
+    #[test]
+    fn the_legacy_name_has_the_same_suffix() {
+        assert_eq!(
+            legacy_name("CODELORE_EMBED_MODEL").as_deref(),
+            Some("CODEWIKI_EMBED_MODEL")
+        );
+        assert_eq!(legacy_name("OPENAI_API_KEY"), None);
+    }
+
+    #[test]
+    fn the_constants_of_cw_core_carry_the_prefix() {
+        for (suffix, name) in [
+            ("DATA_DIR", crate::paths::DATA_DIR_ENV),
+            ("LOG_DIR", crate::logs::LOG_DIR_ENV),
+            ("LOG", crate::logs::LEVEL_ENV),
+        ] {
+            assert_eq!(format!("{PREFIX}{suffix}"), name);
+        }
+    }
+}

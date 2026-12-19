@@ -49,9 +49,13 @@ pub const PROGRAMS: [&str; 3] = ["codelore.exe", "codelore-mcp.exe", "codelore-a
 
 /// Address of the GitHub API: [`URL_ENV`] when set, otherwise GitHub's.
 pub fn api_base() -> String {
-    std::env::var(URL_ENV)
-        .ok()
-        .filter(|url| !url.is_empty())
+    api_base_in(|name| std::env::var(name).ok())
+}
+
+/// [`api_base`], with the environment read through `env`: [`URL_ENV`], else
+/// its legacy `CODEWIKI_` name.
+fn api_base_in(env: impl Fn(&str) -> Option<String>) -> String {
+    cw_core::env::var_with("UPDATE_URL", env)
         .map(|url| url.trim_end_matches('/').to_string())
         .unwrap_or_else(|| GITHUB_API.to_string())
 }
@@ -144,6 +148,32 @@ pub fn relaunch(install: &Path, args: &[OsString]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_api_address_is_read_under_the_new_name_then_the_legacy_one() {
+        let env = |vars: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                vars.iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| value.to_string())
+            }
+        };
+        assert_eq!(
+            super::api_base_in(env(&[("CODEWIKI_UPDATE_URL", "http://old/")])),
+            "http://old"
+        );
+        assert_eq!(
+            super::api_base_in(env(&[
+                (super::URL_ENV, "http://new"),
+                ("CODEWIKI_UPDATE_URL", "http://old")
+            ])),
+            "http://new"
+        );
+        assert_eq!(
+            super::api_base_in(env(&[(super::URL_ENV, "")])),
+            super::GITHUB_API
+        );
+    }
+
     use super::*;
 
     #[test]

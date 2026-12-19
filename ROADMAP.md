@@ -1,4 +1,4 @@
-# CodeWiki roadmap
+# CodeLore roadmap (formerly CodeWiki)
 
 Status as of 2026-12-18. "Verified" means covered by automated tests or by a live run recorded here or in `spikes/VERDICTS.md`. "Seen" means checked by eye on a window-only screenshot. 
 

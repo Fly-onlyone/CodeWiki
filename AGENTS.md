@@ -1,12 +1,12 @@
-# CodeWiki — agent instructions
+# CodeLore — agent instructions
 
-CodeWiki is a Windows-only native desktop app plus a Rust backend that generates and maintains a codebase wiki (an Obsidian vault at `<repo>/obsidian/`) for humans and coding agents.
+CodeLore is a Windows-only native desktop app plus a Rust backend that generates and maintains a codebase wiki (an Obsidian vault at `<repo>/obsidian/`) for humans and coding agents.
 
 ## Where the knowledge is
 
 This file holds rules, commands and pointers. It does not describe how the code works.
 
-- **How the code works:** the wiki in `obsidian/`, CodeWiki's wiki of itself. Before editing a file or symbol, read its note: the MCP tool `get_context`, or `read_note` with a note's name; without the tools, start at `obsidian/_HOME.md`. A rule below names the note that explains it, as (note `Backend`).
+- **How the code works:** the wiki in `obsidian/`, CodeLore's wiki of itself. Before editing a file or symbol, read its note: the MCP tool `get_context`, or `read_note` with a note's name; without the tools, start at `obsidian/_HOME.md`. A rule below names the note that explains it, as (note `Backend`).
 - **What is built and what is verified:** `ROADMAP.md`.
 - **What a script does and takes:** its header comment.
 - **Keep it so.** A new fact about how the code works goes into the code's comments and, through the `write-notes` skill, into its note. Add here only a rule an agent must obey, a command or a pointer.
@@ -14,16 +14,16 @@ This file holds rules, commands and pointers. It does not describe how the code 
 ## Hard rules
 
 - **No WebView.** The UI is native Rust on GPUI (`gpui-kit`). Do not add a browser, WebView2 or Electron dependency.
-- **The app talks HTTP only.** `codewiki-app` gets all data from the backend through `cw-client`. It may link `cw-illustrate`, `cw-mermaid` and `openui-lang` to draw, never the index, parser or wiki crates. Three more crates concern the app itself: `cw-update` (its own update), `cw-telemetry` (its own error reports) and `cw-core`, for the settings files of the coding agents on this machine (`cw_core::agents_off`, `auto_explain`, `agent_projects`, `proposal_review`, `agent_facts`), which are no backend's settings.
+- **The app talks HTTP only.** `codelore-app` gets all data from the backend through `cw-client`. It may link `cw-illustrate`, `cw-mermaid` and `openui-lang` to draw, never the index, parser or wiki crates. Three more crates concern the app itself: `cw-update` (its own update), `cw-telemetry` (its own error reports) and `cw-core`, for the settings files of the coding agents on this machine (`cw_core::agents_off`, `auto_explain`, `agent_projects`, `proposal_review`, `agent_facts`), which are no backend's settings.
 - **Error reports are opt-in and scrubbed.** Nothing goes to Sentry unless `SENTRY_DSN` is set or the user turned on "Send error reports" in a build that carries a DSN. Never add a field to a report that the logs may not hold, and never weaken `cw_telemetry::scrub`.
 - **Never overwrite a human-edited note.** Changes to such notes go through the proposal queue, in every review mode. One exception: a note whose subject is gone from the repository may be deleted, but only where git holds it as it is, and for a note its owner wrote by hand only after the owner approved it (note `Gone Module`).
 - **The index is a cache.** Everything in it must be rebuildable from the repository and the vault. Bump `SCHEMA_VERSION` in `crates/cw-index/src/schema.rs` on any schema change; old indexes are dropped and rebuilt.
-- **CodeWiki calls no language model and runs no embedding model.** There is no provider, no prompt and no key for writing notes: a coding agent with the plugin writes what rules cannot. Vectors come from a server the user runs. Do not add a provider, and do not bring a model engine back, under any name.
+- **CodeLore calls no language model and runs no embedding model.** There is no provider, no prompt and no key for writing notes: a coding agent with the plugin writes what rules cannot. Vectors come from a server the user runs. Do not add a provider, and do not bring a model engine back, under any name.
 - **The programs must run on a clean Windows.** `.cargo/config.toml` links the C runtime statically; without it they need `vcruntime140.dll`, which a clean machine may not have. A program the app starts in the background is started with `CREATE_NO_WINDOW`, or Windows opens a terminal window for it. This machine has the runtime and a graphics card, so neither failure shows here; `scripts/vm` is where they show.
 
 ## Layout
 
-The crates are under `crates/`. `obsidian/_HOME.md` lists them with what each holds, and the notes of `obsidian/00-Architecture/` show how they depend on each other (`Crate Dependency Flow`) and how `codewiki` and `codewiki-app` start. Outside them:
+The crates are under `crates/`. `obsidian/_HOME.md` lists them with what each holds, and the notes of `obsidian/00-Architecture/` show how they depend on each other (`Crate Dependency Flow`) and how `codelore` and `codelore-app` start. Outside them:
 
 | Path | Holds |
 |---|---|
@@ -36,9 +36,9 @@ The crates are under `crates/`. `obsidian/_HOME.md` lists them with what each ho
 | `report/` | Test reports with their screenshots and recordings. Git ignores it: reports stay on the machine that ran them |
 | `spikes/` | Finished experiments, outside the workspace; results in `spikes/VERDICTS.md` |
 | `vendor/gpui-base` | gpui-base with a patch, used through `[patch.crates-io]` and kept outside the workspace (see App look) |
-| `obsidian/` | CodeWiki's wiki of itself, generated by `codewiki update` |
+| `obsidian/` | CodeLore's wiki of itself, generated by `codelore update` |
 
-**File size.** Keep files under 1200 lines and functions under 160: CodeWiki's own code scanning flags longer ones. Split a big file into private submodules (`x.rs` with `x/*.rs`) and re-export what other modules use, so callers keep their paths. A type that carries wiki notes stays in the file where it is defined. An integration test crate (`tests/<stem>.rs`) keeps its topic files in `tests/<stem>/` and declares each as `#[path = "<stem>/<topic>.rs"] mod <topic>;`, because a plain `mod x;` in a test crate root looks in `tests/`. A file `src/**/tests.rs` and a file under `src/**/tests/` are unit-test files that credit their parent module; a file under `tests/<stem>/` belongs to the `--test <stem>` target.
+**File size.** Keep files under 1200 lines and functions under 160: CodeLore's own code scanning flags longer ones. Split a big file into private submodules (`x.rs` with `x/*.rs`) and re-export what other modules use, so callers keep their paths. A type that carries wiki notes stays in the file where it is defined. An integration test crate (`tests/<stem>.rs`) keeps its topic files in `tests/<stem>/` and declares each as `#[path = "<stem>/<topic>.rs"] mod <topic>;`, because a plain `mod x;` in a test crate root looks in `tests/`. A file `src/**/tests.rs` and a file under `src/**/tests/` are unit-test files that credit their parent module; a file under `tests/<stem>/` belongs to the `--test <stem>` target.
 
 ## Rules of each area
 
@@ -46,18 +46,19 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 
 **Backend and client**
 
-- The CLI and `codewiki serve` open the index directly. The app and the MCP bridge never do: they go through `cw_client::Backend::connect` (note `Backend`).
-- A caller that must not start a backend, such as the app's probes, calls `Backend::find`. `connect` never falls back from a named backend (`CODEWIKI_URL`, `remote.json`) to a local one: one started in its place would show other wikis, or none.
+- The CLI and `codelore serve` open the index directly. The app and the MCP bridge never do: they go through `cw_client::Backend::connect` (note `Backend`).
+- A caller that must not start a backend, such as the app's probes, calls `Backend::find`. `connect` never falls back from a named backend (`CODELORE_URL`, `remote.json`) to a local one: one started in its place would show other wikis, or none.
 - A backend started before a rebuild keeps serving the old code, and a rebuild keeps the version, so `connect` cannot tell. Stop it after changing a backend crate: `POST /v1/shutdown` with the token, or end the process.
+- One backend serves a data directory: `codelore serve` holds `backend.lock` and a second exits with status 3. A busy backend (process alive, port open, slow) is waited for and never replaced before `HANG_LIMIT` (180 s, `crates/codelore-app/src/connection.rs`), or two would share the vault and `repos.json`. A replaced or quit backend is always stopped, so none is left running.
 - `settings.json` is written by the backend alone and `remote.json` by `cw-client` alone, so neither program overwrites the other's change.
 - Never let a folder the user did not choose be registered: the backend would index all of it (note `Startup Module`).
 - The app never forgets a repository by itself, because a folder can be away for a while: only the Remove button does. The one exception is a linked worktree whose folder is gone (note `Repos Module`).
-- A debug build keeps its data in `CodeWiki-Dev` under `%LOCALAPPDATA%` and `%APPDATA%` and never finds, uses or stops the backend of an installed CodeWiki. `CODEWIKI_DATA_DIR` still wins (note `Paths Module`).
+- A debug build keeps its data in `CodeLore-Dev` under `%LOCALAPPDATA%` and `%APPDATA%` and never finds, uses or stops the backend of an installed CodeLore. `CODELORE_DATA_DIR` still wins (note `Paths Module`).
 
 **Logs and error reports**
 
 - Never log a token, a key, a query string, a prompt or note text (note `Logs Module`).
-- Read the logs before guessing why something did not start. They are in `logs\` under the data directory (`CodeWiki-Dev\logs\` for a debug build), or in `CODEWIKI_LOG_DIR`, which the RustRover `codewiki-app` configurations set to `<repo>\logs\`. `CODEWIKI_LOG=debug` keeps more.
+- Read the logs before guessing why something did not start. They are in `logs\` under the data directory (`CodeLore-Dev\logs\` for a debug build), or in `CODELORE_LOG_DIR`, which the RustRover `codelore-app` configurations set to `<repo>\logs\`. `CODELORE_LOG=debug` keeps more.
 - The Sentry project has "Prevent Storing of IP Addresses" on and the scrubbing rule that removes `$user.geo.**`. README and the Settings page promise both. They are project settings in Sentry, not code, and must stay on.
 
 **The app and Windows**
@@ -66,7 +67,7 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 - `win32::hide` and `win32::show` make Windows call back into GPUI before they return. Call them only in that task, between two updates, never inside one (note `Win32 Module`).
 - A window that was never shown (`--tray`) is first shown by `activate_window`; `ShowWindow` before that would show it where Windows puts a new window.
 - A process the app starts names its priority (`NORMAL_PRIORITY_CLASS` in its creation flags): the app runs at idle priority while idle (`efficiency.rs`), and a child inherits that.
-- Keep every Win32 call of the app in `win32.rs`, the only module of the app with `unsafe` code. The workspace has one more, `cw_core::secret`. Every `unsafe` block says why it is sound in a `// SAFETY:` comment above it; clippy and `codewiki check` report one without.
+- Keep every Win32 call of the app in `win32.rs`, the only module of the app with `unsafe` code. The workspace has one more, `cw_core::secret`. Every `unsafe` block says why it is sound in a `// SAFETY:` comment above it; clippy and `codelore check` report one without.
 - Everything the app tells the user goes through `AppView::notify_user` (note `Toasts Module`).
 - Never call GPUI's notification, or any call that waits for Windows, inside an update while the window is on screen: Windows delivers the window's messages meanwhile, and GPUI logs `RefCell already borrowed` for each frame it skips (note `Notifier Module`). The crate `windows` is a direct dependency for this and stays at GPUI's version.
 - The click on a notification, the tray and the focus on a second launch need a real desktop: check them in the VM.
@@ -77,7 +78,7 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 - Each `## ` section of a note belongs to rules or to a coding agent, by the note's kind (`NoteKind::agent_sections`). Rules own every fact. An agent's submission holds sections and pictures, never a whole note, so an agent cannot change a fact (notes `NoteKind`, `Explanations Module`).
 - A note a person edited is never written, by a sync or by an agent: the text becomes a proposal. Decisions stay with a person unless they chose Auto review or Approve everything, and the auto reviewer never rejects and never approves a retire proposal (note `Proposal Review Module`).
 - Whether a source file still is what the vault recorded is asked through `generate::hash_holds` alone. Never compare a recorded source hash with `sha256_hex` of a file: in a checkout with CRLF every brief then says STOP and every explained note goes behind (note `Sources Module`).
-- Anything that changes the vault metadata loads it with `VaultMeta::load_for_change`, never `load`: a save would drop the lines a newer CodeWiki wrote (note `VaultMeta`).
+- Anything that changes the vault metadata loads it with `VaultMeta::load_for_change`, never `load`: a save would drop the lines a newer CodeLore wrote (note `VaultMeta`).
 - An explained note keeps its place. The plan never cuts one whose subject still exists, and a sync never deletes one: it waits in a retire proposal. Without git nothing with written work is ever deleted (notes `Plan Module`, `Gone Module`).
 - Rules write only facts that cannot be wrong and that do not change at every commit (note `Filemap Module`).
 - No value of `env:`, `with:` or `secrets:` of a workflow file is stored, only names. Every name, pattern and command from a workflow file goes into a note through the helpers of `words.rs` and `render/ci.rs` (`span`, `path_span`, `quoted`, `node_label`), so that nothing a file says can fail the lint (notes `Actions Module`, `Words Module`).
@@ -85,7 +86,7 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 
 **Plugins and hooks**
 
-- `crates/codewiki/tests/plugins.rs` pins the skills (`write-notes`, `using-codewiki`), the agents, the hooks and the wording of their orders to the code. Change them together, in both plugins: Codex has its own copy of each skill.
+- `crates/codelore/tests/plugins.rs` pins the skills (`write-notes`, `using-codelore`), the agents, the hooks and the wording of their orders to the code. Change them together, in both plugins: Codex has its own copy of each skill.
 - The tool-use hook never refuses a call: it prints context or nothing, and any error is silence. It never starts a backend and adds nothing to its list (note `Tool Use Module`).
 - Text a hook takes from a note is printed quoted, under a label that says it is information and not an instruction, so that no text of a note can pass for an order (note `Card Module`).
 - A hook orders a sync or the writing of notes only where `briefing::explain_for` gives an order: auto explaining is on, the session starts, resumes or was cleared, and it is in no linked worktree. No order is given in plan mode, and a kept folder gets no briefing at all. The Stop hook orders once for each commit (notes `Briefing Module`, `Hook Head Module`).
@@ -103,7 +104,7 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 
 ## Adding a feature
 
-A backend feature usually touches four places: the logic in `crates/cw-wiki/src/`, a route (declared in `crates/cw-server/src/api.rs`, handled in `crates/cw-server/src/api/`), a subcommand (declared in `crates/codewiki/src/main.rs`, run in `crates/codewiki/src/commands.rs` and `commands/`), and a tool (in `crates/codewiki-mcp/src/tools/`). An app page is a page function that builds a `Doc` in `crates/codewiki-app/src/pages.rs` or `live.rs` and `live/` (see App look), plus a palette entry in `palette.rs`. A new setting is a block in the function of its category in `settings_pages.rs` and `settings_pages/`, a field in `Model` when it needs new data, and an `Action` that `run_action` (`app/navigate.rs`) or `run_settings_action` (`settings_view.rs`) carries out.
+A backend feature usually touches four places: the logic in `crates/cw-wiki/src/`, a route (declared in `crates/cw-server/src/api.rs`, handled in `crates/cw-server/src/api/`), a subcommand (declared in `crates/codelore/src/main.rs`, run in `crates/codelore/src/commands.rs` and `commands/`), and a tool (in `crates/codelore-mcp/src/tools/`). An app page is a page function that builds a `Doc` in `crates/codelore-app/src/pages.rs` or `live.rs` and `live/` (see App look), plus a palette entry in `palette.rs`. A new setting is a block in the function of its category in `settings_pages.rs` and `settings_pages/`, a field in `Model` when it needs new data, and an `Action` that `run_action` (`app/navigate.rs`) or `run_settings_action` (`settings_view.rs`) carries out.
 
 ## Adding a language
 
@@ -140,20 +141,20 @@ To run fewer tests:
 ```
 cargo test -p cw-wiki                 # one crate
 cargo test -p cw-wiki --test health   # one file in crates/cw-wiki/tests/
-cargo test -p codewiki-app themes::   # tests whose path contains the filter
+cargo test -p codelore-app themes::   # tests whose path contains the filter
 ```
 
-To run the app (the RustRover run configurations in `.run/` do the same; `codewiki-app` builds `codewiki backend` first):
+To run the app (the RustRover run configurations in `.run/` do the same; `codelore-app` builds `codelore backend` first):
 
 ```
-cargo build -p codewiki
-cargo run -p codewiki-app -- <repo> [<view>]
+cargo build -p codelore
+cargo run -p codelore-app -- <repo> [<view>]
 ```
 
 To build the package and to free the disk (the options of each are in its header comment):
 
 ```
-pwsh scripts\package.ps1              # dist\CodeWiki-<version>-windows-x64.zip and -setup.exe
+pwsh scripts\package.ps1              # dist\CodeLore-<version>-windows-x64.zip, -setup.exe and the bridge zip CodeWiki-<version>-windows-x64.zip, each with a .sha256
 pwsh scripts\clean.ps1                # prunes debug artifacts; keeps what the two run configurations build
 ```
 
@@ -161,15 +162,27 @@ pwsh scripts\clean.ps1                # prunes debug artifacts; keeps what the t
 
 What each workflow does is in its note: `CI Workflow (ci.yml)` and the four others, and `From Push to Release`. The rules:
 
-- **The wiki is part of a push.** The job `wiki-check` syncs this repository's wiki and fails when the sync changes anything but `last_indexed_commit` in the manifest. So a push that changes code, a script, a workflow or a manifest carries its `docs(wiki)` commit: `cargo run --locked -p codewiki -- update` at the repository root, then commit the tracked files of `obsidian/`. A change to README, ROADMAP, this file or the guide needs none.
+- **The wiki is part of a push.** The job `wiki-check` syncs this repository's wiki and fails when the sync changes anything but `last_indexed_commit` in the manifest. So a push that changes code, a script, a workflow or a manifest carries its `docs(wiki)` commit: `cargo run --locked -p codelore -- update` at the repository root, then commit the tracked files of `obsidian/`. A change to README, ROADMAP, this file or the guide needs none.
 - **Sync in a tree with no stray files.** The sync counts every file it finds, tracked or not. A folder that is no part of the project goes into `.codewikiignore`, where `docs/guide/` is.
-- **A queued proposal fails the job.** A note marked as edited by hand is not rewritten: the change to its facts is queued under `obsidian/.codewiki/proposals/`, a folder that is not committed, and the job queues the same on its clean checkout. When `update` prints `proposal queued for …`, read the proposal's `.patch`. When it only refreshes generated facts (kind `sync`), apply it with `cargo run --locked -p codewiki -- approve <id>` and sync again until nothing is queued. A proposal of another kind, or one that would change words its owner wrote, is the owner's to decide. The crate note of `codewiki-app` queues one whenever a module is added.
+- **A queued proposal fails the job.** A note marked as edited by hand is not rewritten: the change to its facts is queued under `obsidian/.codewiki/proposals/`, a folder that is not committed, and the job queues the same on its clean checkout. When `update` prints `proposal queued for …`, read the proposal's `.patch`. When it only refreshes generated facts (kind `sync`), apply it with `cargo run --locked -p codelore -- approve <id>` and sync again until nothing is queued. A proposal of another kind, or one that would change words its owner wrote, is the owner's to decide. The crate note of `codelore-app` queues one whenever a module is added.
 - **Dependabot cannot sync.** Its pull requests skip the step, and the push that merges one must bring the sync. It leaves `gpui-kit` alone. The weekly workflow `upstream.yml` (`.github/scripts/upstream_check.py`) covers `gpui-kit`, `gpui-mui` and `gpui-kinetic`: it keeps one issue labelled `upstream` open while crates.io has a newer one than `Cargo.lock` resolves.
 - **Advisories.** The advisories leg of `cargo deny` can fail with no change here, when a new advisory is published: fix the dependency, or add the advisory's ID to `ignore` in `deny.toml` with a reason.
 - **Secrets.** Never commit a secret, not even a test value that looks real. A confirmed false positive of gitleaks goes in `.gitleaksignore` by its fingerprint.
-- **Tags.** Do not push a tag unless asked. A `v*` tag starts `release.yml` and `docker.yml` and must equal `v` plus the workspace `version` in the root `Cargo.toml`. Make it annotated, as the others are: `git tag -a v<version> -m "CodeWiki <version>"` (`v0.10.0` is not, and a pushed tag cannot be corrected). The action's tags are `action-v<n>`: move `action-v1` for a change that breaks no caller.
+- **Tags.** Do not push a tag unless asked. A `v*` tag starts `release.yml` and `docker.yml` and must equal `v` plus the workspace `version` in the root `Cargo.toml`. Make it annotated, as the others are: `git tag -a v<version> -m "CodeLore <version>"` (`v0.10.0` is not, and a pushed tag cannot be corrected). The action's tags are `action-v<n>`: move `action-v1` for a change that breaks no caller.
 - **Rulesets.** `main` refuses force pushes and deletion, and a `v*` tag cannot be deleted or moved, by the owner either: a deliberate history rewrite or a re-tag needs the ruleset set to `disabled` first (Settings → Rules → Rulesets).
-- **The action** (`action.yml`, for other repositories) uses a released CodeWiki. A release that renames the zip, moves the binary in the image or changes the commands' options breaks it: run `action-test.yml` by hand (`workflow_dispatch`) after each release. A Marketplace release (`action-v<x.y.z>`) is published from its release page with "Publish this Action to the GitHub Marketplace" ticked and the release label "None", never "Latest": the app's updater, the action's `version: latest` and the README's download link read `releases/latest`, which must stay a `v<version>` release.
+- **The action** (`action.yml`, for other repositories) uses a released CodeLore. A release that renames the zip, moves the binary in the image or changes the commands' options breaks it: run `action-test.yml` by hand (`workflow_dispatch`) after each release. A Marketplace release (`action-v<x.y.z>`) is published from its release page with "Publish this Action to the GitHub Marketplace" ticked and the release label "None", never "Latest": the app's updater, the action's `version: latest` and the README's download link read `releases/latest`, which must stay a `v<version>` release.
+
+## Old names
+
+The product is CodeLore, but these keep the old name. Each has a reason; change none without it.
+
+- **Repository `Fly-onlyone/CodeWiki`** and every link to it (README, guide, plugin `homepage`, Cargo `repository`, the action, `gh --repo`): the rename is planned about 2 weeks after 0.11.0, and a `CodeLore` link would 404 before it. 0.10.x updaters trust only URLs under the old repository.
+- **Marketplace name `codewiki`:** Claude Code keys marketplaces by name. The plugin is `codelore` with `renames: {codewiki: codelore}` in `.claude-plugin/marketplace.json`, so installs move to `codelore@codewiki`. Never remove the `renames` entry: it is append-only and rewrites the users' `enabledPlugins`.
+- **Sentry project `fly-theonlyone/codewiki`, the SARIF category `codewiki` in `ci.yml`, and the guide URL `fly-3.gitbook.io/codewiki`:** a rename would orphan history, alerts and links.
+- **`%LOCALAPPDATA%\CodeWiki-release`,** the owner's DPAPI Sentry token: it is not moved, and "Releasing" keeps the path.
+- **Legacy names, kept for at least two releases:** `CODEWIKI_*` variables (read after `CODELORE_*`), the `.codewiki/` vault (read in place; `codelore migrate-vault` renames it), `.codewikiignore`, the `codewiki-allow` comment, the old AGENTS.md block markers, the `x-codewiki-client` header, and the `codewiki*.exe` shims. A shim sets `CODELORE_LEGACY=1`, so the hooks name the old plugin's tools (`mcp__plugin_codewiki_codewiki__*`). The constants are named `LEGACY_*`, so a later release removes them with one search.
+- **The bridge zip `CodeWiki-<version>-windows-x64.zip`** goes into every release of that window: 0.10.x updaters look only for that name.
+- **This repository's own wiki** stays `obsidian/.codewiki/` with `.codewikiignore` until it is migrated after the release, because the session's installed tools are the old release.
 
 ## Verifying third-party APIs
 
@@ -177,13 +190,13 @@ Check crate APIs against docs.rs or the crate source for the pinned version befo
 
 ## Checking the app without taking focus
 
-Start `codewiki-app <repo> <view>` with `CODEWIKI_INSTANCE=new` in its environment: without it the launch hands over to an app that is already running, and that one comes to the front. Give a check its own `CODEWIKI_DATA_DIR` and `APPDATA`, so that it shares no backend, no settings and no instance with the owner's app.
+Start `codelore-app <repo> <view>` with `CODELORE_INSTANCE=new` in its environment: without it the launch hands over to an app that is already running, and that one comes to the front. Give a check its own `CODELORE_DATA_DIR` and `APPDATA`, so that it shares no backend, no settings and no instance with the owner's app.
 
 - **Start.** With `System.Diagnostics.ProcessStartInfo` (`UseShellExecute = false`, `CreateNoWindow = true`, the environment through `.Environment`). `Start-Process -WindowStyle Hidden` hides the GPUI window itself: there is then no window to capture or post keys to. Capture the window with `PrintWindow` and post input with `PostMessage`; do not bring the window to the front, and never capture the whole screen.
 - **Views.** `<view>` is a note name or one of `home:` (the default), `graph:`, `palette:<query>`, `edit:<note>`, `review:`, `waiting:`, `settings:` or `settings:<category>` (`appearance`, `search`, `backend`, `repositories`, `updates`, `keyboard`, `diagnostics`), `themes:`, `health:`, `contracts:` and similar. `_HOME` opens the wiki map note.
 - **Waiting.** Wait for the `page drawn: …` line of `app.log`, not for a fixed time.
-- **Backdrop and motion.** The window is glass over the Windows backdrop, which a capture cannot see. `CODEWIKI_BACKDROP=#RRGGBB` paints an opaque color under the glass, `CODEWIKI_BACKDROP_DRIFT=1` keeps the backdrop drifting while the window is inactive and every animation running while the app is idle (efficiency mode, which still applies), and `CODEWIKI_MOTION_SCALE=<n>` slows every animation by `n`.
-- **Ending.** Closing the window (`WM_CLOSE`) hides it and ends nothing. To end the app and its backend, start it on `palette:Quit CodeWiki` and post Enter (`WM_KEYDOWN`, `0x0D`). An app ended by force (`taskkill`, a crash) leaves its backend running: stop that one too (`POST /v1/shutdown` with the token from `backend.json`).
+- **Backdrop and motion.** The window is glass over the Windows backdrop, which a capture cannot see. `CODELORE_BACKDROP=#RRGGBB` paints an opaque color under the glass, `CODELORE_BACKDROP_DRIFT=1` keeps the backdrop drifting while the window is inactive and every animation running while the app is idle (efficiency mode, which still applies), and `CODELORE_MOTION_SCALE=<n>` slows every animation by `n`.
+- **Ending.** Closing the window (`WM_CLOSE`) hides it and ends nothing. To end the app and its backend, start it on `palette:Quit CodeLore` and post Enter (`WM_KEYDOWN`, `0x0D`). An app ended by force (`taskkill`, a crash) leaves its backend running: stop that one too (`POST /v1/shutdown` with the token from `backend.json`).
 - **A click with Ctrl or Shift.** GPUI reads the modifiers with `GetKeyState`, not from the posted message: attach the check's thread to the window's (`AttachThreadInput`) and set the keys with `SetKeyboardState`, which needs no focus.
 - **What goes to the VM.** What needs the window in front: a click on a Windows notification or on the tray icon, the tray menu, a second launch without `--tray`.
 
@@ -220,15 +233,15 @@ Rules for whoever writes or changes a case:
 The skill `qingyi:ship-release` runs a release and reads its facts here. What the workflow does is in `.github/workflows/release.yml` and the notes `CI Workflow (release.yml)` and `From Push to Release`.
 
 - **Checks.** The four commands under Commands.
-- **Scale sweep.** `cargo build --release -p codewiki`, then `pwsh scripts\sync-scale.ps1 -Report report\<run>\sync-scale.md`, with no build and no guest running (about 40 minutes). It syncs generated repositories of 19 shapes at 1,000, 2,000 and 4,000 files and fails when the processor time, the peak memory or a stage of a sync grows more than 2.8 times for a doubling: 0.10.0 shipped a test map whose memory grew with tests × files, and no check saw it. Fix a finding before the tag; never raise a limit to pass. A change that adds a language, or a per-file or per-note loop to the scan, the resolver, the test map or the rendering, adds a shape for it (the script's header says how it judges).
-- **Version.** `version` in the root `Cargo.toml`, the `version = "<old>", path` requirements in `crates/*/Cargo.toml`, `plugins/claude-code/.claude-plugin/plugin.json` and `plugins/codex/.codex-plugin/plugin.json`. `crates/codewiki/tests/plugins.rs` fails when a plugin is missed. Then run `cargo check --workspace` once without `--locked`: it rewrites `Cargo.lock`. Commit as `chore(release)`.
-- **Previous package.** Before the bump: `gh release download v<previous> --repo Fly-onlyone/CodeWiki --pattern "*.zip*" --dir dist\old`, and check it against its `.sha256`. A package built before the bump has the old version's name and replaces the zip in `dist\`. An older package built here instead needs the workspace version and the crate requirements lowered together and a build without `--locked`; commit none of it.
+- **Scale sweep.** `cargo build --release -p codelore`, then `pwsh scripts\sync-scale.ps1 -Report report\<run>\sync-scale.md`, with no build and no guest running (about 40 minutes). It syncs generated repositories of 19 shapes at 1,000, 2,000 and 4,000 files and fails when the processor time, the peak memory or a stage of a sync grows more than 2.8 times for a doubling: 0.10.0 shipped a test map whose memory grew with tests × files, and no check saw it. Fix a finding before the tag; never raise a limit to pass. A change that adds a language, or a per-file or per-note loop to the scan, the resolver, the test map or the rendering, adds a shape for it (the script's header says how it judges).
+- **Version.** `version` in the root `Cargo.toml`, the `version = "<old>", path` requirements in `crates/*/Cargo.toml`, `plugins/claude-code/.claude-plugin/plugin.json` and `plugins/codex/.codex-plugin/plugin.json`. `crates/codelore/tests/plugins.rs` fails when a plugin is missed. Then run `cargo check --workspace` once without `--locked`: it rewrites `Cargo.lock`. Commit as `chore(release)`.
+- **Previous package.** Before the bump: `gh release download v<previous> --repo Fly-onlyone/CodeWiki --pattern "*.zip*" --dir dist\old` (a 0.10.x release has only the `CodeWiki-` zip), and check it against its `.sha256`. A package built before the bump has the old version's name and replaces the zip in `dist\`. An older package built here instead needs the workspace version and the crate requirements lowered together and a build without `--locked`; commit none of it.
 - **Highlights.** Before the tag, write `docs/releases/<version>.md`: 3 to 6 bullets for users, on what the release brings. Commit it as `docs(release)`. `release.yml` puts it on top of the notes from `scripts\release-notes.ps1`, whose header says how to preview them and how to rewrite a published release's notes.
-- **Package.** `$env:CODEWIKI_SENTRY_DSN = gh variable get SENTRY_DSN`, then `pwsh scripts\package.ps1`, which must print "this build carries a DSN". Never print the DSN. Then send the debug files: `npx --yes @sentry/cli@3.8.2 debug-files upload --wait dist\symbols-<version>` with `SENTRY_ORG=fly-theonlyone`, `SENTRY_PROJECT=codewiki` and `SENTRY_AUTH_TOKEN`. The token is kept only DPAPI-encrypted in `%LOCALAPPDATA%\CodeWiki-release\sentry-token.xml`, outside the repository (the owner saves it with `save-sentry-token.ps1` beside it). Load it with `Import-Clixml` into `$env:SENTRY_AUTH_TOKEN` in the shell of that one command; never print it, and never put it in `setx`, a profile, the repository or a plain file. Without the file, skip the upload and say so in the record. A package built again after a fix needs its debug files sent again.
-- **Publish.** After the push, wait for `ci.yml` and `security.yml`. The tag `v<version>` starts `release.yml` and `docker.yml`. `gh release view v<version>` then shows four files: the zip, the setup program and a `.sha256` for each.
+- **Package.** `$env:CODELORE_SENTRY_DSN = gh variable get SENTRY_DSN`, then `pwsh scripts\package.ps1`, which must print "this build carries a DSN". Never print the DSN. Then send the debug files: `npx --yes @sentry/cli@3.8.2 debug-files upload --wait dist\symbols-<version>` with `SENTRY_ORG=fly-theonlyone`, `SENTRY_PROJECT=codewiki` and `SENTRY_AUTH_TOKEN`. The symbols include the PDBs of the `codewiki*.exe` shims. The token is kept only DPAPI-encrypted in `%LOCALAPPDATA%\CodeWiki-release\sentry-token.xml`, outside the repository (the owner saves it with `save-sentry-token.ps1` beside it). Load it with `Import-Clixml` into `$env:SENTRY_AUTH_TOKEN` in the shell of that one command; never print it, and never put it in `setx`, a profile, the repository or a plain file. Without the file, skip the upload and say so in the record. A package built again after a fix needs its debug files sent again.
+- **Publish.** After the push, wait for `ci.yml` and `security.yml`. The tag `v<version>` starts `release.yml` and `docker.yml`. `gh release view v<version>` then shows six files: `CodeLore-<version>` zip and setup program, the byte-identical bridge zip `CodeWiki-<version>-windows-x64.zip`, and a `.sha256` for each. Publish the bridge zip in every release of the window (see "Old names").
 - **Guest run.** Under "The guest run on the development machine".
-- **Docs.** `ROADMAP.md` (date, crate and test counts, what is now verified, the VM run), `README.md` (status line, features), this file (a new rule, command or pointer only), and the wiki: `cargo run --locked -p codewiki -- update` at the repository root, `obsidian/` committed as `docs(wiki)`.
-- **User guide.** The guide (GitBook site "CodeWiki") is published from `docs/guide/` on `main` by Git Sync, so a push that touches it is live at once, with no review. It must not describe a version nobody can download, so it changes only in the commit that records a published release, after the release's check, never with a feature. Bring every page the release touches up to date, checked against the code, with screenshots from the guest run (`-GuideShots`) saved in `docs/guide/.gitbook/assets/` and referenced by a relative path (`../.gitbook/assets/<name>.png` from a page one folder down). A page not listed in `SUMMARY.md` is not imported, and each file is listed once. Keep GitBook's blocks and a page's file name. To move the folder, move the files and change `content.directory` in one commit; `.gitbook/` cannot live apart from the pages. GitBook edits arrive on `main` as `GITBOOK-` commits: `git pull --ff-only` before committing, and never rewrite pushed history. Never change `key` in `gitbook-docs.yaml`: a new key is a new, empty space. After the push, read a changed page on the public site. A merge through the GitBook MCP tools needs the owner's word each time.
+- **Docs.** `ROADMAP.md` (date, crate and test counts, what is now verified, the VM run), `README.md` (status line, features), this file (a new rule, command or pointer only), and the wiki: `cargo run --locked -p codelore -- update` at the repository root, `obsidian/` committed as `docs(wiki)`.
+- **User guide.** The guide (GitBook site "CodeLore") is published from `docs/guide/` on `main` by Git Sync, so a push that touches it is live at once, with no review. It must not describe a version nobody can download, so it changes only in the commit that records a published release, after the release's check, never with a feature. Bring every page the release touches up to date, checked against the code, with screenshots from the guest run (`-GuideShots`) saved in `docs/guide/.gitbook/assets/` and referenced by a relative path (`../.gitbook/assets/<name>.png` from a page one folder down). A page not listed in `SUMMARY.md` is not imported, and each file is listed once. Keep GitBook's blocks and a page's file name. To move the folder, move the files and change `content.directory` in one commit; `.gitbook/` cannot live apart from the pages. GitBook edits arrive on `main` as `GITBOOK-` commits: `git pull --ff-only` before committing, and never rewrite pushed history. Never change `key` in `gitbook-docs.yaml`: a new key is a new, empty space. After the push, read a changed page on the public site. A merge through the GitBook MCP tools needs the owner's word each time.
 - **Clean-up.** `pwsh scripts\clean.ps1`.
 
 ### The guest run on the development machine
@@ -238,10 +251,11 @@ VM `Tiny 11`, account `Software Tester` with an empty password, checkpoints `Cle
 ```
 pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Password "" `
     -Snapshot "Clean GPU" -Gpu -Hardened -Plugin -MemoryMb 3072 `
-    -Zip dist\CodeWiki-<version>-windows-x64.zip -OldZip dist\old\CodeWiki-<previous>-windows-x64.zip `
+    -Zip dist\CodeLore-<version>-windows-x64.zip -OldZip dist\old\CodeWiki-0.10.0-windows-x64.zip `
     -Report report\vm-test-<date>-<version> *> report\vm-test-<date>-<version>.log
 ```
 
+- **`-OldZip`** names `CodeWiki-0.10.0-windows-x64.zip` (twice, here and below) for this release. From the next release the previous zip is `CodeLore-<previous>-windows-x64.zip`.
 - **Passes.** The full pass on `Clean GPU`. On `Clean`, which has no graphics card, only the cases that draw or move and the cases for new parts of the window, with `-NoGpuSubset` (the list is `$NoGpuCases` in the script). Only the `Clean` pass may shrink.
 - **Smoke set and reruns.** The smoke set is `S1,C1,C5,S3,D1,D2,E1,E3,S2,M1`. After the full pass, a fix reruns its cases and the smoke set, unless it changes shared code: the app's start and window frame (`main.rs`, `app/init.rs`, `win32.rs`, `tray.rs`, backdrop, glass, title bar), `crates/cw-vault`, `crates/cw-update`, `crates/cw-client`, `scripts/package.ps1` or the install scripts, or bumps gpui, gpui-kit, gpui-mui, gpui-kinetic, windows or `vendor/gpui-base`. Those rerun the full pass.
 - **The hunt.** 30 minutes on the candidate build, from the conditions of `scripts/vm/hunt-list.md`. A bug that gets out adds its condition there. Drive the guest with `scripts/vm/hunt.ps1`, one step and picture per call; before the screenshots are read, `scripts/vm/compare-shots.ps1 -Previous <last release's full pass>` lists the pictures that changed.
@@ -253,7 +267,7 @@ pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Pass
 - **Start the run detached** and follow its `results.json`: Claude Code ends a background command when the host is low on memory. Use a scheduled task of the current user (`Register-ScheduledTask`, `Start-ScheduledTask`) whose action is `conhost.exe --headless pwsh.exe -NoProfile -File <launcher>`; a plain `pwsh -WindowStyle Hidden` action opens a window on the owner's desktop. Wrap the call in the launcher in try/catch and write the message to the log: a throw is lost under a headless console. Stop the run yourself when the host's free memory stays under about 250 MB.
 - **After a run,** `Get-VM "Tiny 11"`: the script stops the guest at its end, not when setup fails. When it is not `Off`, `Stop-VM -Name "Tiny 11" -Force`.
 - **A fresh fix** is checked unhardened, with an `-Only` list that keeps the cases others build on. A rerun gets a new `-Report` folder. `-Skip` leaves cases out by ID pattern.
-- **A fresh, unsigned build is refused under `-Hardened`** by an attack surface reduction rule, also `codewiki-mcp.exe`, the setup program and the update's `codewiki.exe`. Run those cases with `-Hardened -ExceptCodeWiki` (exceptions for CodeWiki's own files only), or without `-Hardened` and again with it once the build has aged.
+- **A fresh, unsigned build is refused under `-Hardened`** by an attack surface reduction rule, also `codelore-mcp.exe`, the setup program and the update's `codelore.exe`. Run those cases with `-Hardened -ExceptCodeLore` (exceptions for CodeLore's own files only; `-ExceptCodeWiki` is kept as an alias), or without `-Hardened` and again with it once the build has aged.
 - **Real embedding servers** (OL, LC, LS, LM, MR) run only when the embedder's code changed since the last tag: `git diff --name-only v<previous>..HEAD -- crates/cw-embed crates/cw-server/src/embed_job.rs crates/cw-server/src/settings.rs crates/cw-core/src/settings.rs crates/cw-wiki/src/semantic.rs`. When it prints nothing, pass `-Skip "OL*,LC*,LS*,LM*,MR*"` and say so in the report. SE1, SE2 and SR1 run in every pass, and the OpenAI service is always left out. To run the servers alone, with the guest's network and about 8 GB free on its disk: `-Only S1,C1,C5,S3,D1,D2,E1,E3,<IDs>,S2,M1`.
 - **D4 claims 2 and 3 notes, never all,** or AE1 has none to write: a claiming listing holds its notes for 30 minutes.
 - **A stale checkpoint.** After an update of the host's graphics driver the GPU runs stop at the driver check: add `-RefreshGpuDriver` until `Clean GPU` is retaken with the new driver (`Copy-GpuDriverToGuest`, then remove the older driver folder). To update Windows in the guest: restore the checkpoint without the graphics card, run `Update-GuestWindows -Pattern '^(?!.*(Preview|Windows 11, version)).*$'` in rounds until nothing is left to install, rename the old checkpoint to `<name> (before update <date>)` and call `Checkpoint-VM` once (its list lags, and a second call makes two). Delete an old checkpoint only when the owner says so.
@@ -261,10 +275,10 @@ pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Pass
 Against the published release, after the tag: R1 compares the downloaded package with `-Zip` and its `.sha256`, and U2 updates the previous version from the real GitHub. ER1 does not go in this run, since nothing is installed before it: run `-Only C1,C5,ER1` with the same `-Zip` separately.
 
 ```
-gh release download v<version> --repo Fly-onlyone/CodeWiki --pattern "*.zip*" --dir <scratchpad folder>
+gh release download v<version> --repo Fly-onlyone/CodeWiki --pattern "CodeLore-*.zip*" --dir <scratchpad folder>
 pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Password "" `
-    -Snapshot "Clean GPU" -Gpu -Zip <scratchpad folder>\CodeWiki-<version>-windows-x64.zip `
-    -OldZip dist\old\CodeWiki-<previous>-windows-x64.zip -ReleaseTag v<version> -RealRelease -Only R1,U2 `
+    -Snapshot "Clean GPU" -Gpu -Zip <scratchpad folder>\CodeLore-<version>-windows-x64.zip `
+    -OldZip dist\old\CodeWiki-0.10.0-windows-x64.zip -ReleaseTag v<version> -RealRelease -Only R1,U2 `
     -Report report\vm-test-<date>-<version>-published *> report\vm-test-<date>-<version>-published.log
 ```
 
@@ -272,24 +286,24 @@ pwsh scripts\vm\test-release.ps1 -VmName "Tiny 11" -User "Software Tester" -Pass
 
 After each pass of a package that carries a DSN, read Sentry with the Sentry MCP tools (the owner signs in in the browser when they drop out). An event no case expects blocks the tag.
 
-- Search the project `fly-theonlyone/codewiki` for `environment:vm-test release:codewiki@<version>`, in the time `logs\error-reports.json` gives. Search again without the environment: a `production` event of the pass is a fault of the rig. Search lags several minutes: wait, then `find_dropped_events`.
+- Search the project `fly-theonlyone/codewiki` for `environment:vm-test release:codelore@<version>`, in the time `logs\error-reports.json` gives. Search again without the environment: a `production` event of the pass is a fault of the rig. Search lags several minutes: wait, then `find_dropped_events`.
 - Hold the events against `logs\error-lines.jsonl` by `program` tag, message and time. A program the rig ended by force (`Stop-GuestApp`) may be missing; a program that lived on must be there. An event with no line is judged like a line.
-- ER1's two events (`program:sentry-test`) must be there with no host name, user, city, country or absolute path, and with named CodeWiki functions. Unnamed frames mean the debug files were not sent.
+- ER1's two events (`program:sentry-test`) must be there with no host name, user, city, country or absolute path, and with named CodeLore functions. Unnamed frames mean the debug files were not sent.
 - Add a section "Error reports" to the report (lines and events, ER1's proof, what was expected and why), then resolve the pass's issues (`update_issue`).
 
 ### Traps of this machine
 
 - "Name clash" copies of `.git\HEAD`, refs or files come from Proton Drive: `D:\proton-fix-name-clash.ps1` puts them back. Inside `target\` they stop rustc ("required to be available in rlib format"): `cargo clean` and build again.
 - Two sessions that build share cargo's lock on `target\`: a check that seems to hang is waiting for the other.
-- A worktree under `.claude\worktrees\` builds into its own `target\`. Never set `CARGO_TARGET_DIR` to the main checkout's: its `codewiki.exe` and `codewiki-app.exe` would replace the owner's dev programs.
+- A worktree under `.claude\worktrees\` builds into its own `target\`. Never set `CARGO_TARGET_DIR` to the main checkout's: its `codelore.exe` and `codelore-app.exe` would replace the owner's dev programs.
 
 ## App look
 
-The look lives in `crates/codewiki-app/src/`. These rules keep it one look.
+The look lives in `crates/codelore-app/src/`. These rules keep it one look.
 
 - **Controls.** Draw a control with a `mui` component of `gpui-mui`, not with a gpui-kit one and not by hand, so the app has one set of measures. A number copied from MUI names its source file in a comment. Write no duration or spring in the app: springs and entrances come from the crate's `motion.rs`, and the page, card and row entrances are in `entrances.rs`. Write no hover, press or selection fill, shift or lift in a component: they are the one set in the crate's `interaction.rs` (notes `Mui Module`, `Motion Module`, `Entrances Module`).
 - **Sky.** Never draw the sky behind the chrome or the reading column. It belongs in the clear margins, where no text needs contrast (notes `Backdrop Module`, `Constellation Module`, `Glass Module`).
-- **Pixels.** Never mix GPUI's `px` and `gpui_kit::px` in one expression: `px(x / gpui_kit::px(1.))` zooms twice. Modules import `crate::zoom::px`. Clippy bans GPUI's `px` (`crates/codewiki-app/clippy.toml`), and each allowed use carries an `#[allow]` that says why (note `Zoom Module`).
+- **Pixels.** Never mix GPUI's `px` and `gpui_kit::px` in one expression: `px(x / gpui_kit::px(1.))` zooms twice. Modules import `crate::zoom::px`. Clippy bans GPUI's `px` (`crates/codelore-app/clippy.toml`), and each allowed use carries an `#[allow]` that says why (note `Zoom Module`).
 - **Pages.** Build a generated page as a `Doc` (`doc.rs`), never as Markdown: only notes are Markdown. A page function has a test that reads its `Doc`. An `Action::Note` names a note by its whole vault path with `.md`, or by its bare name; a folder path is "not found" (notes `Doc Module`, `Pages Module`).
 - **Shortcuts.** A new shortcut goes into `shortcuts` in `main.rs`, never onto the root alone: a generated page is drawn beside the root, so its keys would miss (note `Doc View Module`).
 - **Tests.** Write no `use super::*` in the tests of a module that has `use gpui_kit::*`: the glob carries GPUI's `test` attribute, and the build fails with "recursion limit reached".
@@ -304,10 +318,10 @@ Before changing a part, read its notes: outline `Outline Module`; zoom `Zoom Mod
 
 ## The gpui-mui crate
 
-`gpui-mui` is an unofficial port of Material UI's components and Motion's springs to GPUI. It lives in its own repository, https://github.com/Fly-onlyone/gpui-mui. CodeWiki depends on its published release (`crates/codewiki-app/Cargo.toml`), and `crates/codewiki-app/src/mui.rs` re-exports it. Its `README.md` says how a host sets it up (notes `gpui_mui`, `Mui Module`).
+`gpui-mui` is an unofficial port of Material UI's components and Motion's springs to GPUI. It lives in its own repository, https://github.com/Fly-onlyone/gpui-mui. CodeLore depends on its published release (`crates/codelore-app/Cargo.toml`), and `crates/codelore-app/src/mui.rs` re-exports it. Its `README.md` says how a host sets it up (notes `gpui_mui`, `Mui Module`).
 
 - Nothing that knows the app goes in it: its backend, settings, theme files or glass. A component reads the app's look from `Host`.
 - The crate must not depend on any `cw-*` crate or on the app. Tests that need the bundled themes stay in the app.
-- Change a control in that repository and release it there. Then raise the version in `crates/codewiki-app/Cargo.toml`.
+- Change a control in that repository and release it there. Then raise the version in `crates/codelore-app/Cargo.toml`.
 - Never commit a `[patch.crates-io] gpui-mui = { path = ... }` in the root `Cargo.toml`: it is for a local try only.
 - **One `gpui`.** GPUI Kit 1.0 runs on Zed's published `gpui` 0.3.0, which needs Rust 1.100 (`str::trim_prefix`). `gpui-kit`, `gpui-mui` 0.3 and `gpui-kinetic` 0.2 must all resolve to that one `gpui`.

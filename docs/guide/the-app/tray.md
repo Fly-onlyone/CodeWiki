@@ -1,22 +1,22 @@
 ---
-description: Closing the window keeps CodeWiki running. Quit ends it.
+description: Closing the window keeps CodeLore running. Quit ends it.
 icon: window-minimize
 ---
 
 # Tray and closing
 
-Closing the window does not end the app. CodeWiki stays in the notification area (the tray) with its backend, so a coding agent's first call finds a backend that is already running.
+Closing the window does not end the app. CodeLore stays in the notification area (the tray) with its backend, so a coding agent's first call finds a backend that is already running.
 
 ## Closing and quitting
 
 * **Close the window** (the X, or Alt+F4) hides it. Nothing in it is lost: not the page, not unsaved edits.
-* **Quit** ends the app and the local backend it uses. Choose **Quit** in the tray menu, or **Quit CodeWiki** in the command palette (Ctrl+K).
+* **Quit** ends the app and the local backend it uses. Choose **Quit** in the tray menu, or **Quit CodeLore** in the command palette (Ctrl+K).
 
 Quit is refused while a note has unsaved changes. Save or discard them first.
 
-A backend that you named in `CODEWIKI_URL` or saved in Settings → Backend is left running. A coding agent's MCP bridge that shared the local backend starts a new one on its next call.
+A backend that you named in `CODELORE_URL` or saved in Settings → Backend is left running. A coding agent's MCP bridge that shared the local backend starts a new one on its next call.
 
-The first time you close the window, Windows shows a notification: **CodeWiki is still running. Click its icon in the notification area to open it again, right-click the icon to quit.**
+The first time you close the window, Windows shows a notification: **CodeLore is still running. Click its icon in the notification area to open it again, right-click the icon to quit.**
 
 {% hint style="info" %}
 Windows 11 puts a new icon behind the ^ arrow of the taskbar. Drag the icon onto the taskbar to keep it in view.
@@ -26,11 +26,11 @@ If Windows refuses a tray icon, closing the window ends the app.
 
 ## While you work elsewhere
 
-CodeWiki steps aside while nobody uses it. When its window is hidden in the tray or minimized, and when the window has been without the focus and the pointer for 30 seconds, the app puts its own process into Windows' efficiency mode. Task Manager then shows the green leaf beside CodeWiki. The animations of the window stand still for that time.
+CodeLore steps aside while nobody uses it. When its window is hidden in the tray or minimized, and when the window has been without the focus and the pointer for 30 seconds, the app puts its own process into Windows' efficiency mode. Task Manager then shows the green leaf beside CodeLore. The animations of the window stand still for that time.
 
 The app wakes at once when you come back to it: the window in front, the pointer over the window, or a click on the tray icon.
 
-The backend keeps its full speed, so a coding agent that asks CodeWiki is not slowed.
+The backend keeps its full speed, so a coding agent that asks CodeLore is not slowed.
 
 ## The tray icon
 
@@ -42,17 +42,17 @@ The backend keeps its full speed, so a coding agent that asks CodeWiki is not sl
 
 The menu follows the app's theme: it is dark under a dark theme and light under a light one, whatever Windows uses.
 
-![The tray menu: the open repository, its state and the MCP activity, the version, then Open CodeWiki, Update wiki now, Recent repositories, Settings, Check for updates and Quit](../.gitbook/assets/tray-menu.png)
+![The tray menu: the open repository, its state and the MCP activity, the version, then Open CodeLore, Update wiki now, Recent repositories, Settings, Check for updates and Quit](../.gitbook/assets/tray-menu.png)
 
-![The tray menu under a light theme, with the same rows: the repository, Idle, the MCP state, the version, Open CodeWiki, Update wiki now, Recent repositories, Settings, Check for updates and Quit](../.gitbook/assets/tray-menu-light.png)
+![The tray menu under a light theme, with the same rows: the repository, Idle, the MCP state, the version, Open CodeLore, Update wiki now, Recent repositories, Settings, Check for updates and Quit](../.gitbook/assets/tray-menu-light.png)
 
 | Row                     | What it says or does                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | The repository's name   | The open repository, or **No repository open**.                                                                           |
-| What CodeWiki is doing  | For example **Idle**, **Updating wiki** or **Backend not running**.                                                       |
+| What CodeLore is doing  | For example **Idle**, **Updating wiki** or **Backend not running**.                                                       |
 | **MCP: \<state>**       | **active**, **idle (last call \<time> ago)**, **no calls yet** or **unknown**. A call in the last five minutes is active. |
 | The version             | **Update available: \<version>** opens the update, or shows your version when none waits.                                 |
-| **Open CodeWiki**       | Shows the window.                                                                                                         |
+| **Open CodeLore**       | Shows the window.                                                                                                         |
 | **Update wiki now**     | Syncs the open repository. Off when none is open, or while something else is running.                                     |
 | **Recent repositories** | The projects you opened before, up to eight. Click one to open it.                                                        |
 | **Settings**            | Opens [Settings](settings.md).                                                                                            |
@@ -63,12 +63,12 @@ The state shows a wiki update that you, an agent or a git webhook started.
 
 ## Start with Windows
 
-Settings → Appearance → Startup → **Start with Windows** starts CodeWiki in the tray when you sign in, with no window. It is off until you turn it on. It needs an installed copy. The palette has **Start with Windows: turn on** and **turn off**.
+Settings → Appearance → Startup → **Start with Windows** starts CodeLore in the tray when you sign in, with no window. It is off until you turn it on. It needs an installed copy. The palette has **Start with Windows: turn on** and **turn off**.
 
-Uninstalling CodeWiki removes the entry.
+Uninstalling CodeLore removes the entry.
 
 ## Starting it a second time
 
-Starting CodeWiki while it runs does not start a second app. The running app shows its window, on the folder you named if you named one, and the new launch ends. This holds for the Start menu and for `codewiki-app <folder>`.
+Starting CodeLore while it runs does not start a second app. The running app shows its window, on the folder you named if you named one, and the new launch ends. This holds for the Start menu and for `codelore-app <folder>`.
 
 The running app is the same program file. An installed copy and a copy built from source stay apart.

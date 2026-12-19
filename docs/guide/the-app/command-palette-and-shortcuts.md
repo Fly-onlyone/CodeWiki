@@ -29,10 +29,10 @@ Type a few letters of what you want. The list narrows as you type, and shows up 
 | `sidebar`, `details`             | **Toggle sidebar** and **Toggle details pane**.                                                   |
 | `zoom`                           | **Zoom in**, **Zoom out** and **Reset zoom**.                                                     |
 | `open folder`                    | **Open folder…**: open another project.                                                           |
-| `update`                         | **Check for updates**. When one waits, **Update CodeWiki to \<version> and restart** comes first. |
+| `update`                         | **Check for updates**. When one waits, **Update CodeLore to \<version> and restart** comes first. |
 | `animations`                     | **Animations: follow Windows**, **reduced** or **full**.                                          |
 | `logs`                           | **Open logs folder**.                                                                             |
-| `quit`                           | **Quit CodeWiki**. See [Tray and closing](tray.md).                                               |
+| `quit`                           | **Quit CodeLore**. See [Tray and closing](tray.md).                                               |
 
 The reports are **Show hotspots**, **Show ownership**, **Show change coupling**, **Show decisions**, **Show code health**, **Show dead code**, **Show documentation drift**, **Show tests**, **Show coverage**, **Show security findings**, **Show refactoring plan**, **Show workspace**, **Show API contracts** and **Show waiting notes**.
 

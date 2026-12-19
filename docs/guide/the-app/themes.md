@@ -5,7 +5,7 @@ icon: palette
 
 # Themes
 
-CodeWiki comes with twelve themes: eight dark and four light.
+CodeLore comes with twelve themes: eight dark and four light.
 
 ![The theme menu](../.gitbook/assets/theme-menu.png)
 
@@ -40,9 +40,9 @@ Up to 0.7.0 the first four rows were the CodeWiki themes (Violet, Ember, Lagoon 
 
 ## Add your own
 
-Put a theme file into the folder `themes` inside `%APPDATA%\CodeWiki`, in the same JSON format as the bundled ones, and start the app again. Your themes appear in the menu after the bundled ones.
+Put a theme file into the folder `themes` inside `%APPDATA%\CodeLore`, in the same JSON format as the bundled ones, and start the app again. Your themes appear in the menu after the bundled ones.
 
-CodeWiki adjusts the lightness of a theme's colors to its own levels, in the theme's own hues, so that text reads well on the app's glass surfaces. Syntax colors are left as you set them.
+CodeLore adjusts the lightness of a theme's colors to its own levels, in the theme's own hues, so that text reads well on the app's glass surfaces. Syntax colors are left as you set them.
 
 ## The glass and the background graph
 

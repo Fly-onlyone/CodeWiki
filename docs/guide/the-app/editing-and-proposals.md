@@ -1,13 +1,13 @@
 ---
 description: >-
-  Change a note yourself, and decide what happens when CodeWiki wants to change
+  Change a note yourself, and decide what happens when CodeLore wants to change
   it after you.
 icon: pen-to-square
 ---
 
 # Editing and proposals
 
-The wiki is yours to edit. CodeWiki writes the facts of every note, and a coding agent can explain it. Once you change a note, neither CodeWiki nor an agent overwrites it. They ask you instead.
+The wiki is yours to edit. CodeLore writes the facts of every note, and a coding agent can explain it. Once you change a note, neither CodeLore nor an agent overwrites it. They ask you instead.
 
 ## Edit a note
 
@@ -28,9 +28,9 @@ You can also edit the files directly, in Obsidian or any editor. They are plain 
 When the code behind a note changes, an update wants to rewrite the note.
 
 * **A note nobody edited** is rewritten.
-* **A note you edited** is left as it is. The text CodeWiki would have written becomes a **proposal**.
+* **A note you edited** is left as it is. The text CodeLore would have written becomes a **proposal**.
 
-This rule holds everywhere: for **Sync** in the app, for `codewiki update` in a terminal, and for a coding agent's `sync_wiki` tool.
+This rule holds everywhere: for **Sync** in the app, for `codelore update` in a terminal, and for a coding agent's `sync_wiki` tool.
 
 ## Two kinds of proposal
 
@@ -38,7 +38,7 @@ A proposal waits on the [Review](review.md) page until you approve or reject it.
 
 | Kind       | Where it comes from                                                                                                                         |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sync**   | An update. The note's code changed, and this is the text CodeWiki would have written.                                                       |
+| **Sync**   | An update. The note's code changed, and this is the text CodeLore would have written.                                                       |
 | **Agent**  | A coding agent. It explained a note that you edited, and sent its text and pictures. See [Agent-written notes](../agents/writing-notes.md). |
 | **Retire** | A sync. It lists notes you wrote yourself about code that is gone. See below.                                                               |
 
@@ -49,9 +49,9 @@ After you approve an agent's proposal, the note is still yours. An update still 
 From a terminal:
 
 ```
-codewiki proposals
-codewiki approve <id>
-codewiki reject <id>
+codelore proposals
+codelore approve <id>
+codelore reject <id>
 ```
 
 The command line decides one proposal at a time. Deciding several at once is in the app only.
@@ -62,12 +62,12 @@ A coding agent's session-start briefing says how many proposals wait, so the age
 
 ## When the code is gone
 
-A note describes something in the code. When that is deleted, the note describes nothing, and CodeWiki takes it out of the wiki without losing anything you or an agent wrote.
+A note describes something in the code. When that is deleted, the note describes nothing, and CodeLore takes it out of the wiki without losing anything you or an agent wrote.
 
 * **A note nobody wrote in** is deleted with its code.
 * **A note with an agent's explanation or your edits** follows its code when the code only moved. The note moves with it, keeps what was written, and waits for an agent to look again. When it is not clear what moved where, nothing is carried over, and the sync says so.
 * **When the code is gone**, such a note is deleted only after the deletion is committed, and only if git holds the note as it is now. So git can always bring it back. Until then the note stays. The details pane says **What it describes is gone from the repository**, and the note counts as no note of the wiki.
-* **A note you wrote yourself** is about the files it names in backticks, anywhere in its text. When none of them exists any more, CodeWiki never deletes it by itself. All such notes wait in one proposal, **Notes about code that is gone**, on the Review page. Untick the notes you want to keep, then approve. The others are deleted. A note you keep, or all of them if you reject, stays as history and is not proposed again.
+* **A note you wrote yourself** is about the files it names in backticks, anywhere in its text. When none of them exists any more, CodeLore never deletes it by itself. All such notes wait in one proposal, **Notes about code that is gone**, on the Review page. Untick the notes you want to keep, then approve. The others are deleted. A note you keep, or all of them if you reject, stays as history and is not proposed again.
 * **A note that still names a file that exists**, or names no file at all, is left alone. When a file a note names was only moved, the path in the note is updated.
 
 Links to a deleted note become plain words in the notes that stay. A picture only deleted notes showed goes with them.
@@ -81,7 +81,7 @@ The page **Sync complete** lists what became of such notes under **Notes of code
 A decision record says why something is the way it is. Create one with:
 
 ```
-codewiki decisions --new "Use SQLite for the index"
+codelore decisions --new "Use SQLite for the index"
 ```
 
-CodeWiki links a decision to the code it cites and tells you when that code has changed since. `codewiki why <file or symbol>` gathers the decisions, the recorded reasons and the latest commits for one place in the code.
+CodeLore links a decision to the code it cites and tells you when that code has changed since. `codelore why <file or symbol>` gathers the decisions, the recorded reasons and the latest commits for one place in the code.

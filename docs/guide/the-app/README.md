@@ -5,7 +5,7 @@ icon: window
 
 # The app
 
-The desktop app is where you read the wiki, follow the code and review what CodeWiki proposes.
+The desktop app is where you read the wiki, follow the code and review what CodeLore proposes.
 
 * [Home](home.md): open a project, or pick up one you opened before.
 * [Reading notes](reading-notes.md): the sidebar, the toolbar, tabs, zoom and the details pane.
@@ -15,5 +15,5 @@ The desktop app is where you read the wiki, follow the code and review what Code
 * [Review](review.md): decide what happens to the changes that wait for you.
 * [Themes](themes.md): twelve themes, and your own.
 * [Settings](settings.md): appearance, search, backend, repositories, updates, keyboard and diagnostics.
-* [Tray and closing](tray.md): closing the window keeps CodeWiki running.
+* [Tray and closing](tray.md): closing the window keeps CodeLore running.
 * [Notifications and reconnecting](notifications.md): what the app tells you, and what it does when the backend stops answering.

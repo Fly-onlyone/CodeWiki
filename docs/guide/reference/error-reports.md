@@ -5,7 +5,7 @@ icon: shield-halved
 
 # Error reports and privacy
 
-CodeWiki sends nothing about you or your code unless you ask it to.
+CodeLore sends nothing about you or your code unless you ask it to.
 
 ## Turn error reports on
 
@@ -18,7 +18,7 @@ A build that carries no error reporting shows the switch locked: **This build ha
 ## What a report holds
 
 * what failed, and where in the code;
-* the versions of CodeWiki and Windows;
+* the versions of CodeLore and Windows;
 * the log lines just before it.
 
 ## What it does not hold

@@ -9,7 +9,7 @@ icon: bell
 
 ## Notices
 
-When something happens that you may want to know, CodeWiki tells you.
+When something happens that you may want to know, CodeLore tells you.
 
 * **While the window is on screen**, a small notice appears at the bottom right. It shows the app's logo and name, a close button, and a line with an icon, a title and, sometimes, a button. At most three show at once, and each stays about six seconds. A newer notice about the same thing replaces the older one.
 * **While the window is hidden or minimized**, a Windows notification takes its place.
@@ -26,7 +26,7 @@ When something happens that you may want to know, CodeWiki tells you.
 | **\<n> new reviews in \<project>** (or **1 new review**)     | New proposals wait. The button **Open review** opens the [Review](review.md) page.                                         |
 | **Connected to \<server>**                                   | An embedding server that was not running has come up. See [Set up semantic search](../getting-started/semantic-search.md). |
 | **Written to \<note>**, **Approved \<n>**, **Rejected \<n>** | You decided proposals. See [Review](review.md).                                                                            |
-| **CodeWiki is still running**                                | The first time you close the window. See [Tray and closing](tray.md). Windows shows this one.                              |
+| **CodeLore is still running**                                | The first time you close the window. See [Tray and closing](tray.md). Windows shows this one.                              |
 
 The notice about new reviews counts per project. A proposal that replaces one that already waits for the same note counts as new: there is a newer text to review. Your own sync does not raise it. Notices that come while the first is still showing add up. Windows gets at most one such notification a minute for each project.
 
@@ -34,16 +34,16 @@ The Review page keeps up by itself: when a proposal comes, is replaced or is dec
 
 ## When the backend does not answer
 
-The app gets everything from its backend, `codewiki.exe`. It starts one itself when none is running.
+The app gets everything from its backend, `codelore.exe`. It starts one itself when none is running.
 
 ### At start
 
-If the app cannot reach a backend, it shows a page **The backend is not reachable.** It says **CodeWiki keeps trying to connect.** The page has:
+If the app cannot reach a backend, it shows a page **The backend is not reachable.** It says **CodeLore keeps trying to connect.** The page has:
 
 * **Backend log**, with the path of the log and a **Try again** button;
 * **Logs folder**, with an **Open logs folder** button.
 
-![The page The backend is not reachable, with Try again and Open logs folder. The red line at the top names the cause: here the backend program was taken away, so it says codewiki.exe is missing and asks to reinstall CodeWiki.](../.gitbook/assets/offline-page.png)
+![The page The backend is not reachable, with Try again and Open logs folder. The red line at the top names the cause: here the backend program was taken away, so it says codelore.exe is missing and asks to reinstall CodeLore.](../.gitbook/assets/offline-page.png)
 
 When the app reaches the backend, the **Connected** notice shows and the page you wanted opens.
 
@@ -56,7 +56,8 @@ When the backend stops answering, a banner appears above the page: **Backend not
 ![The banner Backend not reachable, reconnecting, above a note](../.gitbook/assets/reconnect-banner.png)
 
 * **A local backend:** the app tries to start a new one, then looks for it again.
-* **A backend on another machine, from `CODEWIKI_URL` or Settings:** the app only looks for it. It never starts a backend in its place.
+* **A busy backend:** when the backend runs but is slow to answer, the banner says **Backend busy, waiting for it to answer…** and the tray shows **Backend busy**. The app waits for it and does not start a second one. Only one backend serves a data folder.
+* **A backend on another machine, from `CODELORE_URL` or Settings:** the app only looks for it. It never starts a backend in its place.
 
 The waits between tries grow: 5, 10, 20 and then 30 seconds. A sign of life from the backend makes the next try due at once.
 

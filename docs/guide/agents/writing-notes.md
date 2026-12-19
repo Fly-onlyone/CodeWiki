@@ -7,11 +7,11 @@ icon: pen-fancy
 
 # Agent-written notes
 
-CodeWiki calls no language model. Writing the wiki needs no API key and no online service.
+CodeLore calls no language model. Writing the wiki needs no API key and no online service.
 
 Two writers write a note, and each has its own sections.
 
-* **CodeWiki's rules** always run. They read your code and never guess. They cost nothing and give the same note on every run. They copy what your comments say, and they list which function calls which. They write the facts: where a thing is, its items, what it depends on and who uses it.
+* **CodeLore's rules** always run. They read your code and never guess. They cost nothing and give the same note on every run. They copy what your comments say, and they list which function calls which. They write the facts: where a thing is, its items, what it depends on and who uses it.
 * **Your coding agent** writes the explanation: what a thing is for, how it works and what can go wrong. It does that through the plugin, with the [Claude Code plugin](claude-code-plugin.md) or the [Codex plugin](codex.md). It reads the note's source files, writes its sections and sends them. It never sends a whole note, so it cannot change a fact.
 
 A wiki that no agent has explained is complete. It is as good as the comments in your code.
@@ -80,15 +80,15 @@ The count follows updates that the app's backend runs. A run on the command line
 
 ## Explain notes yourself
 
-In Claude Code with the plugin, run `/codewiki:write-notes`:
+In Claude Code with the plugin, run `/codelore:write-notes`:
 
 ```
-/codewiki:write-notes                      the first 5 notes that wait
-/codewiki:write-notes waiting 12           the first 12
-/codewiki:write-notes waiting all          every note that waits, 20 at a time
-/codewiki:write-notes 01-Core/cw-parse/    the waiting notes of one folder
-/codewiki:write-notes "Scan Module"        one note
-/codewiki:write-notes changed              the notes about the files you changed
+/codelore:write-notes                      the first 5 notes that wait
+/codelore:write-notes waiting 12           the first 12
+/codelore:write-notes waiting all          every note that waits, 20 at a time
+/codelore:write-notes 01-Core/cw-parse/    the waiting notes of one folder
+/codelore:write-notes "Scan Module"        one note
+/codelore:write-notes changed              the notes about the files you changed
 ```
 
 For each note, Claude reads its source files, writes the sections that are its own and sends them with `submit_note`. Codex does the same with its `write-notes` skill.
@@ -103,7 +103,7 @@ Auto explaining makes a coding agent explain the waiting notes without being ask
 
 When a session starts fresh (startup, resume or `/clear`), the briefing tells the agent to explain the waiting notes by itself:
 
-* **Claude Code** starts the `codewiki:note-writer` agent in the background, on Sonnet, when you send your first message. It tells you in one line.
+* **Claude Code** starts the `codelore:note-writer` agent in the background, on Sonnet, when you send your first message. It tells you in one line.
 * **Codex** uses its `write-notes` skill after your first request.
 
 It writes 20 notes per session by default, stale ones first, so it uses your allowance. **Notes per session** sets 5, 10, 20, 50, 100 or Unlimited. One note-writer writes at most 20, so Claude Code starts one for each 20 notes, all at once. Codex lists 20 at a time until it has written them all.
@@ -119,7 +119,7 @@ Which notes are behind the code, and which describe code that is gone, is only f
 
 The sync removes the notes of code that is gone. A note you wrote or edited is never removed this way: it waits in [Review](../the-app/review.md).
 
-One commit is asked for once. Nothing is asked for changes you have not committed, or for a commit that touches only the wiki or files CodeWiki never reads, such as those named in `.codewikiignore`.
+One commit is asked for once. Nothing is asked for changes you have not committed, or for a commit that touches only the wiki or files CodeLore never reads, such as those named in `.codeloreignore`.
 
 Auto explaining does not run:
 
@@ -131,9 +131,9 @@ To turn it off or to change the count, use Settings → Repositories → **Auto 
 
 ![Settings, Repositories: the Auto explaining switch with Notes per session set to 20](../.gitbook/assets/settings-repositories.png)
 
-## What CodeWiki checks
+## What CodeLore checks
 
-CodeWiki refuses a submission, and names every fault, when:
+CodeLore refuses a submission, and names every fault, when:
 
 * a section is not one of the agent's;
 * a section holds a `#` or `##` heading, or more than 300 words;
@@ -153,10 +153,10 @@ In the app, **Agent view** in a note's toolbar shows the same. A line above the 
 
 ## Your edits
 
-A note you change by hand is yours from then on. Neither CodeWiki nor an agent writes over it. When its code changes, the new text waits as a proposal that you approve or reject. What an agent writes for it waits the same way, with its pictures. See [Review](../the-app/review.md).
+A note you change by hand is yours from then on. Neither CodeLore nor an agent writes over it. When its code changes, the new text waits as a proposal that you approve or reject. What an agent writes for it waits the same way, with its pictures. See [Review](../the-app/review.md).
 
-After a CodeWiki update that changes how notes are written, the facts of every note you did not edit are written again. Explanations stay.
+After a CodeLore update that changes how notes are written, the facts of every note you did not edit are written again. Explanations stay.
 
 ## When the code changes
 
-`codewiki update` writes the facts of an explained note anew and keeps the agent's sections and pictures. The explanation was written from the files as they were, so the note is marked: its explanation may be behind. The app says so in the note's details, and such notes come first when an agent asks what waits. `/codewiki:write-notes changed` writes the notes about the files that changed.
+`codelore update` writes the facts of an explained note anew and keeps the agent's sections and pictures. The explanation was written from the files as they were, so the note is marked: its explanation may be behind. The app says so in the note's details, and such notes come first when an agent asks what waits. `/codelore:write-notes changed` writes the notes about the files that changed.

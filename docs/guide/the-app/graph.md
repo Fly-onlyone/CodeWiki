@@ -28,4 +28,4 @@ Press the **Graph** button in the toolbar, or press Ctrl+K and choose **Open gra
 * A large dot with many lines is a symbol much of the code leans on. A change there reaches far. Its file page tells you how far.
 * A dot with no lines may be unused. The **dead code** report lists the candidates.
 
-The graph shows symbols. Source in a language that CodeWiki maps only at file level has none. See [Languages](../reference/languages.md).
+The graph shows symbols. Source in a language that CodeLore maps only at file level has none. See [Languages](../reference/languages.md).

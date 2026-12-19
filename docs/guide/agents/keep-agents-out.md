@@ -1,21 +1,21 @@
 ---
-description: Keep CodeWiki away from coding agents in chosen folders.
+description: Keep CodeLore away from coding agents in chosen folders.
 icon: ban
 ---
 
 # Folders kept from coding agents
 
-You can keep coding agents from using CodeWiki in a folder. Use it for a project whose code or wiki must not reach an agent.
+You can keep coding agents from using CodeLore in a folder. Use it for a project whose code or wiki must not reach an agent.
 
-The list covers Claude Code and every other agent that calls CodeWiki through its MCP bridge. The app and the command line still work in a kept folder: the list keeps agents out, not you.
+The list covers Claude Code and every other agent that calls CodeLore through its MCP bridge. The app and the command line still work in a kept folder: the list keeps agents out, not you.
 
 ## What the list covers
 
-An entry covers its folder and everything below it. It also keeps agents out of every folder that holds it. With `D:\work\clients\acme` listed, an agent working in `D:\work`, or naming `D:\` as a tool's `repo`, gets no CodeWiki, because indexing that folder would index acme's code.
+An entry covers its folder and everything below it. It also keeps agents out of every folder that holds it. With `D:\work\clients\acme` listed, an agent working in `D:\work`, or naming `D:\` as a tool's `repo`, gets no CodeLore, because indexing that folder would index acme's code.
 
 Folders are compared by whole names. `D:\work\client` neither holds `D:\work\clients\acme` nor lies in it.
 
-The list is the file `agents-off.json` in the data folder (`%LOCALAPPDATA%\CodeWiki`, or the folder that `CODEWIKI_DATA_DIR` names).
+The list is the file `agents-off.json` in the data folder (`%LOCALAPPDATA%\CodeLore`, or the folder that `CODELORE_DATA_DIR` names).
 
 ## Change the list
 
@@ -30,10 +30,10 @@ A project kept by a folder above it says so (**Kept from agents by \<folder>**),
 
 {% tab title="On the command line" %}
 ```
-codewiki agents off [<folder>]
-codewiki agents on [<folder>]
-codewiki agents list
-codewiki agents status [<folder>]
+codelore agents off [<folder>]
+codelore agents on [<folder>]
+codelore agents list
+codelore agents status [<folder>]
 ```
 
 Without a folder, the current one is used.
@@ -60,11 +60,11 @@ Each entry must be an absolute folder. A list with an empty or relative entry ca
 In a kept folder, or in one that holds a kept folder:
 
 * The session-start briefing prints nothing.
-* Every MCP tool refuses, with an answer that tells the agent that CodeWiki is turned off for this project. The skills tell the agent to stop using CodeWiki's tools and the `codewiki` command for the rest of the session.
+* Every MCP tool refuses, with an answer that tells the agent that CodeLore is turned off for this project. The skills tell the agent to stop using CodeLore's tools and the `codelore` command for the rest of the session.
 
 Elsewhere:
 
-* A tool whose `repo` names a kept repository, or one that holds a kept folder, refuses for that repository alone: **CodeWiki is turned off for that repository**. The skills tell the agent not to use CodeWiki for that repository again.
+* A tool whose `repo` names a kept repository, or one that holds a kept folder, refuses for that repository alone: **CodeLore is turned off for that repository**. The skills tell the agent not to use CodeLore for that repository again.
 * `list_repos`, `get_workspace` and `get_contracts` with `workspace: true` leave out kept repositories and those that hold a kept folder.
 
 A project that holds a kept folder is kept from agents as a whole, its root included. To let agents into the rest of it, move the kept code out of the project or take the entry off the list.
@@ -79,4 +79,4 @@ The bridge reads that backend's repository paths as paths on this machine. A rep
 
 ## Another way, for Claude Code only
 
-Claude Code has its own per-project switch. In the file `.claude/settings.local.json` of the project, set the plugin `codewiki@codewiki` to `false` under `enabledPlugins`. Claude Code then does not load the plugin there at all. It covers Claude Code only. The list above covers every agent that calls CodeWiki through the MCP bridge.
+Claude Code has its own per-project switch. In the file `.claude/settings.local.json` of the project, set the plugin `codelore@codewiki` to `false` under `enabledPlugins`. Claude Code then does not load the plugin there at all. It covers Claude Code only. The list above covers every agent that calls CodeLore through the MCP bridge.

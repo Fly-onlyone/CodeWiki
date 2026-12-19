@@ -8,15 +8,24 @@ branding:
   color: purple
 
 # Uses a released CodeLore, never a build of this repository:
-#   Linux    the image ghcr.io/fly-onlyone/codewiki:<version>, run with the
+#   Linux    the image ghcr.io/fly-onlyone/codelore:<version>, run with the
 #            workspace mounted; needs Docker, which GitHub's runners have
 #   Windows  codelore.exe from the release's zip, checked against its .sha256
 # After the action, `codelore` is on PATH for the steps that follow.
+#
+# The product was called CodeWiki before 0.11.0, and its releases live on in
+# the repository Fly-onlyone/CodeWiki. For a version before 0.11.0 the action
+# uses what that release has: the zip CodeWiki-<version>-windows-x64.zip, the
+# image ghcr.io/fly-onlyone/codewiki, the program `codewiki` and the variables
+# CODEWIKI_*. It puts a program named `codelore` on PATH in both cases, so the
+# steps after it, and the caller's, are the same. The wiki is read from
+# obsidian/.codelore, or else from obsidian/.codewiki, the folder an older
+# version made.
 inputs:
   version:
     description: >-
-      The CodeLore release to use, as in `0.6.0`, or `latest` for the newest
-      release.
+      The CodeLore release to use, as in `0.11.0`, or `latest` for the newest
+      release. A version before 0.11.0 is CodeWiki, and runs as that.
     default: latest
   repo:
     description: The repository's root, from the workspace.
@@ -78,34 +87,53 @@ runs:
             https://api.github.com/repos/Fly-onlyone/CodeWiki/releases/latest \
             | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
           if [ -z "$tag" ]; then
-            echo "::error::Could not read the newest CodeLore release. Give the input 'version' a number, as in 0.6.0."
+            echo "::error::Could not read the newest CodeLore release. Give the input 'version' a number, as in 0.11.0."
             exit 1
           fi
           version="${tag#v}"
         fi
+        # Before 0.11.0 the release is CodeWiki: other zip, image, program and
+        # variable names. A pre-release (0.11.0-rc.1) counts by its number.
+        core="${version%%-*}"
+        legacy=false
+        if [ "$(printf '%s\n%s\n' 0.11.0 "$core" | sort -V | head -n 1)" != "0.11.0" ]; then
+          legacy=true
+        fi
         echo "version=$version" >> "$GITHUB_OUTPUT"
-        echo "CodeLore $version"
+        echo "legacy=$legacy" >> "$GITHUB_OUTPUT"
+        echo "CodeLore $version (legacy names: $legacy)"
 
     - name: Install CodeLore (Linux)
       if: runner.os == 'Linux'
       shell: bash
       env:
         VERSION: ${{ steps.version.outputs.version }}
+        LEGACY: ${{ steps.version.outputs.legacy }}
       run: |
-        image="ghcr.io/fly-onlyone/codewiki:$VERSION"
+        # From 0.11.0: image, program and variables are named codelore and
+        # CODELORE_*. Before: codewiki and CODEWIKI_*.
+        if [ "$LEGACY" = true ]; then
+          name=codewiki
+          prefix=CODEWIKI
+        else
+          name=codelore
+          prefix=CODELORE
+        fi
+        image="ghcr.io/fly-onlyone/$name:$VERSION"
         docker pull --quiet "$image"
         bin="$RUNNER_TEMP/codelore-bin"
         mkdir -p "$bin" "$RUNNER_TEMP/codelore-data"
         # The program runs in its image, as the runner's user, with the
         # workspace and the temporary folder at the paths they have outside:
-        # a path means the same thing in both places.
+        # a path means the same thing in both places. The script is called
+        # codelore whichever program it starts.
         cat > "$bin/codelore" <<EOF
         #!/usr/bin/env bash
-        : "\${CODELORE_DATA_DIR:=\$RUNNER_TEMP/codelore-data}"
+        : "\${${prefix}_DATA_DIR:=\$RUNNER_TEMP/codelore-data}"
         exec docker run --rm -i -u "\$(id -u):\$(id -g)" \\
-          -e HOME=/tmp -e CODELORE_DATA_DIR="\$CODELORE_DATA_DIR" -e CODELORE_LOG \\
+          -e HOME=/tmp -e ${prefix}_DATA_DIR="\$${prefix}_DATA_DIR" -e ${prefix}_LOG \\
           -v "\$GITHUB_WORKSPACE:\$GITHUB_WORKSPACE" -v "\$RUNNER_TEMP:\$RUNNER_TEMP" -w "\$PWD" \\
-          --entrypoint codelore "$image" "\$@"
+          --entrypoint $name "$image" "\$@"
         EOF
         chmod +x "$bin/codelore"
         echo "$bin" >> "$GITHUB_PATH"
@@ -115,9 +143,15 @@ runs:
       shell: pwsh
       env:
         VERSION: ${{ steps.version.outputs.version }}
+        LEGACY: ${{ steps.version.outputs.legacy }}
       run: |
         $ErrorActionPreference = "Stop"
-        $name = "CodeLore-$env:VERSION-windows-x64.zip"
+        # From 0.11.0 the zip is CodeLore-<version>-windows-x64.zip, holding
+        # codelore.exe. Before, it is CodeWiki-<version>-windows-x64.zip with
+        # codewiki.exe, and the variables are CODEWIKI_*.
+        $legacy = $env:LEGACY -eq "true"
+        $product = if ($legacy) { "CodeWiki" } else { "CodeLore" }
+        $name = "$product-$env:VERSION-windows-x64.zip"
         $base = "https://github.com/Fly-onlyone/CodeWiki/releases/download/v$env:VERSION"
         $zip = Join-Path $env:RUNNER_TEMP $name
         Invoke-WebRequest "$base/$name" -OutFile $zip
@@ -127,9 +161,12 @@ runs:
         if ($want -ne $have) { throw "$name has the checksum $have, and its .sha256 file says $want" }
         $bin = Join-Path $env:RUNNER_TEMP "codelore-bin"
         Expand-Archive $zip -DestinationPath $bin -Force
+        # The steps below call `codelore`; an old release names it codewiki.
+        if ($legacy) { Copy-Item (Join-Path $bin "codewiki.exe") (Join-Path $bin "codelore.exe") -Force }
         New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP "codelore-data") | Out-Null
         Add-Content $env:GITHUB_PATH $bin
-        "CODELORE_DATA_DIR=$(Join-Path $env:RUNNER_TEMP 'codelore-data')" | Add-Content $env:GITHUB_ENV
+        $prefix = if ($legacy) { "CODEWIKI" } else { "CODELORE" }
+        "${prefix}_DATA_DIR=$(Join-Path $env:RUNNER_TEMP 'codelore-data')" | Add-Content $env:GITHUB_ENV
 
     - name: No CodeLore for this runner
       if: runner.os != 'Linux' && runner.os != 'Windows'
@@ -172,7 +209,9 @@ runs:
         REPO: ${{ inputs.repo }}
         MODE: ${{ inputs.wiki }}
       run: |
-        if [ -f "$REPO/obsidian/.codelore/manifest.json" ]; then
+        # The vault's folder is .codelore; a wiki made before 0.11.0 keeps it
+        # in .codewiki, which CodeLore reads where it is.
+        if [ -f "$REPO/obsidian/.codelore/manifest.json" ] || [ -f "$REPO/obsidian/.codewiki/manifest.json" ]; then
           codelore update --repo "$REPO"
         elif [ "$MODE" = "update" ]; then
           codelore init --repo "$REPO"

@@ -2,7 +2,9 @@ name: Action
 
 # Tests the action in `action.yml` as another repository would use it: with a
 # released CodeLore, on a small repository made here. `ci.yml` tests this
-# repository's own code; this workflow tests only the action's steps.
+# repository's own code; this workflow tests only the action's steps. It runs
+# with the newest release and with 0.10.0, which is CodeWiki and has other
+# zip, image, program and variable names that the action must still handle.
 on:
   push:
     branches: [main]
@@ -28,6 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-22.04, windows-latest]
+        version: [latest, "0.10.0"]
+    name: use (${{ matrix.os }}, ${{ matrix.version }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     defaults:
@@ -56,6 +60,7 @@ jobs:
         id: first
         uses: ./
         with:
+          version: ${{ matrix.version }}
           repo: fixture
           wiki: update
 
@@ -71,7 +76,8 @@ jobs:
           grep -q '"version"' "$REPORT"
           test "$CHANGED" = true
           test -f fixture/obsidian/_HOME.md
-          test -f fixture/obsidian/.codelore/manifest.json
+          # The vault's folder is .codelore from 0.11.0 and .codewiki before.
+          test -f fixture/obsidian/.codelore/manifest.json || test -f fixture/obsidian/.codewiki/manifest.json
           # The program is on PATH for later steps.
           codelore --version
           git -C fixture add -A
@@ -81,6 +87,7 @@ jobs:
         id: synced
         uses: ./
         with:
+          version: ${{ matrix.version }}
           repo: fixture
           check: "false"
           wiki: check
@@ -99,6 +106,7 @@ jobs:
         continue-on-error: true
         uses: ./
         with:
+          version: ${{ matrix.version }}
           repo: fixture
           check: "false"
           wiki: check

@@ -1088,34 +1088,7 @@ pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<
     changed.sort();
     changed.dedup();
 
-    let mut hit: BTreeMap<&str, (u32, Vec<String>)> = BTreeMap::new();
-    let mut untested_changes = Vec::new();
-    for file in &changed {
-        let mut reached = false;
-        // Unit tests kept in a file of their own test the file itself.
-        let apart = facts
-            .credits
-            .get(file)
-            .into_iter()
-            .flatten()
-            .map(|test| (test.as_str(), 0));
-        for (path, hops) in distances(file, &facts.dependents, &facts.groups)
-            .into_iter()
-            .chain(apart)
-        {
-            if by_path.contains_key(path) {
-                reached = true;
-                let entry = hit.entry(path).or_insert((hops, Vec::new()));
-                entry.0 = entry.0.min(hops);
-                if !entry.1.contains(file) {
-                    entry.1.push(file.clone());
-                }
-            }
-        }
-        if !reached && facts.sources.binary_search(file).is_ok() {
-            untested_changes.push(file.clone());
-        }
-    }
+    let (hit, untested_changes) = reached_by(&facts, &changed, |path| by_path.contains_key(path));
     let mut test_files: Vec<ImpactedTestFile> = hit
         .into_iter()
         .map(|(path, (distance, because))| ImpactedTestFile::of(by_path[path], distance, because))
@@ -1128,6 +1101,49 @@ pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<
         test_files,
         untested_changes,
     })
+}
+
+/// Each test file reached, with the fewest hops and the changed files that
+/// reach it.
+type Reached<'a> = BTreeMap<&'a str, (u32, Vec<String>)>;
+
+/// The test files (`is_test`) that `changed` files reach, each with the
+/// fewest hops from any of them and the changed files that reach it in
+/// their order, and the changed source files that no test file reaches.
+fn reached_by<'a>(
+    facts: &'a Facts,
+    changed: &'a [String],
+    is_test: impl Fn(&str) -> bool,
+) -> (Reached<'a>, Vec<String>) {
+    let mut hit: Reached = BTreeMap::new();
+    let mut untested_changes = Vec::new();
+    for file in changed {
+        let mut reached = false;
+        // Unit tests kept in a file of their own test the file itself.
+        let apart = facts
+            .credits
+            .get(file)
+            .into_iter()
+            .flatten()
+            .map(|test| (test.as_str(), 0));
+        for (path, hops) in distances(file, &facts.dependents, &facts.groups)
+            .into_iter()
+            .chain(apart)
+        {
+            if is_test(path) {
+                reached = true;
+                let entry = hit.entry(path).or_insert((hops, Vec::new()));
+                entry.0 = entry.0.min(hops);
+                if !entry.1.contains(file) {
+                    entry.1.push(file.clone());
+                }
+            }
+        }
+        if !reached && facts.sources.binary_search(file).is_ok() {
+            untested_changes.push(file.clone());
+        }
+    }
+    (hit, untested_changes)
 }
 
 #[cfg(test)]

@@ -42,25 +42,54 @@ fn everything_else_gets_the_facts() {
 }
 
 #[test]
+fn a_session_of_the_old_plugin_is_told_to_launch_the_old_plugins_agents() {
+    for (legacy, plugin, other) in [
+        (false, "codelore", "codewiki:"),
+        (true, "codewiki", "codelore:"),
+    ] {
+        let writer = format!("`{plugin}:note-writer`");
+        let orders = [
+            explain_sentence(Explain::ClaudeCode(Count::Notes(20)), 7, legacy),
+            explain_sentence(Explain::ClaudeCode(Count::All), 218, legacy),
+            sync_sentence(Explain::ClaudeCode(Count::Notes(5)), legacy).unwrap(),
+            stop_reason(None, "abc", Count::Notes(20), legacy),
+            stop_reason(None, "abc", Count::Notes(100), legacy),
+            stop_reason(None, "abc", Count::All, legacy),
+        ];
+        for order in &orders {
+            assert!(order.contains(&writer), "{order}");
+            assert!(!order.contains(other), "{order}");
+        }
+        let review = review_sentence(Review::ClaudeCode, 2, legacy).unwrap();
+        assert!(
+            review.contains(&format!("`{plugin}:proposal-reviewer`")),
+            "{review}"
+        );
+        assert!(!review.contains(other), "{review}");
+        assert_eq!(plugin_name(legacy), plugin);
+    }
+}
+
+#[test]
 fn a_batch_that_fits_one_agent_launches_one() {
-    let text = explain_sentence(Explain::ClaudeCode(Count::Notes(20)), 7);
+    let text = explain_sentence(Explain::ClaudeCode(Count::Notes(20)), 7, false);
     assert!(
         text.contains("launch the `codelore:note-writer` agent in the background to explain up to 7 waiting notes"),
         "{text}"
     );
-    let text = explain_sentence(Explain::ClaudeCode(Count::Notes(20)), 218);
+    let text = explain_sentence(Explain::ClaudeCode(Count::Notes(20)), 218, false);
     assert!(text.contains("up to 20 waiting notes"), "{text}");
     assert!(text.contains("plan mode") && text.contains("Do not write these notes yourself."));
 }
 
 #[test]
 fn a_larger_batch_launches_one_agent_for_each_twenty() {
-    let text = explain_sentence(Explain::ClaudeCode(FIFTY), 218);
+    let text = explain_sentence(Explain::ClaudeCode(FIFTY), 218, false);
     assert!(
         text.contains("launch 3 `codelore:note-writer` agents in the background at once, in one message, and tell 2 of them to explain 20 waiting notes each and the last to explain 10"),
         "{text}"
     );
-    let text = explain_sentence(Explain::ClaudeCode(Count::All), 218);
+    let text = explain_sentence(Explain::ClaudeCode(Count::All), 218, false);
     assert!(
         text.contains("launch 11 `codelore:note-writer` agents")
             && text.contains(
@@ -68,13 +97,13 @@ fn a_larger_batch_launches_one_agent_for_each_twenty() {
             ),
         "{text}"
     );
-    let text = explain_sentence(Explain::ClaudeCode(Count::Notes(100)), 218);
+    let text = explain_sentence(Explain::ClaudeCode(Count::Notes(100)), 218, false);
     assert!(
         text.contains("launch 5 `codelore:note-writer` agents")
             && text.contains("tell each to explain 20 waiting notes"),
         "{text}"
     );
-    let text = explain_sentence(Explain::ClaudeCode(Count::All), 30);
+    let text = explain_sentence(Explain::ClaudeCode(Count::All), 30, false);
     assert!(
         text.contains("launch 2 `codelore:note-writer` agents")
             && text.contains("tell one to explain 20 waiting notes and the other to explain 10"),
@@ -84,8 +113,8 @@ fn a_larger_batch_launches_one_agent_for_each_twenty() {
 
 #[test]
 fn a_wiki_behind_the_code_is_synced_by_one_agent() {
-    assert_eq!(sync_sentence(Explain::Facts), None);
-    let text = sync_sentence(Explain::ClaudeCode(Count::Notes(5))).unwrap();
+    assert_eq!(sync_sentence(Explain::Facts, false), None);
+    let text = sync_sentence(Explain::ClaudeCode(Count::Notes(5)), false).unwrap();
     assert!(
         text.contains("launch the `codelore:note-writer` agent in the background to sync the wiki and explain up to 5 of the notes that wait after it"),
         "{text}"
@@ -98,7 +127,7 @@ fn a_wiki_behind_the_code_is_synced_by_one_agent() {
     );
     // One agent is lent at most one queue's worth, whatever the count.
     for count in [FIFTY, Count::All, Count::Notes(20)] {
-        let text = sync_sentence(Explain::ClaudeCode(count)).unwrap();
+        let text = sync_sentence(Explain::ClaudeCode(count), false).unwrap();
         assert!(
             text.contains("explain up to 20 of the notes that wait after it"),
             "{text}"
@@ -109,7 +138,7 @@ fn a_wiki_behind_the_code_is_synced_by_one_agent() {
 
 #[test]
 fn codex_syncs_a_wiki_behind_the_code_itself() {
-    let text = sync_sentence(Explain::Codex(FIFTY)).unwrap();
+    let text = sync_sentence(Explain::Codex(FIFTY), false).unwrap();
     assert!(
         text.contains("call `sync_wiki`, then explain up to 50 of the notes that wait after it")
             && text.contains("`write-notes`")
@@ -118,7 +147,7 @@ fn codex_syncs_a_wiki_behind_the_code_itself() {
         "{text}"
     );
     assert!(!text.contains("note-writer"), "{text}");
-    let text = sync_sentence(Explain::Codex(Count::All)).unwrap();
+    let text = sync_sentence(Explain::Codex(Count::All), false).unwrap();
     assert!(
         text.contains("explain every note that waits after it"),
         "{text}"
@@ -128,7 +157,7 @@ fn codex_syncs_a_wiki_behind_the_code_itself() {
 #[test]
 fn the_order_at_the_end_of_a_turn_syncs_first_and_launches_by_the_answer() {
     let head = "4b27e8200b1234567890";
-    let text = stop_reason(Some("fd47a17d1e0987654321"), head, Count::Notes(20));
+    let text = stop_reason(Some("fd47a17d1e0987654321"), head, Count::Notes(20), false);
     assert!(
         text.starts_with(
             "CodeLore: the wiki is behind the code (generated at commit fd47a17d1e, HEAD is 4b27e8200b)."
@@ -145,13 +174,13 @@ fn the_order_at_the_end_of_a_turn_syncs_first_and_launches_by_the_answer() {
         "{text}"
     );
     // A count above one agent's queue, and every note.
-    let text = stop_reason(None, head, FIFTY);
+    let text = stop_reason(None, head, FIFTY, false);
     assert!(text.contains("generated at commit unknown"), "{text}");
     assert!(
         text.contains("launch one `codelore:note-writer` agent in the background for each 20 of them, for at most 50 notes in all, at once, in one message"),
         "{text}"
     );
-    let text = stop_reason(None, head, Count::All);
+    let text = stop_reason(None, head, Count::All, false);
     assert!(
         text.contains(
             "for each 20 of them, at once, in one message, and tell each how many to explain"
@@ -164,12 +193,12 @@ fn the_order_at_the_end_of_a_turn_syncs_first_and_launches_by_the_answer() {
 
 #[test]
 fn codex_explains_the_count_itself_in_batches() {
-    let text = explain_sentence(Explain::Codex(FIFTY), 218);
+    let text = explain_sentence(Explain::Codex(FIFTY), 218, false);
     assert!(
         text.contains("explain up to 50 waiting notes") && text.contains("listing 20 at a time"),
         "{text}"
     );
-    let text = explain_sentence(Explain::Codex(Count::All), 218);
+    let text = explain_sentence(Explain::Codex(Count::All), 218, false);
     assert!(text.contains("explain every waiting note"), "{text}");
     assert!(!text.contains("note-writer"), "{text}");
 }

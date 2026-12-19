@@ -310,7 +310,7 @@ fn every_marketplace_lists_a_plugin_that_exists() {
 
 #[test]
 fn the_legacy_texts_name_the_old_plugin_and_the_renamed_one() {
-    use cw_wiki::briefing::{Host, LEGACY_CLAUDE_TOOL_PREFIX, legacy_notice};
+    use cw_wiki::briefing::{Host, LEGACY_CLAUDE_TOOL_PREFIX, legacy_notice, plugin_name};
     let claude = json(".claude-plugin/marketplace.json");
     let marketplace = claude["name"].as_str().unwrap();
     let renamed = claude["plugins"][0]["name"].as_str().unwrap();
@@ -329,6 +329,7 @@ fn the_legacy_texts_name_the_old_plugin_and_the_renamed_one() {
             .unwrap_or_default(),
     )
     .ok();
+    let old_mcp_known = old_mcp.is_some();
     if let Some(old_mcp) = old_mcp {
         assert!(
             old_mcp["mcpServers"].get(old.as_str()).is_some(),
@@ -339,6 +340,28 @@ fn the_legacy_texts_name_the_old_plugin_and_the_renamed_one() {
         LEGACY_CLAUDE_TOOL_PREFIX,
         format!("mcp__plugin_{old}_{old}__")
     );
+    // The orders of a session the old plugin started name its agents,
+    // which had the names of the renamed plugin's.
+    assert_eq!(plugin_name(true), old);
+    assert_eq!(plugin_name(false), renamed);
+    for agent in ["note-writer", "proposal-reviewer"] {
+        assert!(
+            repo()
+                .join(format!("plugins/claude-code/agents/{agent}.md"))
+                .is_file()
+        );
+        let old_agent = std::process::Command::new("git")
+            .args(["cat-file", "-e"])
+            .arg(format!("v0.10.0:plugins/claude-code/agents/{agent}.md"))
+            .current_dir(repo())
+            .status();
+        // A checkout without the tag cannot tell.
+        if let Ok(status) = old_agent
+            && old_mcp_known
+        {
+            assert!(status.success(), "v0.10.0 had no agent {agent}");
+        }
+    }
     assert!(legacy_notice(Host::ClaudeCode).contains(&format!(
         "`claude plugin marketplace update {marketplace}` brings the renamed plugin `{renamed}@{marketplace}`."
     )));
@@ -1001,7 +1024,11 @@ fn note_writer_agent_claims_and_names_its_model() {
     assert!(agent.contains("now tests this code"));
     // The briefing names the agent as the plugin namespaces it.
     let briefing = read("crates/cw-wiki/src/briefing.rs");
-    assert!(briefing.contains("`codelore:note-writer`"));
+    assert!(briefing.contains("plugin_agent(\"note-writer\", legacy)"));
+    assert_eq!(
+        json("plugins/claude-code/.claude-plugin/plugin.json")["name"],
+        cw_wiki::briefing::plugin_name(false)
+    );
 }
 
 /// Each number of minutes `text` says a listed note is kept for.
@@ -1089,7 +1116,11 @@ fn proposal_reviewer_agent_decides_through_the_review_tools() {
     }
     // The briefing names the agent as the plugin namespaces it.
     let briefing = read("crates/cw-wiki/src/briefing.rs");
-    assert!(briefing.contains("`codelore:proposal-reviewer`"));
+    assert!(briefing.contains("plugin_agent(\"proposal-reviewer\", legacy)"));
+    assert_eq!(
+        json("plugins/claude-code/.claude-plugin/plugin.json")["name"],
+        cw_wiki::briefing::plugin_name(false)
+    );
     assert!(briefing.contains("`review-proposals`"));
 }
 

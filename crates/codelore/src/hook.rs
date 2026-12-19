@@ -190,7 +190,8 @@ fn stop_hook(repo: &std::path::Path, agent: HookAgent) {
     use cw_wiki::briefing::Stop;
     let seen = cw_core::hook_head::load(&place.data, &place.root);
     let count = cw_core::auto_explain::load_count(&place.data);
-    let Ok(stop) = cw_wiki::briefing::stop(&place.root, count, seen.as_deref()) else {
+    let legacy = cw_core::env::legacy_launch();
+    let Ok(stop) = cw_wiki::briefing::stop(&place.root, count, seen.as_deref(), legacy) else {
         return;
     };
     // The usual answer is known by now, at the cost of one git call.
@@ -251,7 +252,10 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
     if review != Review::Off && place.in_worktree() {
         review = Review::Off;
     }
-    if let Ok(briefing) = cw_wiki::briefing::brief(&place.root, explain, review) {
+    // Started by the plugin of before the rename, through `codewiki`: its
+    // orders name that plugin's agents, and a notice follows.
+    let legacy = cw_core::env::legacy_launch();
+    if let Ok(briefing) = cw_wiki::briefing::brief(&place.root, explain, review, legacy) {
         // An order for a wiki behind the code is given once for a commit:
         // the hook at the end of a turn reads this and does not repeat it.
         // The briefing never reads it, so each new session asks again.
@@ -260,8 +264,7 @@ fn session_start_hook(repo: &std::path::Path, agent: HookAgent) {
         }
         print!("{}", briefing.text);
     }
-    // Started by the plugin of before the rename, through `codewiki`.
-    if cw_core::env::legacy_launch() {
+    if legacy {
         print!("{}", cw_wiki::briefing::legacy_notice(host));
     }
 }

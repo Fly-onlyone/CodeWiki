@@ -38,6 +38,18 @@ pub fn vault_root(start: &Path) -> Option<PathBuf> {
 /// session's own project, so the briefing for another project leaves it out.
 const TOOLS_LINE: &str = "The CodeLore MCP tools `get_overview` (architecture and index status) and `get_context` (what to know before touching a file or symbol) answer from this wiki. Call them before exploring the code by hand.\n";
 
+/// The name of the plugin a briefing names the agents of: CodeLore's, or,
+/// in a session the plugin of before the rename started (`legacy`,
+/// `cw_core::env::legacy_launch`), CodeWiki's, whose agents bear its name.
+pub fn plugin_name(legacy: bool) -> &'static str {
+    if legacy { "codewiki" } else { "codelore" }
+}
+
+/// The plugin agent `agent`, qualified by [`plugin_name`].
+fn plugin_agent(agent: &str, legacy: bool) -> String {
+    format!("{}:{agent}", plugin_name(legacy))
+}
+
 fn short(commit: &str) -> &str {
     commit.get(..10).unwrap_or(commit)
 }
@@ -135,7 +147,7 @@ pub fn review_for(
 
 /// The order to review the `waiting` proposals that no reviewer held yet, or
 /// `None` when `review` orders nothing or none is left to review.
-fn review_sentence(review: Review, waiting: usize) -> Option<String> {
+fn review_sentence(review: Review, waiting: usize, legacy: bool) -> Option<String> {
     if waiting == 0 {
         return None;
     }
@@ -147,7 +159,8 @@ fn review_sentence(review: Review, waiting: usize) -> Option<String> {
     match review {
         Review::Off => None,
         Review::ClaudeCode => Some(format!(
-            "The user turned on auto review: when the user sends their first message, unless you are in plan mode, launch the `codelore:proposal-reviewer` agent in the background to review the {proposals} that wait, tell the user in one line that it is reviewing wiki proposals, then go on with their request. Do not decide these proposals yourself.\n"
+            "The user turned on auto review: when the user sends their first message, unless you are in plan mode, launch the `{}` agent in the background to review the {proposals} that wait, tell the user in one line that it is reviewing wiki proposals, then go on with their request. Do not decide these proposals yourself.\n",
+            plugin_agent("proposal-reviewer", legacy)
         )),
         Review::Codex => Some(format!(
             "The user turned on auto review: after you finish the user's first request, unless you are in plan mode, review the {proposals} that wait with the `review-proposals` skill, and tell the user in one line how many you approved and how many you held for them.\n"
@@ -160,12 +173,13 @@ fn review_sentence(review: Review, waiting: usize) -> Option<String> {
 /// count takes several agents, all launched at once.
 ///
 /// [`MAX_LIMIT`]: crate::explanations::MAX_LIMIT
-fn launch_order(notes: usize) -> String {
+fn launch_order(notes: usize, legacy: bool) -> String {
     let batch = crate::explanations::MAX_LIMIT;
     let agents = notes.div_ceil(batch);
+    let writer = plugin_agent("note-writer", legacy);
     if agents <= 1 {
         return format!(
-            "launch the `codelore:note-writer` agent in the background to explain up to {notes} waiting notes, stale first, tell the user in one line that it is writing wiki notes"
+            "launch the `{writer}` agent in the background to explain up to {notes} waiting notes, stale first, tell the user in one line that it is writing wiki notes"
         );
     }
     let (full, rest) = (notes / batch, notes % batch);
@@ -179,12 +193,12 @@ fn launch_order(notes: usize) -> String {
         )
     };
     format!(
-        "launch {agents} `codelore:note-writer` agents in the background at once, in one message, and {share}, stale first; tell the user in one line that {agents} agents are writing wiki notes"
+        "launch {agents} `{writer}` agents in the background at once, in one message, and {share}, stale first; tell the user in one line that {agents} agents are writing wiki notes"
     )
 }
 
 /// The order or the fact that ends the line about the `waiting` notes.
-fn explain_sentence(explain: Explain, waiting: usize) -> String {
+fn explain_sentence(explain: Explain, waiting: usize, legacy: bool) -> String {
     match explain {
         Explain::Facts => {
             "This line says what waits; write notes when the user asks, or for files you changed."
@@ -192,7 +206,7 @@ fn explain_sentence(explain: Explain, waiting: usize) -> String {
         }
         Explain::ClaudeCode(count) => format!(
             "The user turned on auto explaining: when the user sends their first message, unless you are in plan mode, {}, then go on with their request. Do not write these notes yourself.",
-            launch_order(count.of(waiting))
+            launch_order(count.of(waiting), legacy)
         ),
         Explain::Codex(count) => {
             let batch = crate::explanations::MAX_LIMIT;
@@ -215,13 +229,14 @@ fn explain_sentence(explain: Explain, waiting: usize) -> String {
 /// only found by a sync. A session that starts after code changed, with every
 /// note explained at the last sync, has no waiting note to order a batch
 /// for, and without this order nothing would ever start that sync.
-fn sync_sentence(explain: Explain) -> Option<String> {
+fn sync_sentence(explain: Explain, legacy: bool) -> Option<String> {
     let batch = crate::explanations::MAX_LIMIT;
     match explain {
         Explain::Facts => None,
         // One agent: how many notes will wait is not known before the sync.
         Explain::ClaudeCode(count) => Some(format!(
-            "The user turned on auto explaining: when the user sends their first message, unless you are in plan mode, launch the `codelore:note-writer` agent in the background to sync the wiki and explain up to {} of the notes that wait after it, tell the user in one line that it is updating the wiki, then go on with their request. Do not sync the wiki or write these notes yourself.",
+            "The user turned on auto explaining: when the user sends their first message, unless you are in plan mode, launch the `{}` agent in the background to sync the wiki and explain up to {} of the notes that wait after it, tell the user in one line that it is updating the wiki, then go on with their request. Do not sync the wiki or write these notes yourself.",
+            plugin_agent("note-writer", legacy),
             count.of(batch)
         )),
         Explain::Codex(count) => {
@@ -269,7 +284,7 @@ pub fn legacy_notice(host: Host) -> String {
 
 /// [`brief`], its text alone.
 pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<String> {
-    brief(root, explain, review).map(|briefing| briefing.text)
+    brief(root, explain, review, false).map(|briefing| briefing.text)
 }
 
 /// Plain-text briefing for an agent starting work in the repository at
@@ -290,15 +305,25 @@ pub fn session_start(root: &Path, explain: Explain, review: Review) -> Result<St
 /// The line about proposals is a fact too, unless the user turned on auto
 /// review: then `review` adds a line that orders a review of those that wait
 /// ([`review_for`]), and nothing when none waits.
-pub fn brief(root: &Path, explain: Explain, review: Review) -> Result<Briefing> {
-    brief_for(root, explain, review, false)
+///
+/// `legacy` says that the plugin of before the rename started the session
+/// (`cw_core::env::legacy_launch`): an order then names that plugin's agents
+/// ([`plugin_name`]), the only ones its host has.
+pub fn brief(root: &Path, explain: Explain, review: Review, legacy: bool) -> Result<Briefing> {
+    brief_for(root, explain, review, false, legacy)
 }
 
 /// [`brief`]. With `other` the lines are facts about the project at `root`
 /// for an agent that works in another one (`other_project_briefing`): none
 /// names a tool without `repo` or tells the agent to write notes, since
 /// nothing of it is the session's to do.
-fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Result<Briefing> {
+fn brief_for(
+    root: &Path,
+    explain: Explain,
+    review: Review,
+    other: bool,
+    legacy: bool,
+) -> Result<Briefing> {
     let vault = root.join(VAULT_DIR);
     let meta = VaultMeta::load(&vault)?;
     let home = vault.join(HOME_NOTE);
@@ -338,7 +363,7 @@ fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Resu
             ));
             // With notes waiting, the batch ordered below syncs first.
             if waiting.total() == 0
-                && let Some(order) = sync_sentence(explain)
+                && let Some(order) = sync_sentence(explain, legacy)
             {
                 out.push(' ');
                 out.push_str(&order);
@@ -368,7 +393,7 @@ fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Resu
             " (changes to human-edited notes that wait for review; those notes may lag behind the code)"
         }
     ));
-    if !other && let Some(order) = review_sentence(review, unheld) {
+    if !other && let Some(order) = review_sentence(review, unheld, legacy) {
         out.push_str(&order);
     }
     if waiting.total() > 0 && other {
@@ -382,7 +407,7 @@ fn brief_for(root: &Path, explain: Explain, review: Review, other: bool) -> Resu
             "Notes waiting for an explanation: {} ({}). CodeLore writes each note's facts from the code; what the thing is for and how it works is written by a coding agent, with the MCP tools `list_waiting_notes`, `get_note_brief` and `submit_note`. {}\n",
             waiting.total(),
             waiting_parts(waiting),
-            explain_sentence(explain, waiting.total())
+            explain_sentence(explain, waiting.total(), legacy)
         ));
     }
     if !other {
@@ -488,7 +513,7 @@ pub fn other_project_briefing(session: &Path, root: &Path) -> Result<Option<Stri
     if meta.notes.is_empty() || !vault.join(HOME_NOTE).is_file() {
         return Ok(None);
     }
-    let briefing = brief_for(root, Explain::Facts, Review::Off, true)?;
+    let briefing = brief_for(root, Explain::Facts, Review::Off, true, false)?;
     Ok(Some(other_project_text(session, root, &briefing.text)))
 }
 
@@ -511,29 +536,30 @@ pub enum Stop {
 /// for the notes a sync left waiting. Their number is known only from the
 /// sync's answer, so unlike [`launch_order`] this gives the rule, not the
 /// shares.
-fn stop_launch(count: Count) -> String {
+fn stop_launch(count: Count, legacy: bool) -> String {
     let batch = crate::explanations::MAX_LIMIT;
+    let writer = plugin_agent("note-writer", legacy);
     match count {
         Count::Notes(n) if n <= batch => format!(
-            "launch the `codelore:note-writer` agent in the background to explain up to {n} waiting notes, stale first"
+            "launch the `{writer}` agent in the background to explain up to {n} waiting notes, stale first"
         ),
         Count::Notes(n) => format!(
-            "launch one `codelore:note-writer` agent in the background for each {batch} of them, for at most {n} notes in all, at once, in one message, and tell each how many to explain, stale first"
+            "launch one `{writer}` agent in the background for each {batch} of them, for at most {n} notes in all, at once, in one message, and tell each how many to explain, stale first"
         ),
         Count::All => format!(
-            "launch one `codelore:note-writer` agent in the background for each {batch} of them, at once, in one message, and tell each how many to explain, stale first"
+            "launch one `{writer}` agent in the background for each {batch} of them, at once, in one message, and tell each how many to explain, stale first"
         ),
     }
 }
 
 /// What Claude Code's agent is held to at the end of a turn, when the wiki
 /// generated at commit `at` is behind `head`.
-fn stop_reason(at: Option<&str>, head: &str, count: Count) -> String {
+fn stop_reason(at: Option<&str>, head: &str, count: Count, legacy: bool) -> String {
     format!(
         "CodeLore: the wiki is behind the code (generated at commit {}, HEAD is {}). The user turned on auto explaining: call the MCP tool `sync_wiki` once. If its answer says that notes wait for an explanation, {}. Then tell the user in one line what was done, and stop. Do not write these notes yourself. If `sync_wiki` fails, say so in one line and stop.",
         at.map_or("unknown", short),
         short(head),
-        stop_launch(count)
+        stop_launch(count, legacy)
     )
 }
 
@@ -551,8 +577,9 @@ fn stop_reason(at: Option<&str>, head: &str, count: Count) -> String {
 /// The caller decides whether an order may be given at all (auto explaining,
 /// plan mode, a linked worktree, a folder kept from agents); this only reads
 /// the vault's manifest and asks git. Its usual answer, [`Stop::Silent`] for
-/// a commit seen before, costs one `git` call.
-pub fn stop(root: &Path, count: Count, seen: Option<&str>) -> Result<Stop> {
+/// a commit seen before, costs one `git` call. `legacy` names the agents of
+/// the plugin of before the rename, as in [`brief`].
+pub fn stop(root: &Path, count: Count, seen: Option<&str>, legacy: bool) -> Result<Stop> {
     let Some(head) = head_commit(root) else {
         return Ok(Stop::Silent);
     };
@@ -570,7 +597,7 @@ pub fn stop(root: &Path, count: Count, seen: Option<&str>) -> Result<Stop> {
         return Ok(Stop::Judged(head));
     }
     Ok(Stop::Order {
-        reason: stop_reason(generated, &head, count),
+        reason: stop_reason(generated, &head, count, legacy),
         head,
     })
 }

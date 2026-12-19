@@ -308,16 +308,16 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     assert_eq!(cw_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
 
     // Up to date: nothing is ordered, by the briefing or at a turn's end.
-    let fresh = briefing::brief(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
+    let fresh = briefing::brief(r, Explain::ClaudeCode(DEFAULT), Review::Off, false).unwrap();
     assert!(fresh.text.contains("up to date"), "{}", fresh.text);
     assert!(!fresh.text.contains("auto explaining"), "{}", fresh.text);
     assert_eq!(fresh.ordered_head, None);
     assert_eq!(
-        briefing::stop(r, DEFAULT, None).unwrap(),
+        briefing::stop(r, DEFAULT, None, false).unwrap(),
         briefing::Stop::Judged(synced.clone())
     );
     assert_eq!(
-        briefing::stop(r, DEFAULT, Some(&synced)).unwrap(),
+        briefing::stop(r, DEFAULT, Some(&synced), false).unwrap(),
         briefing::Stop::Silent
     );
 
@@ -331,7 +331,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
             .contains("up to date")
     );
     assert_eq!(
-        briefing::stop(r, DEFAULT, Some(&synced)).unwrap(),
+        briefing::stop(r, DEFAULT, Some(&synced), false).unwrap(),
         briefing::Stop::Judged(guide)
     );
 
@@ -345,12 +345,12 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     let head = cw_wiki::git::head_commit(r).unwrap();
     assert_eq!(cw_wiki::explanations::waiting_counts(r).unwrap().total(), 0);
 
-    let facts = briefing::brief(r, Explain::Facts, Review::Off).unwrap();
+    let facts = briefing::brief(r, Explain::Facts, Review::Off, false).unwrap();
     assert!(facts.text.contains("The wiki is stale"), "{}", facts.text);
     assert!(!facts.text.contains("auto explaining"), "{}", facts.text);
     assert_eq!(facts.ordered_head, None);
 
-    let claude = briefing::brief(r, Explain::ClaudeCode(Count::All), Review::Off).unwrap();
+    let claude = briefing::brief(r, Explain::ClaudeCode(Count::All), Review::Off, false).unwrap();
     assert!(
         claude.text.contains("The MCP tool `sync_wiki` brings it up to date. The user turned on auto explaining:")
             && claude.text.contains("launch the `codelore:note-writer` agent in the background to sync the wiki and explain up to 20 of the notes that wait after it"),
@@ -364,7 +364,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     );
     assert_eq!(claude.ordered_head.as_deref(), Some(head.as_str()));
 
-    let codex = briefing::brief(r, Explain::Codex(DEFAULT), Review::Off).unwrap();
+    let codex = briefing::brief(r, Explain::Codex(DEFAULT), Review::Off, false).unwrap();
     assert!(
         codex
             .text
@@ -380,7 +380,7 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
     }
 
     // At the end of a turn: once for this commit.
-    match briefing::stop(r, Count::All, Some(&synced)).unwrap() {
+    match briefing::stop(r, Count::All, Some(&synced), false).unwrap() {
         briefing::Stop::Order {
             head: ordered,
             reason,
@@ -396,14 +396,14 @@ fn a_wiki_behind_the_code_with_no_note_waiting_orders_a_sync() {
         other => panic!("{other:?}"),
     }
     assert_eq!(
-        briefing::stop(r, Count::All, Some(&head)).unwrap(),
+        briefing::stop(r, Count::All, Some(&head), false).unwrap(),
         briefing::Stop::Silent
     );
 
     // The sync brings it up to date, and marks what the change left behind.
     update(r);
     assert_eq!(
-        briefing::stop(r, Count::All, None).unwrap(),
+        briefing::stop(r, Count::All, None, false).unwrap(),
         briefing::Stop::Judged(head)
     );
 }
@@ -423,7 +423,7 @@ fn a_wiki_behind_the_code_with_notes_waiting_keeps_the_batch_order() {
     commit(r, "more code");
     let head = cw_wiki::git::head_commit(r).unwrap();
 
-    let claude = briefing::brief(r, Explain::ClaudeCode(DEFAULT), Review::Off).unwrap();
+    let claude = briefing::brief(r, Explain::ClaudeCode(DEFAULT), Review::Off, false).unwrap();
     assert!(
         claude
             .text
@@ -452,17 +452,17 @@ fn the_end_of_a_turn_orders_nothing_without_a_wiki_or_a_commit() {
     let r = dir.path();
     write(r, "src/lib.rs", "//! Demo crate.\npub fn run() {}\n");
     assert_eq!(
-        briefing::stop(r, DEFAULT, None).unwrap(),
+        briefing::stop(r, DEFAULT, None, false).unwrap(),
         briefing::Stop::Silent
     );
     git(r, &["init", "-q", "-b", "main"]);
     assert_eq!(
-        briefing::stop(r, DEFAULT, None).unwrap(),
+        briefing::stop(r, DEFAULT, None, false).unwrap(),
         briefing::Stop::Silent
     );
     commit(r, "first");
     assert_eq!(
-        briefing::stop(r, DEFAULT, None).unwrap(),
+        briefing::stop(r, DEFAULT, None, false).unwrap(),
         briefing::Stop::Silent
     );
 }

@@ -317,6 +317,22 @@ fn a_fresh_claude_code_session_is_ordered_to_launch_the_agent() {
 }
 
 #[test]
+fn a_session_of_the_old_plugin_is_ordered_to_launch_its_agent() {
+    let data = tempfile::tempdir().unwrap();
+    let project = project_with_wiki(data.path());
+    let legacy = [(cw_core::env::LEGACY_ENV, std::ffi::OsStr::new("1"))];
+    let text = hook_run(
+        project.path(),
+        data.path(),
+        &start("startup"),
+        &["hook", "session-start"],
+        &legacy,
+    );
+    assert!(text.contains("`codewiki:note-writer`"), "{text}");
+    assert!(!text.contains("codelore:"), "{text}");
+}
+
+#[test]
 fn a_fresh_codex_session_is_ordered_to_use_the_skill() {
     let data = tempfile::tempdir().unwrap();
     let project = project_with_wiki(data.path());

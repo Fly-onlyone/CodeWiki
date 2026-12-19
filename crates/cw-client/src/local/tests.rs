@@ -497,3 +497,16 @@ fn quit_stops_every_backend_this_program_started() {
     assert!(!lock(&starts).children[1].runs());
     end(starts);
 }
+
+#[test]
+fn a_backend_never_inherits_the_mark_of_a_program_under_an_old_name() {
+    let command = serve_command(Path::new("codelore"), Path::new("data"));
+    let removed = command
+        .get_envs()
+        .find(|(name, _)| *name == std::ffi::OsStr::new(cw_core::env::LEGACY_ENV));
+    assert_eq!(
+        removed,
+        Some((std::ffi::OsStr::new(cw_core::env::LEGACY_ENV), None))
+    );
+    assert_eq!(command.get_args().collect::<Vec<_>>(), ["serve"]);
+}

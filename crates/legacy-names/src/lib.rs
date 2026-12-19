@@ -11,7 +11,9 @@
 //! CodeLore program of the same role, which sits beside it, with the same
 //! arguments, working folder and environment, plus [`LEGACY_ENV`], which
 //! tells CodeLore that something of the old name asked (the hooks then name
-//! the old plugin's tools). Only `codewiki --version` is answered without
+//! the old plugin's tools). The app is started without it ([`start`]): it
+//! runs for weeks and starts the backend and other programs, none of which
+//! an old plugin asked for. Only `codewiki --version` is answered without
 //! starting anything, since an update checks it before CodeLore's own
 //! programs are in place.
 
@@ -92,15 +94,25 @@ pub fn forward(target: &str, args: &[OsString]) -> i32 {
     }
 }
 
-/// Start the program `target` beside this one with `args` and leave it
-/// running: status 0 once it started. It runs at normal priority, named,
-/// whatever this program's priority.
+/// The command that starts the desktop app `target` with `args`, in this
+/// process's working folder and environment, without [`LEGACY_ENV`]: CodeWiki
+/// 0.10's updater starts the app, and nothing of the old plugin is behind it.
+/// The mark is removed, should this process have it.
+pub fn app_command(target: &Path, args: &[OsString]) -> Command {
+    let mut command = Command::new(target);
+    command.args(args).env_remove(LEGACY_ENV);
+    command
+}
+
+/// Start the desktop app `target` beside this one with `args` and leave it
+/// running ([`app_command`]): status 0 once it started. It runs at normal
+/// priority, named, whatever this program's priority.
 pub fn start(target: &str, args: &[OsString]) -> i32 {
     let path = match find(target) {
         Ok(path) => path,
         Err(status) => return status,
     };
-    let mut command = command(&path, args);
+    let mut command = app_command(&path, args);
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -183,6 +195,15 @@ mod tests {
                 Some(std::ffi::OsStr::new("1"))
             )]
         );
+    }
+
+    #[test]
+    fn the_app_is_started_without_the_mark() {
+        let args = os(&["--tray"]);
+        let command = app_command(Path::new(r"C:\Programs\CodeLore\codelore-app.exe"), &args);
+        assert_eq!(command.get_args().collect::<Vec<_>>(), args);
+        let envs: Vec<_> = command.get_envs().collect();
+        assert_eq!(envs, [(std::ffi::OsStr::new(LEGACY_ENV), None)]);
     }
 
     #[cfg(windows)]

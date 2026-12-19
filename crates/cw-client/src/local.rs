@@ -270,7 +270,14 @@ const NORMAL_PRIORITY_CLASS: u32 = 0x0000_0020;
 pub(crate) fn spawn_backend(data_dir: &Path) -> Result<Child, String> {
     let binary = codelore_binary();
     log::info!("starting a backend: {}", binary.display());
-    let mut serve = Command::new(&binary);
+    serve_command(&binary, data_dir)
+        .spawn()
+        .map_err(|e| start_failure(&binary, &e))
+}
+
+/// The command that starts `binary serve` for `data_dir` ([`spawn_backend`]).
+pub(crate) fn serve_command(binary: &Path, data_dir: &Path) -> Command {
+    let mut serve = Command::new(binary);
     serve
         .arg("serve")
         // The backend writes `backend.json` where this program waits for
@@ -281,6 +288,11 @@ pub(crate) fn spawn_backend(data_dir: &Path) -> Result<Child, String> {
         // The backend writes `backend.log` itself, in the folder this
         // program logs to, a relative `CODELORE_LOG_DIR` included.
         .env(cw_core::logs::LOG_DIR_ENV, cw_core::logs::dir())
+        // The mark of a program started under CodeWiki's names, which this
+        // one has when a shim started it (`codewiki-mcp`, `codewiki`): the
+        // backend serves every client, the app and renamed plugins too, for
+        // as long as it runs.
+        .env_remove(cw_core::env::LEGACY_ENV)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         // Not inherited: a pipe from here that nobody reads any more (an
@@ -302,7 +314,7 @@ pub(crate) fn spawn_backend(data_dir: &Path) -> Result<Child, String> {
         use std::os::windows::process::CommandExt;
         serve.creation_flags(CREATE_NO_WINDOW | NORMAL_PRIORITY_CLASS);
     }
-    serve.spawn().map_err(|e| start_failure(&binary, &e))
+    serve
 }
 
 /// Ask every backend this process started that still runs to stop, as the

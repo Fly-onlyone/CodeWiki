@@ -176,7 +176,7 @@ What each workflow does is in its note: `CI Workflow (ci.yml)` and the four othe
 
 The product is CodeLore, but these keep the old name. Each has a reason; change none without it.
 
-- **Repository `Fly-onlyone/CodeWiki`** and every link to it (README, guide, plugin `homepage`, Cargo `repository`, the action, `gh --repo`): the rename is planned about 2 weeks after 0.11.0, and a `CodeLore` link would 404 before it. 0.10.x updaters trust only URLs under the old repository.
+- **Repository `Fly-onlyone/CodeWiki`** and every link to it (README, guide, plugin `homepage`, Cargo `repository`, the action, `gh --repo`): the rename is planned about 2 weeks after 0.11.0, and a `CodeLore` link would 404 before it. 0.10.x updaters trust only URLs under the old repository, so after the rename 0.10.x copies can no longer update themselves (they refuse download URLs outside it) and need a manual download, which is why the rename waits.
 - **Marketplace name `codewiki`:** Claude Code keys marketplaces by name. The plugin is `codelore` with `renames: {codewiki: codelore}` in `.claude-plugin/marketplace.json`, so installs move to `codelore@codewiki`. Never remove the `renames` entry: it is append-only and rewrites the users' `enabledPlugins`.
 - **Sentry project `fly-theonlyone/codewiki`, the SARIF category `codewiki` in `ci.yml`, and the guide URL `fly-3.gitbook.io/codewiki`:** a rename would orphan history, alerts and links.
 - **`%LOCALAPPDATA%\CodeWiki-release`,** the owner's DPAPI Sentry token: it is not moved, and "Releasing" keeps the path.

@@ -886,6 +886,46 @@ pub struct NearTests {
 }
 
 impl TestMap {
+    /// The unit-test files kept apart from the code that test one of `of`
+    /// ([`unit_test_parent`]), in path order.
+    fn apart_of(&self, of: &[&FileTests]) -> Vec<&TestFile> {
+        let is_source = |p: &str| {
+            self.files
+                .binary_search_by(|f| f.path.as_str().cmp(p))
+                .is_ok()
+        };
+        // Only a file under `<dir>/tests` can test a file of the module of
+        // `<dir>`: those are looked up by path, not all test files for each
+        // call, which grows with notes times test files.
+        let mut near_files: Vec<usize> = of
+            .iter()
+            .flat_map(|f| module_dirs(&f.path))
+            .flat_map(|dir| {
+                let start = format!("{dir}/tests");
+                let from = self
+                    .test_files
+                    .partition_point(|t| t.path.as_str() < start.as_str());
+                let to = from
+                    + self.test_files[from..]
+                        .iter()
+                        .take_while(|t| t.path.starts_with(&start))
+                        .count();
+                from..to
+            })
+            .collect();
+        near_files.sort_unstable();
+        near_files.dedup();
+        near_files
+            .into_iter()
+            .map(|at| &self.test_files[at])
+            .filter(|t| t.kind == TestKind::Unit && is_unit_test_file(&t.path))
+            .filter(|t| {
+                unit_test_parent(&t.path, is_source)
+                    .is_some_and(|source| of.iter().any(|f| f.path == source))
+            })
+            .collect()
+    }
+
     /// The tests nearest to `files`, repository-relative paths. A path that
     /// is no source file of the map adds nothing. A map read back from JSON
     /// has no nearest data (see [`FileTests`]), so it lists no test file and
@@ -937,20 +977,7 @@ impl TestMap {
                 .map(|at| &self.test_files[at])
         };
         // Unit tests kept in a file of their own run with the file they test.
-        let is_source = |p: &str| {
-            self.files
-                .binary_search_by(|f| f.path.as_str().cmp(p))
-                .is_ok()
-        };
-        let apart: Vec<&TestFile> = self
-            .test_files
-            .iter()
-            .filter(|t| t.kind == TestKind::Unit && is_unit_test_file(&t.path))
-            .filter(|t| {
-                unit_test_parent(&t.path, is_source)
-                    .is_some_and(|source| of.iter().any(|f| f.path == source))
-            })
-            .collect();
+        let apart = self.apart_of(&of);
         let runs: Vec<ImpactedTestFile> = of
             .iter()
             .filter_map(|f| Some(ImpactedTestFile::of(test_file(&f.path)?, 0, Vec::new())))
@@ -975,6 +1002,17 @@ impl TestMap {
             commands: commands_of(&runs),
         }
     }
+}
+
+/// The folders whose unit-test files (`<dir>/tests.rs`, `<dir>/tests/…`)
+/// may test the source file `path` ([`unit_test_parent`]): `src/net` for
+/// `src/net.rs`, `src` for `src/lib.rs` (and `src/lib`).
+fn module_dirs(path: &str) -> impl Iterator<Item = &str> {
+    let own = path.strip_suffix(".rs");
+    let parent = ["mod.rs", "lib.rs", "main.rs"]
+        .into_iter()
+        .find_map(|name| path.strip_suffix(name)?.strip_suffix('/'));
+    own.into_iter().chain(parent)
 }
 
 /// A test file worth running after a change.

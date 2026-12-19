@@ -239,3 +239,86 @@ fn the_files_of_a_go_package_share_one_list_of_direct_tests() {
         assert!(Arc::ptr_eq(&file.direct, first), "{}", file.path);
     }
 }
+
+#[test]
+fn the_unit_tests_kept_apart_are_the_ones_a_pass_over_all_test_files_finds() {
+    let sources = [
+        "src/a.rs",
+        "src/io/mod.rs",
+        "src/lib.rs",
+        "src/net.rs",
+        "src/net/mod.rs",
+        "src/tests_util.rs",
+        "tests/src/x.rs",
+    ];
+    let tests = [
+        "src/a/tests.rs",
+        "src/b/tests.rs",
+        "src/io/tests.rs",
+        "src/io/tests/deep/x.rs",
+        "src/net/tests.rs",
+        "src/net/tests/proxy.rs",
+        "src/tests.rs",
+        "src/tests/more.rs",
+        "src/testsuite.rs",
+        "tests/it.rs",
+        "tests/src/tests.rs",
+    ];
+    let file = |path: &str| FileTests {
+        path: path.into(),
+        unit_tests: 0,
+        direct: Arc::from(Vec::new()),
+        indirect: Vec::new(),
+        indirect_total: 0,
+        nearest: None,
+    };
+    let map = TestMap {
+        tests_total: tests.len(),
+        test_files: tests
+            .iter()
+            .map(|path| TestFile {
+                path: path.to_string(),
+                kind: if path.starts_with("tests/it") {
+                    TestKind::Integration
+                } else {
+                    TestKind::Unit
+                },
+                tests: vec![TestCase {
+                    name: "t".into(),
+                    line: 1,
+                }],
+                command: String::new(),
+                note: None,
+            })
+            .collect(),
+        files: sources.iter().map(|p| file(p)).collect(),
+        untested: Vec::new(),
+    };
+    // The pass over every test file that the lookup by path stands for.
+    let scan = |of: &[&FileTests]| -> Vec<String> {
+        let is_source = |p: &str| sources.contains(&p);
+        map.test_files
+            .iter()
+            .filter(|t| t.kind == TestKind::Unit && is_unit_test_file(&t.path))
+            .filter(|t| {
+                unit_test_parent(&t.path, is_source)
+                    .is_some_and(|source| of.iter().any(|f| f.path == source))
+            })
+            .map(|t| t.path.clone())
+            .collect()
+    };
+    let found = |of: &[&FileTests]| -> Vec<String> {
+        map.apart_of(of).iter().map(|t| t.path.clone()).collect()
+    };
+    let mut any = 0;
+    for a in &map.files {
+        assert_eq!(found(&[a]), scan(&[a]), "{}", a.path);
+        any += scan(&[a]).len();
+        for b in &map.files {
+            assert_eq!(found(&[a, b]), scan(&[a, b]), "{} {}", a.path, b.path);
+        }
+    }
+    assert!(any >= 5, "{any}");
+    let all: Vec<&FileTests> = map.files.iter().collect();
+    assert_eq!(found(&all), scan(&all));
+}

@@ -441,6 +441,7 @@ fn a_replacement_stops_the_hung_backend_first() {
             &dir,
             &starts,
             spawn,
+            &|_| panic!("a backend this program started is ended by its Child"),
             Duration::from_millis(500),
             Duration::from_secs(10),
         )
@@ -469,6 +470,7 @@ fn a_hung_backend_this_program_did_not_start_is_not_replaced() {
             &dir,
             &starts,
             spawn,
+            &|_| panic!("no process is certain to be the backend"),
             Duration::from_millis(300),
             Duration::from_secs(5),
         )
@@ -509,4 +511,85 @@ fn a_backend_never_inherits_the_mark_of_a_program_under_an_old_name() {
         Some((std::ffi::OsStr::new(cw_core::env::LEGACY_ENV), None))
     );
     assert_eq!(command.get_args().collect::<Vec<_>>(), ["serve"]);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_refused_backend_whose_process_holds_the_lock_is_busy_not_gone() {
+    let dir = temp_dir("refused-held");
+    // Started by another program, not listening (yet, or any more), and
+    // its process alive: only the lock says so.
+    let held = cw_core::backend_lock::acquire(&dir).unwrap();
+    publish(&dir, &dead_address(), None);
+    let backend = Backend::published_in(&dir).unwrap();
+    assert_eq!(backend.presence(), Presence::Busy);
+    // Its process ended: gone.
+    drop(held);
+    assert_eq!(backend.presence(), Presence::Gone);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_hung_backend_left_by_an_ended_program_is_ended_by_its_certain_process() {
+    let dir = temp_dir("left-behind");
+    let (silent, _) = silent_backend();
+    // A bridge that has ended started it: no running program has its
+    // `Child`. It holds the lock and named itself.
+    let child = Mutex::new(stand_in(30));
+    let pid = child.lock().unwrap().id();
+    let lock = Mutex::new(Some(cw_core::backend_lock::acquire(&dir).unwrap()));
+    let pid_file = dir.join(cw_core::backend_lock::PID_FILE);
+    publish(&dir, &silent, Some(pid));
+    let hung = Backend::published_in(&dir).unwrap();
+    let starts = Mutex::new(Starts::default());
+    let ended = Mutex::new(Vec::new());
+    let end_hung = |pid: u32| {
+        ended.lock().unwrap().push(pid);
+        let mut child = child.lock().unwrap();
+        let _ = child.kill();
+        let _ = child.wait();
+        // The lock went with its process.
+        *lock.lock().unwrap() = None;
+        true
+    };
+    let url = guarded_backend("t");
+    let mut spawns = 0;
+    let mut spawn = || {
+        spawns += 1;
+        publish(&dir, &url, None);
+        Ok(stand_in(30))
+    };
+    // The lock names another process (this one wrote it): not certain, so
+    // nothing is ended and the replace is refused.
+    let error = hung
+        .replace_in(
+            &dir,
+            &starts,
+            &mut spawn,
+            &end_hung,
+            Duration::from_millis(300),
+            Duration::from_secs(5),
+        )
+        .unwrap_err();
+    assert!(error.contains("could not be stopped"), "{error}");
+    assert!(ended.lock().unwrap().is_empty());
+    // The holder named itself, as `codelore serve` does: ended.
+    std::fs::write(&pid_file, pid.to_string()).unwrap();
+    assert_eq!(hung.certain_pid(), Some(pid));
+    let backend = hung
+        .replace_in(
+            &dir,
+            &starts,
+            &mut spawn,
+            &end_hung,
+            Duration::from_millis(300),
+            Duration::from_secs(10),
+        )
+        .unwrap();
+    assert_eq!(*ended.lock().unwrap(), [pid]);
+    assert_eq!(backend.url(), url);
+    assert_eq!(spawns, 1);
+    end(starts);
+    let _ = std::fs::remove_dir_all(&dir);
 }

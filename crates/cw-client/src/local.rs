@@ -7,7 +7,9 @@
 //! never starts a backend beside a live one for the same data directory. The
 //! process is known by the `Child` this program kept when it started it, or
 //! else by the lock the backend holds (`cw_core::backend_lock`), which also
-//! makes a second `codelore serve` exit at once.
+//! makes a second `codelore serve` exit at once. A refused connection does
+//! not make a backend gone while its process holds the lock: one that is
+//! starting, or stalled before it accepts, may refuse.
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -385,8 +387,15 @@ impl Backend {
     pub(crate) fn probe_in(&self, starts: &Mutex<Starts>) -> Probe {
         match health(&self.url) {
             Health::Version(version) => Probe::Answers(version),
-            Health::Refused => Probe::Gone,
-            Health::Silent if self.is_remote() => Probe::Gone,
+            Health::Refused | Health::Silent if self.is_remote() => Probe::Gone,
+            // A refusal, or a connection to this machine that took longer
+            // than its limit, is no proof: a backend whose process holds the
+            // lock serves the app, and the MCP bridge stops a backend it
+            // finds gone.
+            Health::Refused => match self.alive_in(starts) {
+                Some(true) => Probe::Busy,
+                Some(false) | None => Probe::Gone,
+            },
             // Windows takes about two seconds to refuse a connection, so a
             // backend that ended may look silent too: its process says.
             Health::Silent => match self.alive_in(starts) {
@@ -529,10 +538,14 @@ impl Backend {
         ))
     }
 
-    /// Replace this backend on this machine after it hung: stop it first
-    /// ([`Backend::retire`]), then start another. Refused when it still runs
-    /// and this process did not start it, so it cannot be ended: a second
-    /// backend beside it would be refused by its lock anyway.
+    /// Replace this backend on this machine after it hung, busy for the
+    /// app's hang limit (`HANG_LIMIT` in `codelore-app`): stop it first
+    /// ([`Backend::retire`]), then start another. One that does not stop is
+    /// ended: by the `Child` when this process started it, else by its
+    /// process id, but only when that is certain to be the backend
+    /// ([`Backend::certain_pid`]), so that a backend left by a program that
+    /// has ended can be replaced. Refused when it still runs and cannot be
+    /// ended: a second backend beside it would be refused by its lock anyway.
     pub fn replace(&self) -> Result<Self, String> {
         if self.is_remote() {
             return Err("a backend that was named is not this app's to replace".into());
@@ -545,6 +558,7 @@ impl Backend {
             &data_dir,
             &STARTS,
             || spawn_backend(&data_dir),
+            &end_backend_process,
             STOP_TIMEOUT,
             STARTUP_TIMEOUT,
         )
@@ -555,11 +569,12 @@ impl Backend {
         data_dir: &Path,
         starts: &Mutex<Starts>,
         spawn: impl FnMut() -> Result<Child, String>,
+        end_hung: &dyn Fn(u32) -> bool,
         stop_timeout: Duration,
         start_timeout: Duration,
     ) -> Result<Self, String> {
         log::warn!("replacing the backend at {}, which hung", self.url);
-        if !self.retire_in(starts, stop_timeout) {
+        if !self.retire_in(starts, stop_timeout, Some(end_hung)) {
             return Err(
                 "CodeLore's backend does not answer and could not be stopped: this app did not start it. End codelore.exe in Task Manager, or wait for it."
                     .into(),
@@ -574,10 +589,19 @@ impl Backend {
     /// was named is not this client's to stop. Blocks; run it off the UI
     /// thread.
     pub fn retire(&self) -> bool {
-        self.retire_in(&STARTS, STOP_TIMEOUT)
+        self.retire_in(&STARTS, STOP_TIMEOUT, None)
     }
 
-    pub(crate) fn retire_in(&self, starts: &Mutex<Starts>, stop_timeout: Duration) -> bool {
+    /// [`Backend::retire`]. With `end_hung`, a backend this process did not
+    /// start is ended with it, by process id, when that is certain
+    /// ([`Backend::certain_pid`]): [`Backend::replace`] passes it, for a
+    /// backend that hung.
+    pub(crate) fn retire_in(
+        &self,
+        starts: &Mutex<Starts>,
+        stop_timeout: Duration,
+        end_hung: Option<&dyn Fn(u32) -> bool>,
+    ) -> bool {
         if self.is_remote() {
             return true;
         }
@@ -604,10 +628,46 @@ impl Backend {
             );
             return true;
         }
+        if let Some(end) = end_hung
+            && let Some(pid) = self.certain_pid()
+        {
+            if end(pid) {
+                log::warn!("ended the hung backend process {pid}, which another program started");
+                return true;
+            }
+            log::warn!("could not end the hung backend process {pid}");
+        }
         log::warn!(
             "the backend at {} still runs, and this program did not start it",
             self.url
         );
+        false
+    }
+
+    /// The process of this backend, when it is certain to be the one that
+    /// serves its data directory: the process `backend.json` named when this
+    /// backend was found, `backend.json` names it still, and it holds the
+    /// lock by its own word (`cw_core::backend_lock::holder`). A process id
+    /// alone may by now be another program's. Never this process.
+    pub(crate) fn certain_pid(&self) -> Option<u32> {
+        let process = self.process.as_ref()?;
+        let pid = process.pid?;
+        let certain = pid != std::process::id()
+            && published_pid(&process.data_dir) == Some(pid)
+            && backend_lock::holder(&process.data_dir) == Some(pid);
+        certain.then_some(pid)
+    }
+}
+
+/// End the process `pid` of a backend that hung: `codelore.exe` alone.
+fn end_backend_process(pid: u32) -> bool {
+    #[cfg(windows)]
+    {
+        crate::win32::end_process_of(pid, &format!("codelore{}", std::env::consts::EXE_SUFFIX))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = pid;
         false
     }
 }

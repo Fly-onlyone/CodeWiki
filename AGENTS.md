@@ -67,7 +67,7 @@ One line for each rule. The note in brackets explains the mechanism: read it bef
 - `win32::hide` and `win32::show` make Windows call back into GPUI before they return. Call them only in that task, between two updates, never inside one (note `Win32 Module`).
 - A window that was never shown (`--tray`) is first shown by `activate_window`; `ShowWindow` before that would show it where Windows puts a new window.
 - A process the app starts names its priority (`NORMAL_PRIORITY_CLASS` in its creation flags): the app runs at idle priority while idle (`efficiency.rs`), and a child inherits that.
-- Keep every Win32 call of the app in `win32.rs`, the only module of the app with `unsafe` code. The workspace has one more, `cw_core::secret`. Every `unsafe` block says why it is sound in a `// SAFETY:` comment above it; clippy and `codelore check` report one without.
+- Keep every Win32 call of the app in `win32.rs`, the only module of the app with `unsafe` code. The workspace has two more, `cw_core::secret` and `cw_client::win32` (ending a hung backend by its process id). Every `unsafe` block says why it is sound in a `// SAFETY:` comment above it; clippy and `codelore check` report one without.
 - Everything the app tells the user goes through `AppView::notify_user` (note `Toasts Module`).
 - Never call GPUI's notification, or any call that waits for Windows, inside an update while the window is on screen: Windows delivers the window's messages meanwhile, and GPUI logs `RefCell already borrowed` for each frame it skips (note `Notifier Module`). The crate `windows` is a direct dependency for this and stays at GPUI's version.
 - The click on a notification, the tray and the focus on a second launch need a real desktop: check them in the VM.

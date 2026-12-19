@@ -5,6 +5,8 @@
 
 mod local;
 mod remote;
+#[cfg(windows)]
+mod win32;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

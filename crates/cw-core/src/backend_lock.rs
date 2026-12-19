@@ -11,6 +11,11 @@
 //! elsewhere, through [`File::try_lock`]), not the file being there: it ends
 //! with the process that holds it, one that crashed included, so a backend
 //! that died never keeps the next one out. The file itself stays, empty.
+//!
+//! The holder writes its process id to [`PID_FILE`] beside it: Windows lets
+//! no other process read a file locked this way (it refuses with "another
+//! process has locked a portion of the file", checked 2026-12-19). A client
+//! asks [`holder`] for the process it may end when that backend hung.
 
 use std::fs::{File, TryLockError};
 use std::io::ErrorKind;
@@ -19,6 +24,10 @@ use std::time::{Duration, Instant};
 
 /// The lock file in the data directory.
 pub const FILE: &str = "backend.lock";
+
+/// The file beside [`FILE`] where the holder of the lock writes its process
+/// id.
+pub const PID_FILE: &str = "backend.pid";
 
 /// The exit status of a `codelore serve` that found another backend holding
 /// the lock of its data directory. A client that started it uses that one.
@@ -74,7 +83,12 @@ pub fn acquire_within(data_dir: &Path, grace: Duration) -> Result<Lock, Refused>
     let started = Instant::now();
     loop {
         match file.try_lock() {
-            Ok(()) => return Ok(Lock { _file: file }),
+            Ok(()) => {
+                // A file from a holder that ended is overwritten: the lock is
+                // this process's now.
+                let _ = std::fs::write(data_dir.join(PID_FILE), std::process::id().to_string());
+                return Ok(Lock { _file: file });
+            }
             Err(TryLockError::WouldBlock) if started.elapsed() < grace => {
                 std::thread::sleep(Duration::from_millis(25));
             }
@@ -108,6 +122,20 @@ pub fn held(data_dir: &Path) -> Option<bool> {
     }
 }
 
+/// The process that holds the lock of `data_dir`, as it wrote in
+/// [`PID_FILE`]; `None` when no process holds it ([`held`]) or the file does
+/// not name one.
+pub fn holder(data_dir: &Path) -> Option<u32> {
+    if held(data_dir) != Some(true) {
+        return None;
+    }
+    std::fs::read_to_string(data_dir.join(PID_FILE))
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,8 +161,13 @@ mod tests {
         // Asking did not take it from the holder.
         assert_eq!(held(&data), Some(true));
 
+        // The holder names itself.
+        assert_eq!(holder(&data), Some(std::process::id()));
+
         drop(first);
         assert_eq!(held(&data), Some(false));
+        // A file of a holder that is gone names nobody.
+        assert_eq!(holder(&data), None);
         // Asking let it go again: the next backend takes it.
         let next = acquire_within(&data, Duration::ZERO).unwrap();
         assert_eq!(held(&data), Some(true));

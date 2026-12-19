@@ -48,6 +48,13 @@ pub fn event(mut event: Event<'static>, program: &str) -> Event<'static> {
         for image in &mut event.debug_meta.to_mut().images {
             if let DebugImage::Symbolic(image) = image {
                 image.name = file_name(&image.name).to_string();
+                // The PDB as the linker named it: a path of the machine
+                // that built the program. Sentry finds the debug file by
+                // its id and its name (`codelore.pdb`, `codelore_app.pdb`,
+                // the shims' `codewiki_mcp.pdb`), never by that path.
+                if let Some(debug_file) = &mut image.debug_file {
+                    *debug_file = file_name(debug_file).to_string();
+                }
             }
         }
     }
@@ -334,6 +341,10 @@ mod tests {
     }
 
     fn image(name: &str) -> DebugImage {
+        image_with(name, "codelore.pdb")
+    }
+
+    fn image_with(name: &str, debug_file: &str) -> DebugImage {
         DebugImage::Symbolic(SymbolicDebugImage {
             name: name.into(),
             arch: None,
@@ -342,8 +353,42 @@ mod tests {
             image_vmaddr: 0.into(),
             id: Default::default(),
             code_id: None,
-            debug_file: Some("codelore.pdb".into()),
+            debug_file: Some(debug_file.into()),
         })
+    }
+
+    #[test]
+    fn a_debug_file_keeps_only_its_name() {
+        let mut event = Event::default();
+        event.debug_meta.to_mut().images = vec![
+            image_with(
+                r"C:\Users\me\AppData\Local\Programs\CodeWiki\codelore-app.exe",
+                r"D:\a\CodeLore\CodeLore\target\release\deps\codelore_app.pdb",
+            ),
+            image_with(
+                r"C:\Users\me\AppData\Local\Programs\CodeWiki\codewiki-mcp.exe",
+                r"D:\a\CodeLore\CodeLore\target\release\deps\codewiki_mcp.pdb",
+            ),
+            image_with(r"C:\Users\me\codelore.exe", "codelore.pdb"),
+        ];
+        let event = super::event(event, "app");
+        let files: Vec<(&str, Option<&str>)> = event
+            .debug_meta
+            .images
+            .iter()
+            .map(|image| match image {
+                DebugImage::Symbolic(image) => (image.name.as_str(), image.debug_file.as_deref()),
+                _ => ("", None),
+            })
+            .collect();
+        assert_eq!(
+            files,
+            [
+                ("codelore-app.exe", Some("codelore_app.pdb")),
+                ("codewiki-mcp.exe", Some("codewiki_mcp.pdb")),
+                ("codelore.exe", Some("codelore.pdb")),
+            ]
+        );
     }
 
     #[test]

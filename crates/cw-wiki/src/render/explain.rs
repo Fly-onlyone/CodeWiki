@@ -254,13 +254,7 @@ impl<'a> Walk<'a> {
 pub(crate) fn walk<'a>(ctx: &RenderCtx<'a>, note_id: &str) -> Walk<'a> {
     let repo = ctx.repo;
     let owned = |q: &str| ctx.plan.owner.get(q).is_some_and(|id| id == note_id);
-    let members: Vec<&'a Symbol> = repo
-        .facts
-        .symbols
-        .iter()
-        .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
-        .filter(|s| owned(&s.qualified) && !repo.is_test(s))
-        .collect();
+    let members: &[&'a Symbol] = ctx.functions_of(note_id);
     // What a function calls, where the resolver is sure enough to say so.
     let calls_of = |symbol: &Symbol| -> Vec<&'a Symbol> {
         repo.calls_from(&symbol.qualified)
@@ -270,12 +264,7 @@ pub(crate) fn walk<'a>(ctx: &RenderCtx<'a>, note_id: &str) -> Walk<'a> {
             .filter(|s| !repo.is_test(s))
             .collect()
     };
-    let starts: HashSet<&str> = repo
-        .units
-        .list
-        .iter()
-        .flat_map(|u| u.entries.iter().map(|e| e.symbol.as_str()))
-        .collect();
+    let starts = ctx.entry_points();
     let callers_of = |symbol: &Symbol| -> Vec<(&'a Symbol, &'a str)> {
         let mut callers: Vec<(&Symbol, &str)> = repo
             .incoming

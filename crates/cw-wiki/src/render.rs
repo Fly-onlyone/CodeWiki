@@ -74,6 +74,13 @@ pub struct RenderCtx<'a> {
     file_notes: std::cell::OnceCell<HashMap<String, Vec<String>>>,
     /// The planned notes by folder, for the map notes.
     dirs: index::Dirs<'a>,
+    /// The functions and methods outside test code that each note
+    /// documents, by note id, in the order of the facts; built when the
+    /// walk of a note first asks. A pass over every symbol for each note
+    /// grows with notes times symbols.
+    functions: std::cell::OnceCell<HashMap<&'a str, Vec<&'a Symbol>>>,
+    /// The symbols programs start at, of every unit.
+    entry_points: std::cell::OnceCell<std::collections::HashSet<&'a str>>,
 }
 
 impl<'a> RenderCtx<'a> {
@@ -131,6 +138,8 @@ impl<'a> RenderCtx<'a> {
             tested: test_notes::tested(repo, plan),
             file_notes: std::cell::OnceCell::new(),
             dirs: index::Dirs::new(plan),
+            functions: std::cell::OnceCell::new(),
+            entry_points: std::cell::OnceCell::new(),
         };
         ctx.summaries = plan
             .notes
@@ -138,6 +147,43 @@ impl<'a> RenderCtx<'a> {
             .map(|n| (n.id.clone(), ctx.summary(n)))
             .collect();
         ctx
+    }
+
+    /// The functions and methods outside test code that the note `id`
+    /// documents, in the order of the facts.
+    pub(crate) fn functions_of(&self, id: &str) -> &[&'a Symbol] {
+        self.functions
+            .get_or_init(|| {
+                let mut out: HashMap<&'a str, Vec<&'a Symbol>> = HashMap::new();
+                for s in self
+                    .repo
+                    .facts
+                    .symbols
+                    .iter()
+                    .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
+                {
+                    if let Some(owner) = self.plan.owner.get(&s.qualified)
+                        && !self.repo.is_test(s)
+                    {
+                        out.entry(owner.as_str()).or_default().push(s);
+                    }
+                }
+                out
+            })
+            .get(id)
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// The symbols programs start at, of every unit.
+    pub(crate) fn entry_points(&self) -> &std::collections::HashSet<&'a str> {
+        self.entry_points.get_or_init(|| {
+            self.repo
+                .units
+                .list
+                .iter()
+                .flat_map(|u| u.entries.iter().map(|e| e.symbol.as_str()))
+                .collect()
+        })
     }
 
     /// Wikilink to the note with `id`, or `None` when it is not in the vault.

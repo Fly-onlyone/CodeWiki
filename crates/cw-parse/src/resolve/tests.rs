@@ -2,6 +2,8 @@ use super::*;
 use crate::rust::UseImport;
 use std::path::Path;
 
+mod growth;
+
 fn symbol(qualified: &str, kind: SymbolKind, file: &str) -> Symbol {
     Symbol {
         qualified: qualified.to_string(),

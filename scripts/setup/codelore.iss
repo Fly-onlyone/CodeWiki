@@ -5,6 +5,12 @@
 ; its uninstaller runs the installed uninstall.ps1. So the installed folder is
 ; exactly what install.cmd makes and what self-update expects (uninstall.ps1
 ; present, install.ps1 absent), plus Inno's unins000.exe and unins000.dat.
+; The package also holds the three shims of CodeWiki's old program names
+; (codewiki, codewiki-mcp, codewiki-app); install.ps1 copies them too.
+;
+; CodeWiki 0.10.x was installed by the same AppId into Programs\CodeWiki.
+; This setup program takes over that Apps entry and, through UsePreviousAppDir,
+; stays in that folder; a new install goes to Programs\CodeLore.
 ;
 ; Built by scripts\package.ps1 with Inno Setup 6, which passes:
 ;   /DAppVersion=<full version, e.g. 0.3.1-rc.1>
@@ -43,6 +49,11 @@ SetupIconFile={#Icon}
 ; folder install.cmd uses.
 PrivilegesRequired=lowest
 DefaultDirName={userpf}\CodeLore
+; An upgrade of CodeWiki 0.10.x stays in its folder, Programs\CodeWiki: with
+; the same AppId, Setup reads the folder of the Apps entry and prefers it to
+; DefaultDirName, though the folder page is off. (Yes is the default; it is
+; written down because the upgrade depends on it.)
+UsePreviousAppDir=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Ready to install, progress, finish: no welcome, folder, Start Menu group or
@@ -58,8 +69,9 @@ CloseApplications=no
 ; them and leave install.ps1's installation without its entry.
 AllowCancelDuringInstall=no
 ; One setup program at a time: two would run install.ps1 into the same folder
-; at once.
-SetupMutex=CodeLoreSetup
+; at once. The setup program of CodeWiki 0.10.x used CodeWikiSetup, so the two
+; also exclude each other (a comma separates the names).
+SetupMutex=CodeLoreSetup,CodeWikiSetup
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
@@ -81,9 +93,15 @@ Source: "{#Stage}\*"; DestDir: "{tmp}\pkg"; Flags: dontcopy recursesubdirs
 ; that is a repository as the one to open.
 Filename: "{app}\codelore-app.exe"; WorkingDir: "{app}"; Description: "Start CodeLore"; Flags: postinstall nowait skipifsilent
 
+[InstallDelete]
+; The Start Menu shortcut of CodeWiki 0.10.x: install.ps1 makes CodeLore.lnk
+; and deletes it, and this keeps it away whichever way the files get there.
+Type: files; Name: "{userappdata}\Microsoft\Windows\Start Menu\Programs\CodeWiki.lnk"
+
 [UninstallDelete]
 ; Only what CodeLore leaves once uninstall.ps1 has run: the script itself and
-; uninstall.cmd. uninstall.ps1 has already deleted what a self-update leaves
+; uninstall.cmd. The shims and both Start Menu shortcuts are listed too, in
+; case a file of them is left, whichever name it has. uninstall.ps1 has already deleted what a self-update leaves
 ; (<name>.old, <name>.old2 ... and the .update folder). No wildcard here:
 ; "*.old???" matches a folder of the user's such as notes.older, and since
 ; Windows matches short 8.3 names too, configs.oldversion as well.
@@ -93,6 +111,11 @@ Filename: "{app}\codelore-app.exe"; WorkingDir: "{app}"; Description: "Start Cod
 ; uninstaller aborts first.
 Type: files; Name: "{app}\uninstall.ps1"
 Type: files; Name: "{app}\uninstall.cmd"
+Type: files; Name: "{app}\codewiki.exe"
+Type: files; Name: "{app}\codewiki-mcp.exe"
+Type: files; Name: "{app}\codewiki-app.exe"
+Type: files; Name: "{userappdata}\Microsoft\Windows\Start Menu\Programs\CodeLore.lnk"
+Type: files; Name: "{userappdata}\Microsoft\Windows\Start Menu\Programs\CodeWiki.lnk"
 Type: dirifempty; Name: "{app}"
 
 [Code]
@@ -166,12 +189,15 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Output: String;
 begin
-  // Only the folder install.cmd uses. /DIR=, a /LOADINF file's Dir= or an
+  // Only the folders install.cmd uses: Programs\CodeLore, and Programs\CodeWiki
+  // where CodeWiki 0.10.x was installed. /DIR=, a /LOADINF file's Dir= or an
   // older entry's folder could name another one, and uninstall.ps1 deletes
   // LICENSE, NOTICE, plugins, cuda and *.old* from it: there, the user's own.
-  if CompareText(ExpandConstant('{app}'), ExpandConstant('{userpf}\CodeLore')) <> 0 then
+  if (CompareText(ExpandConstant('{app}'), ExpandConstant('{userpf}\CodeLore')) <> 0) and
+     (CompareText(ExpandConstant('{app}'), ExpandConstant('{userpf}\CodeWiki')) <> 0) then
   begin
-    Result := 'CodeLore installs only to ' + ExpandConstant('{userpf}\CodeLore') + '.';
+    Result := 'CodeLore installs only to ' + ExpandConstant('{userpf}\CodeLore') + ' (or, over CodeWiki 0.10.x, ' +
+      ExpandConstant('{userpf}\CodeWiki') + ').';
     Exit;
   end;
   Result := '';
@@ -212,8 +238,9 @@ begin
   if Result or UninstallSilent then
     Exit;
   Result := MsgBox('Delete your CodeLore data and settings as well?' + #13#10#13#10 +
-    'Data: ' + ExpandConstant('{localappdata}\CodeLore') + ' (the search index, the logs and the list of repositories)' + #13#10 +
-    'Settings: ' + ExpandConstant('{userappdata}\CodeLore') + #13#10#13#10 +
+    'Data: ' + ExpandConstant('{localappdata}\CodeLore') + ' or, from CodeWiki 0.10.x, ' + ExpandConstant('{localappdata}\CodeWiki') +
+    ' (the search index, the logs and the list of repositories)' + #13#10 +
+    'Settings: ' + ExpandConstant('{userappdata}\CodeLore') + ' or ' + ExpandConstant('{userappdata}\CodeWiki') + #13#10#13#10 +
     'The wiki notes in your repositories stay either way. Choose No to keep the data and settings for a later install.',
     mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;

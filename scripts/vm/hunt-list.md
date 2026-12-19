@@ -109,7 +109,7 @@ copies `cw-core` (232 documents) and CRLF copies of it. Greps of 2026-12-16 foun
 | A copy of a real crate, `cw-core` | yes |
 | Repo folder with spaces, a backtick, non-ASCII or 260+ characters | no |
 | Byte-order mark, mixed endings, no final newline | no |
-| Large repository (10,000+ files) and one very large source file | partly: SC4 generates 8,000 source files and 2,000 tests; no very large file |
+| Large repository (10,000+ files) and one very large source file | partly: SC4 generates 8,000 source files and 2,000 tests in the guest; on the host `scripts\sync-scale.ps1` syncs 13 generated shapes (TypeScript, Rust, Python, Go, C, C#, Java) at 1,000 to 4,000 files and judges how time and memory grow; no very large file |
 | Newer-wiki vault (NV1 writes its own) | partly |
 | Previous release's wiki and index | no |
 | Workflow files with here-documents, subshells, empty names | no |

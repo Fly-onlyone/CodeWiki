@@ -1,0 +1,32 @@
+[package]
+name = "legacy-names"
+description = "Programs under CodeLore's old CodeWiki names, which start the CodeLore program of the same role"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# One program for each name an installed CodeWiki 0.10 knows: its updater
+# requires these three files in a package, and agents' plugins and PATH entries
+# start them by these names.
+[[bin]]
+name = "codewiki"
+path = "src/bin/codewiki.rs"
+
+[[bin]]
+name = "codewiki-mcp"
+path = "src/bin/codewiki-mcp.rs"
+
+[[bin]]
+name = "codewiki-app"
+path = "src/bin/codewiki-app.rs"
+
+[dev-dependencies]
+# The version parse of the updater, which 0.10's is the same as.
+cw-update = { path = "../cw-update" }
+semver = "1.0.28"
+tempfile = "3.27.0"

@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use cw_core::{
@@ -161,9 +161,20 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
 /// like a `.gitignore`.
 const IGNORE_FILE: &str = ".codeloreignore";
 
+/// The name [`IGNORE_FILE`] had when CodeLore was called CodeWiki. A
+/// repository may still have one, at its root or in a folder; it is read as
+/// well, and where both name a path, `.codeloreignore` wins. A later release
+/// removes it.
+const LEGACY_IGNORE_FILE: &str = ".codewikiignore";
+
+/// Every ignore file, the legacy one first so that the new one takes
+/// precedence over it.
+const IGNORE_FILES: [&str; 2] = [LEGACY_IGNORE_FILE, IGNORE_FILE];
+
 /// What [`list_files`] never lists, told from a repo-relative path alone,
 /// without a walk: the vault, a folder of [`SKIP_DIRS`], a `.git` link, and
-/// what the `.codeloreignore` at the root names. A change to such a path
+/// what the `.codeloreignore` (or legacy `.codewikiignore`) at the root
+/// names. A change to such a path
 /// cannot change the wiki.
 ///
 /// It is not the whole of what the walk leaves out: `.gitignore`, a
@@ -176,16 +187,22 @@ pub struct Unlisted {
 }
 
 impl Unlisted {
-    /// The rules of the repository at `root`. A `.codeloreignore` that is
-    /// missing or cannot be read covers nothing.
+    /// The rules of the repository at `root`, from its `.codeloreignore`
+    /// and its legacy `.codewikiignore`. A file that is missing or cannot be
+    /// read covers nothing.
     pub fn read(root: &Path) -> Self {
-        let file = root.join(IGNORE_FILE);
-        let ignore = file
-            .is_file()
+        let files: Vec<PathBuf> = IGNORE_FILES
+            .iter()
+            .map(|name| root.join(name))
+            .filter(|file| file.is_file())
+            .collect();
+        let ignore = (!files.is_empty())
             .then(|| {
                 let mut builder = GitignoreBuilder::new(root);
                 // A line that is no pattern is skipped, as the walk skips it.
-                let _ = builder.add(&file);
+                for file in &files {
+                    let _ = builder.add(file);
+                }
                 builder.build().ok()
             })
             .flatten();
@@ -213,10 +230,13 @@ impl Unlisted {
 /// List indexable files under `root`, sorted, honoring `.gitignore`.
 pub fn list_files(root: &Path) -> Result<Vec<String>> {
     let mut out = Vec::new();
-    let walker = WalkBuilder::new(root)
-        .hidden(false)
-        .require_git(false)
-        .add_custom_ignore_filename(IGNORE_FILE)
+    let mut walker = WalkBuilder::new(root);
+    walker.hidden(false).require_git(false);
+    // A later name takes precedence over an earlier one.
+    for name in IGNORE_FILES {
+        walker.add_custom_ignore_filename(name);
+    }
+    let walker = walker
         .filter_entry(|e| {
             let name = e.file_name().to_string_lossy();
             let is_dir = e.file_type().is_some_and(|t| t.is_dir());

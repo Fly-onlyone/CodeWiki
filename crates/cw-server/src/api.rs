@@ -76,10 +76,10 @@ async fn require_token(State(state): State<AppState>, request: Request, next: Ne
     match presented {
         Some(token) if constant_time_eq(token.as_bytes(), state.0.config.token.as_bytes()) => {
             // Counted only with the token: anyone can send the header.
-            let from_bridge = request
-                .headers()
-                .get(cw_core::CLIENT_HEADER)
-                .is_some_and(|client| client.as_bytes() == cw_core::MCP_CLIENT.as_bytes());
+            let from_bridge = [cw_core::CLIENT_HEADER, cw_core::LEGACY_CLIENT_HEADER]
+                .into_iter()
+                .filter_map(|name| request.headers().get(name))
+                .any(|client| client.as_bytes() == cw_core::MCP_CLIENT.as_bytes());
             if from_bridge {
                 state.0.activity.bridge_called();
             }

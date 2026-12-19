@@ -52,6 +52,11 @@ pub const CLAIM_MINUTES: u64 = 30;
 /// MCP bridge sends it; the backend reports when a bridge last called.
 pub const CLIENT_HEADER: &str = "x-codelore-client";
 
+/// The name [`CLIENT_HEADER`] had when CodeLore was called CodeWiki. The
+/// backend still reads it, from a bridge of an older version; a later
+/// release removes it.
+pub const LEGACY_CLIENT_HEADER: &str = "x-codewiki-client";
+
 /// What the MCP bridge sends in [`CLIENT_HEADER`].
 pub const MCP_CLIENT: &str = "mcp";
 

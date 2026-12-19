@@ -146,12 +146,34 @@ impl Harness {
         client: Option<&str>,
         body: Option<Value>,
     ) -> (StatusCode, Value) {
+        let client = client.map(|client| (cw_core::CLIENT_HEADER, client));
+        self.call_named(method, uri, token, client, body).await
+    }
+
+    /// A call with the token, from an MCP bridge of CodeWiki, which names
+    /// itself in the header of the old name.
+    async fn call_as_legacy_bridge(&self, uri: &str) -> StatusCode {
+        let client = Some(("x-codewiki-client", cw_core::MCP_CLIENT));
+        self.call_named("GET", uri, Some(TOKEN), client, None)
+            .await
+            .0
+    }
+
+    /// As [`Self::call`], with `client` as a header name and its value.
+    async fn call_named(
+        &self,
+        method: &str,
+        uri: &str,
+        token: Option<&str>,
+        client: Option<(&str, &str)>,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
         let mut request = Request::builder().method(method).uri(uri);
         if let Some(token) = token {
             request = request.header("authorization", format!("Bearer {token}"));
         }
-        if let Some(client) = client {
-            request = request.header(cw_core::CLIENT_HEADER, client);
+        if let Some((header, client)) = client {
+            request = request.header(header, client);
         }
         let request = match body {
             Some(json) => request

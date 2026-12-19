@@ -77,6 +77,41 @@ fn what_is_told_unlisted_by_its_path_is_never_listed() {
     assert!(rules.covers(".vscode/settings.json"));
 }
 
+/// A repository set up by CodeWiki keeps its `.codewikiignore`, at the root
+/// and in folders below it, and `.codeloreignore` adds to it.
+#[test]
+fn the_legacy_ignore_file_is_honoured_beside_the_new_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    for path in [
+        "src/lib.rs",
+        "docs/guide/README.md",
+        "src/case.snap",
+        "web/dist/app.js",
+        "web/src/app.ts",
+    ] {
+        write(r, path, "text\n");
+    }
+    write(r, ".codewikiignore", "docs/guide/\n");
+    write(r, ".codeloreignore", "*.snap\n");
+    write(r, "web/.codewikiignore", "dist/\n");
+
+    assert_eq!(
+        list_files(r).unwrap(),
+        [
+            ".codeloreignore",
+            ".codewikiignore",
+            "src/lib.rs",
+            "web/.codewikiignore",
+            "web/src/app.ts",
+        ]
+    );
+    let rules = Unlisted::read(r);
+    assert!(rules.covers("docs/guide/README.md"));
+    assert!(rules.covers("src/case.snap"));
+    assert!(!rules.covers("src/lib.rs"));
+}
+
 fn fixture() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let r = dir.path();

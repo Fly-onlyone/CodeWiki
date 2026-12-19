@@ -112,18 +112,47 @@ pub fn render(root: &Path, index: &Index) -> Result<String> {
     Ok(out)
 }
 
+/// The markers CodeLore wrote when it was called CodeWiki. A block between
+/// them is replaced in place by one between [`START`] and [`END`]. A later
+/// release removes them.
+const LEGACY_START: &str = "<!-- codewiki:start -->";
+const LEGACY_END: &str = "<!-- codewiki:end -->";
+
+/// Where the block between `start` and `end` lies in `text`, from the start
+/// marker to the end of the end marker, when both are there in that order.
+fn block_span(text: &str, start: &str, end: &str) -> Option<(usize, usize)> {
+    let from = text.find(start)?;
+    let to = text.find(end)?;
+    (from < to).then_some((from, to + end.len()))
+}
+
 /// Put `briefing` between the markers of `existing`, adding the block at the
 /// end when the file has none. Text outside the markers is returned unchanged.
+/// A block between the legacy CodeWiki markers is replaced where it stands;
+/// a file that holds both blocks keeps the new one's place and loses the
+/// legacy one, so there is never more than one.
 pub fn merge(existing: &str, briefing: &str) -> String {
     let block = format!("{START}\n{}\n{END}", briefing.trim_end());
-    if let (Some(start), Some(end)) = (existing.find(START), existing.find(END))
-        && start < end
-    {
-        return format!(
-            "{}{block}{}",
-            &existing[..start],
-            &existing[end + END.len()..]
-        );
+    let new = block_span(existing, START, END);
+    let legacy = block_span(existing, LEGACY_START, LEGACY_END);
+    if let Some((from, to)) = new.or(legacy) {
+        let mut out = format!("{}{block}{}", &existing[..from], &existing[to..]);
+        if let (Some(_), Some((old_from, old_to))) = (new, legacy)
+            && (old_to <= from || old_from >= to)
+        {
+            let (old_from, old_to) = if old_from >= to {
+                (
+                    old_from + block.len() - (to - from),
+                    old_to + block.len() - (to - from),
+                )
+            } else {
+                (old_from, old_to)
+            };
+            // The blank lines after the legacy block go with it.
+            let gap = out[old_to..].len() - out[old_to..].trim_start_matches('\n').len();
+            out.replace_range(old_from..old_to + gap.min(2), "");
+        }
+        return out;
     }
     if existing.trim().is_empty() {
         return format!("{block}\n");
@@ -175,6 +204,32 @@ mod tests {
         );
         // Applying the same briefing again changes nothing.
         assert_eq!(merge(&merged, "new briefing"), merged);
+    }
+
+    #[test]
+    fn the_block_of_codewiki_is_replaced_in_place_with_the_new_markers() {
+        let existing = "Top.\n\n<!-- codewiki:start -->\nold briefing\n<!-- codewiki:end -->\n\nBottom stays.\n";
+        let merged = merge(existing, "new briefing");
+        assert_eq!(
+            merged,
+            format!("Top.\n\n{START}\nnew briefing\n{END}\n\nBottom stays.\n")
+        );
+        assert!(!merged.contains("codewiki:"));
+        assert_eq!(merge(&merged, "new briefing"), merged);
+    }
+
+    #[test]
+    fn a_file_with_both_blocks_keeps_one() {
+        let existing = format!(
+            "Top.\n\n<!-- codewiki:start -->\nold\n<!-- codewiki:end -->\n\nMiddle.\n\n{START}\nnewer\n{END}\n\nBottom.\n"
+        );
+        let merged = merge(&existing, "now");
+        assert_eq!(merged.matches(START).count(), 1, "{merged}");
+        assert!(!merged.contains("codewiki:"), "{merged}");
+        assert!(
+            merged.contains("Top.") && merged.contains("Middle.") && merged.contains("Bottom.")
+        );
+        assert!(merged.contains(&format!("{START}\nnow\n{END}")), "{merged}");
     }
 
     #[test]

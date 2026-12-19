@@ -14,6 +14,7 @@
 //!
 //! A finding is silenced by a comment on its line or the line above:
 //! `// codelore-allow: security/<rule>`, or `// codelore-allow` for any rule.
+//! The `codewiki-allow` of a repository set up by CodeWiki counts too.
 
 use std::path::Path;
 
@@ -716,12 +717,19 @@ fn has_safety_comment(lines: &[&str], at: usize) -> bool {
     false
 }
 
-/// True when a `codelore-allow` comment on `line` covers `rule`.
+/// The marker of an allowance, and the one a repository set up by CodeWiki
+/// wrote, which still counts. A later release removes the legacy one.
+const ALLOW_MARKERS: [&str; 2] = ["codelore-allow", LEGACY_ALLOW_MARKER];
+const LEGACY_ALLOW_MARKER: &str = "codewiki-allow";
+
+/// True when a `codelore-allow` (or legacy `codewiki-allow`) comment on
+/// `line` covers `rule`.
 fn allows(line: &str, rule: &str) -> bool {
-    line.split_once("codelore-allow")
-        .is_some_and(|(before, after)| {
+    ALLOW_MARKERS.iter().any(|marker| {
+        line.split_once(marker).is_some_and(|(before, after)| {
             before.contains("//") && (!after.contains("security/") || after.contains(rule))
         })
+    })
 }
 
 /// Findings in one Rust source file. `path` is repo-relative.
@@ -1053,6 +1061,19 @@ mod tests {
         fires(
             ENV_SET_VAR,
             "fn f() { std::env::set_var(\"codelore-allow\", \"b\"); }\n",
+        );
+        // The marker a repository set up by CodeWiki wrote still counts.
+        silent(
+            "// codewiki-allow: security/env-set-var\nfn f() { std::env::set_var(\"A\", \"b\"); }\n",
+        );
+        silent("fn f() { std::env::set_var(\"A\", \"b\"); } // codewiki-allow\n");
+        fires(
+            ENV_SET_VAR,
+            "// codewiki-allow: security/unsafe-block\nfn f() { std::env::set_var(\"A\", \"b\"); }\n",
+        );
+        fires(
+            ENV_SET_VAR,
+            "fn f() { std::env::set_var(\"codewiki-allow\", \"b\"); }\n",
         );
     }
 

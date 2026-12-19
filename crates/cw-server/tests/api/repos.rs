@@ -29,6 +29,21 @@ async fn shutdown_needs_the_token() {
 }
 
 #[tokio::test]
+async fn a_bridge_of_codewiki_is_counted_by_its_old_header() {
+    let h = Harness::new();
+    assert_eq!(
+        h.get("/v1/status").await["bridge"]["last_call"],
+        Value::Null
+    );
+    assert_eq!(h.call_as_legacy_bridge("/v1/repos").await, StatusCode::OK);
+    assert!(
+        h.get("/v1/status").await["bridge"]["last_call"]
+            .as_u64()
+            .is_some()
+    );
+}
+
+#[tokio::test]
 async fn backend_status_needs_the_token_and_counts_only_bridge_calls() {
     let h = Harness::new();
     for token in [None, Some("wrong")] {

@@ -521,14 +521,13 @@ pub struct Resolver<'a> {
     /// is found in the module, in what it includes, and in what those
     /// include, and nowhere else (see `lookup_c`).
     c_modules: HashSet<String>,
-    /// module -> the modules its files include directly.
-    c_includes: HashMap<String, Vec<String>>,
+    /// What the modules of C and C++ code include, by number.
+    c_includes: c::Includes,
     /// Every namespace some symbol was declared in, by segment.
     c_namespaces: HashSet<String>,
-    /// module -> the modules it sees and how far (0 itself, 1 included
-    /// directly, 2 and more through other headers). Worked out when first
-    /// asked.
-    c_seen: RefCell<HashMap<String, Rc<HashMap<String, u8>>>>,
+    /// The walks through includes from the modules asked about lately (see
+    /// `c_depth`).
+    c_seen: RefCell<c::Walks>,
     /// Path prefix -> the segments that follow it in some symbol, in some
     /// module that has imports or globs, or as an import alias. Worked out
     /// when first asked.
@@ -545,6 +544,8 @@ pub struct Resolver<'a> {
     /// [`Self::by_bare_name`] results that do not depend on the caller's
     /// module beyond its crate.
     bare_names: RefCell<HashMap<BareKey, Option<(&'a Symbol, Confidence)>>>,
+    /// Name -> its Rust symbols, grouped for [`Self::by_bare_name`].
+    rust_bare: RefCell<HashMap<String, Rc<lookup::BareIndex<'a>>>>,
     /// Tests: visit every glob target.
     #[cfg(test)]
     all_globs: Cell<bool>,
@@ -557,6 +558,9 @@ pub struct Resolver<'a> {
     /// Tests: the symbols `by_bare_name` looked at.
     #[cfg(test)]
     bare_scanned: Cell<usize>,
+    /// Tests: the modules the walks through C includes met.
+    #[cfg(test)]
+    c_steps: Cell<usize>,
 }
 
 /// What [`Resolver::by_bare_name`] answers for: the name, the language of the
@@ -628,14 +632,15 @@ impl<'a> Resolver<'a> {
                 .collect(),
             crate_deps: HashMap::new(),
             c_modules: HashSet::new(),
-            c_includes: HashMap::new(),
+            c_includes: c::Includes::default(),
             c_namespaces: HashSet::new(),
-            c_seen: RefCell::new(HashMap::new()),
+            c_seen: RefCell::new(c::Walks::default()),
             follows: OnceCell::new(),
             glob_index: RefCell::new(HashMap::new()),
             provided: RefCell::new(HashMap::new()),
             index_room: Cell::new(index_names()),
             bare_names: RefCell::new(HashMap::new()),
+            rust_bare: RefCell::new(HashMap::new()),
             #[cfg(test)]
             all_globs: Cell::new(false),
             #[cfg(test)]
@@ -644,6 +649,8 @@ impl<'a> Resolver<'a> {
             index_entries: Cell::new(0),
             #[cfg(test)]
             bare_scanned: Cell::new(0),
+            #[cfg(test)]
+            c_steps: Cell::new(0),
         };
         this.see_c_modules(symbols, files);
         this.see_enclosing_namespaces();

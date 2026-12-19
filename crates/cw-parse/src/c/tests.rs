@@ -577,3 +577,72 @@ fn code_the_grammar_cannot_read_still_gives_what_stands() {
     );
     assert!(!namespaced.symbols.iter().any(|s| s.name == "m"));
 }
+
+/// A header whose include guard holds `count` includes, as an umbrella
+/// header does.
+fn umbrella(count: usize) -> String {
+    let mut text = String::from("#ifndef ALL_H\n#define ALL_H\n");
+    for i in 0..count {
+        text.push_str(&format!("#include \"h{i}.h\"\n"));
+    }
+    text.push_str("int last(int x);\n#endif\n");
+    text
+}
+
+#[test]
+fn a_branch_of_many_lines_lists_its_lines_once() {
+    for count in [1_000, 2_000] {
+        SIBLINGS_LISTED.with(|n| n.set(0));
+        let parsed = parse("src/all.h", &umbrella(count));
+        assert!(!parsed.has_errors);
+        assert_eq!(sym(&parsed, "src::all::last").kind, SymbolKind::Function);
+        // Listing the branch for each of its lines lists it `count` times.
+        let listed = SIBLINGS_LISTED.with(std::cell::Cell::get);
+        assert!(
+            listed <= 2 * count + 10,
+            "{listed} nodes listed for {count} lines"
+        );
+    }
+}
+
+/// What a test file declares and calls, without the places.
+fn tests_seen(parsed: &ParsedFile) -> (Vec<String>, Vec<String>) {
+    let mut symbols: Vec<String> = parsed
+        .symbols
+        .iter()
+        .filter(|s| s.kind != SymbolKind::Module)
+        .map(|s| format!("{} {:?} {:?}", s.qualified, s.kind, s.attrs))
+        .collect();
+    symbols.sort();
+    let mut called: Vec<String> = parsed
+        .calls
+        .iter()
+        .map(|c| format!("{} -> {:?}", c.caller, c.path))
+        .collect();
+    called.sort();
+    (symbols, called)
+}
+
+#[test]
+fn a_test_macro_in_a_branch_keeps_its_block() {
+    let body = "TEST_CASE(\"map inserts\", \"[map]\") { insert(); }\n\
+                SCENARIO(\"a map is read\") { read(); }\n\
+                TEST(List, Push) { push(); }\n";
+    let plain = parse("tests/map_test.cpp", body);
+    let inserts = sym(&plain, "tests::map_test::map_inserts");
+    assert!(has_attr(inserts, "test-framework:catch"));
+    assert!(calls(&plain, "tests::map_test::map_inserts").contains(&(path(&["insert"]), false)));
+    let wrapped = [
+        format!("#ifdef WITH_TESTS\n{body}#endif\n"),
+        format!("#ifndef MAP_TEST_H\n#define MAP_TEST_H\n{body}#endif\n"),
+        format!("#if 0\nint skipped(void);\n#else\n{body}#endif\n"),
+        format!("#ifndef G\n#define G\n#ifdef WITH_TESTS\n{body}#endif\n#endif\n"),
+    ];
+    let wanted = tests_seen(&plain);
+    for text in &wrapped {
+        let parsed = parse("tests/map_test.cpp", text);
+        let (mut symbols, called) = tests_seen(&parsed);
+        symbols.retain(|s| !s.starts_with("tests::map_test::skipped "));
+        assert_eq!((symbols, called), wanted, "{text}");
+    }
+}

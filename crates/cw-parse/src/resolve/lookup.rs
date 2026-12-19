@@ -165,7 +165,9 @@ impl<'a> Resolver<'a> {
     ///
     /// Outside Rust and the C family nothing here depends on the caller's
     /// module but its crate, and `accept` is the same for every call, so one
-    /// answer serves each name, language and crate.
+    /// answer serves each name, language and crate. A Rust answer depends on
+    /// the caller's module too, so the symbols of each name are grouped once
+    /// by crate and by module (see [`Self::rust_bare_name`]).
     pub(super) fn by_bare_name(
         &self,
         name: &str,
@@ -174,7 +176,10 @@ impl<'a> Resolver<'a> {
         accept: impl Fn(&Symbol) -> bool,
         private_here: bool,
     ) -> Option<(&'a Symbol, Confidence)> {
-        if language == Language::Rust || language.is_c_family() {
+        if language == Language::Rust {
+            return self.rust_bare_name(name, module, accept, private_here);
+        }
+        if language.is_c_family() {
             return self.scan_bare_name(name, module, language, accept, private_here);
         }
         let krate = module.split("::").next().unwrap_or("");
@@ -242,5 +247,104 @@ impl<'a> Resolver<'a> {
         // `page.id()` in `doc_view` means `doc_view::Page::id` sooner than a
         // `tray::Command::id`.
         here(&same, false).map(|s| (s, Confidence::Low))
+    }
+
+    /// [`Self::scan_bare_name`] for a Rust caller, from the symbols of the
+    /// name grouped once. A method name that every module declares (`new`,
+    /// `total`) would otherwise cost every symbol of it at every call: the
+    /// square of the repository. A call costs the symbols of its own module.
+    fn rust_bare_name(
+        &self,
+        name: &str,
+        module: &str,
+        accept: impl Fn(&Symbol) -> bool,
+        private_here: bool,
+    ) -> Option<(&'a Symbol, Confidence)> {
+        let krate = module.split("::").next().unwrap_or("");
+        // `a:` and `a:::x` would put the symbol under `a`: the groups by the
+        // text before the first `::` cannot answer for such a crate.
+        if krate.ends_with(':') {
+            return self.scan_bare_name(name, module, Language::Rust, accept, private_here);
+        }
+        let cached = self.rust_bare.borrow().get(name).cloned();
+        let index = match cached {
+            Some(index) => index,
+            None => {
+                let named = self.by_name.get(name)?;
+                #[cfg(test)]
+                self.bare_scanned.set(self.bare_scanned.get() + named.len());
+                let index = Rc::new(BareIndex::new(named, accept));
+                self.rust_bare
+                    .borrow_mut()
+                    .insert(name.to_string(), Rc::clone(&index));
+                index
+            }
+        };
+        let visible = |s: &Symbol| visible_from(s, module) && self.reaches(module, s);
+        let only = |found: Vec<&'a Symbol>| (found.len() == 1).then(|| found[0]);
+        let mine = index.by_home.get(module).map_or(&[][..], Vec::as_slice);
+        #[cfg(test)]
+        self.bare_scanned.set(self.bare_scanned.get() + mine.len());
+        if private_here {
+            return only(
+                mine.iter()
+                    .copied()
+                    .filter(|s| visible(s) && s.visibility == Visibility::Private)
+                    .collect(),
+            )
+            .map(|s| (s, Confidence::Low));
+        }
+        if let [one] = index.all[..] {
+            return visible(one).then_some((one, Confidence::Medium));
+        }
+        let same = index.by_crate.get(krate).map_or(&[][..], Vec::as_slice);
+        if let [one] = same[..] {
+            return visible(one).then_some((one, Confidence::Low));
+        }
+        let prefix = format!("{krate}::");
+        only(
+            mine.iter()
+                .copied()
+                .filter(|s| s.qualified.starts_with(&prefix) && visible(s))
+                .collect(),
+        )
+        .map(|s| (s, Confidence::Low))
+    }
+}
+
+/// The Rust symbols one bare name may mean, grouped as
+/// [`Resolver::scan_bare_name`] narrows them for a caller.
+pub(super) struct BareIndex<'a> {
+    /// The symbols `accept` takes, written in Rust.
+    all: Vec<&'a Symbol>,
+    /// The same by the text before the first `::` of their qualified name:
+    /// for a crate `c`, the symbols whose name starts with `c::`.
+    by_crate: HashMap<&'a str, Vec<&'a Symbol>>,
+    /// The same by the module that declares them ([`home_module`]).
+    by_home: HashMap<&'a str, Vec<&'a Symbol>>,
+}
+
+impl<'a> BareIndex<'a> {
+    fn new(named: &[&'a Symbol], accept: impl Fn(&Symbol) -> bool) -> Self {
+        let mut index = Self {
+            all: Vec::new(),
+            by_crate: HashMap::new(),
+            by_home: HashMap::new(),
+        };
+        for &s in named {
+            if !accept(s) || !same_language(Language::from_path(&s.file), Language::Rust) {
+                continue;
+            }
+            index.all.push(s);
+            if let Some(end) = s.qualified.find("::") {
+                index
+                    .by_crate
+                    .entry(&s.qualified[..end])
+                    .or_default()
+                    .push(s);
+            }
+            index.by_home.entry(home_module(s)).or_default().push(s);
+        }
+        index
     }
 }

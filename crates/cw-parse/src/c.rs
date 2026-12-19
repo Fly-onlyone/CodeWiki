@@ -47,6 +47,13 @@ use tree_sitter::{Node, Parser};
 use crate::lang::{Sink, block_doc, collapse, field_all, named};
 use crate::rust::ParsedFile;
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: the nodes listed to find the siblings of a preprocessor
+    /// branch's children.
+    static SIBLINGS_LISTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 mod declarations;
 mod functions;
 mod items;

@@ -26,7 +26,7 @@ pub struct RegistryEntry {
 ///
 /// It is stored and compared as those two maps alone; the index by id is
 /// rebuilt from them.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Registry {
     names: BTreeMap<String, RegistryEntry>,
     maps: BTreeMap<String, RegistryEntry>,
@@ -43,6 +43,16 @@ pub struct Registry {
 enum Place {
     Name(String),
     Map(String),
+}
+
+/// The two maps, as the derived `Debug` printed them before the index.
+impl std::fmt::Debug for Registry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Registry")
+            .field("names", &self.names)
+            .field("maps", &self.maps)
+            .finish()
+    }
 }
 
 impl PartialEq for Registry {
@@ -366,6 +376,16 @@ mod tests {
         let back: Registry = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
         assert_eq!(back, r);
         check(&back);
+    }
+
+    #[test]
+    fn debug_prints_the_two_maps_alone() {
+        let r = registry();
+        assert_eq!(
+            format!("{r:?}"),
+            format!("Registry {{ names: {:?}, maps: {:?} }}", r.names, r.maps)
+        );
+        assert!(!format!("{r:#?}").contains("ids"));
     }
 
     #[test]

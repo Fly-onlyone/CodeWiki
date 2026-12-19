@@ -322,3 +322,172 @@ fn the_unit_tests_kept_apart_are_the_ones_a_pass_over_all_test_files_finds() {
     let all: Vec<&FileTests> = map.files.iter().collect();
     assert_eq!(found(&all), scan(&all));
 }
+
+/// The package rule of Go as it was before groups: every `_test.go` file of
+/// a folder is an edge from each non-test Go file of that folder.
+fn old_go_package_edges(files: &[String], dependents: &mut HashMap<String, BTreeSet<String>>) {
+    let mut by_folder: BTreeMap<&str, (Vec<&String>, Vec<&String>)> = BTreeMap::new();
+    for file in files.iter().filter(|f| f.ends_with(".go")) {
+        let folder = file.rsplit_once('/').map_or("", |(dir, _)| dir);
+        let entry = by_folder.entry(folder).or_default();
+        if file.ends_with("_test.go") {
+            entry.0.push(file);
+        } else if !crate::units::is_test_file(file) {
+            entry.1.push(file);
+        }
+    }
+    for (tests, sources) in by_folder.values() {
+        for source in sources {
+            dependents
+                .entry((*source).clone())
+                .or_default()
+                .extend(tests.iter().map(|t| (*t).clone()));
+        }
+    }
+}
+
+/// A plain breadth-first search over `next`: every node reached from
+/// `start` with its step count, `start` at 0.
+fn plain_steps<'a>(
+    start: &'a str,
+    next: &'a HashMap<String, BTreeSet<String>>,
+) -> BTreeMap<&'a str, u32> {
+    let mut seen: BTreeMap<&str, u32> = BTreeMap::from([(start, 0)]);
+    let mut queue: VecDeque<&str> = VecDeque::from([start]);
+    while let Some(current) = queue.pop_front() {
+        for node in next.get(current).into_iter().flatten() {
+            if !seen.contains_key(node.as_str()) {
+                seen.insert(node, seen[current] + 1);
+                queue.push_back(node);
+            }
+        }
+    }
+    seen
+}
+
+#[test]
+fn go_groups_reach_what_the_old_package_edges_reach() {
+    let files: Vec<String> = [
+        "a/README.md",
+        "a/a1.go",
+        "a/a1_test.go",
+        "a/a2.go",
+        "a/a2_test.go",
+        "a/inner/i1.go",
+        "a/inner/i1_test.go",
+        "a/script.py",
+        "a/testdata/gen.go",
+        "b/b1.go",
+        "b/b1_test.go",
+        "b/b2.go",
+        "c/c_test.go",
+        "c/d_test.go",
+        "go.mod",
+    ]
+    .map(String::from)
+    .into();
+    // file -> a file that depends on it.
+    let explicit = [
+        // Package B imports package A: two chained groups.
+        ("a/a1.go", "b/b1.go"),
+        // A test file that imports and is in the group of its folder.
+        ("a/a1.go", "b/b1_test.go"),
+        ("b/b2.go", "b/b1_test.go"),
+        // A test file others build on.
+        ("a/a2_test.go", "b/b2.go"),
+        // Nested folders: `a` imports `a/inner`.
+        ("a/inner/i1.go", "a/a2.go"),
+        // A Go file of the graph that is no source.
+        ("a/a2.go", "a/testdata/gen.go"),
+        ("a/testdata/gen.go", "c/c_test.go"),
+        ("a/script.py", "a/a1.go"),
+    ];
+    let mut dependents: HashMap<String, BTreeSet<String>> = HashMap::new();
+    for (file, user) in explicit {
+        dependents
+            .entry(file.into())
+            .or_default()
+            .insert(user.into());
+    }
+    let groups = go_package_groups(&files);
+    let mut old = dependents.clone();
+    old_go_package_edges(&files, &mut old);
+    assert!(old.values().map(BTreeSet::len).sum::<usize>() > explicit.len());
+
+    let sources: Vec<String> = [
+        "a/a1.go",
+        "a/a2.go",
+        "a/inner/i1.go",
+        "a/script.py",
+        "b/b1.go",
+        "b/b2.go",
+    ]
+    .map(String::from)
+    .into();
+    // `a/a2_test.go` holds no test: a node, not a test file.
+    let tests = [
+        "a/a1_test.go",
+        "a/inner/i1_test.go",
+        "b/b1_test.go",
+        "c/c_test.go",
+        "c/d_test.go",
+    ];
+    let mut reach = TestReach::new(&sources, tests.into_iter(), &dependents, &groups);
+    let mut longest = 0;
+    for start in files.iter().map(String::as_str).chain(["missing.go"]) {
+        let want: Vec<(&str, u32)> = plain_steps(start, &old)
+            .into_iter()
+            .filter(|(file, hops)| tests.contains(file) && *hops > 0)
+            .collect();
+        longest = longest.max(want.iter().map(|(_, hops)| *hops).max().unwrap_or(0));
+        assert_eq!(reach.reaching(start), want, "from {start}");
+    }
+    assert!(longest >= 3, "the chain of groups is walked: {longest}");
+
+    // The walk behind `impacted_tests`, against the same walk over the old
+    // edges.
+    let facts = Facts {
+        test_files: Vec::new(),
+        sources: sources.clone(),
+        dependents,
+        groups,
+        credits: HashMap::new(),
+    };
+    let old_reached = |changed: &[String]| {
+        let mut hit: BTreeMap<String, (u32, Vec<String>)> = BTreeMap::new();
+        let mut untested = Vec::new();
+        for file in changed {
+            let mut reached = false;
+            for (path, hops) in plain_steps(file, &old) {
+                if tests.contains(&path) {
+                    reached = true;
+                    let entry = hit.entry(path.to_string()).or_insert((hops, Vec::new()));
+                    entry.0 = entry.0.min(hops);
+                    if !entry.1.contains(file) {
+                        entry.1.push(file.clone());
+                    }
+                }
+            }
+            if !reached && sources.binary_search(file).is_ok() {
+                untested.push(file.clone());
+            }
+        }
+        (hit, untested)
+    };
+    let mut cases: Vec<Vec<String>> = files.iter().map(|f| vec![f.clone()]).collect();
+    cases.push(vec!["a/a1.go".into(), "a/inner/i1.go".into()]);
+    cases.push(vec![
+        "a/a2_test.go".into(),
+        "b/b2.go".into(),
+        "c/c_test.go".into(),
+    ]);
+    cases.push(files.clone());
+    for changed in &cases {
+        let (hit, untested) = reached_by(&facts, changed, |path| tests.contains(&path));
+        let hit: BTreeMap<String, (u32, Vec<String>)> = hit
+            .into_iter()
+            .map(|(path, found)| (path.to_string(), found))
+            .collect();
+        assert_eq!((hit, untested), old_reached(changed), "{changed:?}");
+    }
+}

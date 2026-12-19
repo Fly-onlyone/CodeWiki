@@ -72,6 +72,8 @@ pub struct RenderCtx<'a> {
     /// The ids of the notes that cover each source file, the most specific
     /// first; built when a workflow note first links a file.
     file_notes: std::cell::OnceCell<HashMap<String, Vec<String>>>,
+    /// The planned notes by folder, for the map notes.
+    dirs: index::Dirs<'a>,
 }
 
 impl<'a> RenderCtx<'a> {
@@ -128,6 +130,7 @@ impl<'a> RenderCtx<'a> {
             used_by,
             tested: test_notes::tested(repo, plan),
             file_notes: std::cell::OnceCell::new(),
+            dirs: index::Dirs::new(plan),
         };
         ctx.summaries = plan
             .notes

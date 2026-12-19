@@ -177,10 +177,10 @@ impl RenderCtx<'_> {
     fn summary_index(&self, dir: &str) -> String {
         let repo = self.repo;
         let count = self
-            .plan
-            .notes
+            .dirs
+            .in_dir(dir)
             .iter()
-            .filter(|n| n.dir == dir && n.kind != NoteKind::Index)
+            .filter(|n| n.kind != NoteKind::Index)
             .count();
         match dir {
             ZONE_ARCHITECTURE => {

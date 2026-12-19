@@ -38,7 +38,9 @@ RUN apt-get update \
 COPY --from=build /src/target/release/codelore /usr/local/bin/codelore
 RUN ln -s codelore /usr/local/bin/codewiki
 USER codelore
-ENV CODELORE_DATA_DIR=/data
+# The old name: a CODELORE_DATA_DIR of the user wins, and so does a CODEWIKI_DATA_DIR
+# of a user of the old image name (CODELORE_* is read first).
+ENV CODEWIKI_DATA_DIR=/data
 VOLUME ["/data"]
 EXPOSE 7411
 # Listening beyond loopback requires CODELORE_TOKEN; the server refuses to start without it.

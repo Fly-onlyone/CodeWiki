@@ -1,0 +1,677 @@
+#Requires -Version 7
+<#
+.SYNOPSIS
+Measures how the time and the memory of a sync grow with the size of a repository.
+
+.DESCRIPTION
+For each shape of repository the script generates it at growing sizes, and at each size runs
+`codewiki init`, `codewiki update` with nothing changed, `codewiki update` after one file
+changed, `codewiki tests`, `codewiki impacted-tests <file>` and `codewiki check`. It records the
+processor time and the peak memory of each command.
+
+A measure that doubles when the repository doubles is in step with it. One that grows four
+times grows with the square of the repository, and is what ships as "fine here, unusable on a
+large repository". The run fails (exit 1) when a measure grows by more than -MaxGrowth for a
+doubling of the size, or when a command fails. Measures too small to judge (under -MinSeconds
+or -MinMb at the larger size) are shown and not judged.
+
+The time judged is processor time in user mode: the wall clock and the kernel time of a run on
+freshly written files depend on the antivirus and on free memory, and vary several times over
+between identical runs. The memory is the higher of the peak working set and the peak commit.
+
+Everything is written under <Work>\cw-sync-scale and deleted at the end. The settings and the
+index of the runs go there too (CODEWIKI_DATA_DIR, APPDATA), never to the user's own.
+
+.PARAMETER Exe
+The program to measure. Default: target\release\codewiki.exe of this repository
+(`cargo build --release -p codewiki`). A debug build is several times slower and proves little.
+
+.PARAMETER Shape
+The shapes to run. Default: all of them. -List prints them.
+
+.PARAMETER Sizes
+The sizes, smallest first: source files, or functions for the shape ts-dense.
+
+.EXAMPLE
+pwsh scripts\sync-scale.ps1 -Report report\sync-scale.md
+
+.EXAMPLE
+pwsh scripts\sync-scale.ps1 -Shape ts-barrel,go-flat -Sizes 2000,4000,8000
+#>
+[CmdletBinding()]
+param(
+    [string]$Exe,
+    [string[]]$Shape,
+    [string[]]$Sizes = @("1000", "2000", "4000"),
+    [double]$MaxGrowth = 2.8,
+    [double]$MinSeconds = 1.0,
+    [int]$MinMb = 150,
+    [string]$Work = [IO.Path]::GetTempPath(),
+    [string]$Report,
+    [switch]$NoGit,
+    [switch]$Keep,
+    [switch]$List
+)
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+$repo = Split-Path -Parent $PSScriptRoot
+$plain = [System.Text.UTF8Encoding]::new($false)
+$made = [System.Collections.Generic.HashSet[string]]::new()
+
+function Write-Source([string]$Path, [string]$Text) {
+    $folder = [IO.Path]::GetDirectoryName($Path)
+    if ($made.Add($folder)) { [void][IO.Directory]::CreateDirectory($folder) }
+    [IO.File]::WriteAllText($Path, $Text, $plain)
+}
+
+# The group of `$By` that number `$I` falls into.
+function Get-Group([int]$I, [int]$By) { [int](($I - ($I % $By)) / $By) }
+
+# Two numbers below `$I` (which is 2 or more), spread over all the lower ones.
+function Get-Lower([int]$I) {
+    $a = ($I * 13 + 1) % $I
+    $b = ($I * 29 + 5) % $I
+    if ($b -eq $a) { $b = ($a + 1) % $I }
+    $a, $b
+}
+
+# Six different numbers below `` (which is 12 or more), the first of them 0.
+function Get-Picks([int]$Count) { 0..5 | ForEach-Object { [int][math]::Floor($_ * $Count / 6) } }
+
+# ---------------------------------------------------------------- the shapes
+# Each builder writes the repository into $Dir and returns:
+#   Sources  six source files (relative paths): the small commits change them, the first one is
+#            the file the "one file changed" step appends to and `impacted-tests` asks about
+#   Comment  the start of a line comment in the language
+#   Append   a new function for the first source file
+
+function Get-TsPath([int]$I) { "d{0:d3}/m{1:d5}" -f (Get-Group $I 50), $I }
+
+function New-TypeScript([string]$Dir, [int]$N, [string]$Kind) {
+    Write-Source "$Dir\package.json" "{ `"name`": `"scale`", `"version`": `"1.0.0`", `"private`": true }`n"
+    Write-Source "$Dir\tsconfig.json" "{ `"compilerOptions`": { `"target`": `"es2020`", `"module`": `"commonjs`", `"strict`": true } }`n"
+    $barrel = [System.Text.StringBuilder]::new()
+    for ($i = 0; $i -lt $N; $i++) {
+        $imports = ""
+        $body = "  return $i;"
+        if ($Kind -eq "chain") {
+            if ($i -ge 1) {
+                $a = $i - 1
+                $imports = "import { f$a } from `"../$(Get-TsPath $a)`";`n`n"
+                $body = "  return f$a(x) + $i;"
+            }
+        } elseif ($i -ge 2) {
+            $a, $b = Get-Lower $i
+            $imports = "import { f$a } from `"../$(Get-TsPath $a)`";`nimport { f$b } from `"../$(Get-TsPath $b)`";`n`n"
+            $body = "  return f$a(x) + f$b(x) + $i;"
+        }
+        Write-Source "$Dir\src\$((Get-TsPath $i).Replace('/', '\')).ts" "${imports}export function f$i(x: number): number {`n$body`n}`n"
+        [void]$barrel.Append("export * from `"./$(Get-TsPath $i)`";`n")
+    }
+    if ($Kind -eq "barrel") { Write-Source "$Dir\src\index.ts" $barrel.ToString() }
+    $step = if ($Kind -eq "chain") { 10 } else { 4 }
+    for ($t = 0; $t * $step -lt $N; $t++) {
+        $k = $t * $step
+        $from = if ($Kind -eq "barrel") { "../src/index" } else { "../src/$(Get-TsPath $k)" }
+        Write-Source ("$Dir\tests\t{0:d5}.test.ts" -f $t) "import { f$k } from `"$from`";`n`ndescribe(`"t$t`", () => {`n  it(`"calls f$k`", () => {`n    expect(f$k(1)).toBeGreaterThan(0);`n  });`n});`n"
+    }
+    @{
+        Sources = @(Get-Picks $N | ForEach-Object { "src/$(Get-TsPath $_).ts" })
+        Comment = "//"
+        Append  = "`nexport function extra(x: number): number {`n  return x + 1;`n}`n"
+    }
+}
+
+function New-TsDense([string]$Dir, [int]$N) {
+    Write-Source "$Dir\package.json" "{ `"name`": `"scale`", `"version`": `"1.0.0`", `"private`": true }`n"
+    $perFile = 400
+    $files = [math]::Max(6, [int][math]::Ceiling($N / $perFile))
+    for ($g = 0; $g -lt $files; $g++) {
+        $text = [System.Text.StringBuilder]::new()
+        if ($g -ge 1) { [void]$text.Append(("import {{ f{0}_0 }} from `"./g{0:d3}`";`n`n" -f ($g - 1))) }
+        for ($j = 0; $j -lt $perFile; $j++) {
+            $body = if ($j -ge 2) {
+                $a, $b = Get-Lower $j
+                "f${g}_$a(x) + f${g}_$b(x) + $j"
+            } elseif ($g -ge 1 -and $j -eq 0) {
+                "f$($g - 1)_0(x) + 1"
+            } else { "x + $j" }
+            [void]$text.Append("export function f${g}_$j(x: number): number {`n  return $body;`n}`n`n")
+        }
+        Write-Source ("$Dir\src\g{0:d3}.ts" -f $g) $text.ToString()
+        Write-Source ("$Dir\tests\g{0:d3}.test.ts" -f $g) ("import {{ f{0}_7 }} from `"../src/g{0:d3}`";`n`ntest(`"g{0}`", () => {{`n  expect(f{0}_7(1)).toBeGreaterThan(0);`n}});`n" -f $g)
+    }
+    @{
+        Sources = @(0..5 | ForEach-Object { "src/g{0:d3}.ts" -f $_ })
+        Comment = "//"
+        Append  = "`nexport function extra(x: number): number {`n  return x + 1;`n}`n"
+    }
+}
+
+function New-TsMonorepo([string]$Dir, [int]$N) {
+    Write-Source "$Dir\package.json" "{ `"name`": `"scale`", `"version`": `"1.0.0`", `"private`": true, `"workspaces`": [`"packages/*`"] }`n"
+    $perPackage = 10
+    $packages = [math]::Max(2, [int][math]::Ceiling($N / $perPackage))
+    for ($g = 0; $g -lt $packages; $g++) {
+        $package = "$Dir\packages\p{0:d4}" -f $g
+        Write-Source "$package\package.json" ("{{ `"name`": `"@scale/p{0:d4}`", `"version`": `"1.0.0`" }}`n" -f $g)
+        for ($j = 0; $j -lt $perPackage; $j++) {
+            $imports = ""
+            $body = "x + $j"
+            if ($j -ge 2) {
+                $a, $b = Get-Lower $j
+                $imports = "import { f${g}_$a } from `"./m$a`";`nimport { f${g}_$b } from `"./m$b`";`n`n"
+                $body = "f${g}_$a(x) + f${g}_$b(x) + $j"
+            } elseif ($j -eq 0 -and $g -ge 1) {
+                $imports = ("import {{ f{0}_0 }} from `"../../p{0:d4}/src/m0`";`n`n" -f ($g - 1))
+                $body = "f$($g - 1)_0(x) + 1"
+            }
+            Write-Source "$package\src\m$j.ts" "${imports}export function f${g}_$j(x: number): number {`n  return $body;`n}`n"
+        }
+        Write-Source "$package\tests\p.test.ts" "import { f${g}_7 } from `"../src/m7`";`n`ntest(`"p$g`", () => {`n  expect(f${g}_7(1)).toBeGreaterThan(0);`n});`n"
+    }
+    @{
+        Sources = @(0..5 | ForEach-Object { "packages/p0000/src/m$_.ts" })
+        Comment = "//"
+        Append  = "`nexport function extra(x: number): number {`n  return x + 1;`n}`n"
+    }
+}
+
+function New-RustWorkspace([string]$Dir, [int]$N) {
+    $perCrate = 100
+    $crates = [int][math]::Ceiling($N / $perCrate)
+    Write-Source "$Dir\Cargo.toml" "[workspace]`nresolver = `"2`"`nmembers = [`"crates/*`"]`n"
+    for ($c = 0; $c -lt $crates; $c++) {
+        $name = "c{0:d3}" -f $c
+        $crate = "$Dir\crates\$name"
+        $manifest = "[package]`nname = `"$name`"`nversion = `"0.1.0`"`nedition = `"2021`"`n`n[dependencies]`n"
+        if ($c -ge 1) { $manifest += ("c{0:d3} = {{ path = `"../c{0:d3}`" }}`n" -f ($c - 1)) }
+        Write-Source "$crate\Cargo.toml" $manifest
+        $lib = [System.Text.StringBuilder]::new()
+        for ($j = 0; $j -lt $perCrate; $j++) {
+            [void]$lib.Append(("pub mod m{0:d3};`n" -f $j))
+        }
+        for ($j = 0; $j -lt $perCrate; $j++) {
+            [void]$lib.Append(("pub use m{0:d3}::*;`n" -f $j))
+        }
+        Write-Source "$crate\src\lib.rs" $lib.ToString()
+        for ($j = 0; $j -lt $perCrate; $j++) {
+            $uses = ""
+            $total = "self.value + $j"
+            $call = "S${c}x${j}::new(x).total()"
+            if ($j -ge 2) {
+                $a, $b = Get-Lower $j
+                $uses = ("use crate::m{0:d3}::f{2}x{0};`nuse crate::m{1:d3}::S{2}x{1};`n`n" -f $a, $b, $c)
+                $total = "self.value + f${c}x$a(self.value)"
+                $call = "S${c}x${b}::new(x).total() + S${c}x${j}::new(x).total()"
+            } elseif ($c -ge 1 -and $j -eq 0) {
+                $uses = ("use c{0:d3}::f{0}x0;`n`n" -f ($c - 1))
+                $total = "self.value + f$($c - 1)x0(self.value)"
+            }
+            Write-Source ("$crate\src\m{0:d3}.rs" -f $j) (
+                "${uses}pub struct S${c}x$j {`n    pub value: u32,`n}`n`n" +
+                "impl S${c}x$j {`n    pub fn new(value: u32) -> Self {`n        Self { value }`n    }`n`n" +
+                "    pub fn total(&self) -> u32 {`n        $total`n    }`n}`n`n" +
+                "pub fn f${c}x$j(x: u32) -> u32 {`n    $call`n}`n`n" +
+                "#[cfg(test)]`nmod tests {`n    use super::*;`n`n    #[test]`n    fn adds() {`n        assert!(f${c}x$j(1) > 0);`n    }`n}`n")
+        }
+        for ($t = 0; $t -lt 10; $t++) {
+            $k = $t * 10
+            Write-Source ("$crate\tests\it_{0:d2}.rs" -f $t) "use ${name}::f${c}x$k;`n`n#[test]`nfn calls() {`n    assert!(f${c}x$k(1) > 0);`n}`n"
+        }
+    }
+    @{
+        Sources = @(Get-Picks $perCrate | ForEach-Object { "crates/c000/src/m{0:d3}.rs" -f $_ })
+        Comment = "//"
+        Append  = "`npub fn extra(x: u32) -> u32 {`n    x + 1`n}`n"
+    }
+}
+
+function New-PythonPackage([string]$Dir, [int]$N) {
+    Write-Source "$Dir\pyproject.toml" "[project]`nname = `"scale`"`nversion = `"0.1.0`"`n"
+    $top = [System.Text.StringBuilder]::new()
+    $groups = [int][math]::Ceiling($N / 50)
+    for ($g = 0; $g -lt $groups; $g++) {
+        [void]$top.Append(("from .s{0:d3} import *`n" -f $g))
+        $init = [System.Text.StringBuilder]::new()
+        for ($i = $g * 50; $i -lt [math]::Min($N, ($g + 1) * 50); $i++) {
+            [void]$init.Append(("from .m{0:d5} import *`n" -f $i))
+        }
+        Write-Source ("$Dir\scale\s{0:d3}\__init__.py" -f $g) $init.ToString()
+    }
+    Write-Source "$Dir\scale\__init__.py" $top.ToString()
+    for ($i = 0; $i -lt $N; $i++) {
+        $imports = ""
+        $body = "    return $i"
+        if ($i -ge 2) {
+            $a, $b = Get-Lower $i
+            $imports = ("from scale.s{0:d3}.m{1:d5} import f{1}`nfrom ..s{2:d3}.m{3:d5} import f{3}`n`n`n" -f (Get-Group $a 50), $a, (Get-Group $b 50), $b)
+            $body = "    return f$a(x) + f$b(x) + $i"
+        }
+        Write-Source ("$Dir\scale\s{0:d3}\m{1:d5}.py" -f (Get-Group $i 50), $i) "${imports}def f$i(x):`n$body`n`n`nclass C${i}:`n    def total(self, x):`n        return f$i(x)`n"
+    }
+    for ($t = 0; $t * 4 -lt $N; $t++) {
+        $k = $t * 4
+        Write-Source ("$Dir\tests\test_t{0:d5}.py" -f $t) "from scale import f$k`n`n`ndef test_f${k}():`n    assert f$k(1) > 0`n"
+    }
+    @{
+        Sources = @(Get-Picks $N | ForEach-Object { "scale/s{0:d3}/m{1:d5}.py" -f (Get-Group $_ 50), $_ })
+        Comment = "#"
+        Append  = "`n`ndef extra(x):`n    return x + 1`n"
+    }
+}
+
+function New-Go([string]$Dir, [int]$N, [int]$PerPackage) {
+    Write-Source "$Dir\go.mod" "module example.com/scale`n`ngo 1.22`n"
+    $sources = @()
+    for ($i = 0; $i -lt $N; $i++) {
+        $p = Get-Group $i $PerPackage
+        $package = "p{0:d3}" -f $p
+        $first = $p * $PerPackage
+        $import = ""
+        $body = "x + $i"
+        if ($i -eq $first -and $p -ge 1) {
+            $import = ("import `"example.com/scale/pkg/p{0:d3}`"`n`n" -f ($p - 1))
+            $body = ("p{0:d3}.F{1}(x) + {2}" -f ($p - 1), (($p - 1) * $PerPackage), $i)
+        } elseif ($i - $first -ge 2) {
+            $a, $b = Get-Lower ($i - $first)
+            $body = "F$($first + $a)(x) + F$($first + $b)(x) + $i"
+        }
+        Write-Source ("$Dir\pkg\$package\f{0:d5}.go" -f $i) "package $package`n`n${import}// F$i adds.`nfunc F$i(x int) int {`n`treturn $body`n}`n"
+        if ($sources.Count -lt 6 -and $i % 7 -eq 0) { $sources += ("pkg/$package/f{0:d5}.go" -f $i) }
+        if ($i % 4 -eq 0) {
+            Write-Source ("$Dir\pkg\$package\f{0:d5}_test.go" -f $i) "package $package`n`nimport `"testing`"`n`nfunc TestF$i(t *testing.T) {`n`tif F$i(1) < 0 {`n`t`tt.Fatal(`"negative`")`n`t}`n}`n"
+        }
+    }
+    @{
+        Sources = $sources
+        Comment = "//"
+        Append  = "`n// Extra adds one.`nfunc Extra(x int) int {`n`treturn x + 1`n}`n"
+    }
+}
+
+function New-CHeaders([string]$Dir, [int]$N, [switch]$Umbrella) {
+    $pairs = [int][math]::Ceiling($N / 2)
+    $path = { param($k) "d{0:d3}/h{1:d5}" -f (Get-Group $k 50), $k }
+    $all = [System.Text.StringBuilder]::new("#ifndef SCALE_ALL`n#define SCALE_ALL`n")
+    for ($i = 0; $i -lt $pairs; $i++) {
+        $includes = ""
+        $body = "x + $i"
+        if ($i -ge 2) {
+            $a, $b = Get-Lower $i
+            if (-not $Umbrella) { $includes = "#include `"../$(& $path $a).h`"`n#include `"../$(& $path $b).h`"`n" }
+            $body = "f$a(x) + f$b(x) + $i"
+        }
+        $rel = (& $path $i).Replace('/', '\')
+        [void]$all.Append("#include `"$(& $path $i).h`"`n")
+        $own = if ($Umbrella) { "all" } else { & $path $i }
+        Write-Source "$Dir\include\$rel.h" "#ifndef SCALE_H${i}`n#define SCALE_H${i}`n${includes}`nint f$i(int x);`n`n#endif`n"
+        Write-Source ("$Dir\src\d{0:d3}\s{1:d5}.c" -f (Get-Group $i 50), $i) "#include `"../../include/$own.h`"`n`nint f$i(int x) {`n    return $body;`n}`n"
+    }
+    if ($Umbrella) { Write-Source "$Dir\include\all.h" ($all.ToString() + "`n#endif`n") }
+    for ($t = 0; $t * 4 -lt $pairs; $t++) {
+        $k = $t * 4
+        Write-Source ("$Dir\tests\test_{0:d5}.c" -f $t) "#include `"../include/$(if ($Umbrella) { 'all' } else { & $path $k }).h`"`n`nint main(void) {`n    return f$k(1) > 0 ? 0 : 1;`n}`n"
+    }
+    @{
+        Sources = @(Get-Picks $pairs | ForEach-Object { "src/d{0:d3}/s{1:d5}.c" -f (Get-Group $_ 50), $_ })
+        Comment = "//"
+        Append  = "`nint extra(int x) {`n    return x + 1;`n}`n"
+    }
+}
+
+function New-CSharp([string]$Dir, [int]$N) {
+    Write-Source "$Dir\src\App\App.csproj" "<Project Sdk=`"Microsoft.NET.Sdk`">`n  <PropertyGroup>`n    <TargetFramework>net8.0</TargetFramework>`n  </PropertyGroup>`n</Project>`n"
+    Write-Source "$Dir\tests\App.Tests\App.Tests.csproj" "<Project Sdk=`"Microsoft.NET.Sdk`">`n  <PropertyGroup>`n    <TargetFramework>net8.0</TargetFramework>`n  </PropertyGroup>`n  <ItemGroup>`n    <PackageReference Include=`"xunit`" Version=`"2.9.0`" />`n    <ProjectReference Include=`"..\..\src\App\App.csproj`" />`n  </ItemGroup>`n</Project>`n"
+    for ($i = 0; $i -lt $N; $i++) {
+        $space = Get-Group $i 50
+        $usings = ""
+        $body = "x + $i"
+        if ($i -ge 2) {
+            $a, $b = Get-Lower $i
+            $usings = (@((Get-Group $a 50), (Get-Group $b 50)) | Where-Object { $_ -ne $space } | Sort-Object -Unique | ForEach-Object { "using App.N{0:d3};`n" -f $_ }) -join ""
+            if ($usings) { $usings += "`n" }
+            $body = "new C$a().Total(x) + new C$b().Total(x) + $i"
+        }
+        Write-Source ("$Dir\src\App\N{0:d3}\C{1:d5}.cs" -f $space, $i) ("${usings}namespace App.N{0:d3};`n`npublic class C$i`n{{`n    public int Total(int x) => $body;`n}}`n" -f $space)
+    }
+    for ($t = 0; $t * 4 -lt $N; $t++) {
+        $k = $t * 4
+        Write-Source ("$Dir\tests\App.Tests\C{0:d5}Tests.cs" -f $k) ("using App.N{0:d3};`nusing Xunit;`n`nnamespace App.Tests;`n`npublic class C${k}Tests`n{{`n    [Fact]`n    public void Totals() => Assert.True(new C$k().Total(1) > 0);`n}}`n" -f (Get-Group $k 50))
+    }
+    @{
+        Sources = @(Get-Picks $N | ForEach-Object { "src/App/N{0:d3}/C{1:d5}.cs" -f (Get-Group $_ 50), $_ })
+        Comment = "//"
+        Append  = "`npublic class Extra`n{`n    public int Total(int x) => x + 1;`n}`n"
+    }
+}
+
+function New-Java([string]$Dir, [int]$N) {
+    Write-Source "$Dir\build.gradle" "plugins {`n    id 'java'`n}`n`ndependencies {`n    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.0'`n}`n"
+    Write-Source "$Dir\settings.gradle" "rootProject.name = 'scale'`n"
+    for ($i = 0; $i -lt $N; $i++) {
+        $p = Get-Group $i 50
+        $imports = ""
+        $body = "x + $i"
+        if ($i -ge 2) {
+            $a, $b = Get-Lower $i
+            $imports = (@($a, $b) | Where-Object { (Get-Group $_ 50) -ne $p } | ForEach-Object { "import com.scale.p{0:d3}.C{1:d5};`n" -f (Get-Group $_ 50), $_ }) -join ""
+            if ($imports) { $imports += "`n" }
+            $body = ("new C{0:d5}().total(x) + new C{1:d5}().total(x) + {2}" -f $a, $b, $i)
+        }
+        Write-Source ("$Dir\src\main\java\com\scale\p{0:d3}\C{1:d5}.java" -f $p, $i) ("package com.scale.p{0:d3};`n`n${imports}public class C{1:d5} {{`n    public int total(int x) {{`n        return $body;`n    }}`n}}`n" -f $p, $i)
+        if ($i % 4 -eq 0) {
+            Write-Source ("$Dir\src\test\java\com\scale\p{0:d3}\C{1:d5}Test.java" -f $p, $i) ("package com.scale.p{0:d3};`n`nimport static org.junit.jupiter.api.Assertions.assertTrue;`n`nimport org.junit.jupiter.api.Test;`n`nclass C{1:d5}Test {{`n    @Test`n    void totals() {{`n        assertTrue(new C{1:d5}().total(1) > 0);`n    }}`n}}`n" -f $p, $i)
+        }
+    }
+    @{
+        Sources = @(Get-Picks $N | ForEach-Object { "src/main/java/com/scale/p{0:d3}/C{1:d5}.java" -f (Get-Group $_ 50), $_ })
+        Comment = "//"
+        Append  = "`nclass Extra {`n    int total(int x) {`n        return x + 1;`n    }`n}`n"
+    }
+}
+
+$shapes = [ordered]@{
+    "ts-barrel"  = @{ About = "TypeScript: every file imports two lower ones, src/index.ts re-exports all, a quarter as many tests import the barrel"; Build = { param($d, $n) New-TypeScript $d $n "barrel" } }
+    "ts-plain"   = @{ About = "TypeScript: the same files without a barrel, each test imports one module"; Build = { param($d, $n) New-TypeScript $d $n "plain" } }
+    "ts-chain"   = @{ About = "TypeScript: each file imports the one before it, a chain as long as the repository"; Build = { param($d, $n) New-TypeScript $d $n "chain" } }
+    "ts-dense"   = @{ About = "TypeScript: files of 400 functions that call each other (the size counts functions)"; Build = { param($d, $n) New-TsDense $d $n } }
+    "ts-monorepo" = @{ About = "TypeScript: packages of 10 files and a test, each package imports the one before it"; Build = { param($d, $n) New-TsMonorepo $d $n } }
+    "rust"       = @{ About = "Rust workspace: crates of 100 modules re-exported with pub use, a test module in each file, 10 files in tests/ per crate"; Build = { param($d, $n) New-RustWorkspace $d $n } }
+    "python"     = @{ About = "Python: packages of 50 modules, each __init__ re-exports its modules, pytest files import from the top package"; Build = { param($d, $n) New-PythonPackage $d $n } }
+    "go-pkgs"    = @{ About = "Go: packages of 40 files, a _test.go file for every fourth"; Build = { param($d, $n) New-Go $d $n 40 } }
+    "go-flat"    = @{ About = "Go: one package that holds every file and every test"; Build = { param($d, $n) New-Go $d $n 1000000 } }
+    "c-headers"  = @{ About = "C: each header includes two lower ones, a source file per header, a test for every fourth"; Build = { param($d, $n) New-CHeaders $d $n } }
+    "c-umbrella" = @{ About = "C: one header includes all the others and every source file includes it"; Build = { param($d, $n) New-CHeaders $d $n -Umbrella } }
+    "csharp"     = @{ About = "C#: a project of classes in namespaces of 50 and a test project that refers to it"; Build = { param($d, $n) New-CSharp $d $n } }
+    "java"       = @{ About = "Java: packages of 50 classes, a JUnit test for every fourth"; Build = { param($d, $n) New-Java $d $n } }
+}
+
+if ($List) {
+    $shapes.GetEnumerator() | ForEach-Object { "{0,-12} {1}" -f $_.Key, $_.Value.About }
+    return
+}
+
+# ---------------------------------------------------------------- set-up
+if (-not $Exe) { $Exe = Join-Path $repo "target\release\codewiki.exe" }
+if (-not (Test-Path $Exe)) { throw "no program at ${Exe}: build it with 'cargo build --release -p codewiki', or pass -Exe" }
+$Exe = (Resolve-Path $Exe).Path
+# `pwsh -File` hands a list over as one text, "a,b": split it here.
+$wanted = if ($Shape) { @($Shape | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) } else { @($shapes.Keys) }
+foreach ($name in $wanted) { if (-not $shapes.Contains($name)) { throw "no shape '$name'; -List prints them" } }
+[int[]]$sizeList = @($Sizes | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ } | ForEach-Object { [int]$_ } | Sort-Object)
+if ($sizeList.Count -lt 2) { throw "growth needs two sizes or more" }
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class SyncScaleMemory
+{
+    [StructLayout(LayoutKind.Sequential)]
+    struct Counters
+    {
+        public uint Size;
+        public uint PageFaultCount;
+        public UIntPtr PeakWorkingSetSize;
+        public UIntPtr WorkingSetSize;
+        public UIntPtr QuotaPeakPagedPoolUsage;
+        public UIntPtr QuotaPagedPoolUsage;
+        public UIntPtr QuotaPeakNonPagedPoolUsage;
+        public UIntPtr QuotaNonPagedPoolUsage;
+        public UIntPtr PagefileUsage;
+        public UIntPtr PeakPagefileUsage;
+    }
+
+    [DllImport("psapi.dll", SetLastError = true)]
+    static extern bool GetProcessMemoryInfo(IntPtr process, out Counters counters, uint size);
+
+    // The higher of the peak working set and the peak commit of a process, in bytes; -1 when
+    // Windows did not say. It answers for a process that has ended while its handle is open.
+    public static long Peak(IntPtr process)
+    {
+        Counters counters;
+        if (!GetProcessMemoryInfo(process, out counters, (uint)Marshal.SizeOf(typeof(Counters)))) return -1;
+        return (long)Math.Max(counters.PeakWorkingSetSize.ToUInt64(), counters.PeakPagefileUsage.ToUInt64());
+    }
+}
+'@
+
+$root = Join-Path $Work "cw-sync-scale"
+
+function Remove-Tree([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    # git writes its objects read-only, and a read-only file stops the delete.
+    foreach ($file in [IO.Directory]::EnumerateFiles($Path, "*", [IO.SearchOption]::AllDirectories)) {
+        $attributes = [IO.File]::GetAttributes($file)
+        if ($attributes -band [IO.FileAttributes]::ReadOnly) { [IO.File]::SetAttributes($file, [IO.FileAttributes]::Normal) }
+    }
+    [IO.Directory]::Delete($Path, $true)
+}
+
+Remove-Tree $root
+[void][IO.Directory]::CreateDirectory("$root\data")
+[void][IO.Directory]::CreateDirectory("$root\appdata")
+
+# Runs the program in `$Dir` and returns its exit code, times, peak memory and output.
+function Invoke-Measured([string]$Dir, [string[]]$Arguments) {
+    $start = [System.Diagnostics.ProcessStartInfo]::new($Exe)
+    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    $start.WorkingDirectory = $Dir
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.Environment["CODEWIKI_DATA_DIR"] = "$root\data"
+    $start.Environment["APPDATA"] = "$root\appdata"
+    $start.Environment["CODEWIKI_LOG"] = "info"
+    [void]$start.Environment.Remove("SENTRY_DSN")
+    [void]$start.Environment.Remove("CODEWIKI_LOG_DIR")
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $process = [System.Diagnostics.Process]::Start($start)
+    $handle = $process.Handle
+    $said = $process.StandardOutput.ReadToEndAsync()
+    $logged = $process.StandardError.ReadToEndAsync()
+    $process.WaitForExit()
+    $wall = $clock.Elapsed.TotalSeconds
+    $peak = [SyncScaleMemory]::Peak($handle)
+    $result = [pscustomobject]@{
+        Exit    = $process.ExitCode
+        User    = [math]::Round($process.UserProcessorTime.TotalSeconds, 2)
+        Cpu     = [math]::Round($process.TotalProcessorTime.TotalSeconds, 2)
+        Wall    = [math]::Round($wall, 1)
+        Mb      = if ($peak -lt 0) { -1 } else { [int]($peak / 1MB) }
+        Output  = $said.Result
+        Log     = $logged.Result
+    }
+    $process.Dispose()
+    $result
+}
+
+function Invoke-Git([string]$Dir, [string[]]$Arguments) {
+    & git -C $Dir -c core.autocrlf=false -c user.name=sweep -c user.email=sweep@example.invalid -c commit.gpgsign=false @Arguments 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "git $($Arguments -join ' ') failed in $Dir" }
+}
+
+$version = (Invoke-Measured $root @("--version")).Output.Trim()
+$steps = @("init", "update", "changed", "tests", "impacted", "check")
+$rows = [System.Collections.Generic.List[object]]::new()
+$failures = [System.Collections.Generic.List[string]]::new()
+$whole = [System.Diagnostics.Stopwatch]::StartNew()
+
+foreach ($name in $wanted) {
+    foreach ($size in $sizeList) {
+        $dir = Join-Path $root "$name-$size"
+        $made.Clear()
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $fixture = & $shapes[$name].Build $dir $size
+        $files = @([IO.Directory]::EnumerateFiles($dir, "*", [IO.SearchOption]::AllDirectories)).Count
+        if (-not $NoGit) {
+            Invoke-Git $dir @("init", "-q")
+            Invoke-Git $dir @("add", "-A")
+            Invoke-Git $dir @("commit", "-q", "-m", "add the fixture")
+            for ($c = 0; $c -lt 3; $c++) {
+                foreach ($source in $fixture.Sources[($c * 2)..($c * 2 + 1)]) {
+                    [IO.File]::AppendAllText((Join-Path $dir $source), "$($fixture.Comment) change $c`n", $plain)
+                }
+                Invoke-Git $dir @("commit", "-q", "-a", "-m", "change $c")
+            }
+        }
+        $written = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+        $first = $fixture.Sources[0]
+        $row = [ordered]@{ Shape = $name; Size = $size; Files = $files; Notes = 0; Phases = "" }
+        $runs = [ordered]@{}
+        $runs.init = Invoke-Measured $dir @("init")
+        $runs.update = Invoke-Measured $dir @("update")
+        [IO.File]::AppendAllText((Join-Path $dir $first), $fixture.Append, $plain)
+        $runs.changed = Invoke-Measured $dir @("update")
+        $runs.tests = Invoke-Measured $dir @("tests")
+        $runs.impacted = Invoke-Measured $dir @("impacted-tests", $first)
+        $runs.check = Invoke-Measured $dir @("check", "--fail-on", "never", "--output", "$root\check-$name-$size.txt")
+        foreach ($step in $steps) {
+            $run = $runs[$step]
+            $row[$step] = $run
+            if ($run.Exit -ne 0) {
+                $failures.Add("$name at ${size}: '$step' ended with exit $($run.Exit): $(($run.Log.Trim() -split "`n" | Select-Object -Last 1))")
+            }
+            if ($run.Mb -lt 0) { $failures.Add("$name at ${size}: the peak memory of '$step' was not read") }
+        }
+        $notes = Join-Path $dir "obsidian"
+        if (Test-Path $notes) { $row.Notes = @([IO.Directory]::EnumerateFiles($notes, "*.md", [IO.SearchOption]::AllDirectories)).Count }
+        if ($row.Notes -eq 0) { $failures.Add("$name at ${size}: the sync wrote no notes") }
+        # The phases of the first sync, by the wall clock: where the time goes, not a measure judged.
+        $log = $runs.init.Log
+        $phase = { param($pattern) if ($log -match $pattern) { [int]$Matches[1] } else { $null } }
+        $row.Phases = [pscustomobject]@{
+            Index = & $phase 'indexed \d+ files and \d+ symbols of .* in (\d+) ms'
+            Notes = & $phase 'generated the notes of .* in (\d+) ms'
+            NoteIndex = & $phase 'indexed \d+ notes of .* in (\d+) ms'
+            Symbols = if ($log -match 'indexed \d+ files and (\d+) symbols') { [int]$Matches[1] } else { $null }
+            # The program's own lines on its stages, without the time stamp and the path.
+            Stages = @($log -split "`n" | Where-Object { $_ -match 'scanned \d+ files in|indexed \d+ files and|the notes of .* took' } | ForEach-Object { (($_ -replace '^\S+\s+INFO\s+\S+\s+', '') -replace ' of \S+', '').Trim() })
+        }
+        $rows.Add([pscustomobject]$row)
+        Write-Host ("{0,-12} {1,6}: {2} files written in {3} s, {4} notes; init {5} s {6} MB, update {7} s {8} MB, changed {9} s {10} MB, tests {11} s, impacted {12} s, check {13} s" -f `
+            $name, $size, $files, $written, $row.Notes, $runs.init.User, $runs.init.Mb, $runs.update.User, $runs.update.Mb, $runs.changed.User, $runs.changed.Mb, $runs.tests.User, $runs.impacted.User, $runs.check.User)
+        if (-not $Keep) { Remove-Tree $dir }
+    }
+}
+
+# ---------------------------------------------------------------- growth
+# The growth of a measure for a doubling of the size, between two sizes that need not be a
+# doubling apart: 2 is in step with the repository, 4 is its square.
+function Get-Growth([double]$Small, [double]$Big, [int]$SmallSize, [int]$BigSize) {
+    if ($Small -le 0 -or $Big -le 0) { return $null }
+    $order = [math]::Log($Big / $Small) / [math]::Log($BigSize / $SmallSize)
+    [math]::Round([math]::Pow(2, $order), 1)
+}
+
+$growth = [System.Collections.Generic.List[object]]::new()
+foreach ($name in $wanted) {
+    $mine = @($rows | Where-Object Shape -eq $name | Sort-Object Size)
+    $line = [ordered]@{ Shape = $name }
+    foreach ($step in $steps) {
+        foreach ($measure in "User", "Mb") {
+            $worst = $null
+            $judged = $false
+            for ($k = 1; $k -lt $mine.Count; $k++) {
+                $small = $mine[$k - 1].$step.$measure
+                $big = $mine[$k].$step.$measure
+                $rate = Get-Growth $small $big $mine[$k - 1].Size $mine[$k].Size
+                if ($null -eq $rate) { continue }
+                $counts = if ($measure -eq "User") { $big -ge $MinSeconds } else { $big -ge $MinMb }
+                if ($counts -and $rate -gt $MaxGrowth) {
+                    $unit = if ($measure -eq "User") { "s of processor time" } else { "MB" }
+                    $failures.Add("${name}: '$step' grows $rate times for a doubling ($small to $big $unit from $($mine[$k - 1].Size) to $($mine[$k].Size))")
+                }
+                if ($null -eq $worst -or ($counts -and -not $judged) -or ($counts -eq $judged -and $rate -gt $worst)) {
+                    $worst = $rate
+                    $judged = $counts
+                }
+            }
+            $line["$step $measure"] = if ($null -eq $worst) { "-" } elseif (-not $judged) { "($worst)" } elseif ($worst -gt $MaxGrowth) { "**$worst**" } else { "$worst" }
+        }
+    }
+    $growth.Add([pscustomobject]$line)
+}
+
+# ---------------------------------------------------------------- report
+$text = [System.Text.StringBuilder]::new()
+$say = { param($line) [void]$text.AppendLine($line) }
+& $say "# Sync scale sweep"
+& $say ""
+& $say "- Program: ``$Exe`` ($version)"
+& $say "- Sizes: $($sizeList -join ', '); limit: $MaxGrowth times for a doubling; judged from $MinSeconds s and $MinMb MB"
+& $say "- Ran $(Get-Date -Format 'yyyy-MM-dd HH:mm') in $([math]::Round($whole.Elapsed.TotalMinutes, 1)) minutes"
+& $say ""
+if ($failures.Count -eq 0) {
+    & $say "**Pass.** No measure grows faster than the limit, and every command ended with exit 0."
+} else {
+    & $say "**Fail.**"
+    & $say ""
+    foreach ($failure in $failures) { & $say "- $failure" }
+}
+& $say ""
+& $say "## Growth for a doubling of the size"
+& $say ""
+& $say "The largest step between two sizes. 2 is in step with the repository, 4 is its square. In brackets: too small to judge. Bold: over the limit."
+& $say ""
+& $say "| Shape | init time | init memory | update time | update memory | changed time | changed memory | tests time | tests memory | impacted time | impacted memory | check time | check memory |"
+& $say "|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+foreach ($line in $growth) {
+    & $say ("| " + (@($line.PSObject.Properties | ForEach-Object { $_.Value }) -join " | ") + " |")
+}
+& $say ""
+& $say "## Measurements"
+& $say ""
+& $say "Processor time in user mode (s) and peak memory (MB) of each command."
+& $say ""
+& $say "| Shape | Size | Files | Notes | init | update | changed | tests | impacted | check |"
+& $say "|---|---|---|---|---|---|---|---|---|---|"
+foreach ($row in $rows) {
+    $cells = foreach ($step in $steps) { "$($row.$step.User) s, $($row.$step.Mb) MB" }
+    & $say "| $($row.Shape) | $($row.Size) | $($row.Files) | $($row.Notes) | $($cells -join ' | ') |"
+}
+& $say ""
+& $say "## The first sync by phase"
+& $say ""
+& $say "Wall-clock milliseconds from the program's own log: where the time goes. Not judged: the wall clock of a run on freshly written files varies."
+& $say ""
+& $say "| Shape | Size | Symbols | Index | Notes | Index of the notes | Whole command (s) | All processor time (s) |"
+& $say "|---|---|---|---|---|---|---|---|"
+foreach ($row in $rows) {
+    & $say "| $($row.Shape) | $($row.Size) | $($row.Phases.Symbols) | $($row.Phases.Index) | $($row.Phases.Notes) | $($row.Phases.NoteIndex) | $($row.init.Wall) | $($row.init.Cpu) |"
+}
+& $say ""
+& $say "## The stages of the first sync"
+& $say ""
+& $say "The program's own log lines, by the wall clock."
+& $say ""
+foreach ($row in $rows) {
+    & $say "- `` at $($row.Size):"
+    foreach ($stage in $row.Phases.Stages) { & $say "  - $stage" }
+}
+& $say ""
+& $say "## Shapes"
+& $say ""
+foreach ($name in $wanted) { & $say "- ``$name``: $($shapes[$name].About)" }
+
+if (-not $Keep) { Remove-Tree $root }
+if ($Report) {
+    $target = if ([IO.Path]::IsPathRooted($Report)) { $Report } else { Join-Path (Get-Location) $Report }
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+    [IO.File]::WriteAllText($target, $text.ToString(), $plain)
+    Write-Host "report: $target"
+} else {
+    Write-Host ""
+    Write-Host $text.ToString()
+}
+if ($failures.Count -gt 0) {
+    Write-Host "FAIL: $($failures.Count) finding(s)"
+    $failures | ForEach-Object { Write-Host "  $_" }
+    exit 1
+}
+Write-Host "PASS"
+exit 0

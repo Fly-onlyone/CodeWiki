@@ -87,7 +87,11 @@ if (-not $NoShortcut) {
 # CodeWiki 0.10.x) becomes the value CodeLore, which starts this installation.
 # The app writes the same value (crates/codelore-app/src/autostart.rs).
 $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-if ($null -ne (Get-ItemProperty -Path $run -Name "CodeWiki" -ErrorAction SilentlyContinue)) {
+# Only a value that starts a program in the folder this install replaces is
+# moved (the comparison uninstall.ps1 makes); another copy's value stays.
+$oldRun = (Get-ItemProperty -Path $run -Name "CodeWiki" -ErrorAction SilentlyContinue).CodeWiki
+$commands = "codelore-app.exe", "codewiki-app.exe" | ForEach-Object { '"{0}" --tray' -f (Join-Path $Target $_) }
+if ($oldRun -and ($commands -contains $oldRun.Trim())) {
     Set-ItemProperty -Path $run -Name "CodeLore" -Value ('"{0}" --tray' -f (Join-Path $Target "codelore-app.exe"))
     Remove-ItemProperty -Path $run -Name "CodeWiki"
 }

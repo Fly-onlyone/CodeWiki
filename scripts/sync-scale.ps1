@@ -26,7 +26,7 @@ freshly written files depend on the antivirus and on free memory, and vary sever
 between identical runs. The memory is the higher of the peak working set and the peak commit.
 
 Everything is written under <Work>\cw-sync-scale and deleted at the end. The settings and the
-index of the runs go there too (CODELORE_DATA_DIR, APPDATA), never to the user's own.
+index of the runs go there too (CODELORE_DATA_DIR, APPDATA; the CODEWIKI_* twins are cleared), never to the user's own.
 
 .PARAMETER Exe
 The program to measure. Default: target\release\codelore.exe of this repository
@@ -614,6 +614,7 @@ function Invoke-Measured([string]$Dir, [string[]]$Arguments) {
     $start.Environment["CODELORE_LOG"] = "info"
     [void]$start.Environment.Remove("SENTRY_DSN")
     [void]$start.Environment.Remove("CODELORE_LOG_DIR")
+    foreach ($twin in "CODEWIKI_DATA_DIR", "CODEWIKI_LOG", "CODEWIKI_LOG_DIR") { [void]$start.Environment.Remove($twin) }
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $process = [System.Diagnostics.Process]::Start($start)
     $handle = $process.Handle

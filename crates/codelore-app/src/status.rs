@@ -211,6 +211,10 @@ pub fn mcp_text(bridge: Bridge) -> String {
     }
 }
 
+/// What the tray says while the backend in use is busy: it runs, but does
+/// not answer in time.
+pub const BACKEND_BUSY: &str = "Backend busy";
+
 /// What the app and its backend are doing, in a few words.
 ///
 /// `busy` is what the app itself is waiting for, as its toolbar says it.

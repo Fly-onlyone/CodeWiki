@@ -47,12 +47,14 @@ impl AppView {
             })
             .collect();
         let connected = self.backend.is_some() && !self.backend_silent;
+        let state = if self.connection.backend_busy() && self.busy.is_none() {
+            status::BACKEND_BUSY.to_string()
+        } else {
+            status::state_text(connected, self.busy.as_deref(), &updating, current)
+        };
         tray::Snapshot {
             repo: self.repo.as_ref().map(|repo| repo.name.clone()),
-            state: status::state_with_job(
-                status::state_text(connected, self.busy.as_deref(), &updating, current),
-                self.backend_status.model_job.as_deref(),
-            ),
+            state: status::state_with_job(state, self.backend_status.model_job.as_deref()),
             mcp: status::mcp_text(self.backend_status.bridge),
             can_sync: connected
                 && self.repo.is_some()
@@ -94,16 +96,19 @@ impl AppView {
                     return;
                 };
                 let answer = match backend {
-                    Some(backend) => Some(executor.spawn(async move { backend.status() }).await),
+                    Some(backend) => {
+                        Some(executor.spawn(async move { backend.poll_status() }).await)
+                    }
                     None => None,
                 };
                 let pause = match &answer {
                     Some(Ok(None)) => OLD_BACKEND_PAUSE,
                     _ => STATUS_PAUSE,
                 };
-                let Ok(due) = this.update(cx, |this, cx| {
+                let Ok((due, pause)) = this.update(cx, |this, cx| {
                     this.take_status(answer, cx);
-                    this.supervise(cx)
+                    // A busy backend is asked less often.
+                    (this.supervise(cx), this.connection.poll_pause(pause))
                 }) else {
                     return;
                 };
@@ -125,11 +130,13 @@ impl AppView {
     /// being written.
     pub(crate) fn take_status(
         &mut self,
-        answer: Option<Result<Option<Value>, String>>,
+        answer: Option<Result<Option<Value>, cw_client::Unanswered>>,
         cx: &mut Context<Self>,
     ) {
+        let was_busy = self.connection.backend_busy();
         let poll = match &answer {
             Some(Ok(_)) => connection::Poll::Answered,
+            Some(Err(unanswered)) if unanswered.busy => connection::Poll::Busy,
             Some(Err(_)) => connection::Poll::Silent,
             None => connection::Poll::NotAsked,
         };
@@ -139,6 +146,13 @@ impl AppView {
             .polled(poll, remote, std::time::Instant::now())
         {
             log::warn!("the backend stopped answering; trying to reach it again");
+            cx.notify();
+        } else if was_busy != self.connection.backend_busy() {
+            if was_busy {
+                log::info!("the backend answers again");
+            } else {
+                log::info!("the backend is busy; waiting for it to answer");
+            }
             cx.notify();
         }
         match answer {
@@ -162,7 +176,7 @@ impl AppView {
             }
             Some(Err(e)) => {
                 if !self.backend_silent {
-                    log::info!("the backend did not say what it is doing: {e}");
+                    log::info!("the backend did not say what it is doing: {}", e.message);
                 }
                 self.backend_status = status::Backend::default();
                 self.backend_silent = true;

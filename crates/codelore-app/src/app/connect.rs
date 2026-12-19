@@ -51,7 +51,7 @@ impl AppView {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
-                .spawn(async move { reach(connection::Attempt::Full, true) })
+                .spawn(async move { reach(connection::Attempt::Full, true, None) })
                 .await;
             _ = this.update(cx, |this, cx| {
                 // The user chose another backend since: its connect decides.
@@ -122,10 +122,12 @@ impl AppView {
             // Reached from the offline page, the backend is used as at start.
             let startup = self.connection.lost() == Some(connection::Lost::Startup);
             log::debug!("trying to reach the backend again: {attempt:?}");
+            // A replace stops the backend in use, which hung, first.
+            let current = self.backend.clone();
             cx.spawn(async move |this, cx| {
                 let result = cx
                     .background_executor()
-                    .spawn(async move { reach(attempt, startup) })
+                    .spawn(async move { reach(attempt, startup, current) })
                     .await;
                 _ = this.update(cx, |this, cx| this.take_attempt(seq, result, cx));
             })
@@ -185,6 +187,7 @@ impl AppView {
             }
             connection::Lost::MidSession => {
                 let (backend, repos, missing, _) = reached;
+                self.retire_replaced(&backend, cx);
                 self.backend = Some(backend);
                 self.backend_silent = false;
                 // An action that failed while the backend was away left its
@@ -214,6 +217,27 @@ impl AppView {
             cx,
         );
         cx.notify();
+    }
+
+    /// Stop the backend in use when `next` takes its place: one that was
+    /// lost and is not the backend reached again, as a backend that went
+    /// silent and was started anew. Its process may still run; it is asked
+    /// to stop, and ended after the stop timeout if this app started it.
+    pub(crate) fn retire_replaced(&self, next: &Backend, cx: &mut Context<Self>) {
+        let Some(old) = self.backend.clone().filter(|old| !old.is_same(next)) else {
+            return;
+        };
+        if old.is_remote() {
+            return;
+        }
+        log::info!("stopping the backend at {}, which was replaced", old.url());
+        cx.background_executor()
+            .spawn(async move {
+                if !old.retire() {
+                    log::warn!("the replaced backend at {} still runs", old.url());
+                }
+            })
+            .detach();
     }
 
     /// Load the open repository's notes, proposals and waiting notes again
@@ -339,14 +363,16 @@ impl AppView {
 
     /// The line above the page while the backend in use does not answer and
     /// the app tries to reach it again.
+    /// Also while it is busy: it runs, and the app waits for it.
     pub(crate) fn reconnect_banner(&self, cx: &App) -> Option<Div> {
-        (self.connection.lost() == Some(connection::Lost::MidSession)).then(|| {
-            div().p_2().child(feedback::alert(
-                Tone::Warning,
-                "Backend not reachable, reconnecting…",
-                cx,
-            ))
-        })
+        let text = if self.connection.lost() == Some(connection::Lost::MidSession) {
+            "Backend not reachable, reconnecting…"
+        } else if self.connection.backend_busy() {
+            "Backend busy, waiting for it to answer…"
+        } else {
+            return None;
+        };
+        Some(div().p_2().child(feedback::alert(Tone::Warning, text, cx)))
     }
 
     /// Try the backend again after it could not be reached. Does nothing

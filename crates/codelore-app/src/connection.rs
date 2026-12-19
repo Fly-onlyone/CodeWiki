@@ -16,6 +16,15 @@ pub const BACKEND_CAP: Duration = Duration::from_secs(30);
 /// as lost. One alone can fail on a busy machine.
 pub const SILENT_POLLS: u32 = 2;
 
+/// How long a backend on this machine may stay busy (its process alive, its
+/// port open, no answer) before it counts as hung and is replaced. On a
+/// starved machine backends stayed silent for minutes and answered within
+/// 116 ms once the load was gone; replacing one then only adds a start to the
+/// load, and two backends on one data directory were the result. Three
+/// minutes is beyond a scan, an embedding batch or a virus scan of the
+/// program, and beyond the half minute a start may take.
+pub const HANG_LIMIT: Duration = Duration::from_secs(180);
+
 /// The first wait before the embedding server is asked again, and the longest.
 pub const EMBED_FIRST: Duration = Duration::from_secs(3);
 pub const EMBED_CAP: Duration = Duration::from_secs(30);
@@ -122,6 +131,9 @@ pub enum Attempt {
     Full,
     /// Only look for one that answers (`cw_client::Backend::find`).
     ProbeOnly,
+    /// Stop the backend in use, which hung, then start another
+    /// (`cw_client::Backend::replace`).
+    Replace,
 }
 
 /// When the backend was lost.
@@ -138,7 +150,11 @@ pub enum Lost {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Poll {
     Answered,
+    /// No answer, and nothing says the backend still runs.
     Silent,
+    /// No answer in time from a backend whose process runs and whose port is
+    /// open (`cw_client::Unanswered::busy`): it is kept.
+    Busy,
     /// Not asked: there is no backend, or an update is being installed.
     NotAsked,
 }
@@ -152,6 +168,8 @@ struct Loss {
     remote: bool,
     /// Whether the one attempt that may start a backend is still to come.
     full_left: bool,
+    /// Whether that attempt replaces a backend that hung.
+    replace: bool,
     /// When the next attempt is due; `None` while one runs.
     due: Option<Instant>,
 }
@@ -164,6 +182,12 @@ pub struct Supervisor {
     silent: u32,
     backoff: Backoff,
     loss: Option<Loss>,
+    /// Since when the backend in use has been busy, while it is.
+    busy_since: Option<Instant>,
+    /// The waits between the polls of a busy backend, and the one before the
+    /// next poll.
+    busy_backoff: Backoff,
+    busy_wait: Option<Duration>,
 }
 
 impl Default for Supervisor {
@@ -173,6 +197,9 @@ impl Default for Supervisor {
             silent: 0,
             backoff: Backoff::new(BACKEND_FIRST, BACKEND_CAP),
             loss: None,
+            busy_since: None,
+            busy_backoff: Backoff::new(BACKEND_FIRST, BACKEND_CAP),
+            busy_wait: None,
         }
     }
 }
@@ -193,12 +220,34 @@ impl Supervisor {
         self.loss.as_ref().map(|loss| loss.lost)
     }
 
+    /// Whether the backend in use is busy: it does not answer, but runs.
+    pub fn backend_busy(&self) -> bool {
+        self.loss.is_none() && self.busy_since.is_some()
+    }
+
+    /// The pause before the next status poll: `normal`, or a wait that
+    /// doubles while the backend is busy, so that a starved machine is not
+    /// asked every few seconds.
+    pub fn poll_pause(&self, normal: Duration) -> Duration {
+        match self.busy_wait {
+            Some(wait) if self.backend_busy() => wait,
+            _ => normal,
+        }
+    }
+
+    fn not_busy(&mut self) {
+        self.busy_since = None;
+        self.busy_wait = None;
+        self.busy_backoff.reset();
+    }
+
     /// The user switched backends or pressed "Try again", and a connect
     /// follows. The results of the attempts made before are dropped, and the
     /// waits start again from the first. Returns the connect's number.
     pub fn restart(&mut self) -> u64 {
         self.loss = None;
         self.silent = 0;
+        self.not_busy();
         self.backoff.reset();
         self.seq.bump()
     }
@@ -211,6 +260,7 @@ impl Supervisor {
             lost: Lost::Startup,
             remote: false,
             full_left: false,
+            replace: false,
             due: Some(now + self.backoff.next_delay()),
         });
     }
@@ -218,7 +268,9 @@ impl Supervisor {
     /// Take what a status poll of the backend in use found. Returns true when
     /// this poll makes the backend lost. `remote` says whether that backend
     /// was named rather than found or started on this machine; only one on
-    /// this machine may be started again.
+    /// this machine may be started again. A busy backend is kept and polled
+    /// less often; one on this machine that stays busy for [`HANG_LIMIT`] is
+    /// lost, to be replaced.
     pub fn polled(&mut self, poll: Poll, remote: bool, now: Instant) -> bool {
         if let Some(loss) = &mut self.loss {
             // Back under the same address and token, as a backend on another
@@ -231,8 +283,31 @@ impl Supervisor {
             return false;
         }
         match poll {
-            Poll::Silent => self.silent += 1,
-            Poll::Answered | Poll::NotAsked => self.silent = 0,
+            Poll::Busy => {
+                self.silent = 0;
+                let since = *self.busy_since.get_or_insert(now);
+                self.busy_wait = Some(self.busy_backoff.next_delay());
+                if remote || now.saturating_duration_since(since) < HANG_LIMIT {
+                    return false;
+                }
+                self.not_busy();
+                self.loss = Some(Loss {
+                    lost: Lost::MidSession,
+                    remote,
+                    full_left: true,
+                    replace: true,
+                    due: Some(now),
+                });
+                return true;
+            }
+            Poll::Silent => {
+                self.silent += 1;
+                self.not_busy();
+            }
+            Poll::Answered | Poll::NotAsked => {
+                self.silent = 0;
+                self.not_busy();
+            }
         }
         if self.silent < SILENT_POLLS {
             return false;
@@ -243,6 +318,7 @@ impl Supervisor {
             lost: Lost::MidSession,
             remote,
             full_left: !remote,
+            replace: false,
             due: Some(now),
         });
         true
@@ -279,10 +355,12 @@ impl Supervisor {
             return;
         }
         self.silent = 0;
+        self.not_busy();
         self.loss = Some(Loss {
             lost: Lost::MidSession,
             remote,
             full_left: !remote,
+            replace: false,
             due: Some(now + self.backoff.next_delay()),
         });
     }
@@ -297,7 +375,11 @@ impl Supervisor {
         }
         loss.due = None;
         let attempt = if std::mem::take(&mut loss.full_left) {
-            Attempt::Full
+            if loss.replace {
+                Attempt::Replace
+            } else {
+                Attempt::Full
+            }
         } else {
             Attempt::ProbeOnly
         };
@@ -331,6 +413,7 @@ impl Supervisor {
         }
         let loss = self.loss.take()?;
         self.silent = 0;
+        self.not_busy();
         self.backoff.reset();
         Some(loss.lost)
     }
@@ -652,5 +735,76 @@ mod tests {
         assert!(!watch.polled(Poll::Answered, true, t1));
         assert_eq!(watch.until_due(t1), Some(Duration::ZERO));
         assert!(watch.due(t1).is_some());
+    }
+
+    #[test]
+    fn a_busy_backend_backs_off_and_makes_no_attempt() {
+        let t0 = Instant::now();
+        let mut watch = Supervisor::default();
+        assert_eq!(watch.poll_pause(secs(5)), secs(5));
+        let mut now = t0;
+        let mut pauses = Vec::new();
+        for _ in 0..6 {
+            // A busy backend is not lost, however often it is busy.
+            assert!(!watch.polled(Poll::Busy, false, now));
+            assert_eq!(watch.lost(), None);
+            assert!(watch.backend_busy());
+            assert_eq!(watch.due(now), None);
+            assert_eq!(watch.until_due(now), None);
+            let pause = watch.poll_pause(secs(5));
+            pauses.push(pause.as_secs());
+            now += pause;
+        }
+        // The polls back off.
+        assert_eq!(pauses, [5, 10, 20, 30, 30, 30]);
+        // It answers again: no longer busy, and the polls come at their pace.
+        assert!(!watch.polled(Poll::Answered, false, now));
+        assert!(!watch.backend_busy());
+        assert_eq!(watch.poll_pause(secs(5)), secs(5));
+        // Busy again later: the waits start from the first.
+        watch.polled(Poll::Busy, false, now);
+        assert_eq!(watch.poll_pause(secs(5)), secs(5));
+    }
+
+    #[test]
+    fn a_backend_busy_for_the_hang_limit_is_replaced_once() {
+        let t0 = Instant::now();
+        let mut watch = Supervisor::default();
+        assert!(!watch.polled(Poll::Busy, false, t0));
+        assert!(!watch.polled(Poll::Busy, false, t0 + HANG_LIMIT - secs(1)));
+        assert!(watch.polled(Poll::Busy, false, t0 + HANG_LIMIT));
+        assert_eq!(watch.lost(), Some(Lost::MidSession));
+        assert!(!watch.backend_busy());
+        let now = t0 + HANG_LIMIT;
+        let (attempt, seq) = watch.due(now).unwrap();
+        assert_eq!(attempt, Attempt::Replace);
+        // It could not be replaced: the next attempts only look.
+        assert!(watch.failed(seq, now));
+        let (attempt, _) = watch.due(now + secs(5)).unwrap();
+        assert_eq!(attempt, Attempt::ProbeOnly);
+    }
+
+    #[test]
+    fn a_busy_backend_whose_process_ended_is_started_again() {
+        let t0 = Instant::now();
+        let mut watch = Supervisor::default();
+        watch.polled(Poll::Busy, false, t0);
+        watch.polled(Poll::Busy, false, t0 + secs(5));
+        // Its process ended: the polls go silent, and it is started again.
+        assert!(!watch.polled(Poll::Silent, false, t0 + secs(15)));
+        assert!(!watch.backend_busy());
+        assert!(watch.polled(Poll::Silent, false, t0 + secs(20)));
+        let (attempt, _) = watch.due(t0 + secs(20)).unwrap();
+        assert_eq!(attempt, Attempt::Full);
+    }
+
+    #[test]
+    fn a_busy_backend_on_another_machine_is_never_replaced() {
+        let t0 = Instant::now();
+        let mut watch = Supervisor::default();
+        watch.polled(Poll::Busy, true, t0);
+        assert!(!watch.polled(Poll::Busy, true, t0 + HANG_LIMIT * 2));
+        assert_eq!(watch.lost(), None);
+        assert!(watch.backend_busy());
     }
 }

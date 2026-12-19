@@ -458,6 +458,11 @@ impl Backend {
         .map(|_| ())
     }
 
+    /// Whether `other` is this backend: the same address and token.
+    pub fn is_same(&self, other: &Backend) -> bool {
+        self.url == other.url && self.token == other.token
+    }
+
     /// Whether the backend still answers `/v1/health`.
     pub fn answers(&self) -> bool {
         health_version(&self.url).is_some()

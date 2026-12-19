@@ -453,12 +453,18 @@ pub(crate) type Reached = (Backend, Vec<Repo>, Vec<Repo>, Option<String>);
 
 /// Reach a backend as `attempt` allows and list its repositories. With
 /// `register`, also register the folder the app was started on; failure
-/// there is not fatal, the user may have other repositories. Blocks; run it
-/// off the UI thread.
-pub(crate) fn reach(attempt: connection::Attempt, register: bool) -> Result<Reached, String> {
-    let backend = match attempt {
-        connection::Attempt::Full => Backend::connect()?,
-        connection::Attempt::ProbeOnly => Backend::find()?.ok_or("no backend is running")?,
+/// there is not fatal, the user may have other repositories. `current` is the
+/// backend in use, which a replace stops first. Blocks; run it off the UI
+/// thread.
+pub(crate) fn reach(
+    attempt: connection::Attempt,
+    register: bool,
+    current: Option<Backend>,
+) -> Result<Reached, String> {
+    let backend = match (attempt, current) {
+        (connection::Attempt::Replace, Some(hung)) => hung.replace()?,
+        (connection::Attempt::Full | connection::Attempt::Replace, _) => Backend::connect()?,
+        (connection::Attempt::ProbeOnly, _) => Backend::find()?.ok_or("no backend is running")?,
     };
     let opened = register
         .then(startup::repo)

@@ -979,13 +979,22 @@ fn open_main_window(
                 // reports' guard: send what is queued now.
                 cw_telemetry::flush();
                 let backend = app.read(cx).backend_to_stop();
+                // Every backend this app started, not only the one in use:
+                // a replaced one that still runs too.
+                let started = stops_backend_on_quit(
+                    cw_client::uses_remote(),
+                    app.read(cx).update.installing(),
+                );
                 cx.background_executor().spawn(async move {
-                    let Some(backend) = backend else {
-                        return;
-                    };
-                    match backend.shutdown() {
-                        Ok(()) => log::info!("asked the backend to stop"),
-                        Err(e) => log::warn!("could not ask the backend to stop: {e}"),
+                    // Beside the request below: neither waits for the other.
+                    if started {
+                        std::thread::spawn(cw_client::stop_started);
+                    }
+                    if let Some(backend) = backend {
+                        match backend.shutdown() {
+                            Ok(()) => log::info!("asked the backend to stop"),
+                            Err(e) => log::warn!("could not ask the backend to stop: {e}"),
+                        }
                     }
                 })
             }

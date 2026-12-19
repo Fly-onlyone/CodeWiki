@@ -11,7 +11,11 @@ name: Release
 # published. So does a push to main that changes the packaging.
 #
 # The package holds the zip (for self-update and installing by hand) and the
-# setup program (the file to download), each with a .sha256 file.
+# setup program (the file to download), each with a .sha256 file. A second zip,
+# CodeWiki-<version>-windows-x64.zip, is a byte-identical copy with its own
+# .sha256: the updater of CodeWiki 0.10.x looks for that name in the
+# repository Fly-onlyone/CodeWiki, so the release carries six files.
+# scripts/package.ps1 writes all of them and their checksums.
 #
 # scripts/release-notes.ps1 writes the release notes: the highlights in
 # docs/releases/<version>.md, the commits since the previous release, and how
@@ -53,7 +57,7 @@ env:
 jobs:
   package:
     runs-on: windows-latest
-    # A release build of all three programs (thin LTO, one codegen unit) with
+    # A release build of all six programs (thin LTO, one codegen unit) with
     # no cache to start from.
     timeout-minutes: 90
     permissions:
@@ -81,6 +85,7 @@ jobs:
           }
           "version=$version" >> $env:GITHUB_OUTPUT
           "zip=dist/CodeLore-$version-windows-x64.zip" >> $env:GITHUB_OUTPUT
+          "legacy_zip=dist/CodeWiki-$version-windows-x64.zip" >> $env:GITHUB_OUTPUT
           "setup=dist/CodeLore-$version-windows-x64-setup.exe" >> $env:GITHUB_OUTPUT
 
       - name: Build and package
@@ -90,6 +95,8 @@ jobs:
           # error reports on. A repository without the variable builds
           # programs that never report.
           CODELORE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          ZIP: ${{ steps.version.outputs.zip }}
+          LEGACY_ZIP: ${{ steps.version.outputs.legacy_zip }}
           SETUP: ${{ steps.version.outputs.setup }}
         run: |
           ./scripts/package.ps1
@@ -98,18 +105,16 @@ jobs:
           $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
           if ($iscc) { "Inno Setup compiler: $($iscc.Source)" }
           if (-not (Test-Path $env:SETUP)) { throw "the setup program was not built: $env:SETUP" }
-
-      - name: Write the checksums
-        shell: pwsh
-        env:
-          ZIP: ${{ steps.version.outputs.zip }}
-          SETUP: ${{ steps.version.outputs.setup }}
-        run: |
-          foreach ($file in $env:ZIP, $env:SETUP) {
-            $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
-            # LF, not CRLF: `sha256sum -c` reads a carriage return as part of the name.
-            "$hash  $(Split-Path -Leaf $file)`n" | Set-Content -NoNewline -Encoding ascii "$file.sha256"
+          # The six files of the release, with the checksums package.ps1 wrote
+          # (LF line ends, for `sha256sum -c`).
+          foreach ($file in $env:ZIP, $env:LEGACY_ZIP, $env:SETUP) {
+            if (-not (Test-Path $file)) { throw "package.ps1 wrote no $file" }
+            if (-not (Test-Path "$file.sha256")) { throw "package.ps1 wrote no $file.sha256" }
             Get-Content "$file.sha256"
+          }
+          # The old name is a copy, not a second build: the bytes must match.
+          if ((Get-FileHash $env:ZIP).Hash -ne (Get-FileHash $env:LEGACY_ZIP).Hash) {
+            throw "$env:LEGACY_ZIP is not a copy of $env:ZIP"
           }
 
       - name: Write the release notes
@@ -130,6 +135,8 @@ jobs:
           path: |
             ${{ steps.version.outputs.zip }}
             ${{ steps.version.outputs.zip }}.sha256
+            ${{ steps.version.outputs.legacy_zip }}
+            ${{ steps.version.outputs.legacy_zip }}.sha256
             ${{ steps.version.outputs.setup }}
             ${{ steps.version.outputs.setup }}.sha256
             dist/release-notes.md
@@ -143,6 +150,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           ZIP: ${{ steps.version.outputs.zip }}
+          LEGACY_ZIP: ${{ steps.version.outputs.legacy_zip }}
           SETUP: ${{ steps.version.outputs.setup }}
         run: |
           $flags = @()
@@ -151,6 +159,7 @@ jobs:
           # Not --generate-notes: it lists merged pull requests, and this
           # repository's work lands by local merges.
           gh release create $env:GITHUB_REF_NAME $env:SETUP "$env:SETUP.sha256" $env:ZIP "$env:ZIP.sha256" `
+            $env:LEGACY_ZIP "$env:LEGACY_ZIP.sha256" `
             --title "CodeLore $env:VERSION" --notes-file dist/release-notes.md --verify-tag @flags
 
       # A secret cannot be named in a step's condition, and the token must not

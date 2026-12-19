@@ -7,6 +7,11 @@
 #   - how to install and how to check a download,
 #   - the link to the full changelog.
 #
+# From 0.11.0 the release also carries CodeWiki-<version>-windows-x64.zip (and
+# its .sha256), a byte-identical copy of the CodeLore zip for the updater of
+# CodeWiki 0.10.x. The notes name the CodeLore files for download and say in
+# one line what the CodeWiki zip is.
+#
 # GitHub's generated notes list merged pull requests, and CodeLore's work
 # lands by local merges, so they would list nothing. The release workflow
 # publishes what this script writes, and an older release gets the same
@@ -56,6 +61,9 @@ $hasSetup = $LASTEXITCODE -eq 0
 $global:LASTEXITCODE = 0
 
 $zip = "CodeLore-$version-windows-x64.zip"
+$legacyZip = "CodeWiki-$version-windows-x64.zip"
+# The copy under the old name exists from 0.11.0 on.
+$hasLegacyZip = [version]($version -replace '-.*$', '') -ge [version]"0.11.0"
 $setup = "CodeLore-$version-windows-x64-setup.exe"
 $download = "https://github.com/$Repo/releases/download/$Tag"
 
@@ -133,6 +141,11 @@ if ($hasSetup) {
     $notes.Add("**Download [``$setup``]($download/$setup)** and double-click it. The zip is for self-update and for installing by hand.")
 } else {
     $notes.Add("**Download [``$zip``]($download/$zip)**, unpack it and double-click ``install.cmd``.")
+}
+
+if ($hasLegacyZip) {
+    $notes.Add("")
+    $notes.Add("``$legacyZip`` is the same package under the old name, only for updates from CodeWiki 0.10.x: do not download it.")
 }
 
 $highlights = Join-Path $root "docs/releases/$version.md"

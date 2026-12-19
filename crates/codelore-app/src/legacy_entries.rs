@@ -7,8 +7,10 @@
 //!
 //! - the `Run` value `CodeWiki` becomes `CodeLore` (`autostart::migrate`),
 //!   so that the start at sign-in stays on exactly when it was;
-//! - the notification identity `CodeWiki.App` goes; `identity.rs` registers
-//!   `CodeLore.App` before the first notification;
+//! - the notification identity `CodeWiki.App` (`CodeWiki.App.Dev` of a
+//!   development build) goes when its icon is a file of CodeWiki's data
+//!   folder; `identity.rs` registers `CodeLore.App` before the first
+//!   notification;
 //! - the Start Menu shortcut `CodeWiki.lnk` becomes `CodeLore.lnk`, starting
 //!   `codelore-app.exe` in the same folder (CodeWiki's install script set
 //!   no AppUserModelID on it, so there is none to keep);
@@ -29,8 +31,12 @@ use crate::win32::{self, Shortcut};
 
 /// The key whose values Windows runs at sign-in.
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-/// CodeWiki's notification identity.
-const LEGACY_IDENTITY: &str = r"Software\Classes\AppUserModelId\CodeWiki.App";
+/// CodeWiki's notification identity; a development build had its own.
+const LEGACY_IDENTITY: &str = if cw_core::DEV_BUILD {
+    r"Software\Classes\AppUserModelId\CodeWiki.App.Dev"
+} else {
+    r"Software\Classes\AppUserModelId\CodeWiki.App"
+};
 /// The shortcuts, in the user's Start Menu folder.
 const LEGACY_SHORTCUT: &str = "CodeWiki.lnk";
 const SHORTCUT: &str = "CodeLore.lnk";
@@ -46,6 +52,8 @@ const APPS_NAME: &str = "CodeLore";
 struct Places {
     run_key: String,
     legacy_identity: String,
+    /// CodeWiki's data folder, where its identity's icon file is.
+    legacy_data_dir: PathBuf,
     apps_entry: String,
     /// The user's Start Menu programs folder; `None` without `APPDATA`.
     start_menu: Option<PathBuf>,
@@ -56,6 +64,7 @@ impl Places {
         Self {
             run_key: RUN_KEY.into(),
             legacy_identity: LEGACY_IDENTITY.into(),
+            legacy_data_dir: cw_core::paths::legacy_data_dir(),
             apps_entry: cw_update::APPS_ENTRY.into(),
             start_menu: std::env::var_os("APPDATA")
                 .map(|dir| PathBuf::from(dir).join(r"Microsoft\Windows\Start Menu\Programs")),
@@ -101,13 +110,17 @@ fn migrate(install: &Path, places: &Places) -> Vec<Result<String, String>> {
         Ok(false) => {}
         Err(e) => outcomes.push(Err(e)),
     }
-    if CURRENT_USER.open(&places.legacy_identity).is_ok() {
-        outcomes.push(
-            CURRENT_USER
-                .remove_tree(&places.legacy_identity)
-                .map(|()| "removed the notification identity CodeWiki.App".into())
-                .map_err(|e| format!("could not remove CodeWiki.App: {e}")),
-        );
+    if let Ok(identity) = CURRENT_USER.open(&places.legacy_identity) {
+        let icon = identity.get_string("IconUri").ok();
+        drop(identity);
+        if icon_in_folder(icon.as_deref(), &places.legacy_data_dir) {
+            outcomes.push(
+                CURRENT_USER
+                    .remove_tree(&places.legacy_identity)
+                    .map(|()| "removed CodeWiki's notification identity".into())
+                    .map_err(|e| format!("could not remove CodeWiki's identity: {e}")),
+            );
+        }
     }
     if let Some(menu) = &places.start_menu
         && let Some(outcome) = move_shortcut(install, menu)
@@ -118,6 +131,24 @@ fn migrate(install: &Path, places: &Places) -> Vec<Result<String, String>> {
         outcomes.push(outcome);
     }
     outcomes
+}
+
+/// Whether the identity's `IconUri`, as the registry holds it (not
+/// expanded), names a file directly inside `dir`, CodeWiki's data folder,
+/// which is how CodeWiki 0.10 wrote it. Another copy's names another folder;
+/// without a value there is no telling. Case does not matter.
+fn icon_in_folder(icon: Option<&str>, dir: &Path) -> bool {
+    let fold = |text: &str| {
+        text.trim_end_matches(['/', '\\'])
+            .replace('/', "\\")
+            .to_lowercase()
+    };
+    icon.and_then(|icon| {
+        Path::new(icon)
+            .parent()
+            .map(|parent| fold(&parent.to_string_lossy()))
+    })
+    .is_some_and(|parent| parent == fold(&dir.to_string_lossy()))
 }
 
 /// Whether `path` is `program` in `install`. Windows reads paths without
@@ -188,15 +219,16 @@ fn move_shortcut(install: &Path, menu: &Path) -> Option<Result<String, String>> 
 
 /// The values the Apps entry needs for the installation in `install`, of
 /// those it does not hold: `name` and `icon` are what it holds. Nothing
-/// when the entry says it was installed elsewhere (`location`, Inno Setup's
-/// `InstallLocation`, which ends in a backslash).
+/// unless the entry says it was installed elsewhere or says nothing
+/// (`location`, Inno Setup's `InstallLocation`, which it always writes and
+/// which ends in a backslash).
 fn apps_values(
     install: &Path,
     location: Option<&str>,
     name: Option<&str>,
     icon: Option<&str>,
 ) -> Vec<(&'static str, String)> {
-    let installed_here = location.is_none_or(|location| {
+    let installed_here = location.is_some_and(|location| {
         Path::new(location.trim_end_matches(['\\', '/']))
             .to_string_lossy()
             .eq_ignore_ascii_case(&install.to_string_lossy())
@@ -244,6 +276,7 @@ mod tests {
     use super::*;
 
     const INSTALL: &str = r"C:\Users\Me\AppData\Local\Programs\CodeWiki";
+    const LEGACY_DATA: &str = r"C:\Users\Me\AppData\Local\CodeWiki";
 
     fn old_shortcut(target: &str, working_dir: &str) -> Shortcut {
         Shortcut {
@@ -296,7 +329,7 @@ mod tests {
                 ("DisplayIcon", icon.clone())
             ]
         );
-        assert_eq!(apps_values(install, None, None, None).len(), 2);
+        assert!(apps_values(install, None, Some("CodeWiki"), None).is_empty());
         assert!(apps_values(install, Some(&location), Some("CodeLore"), Some(&icon)).is_empty());
         // Installed elsewhere: not this installation's entry.
         assert!(apps_values(install, Some(r"D:\Other\"), Some("CodeWiki"), None).is_empty());
@@ -309,6 +342,7 @@ mod tests {
         let places = Places {
             run_key: format!(r"{root}\Run"),
             legacy_identity: format!(r"{root}\AppUserModelId\CodeWiki.App"),
+            legacy_data_dir: PathBuf::from(LEGACY_DATA),
             apps_entry: format!(r"{root}\Uninstall\app_is1"),
             start_menu: Some(menu.to_path_buf()),
         };
@@ -333,10 +367,12 @@ mod tests {
         CURRENT_USER
             .create(&places.legacy_identity)
             .unwrap()
-            .set_string("DisplayName", "CodeWiki")
+            .set_expand_string("IconUri", format!(r"{LEGACY_DATA}\notification-icon.png"))
             .unwrap();
         let apps = CURRENT_USER.create(&places.apps_entry).unwrap();
         apps.set_string("DisplayName", "CodeWiki").unwrap();
+        apps.set_string("InstallLocation", format!(r"{INSTALL}\"))
+            .unwrap();
         apps.set_string("DisplayVersion", "0.11.0").unwrap();
         drop(apps);
         let old = old_shortcut(&format!(r"{INSTALL}\codewiki-app.exe"), INSTALL);
@@ -395,6 +431,64 @@ mod tests {
         assert!(!old_left);
         assert!(third.is_empty(), "{third:?}");
         assert!(other_left);
+    }
+
+    #[test]
+    fn an_identity_of_another_copy_is_kept() {
+        let menu = std::env::temp_dir().join("codelore-legacy-identity-unused");
+        let cases: [(&str, Option<String>, bool); 4] = [
+            (
+                "identity-own",
+                Some(format!(
+                    r"{}\NOTIFICATION-ICON.PNG",
+                    LEGACY_DATA.to_uppercase()
+                )),
+                true,
+            ),
+            (
+                "identity-elsewhere",
+                Some(r"D:\Other\CodeWiki\notification-icon.png".into()),
+                false,
+            ),
+            (
+                "identity-nested",
+                Some(format!(r"{LEGACY_DATA}\sub\notification-icon.png")),
+                false,
+            ),
+            ("identity-no-icon", None, false),
+        ];
+        for (name, icon, removed) in cases {
+            let (root, places) = test_places(name, &menu);
+            let key = CURRENT_USER.create(&places.legacy_identity).unwrap();
+            key.set_string("DisplayName", "CodeWiki").unwrap();
+            if let Some(icon) = &icon {
+                key.set_expand_string("IconUri", icon).unwrap();
+            }
+            drop(key);
+            let outcomes = migrate(Path::new(INSTALL), &places);
+            let gone = CURRENT_USER.open(&places.legacy_identity).is_err();
+            let _ = CURRENT_USER.remove_tree(&root);
+            assert_eq!(gone, removed, "{name}: {icon:?}");
+            assert_eq!(outcomes.len(), usize::from(removed), "{name}: {outcomes:?}");
+        }
+    }
+
+    #[test]
+    fn an_apps_entry_without_install_location_is_left() {
+        let menu = std::env::temp_dir().join("codelore-legacy-apps-unused");
+        let (root, places) = test_places("apps-no-location", &menu);
+        let apps = CURRENT_USER.create(&places.apps_entry).unwrap();
+        apps.set_string("DisplayName", "CodeWiki").unwrap();
+        drop(apps);
+        let outcomes = migrate(Path::new(INSTALL), &places);
+        let name = CURRENT_USER
+            .open(&places.apps_entry)
+            .unwrap()
+            .get_string("DisplayName")
+            .ok();
+        let _ = CURRENT_USER.remove_tree(&root);
+        assert!(outcomes.is_empty(), "{outcomes:?}");
+        assert_eq!(name.as_deref(), Some("CodeWiki"));
     }
 
     #[test]

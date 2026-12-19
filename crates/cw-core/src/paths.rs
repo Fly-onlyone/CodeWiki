@@ -188,6 +188,14 @@ pub(crate) fn default_folders(env: &impl Fn(&str) -> Option<OsString>) -> (PathB
     }
 }
 
+/// The data folder CodeWiki 0.10 used on this machine
+/// (`%LOCALAPPDATA%\CodeWiki`, `CodeWiki-Dev` for a development build), from
+/// the default roots: no override, no move. For a check whether an entry
+/// belongs to that copy.
+pub fn legacy_data_dir() -> PathBuf {
+    default_folders(&|name| std::env::var_os(name)).1
+}
+
 /// CodeLore's folder under `%APPDATA%`, for the app's small settings and
 /// the error-report switch: `%APPDATA%\CodeLore` (`CodeLore-Dev` for a
 /// development build). A folder left under the CodeWiki name is renamed on

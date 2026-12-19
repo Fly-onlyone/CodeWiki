@@ -18,6 +18,7 @@ and the reports of `report\vm-test-*`. "Case" is the case of `test-release.ps1` 
 | Non-ASCII titles and names, a title of 100+ bytes | 0.9.0 `1f14b10`, `3e0bd35`, `4ac1020` | Folder and file names with umlauts, CJK and an emoji; search for them; open from Home | none |
 | Search ranking with many kinds of hit | 0.9.0 `637ae51`, `3454024`, `76a39d3`; after 0.9.0 `678d0f6` | Type a note's exact title, a typed path, a one-letter query, a 300-character query; the exact hit stays on top | SG1 (weak) |
 | Dependencies that loop: glob cycles, modules that import each other, alias chains | 0.2.0 `0c7f0c8`; 0.9.0 `2db055c` (name resolution exploded), `5a4e41b`; 0.8.0 `177fda5` | A repo with `pub use a::*` in two modules that import each other; sync ends in seconds | none |
+| A structure where everything reaches everything: a barrel that re-exports a whole package, tests that all import it | 0.9.0 `9608fc3` (the resolver searched every glob for each import: 570 s at 4,000 files); after 0.10.0 (the map of tests kept a path for each test and file: 5.5 GB of memory at 16,000 files) | Generate 8,000 or more files with one barrel and tests that import it; sync, and read the process's time and peak memory, not only its exit code; again at twice the size: both about double | SC1, SC4 |
 | Shell, workflow and CI files with odd syntax: here-documents, subshells, case patterns, empty names, version queries | 0.9.0 `18335ee`, `3fd0af0`, `612b213`, `92bc6b3`, `59a42b7`, `8ecb844`, `aaa3d87` | A `.github/workflows` file with an empty `name:`, a nested here-document, 500 steps; sync, read the workflow note | none |
 | A repository with no coverage report, no tests, no wiki yet, an empty list | 0.9.0 `0ca8e55` (red banner on an empty Coverage page); 0.5.0 `04d3137` | Open every page on a repo with nothing computed; no red banner | CV1 |
 | Example paths and private items in notes read as dead code | 0.2.0 `b56820d`, `0cf9a81`; 0.8.0 `d41317d`, `15786d5`; 0.9.0 `b222974`, `76d85d3`; after 0.9.0 `50ab919` (a quoted example note path) | A note that quotes `src/gone.rs` or a fixture's `01-Core/x/Y.md` as an example; Code health must not flag it | none |
@@ -108,7 +109,7 @@ copies `cw-core` (232 documents) and CRLF copies of it. Greps of 2026-12-16 foun
 | A copy of a real crate, `cw-core` | yes |
 | Repo folder with spaces, a backtick, non-ASCII or 260+ characters | no |
 | Byte-order mark, mixed endings, no final newline | no |
-| Large repository (10,000+ files) and one very large source file | no |
+| Large repository (10,000+ files) and one very large source file | partly: SC4 generates 8,000 source files and 2,000 tests; no very large file |
 | Newer-wiki vault (NV1 writes its own) | partly |
 | Previous release's wiki and index | no |
 | Workflow files with here-documents, subshells, empty names | no |

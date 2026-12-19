@@ -103,7 +103,11 @@ param(
     # and one barrel are added), and the seconds `codewiki update` may take on it. A budget of 0
     # only records the time; set it from the time measured on the fixed build.
     [int]$ScanFiles = 2000,
-    [int]$ScanBudgetSeconds = 0
+    [int]$ScanBudgetSeconds = 0,
+    # Case SC4: the same repository at this size, and the megabytes `codewiki update` may take on
+    # it (0.10.0 took 1.6 GB at 8,000 files, the fixed build 114 MB). A budget of 0 only records.
+    [int]$ScanMemoryFiles = 8000,
+    [int]$ScanMemoryBudgetMb = 600
 )
 $ErrorActionPreference = "Stop"
 # The pass without a graphics card runs these. Each id has been run outside
@@ -7903,7 +7907,20 @@ Test-Case "SS1" "A setting's help uses the room its control leaves" "in a narrow
 # ones), a barrel src/index.ts that re-exports them all, and a quarter as many tests that import the
 # barrel, and times `codewiki update` from a wiki that does not exist yet. With
 # $ScanBudgetSeconds 0 the time is only recorded (a note); above 0 it is the limit.
-Test-Case "SC1" "A large TypeScript repository is scanned in time" "codewiki update of $ScanFiles source files, a barrel and a quarter as many tests finishes, within the budget when there is one" {
+#
+# SC4 is the same repository, larger, judged by memory. Every test reaches every file through the
+# barrel, and up to 0.10.0 the map of tests kept a path for each test and file: 418 MB at 4,000
+# files, 1.6 GB at 8,000, 5.5 GB at 16,000 (measured on the host), where the fixed build takes
+# 114 MB at 8,000. The peak is the larger of the process's peak working set and peak private bytes,
+# read every 100 ms while it runs.
+function Invoke-ScanSizeCase {
+    param(
+        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][int]$Files,
+        [int]$BudgetSeconds = 0,
+        [int]$BudgetMb = 0
+    )
     $dir = "$guestHome\repos\scan-demo"
     try {
         $run = Invoke-GuestScript -TimeoutSec 3000 -Script ((Get-PvGuestScript) + (@'
@@ -7939,26 +7956,53 @@ for ($t = 0; $t -lt [int][math]::Floor($count / 4); $t++) {
 "files written: $(@(Get-ChildItem $dir -Recurse -File -Filter '*.ts').Count) in $([math]::Round($clock.Elapsed.TotalSeconds, 1)) s"
 Invoke-Cli $dir @('init') | Out-Null
 "init exit: $LASTEXITCODE"
+$start = New-Object System.Diagnostics.ProcessStartInfo '{{EXE}}', 'update'
+$start.WorkingDirectory = $dir
+$start.UseShellExecute = $false
+$start.CreateNoWindow = $true
+$start.RedirectStandardOutput = $true
+$start.RedirectStandardError = $true
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
-Push-Location $dir
-& '{{EXE}}' update 2>&1 | Out-Null
-$exit = $LASTEXITCODE
-Pop-Location
-"update exit: $exit"
-"update seconds: $([math]::Round($clock.Elapsed.TotalSeconds, 1))"
+$update = [System.Diagnostics.Process]::Start($start)
+$said = $update.StandardOutput.ReadToEndAsync()
+$warned = $update.StandardError.ReadToEndAsync()
+$peak = 0
+while (-not $update.WaitForExit(100)) {
+    try {
+        $update.Refresh()
+        $peak = [Math]::Max($peak, [Math]::Max($update.PeakWorkingSet64, $update.PeakPagedMemorySize64))
+    } catch { }
+}
+$seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+"update exit: $($update.ExitCode)"
+"update seconds: $seconds"
+"update peak MB: $([int]($peak / 1MB))"
 "notes: $(@(Get-ChildItem (Join-Path $dir 'obsidian') -Recurse -File -Filter '*.md' -ErrorAction SilentlyContinue).Count)"
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $dir).Replace('{{COUNT}}', "$ScanFiles").Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+'@).Replace('{{DIR}}', $dir).Replace('{{COUNT}}', "$Files").Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
         $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
         $seconds = if ((& $line "update seconds") -match '^[\d\.]+$') { [double](& $line "update seconds") } else { -1 }
+        $peak = if ((& $line "update peak MB") -match '^\d+$') { [int](& $line "update peak MB") } else { -1 }
         $exit = & $line "update exit"
-        $status = if ($seconds -lt 0 -or $exit -ne "0") { "fail" } elseif ($ScanBudgetSeconds -gt 0) { if ($seconds -le $ScanBudgetSeconds) { "pass" } else { "fail" } } else { "note" }
-        Add-Result -Id "SC1" -Title "A large TypeScript repository is scanned in time" -Expect "update of $ScanFiles files finishes with exit 0$(if ($ScanBudgetSeconds -gt 0) { " within $ScanBudgetSeconds s" } else { ' (no budget set: the time is recorded)' })" `
+        $late = $BudgetSeconds -gt 0 -and $seconds -gt $BudgetSeconds
+        # A peak that was not read fails a case that has a limit for it.
+        $heavy = $BudgetMb -gt 0 -and ($peak -le 0 -or $peak -gt $BudgetMb)
+        $status = if ($seconds -lt 0 -or $exit -ne "0" -or $late -or $heavy) { "fail" } elseif ($BudgetSeconds -gt 0 -or $BudgetMb -gt 0) { "pass" } else { "note" }
+        $limits = @(@($(if ($BudgetSeconds -gt 0) { "within $BudgetSeconds s" }), $(if ($BudgetMb -gt 0) { "in at most $BudgetMb MB of memory" })) | Where-Object { $_ }) -join " and "
+        Add-Result -Id $Id -Title $Title -Expect "update of $Files files finishes with exit 0$(if ($limits) { " $limits" } else { ' (no budget set: the time and the memory are recorded)' })" `
             -Status $status -Output $run.Output `
-            -Observed "$ScanFiles source files in folders of 50 (each importing two lower ones), src/index.ts re-exporting all of them and $([int][math]::Floor($ScanFiles / 4)) test files importing it; 'codewiki update' exit $exit in $seconds s ($(& $line 'files written')); $(& $line 'notes') notes written; budget $(if ($ScanBudgetSeconds -gt 0) { "$ScanBudgetSeconds s" } else { 'none yet: set -ScanBudgetSeconds from the time measured on the fixed build' })"
+            -Observed "$Files source files in folders of 50 (each importing two lower ones), src/index.ts re-exporting all of them and $([int][math]::Floor($Files / 4)) test files importing it; 'codewiki update' exit $exit in $seconds s with a peak of $peak MB ($(& $line 'files written')); $(& $line 'notes') notes written; budget: $(if ($limits) { $limits } else { 'none: set -ScanBudgetSeconds from the time measured on the fixed build' })"
     } finally {
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
     }
+}
+
+Test-Case "SC1" "A large TypeScript repository is scanned in time" "codewiki update of $ScanFiles source files, a barrel and a quarter as many tests finishes, within the budget when there is one" {
+    Invoke-ScanSizeCase -Id "SC1" -Title "A large TypeScript repository is scanned in time" -Files $ScanFiles -BudgetSeconds $ScanBudgetSeconds
+}
+
+Test-Case "SC4" "A repository whose tests all reach every file is synced in little memory" "codewiki update of $ScanMemoryFiles source files, a barrel and a quarter as many tests that import it finishes in at most $ScanMemoryBudgetMb MB" {
+    Invoke-ScanSizeCase -Id "SC4" -Title "A repository whose tests all reach every file is synced in little memory" -Files $ScanMemoryFiles -BudgetMb $ScanMemoryBudgetMb
 }
 
 # ---------------------------------------------------------------- SC2, a file deleted while a sync reads the repository

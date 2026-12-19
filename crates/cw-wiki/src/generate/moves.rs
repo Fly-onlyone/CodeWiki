@@ -36,15 +36,7 @@ pub(super) fn follow_units(
     report: &mut Report,
 ) -> Result<Vec<(String, String)>> {
     let live: HashSet<&str> = notes.iter().map(|n| n.dir.as_str()).collect();
-    let mut occupied: HashSet<String> =
-        meta.notes.values().map(|e| e.path.to_lowercase()).collect();
-    let mut names: HashSet<String> = meta
-        .notes
-        .values()
-        .filter(|e| !matches!(e.kind, NoteKind::Home | NoteKind::Index))
-        .map(|e| file_stem_lower(&e.path))
-        .collect();
-    let mut renames: Vec<(String, String)> = Vec::new();
+    let mut places = Places::of(meta);
     for note in notes {
         let Some(entry) = meta.notes.get(&note.id) else {
             continue;
@@ -63,32 +55,116 @@ pub(super) fn follow_units(
         if old_dir == note.dir || live.contains(old_dir) {
             continue;
         }
-        let file = requalified(&entry.path, &note.title, &note.dir, &names).unwrap_or_else(|| {
-            entry
-                .path
-                .rsplit('/')
-                .next()
-                .unwrap_or(&entry.path)
-                .to_string()
-        });
+        let file =
+            requalified(&entry.path, &note.title, &note.dir, &places.names).unwrap_or_else(|| {
+                entry
+                    .path
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(&entry.path)
+                    .to_string()
+            });
         let new_path = format!("{}/{file}", note.dir);
-        if occupied.contains(&new_path.to_lowercase()) || vault.join(&new_path).exists() {
+        places.rename(vault, meta, &note.id, new_path, report)?;
+    }
+    Ok(places.renames)
+}
+
+/// A note carried by an older CodeLore kept a name the registry had made
+/// unique with its old folder (`Graph Module (codewiki-app)` in the folder
+/// `codelore-app` after a package rename). Each such note takes, in its own
+/// folder, the name a fresh generation would give it (see [`requalified`]).
+/// A note whose name names its own folder, or does not come from a folder
+/// at all, keeps it: links in Obsidian depend on stable names.
+///
+/// The files are not touched here; the renames are returned like those of
+/// [`carry_moves`].
+pub(super) fn requalify_names(
+    vault: &Path,
+    meta: &mut VaultMeta,
+    notes: &[Planned],
+    report: &mut Report,
+) -> Result<Vec<(String, String)>> {
+    let mut places = Places::of(meta);
+    for note in notes {
+        let Some(entry) = meta.notes.get(&note.id) else {
             continue;
+        };
+        if entry.origin != Origin::Generated
+            || matches!(note.kind, NoteKind::Home | NoteKind::Index)
+        {
+            continue;
+        }
+        let Some((dir, _)) = entry.path.rsplit_once('/') else {
+            continue;
+        };
+        let Some(file) = requalified(&entry.path, &note.title, dir, &places.names) else {
+            continue;
+        };
+        let new_path = format!("{dir}/{file}");
+        places.rename(vault, meta, &note.id, new_path, report)?;
+    }
+    Ok(places.renames)
+}
+
+/// The paths and names the notes of the vault hold while notes move, and
+/// the renames made so far.
+struct Places {
+    /// Every note's vault path, lowercased.
+    occupied: HashSet<String>,
+    /// Every named note's file stem, lowercased (see [`file_stem_lower`]).
+    names: HashSet<String>,
+    renames: Vec<(String, String)>,
+}
+
+impl Places {
+    fn of(meta: &VaultMeta) -> Self {
+        Self {
+            occupied: meta.notes.values().map(|e| e.path.to_lowercase()).collect(),
+            names: meta
+                .notes
+                .values()
+                .filter(|e| !matches!(e.kind, NoteKind::Home | NoteKind::Index))
+                .map(|e| file_stem_lower(&e.path))
+                .collect(),
+            renames: Vec::new(),
+        }
+    }
+
+    /// Move the note `id`, with its picture, to `new_path`, when that place
+    /// is free. A note with written work in it is reported as moved.
+    fn rename(
+        &mut self,
+        vault: &Path,
+        meta: &mut VaultMeta,
+        id: &str,
+        new_path: String,
+        report: &mut Report,
+    ) -> Result<()> {
+        let Some(entry) = meta.notes.get(id) else {
+            return Ok(());
+        };
+        if new_path == entry.path
+            || self.occupied.contains(&new_path.to_lowercase())
+            || vault.join(&new_path).exists()
+        {
+            return Ok(());
         }
         let written_work = read_optional(&vault.join(&entry.path))?
             .is_some_and(|text| entry.explained.is_some() || body_hash(&text) != entry.body_hash);
-        let Some(mut entry) = meta.notes.remove(&note.id) else {
-            continue;
+        let Some(mut entry) = meta.notes.remove(id) else {
+            return Ok(());
         };
         let old_path = entry.path.clone();
-        renames.push((old_path.clone(), new_path.clone()));
+        self.renames.push((old_path.clone(), new_path.clone()));
         if entry.illustration.is_some() {
             let pictures = cw_illustrate::file_for(&new_path);
-            renames.push((cw_illustrate::file_for(&old_path), pictures.clone()));
+            self.renames
+                .push((cw_illustrate::file_for(&old_path), pictures.clone()));
             entry.illustration = Some(pictures);
         }
-        occupied.insert(new_path.to_lowercase());
-        names.insert(file_stem_lower(&new_path));
+        self.occupied.insert(new_path.to_lowercase());
+        self.names.insert(file_stem_lower(&new_path));
         entry.path = new_path;
         if written_work {
             report.moved.push(Moved {
@@ -97,8 +173,8 @@ pub(super) fn follow_units(
             });
         }
         meta.notes.insert(entry.id.clone(), entry);
+        Ok(())
     }
-    Ok(renames)
 }
 
 /// The name of the note at a vault path: its file name without `.md`,
@@ -108,34 +184,34 @@ fn file_stem_lower(path: &str) -> String {
     file.trim_end_matches(".md").to_lowercase()
 }
 
-/// The file name a carried note takes in `dir`, the folder of its subject,
-/// when its own name is the one the registry made unique with its old
-/// folder: the subject's `title` followed by that folder's last segment
-/// (`Graph Module (codewiki-app)`). Such a name says where the note was. It
-/// takes the name a fresh generation would give it: the plain title, or the
-/// title with the new folder's segment, whichever is free first in `names`
-/// (lowercased file stems). `None` when its name does not come from its old
-/// folder (a plain title, a counter, a name someone gave it), or when
-/// neither name is free: it then keeps its own, which is unique.
+/// The file name a note takes in `dir`, the folder it is in or goes to,
+/// when its own name is one the registry made unique with another folder:
+/// the subject's `title` followed by a folder's last segment that is not
+/// `dir`'s (`Graph Module (codewiki-app)` in `01-Core/codelore-app`). The
+/// registry names a note after its own folder only, so such a name says
+/// where the note was. It takes the name a fresh generation would give it:
+/// the plain title, or the title with `dir`'s segment, whichever is free
+/// first in `names` (lowercased file stems). `None` when its name does not
+/// come from another folder (a plain title, a counter, its own folder's
+/// segment), or when neither name is free: it then keeps its own, which is
+/// unique.
 fn requalified(own_path: &str, title: &str, dir: &str, names: &HashSet<String>) -> Option<String> {
     let base = cw_vault::sanitize_name(title);
-    let (old_dir, _) = own_path.rsplit_once('/')?;
-    let old_qualifier = old_dir.rsplit('/').next().unwrap_or(old_dir);
     let own = file_stem_lower(own_path);
-    if own != format!("{base} ({old_qualifier})").to_lowercase() {
+    let qualifier = dir.rsplit('/').next().unwrap_or("");
+    let old_qualifier = own
+        .strip_prefix(&format!("{} (", base.to_lowercase()))?
+        .strip_suffix(')')?;
+    if old_qualifier.is_empty() || old_qualifier == qualifier.to_lowercase() {
         return None;
     }
-    let qualifier = dir.rsplit('/').next().unwrap_or("");
     let mut candidates = vec![base.clone()];
     if !qualifier.is_empty() {
         candidates.push(format!("{base} ({qualifier})"));
     }
     candidates
         .into_iter()
-        .find(|name| {
-            let name = name.to_lowercase();
-            name == own || !names.contains(&name)
-        })
+        .find(|name| !names.contains(&name.to_lowercase()))
         .map(|name| format!("{name}.md"))
 }
 

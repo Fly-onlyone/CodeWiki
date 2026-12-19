@@ -344,15 +344,12 @@ const SHOP_PRICING: &str = "01-Core/shop/Pricing Module (shop).md";
 const STORE_PRICING: &str = "01-Core/store/Pricing Module (store).md";
 const SHOP_WORKS: &str = "The shop rounds every price to a whole coin before it shows it.";
 
-/// A package renamed with `git mv` keeps the notes of its modules, but a
-/// note whose name the registry made unique with the package's folder
-/// (`Pricing Module (shop)`) must take the package's new name, as a fresh
-/// generation would name it: before the fix it kept `(shop)` in the new
-/// folder. Its explanation stays and a link an agent wrote to it follows.
-#[test]
-fn a_moved_note_named_after_its_old_package_takes_the_new_name() {
-    let dir = fixture();
-    let root = dir.path();
+/// The fixture with a second package `shop` whose `pricing` module is the
+/// namesake of the engine's, so the registry names its note
+/// `Pricing Module (shop)`; that note explained, a link to it in the
+/// explanation of `Price`, all committed, and then the package renamed to
+/// `store` with `git mv` and committed. Returns the engine's module note.
+fn shop_renamed_to_store(root: &Path) -> String {
     let vault = root.join("obsidian");
     write(
         root,
@@ -385,23 +382,19 @@ fn a_moved_note_named_after_its_old_package_takes_the_new_name() {
         "[package]\nname = \"store\"\n",
     );
     commit_all(root, "rename the shop to store");
+    engine
+}
 
-    let report = run(root);
-    assert_eq!(
-        report.moved,
-        [cw_wiki::Moved {
-            from: SHOP_PRICING.into(),
-            to: STORE_PRICING.into()
-        }],
-        "{report:?}"
-    );
-    assert!(!vault.join(SHOP_PRICING).exists());
+/// The note of the store's `pricing` module is `STORE_PRICING`, with its
+/// explanation, and the link to it in the explanation of `Price` leads
+/// there; the engine's namesake is as it was, and a second run settles.
+fn assert_named_after_store(root: &Path, report: &Report, engine: &str) {
+    let vault = root.join("obsidian");
     let note = read(&vault, STORE_PRICING);
     assert!(note.contains("# Pricing Module (store)\n"), "{note}");
     assert!(note.contains(SHOP_WORKS), "{note}");
     assert!(!note.contains("(shop)"), "{note}");
     assert_eq!(entry_of(root, STORE_PRICING).id, "mod:store::pricing");
-    // The agent's link follows the note; the namesake keeps its name.
     let price = read(&vault, PRICE);
     assert!(price.contains("[[Pricing Module (store)]]"), "{price}");
     assert!(!price.contains("(shop)"), "{price}");
@@ -416,6 +409,78 @@ fn a_moved_note_named_after_its_old_package_takes_the_new_name() {
             && again.removed.is_empty(),
         "{again:?}"
     );
+}
+
+/// A package renamed with `git mv` keeps the notes of its modules, but a
+/// note whose name the registry made unique with the package's folder
+/// (`Pricing Module (shop)`) must take the package's new name, as a fresh
+/// generation would name it: before the fix it kept `(shop)` in the new
+/// folder. Its explanation stays and a link an agent wrote to it follows.
+#[test]
+fn a_moved_note_named_after_its_old_package_takes_the_new_name() {
+    let dir = fixture();
+    let root = dir.path();
+    let engine = shop_renamed_to_store(root);
+
+    let report = run(root);
+    assert_eq!(
+        report.moved,
+        [cw_wiki::Moved {
+            from: SHOP_PRICING.into(),
+            to: STORE_PRICING.into()
+        }],
+        "{report:?}"
+    );
+    assert!(!root.join("obsidian").join(SHOP_PRICING).exists());
+    assert_named_after_store(root, &report, &engine);
+}
+
+/// Where an older CodeLore left the carried note: in the new folder under
+/// the old name.
+const LEFT_PRICING: &str = "01-Core/store/Pricing Module (shop).md";
+
+/// A vault an older CodeLore synced after the rename holds the carried note
+/// under its old name in the new folder, and the links to it by that name.
+/// The next sync gives it its new folder's name.
+#[test]
+fn a_note_an_older_sync_carried_takes_its_new_folders_name() {
+    let dir = fixture();
+    let root = dir.path();
+    let vault = root.join("obsidian");
+    let engine = shop_renamed_to_store(root);
+    run(root);
+    // Make the vault what the older sync wrote: the old name everywhere.
+    let mut meta = VaultMeta::load(&vault).unwrap();
+    for entry in meta.notes.values_mut() {
+        let text = read(&vault, &entry.path);
+        let old = text.replace("Pricing Module (store)", "Pricing Module (shop)");
+        if entry.path == STORE_PRICING {
+            fs::remove_file(vault.join(STORE_PRICING)).unwrap();
+            entry.path = LEFT_PRICING.into();
+        } else if old == text {
+            continue;
+        }
+        write(&vault, &entry.path, &old);
+        entry.body_hash = cw_vault::body_hash(&old);
+        // The facts of `Price` never named the note: only its explanation.
+        if entry.path != PRICE {
+            entry.input_hash = "rendered by an older sync".into();
+        }
+    }
+    meta.save(&vault).unwrap();
+    commit_all(root, "the wiki as an older sync left it");
+
+    let report = run(root);
+    assert_eq!(
+        report.moved,
+        [cw_wiki::Moved {
+            from: LEFT_PRICING.into(),
+            to: STORE_PRICING.into()
+        }],
+        "{report:?}"
+    );
+    assert!(!vault.join(LEFT_PRICING).exists());
+    assert_named_after_store(root, &report, &engine);
 }
 
 /// The fixture as a git repository: a first run done, the note about

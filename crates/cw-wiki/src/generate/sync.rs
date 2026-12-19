@@ -9,7 +9,7 @@ use cw_vault::lint::{Mode, Severity, link_resolution_rate, lint};
 use cw_vault::{Gone, NoteKind, Origin, Registry, RegistryEntry, VaultMeta, body_hash, proposal};
 
 use super::adopt::{planned_path, read_optional};
-use super::moves::{carry_moves, follow_units};
+use super::moves::{carry_moves, follow_units, requalify_names};
 use super::{KeptGone, Report, TEMPLATE_VERSION, lint_breakdown, write_note, write_readme};
 use crate::gone::{self, Verdict};
 use crate::manifests::{self, PackageInfo};
@@ -196,7 +196,8 @@ pub(super) fn drop_unexplained_pictures(vault: &Path, meta: &mut VaultMeta) -> R
 
 impl Run<'_> {
     /// Notes whose subject moved, and notes of a unit that changed its name
-    /// or its folder, follow it. Returns the renames the run makes once it
+    /// or its folder, follow it; a note named after a folder it left takes
+    /// its own folder's name. Returns the renames the run makes once it
     /// can no longer fail before it writes.
     pub(super) fn carry(
         &mut self,
@@ -205,6 +206,7 @@ impl Run<'_> {
     ) -> Result<Vec<(String, String)>> {
         let mut renames = carry_moves(&self.vault, meta, notes, &self.git, &mut self.report)?;
         renames.extend(follow_units(&self.vault, meta, notes, &mut self.report)?);
+        renames.extend(requalify_names(&self.vault, meta, notes, &mut self.report)?);
         Ok(renames)
     }
 

@@ -3,10 +3,10 @@
 //! Wikilinks name notes by title, so titles must be unique across the vault and
 //! fixed before any note body is written. The registry is that fixed list.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use cw_core::{Error, Result};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::note::NoteKind;
 
@@ -23,10 +23,75 @@ pub struct RegistryEntry {
 /// Maps note names (file stem, compared case-insensitively because Windows
 /// file names and Obsidian links are) to entries. Map notes (`_index`, `_HOME`) are
 /// keyed by path instead, because every folder has one.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+///
+/// It is stored and compared as those two maps alone; the index by id is
+/// rebuilt from them.
+#[derive(Debug, Clone, Default)]
 pub struct Registry {
     names: BTreeMap<String, RegistryEntry>,
     maps: BTreeMap<String, RegistryEntry>,
+    /// Where the entries of each id are, in the order of
+    /// [`Registry::entries`]. A link names its note by id for every link of
+    /// every note: a scan of all entries for each grows with notes times
+    /// links.
+    ids: HashMap<String, BTreeSet<Place>>,
+}
+
+/// Where an entry is: under its name, or, for a map note, its path. Named
+/// entries come first, each group in key order, as in [`Registry::entries`].
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Place {
+    Name(String),
+    Map(String),
+}
+
+impl PartialEq for Registry {
+    fn eq(&self, other: &Self) -> bool {
+        self.names == other.names && self.maps == other.maps
+    }
+}
+
+impl Eq for Registry {}
+
+/// The stored form of a [`Registry`].
+#[derive(Serialize)]
+struct StoredRef<'a> {
+    names: &'a BTreeMap<String, RegistryEntry>,
+    maps: &'a BTreeMap<String, RegistryEntry>,
+}
+
+#[derive(Deserialize)]
+struct Stored {
+    names: BTreeMap<String, RegistryEntry>,
+    maps: BTreeMap<String, RegistryEntry>,
+}
+
+impl Serialize for Registry {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        StoredRef {
+            names: &self.names,
+            maps: &self.maps,
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Registry {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        let Stored { names, maps } = Stored::deserialize(deserializer)?;
+        let mut ids: HashMap<String, BTreeSet<Place>> = HashMap::new();
+        for (key, entry) in &names {
+            ids.entry(entry.id.clone())
+                .or_default()
+                .insert(Place::Name(key.clone()));
+        }
+        for (key, entry) in &maps {
+            ids.entry(entry.id.clone())
+                .or_default()
+                .insert(Place::Map(key.clone()));
+        }
+        Ok(Self { names, maps, ids })
+    }
 }
 
 /// Characters Obsidian or Windows forbid in file names or link targets.
@@ -62,10 +127,28 @@ impl Registry {
         Self::default()
     }
 
+    /// Put `entry` at `place`, in place of the entry there, if any.
+    fn put(&mut self, place: Place, entry: RegistryEntry) {
+        let id = entry.id.clone();
+        let old = match &place {
+            Place::Name(key) => self.names.insert(key.clone(), entry),
+            Place::Map(key) => self.maps.insert(key.clone(), entry),
+        };
+        if let Some(old) = old
+            && let Some(places) = self.ids.get_mut(&old.id)
+        {
+            places.remove(&place);
+            if places.is_empty() {
+                self.ids.remove(&old.id);
+            }
+        }
+        self.ids.entry(id).or_default().insert(place);
+    }
+
     /// Register a note. Fails when another note already owns the name.
     pub fn insert(&mut self, entry: RegistryEntry) -> Result<()> {
         if matches!(entry.kind, NoteKind::Home | NoteKind::Index) {
-            self.maps.insert(entry.path.clone(), entry);
+            self.put(Place::Map(entry.path.clone()), entry);
             return Ok(());
         }
         let name = stem(&entry.path).to_lowercase();
@@ -77,7 +160,7 @@ impl Registry {
                 existing.path, entry.path
             )));
         }
-        self.names.insert(name, entry);
+        self.put(Place::Name(name), entry);
         Ok(())
     }
 
@@ -111,7 +194,7 @@ impl Registry {
             path,
             kind,
         };
-        self.names.insert(name.to_lowercase(), entry.clone());
+        self.put(Place::Name(name.to_lowercase()), entry.clone());
         entry
     }
 
@@ -119,8 +202,13 @@ impl Registry {
         self.names.get(&name.to_lowercase())
     }
 
+    /// The entry of the note `id`; the first in [`Registry::entries`] when
+    /// several have it.
     pub fn by_id(&self, id: &str) -> Option<&RegistryEntry> {
-        self.entries().find(|e| e.id == id)
+        match self.ids.get(id)?.first()? {
+            Place::Name(key) => self.names.get(key),
+            Place::Map(key) => self.maps.get(key),
+        }
     }
 
     pub fn contains_name(&self, name: &str) -> bool {
@@ -232,6 +320,52 @@ mod tests {
         let b = r.reserve("b", "02-Frontend/ui", "Hashing", NoteKind::Concept);
         assert_eq!(b.path, "02-Frontend/ui/Hashing 2.md");
         assert_eq!(r.by_id("b").unwrap().path, b.path);
+    }
+
+    #[test]
+    fn a_lookup_by_id_finds_what_a_scan_finds() {
+        let entry = |id: &str, path: &str, kind| RegistryEntry {
+            id: id.into(),
+            path: path.into(),
+            kind,
+        };
+        let scan = |r: &Registry, id: &str| r.entries().find(|e| e.id == id).cloned();
+        let check = |r: &Registry| {
+            let ids: BTreeSet<String> = r.entries().map(|e| e.id.clone()).collect();
+            for id in ids.iter().map(String::as_str).chain(["missing", ""]) {
+                assert_eq!(r.by_id(id).cloned(), scan(r, id), "{id}");
+            }
+        };
+        let mut r = registry();
+        check(&r);
+        // The same path again under another id takes the place of the first.
+        r.insert(entry(
+            "hashing-2",
+            "01-Core/hash/Hashing.md",
+            NoteKind::Concept,
+        ))
+        .unwrap();
+        r.insert(entry("core-idx-2", "01-Core/_index.md", NoteKind::Index))
+            .unwrap();
+        assert!(r.by_id("hashing").is_none() && r.by_id("core-idx").is_none());
+        check(&r);
+        // One id under two names and a map: the first of entries() answers.
+        r.insert(entry("twice", "02-App/Zeta.md", NoteKind::Concept))
+            .unwrap();
+        r.insert(entry("twice", "02-App/Alpha.md", NoteKind::Concept))
+            .unwrap();
+        r.insert(entry("twice", "02-App/_index.md", NoteKind::Index))
+            .unwrap();
+        assert_eq!(r.by_id("twice").unwrap().path, "02-App/Alpha.md");
+        check(&r);
+        for (id, title) in [("a", "Hashing"), ("b", "Hashing"), ("twice", "Alpha")] {
+            r.reserve(id, "02-App/ui", title, NoteKind::Concept);
+            check(&r);
+        }
+        // A registry read back finds by id as the one it was written from.
+        let back: Registry = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
+        assert_eq!(back, r);
+        check(&back);
     }
 
     #[test]

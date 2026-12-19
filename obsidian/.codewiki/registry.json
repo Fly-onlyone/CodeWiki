@@ -175,11 +175,6 @@
     "kind": "concept"
   },
   {
-    "id": "type:codewiki_app::graph::Camera",
-    "path": "01-Core/codewiki-app/Camera.md",
-    "kind": "concept"
-  },
-  {
     "id": "mod:cw_wiki::briefing::card",
     "path": "01-Core/cw-wiki/briefing/Card Module.md",
     "kind": "concept"
@@ -310,11 +305,6 @@
     "kind": "flow"
   },
   {
-    "id": "crate:codewiki",
-    "path": "01-Core/codewiki/codewiki.md",
-    "kind": "concept"
-  },
-  {
     "id": "unit:root-files",
     "path": "01-Core/codewiki-files/CodeWiki (codewiki-files).md",
     "kind": "concept"
@@ -338,31 +328,6 @@
     "id": "mod:legacy_names::bin::codewiki",
     "path": "01-Core/legacy-names/bin/Codewiki Module.md",
     "kind": "concept"
-  },
-  {
-    "id": "flow:startup:codewiki",
-    "path": "00-Architecture/codewiki Startup Flow.md",
-    "kind": "flow"
-  },
-  {
-    "id": "crate:codewiki_app",
-    "path": "01-Core/codewiki-app/codewiki-app.md",
-    "kind": "concept"
-  },
-  {
-    "id": "flow:startup:codewiki_app",
-    "path": "00-Architecture/codewiki-app Startup Flow.md",
-    "kind": "flow"
-  },
-  {
-    "id": "crate:codewiki_mcp",
-    "path": "01-Core/codewiki-mcp/codewiki-mcp.md",
-    "kind": "concept"
-  },
-  {
-    "id": "flow:startup:codewiki_mcp",
-    "path": "00-Architecture/codewiki-mcp Startup Flow.md",
-    "kind": "flow"
   },
   {
     "id": "mod:cw_wiki::commands",
@@ -1175,11 +1140,6 @@
     "kind": "concept"
   },
   {
-    "id": "mod:codewiki_app::mui",
-    "path": "01-Core/codewiki-app/Mui Module.md",
-    "kind": "concept"
-  },
-  {
     "id": "type:openui_lang::eval::Node",
     "path": "01-Core/openui-lang/Node.md",
     "kind": "concept"
@@ -1550,11 +1510,6 @@
     "kind": "integration"
   },
   {
-    "id": "type:codewiki_app::doc::Row",
-    "path": "01-Core/codewiki-app/Row.md",
-    "kind": "concept"
-  },
-  {
     "id": "type:cw_wiki::semantic::Run",
     "path": "01-Core/cw-wiki/Run.md",
     "kind": "concept"
@@ -1910,16 +1865,6 @@
     "kind": "suite"
   },
   {
-    "id": "suite:dir:crates/codewiki/tests",
-    "path": "01-Core/codewiki/Tests of codewiki.md",
-    "kind": "suite"
-  },
-  {
-    "id": "suite:file:crates/codewiki/tests/hook.rs",
-    "path": "01-Core/codewiki/Tests of codewiki (hook.rs).md",
-    "kind": "suite"
-  },
-  {
     "id": "suite:dir:crates/cw-client/tests",
     "path": "01-Core/cw-client/Tests of cw-client.md",
     "kind": "suite"
@@ -1957,11 +1902,6 @@
   {
     "id": "mod:codelore_app::themes",
     "path": "01-Core/codelore-app/Themes Module.md",
-    "kind": "concept"
-  },
-  {
-    "id": "type:codewiki_app::toasts::Toasts",
-    "path": "01-Core/codewiki-app/Toasts.md",
     "kind": "concept"
   },
   {

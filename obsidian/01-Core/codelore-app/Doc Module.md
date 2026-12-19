@@ -20,7 +20,7 @@ A page function builds a [[Doc]] from backend data with these pieces.
 
 - Text is a [[Span]] (`text`, `strong`, `code`) or a link span (`file`, `symbol`, `note`) that carries an [[Action]]. A `Line` is a list of spans. `rich` turns backend text into a line: every second part between backticks becomes code.
 - Tables are built from `Column::new` or `Column::numeric` and `Table::row`, with one `Cell` per column: a line, a chip with a tone, or a share bar.
-- `Stat` is a headline number with a hint and a tone. [[Row]] is a pressable row with an icon, a detail and optional `Aside` buttons. It has two marks: `selected` (the current item) and `highlighted` (the row a key would open). `Choice` and `Press` feed choice groups, selects and button rows.
+- `Stat` is a headline number with a hint and a tone. Row is a pressable row with an icon, a detail and optional `Aside` buttons. It has two marks: `selected` (the current item) and `highlighted` (the row a key would open). `Choice` and `Press` feed choice groups, selects and button rows.
 - Settings controls are blocks: `Switch`, `Select`, `Field`, `Secret`, `Setting`, `Choices` and `Buttons`. A control can carry a lock text and a note that shows saving, saved or an error. A `Field` holds only an id: the typed text lives in the app's input. A `Select` with `typeahead` set chooses as keys are typed, and each key runs the action of the choice it finds.
 - `SecretState` says whether a secret is empty, being replaced, saved (with its last characters) or unreadable.
 - `Progress` shows how far long work is; a bar that is not `moving` stands still.

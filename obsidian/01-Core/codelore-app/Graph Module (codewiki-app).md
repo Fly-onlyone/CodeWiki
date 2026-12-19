@@ -20,7 +20,7 @@ It has to stay fast on graphs of many thousands of nodes. So it caps what it dra
 
 `AppView::open_graph` builds a `GraphData` from the backend's JSON with `from_json`, or from `stress`, a synthetic clustered graph used to measure drawing speed. Both call `new`, which finds the largest rank.
 
-On each frame `AppView::graph_view` uses a [[Camera]]. `Camera::fit` frames the whole graph with a 10 percent margin the first time. `to_screen` and `to_world` convert between the two spaces, `pan` moves by a screen distance, and `zoom_at` zooms while keeping the point under the cursor fixed.
+On each frame `AppView::graph_view` uses a Camera. `Camera::fit` frames the whole graph with a 10 percent margin the first time. `to_screen` and `to_world` convert between the two spaces, `pan` moves by a screen distance, and `zoom_at` zooms while keeping the point under the cursor fixed.
 
 Then the draw step chooses what to draw. `visible_nodes` keeps nodes inside the view plus a small margin. If more than `DETAIL_LIMIT` (2000) are in view, `density_cells` bins them into square cells and draws those instead. Each cell takes the cluster of its highest-ranked node, so important symbols keep their color. `visible_edges` keeps edges with an end in view and samples them evenly down to a limit. `radius` sizes a node from its rank, and `pick` finds the nearest node under the cursor, using the same radius plus 4 pixels.
 
@@ -73,7 +73,7 @@ They hold these promises:
 
 - `from_json` drops an edge that points at a missing node and an edge from a node to itself, and keeps the largest rank.
 - `Camera::fit` shows every node, and `visible_nodes` then returns all of them.
-- The conversions, `pan` and `zoom_at` behave as [[Camera]] promises.
+- The conversions, `pan` and `zoom_at` behave as Camera promises.
 - `pick` returns the nearest node near a click and nothing in empty space.
 - `visible_edges` returns exactly the limit on a large graph and nothing for a limit of zero. `visible_nodes` drops most nodes when the view is zoomed in. `label_candidates` returns the highest-ranked nodes first.
 - `place_labels` drops a label that would overlap a higher-ranked one, keeps a far one, and never keeps more than the limit. A wider name gets a larger `label_width`. `label_box` starts past the node's edge and is centred on the node.

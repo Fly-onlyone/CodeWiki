@@ -5,13 +5,14 @@ use std::time::Duration;
 use semver::Version;
 use serde::Deserialize;
 
-use crate::REPOSITORY;
+use crate::REPOSITORIES;
 
 /// A release newer than the running program.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
     pub version: Version,
-    /// File name of the Windows package, `CodeLore-<version>-windows-x64.zip`.
+    /// File name of the Windows package, `CodeLore-<version>-windows-x64.zip`,
+    /// or CodeWiki's of a release that has no package under the new name.
     pub zip_name: String,
     pub zip_url: String,
     /// The package's `.sha256` file, written by the release workflow.
@@ -66,7 +67,9 @@ pub(crate) fn user_agent() -> String {
 }
 
 /// Ask `api_base` (GitHub's API, or a stand-in) for the latest release of
-/// [`REPOSITORY`] and compare it with `current`.
+/// CodeLore and compare it with `current`. Each of [`REPOSITORIES`] is asked
+/// in turn while GitHub answers 404 (no such repository, or no release in
+/// it); only the last one's 404 means that there is no release yet.
 pub fn check(api_base: &str, current: &str) -> Check {
     let current = match Version::parse(current) {
         Ok(version) => version,
@@ -74,7 +77,27 @@ pub fn check(api_base: &str, current: &str) -> Check {
             return Check::Unavailable(format!("this version ({current}) is unreadable: {e}"));
         }
     };
-    let url = format!("{api_base}/repos/{REPOSITORY}/releases/latest");
+    for repository in REPOSITORIES {
+        match latest(api_base, repository) {
+            Latest::Answer(text) => return from_repository(api_base, parse(&text, &current)),
+            Latest::NotFound => continue,
+            Latest::Failed(check) => return check,
+        }
+    }
+    Check::UpToDate
+}
+
+/// What GitHub answered about the latest release of one repository.
+enum Latest {
+    Answer(String),
+    /// 404: the repository has no release, or is not there.
+    NotFound,
+    /// No answer to rely on.
+    Failed(Check),
+}
+
+fn latest(api_base: &str, repository: &str) -> Latest {
+    let url = format!("{api_base}/repos/{repository}/releases/latest");
     let response = agent(url.starts_with("https://"))
         .get(&url)
         .header("User-Agent", &user_agent())
@@ -82,26 +105,29 @@ pub fn check(api_base: &str, current: &str) -> Check {
         .call();
     let mut response = match response {
         Ok(response) => response,
-        // GitHub answers 404 while the repository has no release.
-        Err(ureq::Error::StatusCode(404)) => return Check::UpToDate,
+        Err(ureq::Error::StatusCode(404)) => return Latest::NotFound,
         Err(ureq::Error::StatusCode(403 | 429)) => {
-            return Check::Unavailable(
+            return Latest::Failed(Check::Unavailable(
                 "GitHub limits how often it may be asked; try again later".into(),
-            );
+            ));
         }
-        Err(e) => return Check::Unavailable(format!("could not reach GitHub: {e}")),
+        Err(e) => {
+            return Latest::Failed(Check::Unavailable(format!("could not reach GitHub: {e}")));
+        }
     };
     match response.body_mut().read_to_string() {
-        Ok(text) => from_repository(api_base, parse(&text, &current)),
-        Err(e) => Check::Unavailable(format!("could not read GitHub's answer: {e}")),
+        Ok(text) => Latest::Answer(text),
+        Err(e) => Latest::Failed(Check::Unavailable(format!(
+            "could not read GitHub's answer: {e}"
+        ))),
     }
 }
 
-/// A release that GitHub described must have its files among this
-/// repository's release downloads at GitHub. The package is run before it is
-/// installed (`codelore.exe --version`), and its checksum comes from the same
-/// answer, so the address is what says whose package it is. A stand-in
-/// (another `api_base`) may serve its files from anywhere.
+/// A release that GitHub described must have its files among the release
+/// downloads of one of [`REPOSITORIES`] at GitHub. The package is run before
+/// it is installed (`codelore.exe --version`), and its checksum comes from
+/// the same answer, so the address is what says whose package it is. A
+/// stand-in (another `api_base`) may serve its files from anywhere.
 fn from_repository(api_base: &str, check: Check) -> Check {
     let Check::Newer(release) = &check else {
         return check;
@@ -109,8 +135,14 @@ fn from_repository(api_base: &str, check: Check) -> Check {
     if api_base != crate::GITHUB_API {
         return check;
     }
-    let downloads = format!("https://github.com/{REPOSITORY}/releases/download/").to_lowercase();
-    let ours = |url: &str| url.to_lowercase().starts_with(&downloads);
+    let ours = |url: &str| {
+        let url = url.to_lowercase();
+        REPOSITORIES.iter().any(|repository| {
+            url.starts_with(
+                &format!("https://github.com/{repository}/releases/download/").to_lowercase(),
+            )
+        })
+    };
     if ours(&release.zip_url) && ours(&release.sha256_url) {
         check
     } else {
@@ -144,8 +176,6 @@ pub(crate) fn parse(text: &str, current: &Version) -> Check {
     if !version.pre.is_empty() || version <= *current {
         return Check::UpToDate;
     }
-    let zip_name = format!("CodeLore-{version}-windows-x64.zip");
-    let sha256_name = format!("{zip_name}.sha256");
     let url_of = |name: &str| {
         release
             .assets
@@ -153,17 +183,25 @@ pub(crate) fn parse(text: &str, current: &Version) -> Check {
             .find(|asset| asset.name == name)
             .map(|asset| asset.browser_download_url.clone())
     };
-    match (url_of(&zip_name), url_of(&sha256_name)) {
-        (Some(zip_url), Some(sha256_url)) => Check::Newer(Release {
-            version,
-            zip_name,
-            zip_url,
-            sha256_url,
-        }),
-        _ => Check::Unavailable(format!(
-            "release {version} has no {zip_name} with its .sha256 file"
-        )),
+    // CodeLore's package, else CodeWiki's: a release made before the rename,
+    // or one that still carries the old name. Each with its own checksum.
+    let names = ["CodeLore", "CodeWiki"].map(|name| format!("{name}-{version}-windows-x64.zip"));
+    for zip_name in &names {
+        if let (Some(zip_url), Some(sha256_url)) =
+            (url_of(zip_name), url_of(&format!("{zip_name}.sha256")))
+        {
+            return Check::Newer(Release {
+                version,
+                zip_name: zip_name.clone(),
+                zip_url,
+                sha256_url,
+            });
+        }
     }
+    Check::Unavailable(format!(
+        "release {version} has no {} with its .sha256 file",
+        names[0]
+    ))
 }
 
 #[cfg(test)]
@@ -181,15 +219,28 @@ mod tests {
             })
         };
         let ours = "https://github.com/Fly-onlyone/CodeWiki/releases/download/v0.2.0/CodeWiki-0.2.0-windows-x64.zip";
+        let renamed = "https://github.com/Fly-onlyone/CodeLore/releases/download/v0.2.0/CodeLore-0.2.0-windows-x64.zip";
         let elsewhere = "https://example.com/CodeLore-0.2.0-windows-x64.zip";
         let plain = "http://github.com/Fly-onlyone/CodeWiki/releases/download/v0.2.0/CodeWiki-0.2.0-windows-x64.zip";
+        let plain_renamed = "http://github.com/Fly-onlyone/CodeLore/releases/download/v0.2.0/CodeLore-0.2.0-windows-x64.zip";
         let other_repository = "https://github.com/someone/CodeLore/releases/download/v0.2.0/CodeLore-0.2.0-windows-x64.zip";
+        let not_downloads =
+            "https://github.com/Fly-onlyone/CodeLore/raw/main/CodeLore-0.2.0-windows-x64.zip";
 
-        assert_eq!(
-            from_repository(crate::GITHUB_API, release(ours)),
-            release(ours)
-        );
-        for url in [elsewhere, plain, other_repository] {
+        for url in [ours, renamed] {
+            assert_eq!(
+                from_repository(crate::GITHUB_API, release(url)),
+                release(url),
+                "{url}"
+            );
+        }
+        for url in [
+            elsewhere,
+            plain,
+            plain_renamed,
+            other_repository,
+            not_downloads,
+        ] {
             assert!(
                 matches!(
                     from_repository(crate::GITHUB_API, release(url)),
@@ -266,6 +317,63 @@ mod tests {
                 .ends_with("/v0.2.0/CodeLore-0.2.0-windows-x64.zip")
         );
         assert!(release.sha256_url.ends_with(".zip.sha256"));
+    }
+
+    #[test]
+    fn codelores_package_is_preferred_and_codewikis_is_taken_without_it() {
+        let both = answer(
+            "v0.11.0",
+            false,
+            &[
+                "CodeWiki-0.11.0-windows-x64.zip",
+                "CodeWiki-0.11.0-windows-x64.zip.sha256",
+                "CodeLore-0.11.0-windows-x64.zip",
+                "CodeLore-0.11.0-windows-x64.zip.sha256",
+            ],
+        );
+        let Check::Newer(release) = parse(&both, &v("0.10.1")) else {
+            panic!("expected a newer release");
+        };
+        assert_eq!(release.zip_name, "CodeLore-0.11.0-windows-x64.zip");
+        assert!(
+            release
+                .sha256_url
+                .ends_with("/CodeLore-0.11.0-windows-x64.zip.sha256")
+        );
+
+        let old_only = answer(
+            "v0.11.0",
+            false,
+            &[
+                "CodeWiki-0.11.0-windows-x64.zip",
+                "CodeWiki-0.11.0-windows-x64.zip.sha256",
+            ],
+        );
+        let Check::Newer(release) = parse(&old_only, &v("0.10.1")) else {
+            panic!("expected a newer release");
+        };
+        assert_eq!(release.zip_name, "CodeWiki-0.11.0-windows-x64.zip");
+        assert!(
+            release
+                .zip_url
+                .ends_with("/CodeWiki-0.11.0-windows-x64.zip")
+        );
+        assert!(
+            release
+                .sha256_url
+                .ends_with("/CodeWiki-0.11.0-windows-x64.zip.sha256")
+        );
+
+        // A package is taken only with its own checksum.
+        let mixed = answer(
+            "v0.11.0",
+            false,
+            &[
+                "CodeLore-0.11.0-windows-x64.zip",
+                "CodeWiki-0.11.0-windows-x64.zip.sha256",
+            ],
+        );
+        assert!(matches!(parse(&mixed, &v("0.10.1")), Check::Unavailable(_)));
     }
 
     #[test]

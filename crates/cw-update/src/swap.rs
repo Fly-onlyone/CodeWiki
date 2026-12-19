@@ -80,9 +80,10 @@ fn close_journal(install: &Path) {
     }
 }
 
-/// The folder and program of the removed graphics-card embedding worker.
+/// The folder and program of the removed graphics-card embedding worker,
+/// as CodeWiki installed them: no CodeLore package ever held it.
 const OLD_CUDA_DIR: &str = "cuda";
-const OLD_CUDA_WORKER: &str = "codelore-embed-cuda.exe";
+const OLD_CUDA_WORKER: &str = "codewiki-embed-cuda.exe";
 
 fn remove(path: &Path) -> std::io::Result<()> {
     if path.is_dir() {
@@ -202,7 +203,10 @@ pub fn swap(install: &Path, stage: &Path) -> Result<(), String> {
 
 /// Run when the app starts. Undo a swap that was cut short, then delete the
 /// `.old` files left by a finished one and the `.update` folder. A `.old`
-/// file whose replacement is missing is put back instead. Returns what it
+/// file whose replacement is missing is put back instead, except a program
+/// under CodeWiki's names ([`crate::LEGACY_PROGRAMS`]): CodeWiki 0.10's
+/// updater sets those aside when it installs CodeLore, and one put back
+/// would be a CodeWiki program in a CodeLore installation. Returns what it
 /// did, for the log; files still in use are left for the next start.
 pub fn recover_and_clean(install: &Path) -> Vec<String> {
     let mut report = Vec::new();
@@ -242,7 +246,7 @@ pub fn recover_and_clean(install: &Path) -> Vec<String> {
         };
         let old = entry.path();
         let current = install.join(name);
-        if current.exists() {
+        if current.exists() || is_legacy_program(name) {
             if remove(&old).is_ok() {
                 report.push(format!("deleted {file_name}"));
             }
@@ -278,6 +282,13 @@ pub fn leftovers(install: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// Whether `name` is one of CodeWiki's programs, in any case.
+fn is_legacy_program(name: &str) -> bool {
+    crate::LEGACY_PROGRAMS
+        .iter()
+        .any(|program| program.eq_ignore_ascii_case(name))
 }
 
 /// For `codelore.exe.old` or `codelore.exe.old2`, the name it replaced.
@@ -482,9 +493,50 @@ mod tests {
     }
 
     #[test]
+    fn the_shims_are_installed_like_any_file() {
+        let (_dir, install, stage) = fixture();
+        // An installation of CodeWiki that became CodeLore keeps the
+        // programs under the old names, which a package replaces.
+        for program in crate::LEGACY_PROGRAMS {
+            write(&install, program, "1");
+            write(&stage, program, "2");
+        }
+        swap(&install, &stage).unwrap();
+        let files = snapshot(&install);
+        for program in crate::LEGACY_PROGRAMS {
+            assert_eq!(files[program], "2", "{program}");
+            assert_eq!(files[&format!("{program}.old")], "1", "{program}");
+        }
+        recover_and_clean(&install);
+        assert!(leftovers(&install).is_empty());
+        assert_eq!(snapshot(&install)["codewiki-app.exe"], "2");
+    }
+
+    #[test]
+    fn codewikis_programs_set_aside_are_deleted_never_put_back() {
+        let (_dir, install, _stage) = fixture();
+        // What CodeWiki 0.10's updater leaves when it installs CodeLore,
+        // with the shims gone since (an older one still running).
+        write(&install, "codewiki.exe.old", "0.10");
+        write(&install, "codewiki-mcp.exe.old2", "0.10");
+        write(&install, "CodeWiki-App.exe.old", "0.10");
+        let report = recover_and_clean(&install);
+        assert!(leftovers(&install).is_empty(), "{report:?}");
+        for name in ["codewiki.exe", "codewiki-mcp.exe", "CodeWiki-App.exe"] {
+            assert!(!install.join(name).exists(), "{name}: {report:?}");
+        }
+        assert!(
+            report.iter().any(|line| line == "deleted codewiki.exe.old"),
+            "{report:?}"
+        );
+        // A CodeLore program is still put back.
+        assert_eq!(snapshot(&install)["codelore.exe"], "1");
+    }
+
+    #[test]
     fn the_old_cuda_worker_folder_is_removed() {
         let (_dir, install, _stage) = fixture();
-        write(&install, "cuda/codelore-embed-cuda.exe", "w");
+        write(&install, "cuda/codewiki-embed-cuda.exe", "w");
         write(&install, "cuda/cublas64_13.dll", "d");
         let report = recover_and_clean(&install);
         assert!(report.contains(&"cuda".to_string()), "{report:?}");

@@ -31,8 +31,10 @@ pub use semver::Version;
 pub use stage::{program_version, stage};
 pub use swap::{leftovers, recover_and_clean, swap};
 
-/// GitHub repository whose releases are offered.
-pub const REPOSITORY: &str = "Fly-onlyone/CodeWiki";
+/// GitHub repositories whose releases are offered, asked in this order.
+/// CodeLore was called CodeWiki: until the repository is renamed its
+/// releases are under the old name, and after it GitHub answers under both.
+pub const REPOSITORIES: [&str; 2] = ["Fly-onlyone/CodeLore", "Fly-onlyone/CodeWiki"];
 
 /// Overrides the GitHub API address, for tests against a stand-in server.
 pub const URL_ENV: &str = "CODELORE_UPDATE_URL";
@@ -46,6 +48,12 @@ pub const UPDATE_DIR: &str = ".update";
 
 /// The programs a package must hold.
 pub const PROGRAMS: [&str; 3] = ["codelore.exe", "codelore-mcp.exe", "codelore-app.exe"];
+
+/// The programs under CodeWiki's names (crate `legacy-names`). A package
+/// holds them too, for CodeWiki 0.10's updater and for plugins of before the
+/// rename; they are installed like any other file, and no check of an
+/// update depends on them.
+pub const LEGACY_PROGRAMS: [&str; 3] = ["codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe"];
 
 /// Address of the GitHub API: [`URL_ENV`] when set, otherwise GitHub's.
 pub fn api_base() -> String {

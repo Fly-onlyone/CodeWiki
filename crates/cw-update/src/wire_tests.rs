@@ -65,6 +65,9 @@ fn serve() -> (String, Routes) {
     (url, routes)
 }
 
+/// Where the release is asked for: the repository under its new name
+/// first, then under its old one.
+const LATEST_NEW: &str = "/repos/Fly-onlyone/CodeLore/releases/latest";
 const LATEST: &str = "/repos/Fly-onlyone/CodeWiki/releases/latest";
 const ZIP: &str = "CodeLore-0.2.0-windows-x64.zip";
 
@@ -72,9 +75,16 @@ fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
-/// A stand-in that offers 0.2.0: `package`, behind a redirect, and a
-/// `.sha256` file naming `sha256`.
+/// A stand-in that offers 0.2.0 under the repository's old name: `package`,
+/// behind a redirect, and a `.sha256` file naming `sha256`. The new name has
+/// no release (404).
 fn github(package: &[u8], sha256: &str) -> String {
+    github_at(LATEST, package, sha256).0
+}
+
+/// [`github`], with the release at `latest`. Returns the stand-in's address
+/// and its routes.
+fn github_at(latest: &str, package: &[u8], sha256: &str) -> (String, Routes) {
     let (url, routes) = serve();
     let release = serde_json::json!({
         "tag_name": "v0.2.0",
@@ -85,24 +95,25 @@ fn github(package: &[u8], sha256: &str) -> String {
             { "name": format!("{ZIP}.sha256"), "browser_download_url": format!("{url}/download/v0.2.0/{ZIP}.sha256") },
         ],
     });
-    let mut routes = routes.lock().unwrap();
-    routes.insert(
-        LATEST.to_string(),
+    let mut held = routes.lock().unwrap();
+    held.insert(
+        latest.to_string(),
         Reply::Status(200, release.to_string().into_bytes()),
     );
-    routes.insert(
+    held.insert(
         format!("/download/v0.2.0/{ZIP}"),
         Reply::Redirect(format!("/objects/{ZIP}")),
     );
-    routes.insert(
+    held.insert(
         format!("/objects/{ZIP}"),
         Reply::Status(200, package.to_vec()),
     );
-    routes.insert(
+    held.insert(
         format!("/download/v0.2.0/{ZIP}.sha256"),
         Reply::Status(200, format!("{sha256}  {ZIP}\n").into_bytes()),
     );
-    url
+    drop(held);
+    (url, routes)
 }
 
 fn release_at(url: &str) -> Release {
@@ -150,7 +161,47 @@ fn a_package_larger_than_the_limit_is_refused() {
 }
 
 #[test]
+fn the_repository_under_its_new_name_is_asked_first() {
+    let package = b"zip".to_vec();
+    let (url, routes) = github_at(LATEST_NEW, &package, &sha256_hex(&package));
+    // The old name answers with something else: it is never asked.
+    routes
+        .lock()
+        .unwrap()
+        .insert(LATEST.to_string(), Reply::Status(403, b"{}".to_vec()));
+    assert_eq!(release_at(&url).version, Version::new(0, 2, 0));
+}
+
+#[test]
+fn a_404_under_the_new_name_asks_the_old_one() {
+    let package = b"zip".to_vec();
+    let (url, _routes) = github_at(LATEST, &package, &sha256_hex(&package));
+    let release = release_at(&url);
+    assert_eq!(release.version, Version::new(0, 2, 0));
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(
+        download(&release, dir.path()).unwrap(),
+        dir.path().join(ZIP)
+    );
+}
+
+#[test]
+fn another_failure_under_the_new_name_is_not_passed_over() {
+    let package = b"zip".to_vec();
+    let (url, routes) = github_at(LATEST, &package, &sha256_hex(&package));
+    routes
+        .lock()
+        .unwrap()
+        .insert(LATEST_NEW.to_string(), Reply::Status(429, b"{}".to_vec()));
+    assert!(matches!(
+        check(&url, "0.1.0"),
+        Check::Unavailable(why) if why.contains("try again later")
+    ));
+}
+
+#[test]
 fn no_release_yet_is_up_to_date() {
+    // 404 under both names.
     let (url, _routes) = serve();
     assert_eq!(check(&url, "0.1.0"), Check::UpToDate);
 }
@@ -159,7 +210,7 @@ fn no_release_yet_is_up_to_date() {
 fn a_rate_limit_is_not_an_answer() {
     let (url, routes) = serve();
     routes.lock().unwrap().insert(
-        LATEST.to_string(),
+        LATEST_NEW.to_string(),
         Reply::Status(403, br#"{"message":"API rate limit exceeded"}"#.to_vec()),
     );
     assert!(matches!(

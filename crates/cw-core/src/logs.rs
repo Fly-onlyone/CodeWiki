@@ -48,7 +48,13 @@ pub fn dir() -> PathBuf {
 /// [`dir`], with the environment read through `env` and the data folder
 /// given by `data_dir`, which is asked only when no variable names a folder.
 fn dir_in(env: impl Fn(&str) -> Option<OsString>, data_dir: impl FnOnce() -> PathBuf) -> PathBuf {
-    match crate::env::var_os_with("LOG_DIR", env) {
+    let legacy_default = crate::paths::default_folders(&env).1.join("logs");
+    match crate::env::var_os_with("LOG_DIR", &env) {
+        // CodeWiki's default log folder, which a 0.10 bridge passes on: the
+        // default one, moved (`crate::paths::names_legacy_default`).
+        Some(_) if crate::paths::names_legacy_default(&env, "LOG_DIR", &legacy_default) => {
+            crate::paths::default_data_dir_in(&env, crate::paths::moving()).join("logs")
+        }
         Some(value) => {
             let dir = PathBuf::from(value);
             // A program this one starts may run in another folder.
@@ -567,6 +573,36 @@ mod tests {
                 data_dir
             ),
             absolute
+        );
+    }
+
+    #[test]
+    fn the_old_default_log_folder_under_the_legacy_name_alone_is_the_default() {
+        let local = std::env::temp_dir().join("codelore-local-for-logs");
+        let old = local.join(crate::paths::LEGACY_APP_FOLDER).join("logs");
+        let old_named = format!("{}\\", old.display());
+        let local_named = local.to_str().unwrap();
+        let data = std::env::temp_dir().join("codelore-chosen-data");
+        let data_dir = || data.clone();
+        // A CodeWiki 0.10 bridge passed it on: the default folder's logs.
+        assert_eq!(
+            dir_in(
+                log_dir_env(&[
+                    ("CODEWIKI_LOG_DIR", &old_named),
+                    ("LOCALAPPDATA", local_named)
+                ]),
+                data_dir
+            ),
+            local.join(crate::paths::APP_FOLDER).join("logs")
+        );
+        // Named under the new name, it is a choice.
+        let chosen = dir_in(
+            log_dir_env(&[(LOG_DIR_ENV, &old_named), ("LOCALAPPDATA", local_named)]),
+            data_dir,
+        );
+        assert_eq!(
+            chosen.to_string_lossy().trim_end_matches('\\'),
+            old.to_string_lossy()
         );
     }
 

@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 use crate::DEV_BUILD;
 use crate::hash::sha256_hex;
@@ -60,7 +61,8 @@ const LEGACY_FALLBACK: &str = ".codewiki-data";
 /// `CodeLore-Dev` and `codelore-dev` instead ([`APP_FOLDER`]). A folder left
 /// under the CodeWiki name is renamed on the first call ([`migrated`]), so
 /// every program reaches its data folder through the move before it opens a
-/// file there. A named folder is used as it is.
+/// file there. A named folder is used as it is, but for the legacy default
+/// folder named under the legacy variable alone ([`names_legacy_default`]).
 pub fn data_dir() -> PathBuf {
     data_dir_in(|name| std::env::var_os(name), MOVE.load(Ordering::Relaxed))
 }
@@ -81,19 +83,96 @@ pub fn move_legacy_folders() {
     let _ = roaming_dir();
 }
 
+/// [`move_legacy_folders`], trying a refused rename again for about five
+/// seconds ([`PATIENT_ATTEMPTS`] times, [`PATIENT_PAUSE`] apart) before it
+/// falls back to the old folder. The app calls it: CodeWiki 0.10's updater
+/// starts it and only then lets the old app end, which still holds files in
+/// the folder for a moment, and a fallback would keep the old folder for a
+/// run that may last weeks. The command line (a hook, with a time budget, at
+/// every session start of an agent) and the MCP server try once.
+pub fn move_legacy_folders_patiently() {
+    PATIENT.store(true, Ordering::Relaxed);
+    move_legacy_folders();
+}
+
+/// Whether [`move_legacy_folders_patiently`] was called.
+static PATIENT: AtomicBool = AtomicBool::new(false);
+
+/// How often, and how far apart, a patient move tries a refused rename.
+const PATIENT_ATTEMPTS: u32 = 20;
+const PATIENT_PAUSE: Duration = Duration::from_millis(250);
+
+/// Whether a moved folder is asked for ([`move_legacy_folders`]).
+pub(crate) fn moving() -> bool {
+    MOVE.load(Ordering::Relaxed)
+}
+
 /// [`data_dir`], with the environment read through `env`; `migrate` says
 /// whether a folder under its legacy name is moved.
 fn data_dir_in(env: impl Fn(&str) -> Option<OsString>, migrate: bool) -> PathBuf {
-    if let Some(dir) = crate::env::var_os_with("DATA_DIR", &env) {
+    let (new, old) = default_folders(&env);
+    if let Some(dir) = crate::env::var_os_with("DATA_DIR", &env)
+        && !names_legacy_default(&env, "DATA_DIR", &old)
+    {
         return PathBuf::from(dir);
     }
-    let (new, old) = default_folders(&env);
     if migrate { migrated(&new, &old) } else { new }
+}
+
+/// The default data folder, as [`data_dir`] gives it when no variable names
+/// one, with the environment read through `env`.
+pub(crate) fn default_data_dir_in(
+    env: &impl Fn(&str) -> Option<OsString>,
+    migrate: bool,
+) -> PathBuf {
+    let (new, old) = default_folders(env);
+    if migrate { migrated(&new, &old) } else { new }
+}
+
+/// Whether the variable `suffix` names `legacy`, a default folder under its
+/// legacy name, under the legacy variable alone (`CODEWIKI_<suffix>` set,
+/// `CODELORE_<suffix>` not). Such a folder is no choice of the user's: a
+/// CodeWiki 0.10 program that still runs, its MCP bridge, passes its own
+/// default folder on to the backend it starts (`codewiki serve`, now
+/// CodeLore's), after CodeLore moved that folder. Taken as named, it would be
+/// made again and a second backend would index the same repositories. Read
+/// as the default instead, it goes through the move ([`migrated`]).
+///
+/// The new variable naming the old folder stays a choice: CodeLore's app
+/// passes `CODELORE_DATA_DIR` to its backend, the old folder when its own
+/// move fell back to it.
+pub(crate) fn names_legacy_default(
+    env: &impl Fn(&str) -> Option<OsString>,
+    suffix: &str,
+    legacy: &Path,
+) -> bool {
+    let set = |name: String| env(&name).filter(|value| !value.is_empty());
+    if set(format!("{}{suffix}", crate::env::PREFIX)).is_some() {
+        return false;
+    }
+    set(format!("{}{suffix}", crate::env::LEGACY_PREFIX))
+        .is_some_and(|value| same_folder(Path::new(&value), legacy))
+}
+
+/// Whether `a` and `b` name the same folder as written, a trailing separator
+/// aside; without regard to case on Windows, as Windows reads paths, where
+/// `/` also separates.
+fn same_folder(a: &Path, b: &Path) -> bool {
+    let text = |path: &Path| {
+        let text = path.to_string_lossy();
+        let text = text.trim_end_matches(['/', '\\']);
+        if cfg!(windows) {
+            text.replace('/', "\\").to_lowercase()
+        } else {
+            text.to_string()
+        }
+    };
+    text(a) == text(b)
 }
 
 /// The data folder the system's variables give, and the folder of the same
 /// place under its legacy name.
-fn default_folders(env: &impl Fn(&str) -> Option<OsString>) -> (PathBuf, PathBuf) {
+pub(crate) fn default_folders(env: &impl Fn(&str) -> Option<OsString>) -> (PathBuf, PathBuf) {
     let var = |name: &str| env(name).filter(|value| !value.is_empty());
     if let Some(local) = var("LOCALAPPDATA") {
         let local = PathBuf::from(local);
@@ -134,10 +213,47 @@ fn roaming_dir_in(env: impl Fn(&str) -> Option<OsString>, migrate: bool) -> Opti
 /// folder. Later calls give the same answer without touching the disk.
 pub fn migrated(new: &Path, old: &Path) -> PathBuf {
     static DONE: Mutex<BTreeMap<PathBuf, PathBuf>> = Mutex::new(BTreeMap::new());
+    let attempts = if PATIENT.load(Ordering::Relaxed) {
+        PATIENT_ATTEMPTS
+    } else {
+        1
+    };
     let mut done = DONE.lock().unwrap_or_else(PoisonError::into_inner);
     done.entry(new.to_path_buf())
-        .or_insert_with(|| migrate_with(new, old, |from, to| std::fs::rename(from, to)))
+        .or_insert_with(|| {
+            migrate_with(new, old, |from, to| {
+                rename_retrying(from, to, attempts, PATIENT_PAUSE, |from, to| {
+                    std::fs::rename(from, to)
+                })
+            })
+        })
         .clone()
+}
+
+/// Rename `from` to `to` with `rename`, up to `attempts` times, `pause`
+/// apart, while it is refused: a program that is ending may still hold a
+/// file in the folder, and Windows refuses to rename a folder with an open
+/// file in it (checked 2026-12-19, also when the file was opened with Rust's
+/// default sharing, which allows a delete). It stops trying once `to`
+/// exists or `from` is gone: another program moved it.
+fn rename_retrying(
+    from: &Path,
+    to: &Path,
+    attempts: u32,
+    pause: Duration,
+    mut rename: impl FnMut(&Path, &Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let mut attempt = 1;
+    loop {
+        match rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) if attempt >= attempts || to.exists() || !from.is_dir() => return Err(e),
+            Err(_) => {
+                attempt += 1;
+                std::thread::sleep(pause);
+            }
+        }
+    }
 }
 
 /// The folder to use for `new`. When only `old` exists, it is renamed to
@@ -400,6 +516,105 @@ mod tests {
             assert!(root.path().join(LEGACY_APP_FOLDER).is_dir());
             assert!(!root.path().join(APP_FOLDER).exists());
         }
+    }
+
+    #[test]
+    fn an_old_bridge_naming_the_old_default_folder_gets_the_moved_one() {
+        let root = tempfile::tempdir().unwrap();
+        let (new, old) = (
+            root.path().join(APP_FOLDER),
+            root.path().join(LEGACY_APP_FOLDER),
+        );
+        folder_with_file(&old);
+        // A CodeWiki 0.10 bridge passes its default folder on to the
+        // backend it starts, spelled in any case and with a separator at
+        // the end: the default, moved.
+        let spellings = [
+            old.clone(),
+            PathBuf::from(format!("{}\\", old.display())),
+            PathBuf::from(old.to_string_lossy().to_uppercase()),
+        ];
+        for (at, named) in spellings.into_iter().enumerate() {
+            if at == 2 && !cfg!(windows) {
+                continue;
+            }
+            let dir = data_dir_from(os_env(vec![
+                ("CODEWIKI_DATA_DIR", named.clone()),
+                ("LOCALAPPDATA", root.path().into()),
+            ]));
+            assert_eq!(dir, new, "{}", named.display());
+        }
+        assert!(new.join("settings.json").is_file());
+        assert!(!old.exists());
+    }
+
+    #[test]
+    fn the_new_variable_naming_the_old_folder_keeps_it() {
+        // CodeLore's app passes the old folder to its backend when its own
+        // move fell back to it: that stays the folder.
+        let root = tempfile::tempdir().unwrap();
+        let old = root.path().join(LEGACY_APP_FOLDER);
+        folder_with_file(&old);
+        for vars in [
+            vec![(DATA_DIR_ENV, old.clone())],
+            vec![
+                (DATA_DIR_ENV, old.clone()),
+                ("CODEWIKI_DATA_DIR", old.clone()),
+            ],
+        ] {
+            let mut vars = vars;
+            vars.push(("LOCALAPPDATA", root.path().into()));
+            assert_eq!(data_dir_from(os_env(vars)), old);
+        }
+        assert!(old.is_dir());
+        assert!(!root.path().join(APP_FOLDER).exists());
+        // Another folder under the legacy variable is the user's choice.
+        let chosen = root.path().join("CodeWiki-chosen");
+        let dir = data_dir_from(os_env(vec![
+            ("CODEWIKI_DATA_DIR", chosen.clone()),
+            ("LOCALAPPDATA", root.path().into()),
+        ]));
+        assert_eq!(dir, chosen);
+    }
+
+    #[test]
+    fn a_refused_rename_is_tried_again_only_as_often_as_asked() {
+        let root = tempfile::tempdir().unwrap();
+        let (new, old) = (root.path().join("new"), root.path().join("old"));
+        folder_with_file(&old);
+        let refused = || std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        // Once: the command line and the MCP server.
+        let mut tries = 0;
+        let once = rename_retrying(&old, &new, 1, Duration::ZERO, |_, _| {
+            tries += 1;
+            Err(refused())
+        });
+        assert!(once.is_err());
+        assert_eq!(tries, 1);
+        // Patiently: the app, while the exiting CodeWiki lets go.
+        let mut tries = 0;
+        let patient = rename_retrying(&old, &new, 20, Duration::ZERO, |from, to| {
+            tries += 1;
+            if tries < 5 {
+                Err(refused())
+            } else {
+                std::fs::rename(from, to)
+            }
+        });
+        assert!(patient.is_ok());
+        assert_eq!(tries, 5);
+        assert!(new.join("settings.json").is_file());
+        // A folder another program moved meanwhile ends the tries.
+        folder_with_file(&old);
+        let mut tries = 0;
+        let moved = rename_retrying(&old, &new, 20, Duration::ZERO, |_, _| {
+            tries += 1;
+            Err(refused())
+        });
+        assert!(moved.is_err());
+        assert_eq!(tries, 1);
+        assert_eq!(PATIENT_ATTEMPTS, 20);
+        assert_eq!(PATIENT_PAUSE * PATIENT_ATTEMPTS, Duration::from_secs(5));
     }
 
     #[test]

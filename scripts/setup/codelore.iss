@@ -74,6 +74,12 @@ AllowCancelDuringInstall=no
 ; also exclude each other (a comma separates the names).
 SetupMutex=CodeLoreSetup,CodeWikiSetup
 WizardStyle=modern
+; The brand's pictures instead of Inno's default art (made by scripts\icon\make-wizard.ps1):
+; the large one on the Finish page, the small one top right on the inner pages
+; and the uninstaller's pages. One PNG per display scale (100, 125, 150, 200
+; and 250 percent); Setup picks the one that fits the image area best.
+WizardImageFile=wizard-large-202.png,wizard-large-269.png,wizard-large-336.png,wizard-large-430.png,wizard-large-534.png
+WizardSmallImageFile=wizard-small-58.png,wizard-small-77.png,wizard-small-97.png,wizard-small-124.png,wizard-small-159.png
 Compression=lzma2
 SolidCompression=yes
 ; package.ps1 passes /O and /F; these keep a compile by hand in dist\ too.

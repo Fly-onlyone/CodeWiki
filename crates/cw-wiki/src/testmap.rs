@@ -43,7 +43,7 @@ mod python;
 
 use c::{CTests, add_c_pair_dependents};
 use csharp::CSharpTests;
-use go::{GoTests, add_go_package_dependents};
+use go::{GoTests, go_package_groups};
 use jvm::JvmTests;
 
 /// Where a test is written.
@@ -84,8 +84,11 @@ pub struct FileTests {
     pub path: String,
     /// Tests written inside the file itself.
     pub unit_tests: usize,
-    /// Other test files that depend on this file directly.
-    pub direct: Vec<String>,
+    /// Other test files that depend on this file directly, by path. Files
+    /// with the same list share one ([`SharedPaths`]): every file of a Go
+    /// package has every test file of it here, so a list of its own for each
+    /// file would grow with files times tests.
+    pub direct: Arc<[String]>,
     /// Test files that reach this file only through other files, by path:
     /// the first 8 (`MAX_LISTED`). Behind a file that re-exports a whole
     /// package every test reaches every file, so a full list for each file
@@ -121,6 +124,58 @@ impl SharedLists {
         let kept: Arc<[u32]> = Arc::from(list);
         self.0.insert(Arc::clone(&kept));
         kept
+    }
+}
+
+/// Lists of test file paths, each kept once however many source files have
+/// it, by the numbers of its test files: the files of one Go package all have
+/// the same.
+#[derive(Default)]
+struct SharedPaths(HashMap<Box<[u32]>, Arc<[String]>>);
+
+impl SharedPaths {
+    /// The kept list of the test files numbered `list`, made with `path`
+    /// when it is new.
+    fn of(&mut self, list: &[u32], path: impl Fn(u32) -> String) -> Arc<[String]> {
+        if let Some(kept) = self.0.get(list) {
+            return Arc::clone(kept);
+        }
+        let kept: Arc<[String]> = list.iter().map(|&n| path(n)).collect();
+        self.0.insert(list.into(), Arc::clone(&kept));
+        kept
+    }
+}
+
+/// Files that reach a set of test files in one step, as one group: the
+/// non-test files of a Go folder reach each `_test.go` file of it. A walk
+/// takes the step once for a group, however many of its files it reaches,
+/// so a group costs files plus tests, not files times tests.
+#[derive(Debug, Default)]
+struct Groups {
+    /// The group of each file in one.
+    of: HashMap<String, usize>,
+    /// The test files each group reaches, in path order.
+    tests: Vec<Vec<String>>,
+}
+
+impl Groups {
+    /// Add the group of `files`, which reach `tests`.
+    fn add(&mut self, files: Vec<&String>, tests: Vec<&String>) {
+        let group = self.tests.len();
+        let mut tests: Vec<String> = tests.into_iter().cloned().collect();
+        tests.sort();
+        tests.dedup();
+        self.tests.push(tests);
+        for file in files {
+            self.of.insert(file.clone(), group);
+        }
+    }
+
+    /// The group of `file` and the test files it reaches; `None` for a file
+    /// in no group.
+    fn tests_of(&self, file: &str) -> Option<(usize, &[String])> {
+        let group = *self.of.get(file)?;
+        Some((group, &self.tests[group]))
     }
 }
 
@@ -377,6 +432,8 @@ struct Facts {
     sources: Vec<String>,
     /// file -> files that depend on it.
     dependents: HashMap<String, BTreeSet<String>>,
+    /// Files that reach test files as a group, besides `dependents`.
+    groups: Groups,
     /// Source file -> the unit-test files of its module kept apart from it
     /// (`src/net/tests.rs` for `src/net.rs`), in path order.
     credits: HashMap<String, Vec<String>>,
@@ -479,13 +536,14 @@ fn gather(root: &Path, repo: &RepoView) -> Facts {
     test_files.sort_by(|a, b| a.path.cmp(&b.path));
     sources.sort();
     let mut dependents = dependents_by_file(repo.symbols, repo.edges);
-    add_go_package_dependents(&files, &mut dependents);
     add_c_pair_dependents(&files, &mut dependents);
+    let groups = go_package_groups(&files);
     let credits = credits_of(&test_files, &sources);
     Facts {
         test_files,
         sources,
         dependents,
+        groups,
         credits,
     }
 }
@@ -509,16 +567,30 @@ fn credits_of(test_files: &[TestFile], sources: &[String]) -> HashMap<String, Ve
     out
 }
 
-/// Breadth-first distances from `start` along `next`, `start` itself at 0.
+/// Breadth-first distances from `start` along `next` and `groups`, `start`
+/// itself at 0.
 fn distances<'a>(
     start: &'a str,
     next: &'a HashMap<String, BTreeSet<String>>,
+    groups: &'a Groups,
 ) -> BTreeMap<&'a str, u32> {
     let mut seen: BTreeMap<&str, u32> = BTreeMap::from([(start, 0)]);
     let mut queue: VecDeque<&str> = VecDeque::from([start]);
+    // A group's files all reach its tests in one step: the first of them
+    // the walk takes is the nearest, so the step is taken once.
+    let mut groups_seen: HashSet<usize> = HashSet::new();
     while let Some(current) = queue.pop_front() {
         let hop = seen[current] + 1;
-        for node in next.get(current).into_iter().flatten() {
+        let group = groups
+            .tests_of(current)
+            .filter(|(group, _)| groups_seen.insert(*group))
+            .map(|(_, tests)| tests);
+        for node in next
+            .get(current)
+            .into_iter()
+            .flatten()
+            .chain(group.into_iter().flatten())
+        {
             if !seen.contains_key(node.as_str()) {
                 seen.insert(node, hop);
                 queue.push_back(node);
@@ -540,6 +612,12 @@ struct TestReach<'a> {
     number_of: HashMap<&'a str, u32>,
     /// The numbers of the files that depend on each file, in path order.
     next: Vec<Vec<u32>>,
+    /// The group of each file ([`Self::NONE`] for a file in none), and the
+    /// numbers of the test files of each group.
+    group_of: Vec<u32>,
+    group_tests: Vec<Vec<u32>>,
+    /// Whether the running search took the step of each group.
+    group_seen: Vec<bool>,
     /// Whether each file is a test file.
     is_test: Vec<bool>,
     /// Steps from the start of the running search; [`Self::UNSEEN`] when the
@@ -547,18 +625,23 @@ struct TestReach<'a> {
     steps: Vec<u32>,
     /// The numbers the running search set in `steps`.
     touched: Vec<u32>,
+    /// The groups the running search set in `group_seen`.
+    groups_touched: Vec<u32>,
     queue: Vec<u32>,
 }
 
 impl<'a> TestReach<'a> {
     const UNSEEN: u32 = u32::MAX;
+    const NONE: u32 = u32::MAX;
 
-    /// The graph of `dependents` (file -> files that depend on it) over
-    /// `sources`, `tests` and every file `dependents` names.
+    /// The graph of `dependents` (file -> files that depend on it) and of
+    /// `groups` over `sources`, `tests` and every file `dependents` and
+    /// `groups` name.
     fn new(
         sources: &'a [String],
         tests: impl Iterator<Item = &'a str>,
         dependents: &'a HashMap<String, BTreeSet<String>>,
+        groups: &'a Groups,
     ) -> Self {
         let tests: Vec<&str> = tests.collect();
         let mut paths: Vec<&str> = sources.iter().map(String::as_str).collect();
@@ -567,6 +650,8 @@ impl<'a> TestReach<'a> {
             paths.push(file);
             paths.extend(users.iter().map(String::as_str));
         }
+        paths.extend(groups.of.keys().map(String::as_str));
+        paths.extend(groups.tests.iter().flatten().map(String::as_str));
         paths.sort_unstable();
         paths.dedup();
         let number_of: HashMap<&str, u32> = paths.iter().zip(0..).map(|(p, n)| (*p, n)).collect();
@@ -575,6 +660,15 @@ impl<'a> TestReach<'a> {
             next[number_of[file.as_str()] as usize] =
                 users.iter().map(|u| number_of[u.as_str()]).collect();
         }
+        let mut group_of = vec![Self::NONE; paths.len()];
+        for (file, &group) in &groups.of {
+            group_of[number_of[file.as_str()] as usize] = group as u32;
+        }
+        let group_tests: Vec<Vec<u32>> = groups
+            .tests
+            .iter()
+            .map(|tests| tests.iter().map(|t| number_of[t.as_str()]).collect())
+            .collect();
         let mut is_test = vec![false; paths.len()];
         for test in tests {
             is_test[number_of[test] as usize] = true;
@@ -584,8 +678,12 @@ impl<'a> TestReach<'a> {
             paths,
             number_of,
             next,
+            group_of,
+            group_seen: vec![false; group_tests.len()],
+            group_tests,
             is_test,
             touched: Vec::new(),
+            groups_touched: Vec::new(),
             queue: Vec::new(),
         }
     }
@@ -605,7 +703,17 @@ impl<'a> TestReach<'a> {
             let current = self.queue[head] as usize;
             head += 1;
             let hop = self.steps[current] + 1;
-            for &node in &self.next[current] {
+            // A group's files all reach its tests in one step: the first of
+            // them the search takes is the nearest, so the step is taken once.
+            let group = self.group_of[current];
+            let group_tests: &[u32] = if group != Self::NONE && !self.group_seen[group as usize] {
+                self.group_seen[group as usize] = true;
+                self.groups_touched.push(group);
+                &self.group_tests[group as usize]
+            } else {
+                &[]
+            };
+            for &node in self.next[current].iter().chain(group_tests) {
                 if self.steps[node as usize] == Self::UNSEEN {
                     self.steps[node as usize] = hop;
                     self.touched.push(node);
@@ -627,7 +735,11 @@ impl<'a> TestReach<'a> {
         for &n in &self.touched {
             self.steps[n as usize] = Self::UNSEEN;
         }
+        for &g in &self.groups_touched {
+            self.group_seen[g as usize] = false;
+        }
         self.touched.clear();
+        self.groups_touched.clear();
         self.queue.clear();
         out
     }
@@ -659,14 +771,17 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
         &facts.sources,
         facts.test_files.iter().map(|t| t.path.as_str()),
         &facts.dependents,
+        &facts.groups,
     );
     let mut lists = SharedLists::default();
+    let mut direct_lists = SharedPaths::default();
+    let mut direct: Vec<u32> = Vec::new();
     let mut near: Vec<u32> = Vec::new();
     let files: Vec<FileTests> = facts
         .sources
         .iter()
         .map(|path| {
-            let mut direct = Vec::new();
+            direct.clear();
             let mut indirect = Vec::new();
             let mut indirect_total = 0;
             let mut best: Option<u32> = None;
@@ -677,7 +792,7 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
                     continue;
                 };
                 if hops == 1 {
-                    direct.push(file.to_string());
+                    direct.push(number);
                 } else {
                     indirect_total += 1;
                     if indirect.len() < MAX_LISTED {
@@ -705,7 +820,7 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
             FileTests {
                 unit_tests,
                 path: path.clone(),
-                direct,
+                direct: direct_lists.of(&direct, |n| facts.test_files[n as usize].path.clone()),
                 indirect,
                 indirect_total,
                 nearest: best.map(|hops| (hops, lists.of(&near))),
@@ -946,7 +1061,10 @@ pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<
             .into_iter()
             .flatten()
             .map(|test| (test.as_str(), 0));
-        for (path, hops) in distances(file, &facts.dependents).into_iter().chain(apart) {
+        for (path, hops) in distances(file, &facts.dependents, &facts.groups)
+            .into_iter()
+            .chain(apart)
+        {
             if by_path.contains_key(path) {
                 reached = true;
                 let entry = hit.entry(path).or_insert((hops, Vec::new()));
@@ -975,158 +1093,4 @@ pub fn impacted_tests(root: &Path, index: &Index, changed: &[String]) -> Result<
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn krate(package: &str, dir: &str, has_lib: bool) -> CrateInfo {
-        CrateInfo {
-            name: package.replace('-', "_"),
-            package: package.into(),
-            dir: dir.into(),
-            description: String::new(),
-            deps: Vec::new(),
-            code_deps: Vec::new(),
-            has_lib,
-            has_bin: !has_lib,
-        }
-    }
-
-    #[test]
-    fn equal_lists_of_test_files_are_kept_once() {
-        let mut lists = SharedLists::default();
-        let first = lists.of(&[1, 2, 3]);
-        let again = lists.of(&[1, 2, 3]);
-        let other = lists.of(&[1, 2]);
-        assert!(Arc::ptr_eq(&first, &again));
-        assert!(!Arc::ptr_eq(&first, &other));
-        assert_eq!((&*again, &*other), (&[1, 2, 3][..], &[1, 2][..]));
-        assert_eq!(lists.0.len(), 2);
-    }
-
-    #[test]
-    fn derives_the_command_that_runs_a_test_file() {
-        let crates = [
-            krate("cw-wiki", "crates/cw-wiki", true),
-            krate("tool", "", false),
-        ];
-        let files: HashSet<String> = HashSet::from([
-            "crates/cw-wiki/tests/cli/main.rs".into(),
-            "crates/cw-wiki/tests/api.rs".into(),
-        ]);
-        let run = |path: &str, kind| command(&crates, &files, path, kind);
-        assert_eq!(
-            run("crates/cw-wiki/tests/health.rs", TestKind::Integration),
-            "cargo test -p cw-wiki --test health"
-        );
-        // Helper modules under `tests/` are not test targets.
-        assert_eq!(
-            run("crates/cw-wiki/tests/common/mod.rs", TestKind::Integration),
-            ""
-        );
-        // A folder with a `main.rs` is one, and its other files are its modules.
-        for path in [
-            "crates/cw-wiki/tests/cli/main.rs",
-            "crates/cw-wiki/tests/cli/args.rs",
-            "crates/cw-wiki/tests/cli/deep/flags.rs",
-        ] {
-            assert_eq!(
-                run(path, TestKind::Integration),
-                "cargo test -p cw-wiki --test cli",
-                "{path}"
-            );
-        }
-        // Files under `tests/<stem>/` beside `tests/<stem>.rs` are its modules.
-        for path in [
-            "crates/cw-wiki/tests/api/repos.rs",
-            "crates/cw-wiki/tests/api/deep/flags.rs",
-        ] {
-            assert_eq!(
-                run(path, TestKind::Integration),
-                "cargo test -p cw-wiki --test api",
-                "{path}"
-            );
-        }
-        // Unit tests kept apart run as the tests of their module.
-        assert_eq!(
-            run("crates/cw-wiki/src/health/tests.rs", TestKind::Unit),
-            "cargo test -p cw-wiki --lib health::tests::"
-        );
-        assert_eq!(
-            run("crates/cw-wiki/src/health/tests/drift.rs", TestKind::Unit),
-            "cargo test -p cw-wiki --lib health::tests::drift::"
-        );
-        assert_eq!(
-            run("crates/cw-wiki/src/health.rs", TestKind::Unit),
-            "cargo test -p cw-wiki --lib health::"
-        );
-        assert_eq!(
-            run("crates/cw-wiki/src/lib.rs", TestKind::Unit),
-            "cargo test -p cw-wiki --lib"
-        );
-        assert_eq!(
-            run("src/main.rs", TestKind::Unit),
-            "cargo test -p tool --bins"
-        );
-        assert_eq!(
-            run("src/parse.rs", TestKind::Unit),
-            "cargo test -p tool parse::"
-        );
-    }
-
-    #[test]
-    fn distances_count_hops_and_survive_cycles() {
-        let mut next: HashMap<String, BTreeSet<String>> = HashMap::new();
-        for (from, to) in [("a", "b"), ("b", "c"), ("c", "a"), ("b", "d")] {
-            next.entry(from.into()).or_default().insert(to.into());
-        }
-        let seen = distances("a", &next);
-        assert_eq!(
-            seen,
-            BTreeMap::from([("a", 0), ("b", 1), ("c", 2), ("d", 2)])
-        );
-        assert_eq!(distances("zzz", &next), BTreeMap::from([("zzz", 0)]));
-    }
-
-    #[test]
-    fn the_numbered_search_finds_what_distances_finds() {
-        // A cycle (a, b, c), two routes of different length to `t2` and `t4`,
-        // `lonely` that nothing depends on, and test files one, two and
-        // three steps from `a`; `t4` is four steps from `x`.
-        let edges = [
-            ("a", "b"),
-            ("b", "c"),
-            ("c", "a"),
-            ("a", "t1"),
-            ("b", "t2"),
-            ("t1", "d"),
-            ("d", "e"),
-            ("e", "t4"),
-            ("c", "t2"),
-            ("t2", "t4"),
-            ("x", "a"),
-        ];
-        let mut next: HashMap<String, BTreeSet<String>> = HashMap::new();
-        for (from, to) in edges {
-            next.entry(from.into()).or_default().insert(to.into());
-        }
-        let sources: Vec<String> = ["a", "b", "c", "d", "e", "lonely", "x"]
-            .map(String::from)
-            .into();
-        let tests = ["t1", "t2", "t4", "t0"];
-        let mut reach = TestReach::new(&sources, tests.into_iter(), &next);
-        // Twice over, so a start sees nothing left by the one before.
-        for _ in 0..2 {
-            for start in sources.iter().map(String::as_str).chain(tests) {
-                let want: Vec<(&str, u32)> = distances(start, &next)
-                    .into_iter()
-                    .filter(|(file, hops)| tests.contains(file) && *hops > 0)
-                    .collect();
-                assert_eq!(reach.reaching(start), want, "from {start}");
-            }
-        }
-        assert_eq!(reach.reaching("a"), [("t1", 1), ("t2", 2), ("t4", 3)]);
-        assert_eq!(reach.reaching("x"), [("t1", 2), ("t2", 3), ("t4", 4)]);
-        assert!(reach.reaching("lonely").is_empty());
-        assert!(reach.reaching("not in the graph").is_empty());
-    }
-}
+mod tests;

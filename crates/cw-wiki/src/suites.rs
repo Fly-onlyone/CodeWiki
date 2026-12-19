@@ -15,6 +15,7 @@
 //! caller with a manifest and no sync can name the suite of a test file.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
 use cw_core::{MANIFEST_DIR, VAULT_DIR};
 use cw_vault::VaultMeta;
@@ -93,11 +94,28 @@ pub fn suites<'a>(
 ) -> Vec<Suite> {
     let mut exists: HashSet<&str> = paths.into_iter().collect();
     exists.extend(map.test_files.iter().map(|t| t.path.as_str()));
-    // The source files each test file depends on directly.
-    let mut reaches: HashMap<&str, Vec<&str>> = HashMap::new();
-    for source in &map.files {
-        for test in &source.direct {
-            reaches.entry(test).or_default().push(&source.path);
+    // The units of the source files each test file depends on directly,
+    // with how many files of each. Source files that share their list of
+    // direct tests (every file of a Go package) are counted once for the
+    // list: a count for each pair of a file and a test grows with files
+    // times tests.
+    type UnitCounts = BTreeMap<usize, usize>;
+    let mut lists: HashMap<*const [String], (&[String], UnitCounts)> = HashMap::new();
+    for source in map.files.iter().filter(|f| !f.direct.is_empty()) {
+        let (_, counts) = lists
+            .entry(Arc::as_ptr(&source.direct))
+            .or_insert_with(|| (&source.direct, BTreeMap::new()));
+        if let Some(unit) = unit_of_file(units, &source.path) {
+            *counts.entry(unit).or_default() += 1;
+        }
+    }
+    let mut reaches: HashMap<&str, UnitCounts> = HashMap::new();
+    for (tests, counts) in lists.values() {
+        for test in tests.iter() {
+            let total = reaches.entry(test).or_default();
+            for (unit, count) in counts {
+                *total.entry(*unit).or_default() += count;
+            }
         }
     }
     struct Group<'a> {
@@ -113,9 +131,7 @@ pub fn suites<'a>(
         .iter()
         .filter(|t| t.kind == TestKind::Integration)
     {
-        let reached = reaches
-            .get(test.path.as_str())
-            .map_or(&[][..], Vec::as_slice);
+        let reached = reaches.get(test.path.as_str());
         let Some(unit) = unit_of_test(units, &test.path, reached) else {
             homeless.push(test);
             continue;
@@ -274,18 +290,17 @@ fn main_suite(suites: &[Suite], unit: usize) -> Option<String> {
 
 /// The unit a test file belongs to: the unit that holds it, else the unit
 /// whose folder is the deepest one that holds it, else the unit that holds
-/// most of the files it depends on directly (`reached`).
-fn unit_of_test(units: &Units, path: &str, reached: &[&str]) -> Option<usize> {
+/// most of the files it depends on directly (`reached`: how many of those
+/// files each unit holds).
+fn unit_of_test(
+    units: &Units,
+    path: &str,
+    reached: Option<&BTreeMap<usize, usize>>,
+) -> Option<usize> {
     if let Some(unit) = unit_of_file(units, path) {
         return Some(unit);
     }
-    let mut counts: BTreeMap<usize, usize> = BTreeMap::new();
-    for file in reached {
-        if let Some(unit) = unit_of_file(units, file) {
-            *counts.entry(unit).or_default() += 1;
-        }
-    }
-    counts
+    reached?
         .iter()
         .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
         .map(|(unit, _)| *unit)

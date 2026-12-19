@@ -98,7 +98,7 @@ fn maps_tests_to_the_files_they_reach() {
     let area = file("crates/lib/src/area.rs");
     assert_eq!(area.unit_tests, 0);
     assert_eq!(
-        area.direct,
+        area.direct.to_vec(),
         ["crates/app/src/main.rs", "crates/lib/tests/area.rs"]
     );
     let util = file("crates/lib/src/util.rs");

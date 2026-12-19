@@ -18,7 +18,7 @@ cw-index = { path = "../cw-index" }
 cw-parse = { path = "../cw-parse" }
 cw-vault = { path = "../cw-vault" }
 log = "0.4"
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 
 [dev-dependencies]

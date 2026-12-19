@@ -23,6 +23,11 @@ impl AppView {
                         for line in cw_update::recover_and_clean(&install) {
                             log::info!("update: {line}");
                         }
+                        // An installation updated from CodeWiki still has
+                        // its Run value, Start Menu shortcut and Apps entry
+                        // under that name: moved once, after the recovery,
+                        // which may undo the swap that brought this app.
+                        crate::legacy_entries::migrate_installed(&install);
                         check.then(update::check)
                     }
                 })

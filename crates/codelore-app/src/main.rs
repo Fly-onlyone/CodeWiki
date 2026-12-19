@@ -843,10 +843,6 @@ fn main() {
         instance::Acquired::Primary(held) => instance::hold(held),
         instance::Acquired::Separate => {}
     }
-    // An installation updated from CodeWiki still has its Run value, Start
-    // Menu shortcut and Apps entry under that name: moved once, in the
-    // background, by the copy that owns the installation's instance.
-    legacy_entries::migrate_in_background();
     // Stopped from the console (an IDE's Stop sends Ctrl+C), the app quits as
     // from the tray, and with it its backend.
     win32::on_console_stop({

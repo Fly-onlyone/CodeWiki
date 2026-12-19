@@ -63,26 +63,32 @@ impl Places {
     }
 }
 
-/// Move CodeWiki's entries of the installation this app runs from, on a
-/// thread of its own: the shell's calls may take a moment, and nothing waits
-/// for them. Nothing happens for a copy that is not installed.
-pub fn migrate_in_background() {
-    let Some(install) = cw_update::installed_dir() else {
+/// Move CodeWiki's entries of the installation in `install`, which this app
+/// runs from. Blocks: the shell's calls may take a moment. Call it once the
+/// recovery of a cut-short update is over (`cw_update::recover_and_clean`):
+/// undoing CodeWiki 0.10's swap puts `codelore-app.exe` back in the stage
+/// folder, and entries moved to it then would start nothing while CodeWiki's
+/// are gone. Nothing is moved unless [`program_in_place`].
+pub fn migrate_installed(install: &Path) {
+    if !program_in_place(install) {
+        log::info!(
+            "CodeWiki's entries stay: {PROGRAM} is not in {}",
+            install.display()
+        );
         return;
-    };
-    let started = std::thread::Builder::new()
-        .name("legacy entries".into())
-        .spawn(move || {
-            for outcome in migrate(&install, &Places::windows()) {
-                match outcome {
-                    Ok(done) => log::info!("CodeWiki's entries: {done}"),
-                    Err(e) => log::warn!("CodeWiki's entries: {e}; the next start tries again"),
-                }
-            }
-        });
-    if let Err(e) = started {
-        log::warn!("CodeWiki's entries were not moved: {e}");
     }
+    for outcome in migrate(install, &Places::windows()) {
+        match outcome {
+            Ok(done) => log::info!("CodeWiki's entries: {done}"),
+            Err(e) => log::warn!("CodeWiki's entries: {e}; the next start tries again"),
+        }
+    }
+}
+
+/// Whether `codelore-app.exe`, which the moved entries start, is in
+/// `install`.
+fn program_in_place(install: &Path) -> bool {
+    install.join(PROGRAM).is_file()
 }
 
 /// Move every entry in `places` for the installation in `install`. Returns
@@ -389,6 +395,23 @@ mod tests {
         assert!(!old_left);
         assert!(third.is_empty(), "{third:?}");
         assert!(other_left);
+    }
+
+    #[test]
+    fn the_entries_move_only_while_codelores_app_is_in_place() {
+        let install =
+            std::env::temp_dir().join(format!("codelore-in-place-{}", std::process::id()));
+        std::fs::create_dir_all(&install).unwrap();
+        let empty = program_in_place(&install);
+        // The undone swap left only CodeWiki's app.
+        std::fs::write(install.join(LEGACY_PROGRAM), "").unwrap();
+        let legacy_only = program_in_place(&install);
+        std::fs::write(install.join(PROGRAM), "").unwrap();
+        let both = program_in_place(&install);
+        let _ = std::fs::remove_dir_all(&install);
+        assert!(!empty);
+        assert!(!legacy_only);
+        assert!(both);
     }
 
     #[test]

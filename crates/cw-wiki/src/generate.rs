@@ -34,7 +34,8 @@ use notes::{Links, Pass};
 use sync::{Run, covered_files, pinned_ids};
 
 /// Bump when rendering changes in a way that should refresh every note.
-pub const TEMPLATE_VERSION: u32 = 3;
+/// 4: the notes name the product CodeLore, no longer CodeWiki.
+pub const TEMPLATE_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Report {

@@ -423,10 +423,11 @@ fn a_second_sync_of_a_tested_repository_writes_nothing() {
             .unwrap()
             .is_empty()
     );
-    // The rendering of test facts refreshed every note once.
-    assert_eq!(cw_wiki::TEMPLATE_VERSION, 3);
+    // The rendering of test facts refreshed every note once, and the
+    // product's new name, CodeLore, once more.
+    assert_eq!(cw_wiki::TEMPLATE_VERSION, 4);
     let meta = VaultMeta::load(&dir.path().join("obsidian")).unwrap();
-    assert_eq!(meta.manifest.template_version, 3);
+    assert_eq!(meta.manifest.template_version, 4);
 }
 
 const BIG: &str = "01-Core/engine/Tests of engine (big.rs).md";

@@ -121,3 +121,38 @@ fn stubs_a_cpp_member_for_the_class_that_takes_it_on() {
         "int size() const override"
     );
 }
+
+#[test]
+fn the_functions_of_each_note_are_the_ones_a_pass_over_all_symbols_finds() {
+    let dir = crate::plan::tests::sample_repo();
+    let facts = cw_parse::scan_repo(dir.path()).unwrap();
+    let repo = Repo::at(dir.path(), &facts, &[]);
+    let plan = crate::plan::plan(&repo, &HashMap::new(), &Default::default());
+    let registry = Registry::new();
+    let ctx = RenderCtx::new(&repo, &plan, &registry, "sample");
+    let mut found = 0;
+    for note in &plan.notes {
+        let scan: Vec<&str> = facts
+            .symbols
+            .iter()
+            .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
+            .filter(|s| plan.owner.get(&s.qualified) == Some(&note.id) && !repo.is_test(s))
+            .map(|s| s.qualified.as_str())
+            .collect();
+        let cached: Vec<&str> = ctx
+            .functions_of(&note.id)
+            .iter()
+            .map(|s| s.qualified.as_str())
+            .collect();
+        assert_eq!(cached, scan, "{}", note.id);
+        found += scan.len();
+    }
+    assert!(found > 0);
+    let entries: std::collections::HashSet<&str> = repo
+        .units
+        .list
+        .iter()
+        .flat_map(|u| u.entries.iter().map(|e| e.symbol.as_str()))
+        .collect();
+    assert_eq!(ctx.entry_points(), &entries);
+}

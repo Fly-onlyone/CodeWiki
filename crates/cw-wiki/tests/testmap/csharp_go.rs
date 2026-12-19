@@ -63,7 +63,7 @@ fn maps_csharp_tests_and_the_command_that_runs_them() {
         .iter()
         .find(|f| f.path.ends_with("Helper.cs"))
         .unwrap();
-    assert_eq!(helper.direct, ["tests/Core.Tests/HelperTests.cs"]);
+    assert_eq!(helper.direct.to_vec(), ["tests/Core.Tests/HelperTests.cs"]);
     assert_eq!(
         helper.indirect,
         [
@@ -216,7 +216,10 @@ fn maps_go_tests_and_the_command_that_runs_them() {
         .iter()
         .find(|f| f.path == "store/extra.go")
         .unwrap();
-    assert_eq!(extra.direct, ["store/cache_test.go", "store/store_test.go"]);
+    assert_eq!(
+        extra.direct.to_vec(),
+        ["store/cache_test.go", "store/store_test.go"]
+    );
     let store = map
         .files
         .iter()

@@ -2,11 +2,11 @@
 //! `_test.go` files, run by `go test` on their package from the module's
 //! folder.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use cw_core::{Language, Symbol, SymbolKind};
 
-use super::{Env, ImpactedTestFile, TestCase, TestKind, TestLanguage};
+use super::{Env, Groups, ImpactedTestFile, TestCase, TestKind, TestLanguage};
 use crate::units::is_test_file;
 
 /// More tests than this in one package, and the package runs whole: a list of
@@ -219,13 +219,13 @@ impl TestLanguage for GoTests {
 
 /// A Go test file builds with every file of its package, without importing
 /// it: the tests of `package store` and of `package store_test` in one folder
-/// both run for a change to any non-test file of that folder. Each such file
-/// gets those test files as dependents. The edges stay out of the index, where
-/// a package of hundreds of files would make tens of thousands of them.
-pub(super) fn add_go_package_dependents(
-    files: &[String],
-    dependents: &mut HashMap<String, BTreeSet<String>>,
-) {
+/// both run for a change to any non-test file of that folder. The non-test
+/// files of each folder that has `_test.go` files are one group, which
+/// reaches those test files in one step. The rule stays out of the
+/// dependency edges and out of the index: as edges, a package of thousands of
+/// files would give each of its files every test file of it, files times
+/// tests paths.
+pub(super) fn go_package_groups(files: &[String]) -> Groups {
     let mut by_folder: BTreeMap<&str, (Vec<&String>, Vec<&String>)> = BTreeMap::new();
     for file in files.iter().filter(|f| f.ends_with(".go")) {
         let folder = file.rsplit_once('/').map_or("", |(dir, _)| dir);
@@ -236,12 +236,12 @@ pub(super) fn add_go_package_dependents(
             entry.1.push(file);
         }
     }
-    for (tests, sources) in by_folder.values() {
-        for source in sources {
-            dependents
-                .entry((*source).clone())
-                .or_default()
-                .extend(tests.iter().map(|t| (*t).clone()));
+    let mut groups = Groups::default();
+    for (tests, sources) in by_folder.into_values() {
+        if tests.is_empty() || sources.is_empty() {
+            continue;
         }
+        groups.add(sources, tests);
     }
+    groups
 }

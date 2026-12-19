@@ -66,6 +66,8 @@ fn built(root: &Path, mut index: Index) -> Result<Index> {
 
 /// Scan the repository and rewrite the structural index. Notes are not touched.
 pub fn reindex(root: &Path, index: &mut Index) -> Result<RepoFacts> {
+    #[cfg(test)]
+    tests::SCANS.with(|scans| scans.set(scans.get() + 1));
     let started = Instant::now();
     // How long each stage took, for the line that ends the function.
     let mut last = started;
@@ -204,7 +206,9 @@ pub fn update_in(data_dir: &Path, root: &Path) -> Result<Report> {
 }
 
 fn run_update(data_dir: &Path, root: &Path) -> Result<Report> {
-    let mut index = open_index_in(data_dir, root)?;
+    // Opened without [`built`]: the update scans and indexes the notes
+    // itself, and a first sync would otherwise scan the repository twice.
+    let mut index = Index::open(&index_path_in(data_dir, root))?;
     let facts = reindex(root, &mut index)?;
     let metrics = index.metrics()?;
     let started = Instant::now();
@@ -230,7 +234,62 @@ pub fn is_stale(root: &Path) -> Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::search_text;
+    use std::cell::Cell;
+
+    use super::*;
+
+    thread_local! {
+        /// How many times [`reindex`] scanned a repository on this thread.
+        pub(super) static SCANS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    fn write(root: &Path, rel: &str, text: &str) {
+        let path = root.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn the_first_sync_scans_the_repository_once() {
+        crate::semantic::configure(&cw_core::settings::Resolved::from_parts(
+            &Default::default(),
+            |_| None,
+        ));
+        let repo = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        write(
+            repo.path(),
+            "Cargo.toml",
+            "[package]\nname = \"engine\"\nversion = \"0.1.0\"\n",
+        );
+        write(
+            repo.path(),
+            "src/lib.rs",
+            "//! Order matching.\n\n/// The best price.\npub fn best() -> u64 { 0 }\n",
+        );
+        SCANS.with(|scans| scans.set(0));
+        update_in(data.path(), repo.path()).unwrap();
+        assert_eq!(SCANS.with(Cell::get), 1, "one scan for the first sync");
+
+        // The index is built, holds the code and the notes the sync wrote.
+        let index = open_existing_index_in(data.path(), repo.path())
+            .unwrap()
+            .expect("the sync built the index");
+        assert!(!index.files().unwrap().is_empty());
+        assert!(
+            index
+                .search("best", Some("note"), 5)
+                .is_ok_and(|hits| !hits.is_empty()),
+            "the notes are in the index"
+        );
+
+        // A query on an index that was never built still fills it.
+        let other = tempfile::tempdir().unwrap();
+        SCANS.with(|scans| scans.set(0));
+        let index = open_index_in(other.path(), repo.path()).unwrap();
+        assert_eq!(SCANS.with(Cell::get), 1);
+        assert!(!index.files().unwrap().is_empty());
+    }
 
     #[test]
     fn a_diagram_s_source_is_no_search_text() {

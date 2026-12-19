@@ -2,6 +2,49 @@
 
 use super::*;
 
+/// The planned notes by folder, built once for the maps of every folder: a
+/// pass over every note for each folder grows with folders times notes.
+pub(super) struct Dirs<'a> {
+    /// The notes of each folder, in plan order.
+    in_dir: HashMap<&'a str, Vec<&'a Planned>>,
+    /// The map notes of the folders right below each folder, in plan order.
+    child_maps: HashMap<&'a str, Vec<&'a Planned>>,
+    /// How many notes other than maps each folder and the folders below it
+    /// hold.
+    below: HashMap<&'a str, usize>,
+}
+
+impl<'a> Dirs<'a> {
+    pub(super) fn new(plan: &'a Plan) -> Self {
+        let mut dirs = Self {
+            in_dir: HashMap::new(),
+            child_maps: HashMap::new(),
+            below: HashMap::new(),
+        };
+        for note in &plan.notes {
+            let dir = note.dir.as_str();
+            dirs.in_dir.entry(dir).or_default().push(note);
+            if note.kind == NoteKind::Index {
+                if let Some((parent, _)) = dir.rsplit_once('/') {
+                    dirs.child_maps.entry(parent).or_default().push(note);
+                }
+                continue;
+            }
+            // The folder itself and each folder that holds it.
+            *dirs.below.entry(dir).or_default() += 1;
+            for (at, _) in dir.match_indices('/') {
+                *dirs.below.entry(&dir[..at]).or_default() += 1;
+            }
+        }
+        dirs
+    }
+
+    /// The notes of the folder `dir`, in plan order.
+    pub(super) fn in_dir(&self, dir: &str) -> &[&'a Planned] {
+        self.in_dir.get(dir).map_or(&[], Vec::as_slice)
+    }
+}
+
 impl RenderCtx<'_> {
     pub(super) fn render_operations(&self, doc: &mut Doc, note: &Planned) {
         let units = &self.repo.units.list;
@@ -91,10 +134,11 @@ impl RenderCtx<'_> {
             self.summaries[&note.id]
         ));
         let mut notes: Vec<&Planned> = self
-            .plan
-            .notes
+            .dirs
+            .in_dir(dir)
             .iter()
-            .filter(|n| n.dir == dir && !matches!(n.kind, NoteKind::Index | NoteKind::Home))
+            .copied()
+            .filter(|n| !matches!(n.kind, NoteKind::Index | NoteKind::Home))
             .collect();
         notes.sort_by_key(|a| a.title.to_lowercase());
         let bullets: Vec<String> = notes
@@ -110,26 +154,14 @@ impl RenderCtx<'_> {
         if !bullets.is_empty() {
             out.push_str(&format!("\n## Notes\n\n{}\n", bullets.join("\n")));
         }
-        let prefix = format!("{dir}/");
         let folders: Vec<String> = self
-            .plan
-            .notes
-            .iter()
-            .filter(|n| {
-                n.kind == NoteKind::Index
-                    && n.dir.starts_with(&prefix)
-                    && !n.dir[prefix.len()..].contains('/')
-            })
+            .dirs
+            .child_maps
+            .get(dir)
+            .into_iter()
+            .flatten()
             .filter_map(|n| {
-                let count = self
-                    .plan
-                    .notes
-                    .iter()
-                    .filter(|m| {
-                        (m.dir == n.dir || m.dir.starts_with(&format!("{}/", n.dir)))
-                            && !matches!(m.kind, NoteKind::Index)
-                    })
-                    .count();
+                let count = self.dirs.below.get(n.dir.as_str()).copied().unwrap_or(0);
                 Some(format!("- {} — {count} notes", self.link(&n.id)?))
             })
             .collect();
@@ -347,5 +379,51 @@ impl RenderCtx<'_> {
             ));
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn the_notes_by_folder_are_the_ones_a_pass_over_all_notes_finds() {
+        let dir = crate::plan::tests::sample_repo();
+        let facts = cw_parse::scan_repo(dir.path()).unwrap();
+        let repo = Repo::at(dir.path(), &facts, &[]);
+        let plan = crate::plan::plan(&repo, &HashMap::new(), &HashSet::new());
+        let dirs = Dirs::new(&plan);
+        let folders: BTreeSet<&str> = plan.notes.iter().map(|n| n.dir.as_str()).collect();
+        assert!(
+            folders.iter().any(|d| d.matches('/').count() >= 2),
+            "{folders:?}"
+        );
+        let ids = |notes: &[&Planned]| notes.iter().map(|n| n.id.clone()).collect::<Vec<_>>();
+        for dir in folders.iter().copied().chain(["", "missing"]) {
+            let in_dir: Vec<&Planned> = plan.notes.iter().filter(|n| n.dir == dir).collect();
+            assert_eq!(ids(dirs.in_dir(dir)), ids(&in_dir), "{dir}");
+            let prefix = format!("{dir}/");
+            let maps: Vec<&Planned> = plan
+                .notes
+                .iter()
+                .filter(|n| {
+                    n.kind == NoteKind::Index
+                        && n.dir.starts_with(&prefix)
+                        && !n.dir[prefix.len()..].contains('/')
+                })
+                .collect();
+            let child_maps = dirs.child_maps.get(dir).map_or(&[][..], Vec::as_slice);
+            assert_eq!(ids(child_maps), ids(&maps), "{dir}");
+            let below = plan
+                .notes
+                .iter()
+                .filter(|m| {
+                    (m.dir == dir || m.dir.starts_with(&prefix)) && m.kind != NoteKind::Index
+                })
+                .count();
+            assert_eq!(dirs.below.get(dir).copied().unwrap_or(0), below, "{dir}");
+        }
     }
 }

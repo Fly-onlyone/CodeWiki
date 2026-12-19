@@ -65,7 +65,7 @@ fn maps_python_tests_and_the_pytest_command_that_runs_them() {
     let sources: Vec<&str> = map.files.iter().map(|f| f.path.as_str()).collect();
     assert_eq!(sources, ["src/shop/orders.py", "src/shop/pricing.py"]);
     let orders = &map.files[0];
-    assert_eq!(orders.direct, ["tests/test_orders.py"]);
+    assert_eq!(orders.direct.to_vec(), ["tests/test_orders.py"]);
     assert_eq!(orders.indirect, ["tests/test_pricing.py"]);
 
     let impact = impact_of(&dir, &index, &["src/shop/orders.py"]);

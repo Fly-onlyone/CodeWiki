@@ -546,6 +546,8 @@ pub struct Resolver<'a> {
     bare_names: RefCell<HashMap<BareKey, Option<(&'a Symbol, Confidence)>>>,
     /// Name -> its Rust symbols, grouped for [`Self::by_bare_name`].
     rust_bare: RefCell<HashMap<String, Rc<lookup::BareIndex<'a>>>>,
+    /// Name -> its C and C++ symbols, grouped for [`Self::by_bare_name`].
+    c_bare: RefCell<HashMap<String, Rc<c::CBareIndex<'a>>>>,
     /// Tests: visit every glob target.
     #[cfg(test)]
     all_globs: Cell<bool>,
@@ -561,6 +563,9 @@ pub struct Resolver<'a> {
     /// Tests: the modules the walks through C includes met.
     #[cfg(test)]
     c_steps: Cell<usize>,
+    /// Tests: the headers of a bare name found among the modules a walk met.
+    #[cfg(test)]
+    c_bare_by_walk: Cell<usize>,
 }
 
 /// What [`Resolver::by_bare_name`] answers for: the name, the language of the
@@ -641,6 +646,7 @@ impl<'a> Resolver<'a> {
             index_room: Cell::new(index_names()),
             bare_names: RefCell::new(HashMap::new()),
             rust_bare: RefCell::new(HashMap::new()),
+            c_bare: RefCell::new(HashMap::new()),
             #[cfg(test)]
             all_globs: Cell::new(false),
             #[cfg(test)]
@@ -651,6 +657,8 @@ impl<'a> Resolver<'a> {
             bare_scanned: Cell::new(0),
             #[cfg(test)]
             c_steps: Cell::new(0),
+            #[cfg(test)]
+            c_bare_by_walk: Cell::new(0),
         };
         this.see_c_modules(symbols, files);
         this.see_enclosing_namespaces();

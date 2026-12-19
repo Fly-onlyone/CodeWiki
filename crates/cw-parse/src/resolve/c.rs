@@ -59,6 +59,12 @@ impl<'a> Resolver<'a> {
         }
         let graph = &self.c_includes;
         let (&from, &to) = (graph.ids.get(module)?, graph.ids.get(home)?);
+        self.c_depth_of(from, to)
+    }
+
+    /// [`Self::c_depth`] by the numbers of two different modules.
+    fn c_depth_of(&self, from: u32, to: u32) -> Option<u8> {
+        let graph = &self.c_includes;
         let parents = &graph.included_by[to as usize];
         // Nothing includes it: only the module itself sees it.
         if parents.is_empty() {
@@ -109,6 +115,177 @@ impl<'a> Resolver<'a> {
             walks.held += met;
             walks.shed(from, walk_room());
         }
+    }
+
+    /// Call `visit` with each of `homes` that the module `from` sees, itself
+    /// left out, until `visit` answers true. `homes` are numbers of modules
+    /// that something includes, ascending.
+    ///
+    /// A module the walk does not reach takes the walk to its end, and from
+    /// then on the modules the walk met are tried when they are fewer than
+    /// the homes left: a question costs the smaller of the two.
+    fn c_seen_of(&self, from: Option<u32>, homes: &[u32], mut visit: impl FnMut(u32) -> bool) {
+        let Some(from) = from else {
+            return;
+        };
+        for (at, &home) in homes.iter().enumerate() {
+            let rest = &homes[at..];
+            {
+                let walks = self.c_seen.borrow();
+                if let Some(walk) = walks.ended(from)
+                    && walk.level.len() < rest.len()
+                {
+                    for &met in walk.level.keys() {
+                        #[cfg(test)]
+                        self.bare_scanned.set(self.bare_scanned.get() + 1);
+                        if met != from && rest.binary_search(&met).is_ok() {
+                            #[cfg(test)]
+                            self.c_bare_by_walk.set(self.c_bare_by_walk.get() + 1);
+                            if visit(met) {
+                                return;
+                            }
+                        }
+                    }
+                    return;
+                }
+            }
+            #[cfg(test)]
+            self.bare_scanned.set(self.bare_scanned.get() + 1);
+            if home != from && self.c_depth_of(from, home).is_some() && visit(home) {
+                return;
+            }
+        }
+    }
+
+    /// [`Self::scan_bare_name`] for a caller in C or C++, from the symbols
+    /// of the name grouped once. A method name that every class declares
+    /// (`init`, `total`) would otherwise cost every symbol of it at every
+    /// call, each with a walk through the includes: the square of the
+    /// repository. A call costs the symbols of its own module and, of the
+    /// headers that declare the name and the modules the caller sees, the
+    /// fewer; it stops as soon as two symbols of the caller's folder are
+    /// seen, since the name then means nothing.
+    pub(super) fn c_bare_name(
+        &self,
+        name: &str,
+        module: &str,
+        language: Language,
+        accept: impl Fn(&Symbol) -> bool,
+        private_here: bool,
+    ) -> Option<(&'a Symbol, Confidence)> {
+        // Only a Rust caller is given a private method of its own module.
+        if private_here {
+            return None;
+        }
+        let krate = module.split("::").next().unwrap_or("");
+        // As for Rust: the groups by the text before the first `::` cannot
+        // answer for such a folder.
+        if krate.ends_with(':') {
+            return self.scan_bare_name(name, module, language, accept, private_here);
+        }
+        let cached = self.c_bare.borrow().get(name).cloned();
+        let index = match cached {
+            Some(index) => index,
+            None => {
+                let named = self.by_name.get(name)?;
+                #[cfg(test)]
+                self.bare_scanned.set(self.bare_scanned.get() + named.len());
+                let index = Rc::new(self.c_bare_index(named, accept));
+                self.c_bare
+                    .borrow_mut()
+                    .insert(name.to_string(), Rc::clone(&index));
+                index
+            }
+        };
+        let from = self.c_includes.ids.get(module).copied();
+        let own = index.by_home.get(module).map_or(&[][..], Vec::as_slice);
+        #[cfg(test)]
+        self.bare_scanned.set(self.bare_scanned.get() + own.len());
+        let prefix = format!("{krate}::");
+        // The symbols of the caller's own folder that it sees.
+        let mut same = Met::default();
+        for &s in own {
+            if s.qualified.starts_with(&prefix) {
+                same.add(s);
+            }
+        }
+        if same.count < 2
+            && let Some(homes) = index.crate_homes.get(krate)
+        {
+            self.c_seen_of(from, homes, |home| {
+                for &s in &index.shared[&home] {
+                    if s.qualified.starts_with(&prefix) {
+                        same.add(s);
+                    }
+                }
+                same.count >= 2
+            });
+        }
+        if same.count >= 2 {
+            return None;
+        }
+        // Every symbol it sees: one alone is the answer.
+        let mut all = Met::default();
+        for &s in own {
+            all.add(s);
+        }
+        if all.count < 2 {
+            self.c_seen_of(from, &index.homes, |home| {
+                for &s in &index.shared[&home] {
+                    all.add(s);
+                }
+                all.count >= 2
+            });
+        }
+        match (all.count, same.count) {
+            (1, _) => all.first.map(|s| (s, Confidence::Medium)),
+            (_, 1) => same.first.map(|s| (s, Confidence::Low)),
+            _ => None,
+        }
+    }
+
+    /// The C and C++ symbols of one name that `accept` takes, grouped for
+    /// [`Self::c_bare_name`].
+    fn c_bare_index(
+        &self,
+        named: &[&'a Symbol],
+        accept: impl Fn(&Symbol) -> bool,
+    ) -> CBareIndex<'a> {
+        let graph = &self.c_includes;
+        let mut index = CBareIndex::default();
+        for &s in named {
+            if !accept(s) || !Language::from_path(&s.file).is_c_family() {
+                continue;
+            }
+            let Some(home) = self.c_home(s) else {
+                continue;
+            };
+            index.by_home.entry(home).or_default().push(s);
+            if s.visibility != Visibility::Public {
+                continue;
+            }
+            let Some(&id) = graph.ids.get(home) else {
+                continue;
+            };
+            if graph.included_by[id as usize].is_empty() {
+                continue;
+            }
+            index.shared.entry(id).or_default().push(s);
+            if let Some(end) = s.qualified.find("::") {
+                index
+                    .crate_homes
+                    .entry(&s.qualified[..end])
+                    .or_default()
+                    .push(id);
+            }
+        }
+        index.homes = index.shared.keys().copied().collect();
+        index.homes.sort_unstable();
+        for homes in index.crate_homes.values_mut() {
+            homes.sort_unstable();
+            homes.dedup();
+        }
+        index
     }
 
     /// The module a C or C++ symbol is declared in.
@@ -235,6 +412,38 @@ impl<'a> Resolver<'a> {
     }
 }
 
+/// The C and C++ symbols one bare name may mean, grouped as
+/// [`Resolver::scan_bare_name`] narrows them for a caller.
+#[derive(Default)]
+pub(super) struct CBareIndex<'a> {
+    /// The symbols by the module that declares them: a module sees its own.
+    by_home: HashMap<&'a str, Vec<&'a Symbol>>,
+    /// The public ones in a module that another includes, by the number of
+    /// that module: the only ones another module can see.
+    shared: HashMap<u32, Vec<&'a Symbol>>,
+    /// The numbers of those modules, ascending.
+    homes: Vec<u32>,
+    /// The text before the first `::` of a shared symbol's name -> the
+    /// numbers of the modules that declare such a symbol, ascending.
+    crate_homes: HashMap<&'a str, Vec<u32>>,
+}
+
+/// How many symbols were met, and the first of them.
+#[derive(Default)]
+struct Met<'a> {
+    count: usize,
+    first: Option<&'a Symbol>,
+}
+
+impl<'a> Met<'a> {
+    fn add(&mut self, symbol: &'a Symbol) {
+        if self.count == 0 {
+            self.first = Some(symbol);
+        }
+        self.count += 1;
+    }
+}
+
 /// How many includes deep a module sees: the walk stops there.
 const C_INCLUDE_DEPTH: u8 = 8;
 
@@ -309,6 +518,14 @@ impl Walks {
             frontier: vec![from],
             depth: 0,
         })
+    }
+
+    /// The walk from `from` when it is kept and at its end: it met every
+    /// module `from` sees.
+    fn ended(&self, from: u32) -> Option<&Walk> {
+        self.walks
+            .get(&from)
+            .filter(|walk| walk.frontier.is_empty() || walk.depth >= C_INCLUDE_DEPTH)
     }
 
     /// Drop the oldest walks but `keep` while they hold more than `room`.

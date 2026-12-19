@@ -167,7 +167,10 @@ impl<'a> Resolver<'a> {
     /// module but its crate, and `accept` is the same for every call, so one
     /// answer serves each name, language and crate. A Rust answer depends on
     /// the caller's module too, so the symbols of each name are grouped once
-    /// by crate and by module (see [`Self::rust_bare_name`]).
+    /// by crate and by module (see [`Self::rust_bare_name`]). A C or C++
+    /// answer depends on what the caller's module includes: its symbols are
+    /// grouped once by the module that declares them (see
+    /// [`Self::c_bare_name`]).
     pub(super) fn by_bare_name(
         &self,
         name: &str,
@@ -180,7 +183,7 @@ impl<'a> Resolver<'a> {
             return self.rust_bare_name(name, module, accept, private_here);
         }
         if language.is_c_family() {
-            return self.scan_bare_name(name, module, language, accept, private_here);
+            return self.c_bare_name(name, module, language, accept, private_here);
         }
         let krate = module.split("::").next().unwrap_or("");
         let key = (name.to_string(), language, krate.to_string(), private_here);

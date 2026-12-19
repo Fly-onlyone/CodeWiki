@@ -333,3 +333,187 @@ fn walks_dropped_between_and_during_lookups_give_the_same_answers() {
         assert!(r.c_seen.borrow().held <= room + 12, "room {room}");
     }
 }
+
+/// `count` C++ headers with a class and its method `total` each, and a
+/// source for each that includes its header and defines the method. A
+/// header includes two lower ones.
+fn cpp_methods(count: usize) -> World {
+    let mut w = World::default();
+    for i in 0..count {
+        let (header, source) = (format!("inc::h{i}"), format!("src::s{i}"));
+        let (hpp, cpp) = (format!("inc/h{i}.hpp"), format!("src/s{i}.cpp"));
+        w.symbols.push(symbol(&header, SymbolKind::Module, &hpp));
+        w.symbols.push(symbol(
+            &format!("{header}::C{i}::total"),
+            SymbolKind::Method,
+            &hpp,
+        ));
+        w.symbols.push(symbol(&source, SymbolKind::Module, &cpp));
+        w.symbols.push(symbol(
+            &format!("{source}::C{i}::total"),
+            SymbolKind::Method,
+            &cpp,
+        ));
+        w.glob(&source, &header);
+        if i >= 2 {
+            w.glob(&header, &format!("inc::h{}", i * 7 / 11));
+            w.glob(&header, &format!("inc::h{}", i / 3));
+        }
+    }
+    w
+}
+
+#[test]
+fn a_cpp_method_name_that_every_class_declares_costs_what_the_caller_sees() {
+    for count in [1_000, 2_000] {
+        let w = cpp_methods(count);
+        let r = w.resolver();
+        for i in 0..count {
+            for _ in 0..2 {
+                let hit = r.by_bare_name(
+                    "total",
+                    &format!("src::s{i}"),
+                    Language::Cpp,
+                    is_method,
+                    false,
+                );
+                // It sees the methods of the headers too: its own is the one
+                // of its folder.
+                assert_eq!(
+                    hit.map(|(s, c)| (s.qualified.clone(), c)),
+                    Some((format!("src::s{i}::C{i}::total"), Confidence::Low))
+                );
+            }
+        }
+        // Every symbol of the name once, then a few at each call; a scan of
+        // every symbol at each call is `count` times that.
+        assert!(
+            r.bare_scanned.get() <= 40 * count,
+            "{} symbols looked at for {count} sources",
+            r.bare_scanned.get()
+        );
+    }
+}
+
+#[test]
+fn a_c_bare_name_gives_the_same_answer_grouped_and_scanned() {
+    // Modules in three folders with a chain longer than the walk goes,
+    // cycles and a hub; method names that one, two, many or only private
+    // symbols have, in headers and in sources.
+    let folder = |i: usize| ["inc", "src", "lib"][i % 3];
+    let modules: Vec<String> = (0..30).map(|i| format!("{}::c{i}", folder(i))).collect();
+    let mut w = World::default();
+    for i in 0..12 {
+        w.glob(&modules[i], &modules[i + 1]);
+    }
+    w.glob(&modules[12], &modules[3]);
+    for i in 13..24 {
+        w.glob(&modules[i], &modules[(i * 7 + 2) % 30]);
+        w.glob(&modules[i], &modules[(i * 3 + 1) % 24]);
+    }
+    for i in 0..10 {
+        w.glob(&modules[24], &modules[i * 2]);
+    }
+    let names = ["once", "pair", "many", "hidden"];
+    for (i, module) in modules.iter().enumerate() {
+        let file = format!(
+            "{}/c{i}.{}",
+            folder(i),
+            if i % 2 == 0 { "hpp" } else { "c" }
+        );
+        w.symbols.push(symbol(module, SymbolKind::Module, &file));
+        for (n, name) in names.iter().enumerate() {
+            let declared = match *name {
+                "once" => i == 7,
+                "pair" => i == 4 || i == 20,
+                "many" => i % 2 == 0 || i % 5 == 0,
+                _ => i % 3 == 0,
+            };
+            if !declared {
+                continue;
+            }
+            let mut s = symbol(
+                &format!("{module}::T{i}::{name}"),
+                SymbolKind::Method,
+                &file,
+            );
+            if *name == "hidden" || (i + n) % 4 == 0 {
+                s.visibility = Visibility::Private;
+            }
+            w.symbols.push(s);
+        }
+    }
+    // A method of the name in another language, a function `accept` turns
+    // down, and a module that includes nothing and that nothing includes.
+    w.symbols.push(symbol(
+        "lib::other::O::many",
+        SymbolKind::Method,
+        "lib/other.rs",
+    ));
+    w.symbols
+        .push(symbol("inc::c6::many", SymbolKind::Function, "inc/c6.hpp"));
+    w.symbols
+        .push(symbol("alone", SymbolKind::Module, "alone.c"));
+    w.symbols
+        .push(symbol("alone::A::once", SymbolKind::Method, "alone.c"));
+    // Sixty headers nothing else includes, most with a method `many`, and a
+    // source for each that includes two of them: it sees far fewer modules
+    // than declare the name.
+    let leaf = |k: usize| format!("{}::e{k}", folder(k));
+    let user = |k: usize| format!("{}::u{k}", folder(k / 2));
+    for k in 0..60 {
+        let file = format!("{}/e{k}.hpp", folder(k));
+        w.symbols.push(symbol(&leaf(k), SymbolKind::Module, &file));
+        if k % 4 != 0 {
+            w.symbols.push(symbol(
+                &format!("{}::E{k}::many", leaf(k)),
+                SymbolKind::Method,
+                &file,
+            ));
+        }
+        w.symbols.push(symbol(
+            &user(k),
+            SymbolKind::Module,
+            &format!("{}/u{k}.cpp", folder(k / 2)),
+        ));
+        w.glob(&user(k), &leaf(k));
+        w.glob(&user(k), &leaf((k * 7 + 4) % 60));
+    }
+    let users: Vec<String> = (0..60).map(user).collect();
+    let r = w.resolver();
+    let callers: Vec<&str> = modules
+        .iter()
+        .chain(&users)
+        .map(String::as_str)
+        .chain(["alone", "nowhere::x", "inc", "inc:"])
+        .collect();
+    let mut found = 0;
+    // The second time with the walks kept, the third with next to no room
+    // for them.
+    for round in 0..3 {
+        if round == 2 {
+            WALK_ROOM.with(|room| room.set(Some(3)));
+        }
+        for from in &callers {
+            for name in names.iter().chain(&["none"]) {
+                for language in [Language::C, Language::Cpp] {
+                    for private_here in [false, true] {
+                        let scanned = r
+                            .scan_bare_name(name, from, language, is_method, private_here)
+                            .map(|(s, c)| (s.qualified.clone(), c));
+                        let grouped = r
+                            .by_bare_name(name, from, language, is_method, private_here)
+                            .map(|(s, c)| (s.qualified.clone(), c));
+                        assert_eq!(scanned, grouped, "{name} in {from}, round {round}");
+                        found += usize::from(grouped.is_some());
+                    }
+                }
+            }
+        }
+    }
+    WALK_ROOM.with(|room| room.set(None));
+    assert!(found > 200, "{found}");
+    // Both ways through `c_seen_of` gave answers: by the headers of the
+    // name, and by the modules the walk met.
+    assert!(r.c_bare_by_walk.get() > 50, "{}", r.c_bare_by_walk.get());
+}

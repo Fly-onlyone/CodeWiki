@@ -27,6 +27,11 @@
 # Besides -Zip the run looks for CodeWiki-<version>-windows-x64.zip beside it, the
 # byte-identical copy that the old in-app updater asks for (package.ps1 writes
 # it); the stand-in update server of U2 and RB1 serves that copy.
+#
+# -PreviousPackage is the other way round: -Zip is a CodeWiki 0.10.x package
+# (CodeWiki-0.10.0-windows-x64.zip), and the run drives it by its old names from the
+# start (Use-OldNames) for the few cases that must FAIL on the release before and pass
+# on the candidate: SC4, BK1 and BK2. See the parameter.
 param(
     [string]$VmName = "Software Tester",
     # Package to test. Default: the newest CodeLore-*-windows-x64.zip in dist\
@@ -67,6 +72,17 @@ param(
     # With -OldZip: let the older version ask the real GitHub instead of the
     # stand-in. For the run after a release, with the published package as -Zip.
     [switch]$RealRelease,
+    # The package under test (-Zip, required) is the PREVIOUS release, a CodeWiki 0.10.x
+    # package with the old names (codewiki*.exe, Programs\CodeWiki, the CodeWiki data
+    # folders), not the candidate. Every helper then uses those names. For checking that
+    # the cases written for the previous release's bugs (SC4, BK1, BK2) fail on it: they
+    # are EXPECTED to fail, and BK1 and BK2 record the evidence of the bug (a second
+    # backend started, two alive at once, the first not stopped) as a line of their own.
+    # Needs an -Only list of cases from $PreviousCases (the install cases and those
+    # three); no bridge zip and no -OldZip is used, and the error reports of the guest
+    # stay off. Run: -PreviousPackage -Zip dist\old\CodeWiki-0.10.0-windows-x64.zip
+    # -Only C1,C5,E1,SC4,BK1,BK2 (the cases they need are added).
+    [switch]$PreviousPackage,
     # A published release's tag (v0.1.0). With it, case R1 downloads that
     # release's package inside the guest and checks it against its .sha256
     # file and against -Zip, which must be the same package.
@@ -185,15 +201,40 @@ $CaseNeeds = @{
 }
 # "pwsh -File ... -Only A1,C1" hands the list over as one text.
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+# -PreviousPackage: the cases that can run against the previous release's package, and what each
+# needs besides $CaseNeeds. Every other case names CodeLore's programs, folders or pages.
+$PreviousCases = @("C1", "C5", "D2", "E1", "E3", "SC4", "BK1", "BK2")
+$PreviousNeeds = @{
+    "D2"  = @("C1", "C5")
+    "E1"  = @("C1", "C5")
+    "E3"  = @("C1", "C5", "E1")
+    "SC4" = @("C1", "C5")
+}
+if ($PreviousPackage) {
+    if (-not $Only) { throw "-PreviousPackage needs an -Only list: it runs only the cases written for the previous release's bugs and the install cases they need ($($PreviousCases -join ', ')), e.g. -Only C1,C5,E1,SC4,BK1,BK2" }
+    if (-not $Zip) { throw "-PreviousPackage needs -Zip: the previous release's package, e.g. dist\old\CodeWiki-0.10.0-windows-x64.zip (the default is the newest CodeLore package, which is the candidate)" }
+    $notWith = @(
+        @{ Name = "-NoGpuSubset"; Set = [bool]$NoGpuSubset }, @{ Name = "-Hardened"; Set = [bool]$Hardened }, @{ Name = "-Plugin"; Set = [bool]$Plugin },
+        @{ Name = "-GuideShots"; Set = [bool]$GuideShots }, @{ Name = "-OldZip"; Set = [bool]$OldZip }, @{ Name = "-OldSetup"; Set = [bool]$OldSetup },
+        @{ Name = "-Setup"; Set = [bool]$Setup }, @{ Name = "-RealRelease"; Set = [bool]$RealRelease }, @{ Name = "-ReleaseTag"; Set = [bool]$ReleaseTag }
+    ) | Where-Object { $_.Set } | ForEach-Object { $_.Name }
+    if ($notWith) { throw "-PreviousPackage cannot be combined with $($notWith -join ', '): the run installs the previous package by its old names and runs only $($PreviousCases -join ', ')" }
+    $outside = @($Only | Where-Object { $PreviousCases -notcontains $_ })
+    if ($outside) { throw "-PreviousPackage runs only these cases: $($PreviousCases -join ', ') (the install cases the three need, and SC4, BK1, BK2, which are written for the previous release's bugs); not $($outside -join ', '): the other cases name CodeLore's programs, folders and pages, which the previous package does not have" }
+}
 if ($NoGpuSubset) { $Only = @(@($NoGpuCases) + @($Only) | Where-Object { $_ } | Select-Object -Unique) }
 # A new case brings the cases it needs, whichever way the list was made.
 if ($Only) {
     $withNeeds = @($Only)
-    foreach ($id in $Only) { if ($CaseNeeds.ContainsKey($id)) { $withNeeds += $CaseNeeds[$id] } }
+    foreach ($id in $Only) {
+        if ($CaseNeeds.ContainsKey($id)) { $withNeeds += $CaseNeeds[$id] }
+        if ($PreviousPackage -and $PreviousNeeds.ContainsKey($id)) { $withNeeds += $PreviousNeeds[$id] }
+    }
     $Only = @($withNeeds | Select-Object -Unique)
 }
-# ER9 judges the Error lines of whatever ran, so it belongs to every selection.
-if ($Only) { $Only = @(@($Only) + "ER9" | Select-Object -Unique) }
+# ER9 judges the Error lines of whatever ran, so it belongs to every selection. Not with the previous
+# package: its guest reports nothing (Sync-GuestErrorReporting), and PP0 says what the package is.
+if ($Only) { $Only = @(@($Only) + $(if ($PreviousPackage) { "PP0" } else { "ER9" }) | Select-Object -Unique) }
 if ($Skip) { $Skip = @($Skip | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 . (Join-Path $PSScriptRoot "Vm.ps1")
 Initialize-Vm -Name $VmName -User $User -Password $Password -NoAgent:$NoGuestAgent
@@ -213,7 +254,7 @@ if ($OldZip) { $OldZip = (Resolve-Path $OldZip).Path }
 # The setup program of the older version: beside -OldZip, named for it, else the newest in dist\old.
 if ($OldSetup) {
     $OldSetup = (Resolve-Path $OldSetup).Path
-} else {
+} elseif (-not $PreviousPackage) {
     $oldFolder = if ($OldZip) { Split-Path -Parent $OldZip } else { Join-Path $root "dist\old" }
     $oldSameVersion = if ($OldZip) { Join-Path $oldFolder (((Split-Path -Leaf $OldZip) -replace '\.zip$', '') + "-setup.exe") } else { $null }
     if ($oldSameVersion -and (Test-Path -LiteralPath $oldSameVersion)) {
@@ -226,7 +267,7 @@ if ($OldSetup) {
 }
 if ($Setup) {
     $Setup = (Resolve-Path $Setup).Path
-} else {
+} elseif (-not $PreviousPackage) {
     $beside = Split-Path -Parent $Zip
     $sameVersion = Join-Path $beside (((Split-Path -Leaf $Zip) -replace '\.zip$', '') + "-setup.exe")
     if (Test-Path -LiteralPath $sameVersion) {
@@ -254,11 +295,12 @@ function Get-BridgeZip {
 # CODELORE_SENTRY_DSN set): only such a package sends error reports. Read
 # from codelore.exe in the zip. The DSN itself is never printed.
 function Test-ZipCarriesDsn {
-    param([string]$Path)
+    # -Program: codelore.exe, or codewiki.exe in the previous release's package, which has no other.
+    param([string]$Path, [string]$Program = "codelore.exe")
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead($Path)
     try {
-        $entry = $archive.Entries | Where-Object { $_.Name -eq "codelore.exe" } | Select-Object -First 1
+        $entry = $archive.Entries | Where-Object { $_.Name -eq $Program } | Select-Object -First 1
         if (-not $entry) { return $false }
         $memory = [System.IO.MemoryStream]::new()
         $stream = $entry.Open()
@@ -268,6 +310,17 @@ function Test-ZipCarriesDsn {
     } finally {
         $archive.Dispose()
     }
+}
+# -PreviousPackage: -Zip must be a package of the old names, or the install and the cases would look for
+# programs and folders that it does not have (and the candidate would be installed by its old names).
+if ($PreviousPackage) {
+    if ((Split-Path -Leaf $Zip) -notmatch '^CodeWiki-.+-windows-x64\.zip$') { throw "-PreviousPackage: -Zip must be a CodeWiki-<version>-windows-x64.zip of the previous release (the candidate is CodeLore-<version>-windows-x64.zip), not $(Split-Path -Leaf $Zip)" }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $previousArchive = [System.IO.Compression.ZipFile]::OpenRead($Zip)
+    try { $previousEntries = @($previousArchive.Entries | ForEach-Object { $_.FullName -replace "\\", "/" }) } finally { $previousArchive.Dispose() }
+    $previousMissing = @("codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "install.cmd" | Where-Object { $previousEntries -notcontains $_ })
+    if ($previousMissing -or $previousEntries -contains "codelore.exe") { throw "-PreviousPackage: $(Split-Path -Leaf $Zip) is not a package of the old names (missing: $(if ($previousMissing) { $previousMissing -join ', ' } else { 'none' }); has codelore.exe: $($previousEntries -contains 'codelore.exe'))" }
+    "-PreviousPackage: $(Split-Path -Leaf $Zip) is the PREVIOUS release, driven by its old names; running $($Only -join ', '). SC4, BK1 and BK2 are EXPECTED to fail on it"
 }
 if (-not $Report) { $Report = Join-Path $root ("report\vm-test-" + (Get-Date -Format "yyyy-MM-dd")) }
 $shots = Join-Path $Report "screenshots"
@@ -516,7 +569,7 @@ $p.Refresh()
 # Set the app's motion setting ("system", "reduced" or "full") before it starts.
 function Set-GuestMotion {
     param([string]$Value)
-    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeLore`" | Out-Null; Set-Content `"`$env:APPDATA\CodeLore\motion.txt`" '$Value' -NoNewline" | Out-Null
+    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\$($script:DataFolder)`" | Out-Null; Set-Content `"`$env:APPDATA\$($script:DataFolder)\motion.txt`" '$Value' -NoNewline" | Out-Null
 }
 
 # The app's log in the guest. The line count of it before a start is the mark
@@ -528,16 +581,28 @@ function Get-AppLogPath { "$guestHome\AppData\Local\$($script:DataFolder)\logs\a
 # $guestTarget at Programs\CodeWiki, and Use-NewNames when the update has made the app CodeLore (the new
 # app's first start moves the data folders and the entries). Use-NewNames -Fresh is for the install of
 # the package under test, in Programs\CodeLore.
+# The same names for the command-line program and the MCP bridge ($script:CliProgram, $script:McpProgram: the
+# helpers that run or find the backend, `<cli> serve`, and the CLI cases use them) and the product's name
+# (Start menu entry and palette text). -PreviousPackage calls Use-OldNames once the guest is up and stays on them.
 $script:AppProgram = "codelore-app"
+$script:CliProgram = "codelore"
+$script:McpProgram = "codelore-mcp"
+$script:ProductName = "CodeLore"
 $script:DataFolder = "CodeLore"
 function Use-OldNames {
     $script:AppProgram = "codewiki-app"
+    $script:CliProgram = "codewiki"
+    $script:McpProgram = "codewiki-mcp"
+    $script:ProductName = "CodeWiki"
     $script:DataFolder = "CodeWiki"
     $script:guestTarget = $guestOldTarget
 }
 function Use-NewNames {
     param([switch]$Fresh)
     $script:AppProgram = "codelore-app"
+    $script:CliProgram = "codelore"
+    $script:McpProgram = "codelore-mcp"
+    $script:ProductName = "CodeLore"
     $script:DataFolder = "CodeLore"
     if ($Fresh) { $script:guestTarget = $guestNewTarget }
 }
@@ -571,7 +636,7 @@ function Get-AppLogMark {
 # package carries a DSN, and what the events in Sentry are held against
 # afterwards (logs\error-reports.json says where to look).
 $ReportsEnvironment = "vm-test"
-$carriesDsn = Test-ZipCarriesDsn $Zip
+$carriesDsn = Test-ZipCarriesDsn $Zip $(if ($PreviousPackage) { "codewiki.exe" } else { "codelore.exe" })
 "error reports: the package $(if ($carriesDsn) { "carries a DSN; the pass reports to Sentry as environment '$ReportsEnvironment'" } else { 'carries no DSN; nothing is sent, the Error lines of the logs are still judged' })"
 $reportsStarted = [DateTime]::UtcNow
 $script:ErrorMarks = @{}
@@ -607,6 +672,10 @@ $ExpectedReports = @(
 function Sync-GuestErrorReporting {
     param([string]$Case = "")
     if (-not $guestHome) { return }
+    # The previous package (-PreviousPackage) reports nothing: no switch is written for it, so a
+    # release of the past sends no event to Sentry from a test of today, and its Error lines
+    # (the cases written for its bugs make them) are not judged against this release's list.
+    if ($PreviousPackage) { return }
     try {
         $marks = @($script:ErrorMarks.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ";"
         $run = Invoke-InGuest -Reuse -TimeoutSec 45 -ArgumentList "$guestHome\AppData\Local\CodeLore\logs", "$guestHome\AppData\Roaming\CodeLore\error_reports.txt", "$guestTarget\codelore.exe", $marks -ScriptBlock {
@@ -868,8 +937,8 @@ function Start-FromStartMenu {
         if (Wait-ScreenChange -Since $before -TimeoutSec 3 -What "the Start menu opened late (after press $try)" -PassThru) { break }
     }
     Wait-ScreenSettled -TimeoutSec 4 -MinSec 1 -What "the Start menu stands still"
-    Send-Text "CodeLore"
-    Wait-ScreenSettled -TimeoutSec 6 -MinSec 2 -QuietMs 800 -What "the Start menu lists CodeLore"
+    Send-Text $script:ProductName
+    Wait-ScreenSettled -TimeoutSec 6 -MinSec 2 -QuietMs 800 -What "the Start menu lists $($script:ProductName)"
     $found = Shot "start-menu-search"
     Send-Keys "enter"
     if ($Running) {
@@ -926,6 +995,18 @@ Test-Case "A1" "Package contents" "three programs and the three shims of the old
         -Output ($imports -join "`n")
 }
 
+# ---------------------------------------------------------------- PP0, the previous package (-PreviousPackage)
+# What a reader of this run must know first: the package is not the candidate. SC4, BK1 and BK2 are
+# the cases written for the bugs that release shipped; they must fail here and pass on the candidate.
+if ($PreviousPackage) {
+    Test-Case "PP0" "The package under test is the previous release" "recorded: this run is not a test of the candidate" {
+        # Literal: the helpers take the old names (Use-OldNames) only once the guest's folders are known.
+        $names = "codewiki-app, codewiki, codewiki-mcp, Programs\CodeWiki, the data folder CodeWiki"
+        Add-Result -Id "PP0" -Title "The package under test is the previous release" -Expect "recorded: this run is not a test of the candidate" -Status note `
+            -Observed "THE PACKAGE UNDER TEST IS THE PREVIOUS RELEASE, $(Split-Path -Leaf $Zip) (version $(Get-ZipVersion $Zip)), not the candidate. It is installed and driven by its old names ($names). Cases run: $(($Only | Where-Object { $_ -ne 'PP0' }) -join ', '). SC4, BK1 and BK2 are EXPECTED TO FAIL on it: each was written for a bug this release shipped (SC4: the test map's memory grew with tests times files; BK1 and BK2: a busy backend was answered with a second backend, and the first was never stopped), so a PASS there means the case does not catch the bug. BK1 and BK2 add a line of their own, BK1-backends and BK2-backends, with what the sampler saw. The other cases (C1, C5, D2, E1, E3) only show that the rig drives the old names. The guest reports nothing to Sentry and ER9 is not run"
+    }
+}
+
 # ---------------------------------------------------------------- guest up
 if ($Gpu -and -not $PSBoundParameters.ContainsKey("Snapshot")) { $Snapshot = "clean-gpu" }
 "restoring checkpoint '$Snapshot'"
@@ -971,13 +1052,16 @@ Measure-Step "wait for the guest to be quiet" {
 }
 $guestHome = (Measure-Step "read the guest's profile folder" { Invoke-GuestScript -Script '$env:USERPROFILE' }).Output.Trim()
 if ($guestHome -notmatch '^[A-Za-z]:\\') { throw "could not read the guest's profile folder: '$guestHome'" }
-$guestUnpacked = "$guestHome\Downloads\CodeLore"
+$guestUnpacked = "$guestHome\Downloads\$(if ($PreviousPackage) { 'CodeWiki' } else { 'CodeLore' })"
 $guestTarget = "$guestHome\AppData\Local\Programs\CodeLore"
 # Where an install over CodeWiki 0.10.x lives: the old folder, which an update or the new setup
 # keeps. U2, U3, RB1, RB2 and RB4 put it in $guestTarget for their length (Use-InstallFolder).
 $guestOldTarget = "$guestHome\AppData\Local\Programs\CodeWiki"
 $guestNewTarget = $guestTarget
 $guestRepo = "$guestHome\repos\cw-core"
+# -PreviousPackage: the package under test installs under the old names, and every helper from here on,
+# the install folder, the app, the CLI and the data folders, follows them.
+if ($PreviousPackage) { Use-OldNames }
 # A user variable: every program the pass starts, the app's backend and an
 # agent's bridge included, then names its reports' environment (cw_telemetry).
 # A guest whose screen turns itself off shows black frames (02-after-install and 03-cli of the
@@ -1192,13 +1276,19 @@ Invoke-WebRequest -UseBasicParsing '$base/$bridgeName.sha256' -OutFile (Join-Pat
 }
 
 # ---------------------------------------------------------------- C, install
+# The programs a package holds: the three of CodeLore and the three shims of the old names, or with
+# -PreviousPackage the three of the old names, which are all that 0.10.x has.
+function Get-PackagePrograms {
+    if ($PreviousPackage) { @("$($script:CliProgram).exe", "$($script:McpProgram).exe", "$($script:AppProgram).exe") }
+    else { @("codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") }
+}
 Test-Case "C1" "Unpack the zip" "Expand-Archive in Windows PowerShell 5.1 gives every entry of the package" {
     $run = Invoke-GuestScript -Script @"
 Expand-Archive -Path '$guestZip' -DestinationPath '$guestUnpacked' -Force
 Get-ChildItem '$guestUnpacked' | ForEach-Object { `$_.Name }
 "@
     $names = @($run.Output -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    $needed = "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "LICENSE", "NOTICE", "install.ps1", "uninstall.ps1", "install.cmd", "uninstall.cmd", "plugins"
+    $needed = @(Get-PackagePrograms) + @("LICENSE", "NOTICE", "install.ps1", "uninstall.ps1", "install.cmd", "uninstall.cmd", "plugins")
     $missing = @($needed | Where-Object { $names -notcontains $_ })
     Add-Result -Id "C1" -Title "Unpack the zip" -Expect "every entry of the package" -Status $(if ($missing) { "fail" } else { "pass" }) `
         -Observed "unpacked: $($names -join ', ')" -Output $run.Output
@@ -1208,14 +1298,16 @@ function Test-Installed {
     param($Probe)
     $files = @($Probe.install.files | ForEach-Object { $_.path })
     $problems = @()
-    foreach ($exe in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "uninstall.ps1", "uninstall.cmd", "LICENSE", "NOTICE", "plugins") {
+    foreach ($exe in @(Get-PackagePrograms) + @("uninstall.ps1", "uninstall.cmd", "LICENSE", "NOTICE", "plugins")) {
         if ($files -notcontains $exe) { $problems += "missing $exe" }
     }
     if ($Probe.userPath.targetCount -ne 1) { $problems += "user PATH holds the folder $($Probe.userPath.targetCount) times" }
-    if (-not $Probe.shortcut) { $problems += "no Start menu shortcut CodeLore.lnk" }
-    elseif ($Probe.shortcut.target -ne "$guestTarget\codelore-app.exe") { $problems += "shortcut points at $($Probe.shortcut.target)" }
+    # The package of the old names makes CodeWiki.lnk (the probe's shortcutOld), the candidate CodeLore.lnk.
+    $shortcut = if ($PreviousPackage) { $Probe.shortcutOld } else { $Probe.shortcut }
+    if (-not $shortcut) { $problems += "no Start menu shortcut $($script:ProductName).lnk" }
+    elseif ($shortcut.target -ne "$guestTarget\$($script:AppProgram).exe") { $problems += "shortcut points at $($shortcut.target)" }
     # Started in the profile, the app once took the profile as its repository.
-    elseif ($Probe.shortcut.workingDirectory -ne $guestTarget) { $problems += "shortcut starts in $($Probe.shortcut.workingDirectory)" }
+    elseif ($shortcut.workingDirectory -ne $guestTarget) { $problems += "shortcut starts in $($shortcut.workingDirectory)" }
     $problems
 }
 
@@ -1236,7 +1328,7 @@ Test-Case "C5" "install.cmd, as README says" "installs under the policy Windows 
     $problems = Test-Installed $probe
     Add-Result -Id "C5" -Title "install.cmd, as README says" -Expect "programs, PATH entry and shortcut in place" `
         -Status $(if ($problems -or $run.ExitCode -ne 0) { "fail" } else { "pass" }) -Output ($run.Stdout + "`n" + $run.Stderr).Trim() `
-        -Observed "exit $($run.ExitCode); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); shortcut working directory $($probe.shortcut.workingDirectory)"
+        -Observed "exit $($run.ExitCode); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); shortcut working directory $(if ($PreviousPackage) { $probe.shortcutOld.workingDirectory } else { $probe.shortcut.workingDirectory })"
 }
 
 Test-Case "C2b" "install.ps1 by right-click, Run with PowerShell" "installs" {
@@ -1373,14 +1465,15 @@ $shim = & cmd.exe /c "codewiki --version" 2>&1
 
 $noteName = $null
 Test-Case "D2" "Generate a wiki without git" "init and update succeed; a second update changes no note" {
+    $cli = $script:CliProgram
     $run = Invoke-GuestScript -TimeoutSec 600 -Script @"
 Set-Location '$guestRepo'
-& codelore init 2>&1
+& $cli init 2>&1
 "init exit: `$LASTEXITCODE"
-& codelore update 2>&1
+& $cli update 2>&1
 "update exit: `$LASTEXITCODE"
 `$before = Get-ChildItem obsidian -Recurse -File -Filter *.md | Get-FileHash
-& codelore update 2>&1
+& $cli update 2>&1
 "second update exit: `$LASTEXITCODE"
 `$after = Get-ChildItem obsidian -Recurse -File -Filter *.md | Get-FileHash
 "notes: `$(@(`$after).Count)"
@@ -1419,7 +1512,7 @@ function Get-Registered {
 # The repository the app shows, from what its log says since it last started.
 # The window's own title is always "CodeLore"; the name is drawn in the app.
 function Get-OpenedRepo {
-    $run = Invoke-GuestScript -InProcess -Script "Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'started with|repository: ' | ForEach-Object { `$_.Line }"
+    $run = Invoke-GuestScript -InProcess -Script "Get-Content `"`$env:LOCALAPPDATA\$($script:DataFolder)\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'started with|repository: ' | ForEach-Object { `$_.Line }"
     $lines = @($run.Output -split "`n" | Where-Object { $_.Trim() })
     $start = -1
     for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "started with") { $start = $i } }
@@ -1454,7 +1547,7 @@ Test-Case "E1" "Start the app from the Start menu" "a CodeLore window opens on H
     $registered = @(Get-Registered $probe)
     Add-Result -Id "E1" -Title "Start the app from the Start menu" -Expect "a window on Home; no folder registered" `
         -Status $(if ($window -and $registered.Count -eq 0) { "pass" } else { "fail" }) -Shots @($search, $shot) `
-        -Observed "codelore-app processes: $($app.Count), with a window: $($window.Count), title '$($window.title -join ',')'; backend processes: $($backend.Count), backend has its own window: $(@($backend | Where-Object { $_.hasWindow }).Count -gt 0), console hosts under CodeLore programs: $($probe.consoles.Count); repositories registered: $($probe.backend.repos)"
+        -Observed "$($script:AppProgram) processes: $($app.Count), with a window: $($window.Count), title '$($window.title -join ',')'; backend processes: $($backend.Count), backend has its own window: $(@($backend | Where-Object { $_.hasWindow }).Count -gt 0), console hosts under CodeLore programs: $($probe.consoles.Count); repositories registered: $($probe.backend.repos)"
 }
 
 Test-Case "P1" "Idle processor use, motion as installed" "an idle window leaves the processors idle" {
@@ -2259,22 +2352,22 @@ function Save-MidwayBurst {
 # expression without quotes).
 function Get-AppLogSince {
     param([int]$Mark, [string]$Pattern = ".")
-    $run = Invoke-GuestScript -InProcess -Script "@(Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue) | Select-Object -Skip $Mark | Select-String -Pattern '$Pattern' | ForEach-Object { `$_.Line }"
+    $run = Invoke-GuestScript -InProcess -Script "@(Get-Content `"`$env:LOCALAPPDATA\$($script:DataFolder)\logs\app.log`" -ErrorAction SilentlyContinue) | Select-Object -Skip $Mark | Select-String -Pattern '$Pattern' | ForEach-Object { `$_.Line }"
     @($run.Output -split "`r?`n" | Where-Object { $_.Trim() })
 }
 
 # The backend that backend.json names: its pid, whether it runs and what its
 # health route answers (0 for no answer). Null without a backend.json.
 function Get-GuestBackendState {
-    $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script @'
-$file = Join-Path $env:LOCALAPPDATA 'CodeLore\backend.json'
+    $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script (@'
+$file = Join-Path $env:LOCALAPPDATA '{{DATA}}\backend.json'
 if (-not (Test-Path $file)) { 'backend=none'; return }
 $json = Get-Content $file -Raw | ConvertFrom-Json
 $alive = [bool](Get-Process -Id $json.pid -ErrorAction SilentlyContinue)
 $health = 0
 try { $health = [int](Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 "$($json.url)/v1/health").StatusCode } catch { }
 "backend=$($json.pid);$alive;$health"
-'@
+'@).Replace('{{DATA}}', $script:DataFolder)
     if ($run.Output -match 'backend=(\d+);(True|False);(\d+)') {
         [pscustomobject]@{ Pid = [int]$Matches[1]; Alive = $Matches[2] -eq "True"; Health = [int]$Matches[3] }
     }
@@ -2306,7 +2399,7 @@ function Start-GuestBackendOutside {
 
 # End the backend the way a crash would: no request, no clean-up.
 function Stop-GuestBackend {
-    Invoke-GuestScript -Script 'Get-Process codelore -ErrorAction SilentlyContinue | Stop-Process -Force' | Out-Null
+    Invoke-GuestScript -Script "Get-Process $($script:CliProgram) -ErrorAction SilentlyContinue | Stop-Process -Force" | Out-Null
     Wait-ScreenSettled -TimeoutSec 1
 }
 
@@ -2873,11 +2966,11 @@ function Get-GuestUtcNow {
 
 # The processes `codelore serve` of the guest, the backends: their process ids, sorted.
 function Get-GuestServe {
-    $run = Invoke-GuestScript -TimeoutSec 60 -Script @'
-$serve = @(Get-CimInstance Win32_Process -Filter "Name = 'codelore.exe'" -ErrorAction SilentlyContinue |
+    $run = Invoke-GuestScript -TimeoutSec 60 -Script (@'
+$serve = @(Get-CimInstance Win32_Process -Filter "Name = '{{CLI}}.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -match '\sserve(\s|$)' } | ForEach-Object { $_.ProcessId } | Sort-Object)
 "serve=$($serve -join ',')"
-'@
+'@).Replace('{{CLI}}', $script:CliProgram)
     # Empty output is a script that did not run, never "no backend".
     if ($run.Output -notmatch '(?m)^serve=([\d,]*)') { throw "could not list the backends of the guest: $($run.Output) $($run.Stderr)" }
     @($Matches[1] -split ',' | Where-Object { $_ } | ForEach-Object { [int]$_ })
@@ -2924,6 +3017,40 @@ function Start-BackendCase {
     $state
 }
 
+# What the helper's samples (guest\suspend.ps1: "<time> sample serve=<pids>", a line every half second
+# while it holds the backend and after) say about the backends of the guest, for -PreviousPackage:
+# which backends other than the held one (-HeldPid) were ever alive, when the first of them was first
+# seen (seconds after the first sample), how many backends were alive at once at most, in how many
+# samples two or more were, and whether the held backend was still alive in the last sample (never
+# stopped). Samples is 0 when the log holds none.
+function Get-ServeEvidence {
+    param([string]$Text, [Parameter(Mandatory)][int]$HeldPid)
+    $lines = @($Text -split "`r?`n" | Where-Object { $_ -match "^\S+ sample serve=" })
+    $others = [System.Collections.Generic.List[int]]::new()
+    $firstAt = $null
+    $firstSeen = -1
+    $start = $null
+    $most = 0
+    $together = 0
+    $heldLast = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $stamp = ($lines[$i] -split " ", 2)[0]
+        $when = try { [DateTimeOffset]::Parse($stamp, [System.Globalization.CultureInfo]::InvariantCulture) } catch { $null }
+        if ($i -eq 0) { $start = $when }
+        $listed = @(($lines[$i] -replace "^\S+ sample serve=", "").Trim() -split "," | Where-Object { $_ } | ForEach-Object { [int]$_ })
+        $most = [math]::Max($most, $listed.Count)
+        if ($listed.Count -ge 2) { $together += 1 }
+        foreach ($listedPid in $listed) {
+            if ($listedPid -ne $HeldPid -and -not $others.Contains($listedPid)) {
+                $others.Add($listedPid)
+                if ($firstSeen -lt 0) { $firstSeen = $i; if ($when -and $start) { $firstAt = [math]::Round(($when - $start).TotalSeconds, 1) } }
+            }
+        }
+        $heldLast = $listed -contains $HeldPid
+    }
+    [pscustomobject]@{ Samples = $lines.Count; Others = @($others); FirstSample = $firstSeen; FirstAtSec = $firstAt; MostAtOnce = $most; TwoOrMore = $together; HeldInLast = $heldLast }
+}
+
 Test-Case "BK1" "A busy backend is waited for, not replaced" "the backend is held for 10 s: the banner 'Backend busy, waiting for it to answer…' over the page and 'Backend busy' in the tray; then the same backend, the only codelore serve, answers again and the app works" {
     $before = Start-BackendCase
     $serves = @(Get-GuestServe)
@@ -2936,7 +3063,7 @@ Test-Case "BK1" "A busy backend is waited for, not replaced" "the backend is hel
     $held = $script:bk1Held
     # The tray's tooltip while the backend is still held (a best effort: it needs the icon to be reachable).
     $found = @(try { Get-GuestTrayIcons -Like "*" } catch { @() })
-    $icons = @($found | Where-Object { $_.Name -match "CodeLore|Backend" })
+    $icons = @($found | Where-Object { $_.Name -match "$($script:ProductName)|Backend" })
     $tooltip = "$(($icons | Select-Object -First 1).Name)"
     Set-GuestSuspendRelease $held
     $released = Wait-Until -What "the helper has put the backend back" -TimeoutSec 60 -IntervalMs 1000 { (Read-GuestSuspendLog $held) -match "released" }
@@ -2960,9 +3087,25 @@ Test-Case "BK1" "A busy backend is waited for, not replaced" "the backend is hel
     if ((Get-App $probe).Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count)" }
     if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) { $problems += "cw-core is no longer registered" }
     if ($icons.Count -ge 1 -and $tooltip -notlike "*Backend busy*") { $problems += "the tray's tooltip while the backend was held: '$tooltip'" }
-    Add-Result -Id "BK1" -Title "A busy backend is waited for, not replaced" -Expect "held for at least 10 s: the log says 'the backend is busy' and later 'the backend answers again'; the tray's tooltip says 'Backend busy'; backend $($before.Pid) is still the only codelore serve and answers; no replacement" `
-        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($sheet, $shot) -Output ((Read-GuestSuspendLog $held) + "`n--- app.log`n" + ($lines -join "`n")).Trim() `
-        -Observed "backend $($before.Pid) held with NtSuspendProcess: log 'busy' $busy, 'answers again' $([bool]$answers); tray tooltip while held: '$tooltip' ($($icons.Count) icons); after: backend $(if ($after) { "$($after.Pid) health $($after.Health)" } else { 'none' }), codelore serve processes $($serves2 -join ','), app processes $((Get-App $probe).Count); $(if ($problems) { $problems -join '; ' } else { 'waited for, kept' }); read the contact sheet (a frame a second): first the page of Home as usual, then, once the backend is held, the warning line 'Backend busy, waiting for it to answer…' above the page, and no 'Backend not reachable' line and no toast about a lost backend; the last picture is the page with no banner"
+    $helperLog = Read-GuestSuspendLog $held
+    # -PreviousPackage: why the case fails on the previous release. The banner and the tray text are not
+    # in 0.10.0 and prove nothing about the bug; what proves it is what the sampler saw while the
+    # backend was held: a second backend started (the app took the busy one for lost), and the first was
+    # never stopped, so two were alive at once. A line of its own, judged on that alone.
+    $previousNote = ""
+    if ($PreviousPackage) {
+        $evidence = Get-ServeEvidence -Text $helperLog -HeldPid $before.Pid
+        $secondStarted = $evidence.Others.Count -gt 0
+        $bugText = if ($evidence.Samples -eq 0) { "the helper's log holds no sample of the backends, so nothing can be said" }
+        else { "while backend $($before.Pid) was held ($($evidence.Samples) samples, about half a second apart) $(if ($secondStarted) { "a second backend started: $($evidence.Others -join ', '), first seen $($evidence.FirstAtSec) s into the hold" } else { 'no other backend started' }); at most $($evidence.MostAtOnce) backends alive at once, $($evidence.TwoOrMore) samples with two or more; the held backend $($before.Pid) was $(if ($evidence.HeldInLast) { 'still alive in the last sample, never stopped' } else { 'not in the last sample' }); after the release the guest's backends were: $(if ($serves2) { $serves2 -join ', ' } else { 'none' })" }
+        Add-Result -Id "BK1-backends" -Title "A busy backend is not answered with a second backend" -Expect "the busy backend is the only backend at every sample while it is held (0.10.0 started a second one and never stopped the first)" `
+            -Status $(if ($evidence.Samples -gt 0 -and -not $secondStarted -and $serves2.Count -eq 1 -and $serves2[0] -eq $before.Pid) { "pass" } else { "fail" }) -Output $helperLog `
+            -Observed "PREVIOUS PACKAGE, a failure is expected: $bugText"
+        $previousNote = "PREVIOUS PACKAGE, a failure is expected (the banner and the tray text below are not in that release; the bug itself is the line BK1-backends): "
+    }
+    Add-Result -Id "BK1" -Title "A busy backend is waited for, not replaced" -Expect "held for at least 10 s: the log says 'the backend is busy' and later 'the backend answers again'; the tray's tooltip says 'Backend busy'; backend $($before.Pid) is still the only $($script:CliProgram) serve and answers; no replacement" `
+        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($sheet, $shot) -Output ($helperLog + "`n--- app.log`n" + ($lines -join "`n")).Trim() `
+        -Observed "${previousNote}backend $($before.Pid) held with NtSuspendProcess: log 'busy' $busy, 'answers again' $([bool]$answers); tray tooltip while held: '$tooltip' ($($icons.Count) icons); after: backend $(if ($after) { "$($after.Pid) health $($after.Health)" } else { 'none' }), codelore serve processes $($serves2 -join ','), app processes $((Get-App $probe).Count); $(if ($problems) { $problems -join '; ' } else { 'waited for, kept' }); read the contact sheet (a frame a second): first the page of Home as usual, then, once the backend is held, the warning line 'Backend busy, waiting for it to answer…' above the page, and no 'Backend not reachable' line and no toast about a lost backend; the last picture is the page with no banner"
     Stop-GuestApp
 }
 
@@ -2982,7 +3125,8 @@ Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held
     }
     $held = $script:bk2Held
     $after = Wait-NewBackend -Not $before.Pid -TimeoutSec 60
-    $done = Wait-Until -What "the helper has ended its sampling" -TimeoutSec 120 -IntervalMs 2000 { (Read-GuestSuspendLog $held) -match "(?m)\sdone\s*$" }
+    # The previous package never stops the old backend, and the burst above ends a few seconds in, when a second one answers: the helper then still has its 200 s and its tail to go.
+    $done = Wait-Until -What "the helper has ended its sampling" -TimeoutSec $(if ($PreviousPackage) { 280 } else { 120 }) -IntervalMs 2000 { (Read-GuestSuspendLog $held) -match "(?m)\sdone\s*$" }
     $text = Read-GuestSuspendLog $held
     Hold-For 1.5 -Reason "the banner leaves with an animation"
     $shot = Shot "backend-replaced"
@@ -3018,9 +3162,26 @@ Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held
     if (-not ($lines | Where-Object { $_ -match "stopping the backend at .*, which was replaced" })) { $problems += "the app's log never said it stopped the replaced backend" }
     if ((Get-App $probe).Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count)" }
     if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) { $problems += "cw-core is no longer registered" }
-    Add-Result -Id "BK2" -Title "A backend that hangs for good is replaced, one at a time" -Expect "backend $($before.Pid) held for 200 s: the app logs that it stopped answering and that it stops the replaced backend; a new backend answers; from the first sample that names it the old one is gone and two are never alive again; one codelore serve is left" `
+    # -PreviousPackage: why the case fails on the previous release, from the sampler alone (the log lines
+    # "stopped answering" and "which was replaced" are not in 0.10.0): a second backend started while
+    # the first was held, and the first was never stopped, so two were alive at once, to the end.
+    $previousNote = ""
+    if ($PreviousPackage) {
+        $evidence = Get-ServeEvidence -Text $text -HeldPid $before.Pid
+        $secondStarted = $evidence.Others.Count -gt 0
+        $bugText = if ($evidence.Samples -eq 0) { "the helper's log holds no sample of the backends, so nothing can be said" }
+        else { "while backend $($before.Pid) was held for 200 s ($($evidence.Samples) samples, about half a second apart) $(if ($secondStarted) { "a second backend started: $($evidence.Others -join ', '), first seen $($evidence.FirstAtSec) s into the hold" } else { 'no other backend started' }); at most $($evidence.MostAtOnce) backends alive at once, $($evidence.TwoOrMore) samples with two or more; the helper $(if ($gone) { "found the held backend $($before.Pid) gone, stopped while held" } else { "never found the held backend $($before.Pid) gone: nothing stopped it" }); the held backend was $(if ($evidence.HeldInLast) { 'still alive in the last sample' } else { 'not in the last sample' }); the guest's backends at the end: $(if ($serves2) { $serves2 -join ', ' } else { 'none' })" }
+        # The bug: two alive at once (a second one started and the first not stopped), judged on the samples
+        # alone. The candidate ends the old one first: its samples never hold two after the new one's first.
+        $bugged = $secondStarted -and ($evidence.HeldInLast -or -not $gone)
+        Add-Result -Id "BK2-backends" -Title "A hung backend is stopped before another starts" -Expect "the hung backend is gone from the first sample that names the new one, and two backends are never alive again (0.10.0 started a second one and never stopped the first)" `
+            -Status $(if ($evidence.Samples -gt 0 -and -not $bugged -and $secondStarted) { "pass" } else { "fail" }) -Output $text `
+            -Observed "PREVIOUS PACKAGE, a failure is expected: $bugText"
+        $previousNote = "PREVIOUS PACKAGE, a failure is expected (the log lines checked below are not in that release; the bug itself is the line BK2-backends): "
+    }
+    Add-Result -Id "BK2" -Title "A backend that hangs for good is replaced, one at a time" -Expect "backend $($before.Pid) held for 200 s: the app logs that it stopped answering and that it stops the replaced backend; a new backend answers; from the first sample that names it the old one is gone and two are never alive again; one $($script:CliProgram) serve is left" `
         -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($sheet, $shot) -Output ($text + "`n--- app.log`n" + ($lines -join "`n")).Trim() `
-        -Observed "backend $($before.Pid) held with NtSuspendProcess for 200 s; new backend $(if ($after) { "$($after.Pid), health $($after.Health)" } else { 'none' }); $($samples.Count) samples, the new one first seen in sample $first (that sample names $together backends), samples after it with two backends: $twoAfter, with the old one: $oldAfter; the old one ended while held: $gone; backends at the end: $($serves2 -join ','); $(if ($problems) { $problems -join '; ' } else { 'replaced, one at a time' }); read the contact sheet (a frame each 15 s): the banner 'Backend busy, waiting for it to answer…' above the page from the first frames on, and in the last ones the page without it, on the same repository"
+        -Observed "${previousNote}backend $($before.Pid) held with NtSuspendProcess for 200 s; new backend $(if ($after) { "$($after.Pid), health $($after.Health)" } else { 'none' }); $($samples.Count) samples, the new one first seen in sample $first (that sample names $together backends), samples after it with two backends: $twoAfter, with the old one: $oldAfter; the old one ended while held: $gone; backends at the end: $($serves2 -join ','); $(if ($problems) { $problems -join '; ' } else { 'replaced, one at a time' }); read the contact sheet (a frame each 15 s): the banner 'Backend busy, waiting for it to answer…' above the page from the first frames on, and in the last ones the page without it, on the same repository"
     Stop-GuestApp
 }
 
@@ -4380,7 +4541,7 @@ function Add-PvProposal {
     if ($Sync) { Invoke-Cli $Dir @('update') }
 }
 '@
-function Get-PvGuestScript { $pvGuest.Replace('{{EXE}}', "$guestTarget\codelore.exe") }
+function Get-PvGuestScript { $pvGuest.Replace('{{EXE}}', "$guestTarget\$($script:CliProgram).exe") }
 
 # The crate of the window cases PV1 to PV3, made once and taken away after the last of them
 # that runs (the way HS1 to HS3 share their projects). The app registers it when it opens it.
@@ -8357,7 +8518,7 @@ $seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
 "update peak MB: $([int]($peak / 1MB))"
 "notes: $(@(Get-ChildItem (Join-Path $dir 'obsidian') -Recurse -File -Filter '*.md' -ErrorAction SilentlyContinue).Count)"
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $dir).Replace('{{COUNT}}', "$Files").Replace('{{EXE}}', "$guestTarget\codelore.exe"))
+'@).Replace('{{DIR}}', $dir).Replace('{{COUNT}}', "$Files").Replace('{{EXE}}', "$guestTarget\$($script:CliProgram).exe"))
         $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
         $seconds = if ((& $line "update seconds") -match '^[\d\.]+$') { [double](& $line "update seconds") } else { -1 }
         $peak = if ((& $line "update peak MB") -match '^\d+$') { [int](& $line "update peak MB") } else { -1 }
@@ -8367,9 +8528,15 @@ $global:LASTEXITCODE = 0
         $heavy = $BudgetMb -gt 0 -and ($peak -le 0 -or $peak -gt $BudgetMb)
         $status = if ($seconds -lt 0 -or $exit -ne "0" -or $late -or $heavy) { "fail" } elseif ($BudgetSeconds -gt 0 -or $BudgetMb -gt 0) { "pass" } else { "note" }
         $limits = @(@($(if ($BudgetSeconds -gt 0) { "within $BudgetSeconds s" }), $(if ($BudgetMb -gt 0) { "in at most $BudgetMb MB of memory" })) | Where-Object { $_ }) -join " and "
+        # -PreviousPackage: the previous release is expected to fail this case, and the reader must see why
+        # at once: the measured peak against the budget, in words (0.10.0: 1.6 GB at 8,000 files).
+        $previousNote = if ($PreviousPackage) {
+            $against = if ($BudgetMb -le 0) { "no memory budget is set" } elseif ($peak -le 0) { "the peak was not read, so it fails the budget of $BudgetMb MB" } elseif ($peak -gt $BudgetMb) { "$peak MB against the budget of $BudgetMb MB: $($peak - $BudgetMb) MB OVER it, the bug of the previous release (the test map grew with tests times files)" } else { "$peak MB against the budget of $BudgetMb MB: WITHIN it, so this case does not catch the bug on this package" }
+            "PREVIOUS PACKAGE, a failure is expected: $against. "
+        } else { "" }
         Add-Result -Id $Id -Title $Title -Expect "update of $Files files finishes with exit 0$(if ($limits) { " $limits" } else { ' (no budget set: the time and the memory are recorded)' })" `
             -Status $status -Output $run.Output `
-            -Observed "$Files source files in folders of 50 (each importing two lower ones), src/index.ts re-exporting all of them and $([int][math]::Floor($Files / 4)) test files importing it; 'codelore update' exit $exit in $seconds s with a peak of $peak MB ($(& $line 'files written')); $(& $line 'notes') notes written; budget: $(if ($limits) { $limits } else { 'none: set -ScanBudgetSeconds from the time measured on the fixed build' })"
+            -Observed "${previousNote}$Files source files in folders of 50 (each importing two lower ones), src/index.ts re-exporting all of them and $([int][math]::Floor($Files / 4)) test files importing it; '$($script:CliProgram) update' exit $exit in $seconds s with a peak of $peak MB ($(& $line 'files written')); $(& $line 'notes') notes written; budget: $(if ($limits) { $limits } else { 'none: set -ScanBudgetSeconds from the time measured on the fixed build' })"
     } finally {
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
     }

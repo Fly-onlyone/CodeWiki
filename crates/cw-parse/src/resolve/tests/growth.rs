@@ -159,3 +159,61 @@ fn the_walk_one_question_at_a_time_sees_what_the_whole_walk_sees() {
         }
     }
 }
+
+/// A Python package as `pyproject` lays one out: `scale/__init__.py` globs
+/// each of `packages` packages, each package's `__init__.py` globs its
+/// `per` modules, each module imports a name of another by its full path,
+/// and a test module per package imports a name from the top.
+fn python_package(packages: usize, per: usize) -> World {
+    let mut w = World::default();
+    w.module("scale", &[]);
+    for p in 0..packages {
+        let package = format!("scale::s{p}");
+        w.module(&package, &[]);
+        w.glob("scale", &package);
+        for i in p * per..(p + 1) * per {
+            let module = format!("{package}::m{i}");
+            w.module(&module, &[&format!("f{i}")]);
+            w.glob(&package, &module);
+            w.import(&module, "f1", "scale::s0::m1::f1");
+        }
+        let k = p * per + per / 2;
+        let test = format!("tests::t{p}");
+        w.module(&test, &[]);
+        w.import(&test, &format!("f{k}"), &format!("scale::f{k}"));
+    }
+    w
+}
+
+#[test]
+fn names_imported_from_the_top_of_a_python_package_cost_a_few_steps_each() {
+    for packages in [FEW_GLOBS + 16, 2 * (FEW_GLOBS + 16)] {
+        let w = python_package(packages, 10);
+        let r = w.resolver();
+        r.glob_steps.set(0);
+        for p in 0..packages {
+            let k = p * 10 + 5;
+            let hit = r.lookup(&[format!("f{k}")], &format!("tests::t{p}"), None);
+            let wanted = format!("scale::s{p}::m{k}::f{k}");
+            assert_eq!(hit.map(|s| s.qualified.as_str()), Some(wanted.as_str()));
+        }
+        // A target that may provide any name is tried for every name: each
+        // package, and each module in it, before the one that has it.
+        let steps = r.glob_steps.get();
+        assert!(
+            steps <= 4 * packages,
+            "{steps} glob targets tried for {packages} names"
+        );
+        // The same answers as trying every target, from the barrel, from a
+        // package and from a test, for names that exist and one that does not.
+        let mut names: Vec<String> = (0..packages * 10)
+            .step_by(37)
+            .map(|i| format!("f{i}"))
+            .collect();
+        names.extend(["s3", "m5", "missing"].map(String::from));
+        for module in ["scale", "scale::s2", "tests::t1"] {
+            answers_in_both_modes(&w, module, &names);
+        }
+    }
+    assert!(assert_same_answers(&python_package(6, 3), &[]) > 20);
+}

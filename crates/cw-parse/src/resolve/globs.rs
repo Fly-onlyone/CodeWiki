@@ -40,11 +40,22 @@ impl<'a> Resolver<'a> {
     /// Whether the glob target `g` may provide a name that no symbol, import
     /// or glob below it shows: some module on the way to it imports or
     /// globs there, so `g` can lead anywhere.
+    ///
+    /// A glob of a module on the way is not searched for the next segment
+    /// when that segment is an item of the module ([`Self::resolve_abs`]):
+    /// a Python package globs its own subpackages (`from .sub import *` in
+    /// `scale/__init__.py`), and taking that glob for a way out made every
+    /// subpackage and module below it open, so that each name imported from
+    /// the top tried every target before its own.
     pub(super) fn leads_anywhere(&self, g: &[String]) -> bool {
         let mut prefix = String::new();
         for (j, segment) in g.iter().enumerate() {
             if j > 0 && !self.is_opaque(&prefix) {
-                if self.globs.contains_key(&prefix) {
+                if self.globs.contains_key(&prefix)
+                    && !self
+                        .symbols
+                        .contains_key(format!("{prefix}::{segment}").as_str())
+                {
                     return true;
                 }
                 if self

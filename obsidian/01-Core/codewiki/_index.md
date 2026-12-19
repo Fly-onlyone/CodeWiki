@@ -8,7 +8,7 @@ tags: [moc, core, codewiki]
 
 ## Notes
 
-- [[CodeWiki (codewiki-python)]] — Python package `CodeWiki (codewiki-python)` with 2 modules.
+- [[CodeWiki]] — Python package `CodeWiki` with 2 modules.
 
 ## Folders
 

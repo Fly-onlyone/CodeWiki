@@ -31,7 +31,7 @@ tags: [moc, core, codelore-app]
 - [[Find Module]] — finding text: where a query occurs in a string, ignoring case.
 - [[Fonts Module]] — fonts bundled in the binary.
 - [[Glass Module]] — glass: how see-through each surface is.
-- [[Graph Module (codewiki-app)]] — geometry of the dependency graph view.
+- [[Graph Module (codelore-app)]] — geometry of the dependency graph view.
 - [[Icons Module]] — icons, and the asset source that serves them.
 - [[Identity Module]] — the name and the icon Windows shows above the app's notifications.
 - [[Illustration Module]] — native renderer for the pictures of a note.

@@ -39,10 +39,10 @@ Then the `Run` methods: `carry` calls the move logic of [[Moves Module]]. `descr
 - [[Generate Module]] — uses `KeptGone`, `TEMPLATE_VERSION`, `lint_breakdown`, `write_note`
 - [[Proposal Module]] — uses `Retired`, `create_retire`, `list`, `supersede`
 - [[VaultMeta]] — uses `VaultMeta`, `live_notes`, `registry`, `save`
+- [[Moves Module]] — uses `carry_moves`, `follow_units`, `requalify_names`
 - [[Registry]] — uses `Registry`, `new`, `reserve`
 - [[Lint Module]] — uses `link_resolution_rate`, `lint`
 - [[Adopt Module]] — uses `planned_path`, `read_optional`
-- [[Moves Module]] — uses `carry_moves`, `follow_units`
 
 ## Used by
 

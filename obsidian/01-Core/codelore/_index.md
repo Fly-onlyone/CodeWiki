@@ -10,7 +10,7 @@ tags: [moc, core, codelore]
 
 - [[Agents Module]] — `codelore agents`: the folders kept from coding agents.
 - [[codelore]] — CodeLore command line and backend server.
-- [[Commands Module (codewiki)]] — one handler for each subcommand that works on a repository, and the dispatch to them.
+- [[Commands Module (codelore)]] — one handler for each subcommand that works on a repository, and the dispatch to them.
 - [[Hook Module]] — the three hooks of a coding agent's lifecycle, `codelore hook ...`, and what they share.
 - [[HookPlace]] — where a hook runs.
 - [[Serve Module]] — `codelore serve`: run the backend HTTP server.

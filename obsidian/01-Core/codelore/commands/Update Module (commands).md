@@ -38,7 +38,7 @@ This module is the command line handler of `codelore init` and `codelore update`
 
 ## Used by
 
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

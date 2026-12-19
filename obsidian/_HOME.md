@@ -37,7 +37,7 @@ A graph-linked tour of the codebase. **Start with the architecture flows**, then
 - [[01-Core/cw-wiki/_index|cw-wiki/]] — concept selection and wiki generation pipeline for CodeLore.
 - [[01-Core/legacy-names/_index|legacy-names/]] — programs under CodeLore's old CodeWiki names, which start the CodeLore program of the same role.
 - [[01-Core/openui-lang/_index|openui-lang/]] — parser and static evaluator for OpenUI Lang.
-- [[01-Core/codewiki/_index|CodeWiki/]] — Python package `CodeWiki (codewiki-python)` with 2 modules.
+- [[01-Core/codewiki/_index|CodeWiki/]] — Python package `CodeWiki` with 2 modules.
 - [[01-Core/codewiki-files/_index|CodeWiki/]] — PowerShell and Batch source of the repository with 38 source files, mapped at file level.
 
 ## 🔌 External Integrations

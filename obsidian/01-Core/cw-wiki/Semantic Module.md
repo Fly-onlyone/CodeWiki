@@ -70,7 +70,7 @@ And 11 more items.
 - [[Service Module]] — from `index_notes`, `reindex`
 - [[Slot]] — from `configure`, `get`
 - [[cw-wiki]] — from `no_model_server`
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 - [[Commands Module (commands)]] — from `search`
 
 ## Tested by

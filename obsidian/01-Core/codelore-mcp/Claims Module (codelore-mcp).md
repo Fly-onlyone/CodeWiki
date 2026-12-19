@@ -2,7 +2,7 @@
 tags: [core, codelore-mcp, module]
 ---
 
-# Claims Module (codewiki-mcp)
+# Claims Module (codelore-mcp)
 
 > The ids this bridge lists notes under, and the notes each id holds.
 

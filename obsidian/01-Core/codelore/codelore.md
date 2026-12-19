@@ -33,7 +33,7 @@ The argument list is declared with `clap` in this crate's root. The work of each
 Modules:
 
 - [[Agents Module]] — `codelore agents`: the folders kept from coding agents.
-- [[Commands Module (codewiki)]] — one handler for each subcommand that works on a repository, and the dispatch to them.
+- [[Commands Module (codelore)]] — one handler for each subcommand that works on a repository, and the dispatch to them.
 - [[Hook Module]] — the three hooks of a coding agent's lifecycle, `codelore hook ...`, and what they share.
 - [[Serve Module]] — `codelore serve`: run the backend HTTP server.
 
@@ -59,7 +59,7 @@ Defined at the crate root:
 ## Used by
 
 - [[Agents Module]] — from `run`
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

@@ -54,7 +54,7 @@ Then `run` does these steps:
 ## Used by
 
 - [[codelore]] — from `main`
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

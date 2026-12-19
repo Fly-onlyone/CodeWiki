@@ -28,7 +28,7 @@ This file draws the dependency graph page of the app: a canvas of nodes and edge
 
 ## Depends on
 
-- [[Graph Module (codewiki-app)]] — uses `Camera`, `DETAIL_LIMIT`, `GraphData`, `cell_size`
+- [[Graph Module (codelore-app)]] — uses `Camera`, `DETAIL_LIMIT`, `GraphData`, `cell_size`
 
 ## Used by
 

@@ -32,7 +32,7 @@ Members:
 
 ## Depends on
 
-- [[Claims Module (codewiki-mcp)]] — uses `agent_id`, `held_key`
+- [[Claims Module (codelore-mcp)]] — uses `agent_id`, `held_key`
 - [[Format Module]] — uses `field`, `rows`
 
 ## Used by
@@ -54,4 +54,4 @@ No test file reaches this code within three steps.
 ## See also
 
 - [[_index]]
-- [[Claims Module (codewiki-mcp)]]
+- [[Claims Module (codelore-mcp)]]

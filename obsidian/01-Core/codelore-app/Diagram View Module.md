@@ -16,7 +16,7 @@ A note narrows a wide diagram to the width of its column, and the labels become 
 
 ## How it works
 
-The viewer keeps a `Camera` from [[Graph Module (codewiki-app)]]. The diagram is the world, one unit per pixel of its natural size, with the origin at its top left corner. The stage is the viewer's area. Every function takes the image size and the stage size and returns or changes the camera.
+The viewer keeps a `Camera` from [[Graph Module (codelore-app)]]. The diagram is the world, one unit per pixel of its natural size, with the origin at its top left corner. The stage is the viewer's area. Every function takes the image size and the stage size and returns or changes the camera.
 
 - `fit` shows the whole diagram inside a margin of 24 units, never larger than its natural size. `actual` shows 100 percent. Both call `placed`, which centres the diagram along an axis it fits in and starts at its beginning along an axis it does not.
 - `zoom_by` zooms by a factor between 0.1 and 4.0, keeping the point under the pointer fixed. The wheel gives a factor from `WHEEL` per pixel of travel, the buttons and `+` and `-` use `STEP`.
@@ -49,7 +49,7 @@ After a zoom the app draws the diagram again for the viewer. `sharp_scale` picks
 
 ## Depends on
 
-- [[Graph Module (codewiki-app)]] — uses `Camera`, `to_screen`, `to_world`
+- [[Graph Module (codelore-app)]] — uses `Camera`, `to_screen`, `to_world`
 
 ## Used by
 

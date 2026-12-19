@@ -50,7 +50,7 @@ Modules:
 
 ## Tested by
 
-76 tests inline in the crate's source files.
+77 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-vault

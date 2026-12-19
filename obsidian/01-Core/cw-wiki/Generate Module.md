@@ -45,6 +45,7 @@ A lap timer runs through the function. It ends with one Info line: milliseconds 
 - `pub struct Moved` — A note that a sync moved because its subject moved.
 - `generate` — generate or update the vault of the repository at `root`, reading nothing but the repository: a package from outside it is described only by what an earlier run kept in the vault.
 - `generate_with` — `generate`, with `packages` to say what a package from outside the repository is.
+- `fn renamed_links(renames: &[(String, String)]) -> HashMap<String, String>` — the new link target of each note a rename of this run moved, for the links an agent wrote to it: by its old name and by its old path, both without `.md` and lowercased, as links name a note.
 - `const MOVED: &str` — how a line of `NoteEntry::behind` starts that says a section of the agent's lost its place.
 - `const CARRIED: &str` — how a line of `NoteEntry::behind` starts that says the note followed its subject to another place in the code.
 - `fn write_note(path: &Path, text: &str) -> Result<()>` — private function, returns `Result<()>`; called by `Run::apply_action`, `Run::judge_hand_notes`, `Run::sync_note`, `keep_placed_pictures`.
@@ -55,7 +56,7 @@ Submodules: [[Adopt Module]], [[Moves Module]], [[Sources Module]], [[Sync Modul
 ## Depends on
 
 - [[Sync Module]] — uses `Run`, `apply_renames`, `carry`, `choose_leaving`
-- [[Explanation Module]] — uses `Woven`, `extract`, `unlink_dead`, `weave`
+- [[Explanation Module]] — uses `Woven`, `extract`, `rename_links`, `unlink_dead`
 - [[cw-illustrate]] — uses `file_for`, `parse_pictures`, `serialize_pictures`
 - [[Plan Module]] — uses `Plan`, `Planned`, `plan`
 - [[Note Module]] — uses `TESTS_SECTION`, `split`
@@ -65,9 +66,9 @@ Submodules: [[Adopt Module]], [[Moves Module]], [[Sources Module]], [[Sync Modul
 
 ## Used by
 
-- [[cw-wiki]] — from `a_moved_note_keeps_a_name_that_is_unique_in_the_vault`, `a_second_sync_of_a_tested_repository_writes_nothing`, `an_explained_python_module_survives_the_change_of_its_module_path`, `an_explanation_follows_its_subject_to_a_new_place`
+- [[cw-wiki]] — from `a_moved_note_keeps_a_name_that_is_unique_in_the_vault`, `a_moved_note_named_after_its_old_package_takes_the_new_name`, `a_note_an_older_sync_carried_takes_its_new_folders_name`, `a_second_sync_of_a_tested_repository_writes_nothing`
 - [[Sync Module]] — from `choose_leaving`, `finish`, `judge_hand_notes`, `render_drafts`
-- [[Moves Module]] — from `carry_moves`, `follow_units`
+- [[Moves Module]] — from `carry_moves`, `rename`
 - [[Report]] — from `Report`, `summarize`
 - [[Update Module (commands)]] — from `report_breaks_the_lint_warnings_down_one_line_a_rule`
 - [[Service Module]] — from `run_update`

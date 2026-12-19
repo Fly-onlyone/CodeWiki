@@ -22,7 +22,7 @@ sequenceDiagram
     participant p4 as cw-telemetry
     participant p5 as Logs Module
     participant p6 as Serve Module
-    participant p7 as Commands Module (codewiki)
+    participant p7 as Commands Module (codelore)
     participant p8 as Error
     participant p9 as Tool Use Module
     participant p10 as Agents Off Module
@@ -60,7 +60,7 @@ sequenceDiagram
 - [[cw-telemetry]]
 - [[Logs Module]]
 - [[Serve Module]]
-- [[Commands Module (codewiki)]]
+- [[Commands Module (codelore)]]
 - [[Error]]
 - [[Tool Use Module]]
 - [[Agents Off Module]]

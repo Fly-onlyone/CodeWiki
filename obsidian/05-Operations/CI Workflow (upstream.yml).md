@@ -10,7 +10,7 @@ tags: [operations, ci-workflow]
 
 It does not guard the code. It tells the owner when the UI crates the app is built on have a newer release: `gpui-kit`, `gpui-mui` and `gpui-kinetic`, as `Cargo.lock` resolves them, against crates.io. `gpui-kit` is pinned exactly and ignored by Dependabot, so without this check nobody would notice a new one.
 
-It runs every Monday at 06:00 and on a manual start. When any crate is newer it opens or edits one issue labelled `upstream`; when all are current it closes that issue. It never builds against the new version: compatible updates of `gpui-mui` and `gpui-kinetic` come from Dependabot's pull requests, which run the full CI. See [[CodeWiki (codewiki-python)]] for the script.
+It runs every Monday at 06:00 and on a manual start. When any crate is newer it opens or edits one issue labelled `upstream`; when all are current it closes that issue. It never builds against the new version: compatible updates of `gpui-mui` and `gpui-kinetic` come from Dependabot's pull requests, which run the full CI. See [[CodeWiki]] for the script.
 
 ## Source
 

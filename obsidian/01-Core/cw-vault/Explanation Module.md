@@ -42,6 +42,9 @@ Inside `weave`:
 - `pub fn extract(text: &str, kind: NoteKind, headings: &[String]) -> Vec<Section>` — the sections of the note `text` that an agent wrote: those under the `headings` the manifest records for it. In a section whose code blocks are facts, only the prose is the agent's. A heading that is no section of `kind` any more is still returned: the text is the agent's, and `weave` finds it another place.
 - `pub struct Woven` — A note woven from a rule-written one and an agent's sections.
 - `pub fn unlink_dead(text: &str, alive: impl Fn(&str) -> bool) -> String` — `text` with every wikilink that leads nowhere turned into plain words: the link's alias, or the name it pointed at. `alive` says whether a link's target leads to a note. A note an agent linked to may be gone when rules write the note again, and a dead link would fail the vault's check. Code is left as it is.
+- `pub fn rename_links(text: &str, renamed: impl Fn(&str) -> Option<String>) -> String` — `text` with every wikilink to a note that took another name pointed at that name. `renamed` gives the new name of a link's target, or `None` for a note that kept its name. A heading or an alias after the name stays, and so does code.
+- `enum Fate` — what becomes of one wikilink.
+- `fn rewrite_links(text: &str, fate: impl Fn(&str) -> Fate) -> String` — `text` with each wikilink outside code given its fate, which `fate` chooses from the name the link targets.
 - `pub fn weave(base: &str, agent: &[Section], kind: NoteKind) -> Woven` — weave the note `base` with the sections an agent wrote. The head (frontmatter, title, summary) and every section that is not the agent's come from `base`, to the letter. An agent section the agent did not write keeps the text of `base`. In a section whose code blocks are facts, the blocks of `base` come first and the agent's prose after them. A section `base` lacks takes the place the kind's template gives it. A kind the agent owns no section of gets `base` back.
 
 ## Depends on
@@ -60,7 +63,7 @@ Inside `weave`:
 
 ## Tested by
 
-8 tests inline in `crates/cw-vault/src/explanation.rs`.
+9 tests inline in `crates/cw-vault/src/explanation.rs`.
 
 - [[Tests of cw-wiki (pipeline.rs)]] — `crates/cw-wiki/tests/pipeline.rs`, `crates/cw-wiki/tests/pipeline/explained.rs`
 

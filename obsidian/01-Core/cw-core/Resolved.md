@@ -51,7 +51,7 @@ Members:
 - [[cw-embed]] — from `from_settings`, `list_models_in`
 - [[cw-server]] — from `no_model_server`
 - [[cw-wiki]] — from `no_model_server`
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 - [[Serve Module]] — from `run`
 - [[Logs Module]] — from `get`
 

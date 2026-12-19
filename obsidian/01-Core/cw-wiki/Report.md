@@ -40,12 +40,12 @@ Members:
 
 ## Used by
 
-- [[cw-wiki]] — from `kept_gone`, `run`, `run_settled`, `sync`
+- [[cw-wiki]] — from `assert_named_after_store`, `kept_gone`, `run`, `run_settled`
 - [[Update Module (commands)]] — from `print_report`, `report_breaks_the_lint_warnings_down_one_line_a_rule`, `report_names_incomplete_notes_only_when_there_are_some`, `report_text`
+- [[Moves Module]] — from `carry_moves`, `follow_units`, `rename`, `requalify_names`
 - [[Service Module]] — from `run_update`, `update`, `update_in`
 - [[Repos Module (api)]] — from `run_update`, `update_repo`
 - [[Generate Module]] — from `generate`, `generate_with`
-- [[Moves Module]] — from `carry_moves`, `follow_units`
 - [[Sync Module]] — from `Run`, `finish`
 - [[Adopt Module]] — from `adopt_existing`
 

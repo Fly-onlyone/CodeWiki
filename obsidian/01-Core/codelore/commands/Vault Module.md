@@ -37,7 +37,7 @@ It returns success in all three cases. The refusal when both folders exist comes
 
 ## Used by
 
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

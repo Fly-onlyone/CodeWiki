@@ -127,7 +127,7 @@ The diagram leaves out dev-dependencies.
 - [[cw-wiki]] — used by 2 other packages
 - [[legacy-names]] — used by 0 other packages
 - [[openui-lang]] — used by 2 other packages
-- [[CodeWiki (codewiki-python)]] — used by 0 other packages
+- [[CodeWiki]] — used by 0 other packages
 
 ## Gotchas
 

@@ -47,7 +47,7 @@ The toolchain is `stable`. The workspace needs Rust 1.100, because GPUI 0.3.0 ca
 - [[codelore-mcp]] — builds a binary
 - [[codelore]] — builds a binary
 - [[legacy-names]] — builds a binary
-- [[CodeWiki (codewiki-python)]] — runs from `upstream_check.py`
+- [[CodeWiki]] — runs from `upstream_check.py`
 
 ## Gotchas
 

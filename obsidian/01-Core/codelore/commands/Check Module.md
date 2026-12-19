@@ -36,7 +36,7 @@ The report goes to the file named by `--output`, or to standard output. A failed
 
 ## Used by
 
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

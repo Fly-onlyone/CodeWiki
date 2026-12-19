@@ -31,7 +31,7 @@ This module serves the three `codelore` commands about tests: `tests` shows whic
 
 - [[Coverage Module]] — uses `import`, `load`, `report`, `save`
 - [[Testmap Module]] — uses `impacted_tests`, `test_map`
-- [[Commands Module (codewiki)]] — uses `print_json`
+- [[Commands Module (codelore)]] — uses `print_json`
 - [[Error Module]] — uses `Result`
 - [[Gitintel Module]] — uses `working_tree_changes`
 - [[Service Module]] — uses `open_index`
@@ -40,7 +40,7 @@ This module serves the three `codelore` commands about tests: `tests` shows whic
 
 ## Used by
 
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

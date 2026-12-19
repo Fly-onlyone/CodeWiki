@@ -41,7 +41,7 @@ Every handler starts with `service::open_index`, except `security`, which parses
 - [[Gitintel Module]] — uses `change_risk`, `file_risk`, `hotspots`, `load`
 - [[Health Module]] — uses `dead_code`, `doc_drift`, `file_health`
 - [[cw-client]] — uses `replace`
-- [[Commands Module (codewiki)]] — uses `print_json`
+- [[Commands Module (codelore)]] — uses `print_json`
 - [[Error Module]] — uses `Result`
 - [[Refactor Module]] — uses `plan`
 - [[Security Module]] — uses `scan`
@@ -49,7 +49,7 @@ Every handler starts with `service::open_index`, except `security`, which parses
 
 ## Used by
 
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

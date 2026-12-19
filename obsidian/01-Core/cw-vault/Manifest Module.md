@@ -50,12 +50,12 @@ Three files are written under the metadata folder (`VaultMeta::dir` picks `.code
 
 ## Used by
 
-- [[cw-wiki]] — from `a_brief_says_which_sections_are_the_agents`, `a_code_change_refreshes_the_facts_and_keeps_the_explanation`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`, `a_submission_is_woven_into_the_note_and_recorded`
+- [[cw-wiki]] — from `a_brief_says_which_sections_are_the_agents`, `a_code_change_refreshes_the_facts_and_keeps_the_explanation`, `a_note_an_older_sync_carried_takes_its_new_folders_name`, `a_note_its_owner_edited_gets_a_proposal_and_is_not_written`
 - [[Proposal Module]] — from `Offer`, `Proposal`, `approve_by`, `create_as`
 - [[VaultMeta]] — from `VaultMeta`, `load`, `refuse_if_unreadable`, `save`
 - [[Explanations Module]] — from `brief`, `record`, `untouched`
 - [[Submit Module]] — from `check_base`, `explained`, `submit`
-- [[Moves Module]] — from `carry_moves`, `follow_units`
+- [[Moves Module]] — from `carry_moves`, `rename`
 - [[Sync Module]] — from `choose_leaving`, `judge_hand_notes`
 - [[Gone Module]] — from `after_removal`, `retire`
 

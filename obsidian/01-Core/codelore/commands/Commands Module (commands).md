@@ -42,7 +42,7 @@ Each handler opens the index with `service::open_index`.
 
 ## Used by
 
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

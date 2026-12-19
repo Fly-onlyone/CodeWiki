@@ -33,7 +33,7 @@ On exit the program answers `ExitCode::SUCCESS` when the agent closed the connec
 Modules:
 
 - [[Bridge Module]] — the bridge: its backend connection, the check that runs before every tool call, and the answers it gives to a refused one.
-- [[Claims Module (codewiki-mcp)]] — the ids this bridge lists notes under, and the notes each id holds.
+- [[Claims Module (codelore-mcp)]] — the ids this bridge lists notes under, and the notes each id holds.
 - [[Format Module]] — what the tools answer, in words: the text made of a backend's JSON answer.
 - [[Guard Module]] — which tool calls coding agents may make: folders closed to them in CodeLore's settings get no tools, and cross-project tools do not show listed projects.
 - [[Params Module]] — the arguments of the tools.

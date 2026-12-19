@@ -59,4 +59,4 @@ No test reaches this code.
 ## See also
 
 - [[_index]]
-- [[CodeWiki (codewiki-python)]]
+- [[CodeWiki]]

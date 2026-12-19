@@ -2,7 +2,7 @@
 tags: [core, codelore-app, module]
 ---
 
-# Graph Module (codewiki-app)
+# Graph Module (codelore-app)
 
 > Geometry of the dependency graph view.
 

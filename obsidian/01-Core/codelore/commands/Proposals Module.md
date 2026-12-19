@@ -36,7 +36,7 @@ When a person edits a wiki note by hand, CodeLore stops overwriting it and queue
 
 ## Used by
 
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

@@ -38,7 +38,7 @@ This module holds the handlers of three `codelore` commands about the reasons be
 
 ## Used by
 
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

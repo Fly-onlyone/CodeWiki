@@ -29,7 +29,7 @@ The workflow starts only when `action.yml` or the workflow file itself changes, 
 
 ## Jobs
 
-- `use` (`use (${{ matrix.os }}, ${{ matrix.version }})`): Runs on `${{ matrix.os }}`. Matrix: `os` = `ubuntu-latest, ubuntu-22.04, windows-latest`; `version` = `latest, 0.10.0`. Points at [[CodeWiki (codewiki-python)]]. Environment variables: `REPORT`, `VERSION`, `CHANGED`, and `OUTCOME`.
+- `use` (`use (${{ matrix.os }}, ${{ matrix.version }})`): Runs on `${{ matrix.os }}`. Matrix: `os` = `ubuntu-latest, ubuntu-22.04, windows-latest`; `version` = `latest, 0.10.0`. Points at [[CodeWiki]]. Environment variables: `REPORT`, `VERSION`, `CHANGED`, and `OUTCOME`.
   - `actions/checkout@v7`
   - `Make a small repository`
   - `Check it and write its first wiki`

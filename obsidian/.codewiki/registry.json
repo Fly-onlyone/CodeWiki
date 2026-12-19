@@ -261,7 +261,7 @@
   },
   {
     "id": "mod:codelore_mcp::claims",
-    "path": "01-Core/codelore-mcp/Claims Module (codewiki-mcp).md",
+    "path": "01-Core/codelore-mcp/Claims Module (codelore-mcp).md",
     "kind": "concept"
   },
   {
@@ -305,13 +305,13 @@
     "kind": "flow"
   },
   {
-    "id": "unit:root-files",
-    "path": "01-Core/codewiki-files/CodeWiki (codewiki-files).md",
+    "id": "crate:root-python",
+    "path": "01-Core/codewiki/CodeWiki.md",
     "kind": "concept"
   },
   {
-    "id": "crate:root-python",
-    "path": "01-Core/codewiki/CodeWiki (codewiki-python).md",
+    "id": "unit:root-files",
+    "path": "01-Core/codewiki-files/CodeWiki (codewiki-files).md",
     "kind": "concept"
   },
   {
@@ -336,7 +336,7 @@
   },
   {
     "id": "mod:codelore::commands",
-    "path": "01-Core/codelore/Commands Module (codewiki).md",
+    "path": "01-Core/codelore/Commands Module (codelore).md",
     "kind": "concept"
   },
   {
@@ -761,7 +761,7 @@
   },
   {
     "id": "mod:codelore_app::graph",
-    "path": "01-Core/codelore-app/Graph Module (codewiki-app).md",
+    "path": "01-Core/codelore-app/Graph Module (codelore-app).md",
     "kind": "concept"
   },
   {

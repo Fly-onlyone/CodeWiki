@@ -2,7 +2,7 @@
 tags: [core, codelore, module]
 ---
 
-# Commands Module (codewiki)
+# Commands Module (codelore)
 
 > One handler for each subcommand that works on a repository, and the dispatch to them.
 

@@ -19,7 +19,7 @@ cargo test --workspace
 
 ```text
 Files with tests: 241
-Tests: 1960
+Tests: 1963
 Source files no test reaches: 21
 .github/scripts/upstream_check.py
 crates/codelore-app/src/app/init.rs
@@ -67,7 +67,7 @@ The repository has these kinds of tests.
 - [[Tests of cw-server]] — 6 tests
 - [[Tests of cw-server (api.rs)]] — 59 tests
 - [[Tests of cw-wiki]] — 115 tests
-- [[Tests of cw-wiki (pipeline.rs)]] — 130 tests
+- [[Tests of cw-wiki (pipeline.rs)]] — 132 tests
 - [[Tests of legacy-names]] — 5 tests
 
 ## Gotchas

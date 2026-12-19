@@ -29,7 +29,7 @@ This module holds the `codelore` handlers of three commands that look across pro
 ## Depends on
 
 - [[Workspace Module (cw-server)]] — uses `workspace`, `workspace_contracts`
-- [[Commands Module (codewiki)]] — uses `print_json`
+- [[Commands Module (codelore)]] — uses `print_json`
 - [[Error Module]] — uses `Result`
 - [[Paths Module]] — uses `data_dir`
 - [[Contracts Module]] — uses `scan`
@@ -37,7 +37,7 @@ This module holds the `codelore` handlers of three commands that look across pro
 
 ## Used by
 
-- [[Commands Module (codewiki)]] — from `run`
+- [[Commands Module (codelore)]] — from `run`
 
 ## Tested by
 

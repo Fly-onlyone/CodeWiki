@@ -26,7 +26,7 @@ A note that passes is parsed and entered as `adopted:<path>`. `adopted_kind` pic
 
 ## Items
 
-- `pub(super) fn read_optional(path: &Path) -> Result<Option<String>>` — internal function, returns `Result<Option<String>>`; called by `Run::choose_leaving`, `Run::finish`, `Run::input_of`, `Run::judge_hand_notes` and 4 more.
+- `pub(super) fn read_optional(path: &Path) -> Result<Option<String>>` — internal function, returns `Result<Option<String>>`; called by `Places::rename`, `Run::choose_leaving`, `Run::finish`, `Run::input_of` and 4 more.
 - `fn list_notes(vault: &Path) -> Result<Vec<String>>` — Vault-relative paths of every Markdown note on disk.
 - `fn adopted_kind(path: &str, note: &Note) -> NoteKind` — kind of a note that CodeLore did not write, from its name and tags.
 - `fn cited_sources(note: &Note, file_hashes: &HashMap<&str, &str>) -> Vec<SourceRef>` — source files named in a note's `## Source` section that exist in the repo.
@@ -48,7 +48,7 @@ A note that passes is parsed and entered as `adopted:<path>`. `adopted_kind` pic
 
 - [[Sync Module]] — from `choose_leaving`, `finish`, `freeze_names`, `judge_hand_notes`
 - [[Generate Module]] — from `generate_with`, `keep_placed_pictures`
-- [[Moves Module]] — from `carry_moves`, `follow_units`
+- [[Moves Module]] — from `carry_moves`, `rename`
 - [[cw-wiki]] — from `input_of`
 
 ## Tested by

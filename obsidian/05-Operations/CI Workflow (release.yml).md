@@ -28,7 +28,7 @@ On a pull request, on a push to `main` that changes the packaging scripts or thi
 
 Environment variables for every job: `CARGO_TERM_COLOR`.
 
-- `package`: Runs on `windows-latest`. Points at [[CodeWiki (codewiki-python)]] and [[Scripts Folder]]. Secrets: `SENTRY_AUTH_TOKEN`. Environment variables: `IS_TAG`, `CODELORE_SENTRY_DSN`, `ZIP`, `LEGACY_ZIP`, `SETUP`, `GH_TOKEN`, `VERSION`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `RELEASE`, and `SYMBOLS`.
+- `package`: Runs on `windows-latest`. Points at [[CodeWiki]] and [[Scripts Folder]]. Secrets: `SENTRY_AUTH_TOKEN`. Environment variables: `IS_TAG`, `CODELORE_SENTRY_DSN`, `ZIP`, `LEGACY_ZIP`, `SETUP`, `GH_TOKEN`, `VERSION`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `RELEASE`, and `SYMBOLS`.
   - `actions/checkout@v7`
   - `dtolnay/rust-toolchain@stable`
   - `Read the version`

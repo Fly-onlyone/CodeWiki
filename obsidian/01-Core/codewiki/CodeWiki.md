@@ -2,9 +2,9 @@
 tags: [core, codewiki]
 ---
 
-# CodeWiki (codewiki-python)
+# CodeWiki
 
-> Python package `CodeWiki (codewiki-python)` with 2 modules.
+> Python package `CodeWiki` with 2 modules.
 
 ## What it does
 

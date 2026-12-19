@@ -5,6 +5,7 @@ pub mod explanation;
 pub mod lifecycle;
 pub mod lint;
 pub mod manifest;
+pub mod migrate;
 pub mod note;
 pub mod proposal;
 pub mod registry;

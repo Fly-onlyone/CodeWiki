@@ -577,6 +577,17 @@ fn notes_of_a_nested_vault_are_no_scripted_tests() {
 }
 
 #[test]
+fn notes_of_a_nested_vault_made_by_codewiki_are_no_scripted_tests() {
+    let none = map(Vec::new(), &[]);
+    let paths = [
+        "sub/wiki/.codewiki/manifest.json",
+        "sub/wiki/qa/Checklist.md",
+        "qa/Checklist.md",
+    ];
+    assert_eq!(scripted_tests(paths, &none), ["qa/Checklist.md"]);
+}
+
+#[test]
 fn a_plain_folder_named_obsidian_is_ordinary_content() {
     let none = map(Vec::new(), &[]);
     let paths = ["sub/obsidian/qa/Checklist.md", "tools/obsidian/test.sh"];

@@ -1,4 +1,5 @@
 use super::*;
+use cw_core::MANIFEST_DIR;
 
 const START: Option<&str> = Some("startup");
 const FIFTY: Count = Count::Notes(50);
@@ -176,6 +177,16 @@ fn codex_explains_the_count_itself_in_batches() {
 /// A folder that holds a vault, as `vault_root` knows it.
 fn project(root: &Path) {
     std::fs::create_dir_all(root.join(VAULT_DIR).join(MANIFEST_DIR)).unwrap();
+}
+
+#[test]
+fn a_vault_made_by_codewiki_is_found_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let inner = dir.path().join("src");
+    std::fs::create_dir_all(&inner).unwrap();
+    assert_eq!(vault_root(&inner), None);
+    std::fs::create_dir_all(dir.path().join(VAULT_DIR).join(".codewiki")).unwrap();
+    assert_eq!(vault_root(&inner), Some(dir.path().to_path_buf()));
 }
 
 #[test]

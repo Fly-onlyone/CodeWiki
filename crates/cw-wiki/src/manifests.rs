@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use cw_core::{Error, Language, MANIFEST_DIR, Result};
+use cw_core::{Error, Language, Result};
 use cw_parse::cdeps::{
     names_library, parse_conan_lock, parse_conanfile_py, parse_conanfile_txt, parse_vcpkg,
 };
@@ -913,7 +913,7 @@ struct Saved {
 }
 
 fn saved_path(vault: &Path) -> PathBuf {
-    vault.join(MANIFEST_DIR).join(SAVED)
+    cw_core::vault_meta::dir(vault).join(SAVED)
 }
 
 fn load(vault: &Path) -> BTreeMap<String, String> {

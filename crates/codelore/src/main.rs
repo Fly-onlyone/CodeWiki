@@ -144,6 +144,13 @@ enum Command {
     },
     /// Discard a proposal; the same change is not proposed again.
     Reject { id: String },
+    /// Rename the vault's metadata folder `obsidian/.codewiki`, made by
+    /// CodeWiki, to `obsidian/.codelore`. Commit the rename with the notes.
+    MigrateVault {
+        /// Repository root. Defaults to `--repo`, then the current directory.
+        #[arg(value_name = "REPO")]
+        path: Option<PathBuf>,
+    },
     /// Send a test error report to Sentry, or with `--panic` panic, to check
     /// that reports arrive. Reports must be on: `SENTRY_DSN` set, or a build
     /// that carries a DSN with "Send error reports" turned on.

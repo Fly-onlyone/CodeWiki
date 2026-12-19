@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use cw_core::{Error, MANIFEST_DIR, Result, normalize_text, sha256_hex};
+use cw_core::{Error, Result, normalize_text, sha256_hex};
 use serde::{Deserialize, Serialize};
 
 use crate::note::NoteKind;
@@ -176,8 +176,10 @@ pub struct VaultMeta {
 }
 
 impl VaultMeta {
+    /// The meta folder of `vault`: `.codelore/`, or `.codewiki/` in a vault
+    /// made before the rename ([`cw_core::vault_meta::dir`]).
     pub fn dir(vault: &Path) -> PathBuf {
-        vault.join(MANIFEST_DIR)
+        cw_core::vault_meta::dir(vault)
     }
 
     /// Load metadata; a vault with none yields the default (empty) state. A
@@ -406,6 +408,38 @@ mod tests {
         let on = serde_json::to_string(&e).unwrap();
         assert!(on.contains(r#""tested":true"#), "{on}");
         assert_eq!(serde_json::from_str::<NoteEntry>(&on).unwrap(), e);
+    }
+
+    #[test]
+    fn a_new_vault_gets_the_new_meta_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut meta = VaultMeta::default();
+        meta.notes
+            .insert("a".into(), entry("a", "01-Core/A.md", "src/a.rs"));
+        meta.save(dir.path()).unwrap();
+        assert!(dir.path().join(".codelore/notes.jsonl").is_file());
+        assert!(!dir.path().join(".codewiki").exists());
+    }
+
+    #[test]
+    fn an_old_vault_is_read_and_written_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join(".codewiki");
+        std::fs::create_dir_all(&old).unwrap();
+        let line = serde_json::to_string(&entry("a", "01-Core/A.md", "src/a.rs")).unwrap();
+        std::fs::write(old.join("notes.jsonl"), format!("{line}\n")).unwrap();
+
+        let mut meta = VaultMeta::load_for_change(dir.path()).unwrap();
+        assert_eq!(VaultMeta::dir(dir.path()), old);
+        assert!(meta.notes.contains_key("a"));
+        meta.notes
+            .insert("b".into(), entry("b", "01-Core/B.md", "src/b.rs"));
+        meta.save(dir.path()).unwrap();
+
+        let jsonl = std::fs::read_to_string(old.join("notes.jsonl")).unwrap();
+        assert!(jsonl.contains("\"id\":\"b\""), "{jsonl}");
+        assert!(old.join("registry.json").is_file());
+        assert!(!dir.path().join(".codelore").exists());
     }
 
     #[test]

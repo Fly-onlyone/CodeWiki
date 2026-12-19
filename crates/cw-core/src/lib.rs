@@ -16,6 +16,7 @@ pub mod paths;
 pub mod proposal_review;
 pub mod secret;
 pub mod settings;
+pub mod vault_meta;
 
 pub use error::{Error, Result};
 pub use hash::{normalize_text, sha256_hex, source_hash};

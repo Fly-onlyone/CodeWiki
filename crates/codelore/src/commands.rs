@@ -8,6 +8,7 @@ mod index;
 mod proposals;
 mod testing;
 mod update;
+mod vault;
 mod workspace;
 
 use cw_core::{Result, VAULT_DIR};
@@ -25,6 +26,9 @@ fn print_json(encoded: serde_json::Result<String>) -> Result<()> {
 pub(crate) fn run(cli: Cli) -> Result<()> {
     if let Command::Serve { host, port } = cli.command {
         return serve::run(host, port);
+    }
+    if let Command::MigrateVault { path } = &cli.command {
+        return vault::migrate_vault(path.as_deref().unwrap_or(&cli.repo));
     }
     let root = cli
         .repo
@@ -69,7 +73,10 @@ pub(crate) fn run(cli: Cli) -> Result<()> {
         Command::Proposals => proposals::proposals(vault),
         Command::Approve { id, keep } => proposals::approve(root, id, keep),
         Command::Reject { id } => proposals::reject(root, id),
-        Command::Serve { .. } | Command::SentryTest { .. } | Command::Agents { .. } => {
+        Command::Serve { .. }
+        | Command::MigrateVault { .. }
+        | Command::SentryTest { .. }
+        | Command::Agents { .. } => {
             unreachable!("handled before the repository is resolved")
         }
     }

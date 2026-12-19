@@ -100,11 +100,7 @@ pub fn set_open_last(on: bool) {
 /// Whether `dir` looks like a repository: it holds `.git` (a folder, or a
 /// file in a git worktree or submodule) or a CodeLore vault.
 pub fn looks_like_repo(dir: &Path) -> bool {
-    dir.join(".git").exists()
-        || dir
-            .join(cw_core::VAULT_DIR)
-            .join(cw_core::MANIFEST_DIR)
-            .is_dir()
+    dir.join(".git").exists() || cw_core::vault_meta::exists(&dir.join(cw_core::VAULT_DIR))
 }
 
 /// The folder to open, from the first argument, the working folder and the
@@ -225,6 +221,11 @@ mod tests {
         let vault = Scratch::new("vault");
         fs::create_dir_all(vault.0.join("obsidian").join(".codelore")).unwrap();
         assert!(looks_like_repo(&vault.0));
+
+        // A vault made by CodeWiki keeps its old meta folder.
+        let old = Scratch::new("old-vault");
+        fs::create_dir_all(old.0.join("obsidian").join(".codewiki")).unwrap();
+        assert!(looks_like_repo(&old.0));
 
         // An obsidian folder alone is not CodeLore's vault.
         let notes = Scratch::new("notes");

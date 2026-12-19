@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use cw_core::auto_explain::Count;
-use cw_core::{MANIFEST_DIR, Result, VAULT_DIR};
+use cw_core::{Result, VAULT_DIR};
 use cw_vault::{VaultMeta, proposal};
 
 use crate::git::head_commit;
@@ -29,7 +29,7 @@ const HOME_NOTE: &str = "_HOME.md";
 pub fn vault_root(start: &Path) -> Option<PathBuf> {
     start
         .ancestors()
-        .find(|dir| dir.join(VAULT_DIR).join(MANIFEST_DIR).is_dir())
+        .find(|dir| cw_core::vault_meta::exists(&dir.join(VAULT_DIR)))
         .map(Path::to_path_buf)
 }
 

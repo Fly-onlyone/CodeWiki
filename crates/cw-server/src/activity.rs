@@ -100,10 +100,7 @@ impl Activity {
     /// `root`, and take its stamp (`vault_seen`). This reads the file
     /// system: call it off the async runtime.
     pub fn look_at_vault(&self, repo: &str, root: &Path) {
-        let manifest = root
-            .join(cw_core::VAULT_DIR)
-            .join(cw_core::MANIFEST_DIR)
-            .join("notes.jsonl");
+        let manifest = cw_core::vault_meta::dir(&root.join(cw_core::VAULT_DIR)).join("notes.jsonl");
         let stamp = std::fs::metadata(manifest)
             .and_then(|meta| meta.modified().map(|time| (time, meta.len())))
             .ok();

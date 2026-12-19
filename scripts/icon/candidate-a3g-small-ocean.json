@@ -1,0 +1,419 @@
+[
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "roundedRect",
+   "rect": [
+    64,
+    64,
+    896,
+    896
+   ],
+   "radii": 197,
+   "name": "Tile",
+   "fill": {
+    "gradient": {
+     "stops": [
+      [
+       0,
+       "#1F6FB2"
+      ],
+      [
+       1,
+       "#0A2550"
+      ]
+     ],
+     "angle": 270,
+     "style": "linear"
+    }
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Constellation",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         235,
+         415
+        ],
+        "in": [
+         235,
+         415
+        ],
+        "out": [
+         235,
+         415
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         512,
+         245
+        ],
+        "in": [
+         512,
+         245
+        ],
+        "out": [
+         512,
+         245
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         789,
+         415
+        ],
+        "in": [
+         789,
+         415
+        ],
+        "out": [
+         789,
+         415
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 36,
+    "color": "#FFE08A",
+    "opacity": 65,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Cover",
+   "fill": "#E0A93B",
+   "path": {
+    "subpaths": [
+     {
+      "closed": true,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         130,
+         730
+        ],
+        "in": [
+         130,
+         730
+        ],
+        "out": [
+         130,
+         730
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         512,
+         850
+        ],
+        "in": [
+         512,
+         850
+        ],
+        "out": [
+         512,
+         850
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         894,
+         730
+        ],
+        "in": [
+         894,
+         730
+        ],
+        "out": [
+         894,
+         730
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         894,
+         830
+        ],
+        "in": [
+         894,
+         830
+        ],
+        "out": [
+         894,
+         830
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         512,
+         940
+        ],
+        "in": [
+         512,
+         940
+        ],
+        "out": [
+         512,
+         940
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         130,
+         830
+        ],
+        "in": [
+         130,
+         830
+        ],
+        "out": [
+         130,
+         830
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "PageL",
+   "fill": "#F6ECD2",
+   "path": {
+    "subpaths": [
+     {
+      "closed": true,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         486,
+         620
+        ],
+        "in": [
+         486,
+         620
+        ],
+        "out": [
+         486,
+         620
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         150,
+         560
+        ],
+        "in": [
+         150,
+         560
+        ],
+        "out": [
+         150,
+         560
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         150,
+         790
+        ],
+        "in": [
+         150,
+         790
+        ],
+        "out": [
+         150,
+         790
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         486,
+         860
+        ],
+        "in": [
+         486,
+         860
+        ],
+        "out": [
+         486,
+         860
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "PageR",
+   "fill": "#F6ECD2",
+   "path": {
+    "subpaths": [
+     {
+      "closed": true,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         538,
+         620
+        ],
+        "in": [
+         538,
+         620
+        ],
+        "out": [
+         538,
+         620
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         874,
+         560
+        ],
+        "in": [
+         874,
+         560
+        ],
+        "out": [
+         874,
+         560
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         874,
+         790
+        ],
+        "in": [
+         874,
+         790
+        ],
+        "out": [
+         874,
+         790
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         538,
+         860
+        ],
+        "in": [
+         538,
+         860
+        ],
+        "out": [
+         538,
+         860
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Star-s1",
+   "rect": [
+    115,
+    295,
+    240,
+    240
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": "#FFE08A"
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Star-s2",
+   "rect": [
+    377,
+    110,
+    270,
+    270
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": "#FFE08A"
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Star-s3",
+   "rect": [
+    669,
+    295,
+    240,
+    240
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": "#FFE08A"
+  }
+ }
+]

@@ -1,0 +1,1823 @@
+[
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "roundedRect",
+   "rect": [
+    64,
+    64,
+    896,
+    896
+   ],
+   "radii": 197,
+   "name": "Tile",
+   "fill": {
+    "gradient": {
+     "stops": [
+      [
+       0,
+       "#1F6FB2"
+      ],
+      [
+       1,
+       "#0A2550"
+      ]
+     ],
+     "angle": 270,
+     "style": "linear"
+    }
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "ellipse",
+   "name": "Glow",
+   "rect": [
+    232,
+    110,
+    560,
+    560
+   ],
+   "fill": {
+    "gradient": {
+     "stops": [
+      [
+       0,
+       [
+        0.43137254901960786,
+        0.7843137254901961,
+        1.0,
+        0.85
+       ]
+      ],
+      [
+       1,
+       [
+        0.43137254901960786,
+        0.7843137254901961,
+        1.0,
+        0.0
+       ]
+      ]
+     ],
+     "angle": 0,
+     "style": "radial"
+    }
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust5",
+   "rect": [
+    199,
+    379,
+    20,
+    20
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust8",
+   "rect": [
+    211,
+    243,
+    20,
+    20
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust10",
+   "rect": [
+    194,
+    537,
+    32,
+    32
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust11",
+   "rect": [
+    260,
+    228,
+    32,
+    32
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust12",
+   "rect": [
+    782,
+    418,
+    20,
+    20
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust13",
+   "rect": [
+    727,
+    416,
+    26,
+    26
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust15",
+   "rect": [
+    187,
+    405,
+    20,
+    20
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust16",
+   "rect": [
+    436,
+    334,
+    20,
+    20
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust19",
+   "rect": [
+    707,
+    531,
+    32,
+    32
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust20",
+   "rect": [
+    319,
+    166,
+    32,
+    32
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust21",
+   "rect": [
+    724,
+    447,
+    20,
+    20
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Dust22",
+   "rect": [
+    515,
+    163,
+    32,
+    32
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": [
+    0.9,
+    0.93,
+    1.0,
+    0.55
+   ]
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Constellation",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         430,
+         210
+        ],
+        "in": [
+         430,
+         210
+        ],
+        "out": [
+         430,
+         210
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         340,
+         360
+        ],
+        "in": [
+         340,
+         360
+        ],
+        "out": [
+         340,
+         360
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         512,
+         470
+        ],
+        "in": [
+         512,
+         470
+        ],
+        "out": [
+         512,
+         470
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         660,
+         300
+        ],
+        "in": [
+         660,
+         300
+        ],
+        "out": [
+         660,
+         300
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         700,
+         160
+        ],
+        "in": [
+         700,
+         160
+        ],
+        "out": [
+         700,
+         160
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 20,
+    "color": "#FFE08A",
+    "opacity": 90,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Star-s1",
+   "rect": [
+    452,
+    410,
+    120,
+    120
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": "#FFE08A"
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Star-s2",
+   "rect": [
+    290,
+    310,
+    100,
+    100
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": "#FFE08A"
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Star-s3",
+   "rect": [
+    380,
+    160,
+    100,
+    100
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": "#FFE08A"
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Star-s4",
+   "rect": [
+    610,
+    250,
+    100,
+    100
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": "#FFE08A"
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "star",
+   "name": "Star-s5",
+   "rect": [
+    650,
+    110,
+    100,
+    100
+   ],
+   "sides": 4,
+   "starRatio": 0.38,
+   "fill": "#FFE08A"
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Cover",
+   "fill": "#E0A93B",
+   "path": {
+    "subpaths": [
+     {
+      "closed": true,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         120,
+         730
+        ],
+        "in": [
+         120,
+         730
+        ],
+        "out": [
+         120,
+         730
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         512,
+         840
+        ],
+        "in": [
+         512,
+         840
+        ],
+        "out": [
+         512,
+         840
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         904,
+         730
+        ],
+        "in": [
+         904,
+         730
+        ],
+        "out": [
+         904,
+         730
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         904,
+         800
+        ],
+        "in": [
+         904,
+         800
+        ],
+        "out": [
+         904,
+         800
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         512,
+         910
+        ],
+        "in": [
+         512,
+         910
+        ],
+        "out": [
+         512,
+         910
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         120,
+         800
+        ],
+        "in": [
+         120,
+         800
+        ],
+        "out": [
+         120,
+         800
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "CoverRim",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         120,
+         733
+        ],
+        "in": [
+         120,
+         733
+        ],
+        "out": [
+         120,
+         733
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         512,
+         843
+        ],
+        "in": [
+         512,
+         843
+        ],
+        "out": [
+         512,
+         843
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         904,
+         733
+        ],
+        "in": [
+         904,
+         733
+        ],
+        "out": [
+         904,
+         733
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 7,
+    "color": "#F8D98A",
+    "opacity": 85,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Edge",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         150,
+         780
+        ],
+        "in": [
+         150,
+         780
+        ],
+        "out": [
+         150,
+         780
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         500,
+         840
+        ],
+        "in": [
+         500,
+         840
+        ],
+        "out": [
+         500,
+         840
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 6,
+    "color": "#CBBA8E",
+    "opacity": 95,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Edge",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         150,
+         789
+        ],
+        "in": [
+         150,
+         789
+        ],
+        "out": [
+         150,
+         789
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         500,
+         849
+        ],
+        "in": [
+         500,
+         849
+        ],
+        "out": [
+         500,
+         849
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 6,
+    "color": "#B8A676",
+    "opacity": 95,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Edge",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         150,
+         798
+        ],
+        "in": [
+         150,
+         798
+        ],
+        "out": [
+         150,
+         798
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         500,
+         858
+        ],
+        "in": [
+         500,
+         858
+        ],
+        "out": [
+         500,
+         858
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 6,
+    "color": "#F0C860",
+    "opacity": 95,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Edge",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         874,
+         780
+        ],
+        "in": [
+         874,
+         780
+        ],
+        "out": [
+         874,
+         780
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         524,
+         840
+        ],
+        "in": [
+         524,
+         840
+        ],
+        "out": [
+         524,
+         840
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 6,
+    "color": "#CBBA8E",
+    "opacity": 95,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Edge",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         874,
+         789
+        ],
+        "in": [
+         874,
+         789
+        ],
+        "out": [
+         874,
+         789
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         524,
+         849
+        ],
+        "in": [
+         524,
+         849
+        ],
+        "out": [
+         524,
+         849
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 6,
+    "color": "#B8A676",
+    "opacity": 95,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Edge",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         874,
+         798
+        ],
+        "in": [
+         874,
+         798
+        ],
+        "out": [
+         874,
+         798
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         524,
+         858
+        ],
+        "in": [
+         524,
+         858
+        ],
+        "out": [
+         524,
+         858
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 6,
+    "color": "#F0C860",
+    "opacity": 95,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "PageL",
+   "fill": {
+    "gradient": {
+     "stops": [
+      [
+       0,
+       "#FFF8E4"
+      ],
+      [
+       1,
+       "#D6C79C"
+      ]
+     ],
+     "angle": 0,
+     "style": "linear"
+    }
+   },
+   "path": {
+    "subpaths": [
+     {
+      "closed": true,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         500,
+         615
+        ],
+        "in": [
+         500,
+         615
+        ],
+        "out": [
+         500,
+         615
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         150,
+         568
+        ],
+        "in": [
+         330,
+         548
+        ],
+        "out": [
+         150,
+         568
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         150,
+         770
+        ],
+        "in": [
+         150,
+         770
+        ],
+        "out": [
+         150,
+         770
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         500,
+         830
+        ],
+        "in": [
+         500,
+         830
+        ],
+        "out": [
+         500,
+         830
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "PageR",
+   "fill": {
+    "gradient": {
+     "stops": [
+      [
+       0,
+       "#D6C79C"
+      ],
+      [
+       1,
+       "#FFF8E4"
+      ]
+     ],
+     "angle": 0,
+     "style": "linear"
+    }
+   },
+   "path": {
+    "subpaths": [
+     {
+      "closed": true,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         524,
+         615
+        ],
+        "in": [
+         524,
+         615
+        ],
+        "out": [
+         524,
+         615
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         874,
+         568
+        ],
+        "in": [
+         694,
+         548
+        ],
+        "out": [
+         874,
+         568
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         874,
+         770
+        ],
+        "in": [
+         874,
+         770
+        ],
+        "out": [
+         874,
+         770
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         524,
+         830
+        ],
+        "in": [
+         524,
+         830
+        ],
+        "out": [
+         524,
+         830
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Spine",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         512,
+         618
+        ],
+        "in": [
+         512,
+         618
+        ],
+        "out": [
+         512,
+         618
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         512,
+         840
+        ],
+        "in": [
+         512,
+         840
+        ],
+        "out": [
+         512,
+         840
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 9,
+    "color": "#6E4F1E",
+    "opacity": 80,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Text",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         205,
+         612
+        ],
+        "in": [
+         205,
+         612
+        ],
+        "out": [
+         205,
+         612
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         445,
+         649.68
+        ],
+        "in": [
+         445,
+         649.68
+        ],
+        "out": [
+         445,
+         649.68
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 9,
+    "color": "#BBA878",
+    "opacity": 80,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Text",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         205,
+         652
+        ],
+        "in": [
+         205,
+         652
+        ],
+        "out": [
+         205,
+         652
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         445,
+         689.68
+        ],
+        "in": [
+         445,
+         689.68
+        ],
+        "out": [
+         445,
+         689.68
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 9,
+    "color": "#BBA878",
+    "opacity": 80,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Text",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         205,
+         692
+        ],
+        "in": [
+         205,
+         692
+        ],
+        "out": [
+         205,
+         692
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         445,
+         729.68
+        ],
+        "in": [
+         445,
+         729.68
+        ],
+        "out": [
+         445,
+         729.68
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 9,
+    "color": "#BBA878",
+    "opacity": 80,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Text",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         205,
+         732
+        ],
+        "in": [
+         205,
+         732
+        ],
+        "out": [
+         205,
+         732
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         355,
+         755.55
+        ],
+        "in": [
+         355,
+         755.55
+        ],
+        "out": [
+         355,
+         755.55
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 9,
+    "color": "#BBA878",
+    "opacity": 80,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Text",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         819,
+         612
+        ],
+        "in": [
+         819,
+         612
+        ],
+        "out": [
+         819,
+         612
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         579,
+         649.68
+        ],
+        "in": [
+         579,
+         649.68
+        ],
+        "out": [
+         579,
+         649.68
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 9,
+    "color": "#BBA878",
+    "opacity": 80,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Text",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         819,
+         652
+        ],
+        "in": [
+         819,
+         652
+        ],
+        "out": [
+         819,
+         652
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         579,
+         689.68
+        ],
+        "in": [
+         579,
+         689.68
+        ],
+        "out": [
+         579,
+         689.68
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 9,
+    "color": "#BBA878",
+    "opacity": 80,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Text",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         819,
+         692
+        ],
+        "in": [
+         819,
+         692
+        ],
+        "out": [
+         819,
+         692
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         579,
+         729.68
+        ],
+        "in": [
+         579,
+         729.68
+        ],
+        "out": [
+         579,
+         729.68
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 9,
+    "color": "#BBA878",
+    "opacity": 80,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Text",
+   "fill": null,
+   "path": {
+    "subpaths": [
+     {
+      "closed": false,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         819,
+         732
+        ],
+        "in": [
+         819,
+         732
+        ],
+        "out": [
+         819,
+         732
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         669,
+         755.55
+        ],
+        "in": [
+         669,
+         755.55
+        ],
+        "out": [
+         669,
+         755.55
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   },
+   "stroke": {
+    "width": 9,
+    "color": "#BBA878",
+    "opacity": 80,
+    "align": "center",
+    "cap": "round",
+    "join": "round"
+   }
+  }
+ },
+ {
+  "cmd": "shape.create",
+  "params": {
+   "kind": "path",
+   "name": "Ribbon",
+   "fill": "#B3262E",
+   "path": {
+    "subpaths": [
+     {
+      "closed": true,
+      "op": "combine",
+      "knots": [
+       {
+        "anchor": [
+         496,
+         826
+        ],
+        "in": [
+         496,
+         826
+        ],
+        "out": [
+         496,
+         826
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         528,
+         826
+        ],
+        "in": [
+         528,
+         826
+        ],
+        "out": [
+         528,
+         826
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         528,
+         930
+        ],
+        "in": [
+         528,
+         930
+        ],
+        "out": [
+         528,
+         930
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         512,
+         908
+        ],
+        "in": [
+         512,
+         908
+        ],
+        "out": [
+         512,
+         908
+        ],
+        "smooth": false
+       },
+       {
+        "anchor": [
+         496,
+         930
+        ],
+        "in": [
+         496,
+         930
+        ],
+        "out": [
+         496,
+         930
+        ],
+        "smooth": false
+       }
+      ]
+     }
+    ],
+    "fillRule": "nonzero"
+   }
+  }
+ }
+]

@@ -472,7 +472,7 @@ CI runs these four on every push and pull request. It also runs `codelore check`
 To release, set the version in the root `Cargo.toml`, in the `version = "<old>", path` requirements of `crates/*/Cargo.toml`, and in `plugins/claude-code/.claude-plugin/plugin.json` and `plugins/codex/.codex-plugin/plugin.json`. Write `docs/releases/<version>.md`, which goes on top of the release notes. Merge, and push a matching tag:
 
 ```
-git tag -a v0.11.0 -m "CodeLore 0.10.1"
+git tag -a v0.11.0 -m "CodeLore 0.11.0"
 git push origin v0.11.0
 ```
 

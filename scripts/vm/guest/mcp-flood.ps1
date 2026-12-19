@@ -5,7 +5,7 @@
 # while git reads the vault's metadata files. Prints one line for each
 # submission, "<kind>: <note> => <the tool's answer on one line>", where kind is
 # submit, resubmit or brief.
-#   -Mcp       codewiki-mcp.exe
+#   -Mcp       codelore-mcp.exe
 #   -Repo      the repository, the bridge's working folder
 #   -List      a text file with one note path (as in the vault, with /) a line
 #   -Tag       a word for the text of this run; the text holds it

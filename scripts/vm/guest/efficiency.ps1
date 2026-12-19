@@ -1,4 +1,4 @@
-# Cases EF1 to EF3: what Windows says of the CodeWiki programs' efficiency mode. Runs in the
+# Cases EF1 to EF3: what Windows says of the CodeLore programs' efficiency mode. Runs in the
 # test guest under Windows PowerShell 5.1: the host sends it as text through the helper's
 # in-process lane (Get-GuestEfficiency in test-release.ps1), and it also runs with -File.
 #
@@ -10,13 +10,13 @@
 #             as Task Manager's "Efficiency mode" (the green leaf) and the app's win32.rs set it
 # and prints ONE line, "efficiency=<json>":
 #   {"at":..., "until":..., "of":..., "reached":true, "seconds":1.2,
-#    "programs":[{"name":"codewiki-app","pid":4321,"priority":"Idle","eco":true,"control":1,"state":1,"error":""}]}
+#    "programs":[{"name":"codelore-app","pid":4321,"priority":"Idle","eco":true,"control":1,"state":1,"error":""}]}
 # A program with no process has no entry. With -Until the script looks again every 100 ms until
 # the first process named -Of is in the wanted state ("idle": Idle priority and EcoQoS; "normal":
 # Normal priority and no EcoQoS) or -TimeoutSec has passed; "seconds" is how long that took.
 param(
     # Process names without .exe, separated by commas ("-File" cannot pass an array).
-    [string]$Names = "codewiki-app,codewiki",
+    [string]$Names = "codelore-app,codelore",
     [ValidateSet("", "idle", "normal")][string]$Until = "",
     [string]$Of = "",
     [double]$TimeoutSec = 0

@@ -1,5 +1,5 @@
 # Cases SC2 and SC3: a file deleted, or replaced by a folder of its name (-ReplaceWithFolder),
-# while `codewiki update` reads the repository. Runs in
+# while `codelore update` reads the repository. Runs in
 # the test guest under Windows PowerShell 5.1, started by the case with -File.
 #
 # The scan lists the repository's files once and then reads them in sorted
@@ -80,7 +80,7 @@ function Invoke-Quiet($root, [string[]]$arguments) {
     try { & $Exe @arguments 2>&1 | Out-Null } finally { Pop-Location; $ErrorActionPreference = $was }
 }
 
-# Start `codewiki update` in a repository, delete src\zz_late once the update has run for
+# Start `codelore update` in a repository, delete src\zz_late once the update has run for
 # -DeleteAfterSec seconds (not when it has ended by then), and wait for it to end.
 function Invoke-Update($root) {
     $info = New-Object System.Diagnostics.ProcessStartInfo
@@ -93,7 +93,7 @@ function Invoke-Update($root) {
     $info.CreateNoWindow = $true
     # A command prints only warnings and errors unless told otherwise: the Info line that says a
     # listed file was removed is what shows that the scan met the deletion.
-    $info.EnvironmentVariables['CODEWIKI_LOG'] = 'info'
+    $info.EnvironmentVariables['CODELORE_LOG'] = 'info'
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $process = [System.Diagnostics.Process]::Start($info)
     $out = $process.StandardOutput.ReadToEndAsync()
@@ -133,7 +133,7 @@ Invoke-Quiet $control @('update')
 "control notes: $(Get-LateNotes $control)"
 Remove-Item -LiteralPath $control -Recurse -Force -ErrorAction SilentlyContinue
 
-# 2. The repository. `codewiki init` makes the wiki with a scan of its own, so it runs on the crate
+# 2. The repository. `codelore init` makes the wiki with a scan of its own, so it runs on the crate
 #    alone, before the files exist: the update below is then the first scan that sees zz_late, and
 #    "no note names a zz_late file" can come only from the scan leaving those files out, not from the
 #    update retiring notes that init wrote. Then aa_slow (read first), lib.rs, zz_late (read last).

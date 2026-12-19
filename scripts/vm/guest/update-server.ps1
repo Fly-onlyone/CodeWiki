@@ -1,6 +1,11 @@
 # Stands in for GitHub's release API inside the guest, so that the app's
 # self-update can be driven before a release exists. The app is pointed at it
-# with CODEWIKI_UPDATE_URL=http://localhost:<port>.
+# with CODEWIKI_UPDATE_URL=http://localhost:<port>: the update of CodeWiki 0.10.x
+# reads only that name (CodeLore reads CODELORE_UPDATE_URL first, then this one).
+#
+# It serves the CodeWiki-named copy of the package, CodeWiki-<version>-windows-x64.zip,
+# because that is the file the old in-app updater asks for; the CodeLore-named zip is
+# not looked for. package.ps1 writes the copy beside the CodeLore zip with the same bytes.
 #
 # It answers three things:
 #   /repos/<owner>/<repo>/releases/latest   the release, as GitHub describes one
@@ -8,7 +13,7 @@
 #   /stop                                   ends the server
 # Every request is written to requests.log beside the package.
 param(
-    # Folder with CodeWiki-<version>-windows-x64.zip and its .sha256 file.
+    # Folder with CodeWiki-<version>-windows-x64.zip (the bridge copy) and its .sha256 file.
     [Parameter(Mandatory)][string]$Folder,
     [int]$Port = 8765
 )

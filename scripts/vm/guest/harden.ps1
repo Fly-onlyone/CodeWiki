@@ -9,7 +9,7 @@
 #
 # With -Audit it does one other thing instead: it sets the named attack
 # surface reduction rules from "block" to "audit". The run uses that after it
-# has recorded that those rules stop CodeWiki's programs, so that the cases
+# has recorded that those rules stop CodeLore's programs, so that the cases
 # after it can still be judged. Defender goes on writing down what each such
 # rule would have stopped.
 param(

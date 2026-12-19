@@ -1693,9 +1693,9 @@ function Close-GuestTrayFlyout {
 # look, and closed again unless -KeepOpen. An icon's place is good for a click
 # only while what holds it is open.
 function Get-GuestTrayIcons {
-    param([string]$Like = "*CodeWiki*", [switch]$KeepOpen)
+    param([string]$Like = "*CodeLore*", [switch]$KeepOpen)
     # The taskbar also has a button for each running program, named after it
-    # ("codewiki-app - 1 running window"); that one is not a tray icon.
+    # ("codelore-app - 1 running window"); that one is not a tray icon.
     $isIcon = { $_.Kind -eq "Button" -and $_.UiClass -notlike "Taskbar.*" }
     $icons = @(Get-GuestElements -Class $script:TrayClasses -Like $Like | Where-Object $isIcon)
     if ($icons) { return $icons }
@@ -1708,7 +1708,7 @@ function Get-GuestTrayIcons {
 # One tray icon that can be clicked: on the taskbar, or in the flyout, which
 # is opened for it and left open. Null when there is none.
 function Get-GuestTrayIcon {
-    param([string]$Like = "*CodeWiki*")
+    param([string]$Like = "*CodeLore*")
     Get-GuestTrayIcons $Like -KeepOpen | Where-Object { $_.OnScreen } | Select-Object -First 1
 }
 
@@ -1716,7 +1716,7 @@ function Get-GuestTrayIcon {
 # the right one for its menu. Returns the icon, with where it was clicked.
 function Send-GuestTrayClick {
     param(
-        [string]$Like = "*CodeWiki*",
+        [string]$Like = "*CodeLore*",
         [ValidateSet("left", "right")][string]$Button = "left"
     )
     $icon = Get-GuestTrayIcon $Like

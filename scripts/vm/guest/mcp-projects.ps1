@@ -1,10 +1,10 @@
 # Goes through open_project and close_project of the MCP bridge over stdio, as a
-# coding agent does, with no agent involved: a folder is added to CodeWiki's project
+# coding agent does, with no agent involved: a folder is added to CodeLore's project
 # list and taken off again, under the two switches of Settings > Repositories
 # ("Agents may open new projects", agents-open.txt; "Agents may close projects",
 # agents-close.txt, off unless the owner turned it on). The switch files are written
 # here and put back. Prints one "key: value" line per fact; the host reads them.
-#   -Mcp     codewiki-mcp.exe
+#   -Mcp     codelore-mcp.exe
 #   -Repo    a repository, the bridge's working folder
 #   -Target  an existing folder that is not in the project list
 #   -Missing a path that is no folder
@@ -15,7 +15,7 @@ param(
     [Parameter(Mandatory)][string]$Missing
 )
 $ErrorActionPreference = "Stop"
-$data = Join-Path $env:LOCALAPPDATA "CodeWiki"
+$data = Join-Path $env:LOCALAPPDATA "CodeLore"
 $files = @{ open = (Join-Path $data "agents-open.txt"); close = (Join-Path $data "agents-close.txt") }
 $was = @{}
 foreach ($key in $files.Keys) { $was[$key] = if (Test-Path -LiteralPath $files[$key]) { [System.IO.File]::ReadAllText($files[$key]) } else { $null } }

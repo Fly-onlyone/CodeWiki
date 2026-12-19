@@ -1,7 +1,7 @@
 # Writes one note's explanation through the MCP bridge over stdio, as a coding
 # agent does, with no agent involved: list_waiting_notes, get_note_brief,
 # submit_note. Prints one "key: value" line per step; the host reads them.
-#   -Mcp   codewiki-mcp.exe
+#   -Mcp   codelore-mcp.exe
 #   -Repo  the repository, the bridge's working folder
 #   -Marker  a word that is not in the wiki; the submitted text holds it
 param(

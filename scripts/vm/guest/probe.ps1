@@ -1,8 +1,13 @@
 # Runs inside the test guest under Windows PowerShell 5.1 and prints one JSON
-# document that says what the machine has and what CodeWiki left on it.
+# document that says what the machine has and what CodeLore left on it. It looks for both
+# names: CodeLore (Programs\CodeLore, CodeLore.lnk, the Run value CodeLore, CodeLore.App, the CodeLore
+# data folders) and the older CodeWiki (the same under the old names). What belongs to CodeWiki has a
+# key ending in "Old": shortcutOld, registry.autostartOld, registry.appIdentityOld, dataDirOld,
+# prefsDirOld. -Target is the install folder to describe: Programs\CodeLore by default,
+# Programs\CodeWiki for an install over CodeWiki 0.10.x.
 # scripts\vm\test-release.ps1 copies it in and calls it between test cases.
 param(
-    [string]$Target = (Join-Path $env:LOCALAPPDATA "Programs\CodeWiki"),
+    [string]$Target = (Join-Path $env:LOCALAPPDATA "Programs\CodeLore"),
     # Leave out what is slow to ask Windows for (system facts, Defender, the
     # event log). For use while the app is running and the guest is busy.
     [switch]$Quick
@@ -38,19 +43,22 @@ $runtime = foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 $pathEntries = @($userPath -split ";" | Where-Object { $_ })
 
-$link = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\CodeWiki.lnk"
-$shortcut = $null
-if (Test-Path $link) {
+function Get-Shortcut {
+    param([string]$Name)
+    $link = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$Name.lnk"
+    if (-not (Test-Path $link)) { return $null }
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-    $shortcut = [pscustomobject]@{
+    [pscustomobject]@{
         target           = $lnk.TargetPath
         arguments        = $lnk.Arguments
         workingDirectory = $lnk.WorkingDirectory
         icon             = $lnk.IconLocation
     }
 }
+$shortcut = Get-Shortcut "CodeLore"
+$shortcutOld = Get-Shortcut "CodeWiki"
 
-$processes = @(Get-Process | Where-Object { $_.ProcessName -like "codewiki*" } | ForEach-Object {
+$processes = @(Get-Process | Where-Object { $_.ProcessName -like "codelore*" -or $_.ProcessName -like "codewiki*" } | ForEach-Object {
         [pscustomobject]@{
             name       = $_.ProcessName
             id         = $_.Id
@@ -64,15 +72,19 @@ $processes = @(Get-Process | Where-Object { $_.ProcessName -like "codewiki*" } |
         }
     })
 $ids = @($processes | ForEach-Object { $_.id })
-# A console host whose parent is a CodeWiki program means that program owns a console.
+# A console host whose parent is a CodeLore or CodeWiki program means that program owns a console.
 $consoles = @(Get-CimInstance Win32_Process -Filter "Name = 'conhost.exe' OR Name = 'OpenConsole.exe'" |
         Where-Object { $ids -contains $_.ParentProcessId } |
         ForEach-Object { [pscustomobject]@{ name = $_.Name; id = $_.ProcessId; parent = $_.ParentProcessId } })
 
-$dataDir = Join-Path $env:LOCALAPPDATA "CodeWiki"
-$prefsDir = Join-Path $env:APPDATA "CodeWiki"
+$dataDir = Join-Path $env:LOCALAPPDATA "CodeLore"
+$prefsDir = Join-Path $env:APPDATA "CodeLore"
+$dataDirOld = Join-Path $env:LOCALAPPDATA "CodeWiki"
+$prefsDirOld = Join-Path $env:APPDATA "CodeWiki"
 $backend = $null
 $backendFile = Join-Path $dataDir "backend.json"
+# An old CodeWiki that has not been started as CodeLore yet keeps its backend.json in its own folder.
+if (-not (Test-Path $backendFile) -and (Test-Path (Join-Path $dataDirOld "backend.json"))) { $backendFile = Join-Path $dataDirOld "backend.json" }
 if (Test-Path $backendFile) {
     $json = Get-Content $backendFile -Raw | ConvertFrom-Json
     $backend = [ordered]@{
@@ -105,12 +117,17 @@ if (Test-Path $backendFile) {
 # What the app keeps outside its folders: the value that starts it with
 # Windows, the name and icon Windows shows its notifications under (written
 # with the first Windows notification), the icon file, and whether it has
-# told the user that it stays in the tray.
-$identityKey = "HKCU:\Software\Classes\AppUserModelId\CodeWiki.App"
+# told the user that it stays in the tray. The "Old" keys are the same under the names of
+# CodeWiki 0.10.x (the Run value CodeWiki, the identity CodeWiki.App).
+$identityKey = "HKCU:\Software\Classes\AppUserModelId\CodeLore.App"
 $identity = Get-ItemProperty $identityKey
+$identityKeyOld = "HKCU:\Software\Classes\AppUserModelId\CodeWiki.App"
+$runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $registry = [ordered]@{
-    autostart        = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "CodeWiki").CodeWiki
+    autostart        = (Get-ItemProperty $runKey -Name "CodeLore").CodeLore
+    autostartOld     = (Get-ItemProperty $runKey -Name "CodeWiki").CodeWiki
     appIdentity      = Test-Path $identityKey
+    appIdentityOld   = Test-Path $identityKeyOld
     appIdentityName  = $identity.DisplayName
     appIdentityIcon  = $identity.IconUri
     notificationIcon = Test-Path (Join-Path $dataDir "notification-icon.png")
@@ -125,7 +142,7 @@ if (-not $Quick) {
         StartTime    = (Get-Date).AddHours(-12)
     }
     $events = @(Get-WinEvent -FilterHashtable $crashLogs |
-            Where-Object { $_.Message -match "codewiki" } |
+            Where-Object { $_.Message -match "codelore|codewiki" } |
             Select-Object -First 20 | ForEach-Object {
                 [pscustomobject]@{
                     time     = $_.TimeCreated.ToString("o")
@@ -146,12 +163,15 @@ if ($Quick) {
             processSees = @($env:Path -split ";" | Where-Object { $_ -eq $Target }).Count
         }
         shortcut  = $shortcut
+        shortcutOld = $shortcutOld
         processes = $processes
         consoles  = $consoles
         backend   = $backend
         registry  = $registry
         dataDir   = [ordered]@{ path = $dataDir; files = Get-Tree $dataDir 2 }
         prefsDir  = [ordered]@{ path = $prefsDir; files = Get-Tree $prefsDir 2 }
+        dataDirOld  = [ordered]@{ path = $dataDirOld; files = Get-Tree $dataDirOld 2 }
+        prefsDirOld = [ordered]@{ path = $prefsDirOld; files = Get-Tree $prefsDirOld 2 }
         events    = $events
     } | ConvertTo-Json -Depth 6
     return
@@ -193,11 +213,14 @@ if ($Quick) {
         processSees  = @($env:Path -split ";" | Where-Object { $_ -eq $Target }).Count
     }
     shortcut    = $shortcut
+    shortcutOld = $shortcutOld
     processes   = $processes
     consoles    = $consoles
     backend     = $backend
     registry    = $registry
     dataDir     = [ordered]@{ path = $dataDir; files = Get-Tree $dataDir 2 }
     prefsDir    = [ordered]@{ path = $prefsDir; files = Get-Tree $prefsDir 2 }
+    dataDirOld  = [ordered]@{ path = $dataDirOld; files = Get-Tree $dataDirOld 2 }
+    prefsDirOld = [ordered]@{ path = $prefsDirOld; files = Get-Tree $prefsDirOld 2 }
     events      = $events
 } | ConvertTo-Json -Depth 6

@@ -2,7 +2,7 @@
 # prints the text of its answer (or "tool error: ..."). Used by the release
 # test for tools that need no state of the script's own: get_proposals,
 # list_waiting_notes, search_codebase.
-#   -Mcp        codewiki-mcp.exe
+#   -Mcp        codelore-mcp.exe
 #   -Repo       the repository, the bridge's working folder
 #   -Tool       the tool's name
 #   -Arguments  the tool's arguments as JSON text, base64 encoded (no quote has

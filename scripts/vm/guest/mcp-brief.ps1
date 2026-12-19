@@ -2,7 +2,7 @@
 # does, and says what the brief holds about the files under the note. With
 # -Submit it also writes the note's first section, naming every file of the
 # brief as read. Prints one "key: value" line per fact; the host reads them.
-#   -Mcp     codewiki-mcp.exe
+#   -Mcp     codelore-mcp.exe
 #   -Repo    the repository, the bridge's working folder
 #   -Note    the note; without it, the first note that waits
 #   -Submit  write an explanation after the brief

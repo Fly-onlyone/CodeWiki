@@ -8,9 +8,29 @@
 # logs\results.json. The script decides only what a program can decide (exit
 # codes, files, processes); whether a page was drawn correctly is for whoever
 # reads the screenshots.
+#
+# CodeLore and the old CodeWiki. The package under test (-Zip) is
+# CodeLore-<version>-windows-x64.zip: it installs to %LOCALAPPDATA%\Programs\CodeLore
+# with the programs codelore, codelore-mcp and codelore-app, the shims codewiki,
+# codewiki-mcp and codewiki-app that forward to them, the Start menu entry
+# CodeLore.lnk, the Run value and the notification identity CodeLore(.App), and
+# its data in the folders CodeLore under %LOCALAPPDATA% and %APPDATA%. Every case
+# finds, starts and stops the app by those names. What a case does with an older
+# CodeWiki (0.10.x, -OldZip and -OldSetup: cases U2, U3, RB1, RB2, RB4) names it by
+# its old names: Programs\CodeWiki, codewiki*.exe, CodeWiki.lnk, the Run value
+# CodeWiki, CodeWiki.App and the CodeWiki data folders. After an update over that
+# install the app stays in Programs\CodeWiki ($guestOldTarget, which those cases put
+# in $guestTarget for their length) and runs as CodeLore, with its entries moved.
+# The rename cases are RB1 to RB5 (old install updated by its own updater, by the
+# new setup, a fresh install, an old wiki, CODEWIKI_LOG) and BK1 to BK3 (a backend
+# that hangs, one that hangs for good, Quit); each says what it expects.
+# Besides -Zip the run looks for CodeWiki-<version>-windows-x64.zip beside it, the
+# byte-identical copy that the old in-app updater asks for (package.ps1 writes
+# it); the stand-in update server of U2 and RB1 serves that copy.
 param(
     [string]$VmName = "Software Tester",
-    # Package to test. Default: the newest zip in dist\.
+    # Package to test. Default: the newest CodeLore-*-windows-x64.zip in dist\
+    # (never the CodeWiki-named copy of it).
     [string]$Zip,
     # Folder for the evidence. Default: report\vm-test-<yyyy-MM-dd>.
     [string]$Report,
@@ -27,12 +47,20 @@ param(
     [switch]$RefreshGpuDriver,
     # Leave the VM running at the end, for a look by hand.
     [switch]$KeepRunning,
-    # A package of an older version. With it, case U2 installs that version
-    # and has it update itself to the package under test, which a stand-in
-    # for GitHub serves inside the guest (guest\update-server.ps1).
+    # A package of an older version (CodeWiki-0.10.0-windows-x64.zip, which installs
+    # under the old names). With it, case U2 installs that version and has it
+    # update itself to the package under test, which a stand-in for GitHub serves
+    # inside the guest (guest\update-server.ps1) under the name the old updater
+    # asks for, CodeWiki-<version>-windows-x64.zip; U3 and RB1 build on it.
     [string]$OldZip,
-    # The setup program (CodeWiki-<version>-windows-x64-setup.exe) to test in
-    # cases IS1 to IS8. Default: the one beside the package, named for the
+    # The setup program of the older version (CodeWiki-<previous>-windows-x64-setup.exe)
+    # that case RB2 installs before it runs the new setup over it. Default: the one
+    # beside -OldZip, named for the same version, else the newest
+    # CodeWiki-*-windows-x64-setup.exe in dist\old. Without one RB2 is skipped
+    # with a note.
+    [string]$OldSetup,
+    # The setup program (CodeLore-<version>-windows-x64-setup.exe) to test in
+    # cases IS1 to IS8 and RB2. Default: the one beside the package, named for the
     # same version, else the newest in that folder. Without one, those cases
     # do not run; a release run always gives it.
     [string]$Setup,
@@ -51,12 +79,15 @@ param(
     # (guest\harden.ps1) before anything is installed, and make the whole run
     # under it. Case S1 records what is in force, case S2 what it stopped.
     [switch]$Hardened,
-    # With -Hardened: exempt CodeWiki's own files from the attack surface
+    # With -Hardened: exempt CodeLore's own files from the attack surface
     # reduction rules, as an administrator does for an app those rules do not
-    # know yet (a new, unsigned release: its prevalence and age are nil). The
-    # antivirus still scans them; every other rule stays as harden.ps1 set it.
-    # Case SX records the exceptions.
-    [switch]$ExceptCodeWiki,
+    # know yet (a new, unsigned release: its prevalence and age are nil): the
+    # programs and the shims in Programs\CodeLore, and in Programs\CodeWiki where
+    # the cases over an older install put them, and the setup programs of both
+    # names. The antivirus still scans them; every other rule stays as harden.ps1
+    # set it. Case SX records the exceptions. Once called -ExceptCodeWiki.
+    [Alias('ExceptCodeWiki')]
+    [switch]$ExceptCodeLore,
     # Also test the Claude Code plugin (cases CC0 to CC8): install Git for
     # Windows and Claude Code in the guest as their docs say, sign Claude Code
     # in with the access token of the host's own Claude login, install the
@@ -100,11 +131,11 @@ param(
     # (RV1, RC1, RC2, TT1, DV1, AV1, RV2) are taken only when this is set.
     [switch]$GuideShots,
     # Case SC1: how many source files its TypeScript repository has (a quarter as many test files
-    # and one barrel are added), and the seconds `codewiki update` may take on it. A budget of 0
+    # and one barrel are added), and the seconds `codelore update` may take on it. A budget of 0
     # only records the time; set it from the time measured on the fixed build.
     [int]$ScanFiles = 2000,
     [int]$ScanBudgetSeconds = 0,
-    # Case SC4: the same repository at this size, and the megabytes `codewiki update` may take on
+    # Case SC4: the same repository at this size, and the megabytes `codelore update` may take on
     # it (0.10.0 took 1.6 GB at 8,000 files, the fixed build 114 MB). A budget of 0 only records.
     [int]$ScanMemoryFiles = 8000,
     [int]$ScanMemoryBudgetMb = 600
@@ -131,6 +162,8 @@ $ErrorActionPreference = "Stop"
 # 0.10.0 adds the app's efficiency mode, which changes its motion (EF1 to EF3: the app idles when it is
 # minimized, in the tray or without the focus, and its animations stand still); SC2, SY1 and SY2 (a
 # file deleted during a sync, a sync that someone else starts) draw no differently and are for the full pass.
+# 0.11.0 adds the banner of a busy backend (BK1, whose picture is the one thing in it that draws); the rename
+# cases RB1 to RB5 and BK2, BK3 draw nothing new and are for the full pass.
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
@@ -138,11 +171,27 @@ $NoGpuCases = @(
     "HM3", "HM4", "HS1", "HS2", "HS3", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
-    "EF1", "EF2", "EF3"
+    "EF1", "EF2", "EF3",
+    "BK1"
 )
+# What a case builds on, for an -Only list: the cases that make the state it needs come with it (an
+# installed package, the wiki of cw-core, an app that has opened cw-core), as the smoke set keeps them.
+# RB1 to RB4 install what they need themselves and need none.
+$CaseNeeds = @{
+    "RB5" = @("C1", "C5", "D2")
+    "BK1" = @("C1", "C5", "D2", "E1", "E3")
+    "BK2" = @("C1", "C5", "D2", "E1", "E3")
+    "BK3" = @("C1", "C5", "D2", "E1", "E3")
+}
 # "pwsh -File ... -Only A1,C1" hands the list over as one text.
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 if ($NoGpuSubset) { $Only = @(@($NoGpuCases) + @($Only) | Where-Object { $_ } | Select-Object -Unique) }
+# A new case brings the cases it needs, whichever way the list was made.
+if ($Only) {
+    $withNeeds = @($Only)
+    foreach ($id in $Only) { if ($CaseNeeds.ContainsKey($id)) { $withNeeds += $CaseNeeds[$id] } }
+    $Only = @($withNeeds | Select-Object -Unique)
+}
 # ER9 judges the Error lines of whatever ran, so it belongs to every selection.
 if ($Only) { $Only = @(@($Only) + "ER9" | Select-Object -Unique) }
 if ($Skip) { $Skip = @($Skip | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
@@ -154,13 +203,27 @@ Start-KeepAwake
 
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Zip) {
-    $newest = Get-ChildItem (Join-Path $root "dist") -Filter "CodeWiki-*-windows-x64.zip" -ErrorAction SilentlyContinue |
+    $newest = Get-ChildItem (Join-Path $root "dist") -Filter "CodeLore-*-windows-x64.zip" -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $newest) { throw "no package in dist\; run scripts\package.ps1 first" }
     $Zip = $newest.FullName
 }
 $Zip = (Resolve-Path $Zip).Path
 if ($OldZip) { $OldZip = (Resolve-Path $OldZip).Path }
+# The setup program of the older version: beside -OldZip, named for it, else the newest in dist\old.
+if ($OldSetup) {
+    $OldSetup = (Resolve-Path $OldSetup).Path
+} else {
+    $oldFolder = if ($OldZip) { Split-Path -Parent $OldZip } else { Join-Path $root "dist\old" }
+    $oldSameVersion = if ($OldZip) { Join-Path $oldFolder (((Split-Path -Leaf $OldZip) -replace '\.zip$', '') + "-setup.exe") } else { $null }
+    if ($oldSameVersion -and (Test-Path -LiteralPath $oldSameVersion)) {
+        $OldSetup = $oldSameVersion
+    } elseif (Test-Path -LiteralPath $oldFolder) {
+        $newestOldSetup = Get-ChildItem $oldFolder -Filter "CodeWiki-*-windows-x64-setup.exe" -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($newestOldSetup) { $OldSetup = $newestOldSetup.FullName }
+    }
+}
 if ($Setup) {
     $Setup = (Resolve-Path $Setup).Path
 } else {
@@ -169,7 +232,7 @@ if ($Setup) {
     if (Test-Path -LiteralPath $sameVersion) {
         $Setup = $sameVersion
     } else {
-        $newestSetup = Get-ChildItem $beside -Filter "CodeWiki-*-windows-x64-setup.exe" -ErrorAction SilentlyContinue |
+        $newestSetup = Get-ChildItem $beside -Filter "CodeLore-*-windows-x64-setup.exe" -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($newestSetup) { $Setup = $newestSetup.FullName }
     }
@@ -177,17 +240,25 @@ if ($Setup) {
 # The version a package's name carries.
 function Get-ZipVersion {
     param([string]$Path)
-    if ((Split-Path -Leaf $Path) -match '^CodeWiki-(.+)-windows-x64\.zip$') { $Matches[1] } else { throw "cannot read a version from $Path" }
+    # CodeLore-<v>-windows-x64.zip, or the CodeWiki-named copy and the old packages.
+    if ((Split-Path -Leaf $Path) -match '^Code(?:Lore|Wiki)-(.+)-windows-x64\.zip$') { $Matches[1] } else { throw "cannot read a version from $Path" }
+}
+# The CodeWiki-named copy of the package under test, the file the old in-app updater of CodeWiki
+# 0.10.x asks for (package.ps1 writes it beside the CodeLore zip, with the same bytes); null when
+# there is none. The stand-in update server of U2 and RB1 serves it.
+function Get-BridgeZip {
+    $bridge = Join-Path (Split-Path -Parent $Zip) ("CodeWiki-" + (Get-ZipVersion $Zip) + "-windows-x64.zip")
+    if (Test-Path -LiteralPath $bridge) { (Resolve-Path $bridge).Path } else { $null }
 }
 # Whether the package's programs carry a Sentry DSN (a build made with
-# CODEWIKI_SENTRY_DSN set): only such a package sends error reports. Read
-# from codewiki.exe in the zip. The DSN itself is never printed.
+# CODELORE_SENTRY_DSN set): only such a package sends error reports. Read
+# from codelore.exe in the zip. The DSN itself is never printed.
 function Test-ZipCarriesDsn {
     param([string]$Path)
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead($Path)
     try {
-        $entry = $archive.Entries | Where-Object { $_.Name -eq "codewiki.exe" } | Select-Object -First 1
+        $entry = $archive.Entries | Where-Object { $_.Name -eq "codelore.exe" } | Select-Object -First 1
         if (-not $entry) { return $false }
         $memory = [System.IO.MemoryStream]::new()
         $stream = $entry.Open()
@@ -306,7 +377,7 @@ function Save-GuideShot {
             Save-Screenshot $Frame | Out-Null
             $temporary = $true
         }
-        if (-not $Info -and -not $Rect) { $Info = Get-GuestWindowInfo "codewiki-app" }
+        if (-not $Info -and -not $Rect) { $Info = Get-GuestWindowInfo "codelore-app" }
         Add-Type -AssemblyName System.Drawing
         $source = New-Object System.Drawing.Bitmap $Frame
         try {
@@ -344,11 +415,11 @@ function Save-GuideBurstFrame {
 function Start-GuidePage {
     param([Parameter(Mandatory)][string[]]$Arguments)
     Stop-GuestApp
-    Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\theme.txt", "$env:APPDATA\CodeWiki\zoom.txt" -ErrorAction SilentlyContinue' | Out-Null
+    Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\theme.txt", "$env:APPDATA\CodeLore\zoom.txt" -ErrorAction SilentlyContinue' | Out-Null
     Start-GuestApp -Arguments $Arguments
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 8 -Width 1536 -Height 820
+    $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 8 -Width 1536 -Height 820
     if (-not $info) { throw "the app has no window" }
     Wait-ScreenSettled -TimeoutSec 3
     $info
@@ -433,7 +504,7 @@ function Get-Probe {
 # Seconds of processor time the app uses in ten seconds.
 function Get-AppCpu {
     $run = Invoke-GuestScript -TimeoutSec 300 -Script @'
-$p = Get-Process codewiki-app | Select-Object -First 1
+$p = Get-Process codelore-app | Select-Object -First 1
 $before = $p.TotalProcessorTime.TotalSeconds
 Start-Sleep 10
 $p.Refresh()
@@ -445,12 +516,31 @@ $p.Refresh()
 # Set the app's motion setting ("system", "reduced" or "full") before it starts.
 function Set-GuestMotion {
     param([string]$Value)
-    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeWiki`" | Out-Null; Set-Content `"`$env:APPDATA\CodeWiki\motion.txt`" '$Value' -NoNewline" | Out-Null
+    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeLore`" | Out-Null; Set-Content `"`$env:APPDATA\CodeLore\motion.txt`" '$Value' -NoNewline" | Out-Null
 }
 
 # The app's log in the guest. The line count of it before a start is the mark
 # that Wait-AppPage and Wait-AppLog read from.
-function Get-AppLogPath { "$guestHome\AppData\Local\CodeWiki\logs\app.log" }
+function Get-AppLogPath { "$guestHome\AppData\Local\$($script:DataFolder)\logs\app.log" }
+
+# The names the helpers use for the app and for its data folders. They are CodeLore's. The cases that
+# drive an older CodeWiki before it updates (U2, RB1, RB4) call Use-OldNames, which also points
+# $guestTarget at Programs\CodeWiki, and Use-NewNames when the update has made the app CodeLore (the new
+# app's first start moves the data folders and the entries). Use-NewNames -Fresh is for the install of
+# the package under test, in Programs\CodeLore.
+$script:AppProgram = "codelore-app"
+$script:DataFolder = "CodeLore"
+function Use-OldNames {
+    $script:AppProgram = "codewiki-app"
+    $script:DataFolder = "CodeWiki"
+    $script:guestTarget = $guestOldTarget
+}
+function Use-NewNames {
+    param([switch]$Fresh)
+    $script:AppProgram = "codelore-app"
+    $script:DataFolder = "CodeLore"
+    if ($Fresh) { $script:guestTarget = $guestNewTarget }
+}
 
 # The number of lines in the app's log, as a mark. A direct call: it needs no
 # desktop, and the file is read with sharing so that the running app is not in
@@ -499,7 +589,7 @@ Set-Content $errorLinesFile "" -NoNewline
 $ExpectedReports = @(
     @{ Case = "ER1"; Program = "sentry-test"; Message = "test report from .*, sent on request"; Reason = "ER1 sends the test report" }
     @{ Case = "ER1"; Program = "sentry-test"; Message = "^panic: .*test panic, sent on request"; Reason = "ER1 sends the test panic" }
-    @{ Case = "RC2"; Program = "app"; Message = "backend program \(codewiki\.exe\) is missing"; Reason = "RC2 starts the app with codewiki.exe held away" }
+    @{ Case = "RC2"; Program = "app"; Message = "backend program \(codelore\.exe\) is missing"; Reason = "RC2 starts the app with codelore.exe held away" }
     # Still an Error line of gpui in app.log, and no report: cw_telemetry sends
     # it as trail only (is_pointer_on_another_desktop). An event in Sentry
     # with this text is a defect.
@@ -510,7 +600,7 @@ $ExpectedReports = @(
 # back where a case removed it (ER1's "off" step, ER2's picture of the default,
 # an uninstall that purges the settings), and take the Error lines the logs
 # gained. The switch is written only beside an installation, so a case that
-# ends with no CodeWiki on the machine leaves nothing behind. A log that was
+# ends with no CodeLore on the machine leaves nothing behind. A log that was
 # moved aside since the last call is read from the mark in its .old.log, then
 # whole. It never fails a case: a guest that does not answer is counted and
 # ER9 says so.
@@ -519,7 +609,7 @@ function Sync-GuestErrorReporting {
     if (-not $guestHome) { return }
     try {
         $marks = @($script:ErrorMarks.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ";"
-        $run = Invoke-InGuest -Reuse -TimeoutSec 45 -ArgumentList "$guestHome\AppData\Local\CodeWiki\logs", "$guestHome\AppData\Roaming\CodeWiki\error_reports.txt", "$guestTarget\codewiki.exe", $marks -ScriptBlock {
+        $run = Invoke-InGuest -Reuse -TimeoutSec 45 -ArgumentList "$guestHome\AppData\Local\CodeLore\logs", "$guestHome\AppData\Roaming\CodeLore\error_reports.txt", "$guestTarget\codelore.exe", $marks -ScriptBlock {
             param($logs, $consent, $program, $marks)
             $known = @{}
             foreach ($pair in ($marks -split ';')) { if ($pair -match '^(.+)=(\d+)$') { $known[$Matches[1]] = [int]$Matches[2] } }
@@ -535,7 +625,7 @@ function Sync-GuestErrorReporting {
             }
             # "line <log>|<version>|<the Error line>". The version is that of
             # the last start the log names before the line: U2 runs an older
-            # CodeWiki, whose Errors are not this package's.
+            # CodeLore, whose Errors are not this package's.
             function Find-ErrorLine($name, $lines, $from) {
                 $version = ''
                 for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -711,15 +801,15 @@ function Start-GuestApp {
     # returns, and Wait-AppPage then finds it at once.
     $script:appAsked = Get-AppAsked $Arguments
     $script:appMark = Get-AppLogMark
-    Start-GuestExe -Exe "$guestTarget\codewiki-app.exe" -Arguments $Arguments | Out-Null
+    Start-GuestExe -Exe "$guestTarget\$($script:AppProgram).exe" -Arguments $Arguments | Out-Null
     # Gives the window the keyboard focus and remembers where it is.
-    $script:appWindow = Show-GuestWindow -ProcessName "codewiki-app"
+    $script:appWindow = Show-GuestWindow -ProcessName $script:AppProgram
 }
 
 
-# End the app by force (not Quit: its backend stays) and wait until it is gone.
+# End the app by force (not Quit: its backend stays) and wait until it is gone. The app of either name.
 function Stop-GuestApp {
-    Invoke-GuestScript -InProcess -Script '$running = @(Get-Process codewiki-app -ErrorAction SilentlyContinue); $running | Stop-Process -Force -ErrorAction SilentlyContinue; foreach ($process in $running) { [void]$process.WaitForExit(5000) }' | Out-Null
+    Invoke-GuestScript -InProcess -Script '$running = @(Get-Process codelore-app, codewiki-app -ErrorAction SilentlyContinue); $running | Stop-Process -Force -ErrorAction SilentlyContinue; foreach ($process in $running) { [void]$process.WaitForExit(5000) }' | Out-Null
 }
 
 # How many processes of these names run in the guest; $null when the guest did
@@ -755,8 +845,8 @@ do {
 
 # Number of entries in a probe's file list; the list is null when the folder is gone.
 function Get-FileCount { param($Files) @($Files | Where-Object { $_ }).Count }
-function Get-App { param($Probe) @($Probe.processes | Where-Object { $_.name -eq "codewiki-app" }) }
-function Get-Backend { param($Probe) @($Probe.processes | Where-Object { $_.name -eq "codewiki" }) }
+function Get-App { param($Probe) @($Probe.processes | Where-Object { $_.name -eq $script:AppProgram }) }
+function Get-Backend { param($Probe) @($Probe.processes | Where-Object { $_.name -eq $(if ($script:AppProgram -eq "codewiki-app") { "codewiki" } else { "codelore" }) }) }
 
 # Open the Start menu, type the app's name and press Enter, as a user does.
 # -Running: an app is already running (hidden), so the start hands over to it
@@ -765,10 +855,10 @@ function Start-FromStartMenu {
     param([switch]$Running)
     $mark = Get-AppLogMark
     # Right after the sign-in the shell can drop the Windows key: the menu
-    # stays shut and "CodeWiki" is typed into nothing (seen 2026-12-14). Press
+    # stays shut and "CodeLore" is typed into nothing (seen 2026-12-14). Press
     # it again when the screen did not change, up to three times.
     # A second press closes a menu that opened late: on a slow guest the first wait ended without
-    # seeing it, the next press shut it, and "CodeWiki" was typed into nothing (0.10.0 run, twice:
+    # seeing it, the next press shut it, and "CodeLore" was typed into nothing (0.10.0 run, twice:
     # no app, and every later case failed). So the frame from before the first press is kept, and
     # after a wait that saw nothing the screen is looked at once more before the key is pressed again.
     $before = Get-ScreenFrame
@@ -778,8 +868,8 @@ function Start-FromStartMenu {
         if (Wait-ScreenChange -Since $before -TimeoutSec 3 -What "the Start menu opened late (after press $try)" -PassThru) { break }
     }
     Wait-ScreenSettled -TimeoutSec 4 -MinSec 1 -What "the Start menu stands still"
-    Send-Text "CodeWiki"
-    Wait-ScreenSettled -TimeoutSec 6 -MinSec 2 -QuietMs 800 -What "the Start menu lists CodeWiki"
+    Send-Text "CodeLore"
+    Wait-ScreenSettled -TimeoutSec 6 -MinSec 2 -QuietMs 800 -What "the Start menu lists CodeLore"
     $found = Shot "start-menu-search"
     Send-Keys "enter"
     if ($Running) {
@@ -793,12 +883,26 @@ function Start-FromStartMenu {
 }
 
 # ---------------------------------------------------------------- A1, host
-Test-Case "A1" "Package contents" "three programs, licence files, the scripts and their launchers, and the plugins" {
+Test-Case "A1" "Package contents" "three programs and the three shims of the old names, licence files, the scripts and their launchers, and the plugins; the CodeWiki-named copy is the same file" {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead($Zip)
     try { $entries = @($archive.Entries | ForEach-Object { $_.FullName -replace "\\", "/" }) } finally { $archive.Dispose() }
-    $needed = "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "LICENSE", "NOTICE", "install.ps1", "uninstall.ps1", "install.cmd", "uninstall.cmd"
+    # codewiki.exe, codewiki-mcp.exe and codewiki-app.exe are the shims: the old updater requires
+    # them in a package and starts codewiki-app.exe after the swap, and plugins installed before the
+    # rename start codewiki and codewiki-mcp.
+    $needed = "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "LICENSE", "NOTICE", "install.ps1", "uninstall.ps1", "install.cmd", "uninstall.cmd"
     $missing = @($needed | Where-Object { $entries -notcontains $_ })
+    # The copy the old in-app updater asks for: the same bytes under the old name.
+    $bridge = Get-BridgeZip
+    $bridgeText = if (-not $bridge) {
+        if ($OldZip) { $missing += "the CodeWiki-named copy of the package beside it (U2 and RB1 serve it)" }
+        "no CodeWiki-named copy beside the package"
+    } elseif ((Get-FileHash -Algorithm SHA256 $bridge).Hash -eq (Get-FileHash -Algorithm SHA256 $Zip).Hash) {
+        "$(Split-Path -Leaf $bridge) is byte-identical"
+    } else {
+        $missing += "$(Split-Path -Leaf $bridge) differs from the package"
+        "$(Split-Path -Leaf $bridge) differs"
+    }
     $plugins = @($entries | Where-Object { $_ -like "plugins/*" }).Count
     # Without it the plugins folder cannot be added to Claude Code as a marketplace.
     if ($entries -notcontains "plugins/.claude-plugin/marketplace.json") { $missing += "plugins/.claude-plugin/marketplace.json" }
@@ -809,7 +913,7 @@ Test-Case "A1" "Package contents" "three programs, licence files, the scripts an
     $unpacked = Join-Path ([System.IO.Path]::GetTempPath()) "cwvm-zip-$PID"
     Expand-Archive -Path $Zip -DestinationPath $unpacked -Force
     # Names of the DLLs each program asks Windows for, read from the file itself.
-    $imports = foreach ($exe in "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") {
+    $imports = foreach ($exe in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") {
         $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes((Join-Path $unpacked $exe)))
         $dlls = [regex]::Matches($text, '(?i)\b[a-z0-9_\-\.]{2,40}\.dll\b') | ForEach-Object { $_.Value.ToLowerInvariant() } | Sort-Object -Unique
         "$exe`: " + ($dlls -join ", ")
@@ -817,8 +921,8 @@ Test-Case "A1" "Package contents" "three programs, licence files, the scripts an
     Remove-Item -Recurse -Force $unpacked
     $size = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
     $status = if ($missing.Count -eq 0 -and $plugins -gt 0) { "pass" } else { "fail" }
-    Add-Result -Id "A1" -Title "Package contents" -Expect "three programs, licence files, the scripts and their launchers, and the plugins" -Status $status `
-        -Observed "$(Split-Path -Leaf $Zip), $size MB, $($entries.Count) entries, $plugins under plugins/, missing: $(if ($missing) { $missing -join ', ' } else { 'none' })" `
+    Add-Result -Id "A1" -Title "Package contents" -Expect "three programs and the three shims of the old names, licence files, the scripts and their launchers, and the plugins; the CodeWiki-named copy is the same file" -Status $status `
+        -Observed "$(Split-Path -Leaf $Zip), $size MB, $($entries.Count) entries, $plugins under plugins/, missing: $(if ($missing) { $missing -join ', ' } else { 'none' }); $bridgeText" `
         -Output ($imports -join "`n")
 }
 
@@ -867,8 +971,12 @@ Measure-Step "wait for the guest to be quiet" {
 }
 $guestHome = (Measure-Step "read the guest's profile folder" { Invoke-GuestScript -Script '$env:USERPROFILE' }).Output.Trim()
 if ($guestHome -notmatch '^[A-Za-z]:\\') { throw "could not read the guest's profile folder: '$guestHome'" }
-$guestUnpacked = "$guestHome\Downloads\CodeWiki"
-$guestTarget = "$guestHome\AppData\Local\Programs\CodeWiki"
+$guestUnpacked = "$guestHome\Downloads\CodeLore"
+$guestTarget = "$guestHome\AppData\Local\Programs\CodeLore"
+# Where an install over CodeWiki 0.10.x lives: the old folder, which an update or the new setup
+# keeps. U2, U3, RB1, RB2 and RB4 put it in $guestTarget for their length (Use-InstallFolder).
+$guestOldTarget = "$guestHome\AppData\Local\Programs\CodeWiki"
+$guestNewTarget = $guestTarget
 $guestRepo = "$guestHome\repos\cw-core"
 # A user variable: every program the pass starts, the app's backend and an
 # agent's bridge included, then names its reports' environment (cw_telemetry).
@@ -903,7 +1011,7 @@ if ($Setup) {
 }
 
 # ---------------------------------------------------------------- S1, protection
-# Before anything of CodeWiki is in the guest, so that the unpacking, the
+# Before anything of CodeLore is in the guest, so that the unpacking, the
 # install and every start happen under it. Nothing is excluded or allowed.
 
 # What S1 found wrong that makes the cases after it unable to judge a rule that
@@ -1007,16 +1115,21 @@ if ($Hardened) {
     }
 }
 
-if ($Hardened -and $ExceptCodeWiki) {
+if ($Hardened -and $ExceptCodeLore) {
     # Exceptions to the attack surface reduction rules only (not antivirus
     # exclusions), by path with wildcards: the install folder under its long
-    # and its 8.3 name (programs, plugins and the update's .update folder),
-    # the setup program in Downloads, and the temporary copies Inno Setup
-    # runs (is-*.tmp for setup, _iu*.tmp for the uninstaller).
-    Test-Case "SX" "Exceptions for CodeWiki" "CodeWiki's own files are exempt from the attack surface reduction rules; nothing else is" {
+    # and its 8.3 name (programs, the shims of the old names, plugins and the update's .update
+    # folder), the same under the old folder name (Programs\CodeWiki, where an install over
+    # CodeWiki 0.10.x stays), the setup programs of both names in Downloads, the older package's
+    # unpacked copy (Downloads\old, which RB4 runs the old codewiki from), and the temporary copies
+    # Inno Setup runs (is-*.tmp for setup, _iu*.tmp for the uninstaller).
+    Test-Case "SX" "Exceptions for CodeLore" "CodeLore's own files and those of the older CodeWiki it replaces are exempt from the attack surface reduction rules; nothing else is" {
         $paths = @(
+            "C:\Users\*\AppData\Local\Programs\CodeLore\*",
             "C:\Users\*\AppData\Local\Programs\CodeWiki\*",
+            "C:\Users\*\Downloads\CodeLore-*-windows-x64-setup.exe",
             "C:\Users\*\Downloads\CodeWiki-*-windows-x64-setup.exe",
+            "C:\Users\*\Downloads\old\*",
             "C:\Users\*\AppData\Local\Temp\is-*.tmp\*",
             "C:\Users\*\AppData\Local\Temp\_iu*.tmp"
         )
@@ -1031,7 +1144,7 @@ if ($Hardened -and $ExceptCodeWiki) {
         $missing = @($paths | Where-Object { $listed -notlike "*$_*" })
         $judged = Resolve-HardenedResult -Status $(if (-not $missing -and ($run.Output -match 'antivirus exclusions: 0')) { "pass" } else { "fail" }) `
             -Observed "$listed; $(($run.Output | Where-Object { $_ -like 'antivirus exclusions:*' }) -join '')$(if ($missing) { "; not taken: $($missing -join ', ')" })"
-        Add-Result -Id "SX" -Title "Exceptions for CodeWiki" -Expect "the four paths listed as attack surface reduction exceptions; no antivirus exclusion" `
+        Add-Result -Id "SX" -Title "Exceptions for CodeLore" -Expect "the seven paths listed as attack surface reduction exceptions; no antivirus exclusion" `
             -Status $judged.Status -Output (($run.Output + $run.Errors) -join "`n") -Observed $judged.Observed
     }
 }
@@ -1046,8 +1159,11 @@ Test-Case "B1" "Guest before install" "recorded only" {
 
 # ---------------------------------------------------------------- R1, published
 if ($ReleaseTag) {
-    Test-Case "R1" "Download the published package in the guest" "the zip and its .sha256 file come from GitHub and agree, and the zip is the one under test" {
+    # The release holds the CodeLore zip and, byte for byte the same, the CodeWiki-named copy that the
+    # old in-app updater asks for: both are downloaded, each with its .sha256 file.
+    Test-Case "R1" "Download the published package in the guest" "the zip and its .sha256 file come from GitHub and agree, the zip is the one under test, and the CodeWiki-named copy is the same file" {
         $name = Split-Path -Leaf $Zip
+        $bridgeName = "CodeWiki-" + (Get-ZipVersion $Zip) + "-windows-x64.zip"
         $base = "https://github.com/Fly-onlyone/CodeWiki/releases/download/$ReleaseTag"
         $run = Invoke-GuestScript -TimeoutSec 900 -Script @"
 `$ProgressPreference = 'SilentlyContinue'
@@ -1058,14 +1174,20 @@ Invoke-WebRequest -UseBasicParsing '$base/$name.sha256' -OutFile (Join-Path `$di
 "published: `$(((Get-Content (Join-Path `$dir '$name.sha256') -Raw) -split '\s+')[0])"
 "downloaded: `$((Get-FileHash -Algorithm SHA256 (Join-Path `$dir '$name')).Hash.ToLowerInvariant())"
 "bytes: `$((Get-Item (Join-Path `$dir '$name')).Length)"
+Invoke-WebRequest -UseBasicParsing '$base/$bridgeName' -OutFile (Join-Path `$dir '$bridgeName')
+Invoke-WebRequest -UseBasicParsing '$base/$bridgeName.sha256' -OutFile (Join-Path `$dir '$bridgeName.sha256')
+"bridge published: `$(((Get-Content (Join-Path `$dir '$bridgeName.sha256') -Raw) -split '\s+')[0])"
+"bridge downloaded: `$((Get-FileHash -Algorithm SHA256 (Join-Path `$dir '$bridgeName')).Hash.ToLowerInvariant())"
 "@
-        $published = if ($run.Output -match "published: ([0-9a-f]{64})") { $Matches[1] } else { "" }
-        $downloaded = if ($run.Output -match "downloaded: ([0-9a-f]{64})") { $Matches[1] } else { "" }
+        $published = if ($run.Output -match "(?m)^published: ([0-9a-f]{64})") { $Matches[1] } else { "" }
+        $downloaded = if ($run.Output -match "(?m)^downloaded: ([0-9a-f]{64})") { $Matches[1] } else { "" }
+        $bridgePublished = if ($run.Output -match "(?m)^bridge published: ([0-9a-f]{64})") { $Matches[1] } else { "" }
+        $bridgeDownloaded = if ($run.Output -match "(?m)^bridge downloaded: ([0-9a-f]{64})") { $Matches[1] } else { "" }
         $tested = (Get-FileHash -Algorithm SHA256 $Zip).Hash.ToLowerInvariant()
-        $ok = $published -and $published -eq $downloaded -and $downloaded -eq $tested
-        Add-Result -Id "R1" -Title "Download the published package in the guest" -Expect "three equal SHA-256 values" `
+        $ok = $published -and $published -eq $downloaded -and $downloaded -eq $tested -and $bridgePublished -and $bridgePublished -eq $bridgeDownloaded -and $bridgeDownloaded -eq $tested
+        Add-Result -Id "R1" -Title "Download the published package in the guest" -Expect "five equal SHA-256 values: the CodeLore zip's .sha256 file, its download and the zip under test; the CodeWiki-named copy's .sha256 file and download" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-            -Observed "from $base; the .sha256 file says $published; the zip downloaded in the guest has $downloaded; the zip this run installs has $tested"
+            -Observed "from $base; the .sha256 file says $published; the zip downloaded in the guest has $downloaded; the zip this run installs has $tested; $bridgeName says $bridgePublished and has $bridgeDownloaded"
     }
 }
 
@@ -1076,7 +1198,7 @@ Expand-Archive -Path '$guestZip' -DestinationPath '$guestUnpacked' -Force
 Get-ChildItem '$guestUnpacked' | ForEach-Object { `$_.Name }
 "@
     $names = @($run.Output -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    $needed = "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "LICENSE", "NOTICE", "install.ps1", "uninstall.ps1", "install.cmd", "uninstall.cmd", "plugins"
+    $needed = "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "LICENSE", "NOTICE", "install.ps1", "uninstall.ps1", "install.cmd", "uninstall.cmd", "plugins"
     $missing = @($needed | Where-Object { $names -notcontains $_ })
     Add-Result -Id "C1" -Title "Unpack the zip" -Expect "every entry of the package" -Status $(if ($missing) { "fail" } else { "pass" }) `
         -Observed "unpacked: $($names -join ', ')" -Output $run.Output
@@ -1086,12 +1208,12 @@ function Test-Installed {
     param($Probe)
     $files = @($Probe.install.files | ForEach-Object { $_.path })
     $problems = @()
-    foreach ($exe in "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "uninstall.ps1", "uninstall.cmd", "LICENSE", "NOTICE", "plugins") {
+    foreach ($exe in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "uninstall.ps1", "uninstall.cmd", "LICENSE", "NOTICE", "plugins") {
         if ($files -notcontains $exe) { $problems += "missing $exe" }
     }
     if ($Probe.userPath.targetCount -ne 1) { $problems += "user PATH holds the folder $($Probe.userPath.targetCount) times" }
-    if (-not $Probe.shortcut) { $problems += "no Start menu shortcut" }
-    elseif ($Probe.shortcut.target -ne "$guestTarget\codewiki-app.exe") { $problems += "shortcut points at $($Probe.shortcut.target)" }
+    if (-not $Probe.shortcut) { $problems += "no Start menu shortcut CodeLore.lnk" }
+    elseif ($Probe.shortcut.target -ne "$guestTarget\codelore-app.exe") { $problems += "shortcut points at $($Probe.shortcut.target)" }
     # Started in the profile, the app once took the profile as its repository.
     elseif ($Probe.shortcut.workingDirectory -ne $guestTarget) { $problems += "shortcut starts in $($Probe.shortcut.workingDirectory)" }
     $problems
@@ -1168,19 +1290,22 @@ $ruleNames = @{
 # build: Defender judges each file by itself, so the build an update starts
 # from can be refused where the one under test is not.
 function Resolve-GuestRefusal {
+    # -Name is the program to try: "codelore" for the package under test, "codewiki" for the older one
+    # (and for the shims, which are named so too).
+    param([string]$Name = "codelore")
     # The command-line program, then the MCP bridge with its input closed,
     # which makes it end at once. Not the app: it would open a window and
     # start a backend. One rule can let one program through and stop
     # another, so "started" needs both.
     $start = (@'
 $refused = 0
-try { $version = & "{{TARGET}}\codewiki.exe" --version 2>&1; "codewiki.exe: exit $LASTEXITCODE, $version" } catch { $refused += 1; "codewiki.exe: refused, $($_.Exception.Message)" }
-try { $null | & "{{TARGET}}\codewiki-mcp.exe" 2>&1 | Out-Null; "codewiki-mcp.exe: exit $LASTEXITCODE" } catch { $refused += 1; "codewiki-mcp.exe: refused, $($_.Exception.Message)" }
+try { $version = & "{{TARGET}}\{{NAME}}.exe" --version 2>&1; "{{NAME}}.exe: exit $LASTEXITCODE, $version" } catch { $refused += 1; "{{NAME}}.exe: refused, $($_.Exception.Message)" }
+try { $null | & "{{TARGET}}\{{NAME}}-mcp.exe" 2>&1 | Out-Null; "{{NAME}}-mcp.exe: exit $LASTEXITCODE" } catch { $refused += 1; "{{NAME}}-mcp.exe: refused, $($_.Exception.Message)" }
 if ($refused) { "start: refused, $refused of 2 programs" } else { "start: exit 0" }
 $global:LASTEXITCODE = 0
-'@).Replace("{{TARGET}}", $guestTarget)
+'@).Replace("{{TARGET}}", $guestTarget).Replace("{{NAME}}", $Name)
     $blocks = @'
-$events = @(Get-WinEvent -FilterHashtable @{ LogName = "Microsoft-Windows-Windows Defender/Operational"; Id = 1121 } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match "codewiki" })
+$events = @(Get-WinEvent -FilterHashtable @{ LogName = "Microsoft-Windows-Windows Defender/Operational"; Id = 1121 } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match "codelore|codewiki" })
 $rules = @($events | ForEach-Object { if ($_.Message -match "(?m)^\s*ID:\s*([0-9A-Fa-f-]{36})") { $Matches[1].ToLowerInvariant() } } | Sort-Object -Unique)
 "rules: $($rules -join ',')"
 "blocks: $($events.Count)"
@@ -1208,7 +1333,7 @@ $rules = @($events | ForEach-Object { if ($_.Message -match "(?m)^\s*ID:\s*([0-9
     }
     [pscustomobject]@{
         Status   = if ($first -match "start: exit 0") { "started" } elseif ($last -match "start: exit 0") { "audited" } else { "refused" }
-        Programs = @(($first -split "`n") | Where-Object { $_ -match '^codewiki\S*: refused,' } | ForEach-Object { ($_ -split ':')[0] })
+        Programs = @(($first -split "`n") | Where-Object { $_ -match '^code(lore|wiki)\S*: refused,' } | ForEach-Object { ($_ -split ':')[0] })
         Rules    = @($auditedRules | ForEach-Object { if ($ruleNames[$_]) { "'$($ruleNames[$_])' ($_)" } else { $_ } })
         Log      = $log
     }
@@ -1219,38 +1344,43 @@ if ($Hardened) {
         $tried = Resolve-GuestRefusal
         $status = @{ started = "pass"; audited = "note"; refused = "fail" }[$tried.Status]
         $observed = switch ($tried.Status) {
-            "started" { "codewiki.exe and codewiki-mcp.exe started with every rule on block" }
-            "audited" { "Windows refused to start CodeWiki's programs ($($tried.Programs -join ', ')): 'Access is denied'. Set to audit so that the run can go on: $($tried.Rules -join '; '). With that the programs start. These rules are off unless an administrator turns them on; where they are on, a build that Microsoft's cloud has not known for a while does not run" }
-            default { "Windows refuses to start CodeWiki's programs, and setting the rules that Defender names to audit did not change it; the cases after this cannot be judged. See the output" }
+            "started" { "codelore.exe and codelore-mcp.exe started with every rule on block" }
+            "audited" { "Windows refused to start CodeLore's programs ($($tried.Programs -join ', ')): 'Access is denied'. Set to audit so that the run can go on: $($tried.Rules -join '; '). With that the programs start. These rules are off unless an administrator turns them on; where they are on, a build that Microsoft's cloud has not known for a while does not run" }
+            default { "Windows refuses to start CodeLore's programs, and setting the rules that Defender names to audit did not change it; the cases after this cannot be judged. See the output" }
         }
         $judged = Resolve-HardenedResult -Status $status -Observed $observed
         Add-Result -Id "S3" -Title "The programs start under the protection" -Expect "recorded" -Status $judged.Status -Output $tried.Log -Observed $judged.Observed
     }
 }
 
-Test-Case "D1" "codewiki through PATH" "a new process finds codewiki and it runs" {
+Test-Case "D1" "codelore through PATH" "a new process finds codelore and it runs, and so does the shim codewiki, which answers with the version" {
     $run = Invoke-GuestScript -TimeoutSec 90 -Script @'
-"where: " + ((& where.exe codewiki 2>&1) -join " | ")
-& cmd.exe /c "codewiki --version"
+"where: " + ((& where.exe codelore 2>&1) -join " | ")
+& cmd.exe /c "codelore --version"
 "version exit: $LASTEXITCODE"
-& cmd.exe /c "codewiki --help" | Select-Object -First 12
+& cmd.exe /c "codelore --help" | Select-Object -First 12
+# The shim of the old name, for a plugin or a script installed before the rename.
+"shim where: " + ((& where.exe codewiki 2>&1) -join " | ")
+$shim = & cmd.exe /c "codewiki --version" 2>&1
+"shim says: $shim"
+"shim exit: $LASTEXITCODE"
 '@
     $shot = Shot "cli"
-    $ok = $run.Completed -and $run.Output -match "version exit: 0"
-    Add-Result -Id "D1" -Title "codewiki through PATH" -Expect "found on PATH, exit 0" -Status $(if ($ok) { "pass" } else { "fail" }) `
-        -Shots @($shot) -Output $run.Output -Observed $(if ($ok) { "codewiki found on PATH and ran" } else { "did not run; see output and screenshot" })
+    $ok = $run.Completed -and $run.Output -match "version exit: 0" -and $run.Output -match "shim exit: 0" -and $run.Output -match "shim says: codewiki \d"
+    Add-Result -Id "D1" -Title "codelore through PATH" -Expect "codelore and the shim codewiki found on PATH, exit 0; the shim says 'codewiki <version>'" -Status $(if ($ok) { "pass" } else { "fail" }) `
+        -Shots @($shot) -Output $run.Output -Observed $(if ($ok) { "codelore found on PATH and ran; the shim codewiki answered" } else { "did not run, or the shim did not answer with its version; see output and screenshot" })
 }
 
 $noteName = $null
 Test-Case "D2" "Generate a wiki without git" "init and update succeed; a second update changes no note" {
     $run = Invoke-GuestScript -TimeoutSec 600 -Script @"
 Set-Location '$guestRepo'
-& codewiki init 2>&1
+& codelore init 2>&1
 "init exit: `$LASTEXITCODE"
-& codewiki update 2>&1
+& codelore update 2>&1
 "update exit: `$LASTEXITCODE"
 `$before = Get-ChildItem obsidian -Recurse -File -Filter *.md | Get-FileHash
-& codewiki update 2>&1
+& codelore update 2>&1
 "second update exit: `$LASTEXITCODE"
 `$after = Get-ChildItem obsidian -Recurse -File -Filter *.md | Get-FileHash
 "notes: `$(@(`$after).Count)"
@@ -1287,9 +1417,9 @@ function Get-Registered {
 }
 
 # The repository the app shows, from what its log says since it last started.
-# The window's own title is always "CodeWiki"; the name is drawn in the app.
+# The window's own title is always "CodeLore"; the name is drawn in the app.
 function Get-OpenedRepo {
-    $run = Invoke-GuestScript -InProcess -Script "Get-Content `"`$env:LOCALAPPDATA\CodeWiki\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'started with|repository: ' | ForEach-Object { `$_.Line }"
+    $run = Invoke-GuestScript -InProcess -Script "Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'started with|repository: ' | ForEach-Object { `$_.Line }"
     $lines = @($run.Output -split "`n" | Where-Object { $_.Trim() })
     $start = -1
     for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "started with") { $start = $i } }
@@ -1306,14 +1436,14 @@ $closedProbe = $null
 $secondProbe = $null
 # Nothing is registered yet and the shortcut starts in the install folder, so
 # the app must show Home, not take a folder as the repository.
-Test-Case "E1" "Start the app from the Start menu" "a CodeWiki window opens on Home; no folder is registered" {
+Test-Case "E1" "Start the app from the Start menu" "a CodeLore window opens on Home; no folder is registered" {
     $script:idleLoad = Wait-GuestIdle
     $search = Start-FromStartMenu
     $shot = Shot "first-launch"
     $probe = Get-ProbeWhenAble "first-launch"
     $script:firstProbe = $probe
     if (-not $probe) {
-        Add-Result -Id "E1" -Title "Start the app from the Start menu" -Expect "a CodeWiki window opens" -Status note -Shots @($search, $shot) `
+        Add-Result -Id "E1" -Title "Start the app from the Start menu" -Expect "a CodeLore window opens" -Status note -Shots @($search, $shot) `
             -Observed "the guest answered no command for two minutes while the app was open (see P1); whether a window opened is read from the screenshot"
         return
     }
@@ -1324,7 +1454,7 @@ Test-Case "E1" "Start the app from the Start menu" "a CodeWiki window opens on H
     $registered = @(Get-Registered $probe)
     Add-Result -Id "E1" -Title "Start the app from the Start menu" -Expect "a window on Home; no folder registered" `
         -Status $(if ($window -and $registered.Count -eq 0) { "pass" } else { "fail" }) -Shots @($search, $shot) `
-        -Observed "codewiki-app processes: $($app.Count), with a window: $($window.Count), title '$($window.title -join ',')'; backend processes: $($backend.Count), backend has its own window: $(@($backend | Where-Object { $_.hasWindow }).Count -gt 0), console hosts under CodeWiki programs: $($probe.consoles.Count); repositories registered: $($probe.backend.repos)"
+        -Observed "codelore-app processes: $($app.Count), with a window: $($window.Count), title '$($window.title -join ',')'; backend processes: $($backend.Count), backend has its own window: $(@($backend | Where-Object { $_.hasWindow }).Count -gt 0), console hosts under CodeLore programs: $($probe.consoles.Count); repositories registered: $($probe.backend.repos)"
 }
 
 Test-Case "P1" "Idle processor use, motion as installed" "an idle window leaves the processors idle" {
@@ -1336,7 +1466,7 @@ Test-Case "P1" "Idle processor use, motion as installed" "an idle window leaves 
     # processor, a vendor's DLL (nv*, ati*, ig*) on a graphics card.
     $modules = "not asked, the guest is too busy"
     if (-not $starved) {
-        $modules = (Invoke-GuestScript -TimeoutSec 60 -Script '((Get-Process codewiki-app).Modules | Where-Object { $_.ModuleName -match "^(d3d10warp|nv|ati|amd|ig)" } | ForEach-Object ModuleName) -join ", "').Output
+        $modules = (Invoke-GuestScript -TimeoutSec 60 -Script '((Get-Process codelore-app).Modules | Where-Object { $_.ModuleName -match "^(d3d10warp|nv|ati|amd|ig)" } | ForEach-Object ModuleName) -join ", "').Output
     }
     Add-Result -Id "P1" -Title "Idle processor use, motion as installed" -Expect "an idle window leaves the processors idle" `
         -Status $(if ($load -le $idleLoad + 15) { "pass" } else { "fail" }) -Shots @($shot) `
@@ -1413,7 +1543,7 @@ if ($Only -contains "NG0") {
 $windowBeforeHide = $null
 $hiddenApp = $null
 Test-Case "H1" "Close the window" "Alt+F4 hides it; the app and its backend stay; a notification says so, once" {
-    $script:windowBeforeHide = Get-GuestWindowInfo "codewiki-app"
+    $script:windowBeforeHide = Get-GuestWindowInfo "codelore-app"
     Send-Keys "alt+f4"
     # The notification is on screen for a few seconds only.
     Wait-ScreenSettled -TimeoutSec 3
@@ -1428,18 +1558,18 @@ Test-Case "H1" "Close the window" "Alt+F4 hides it; the app and its backend stay
     $ok = $app.Count -eq 1 -and $windows -eq 0 -and $sameBackend -and $probe.registry.trayHint
     Add-Result -Id "H1" -Title "Close the window" -Expect "one app process with no window; the same backend; tray_hint.txt written" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($closed) `
-        -Observed "after Alt+F4: app processes $($app.Count), with a window $windows; backend pid $($probe.backend.pid) alive $($probe.backend.pidAlive) (it was $firstBackendPid before); tray_hint.txt written: $($probe.registry.trayHint); Windows has the app's name for notifications: $($probe.registry.appIdentity); the screenshot must show the notification 'CodeWiki is still running'"
+        -Observed "after Alt+F4: app processes $($app.Count), with a window $windows; backend pid $($probe.backend.pid) alive $($probe.backend.pidAlive) (it was $firstBackendPid before); tray_hint.txt written: $($probe.registry.trayHint); Windows has the app's name for notifications: $($probe.registry.appIdentity); the screenshot must show the notification 'CodeLore is still running'"
 }
 
 # The app gives Windows its name and logo with its first Windows notification,
 # H1's: the values under its AppUserModelId key and the picture they name.
-Test-Case "NI1" "Windows knows the app's notification name and icon" "after the first Windows notification: DisplayName 'CodeWiki' and an IconUri naming notification-icon.png in the data folder, which exists" {
+Test-Case "NI1" "Windows knows the app's notification name and icon" "after the first Windows notification: DisplayName 'CodeLore' and an IconUri naming notification-icon.png in the data folder, which exists" {
     $probe = if ($closedProbe) { $closedProbe } else { Get-Probe "notification-identity" -Quick }
     $name = "$($probe.registry.appIdentityName)"
     $icon = "$($probe.registry.appIdentityIcon)"
-    $expected = "$guestHome\AppData\Local\CodeWiki\notification-icon.png"
-    $ok = $probe.registry.appIdentity -and $name -eq "CodeWiki" -and $icon -ieq $expected -and $probe.registry.notificationIcon
-    Add-Result -Id "NI1" -Title "Windows knows the app's notification name and icon" -Expect "DisplayName 'CodeWiki'; IconUri '$expected'; the file exists" `
+    $expected = "$guestHome\AppData\Local\CodeLore\notification-icon.png"
+    $ok = $probe.registry.appIdentity -and $name -eq "CodeLore" -and $icon -ieq $expected -and $probe.registry.notificationIcon
+    Add-Result -Id "NI1" -Title "Windows knows the app's notification name and icon" -Expect "DisplayName 'CodeLore'; IconUri '$expected'; the file exists" `
         -Status $(if ($ok) { "pass" } else { "fail" }) `
         -Observed "key present: $($probe.registry.appIdentity); DisplayName '$name'; IconUri '$icon'; notification-icon.png in the data folder: $($probe.registry.notificationIcon); H1's screenshot shows the notification with this name and logo"
 }
@@ -1447,17 +1577,17 @@ Test-Case "NI1" "Windows knows the app's notification name and icon" "after the 
 Test-Case "TR1" "The tray icon says what the app is doing" "its tooltip names the repository, the state and the MCP status" {
     $icons = @(Get-GuestTrayIcons)
     $name = "$(($icons | Select-Object -First 1).Name)"
-    $ok = $icons.Count -eq 1 -and $name -like "*CodeWiki - cw-core - Idle - MCP: no calls yet*"
-    Add-Result -Id "TR1" -Title "The tray icon says what the app is doing" -Expect "one icon; tooltip 'CodeWiki - cw-core - Idle - MCP: no calls yet'" `
+    $ok = $icons.Count -eq 1 -and $name -like "*CodeLore - cw-core - Idle - MCP: no calls yet*"
+    Add-Result -Id "TR1" -Title "The tray icon says what the app is doing" -Expect "one icon; tooltip 'CodeLore - cw-core - Idle - MCP: no calls yet'" `
         -Status $(if ($ok) { "pass" } else { "fail" }) `
-        -Observed "tray icons named CodeWiki: $($icons.Count); tooltip: '$name'; held by: $(($icons | ForEach-Object { $_.Class }) -join ', ') (Shell_TrayWnd is the taskbar, the other the flyout of hidden icons)"
+        -Observed "tray icons named CodeLore: $($icons.Count); tooltip: '$name'; held by: $(($icons | ForEach-Object { $_.Class }) -join ', ') (Shell_TrayWnd is the taskbar, the other the flyout of hidden icons)"
 }
 
 # A tool call through the bridge, as an agent makes it. The bridge names
 # itself to the backend; the app asks the backend every five seconds.
 Test-Case "TR2" "The tray icon shows an agent's call" "after a tool call through the MCP bridge the tooltip says 'MCP: active'" {
     $run = Invoke-GuestScript -TimeoutSec 180 -Script @"
-`$start = New-Object System.Diagnostics.ProcessStartInfo '$guestTarget\codewiki-mcp.exe'
+`$start = New-Object System.Diagnostics.ProcessStartInfo '$guestTarget\codelore-mcp.exe'
 `$start.RedirectStandardInput = `$true; `$start.RedirectStandardOutput = `$true; `$start.RedirectStandardError = `$true
 `$start.UseShellExecute = `$false; `$start.CreateNoWindow = `$true; `$start.WorkingDirectory = '$guestRepo'
 `$bridge = [System.Diagnostics.Process]::Start(`$start)
@@ -1493,7 +1623,7 @@ if (-not `$bridge.WaitForExit(10000)) { `$bridge.Kill() }
 Test-Case "TR3" "A click on the tray icon shows the window" "the hidden window is back, in front, where and as large as it was" {
     $icon = Send-GuestTrayClick -Button left
     Wait-ScreenSettled -TimeoutSec 4
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     $shot = Shot "tray-click-window-back"
     $probe = Get-Probe "tray-click" -Quick
     $app = @(Get-App $probe)
@@ -1525,7 +1655,7 @@ Test-Case "TR4" "The tray menu" "a right click opens it: what the app is doing, 
     }
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
     Add-Result -Id "TR4" -Title "The tray menu" -Expect "ten rows in order; the first four greyed" -Status note -Shots @($shot) `
-        -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)); read the screenshot: the menu must show, greyed, the repository (cw-core), the state (Idle), the MCP line and the version, then 'Open CodeWiki', 'Update wiki now', 'Recent repositories', 'Settings', 'Check for updates' and, last, 'Quit'"
+        -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)); read the screenshot: the menu must show, greyed, the repository (cw-core), the state (Idle), the MCP line and the version, then 'Open CodeLore', 'Update wiki now', 'Recent repositories', 'Settings', 'Check for updates' and, last, 'Quit'"
 }
 
 # 0.9.0 (Dependabot's tray-icon 0.27, the menu's dark mode): the tray menu is drawn in the mode of
@@ -1539,7 +1669,7 @@ Test-Case "TR4" "The tray menu" "a right click opens it: what the app is doing, 
 # Builds on TR4's state, as TR4 and TR7 do: the app runs with its icon and its window shown
 # (E3 and TR1 to TR3 give that), so -Only lists that name TR8 name those first.
 Test-Case "TR8" "The tray menu follows the app's theme" "in a dark theme the menu is dark; after the palette chooses a light theme the next menu is light" {
-    $themeFile = "if (Test-Path `$env:APPDATA\CodeWiki\theme.txt) { (Get-Content `$env:APPDATA\CodeWiki\theme.txt -Raw).Trim() } else { '(no file)' }"
+    $themeFile = "if (Test-Path `$env:APPDATA\CodeLore\theme.txt) { (Get-Content `$env:APPDATA\CodeLore\theme.txt -Raw).Trim() } else { '(no file)' }"
     $was = (Invoke-GuestScript -InProcess -Script $themeFile).Output.Trim()
     $screen = Get-GuestScreenSize
     $rect = @(($screen.Width - 440), ($screen.Height - 460), 440, 460)
@@ -1568,7 +1698,7 @@ Test-Case "TR8" "The tray menu follows the app's theme" "in a dark theme the men
     # since the tray menu leaves it with the icon's own window (TR7).
     $chooseTheme = {
         param($name)
-        [void](Show-GuestWindow -ProcessName "codewiki-app")
+        [void](Show-GuestWindow -ProcessName "codelore-app")
         Wait-ScreenSettled -TimeoutSec 2
         Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
         Send-Text $name; Wait-ScreenSettled -TimeoutSec 2
@@ -1602,7 +1732,7 @@ Test-Case "TR8" "The tray menu follows the app's theme" "in a dark theme the men
         $back = if ($was -and $was -ne "(no file)") { $was } else { "GitHub Dark Dimmed" }
         [void](& $chooseTheme $back)
         if ($was -eq "(no file)") {
-            Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeWiki\theme.txt`" -ErrorAction SilentlyContinue" | Out-Null
+            Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeLore\theme.txt`" -ErrorAction SilentlyContinue" | Out-Null
         }
     }
     $found = $menu["dark"].Count -ge 100 -and $menu["light"].Count -ge 100
@@ -1633,21 +1763,21 @@ Test-Case "TR7" "Alt+F4 after the tray menu leaves the icon" "the menu is opened
     Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
     Add-Result -Id "TR7" -Title "Alt+F4 after the tray menu leaves the icon" -Expect "one tray icon, one app" `
         -Status $(if ($left -eq 1 -and $apps -eq 1) { "pass" } else { "fail" }) -Shots @($shot) `
-        -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)), Escape, Alt+F4, pointer on the icon; tray icons named CodeWiki: $left; app processes: $apps"
+        -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)), Escape, Alt+F4, pointer on the icon; tray icons named CodeLore: $left; app processes: $apps"
 }
 
 Test-Case "SI1" "Starting the app again shows the running one" "with the window hidden, the Start menu brings the same app back; no second app, no second backend" {
     # The keyboard may be with the tray or its flyout: the window takes it
     # back first, as a click on it would.
-    [void](Show-GuestWindow -ProcessName "codewiki-app")
+    [void](Show-GuestWindow -ProcessName "codelore-app")
     Send-Keys "alt+f4"
     Wait-ScreenSettled -TimeoutSec 4
-    $hidden = Get-GuestWindowInfo "codewiki-app"
+    $hidden = Get-GuestWindowInfo "codelore-app"
     $search = Start-FromStartMenu -Running
     $shot = Shot "second-start-same-app"
     $probe = Get-Probe "second-start" -Quick
     $app = @(Get-App $probe)
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     $sameApp = $hiddenApp -and $app.Count -eq 1 -and $app[0].id -eq $hiddenApp.id
     $sameBackend = [bool]($probe.backend -and $probe.backend.pid -eq $firstBackendPid) -and (Get-Backend $probe).Count -eq 1
     $ok = -not $hidden -and $sameApp -and $sameBackend -and $info -and -not $info.Minimized -and $info.Foreground
@@ -1662,7 +1792,7 @@ Test-Case "TR5" "Quit from the tray menu" "the app and its backend end, and the 
     $menu = Shot "tray-menu-before-quit"
     # Up from a menu that has just opened is its last row, and that is Quit.
     Send-Keys "up", "enter"
-    [void](Wait-GuestProcessGone -Name "codewiki-app", "codewiki" -TimeoutSec 40 -What "the app and its backend end after Quit from the tray")
+    [void](Wait-GuestProcessGone -Name "codelore-app", "codelore" -TimeoutSec 40 -What "the app and its backend end after Quit from the tray")
     $deadline = (Get-Date).AddSeconds(40)
     do {
         $probe = Get-Probe "tray-quit" -Quick
@@ -1678,9 +1808,9 @@ Test-Case "TR5" "Quit from the tray menu" "the app and its backend end, and the 
     $shot = Shot "after-tray-quit"
     $icons = @(Get-GuestTrayIcons).Count
     $ok = $apps -eq 0 -and $backends -eq 0 -and -not $probe.backend -and $icons -eq 0
-    Add-Result -Id "TR5" -Title "Quit from the tray menu" -Expect "no codewiki-app, no codewiki process, no backend.json, no tray icon" `
+    Add-Result -Id "TR5" -Title "Quit from the tray menu" -Expect "no codelore-app, no codelore process, no backend.json, no tray icon" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($menu, $shot) `
-        -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)), pressed Up and Enter for the menu's last row, Quit; left running: $apps app, $backends backend; backend.json left: $([bool]$probe.backend); tray icons named CodeWiki left: $icons"
+        -Observed "right-clicked the icon at ($($icon.X),$($icon.Y)), pressed Up and Enter for the menu's last row, Quit; left running: $apps app, $backends backend; backend.json left: $([bool]$probe.backend); tray icons named CodeLore left: $icons"
     if ($apps) { Stop-GuestApp }
 }
 
@@ -1745,7 +1875,7 @@ function Format-Window {
 # where. A button that answers only right after the pointer moved fails here.
 function Send-TitleBarClick {
     param([string]$What, [switch]$Double)
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info -or $info.Minimized) { throw "the app has no window on screen to click in: $(Format-Window $info)" }
     $x, $y = Get-TitleBarPoint $info $What
     Send-RestedClick -X $x -Y $y -Double:$Double
@@ -1760,7 +1890,7 @@ function Send-TitleBarClick {
 # the editor was open and the text went nowhere). 420 px from the client area's left edge, in
 # the line of "# <title>", is inside the editor at every width.
 function Send-EditorClick {
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     Send-Click -X ($info.Left + [int](420 * $info.Scale)) -Y ($info.Top + [int](265 * $info.Scale))
 }
@@ -1771,7 +1901,7 @@ Test-Case "W0" "The window opens clear of the taskbar" "the whole window is insi
     Start-GuestApp -Arguments $guestRepo, "_HOME"
     Wait-AppPage -TimeoutSec 12
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     $script:windowAtStart = $info
     # A window's unseen border may reach a few pixels past an edge.
@@ -1798,7 +1928,7 @@ function Move-PointerToPage {
 
 Test-Case "W1" "Minimize button" "a click on it, after the pointer has rested there, minimizes the window" {
     $at = Send-TitleBarClick "minimize"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     Add-Result -Id "W1" -Title "Minimize button" -Expect "the window is minimized" `
         -Status $(if ($info -and $info.Minimized) { "pass" } else { "fail" }) -Shots @(Shot "window-minimized") `
         -Observed "pointer rested 1.5 s at $at, then one click; after it: $(Format-Window $info)"
@@ -1806,10 +1936,10 @@ Test-Case "W1" "Minimize button" "a click on it, after the pointer has rested th
 
 Test-Case "W2" "Back from minimized" "Alt+Tab brings the window back at its old size, with its page drawn" {
     Send-Keys "alt+tab"; Wait-ScreenSettled -TimeoutSec 4
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if ($info -and $info.Minimized) {
         Send-Keys "alt+tab"; Wait-ScreenSettled -TimeoutSec 4
-        $info = Get-GuestWindowInfo "codewiki-app"
+        $info = Get-GuestWindowInfo "codelore-app"
     }
     $same = $info -and -not $info.Minimized -and $windowAtStart -and $info.Width -eq $windowAtStart.Width -and $info.Height -eq $windowAtStart.Height
     Move-PointerToPage $info
@@ -1820,7 +1950,7 @@ Test-Case "W2" "Back from minimized" "Alt+Tab brings the window back at its old 
 
 Test-Case "W3" "Maximize button" "a click on it fills the free part of the screen and leaves the taskbar in view" {
     $at = Send-TitleBarClick "maximize"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     $fills = $info -and $info.Maximized -and $info.Width -eq ($info.Free.Right - $info.Free.Left) -and $info.Bottom -le $info.Free.Bottom
     Move-PointerToPage $info
     Add-Result -Id "W3" -Title "Maximize button" -Expect "maximized, as wide as the screen, not over the taskbar" `
@@ -1830,7 +1960,7 @@ Test-Case "W3" "Maximize button" "a click on it fills the free part of the scree
 
 Test-Case "W4" "Restore button" "a click on the same button puts the window back at its old size" {
     $at = Send-TitleBarClick "maximize"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     $back = $info -and -not $info.Maximized -and $windowAtStart -and $info.Width -eq $windowAtStart.Width -and $info.Height -eq $windowAtStart.Height
     Add-Result -Id "W4" -Title "Restore button" -Expect "not maximized, old size" `
         -Status $(if ($back) { "pass" } else { "fail" }) -Shots @(Shot "window-unmaximized") `
@@ -1839,10 +1969,10 @@ Test-Case "W4" "Restore button" "a click on the same button puts the window back
 
 Test-Case "W5" "Double-click on the title bar" "it maximizes the window, and a second one restores it" {
     $at = Send-TitleBarClick "caption" -Double
-    $first = Get-GuestWindowInfo "codewiki-app"
+    $first = Get-GuestWindowInfo "codelore-app"
     $shot = Shot "window-double-click"
     $at2 = Send-TitleBarClick "caption" -Double
-    $second = Get-GuestWindowInfo "codewiki-app"
+    $second = Get-GuestWindowInfo "codelore-app"
     $ok = $first -and $first.Maximized -and $second -and -not $second.Maximized
     Add-Result -Id "W5" -Title "Double-click on the title bar" -Expect "maximized, then restored" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($shot) `
@@ -1856,7 +1986,7 @@ Test-Case "W6" "Close button" "a click on it hides the window; the app and its b
     $app = @(Get-App $probe)
     $windows = @($app | Where-Object { $_.hasWindow }).Count
     $backendAlive = [bool]($probe.backend -and $probe.backend.pidAlive)
-    Add-Result -Id "W6" -Title "Close button" -Expect "one codewiki-app process with no window; its backend alive" `
+    Add-Result -Id "W6" -Title "Close button" -Expect "one codelore-app process with no window; its backend alive" `
         -Status $(if ($app.Count -eq 1 -and $windows -eq 0 -and $backendAlive) { "pass" } else { "fail" }) -Shots @($shot) `
         -Observed "pointer rested 1.5 s at $at, then one click; app processes $($app.Count), with a window $windows; backend pid $($probe.backend.pid) alive $backendAlive"
     Stop-GuestApp
@@ -1873,7 +2003,7 @@ Test-Case "W7" "Unsaved edits, the close button and Quit" "the X hides the windo
     Send-Text "unsavedmarker "; Wait-ScreenSettled -TimeoutSec 3
     $typed = Shot "unsaved-edits-typed"
     $at = Send-TitleBarClick "close"
-    $hidden = Get-GuestWindowInfo "codewiki-app"
+    $hidden = Get-GuestWindowInfo "codelore-app"
     # A second start, with nothing to open, hands over to the hidden app,
     # which shows its window as it was.
     Start-GuestApp
@@ -1882,17 +2012,17 @@ Test-Case "W7" "Unsaved edits, the close button and Quit" "the X hides the windo
     Wait-ScreenStill -TimeoutSec 4 -QuietMs 800 -MinSec 1.5 -What "window shown again by the second start"
     $back = Shot "unsaved-edits-back"
     Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
-    Send-Text "quit codewiki"; Wait-ScreenSettled -TimeoutSec 2
+    Send-Text "quit codelore"; Wait-ScreenSettled -TimeoutSec 2
     Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 4
     $refused = Shot "quit-with-unsaved-edits"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     $probe = Get-Probe "quit-refused" -Quick
     $apps = (Get-App $probe).Count
     $run = Invoke-GuestScript -Script "(Get-ChildItem '$guestRepo\obsidian' -Recurse -Filter *.md | Select-String -Pattern 'unsavedmarker' -List | ForEach-Object { `$_.Path }) -join ', '"
     $ok = -not $hidden -and $info -and $apps -eq 1 -and -not $run.Output.Trim()
     Add-Result -Id "W7" -Title "Unsaved edits, the close button and Quit" -Expect "hidden by the X; shown again by a second start; still running after Quit; nothing written" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($typed, $back, $refused) `
-        -Observed "typed into the editor, then clicked close at ${at}: a window was left $([bool]$hidden); after a second start and palette 'quit codewiki', Enter: $(Format-Window $info), app processes $apps; the typed text in a file: $(if ($run.Output.Trim()) { $run.Output.Trim() } else { 'no' }); the second screenshot must show the typed text and the Save button, the third the message to save or discard"
+        -Observed "typed into the editor, then clicked close at ${at}: a window was left $([bool]$hidden); after a second start and palette 'quit codelore', Enter: $(Format-Window $info), app processes $apps; the typed text in a file: $(if ($run.Output.Trim()) { $run.Output.Trim() } else { 'no' }); the second screenshot must show the typed text and the Save button, the third the message to save or discard"
     Stop-GuestApp
 }
 
@@ -1930,14 +2060,14 @@ foreach ($view in $views) {
 }
 
 # ---------------------------------------------------------------- helpers for the cases below
-# End the app the way a user does: palette, "Quit CodeWiki", Enter. The app
+# End the app the way a user does: palette, "Quit CodeLore", Enter. The app
 # and its backend must be gone afterwards; one that stays is ended by force.
 # Returns whether Quit ended them by itself. The window must have the focus.
 function Exit-GuestApp {
     Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
-    Send-Text "quit codewiki"; Wait-ScreenSettled -TimeoutSec 2
+    Send-Text "quit codelore"; Wait-ScreenSettled -TimeoutSec 2
     Send-Keys "enter"
-    $left = Wait-GuestProcessGone -Name "codewiki-app", "codewiki" -TimeoutSec 60 -What "the app and its backend end after Quit"
+    $left = Wait-GuestProcessGone -Name "codelore-app", "codelore" -TimeoutSec 60 -What "the app and its backend end after Quit"
     if ($null -eq $left) {
         # The guest did not answer: ask the old way, with a probe.
         $probe = Get-Probe "quit" -Quick
@@ -1987,7 +2117,7 @@ function Get-ImageChange {
 # refusal. Get-RepoId finds a registered repository by its name.
 $backendPrelude = @'
 $ErrorActionPreference = 'Stop'
-$info = Get-Content (Join-Path $env:LOCALAPPDATA 'CodeWiki\backend.json') -Raw | ConvertFrom-Json
+$info = Get-Content (Join-Path $env:LOCALAPPDATA 'CodeLore\backend.json') -Raw | ConvertFrom-Json
 function Invoke-Backend {
     param([string]$Method, [string]$Path, $Body = $null, [int]$Wait = 120)
     $request = @{ UseBasicParsing = $true; Method = $Method; Uri = ($info.url + $Path); TimeoutSec = $Wait
@@ -2045,17 +2175,17 @@ Test-Case "AV1" "The agent view of a note" "the window opens on the note's agent
 
 # A page must appear without any input. Start-GuestApp clicks the window to
 # give it the focus, which hid this: here the app is started and left alone.
-# With motion reduced, a page once stayed a lone "CodeWiki" heading until the
+# With motion reduced, a page once stayed a lone "CodeLore" heading until the
 # pointer moved.
 foreach ($mode in "reduced", "system") {
     Test-Case "F2-$mode" "A page appears without input, motion $mode" "the health page is drawn with no input at all" {
         if ($starved -and $mode -eq "system") { throw "the guest is too busy to be driven with default motion (P1)" }
         Set-GuestMotion $mode
-        Start-GuestExe -Exe "$guestTarget\codewiki-app.exe" -Arguments $guestRepo, "health:"
+        Start-GuestExe -Exe "$guestTarget\codelore-app.exe" -Arguments $guestRepo, "health:"
         Hold-For 25 -Reason "F2: the app is started and left alone; a page that waits for input to draw shows only after this time"
         $shot = Shot "no-input-health-$mode"
         Add-Result -Id "F2-$mode" -Title "A page appears without input, motion $mode" -Expect "the health table is drawn" -Status note -Shots @($shot) `
-            -Observed "started without the focus and given no input for 25 s; read the screenshot: a table of files is the page, a lone 'CodeWiki' heading is the defect"
+            -Observed "started without the focus and given no input for 25 s; read the screenshot: a table of files is the page, a lone 'CodeLore' heading is the defect"
         Stop-GuestApp
     }
 }
@@ -2129,7 +2259,7 @@ function Save-MidwayBurst {
 # expression without quotes).
 function Get-AppLogSince {
     param([int]$Mark, [string]$Pattern = ".")
-    $run = Invoke-GuestScript -InProcess -Script "@(Get-Content `"`$env:LOCALAPPDATA\CodeWiki\logs\app.log`" -ErrorAction SilentlyContinue) | Select-Object -Skip $Mark | Select-String -Pattern '$Pattern' | ForEach-Object { `$_.Line }"
+    $run = Invoke-GuestScript -InProcess -Script "@(Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue) | Select-Object -Skip $Mark | Select-String -Pattern '$Pattern' | ForEach-Object { `$_.Line }"
     @($run.Output -split "`r?`n" | Where-Object { $_.Trim() })
 }
 
@@ -2137,7 +2267,7 @@ function Get-AppLogSince {
 # health route answers (0 for no answer). Null without a backend.json.
 function Get-GuestBackendState {
     $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script @'
-$file = Join-Path $env:LOCALAPPDATA 'CodeWiki\backend.json'
+$file = Join-Path $env:LOCALAPPDATA 'CodeLore\backend.json'
 if (-not (Test-Path $file)) { 'backend=none'; return }
 $json = Get-Content $file -Raw | ConvertFrom-Json
 $alive = [bool](Get-Process -Id $json.pid -ErrorAction SilentlyContinue)
@@ -2163,20 +2293,20 @@ function Wait-NewBackend {
 }
 
 # Start a backend from outside the app, as a coding agent's session or a user
-# at a terminal does: `codewiki serve` as a program of its own on the desktop
+# at a terminal does: `codelore serve` as a program of its own on the desktop
 # (Start-GuestExe), in a console without a window. Not from Invoke-GuestScript,
 # which ends its task by force and the backend with it; not through the MCP
 # bridge, which waits for a request before it connects. Returns the backend
 # once it answers, or null.
 function Start-GuestBackendOutside {
     $old = Get-GuestBackendState
-    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", "$guestTarget\codewiki.exe", "serve" -WorkingDirectory $guestRepo
+    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", "$guestTarget\codelore.exe", "serve" -WorkingDirectory $guestRepo
     Wait-NewBackend -Not $(if ($old -and $old.Alive) { -1 } else { 0 }) -TimeoutSec 60
 }
 
 # End the backend the way a crash would: no request, no clean-up.
 function Stop-GuestBackend {
-    Invoke-GuestScript -Script 'Get-Process codewiki -ErrorAction SilentlyContinue | Stop-Process -Force' | Out-Null
+    Invoke-GuestScript -Script 'Get-Process codelore -ErrorAction SilentlyContinue | Stop-Process -Force' | Out-Null
     Wait-ScreenSettled -TimeoutSec 1
 }
 
@@ -2237,7 +2367,7 @@ function Get-LayoutPoint {
 # glass shows the plain backdrop. Settings > Appearance > Background graph
 # writes backdrop.txt; the case writes it, then starts the app again.
 Test-Case "BG1" "The background graph, on and off" "with the graph on the window shows notes and links behind the glass; off it does not; neither keeps the processors busy" {
-    Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeWiki\backdrop.txt`" -ErrorAction SilentlyContinue" | Out-Null
+    Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeLore\backdrop.txt`" -ErrorAction SilentlyContinue" | Out-Null
     Start-GuestApp -Arguments $guestRepo, "_HOME"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
@@ -2246,7 +2376,7 @@ Test-Case "BG1" "The background graph, on and off" "with the graph on the window
     $onShot = Shot "background-graph-on"
     $onLoad = Get-GuestProcessorLoad -Seconds 15
     Stop-GuestApp
-    Invoke-GuestScript -Script "Set-Content `"`$env:APPDATA\CodeWiki\backdrop.txt`" 'off' -NoNewline" | Out-Null
+    Invoke-GuestScript -Script "Set-Content `"`$env:APPDATA\CodeLore\backdrop.txt`" 'off' -NoNewline" | Out-Null
     Start-GuestApp -Arguments $guestRepo, "_HOME"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
@@ -2255,7 +2385,7 @@ Test-Case "BG1" "The background graph, on and off" "with the graph on the window
     $offShot = Shot "background-graph-off"
     $offLoad = Get-GuestProcessorLoad -Seconds 15
     Stop-GuestApp
-    Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeWiki\backdrop.txt`" -ErrorAction SilentlyContinue" | Out-Null
+    Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeLore\backdrop.txt`" -ErrorAction SilentlyContinue" | Out-Null
     $change = Get-ImageChange (Join-Path $shots $onShot) (Join-Path $shots $offShot)
     $idle = if ($null -ne $idleLoad) { $idleLoad } else { 10 }
     # The graph is faint by design (soft dots and lines behind the glass): on
@@ -2275,12 +2405,12 @@ Test-Case "BG2" "The background graph in a narrow window" "at 992x688 with both 
     $taken = @{}
     try {
         foreach ($state in "on", "off") {
-            $set = if ($state -eq "off") { "Set-Content `"`$env:APPDATA\CodeWiki\backdrop.txt`" 'off' -NoNewline" } else { "Remove-Item `"`$env:APPDATA\CodeWiki\backdrop.txt`" -ErrorAction SilentlyContinue" }
+            $set = if ($state -eq "off") { "Set-Content `"`$env:APPDATA\CodeLore\backdrop.txt`" 'off' -NoNewline" } else { "Remove-Item `"`$env:APPDATA\CodeLore\backdrop.txt`" -ErrorAction SilentlyContinue" }
             Invoke-GuestScript -Script $set | Out-Null
             Start-GuestApp -Arguments $guestRepo, "_HOME"
             Wait-AppPage -TimeoutSec 15
             Hold-For 1.5 -Reason "the page's entrance animation"
-            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+            $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
             if (-not $info) { throw "the app has no window" }
             Move-Pointer -X ($info.Left + 400) -Y ($info.Top + 17)
             Wait-ScreenSettled -TimeoutSec 3
@@ -2288,7 +2418,7 @@ Test-Case "BG2" "The background graph in a narrow window" "at 992x688 with both 
             Stop-GuestApp
         }
     } finally {
-        Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeWiki\backdrop.txt`" -ErrorAction SilentlyContinue" | Out-Null
+        Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeLore\backdrop.txt`" -ErrorAction SilentlyContinue" | Out-Null
     }
     $change = Get-ImageChange (Join-Path $shots $taken.on) (Join-Path $shots $taken.off)
     Add-Result -Id "BG2" -Title "The background graph in a narrow window" -Expect "the two pictures differ where the graph is" `
@@ -2301,7 +2431,7 @@ Test-Case "BG2" "The background graph in a narrow window" "at 992x688 with both 
 # note in the cw-core folder left it open, and the layout points below it then hit other rows
 # (HV1 and TT1 Ctrl+clicked 'Error' for 'Build and Test' in 0.9.1's second pass).
 function Reset-GuestSidebarFolders {
-    Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA ''CodeWiki\sidebar_folders-*.txt'') -ErrorAction SilentlyContinue' | Out-Null
+    Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA ''CodeLore\sidebar_folders-*.txt'') -ErrorAction SilentlyContinue' | Out-Null
 }
 
 # Hover, press and selection, made clearly visible in 0.4.0, are judged by eye
@@ -2313,7 +2443,7 @@ Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and lin
     Hold-For 1.5 -Reason "the page's entrance animation"
     # The same window on both checkpoints' screens (1024x768 and 1600x900),
     # so that the note's text wraps alike and the link is where it was measured.
-    $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+    $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
     if (-not $info) { throw "the app has no window" }
     Wait-ScreenSettled -TimeoutSec 3
     # A second tab, and back to the first: the open tab shows no hover, so
@@ -2365,9 +2495,9 @@ Test-Case "HV1" "Hover, press and selection" "a hovered row, button, tab and lin
 function Set-GuestZoom {
     param([string]$Percent)
     if ($Percent -eq "100") {
-        Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeWiki\zoom.txt`" -ErrorAction SilentlyContinue" | Out-Null
+        Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeLore\zoom.txt`" -ErrorAction SilentlyContinue" | Out-Null
     } else {
-        Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeWiki`" | Out-Null; Set-Content `"`$env:APPDATA\CodeWiki\zoom.txt`" '$Percent' -NoNewline" | Out-Null
+        Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeLore`" | Out-Null; Set-Content `"`$env:APPDATA\CodeLore\zoom.txt`" '$Percent' -NoNewline" | Out-Null
     }
 }
 function Show-NarrowWindow {
@@ -2375,7 +2505,7 @@ function Show-NarrowWindow {
     Start-GuestApp -Arguments $Arguments
     Wait-AppPage -TimeoutSec 12
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+    $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
     if (-not $info) { throw "the app has no window" }
     Wait-ScreenSettled -TimeoutSec 3
     Shot $Name
@@ -2405,7 +2535,7 @@ Test-Case "CH1" "Code health in a narrow window" "the Score column's head stays 
         -Observed "window placed at 992x688 on health:; read the screenshot: the table's head reads 'Score' on one line, and every row's bar and number end before the next column's file path"
 }
 
-Test-Case "WT1" "The window title on Home" "a note of the repository shows 'CodeWiki — cw-core' in the title bar, Home shows 'CodeWiki' alone" {
+Test-Case "WT1" "The window title on Home" "a note of the repository shows 'CodeLore — cw-core' in the title bar, Home shows 'CodeLore' alone" {
     Stop-GuestApp
     $noteShot = Show-NarrowWindow -Arguments $guestRepo, "_HOME" -Name "title-note"
     Stop-GuestApp
@@ -2413,7 +2543,7 @@ Test-Case "WT1" "The window title on Home" "a note of the repository shows 'Code
     $homeShot = Show-NarrowWindow -Arguments $guestRepo, "home:" -Name "title-home"
     Stop-GuestApp
     Add-Result -Id "WT1" -Title "The window title on Home" -Expect "the note's title bar names cw-core; Home's names no repository" -Status note -Shots @($noteShot, $homeShot) `
-        -Observed "started on _HOME, then on home: with cw-core open behind it; the title is drawn by the app (Windows keeps 'CodeWiki' as the window text either way), so it is read off the screenshots: the first title bar reads 'CodeWiki — cw-core', the second 'CodeWiki'"
+        -Observed "started on _HOME, then on home: with cw-core open behind it; the title is drawn by the app (Windows keeps 'CodeLore' as the window text either way), so it is read off the screenshots: the first title bar reads 'CodeLore — cw-core', the second 'CodeLore'"
 }
 
 # ---------------------------------------------------------------- TT1, tab tools (0.5.0)
@@ -2429,14 +2559,14 @@ function Show-TabWindow {
     Start-GuestApp -Arguments $guestRepo, "_HOME"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+    $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
     if (-not $info) { throw "the app has no window" }
     Wait-ScreenSettled -TimeoutSec 3
     $info
 }
 function Set-GuestTabPref {
     param([Parameter(Mandatory)][string]$Name, [string]$Value)
-    $file = "`$env:APPDATA\CodeWiki\$Name.txt"
+    $file = "`$env:APPDATA\CodeLore\$Name.txt"
     if ($Value) {
         Invoke-GuestScript -Script "New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null; Set-Content $file '$Value' -NoNewline" | Out-Null
     } else {
@@ -2520,7 +2650,7 @@ Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the 
         # Startup cards under it fill the window at the page's end, where the card's first switch is
         # out of the picture (0.10.0's pass without a card). The wheel goes to the end and three
         # notches back: a notch is 60 pixels at 100 percent, and the whole card is then in view.
-        $settings = Get-GuestWindowInfo "codewiki-app"
+        $settings = Get-GuestWindowInfo "codelore-app"
         if ($settings) {
             Move-Pointer -X ($settings.Left + [int]($settings.Width / 2)) -Y ($settings.Top + [int]($settings.Height / 2))
             Wait-ScreenSettled -TimeoutSec 1
@@ -2553,11 +2683,11 @@ $waiting = (Invoke-Backend GET "/v1/repos/$id/explanations?all=true" | ConvertFr
     if ($counted.Output -notmatch "waiting=(\d+)") { throw "could not count the waiting notes: $($counted.Output)" }
     $waiting = [int]$Matches[1]
     if ($waiting -eq 0) { throw "no note of cw-core waits, so no count can be judged" }
-    $switchBefore = (Invoke-GuestScript -Script "if (Test-Path `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`") { (Get-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" -Raw).Trim() } else { '(none)' }").Output.Trim()
+    $switchBefore = (Invoke-GuestScript -Script "if (Test-Path `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`") { (Get-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" -Raw).Trim() } else { '(none)' }").Output.Trim()
     $shot = $null
     try {
         # The dropdown is hidden while the switch is off.
-        Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:LOCALAPPDATA\CodeWiki`" | Out-Null; Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" 'on' -NoNewline; Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain-count.txt`" '50' -NoNewline" | Out-Null
+        Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:LOCALAPPDATA\CodeLore`" | Out-Null; Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" 'on' -NoNewline; Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain-count.txt`" '50' -NoNewline" | Out-Null
         Stop-GuestApp
         Start-GuestApp -Arguments $guestRepo, "settings:repositories"
         Wait-AppPage -TimeoutSec 12
@@ -2566,7 +2696,7 @@ $waiting = (Invoke-Backend GET "/v1/repos/$id/explanations?all=true" | ConvertFr
         Stop-GuestApp
         $run = Invoke-GuestScript -TimeoutSec 300 -Script (@'
 Set-Location '{{REPO}}'
-$file = "$env:LOCALAPPDATA\CodeWiki\auto-explain-count.txt"
+$file = "$env:LOCALAPPDATA\CodeLore\auto-explain-count.txt"
 foreach ($count in '5', '50', 'all', 'none') {
     if ($count -eq 'none') { Remove-Item $file -ErrorAction SilentlyContinue } else { Set-Content $file $count -NoNewline }
     $text = (('{"source":"startup"}' | & '{{EXE}}' hook session-start) -join ' ') -replace '\s+', ' '
@@ -2574,19 +2704,19 @@ foreach ($count in '5', '50', 'all', 'none') {
     "order ${count}: $order"
 }
 Remove-Item $file -ErrorAction SilentlyContinue
-'@).Replace("{{REPO}}", $guestRepo).Replace("{{EXE}}", "$guestTarget\codewiki.exe")
+'@).Replace("{{REPO}}", $guestRepo).Replace("{{EXE}}", "$guestTarget\codelore.exe")
     } finally {
-        Invoke-GuestScript -Script "Remove-Item `"`$env:LOCALAPPDATA\CodeWiki\auto-explain-count.txt`" -ErrorAction SilentlyContinue" | Out-Null
+        Invoke-GuestScript -Script "Remove-Item `"`$env:LOCALAPPDATA\CodeLore\auto-explain-count.txt`" -ErrorAction SilentlyContinue" | Out-Null
         if ($switchBefore -eq "(none)") {
-            Invoke-GuestScript -Script "Remove-Item `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" -ErrorAction SilentlyContinue" | Out-Null
+            Invoke-GuestScript -Script "Remove-Item `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" -ErrorAction SilentlyContinue" | Out-Null
         } else {
-            Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" '$switchBefore' -NoNewline" | Out-Null
+            Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" '$switchBefore' -NoNewline" | Out-Null
         }
     }
     # What briefing.rs says for n notes: one agent up to 20, else one per 20.
     $expected = { param([int]$n)
         $agents = [math]::Ceiling($n / 20)
-        if ($agents -le 1) { "agent in the background to explain up to $n waiting notes" } else { "launch $agents ``codewiki:note-writer`` agents" }
+        if ($agents -le 1) { "agent in the background to explain up to $n waiting notes" } else { "launch $agents ``codelore:note-writer`` agents" }
     }
     $checks = foreach ($case in @(@("5", 5), @("50", 50), @("all", $waiting), @("none", 20))) {
         $name, $limit = $case
@@ -2628,11 +2758,11 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($sheet, $shot) -Output ($lines -join "`n") `
         -Observed "backend $($before.Pid) ended by force; then backend $($after.Pid) alive $($after.Alive), health $($after.Health); the app's log: toast 'backend' $toast; app processes $((Get-App $probe).Count); read the contact sheet (a frame about each 2 s): the toast 'Reconnected' at the bottom right, and before it the banner 'Backend not reachable, reconnecting…' above the page when a frame caught the two seconds it is up (with -GuideShots, reconnect-banner-held shows it held)"
     # The guide's picture: the banner is up for only about two seconds, and a frame of
-    # the burst missed it in 0.9.1 (the burst stalled). With codewiki.exe held away, as
+    # the burst missed it in 0.9.1 (the burst stalled). With codelore.exe held away, as
     # RC2 does, the app's tries to start a backend fail and the banner stays for the shot.
     if ($GuideShots -and $ok) {
-        $held = "$guestTarget\codewiki.exe.vmhold"
-        Invoke-GuestScript -Script "Rename-Item -LiteralPath '$guestTarget\codewiki.exe' -NewName 'codewiki.exe.vmhold'" | Out-Null
+        $held = "$guestTarget\codelore.exe.vmhold"
+        Invoke-GuestScript -Script "Rename-Item -LiteralPath '$guestTarget\codelore.exe' -NewName 'codelore.exe.vmhold'" | Out-Null
         try {
             $lostMark = Get-AppLogMark
             Stop-GuestBackend
@@ -2645,7 +2775,7 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
                 $guideLog.Add("not taken: reconnect-banner.png (the app's log did not say the backend stopped answering)")
             }
         } finally {
-            Invoke-GuestScript -Script "if (Test-Path -LiteralPath '$held') { Rename-Item -LiteralPath '$held' -NewName 'codewiki.exe' }" | Out-Null
+            Invoke-GuestScript -Script "if (Test-Path -LiteralPath '$held') { Rename-Item -LiteralPath '$held' -NewName 'codelore.exe' }" | Out-Null
         }
         # A loss gets one try to start a backend, and the program was away for it; after
         # that the app only looks for one (connection.rs, full_left). A new start gives NW1
@@ -2658,8 +2788,8 @@ Test-Case "RC1" "The backend ends while the window is open" "a banner says so, t
 # is clicked in the notification centre (Win+N), as a user who missed it does;
 # the click brings the window back in front.
 Test-Case "NW1" "A Windows notification while the window is hidden" "the backend is lost and found with the window in the tray: a Windows notification 'Reconnected'; a click on it in the notification centre shows the window in front" {
-    if (-not (Get-GuestWindowInfo "codewiki-app")) { Start-GuestApp -Arguments $guestRepo, "_HOME"; Wait-AppPage -TimeoutSec 15; Hold-For 1.5 -Reason "the page's entrance animation" }
-    [void](Show-GuestWindow -ProcessName "codewiki-app")
+    if (-not (Get-GuestWindowInfo "codelore-app")) { Start-GuestApp -Arguments $guestRepo, "_HOME"; Wait-AppPage -TimeoutSec 15; Hold-For 1.5 -Reason "the page's entrance animation" }
+    [void](Show-GuestWindow -ProcessName "codelore-app")
     Send-Keys "alt+f4"
     Wait-ScreenSettled -TimeoutSec 4
     $before = Get-GuestBackendState
@@ -2682,26 +2812,26 @@ Test-Case "NW1" "A Windows notification while the window is hidden" "the backend
     Send-RestedClick -X ($screen.Width - 181) -Y 150
     [void](Wait-AppLog -Pattern "notification was clicked" -Since $mark -TimeoutSec 5 -What "the app logs the click on its notification")
     $clicked = [bool](Get-AppLogSince $mark "notification was clicked")
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     $shot = Shot "after-notification-click"
     # The notification centre stays open when the click missed the card.
     if (-not $clicked) { Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1 }
     $status = if (-not $sent) { "fail" } elseif (-not $clicked) { "note" } elseif ($info -and $info.Foreground -and -not $info.Minimized) { "pass" } else { "fail" }
     Add-Result -Id "NW1" -Title "A Windows notification while the window is hidden" -Expect "the log says 'Windows notification backend'; a click on the notification in the notification centre reaches the app and shows the window in front" `
         -Status $status -Shots @($centre, $shot) -Output ($lines -join "`n") `
-        -Observed "backend $($before.Pid) ended with the window in the tray; new backend $($after.Pid) health $($after.Health); the app sent a Windows notification: $sent; Win+N, click on the newest card at ($($screen.Width - 181),150): the app's log says it was clicked: $clicked; window $(if ($info) { "on screen, in front $($info.Foreground)" } else { 'not on screen' })$(if (-not $clicked) { '; the click did not reach the app (not verified by the rig): read the notification centre screenshot, which must show CodeWiki and Reconnected' })"
+        -Observed "backend $($before.Pid) ended with the window in the tray; new backend $($after.Pid) health $($after.Health); the app sent a Windows notification: $sent; Win+N, click on the newest card at ($($screen.Width - 181),150): the app's log says it was clicked: $clicked; window $(if ($info) { "on screen, in front $($info.Foreground)" } else { 'not on screen' })$(if (-not $clicked) { '; the click did not reach the app (not verified by the rig): read the notification centre screenshot, which must show CodeLore and Reconnected' })"
     Stop-GuestApp
 }
 
 # A start when no backend can start (its program is held away for the start):
 # the app shows its offline page and goes on looking. A backend that another
-# program starts later, here `codewiki serve` as a coding agent's session or a terminal does,
+# program starts later, here `codelore serve` as a coding agent's session or a terminal does,
 # is found and taken, with a toast "Connected".
 Test-Case "RC2" "A start with no backend, then one appears" "the offline page; then a backend started outside the app is taken by itself, with a toast 'Connected'" {
     Stop-GuestApp
     Stop-GuestBackend
-    $held = "$guestTarget\codewiki.exe.vmhold"
-    Invoke-GuestScript -Script "Rename-Item -LiteralPath '$guestTarget\codewiki.exe' -NewName 'codewiki.exe.vmhold'" | Out-Null
+    $held = "$guestTarget\codelore.exe.vmhold"
+    Invoke-GuestScript -Script "Rename-Item -LiteralPath '$guestTarget\codelore.exe' -NewName 'codelore.exe.vmhold'" | Out-Null
     try {
         Start-GuestApp -Arguments $guestRepo, "_HOME"
         Wait-AppPage -TimeoutSec 20
@@ -2710,7 +2840,7 @@ Test-Case "RC2" "A start with no backend, then one appears" "the offline page; t
         if ($GuideShots) { Save-GuideShot -Name "offline-page.png" -Frame (Join-Path $shots $offline) }
         $mark = Get-AppLogMark
     } finally {
-        Invoke-GuestScript -Script "if (Test-Path -LiteralPath '$held') { Rename-Item -LiteralPath '$held' -NewName 'codewiki.exe' }" | Out-Null
+        Invoke-GuestScript -Script "if (Test-Path -LiteralPath '$held') { Rename-Item -LiteralPath '$held' -NewName 'codelore.exe' }" | Out-Null
     }
     $started = Start-GuestBackendOutside
     $sheet = Save-ShotBurst "backend-appears" -Seconds 40 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast backend") }
@@ -2722,8 +2852,263 @@ Test-Case "RC2" "A start with no backend, then one appears" "the offline page; t
     $ok = $state -and $state.Alive -and $state.Health -eq 200 -and $toast -and (Get-App $probe).Count -eq 1
     Add-Result -Id "RC2" -Title "A start with no backend, then one appears" -Expect "the offline page; the log says 'toast backend' once the bridge's backend answers" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($offline, $sheet, $shot) -Output ($lines -join "`n") `
-        -Observed "codewiki.exe held away for the start; codewiki serve started outside the app brought up backend $(if ($started) { "$($started.Pid), health $($started.Health)" } else { 'none' }); afterwards backend $($state.Pid) alive $($state.Alive), health $($state.Health); the app's log: toast 'backend' $toast; read the first screenshot: 'The backend is not reachable.' with 'Try again'; the contact sheet: the page comes back and the toast 'Connected' shows"
+        -Observed "codelore.exe held away for the start; codelore serve started outside the app brought up backend $(if ($started) { "$($started.Pid), health $($started.Health)" } else { 'none' }); afterwards backend $($state.Pid) alive $($state.Alive), health $($state.Health); the app's log: toast 'backend' $toast; read the first screenshot: 'The backend is not reachable.' with 'Try again'; the contact sheet: the page comes back and the toast 'Connected' shows"
     Stop-GuestApp
+}
+
+# ---------------------------------------------------------------- BK1 to BK3 and RB5, one backend, and a busy one
+# The backend (`codelore serve`) is one for each data directory (backend.lock: a second serve exits with
+# status 3). The app waits for a backend that is alive and does not answer: a banner "Backend busy, waiting
+# for it to answer…" and "Backend busy" in the tray, and it polls it less often. A backend that stays busy
+# for 180 s is hung: the app stops it and starts another, in that order. Quit stops every backend the app
+# started. NtSuspendProcess (guest\suspend.ps1) stands in for a starved machine: the process lives, its
+# port stays open and nothing is answered.
+
+# The guest's clock, for telling a line of the app's log written after an action from an older one
+# (a count of lines, which Wait-AppLog uses, is no proof after the app has restarted its log).
+function Get-GuestUtcNow {
+    $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script '[DateTime]::UtcNow.ToString("o")'
+    [DateTimeOffset]::Parse($run.Output.Trim())
+}
+
+# The processes `codelore serve` of the guest, the backends: their process ids, sorted.
+function Get-GuestServe {
+    $run = Invoke-GuestScript -TimeoutSec 60 -Script @'
+$serve = @(Get-CimInstance Win32_Process -Filter "Name = 'codelore.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match '\sserve(\s|$)' } | ForEach-Object { $_.ProcessId } | Sort-Object)
+"serve=$($serve -join ',')"
+'@
+    # Empty output is a script that did not run, never "no backend".
+    if ($run.Output -notmatch '(?m)^serve=([\d,]*)') { throw "could not list the backends of the guest: $($run.Output) $($run.Stderr)" }
+    @($Matches[1] -split ',' | Where-Object { $_ } | ForEach-Object { [int]$_ })
+}
+
+# Hold the backend with this process id (guest\suspend.ps1, started detached): -Seconds at least, and with
+# -WithRelease until Set-GuestSuspendRelease, at most -MaxSeconds; -TailSeconds more of sampling after it
+# was put back or has ended. Returns where its log and release file are in the guest.
+function Start-GuestSuspend {
+    param(
+        [Parameter(Mandatory)][int]$ProcessId, [Parameter(Mandatory)][string]$Name, [double]$Seconds = 10,
+        [switch]$WithRelease, [double]$MaxSeconds = 0, [double]$TailSeconds = 0
+    )
+    Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\suspend.ps1") -GuestDirectory $script:Vm.GuestDir
+    $held = [pscustomobject]@{ Log = "$($script:Vm.GuestDir)\suspend-$Name.log"; Release = "$($script:Vm.GuestDir)\suspend-$Name.release" }
+    Invoke-GuestScript -Script "Remove-Item -LiteralPath '$($held.Log)', '$($held.Release)' -Force -ErrorAction SilentlyContinue" | Out-Null
+    $arguments = @("--headless", $powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\suspend.ps1",
+        "-ProcessId", "$ProcessId", "-Seconds", "$Seconds", "-TailSeconds", "$TailSeconds", "-Log", $held.Log)
+    if ($WithRelease) { $arguments += @("-UntilFile", $held.Release, "-MaxSeconds", "$MaxSeconds") }
+    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments $arguments
+    $held
+}
+function Set-GuestSuspendRelease {
+    param($Held)
+    Invoke-GuestScript -Script "Set-Content -LiteralPath '$($Held.Release)' -Value 'release'" | Out-Null
+}
+# The text of the helper's log.
+function Read-GuestSuspendLog {
+    param($Held)
+    (Invoke-GuestScript -Script "Get-Content -LiteralPath '$($Held.Log)' -ErrorAction SilentlyContinue").Output
+}
+
+# A guest with no backend and no app, then the app on cw-core and the backend it starts itself (so that
+# the app, and not a case, owns it). Returns the backend's state.
+function Start-BackendCase {
+    Stop-GuestApp
+    Stop-GuestBackend
+    [void](Wait-Until -What "no backend is left" -TimeoutSec 20 -IntervalMs 500 { @(Get-GuestServe).Count -eq 0 })
+    Start-GuestApp -Arguments $guestRepo, "_HOME"
+    Wait-AppPage -TimeoutSec 25
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    $state = Wait-NewBackend -Not 0 -TimeoutSec 60
+    if (-not $state -or $state.Health -ne 200) { throw "the app started no backend that answers" }
+    $state
+}
+
+Test-Case "BK1" "A busy backend is waited for, not replaced" "the backend is held for 10 s: the banner 'Backend busy, waiting for it to answer…' over the page and 'Backend busy' in the tray; then the same backend, the only codelore serve, answers again and the app works" {
+    $before = Start-BackendCase
+    $serves = @(Get-GuestServe)
+    $mark = Get-AppLogMark
+    # Held for 10 s at least, and until the app has shown the banner (its polls come every five seconds and
+    # wait for an answer first), 40 s at most.
+    $sheet = Save-ShotBurst "backend-busy" -Seconds 45 -Every 1 -TailSec 3 -Until { [bool](Get-AppLogSince $mark "the backend is busy") } -AfterFirst {
+        $script:bk1Held = Start-GuestSuspend -ProcessId $before.Pid -Name "bk1" -Seconds 10 -WithRelease -MaxSeconds 40
+    }
+    $held = $script:bk1Held
+    # The tray's tooltip while the backend is still held (a best effort: it needs the icon to be reachable).
+    $found = @(try { Get-GuestTrayIcons -Like "*" } catch { @() })
+    $icons = @($found | Where-Object { $_.Name -match "CodeLore|Backend" })
+    $tooltip = "$(($icons | Select-Object -First 1).Name)"
+    Set-GuestSuspendRelease $held
+    $released = Wait-Until -What "the helper has put the backend back" -TimeoutSec 60 -IntervalMs 1000 { (Read-GuestSuspendLog $held) -match "released" }
+    $answers = Wait-AppLog -Pattern "the backend answers again" -Since $mark -TimeoutSec 90 -What "the app sees the backend answer again"
+    Hold-For 1.5 -Reason "the banner leaves with an animation"
+    $shot = Shot "backend-busy-over"
+    $after = Get-GuestBackendState
+    $serves2 = @(Get-GuestServe)
+    $probe = Get-Probe "bk1-after" -Quick
+    $lines = Get-AppLogSince $mark "busy|answers again|stopped answering|replaced|reconnect|toast backend"
+    $busy = [bool]($lines | Where-Object { $_ -match "the backend is busy" })
+    $replaced = @($lines | Where-Object { $_ -match "stopped answering|which was replaced" })
+    $problems = @()
+    if ($serves.Count -ne 1) { $problems += "$($serves.Count) backends before the hold" }
+    if (-not $busy) { $problems += "the app's log never said the backend is busy" }
+    if (-not $released) { $problems += "the helper did not report the backend put back" }
+    if (-not $answers) { $problems += "the app's log never said the backend answers again" }
+    if ($replaced) { $problems += "the app treated the busy backend as lost or replaced it: $($replaced -join ' | ')" }
+    if (-not $after -or $after.Pid -ne $before.Pid -or $after.Health -ne 200) { $problems += "backend after: $(if ($after) { "$($after.Pid), health $($after.Health)" } else { 'none' }), before $($before.Pid)" }
+    if ($serves2.Count -ne 1 -or $serves2[0] -ne $before.Pid) { $problems += "backends after the hold: $($serves2 -join ',') (expected only $($before.Pid))" }
+    if ((Get-App $probe).Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count)" }
+    if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) { $problems += "cw-core is no longer registered" }
+    if ($icons.Count -ge 1 -and $tooltip -notlike "*Backend busy*") { $problems += "the tray's tooltip while the backend was held: '$tooltip'" }
+    Add-Result -Id "BK1" -Title "A busy backend is waited for, not replaced" -Expect "held for at least 10 s: the log says 'the backend is busy' and later 'the backend answers again'; the tray's tooltip says 'Backend busy'; backend $($before.Pid) is still the only codelore serve and answers; no replacement" `
+        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($sheet, $shot) -Output ((Read-GuestSuspendLog $held) + "`n--- app.log`n" + ($lines -join "`n")).Trim() `
+        -Observed "backend $($before.Pid) held with NtSuspendProcess: log 'busy' $busy, 'answers again' $([bool]$answers); tray tooltip while held: '$tooltip' ($($icons.Count) icons); after: backend $(if ($after) { "$($after.Pid) health $($after.Health)" } else { 'none' }), codelore serve processes $($serves2 -join ','), app processes $((Get-App $probe).Count); $(if ($problems) { $problems -join '; ' } else { 'waited for, kept' }); read the contact sheet (a frame a second): first the page of Home as usual, then, once the backend is held, the warning line 'Backend busy, waiting for it to answer…' above the page, and no 'Backend not reachable' line and no toast about a lost backend; the last picture is the page with no banner"
+    Stop-GuestApp
+}
+
+# BK2: held for good (200 s: past the 180 s the app allows). The app stops the hung backend and then starts
+# another. A sampler in the guest lists the backends every half second: from the first sample that names the
+# new one, the old must be gone (the sample of that moment may name both), and never two again after it.
+Test-Case "BK2" "A backend that hangs for good is replaced, one at a time" "held for 200 s the backend is stopped by the app and another starts; at no sample after the new one's first are two backends alive; one codelore serve is left" {
+    $before = Start-BackendCase
+    $serves = @(Get-GuestServe)
+    $mark = Get-AppLogMark
+    $script:bk2Held = $null
+    $sheet = Save-ShotBurst "backend-hung" -Seconds 290 -Every 15 -TailSec 6 -Until {
+        $now = Get-GuestBackendState
+        [bool]($now -and $now.Pid -ne $before.Pid -and $now.Alive -and $now.Health -eq 200)
+    } -AfterFirst {
+        $script:bk2Held = Start-GuestSuspend -ProcessId $before.Pid -Name "bk2" -Seconds 200 -TailSeconds 15
+    }
+    $held = $script:bk2Held
+    $after = Wait-NewBackend -Not $before.Pid -TimeoutSec 60
+    $done = Wait-Until -What "the helper has ended its sampling" -TimeoutSec 120 -IntervalMs 2000 { (Read-GuestSuspendLog $held) -match "(?m)\sdone\s*$" }
+    $text = Read-GuestSuspendLog $held
+    Hold-For 1.5 -Reason "the banner leaves with an animation"
+    $shot = Shot "backend-replaced"
+    $serves2 = @(Get-GuestServe)
+    $probe = Get-Probe "bk2-after" -Quick
+    $lines = Get-AppLogSince $mark "busy|answers again|stopped answering|replaced|reconnect|toast backend|backend"
+    # The timeline: the backends of each sample.
+    $samples = @($text -split "`r?`n" | Where-Object { $_ -match " sample serve=" } | ForEach-Object { ($_ -replace "^.* sample serve=", "").Trim() })
+    $newPid = if ($after) { "$($after.Pid)" } else { "" }
+    $first = -1
+    for ($i = 0; $i -lt $samples.Count; $i++) { if (@($samples[$i] -split ",") -contains $newPid) { $first = $i; break } }
+    $twoAfter = 0
+    $oldAfter = 0
+    if ($first -ge 0) {
+        for ($i = $first + 1; $i -lt $samples.Count; $i++) {
+            $set = @($samples[$i] -split "," | Where-Object { $_ })
+            if ($set.Count -gt 1) { $twoAfter += 1 }
+            if ($set -contains "$($before.Pid)") { $oldAfter += 1 }
+        }
+    }
+    $together = if ($first -ge 0) { @($samples[$first] -split "," | Where-Object { $_ }).Count } else { 0 }
+    $gone = [bool]($text -match "(?m)\sgone pid=$($before.Pid)\s*$")
+    $problems = @()
+    if ($serves.Count -ne 1) { $problems += "$($serves.Count) backends before the hold" }
+    if (-not ($text -match "suspended pid=$($before.Pid) status=0")) { $problems += "the helper did not hold the backend: $(($text -split "`n" | Select-Object -First 3) -join ' | ')" }
+    if (-not $after -or $after.Pid -eq $before.Pid -or $after.Health -ne 200) { $problems += "no new backend answered after the hang" }
+    if ($first -lt 0) { $problems += "no sample names the new backend $newPid" }
+    if ($twoAfter -gt 0) { $problems += "$twoAfter samples after the new backend's first still name two backends" }
+    if ($oldAfter -gt 0) { $problems += "$oldAfter samples after the new backend's first still name the old one $($before.Pid)" }
+    if (-not $gone) { $problems += "the old backend was not ended while it was held (the helper did not find it gone)" }
+    if ($serves2.Count -ne 1 -or $serves2[0] -ne $(if ($after) { $after.Pid } else { 0 })) { $problems += "backends at the end: $($serves2 -join ',')" }
+    if (-not ($lines | Where-Object { $_ -match "the backend stopped answering" })) { $problems += "the app's log never said the backend stopped answering" }
+    if (-not ($lines | Where-Object { $_ -match "stopping the backend at .*, which was replaced" })) { $problems += "the app's log never said it stopped the replaced backend" }
+    if ((Get-App $probe).Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count)" }
+    if (-not (Get-Registered $probe | Where-Object { $_.name -eq "cw-core" })) { $problems += "cw-core is no longer registered" }
+    Add-Result -Id "BK2" -Title "A backend that hangs for good is replaced, one at a time" -Expect "backend $($before.Pid) held for 200 s: the app logs that it stopped answering and that it stops the replaced backend; a new backend answers; from the first sample that names it the old one is gone and two are never alive again; one codelore serve is left" `
+        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($sheet, $shot) -Output ($text + "`n--- app.log`n" + ($lines -join "`n")).Trim() `
+        -Observed "backend $($before.Pid) held with NtSuspendProcess for 200 s; new backend $(if ($after) { "$($after.Pid), health $($after.Health)" } else { 'none' }); $($samples.Count) samples, the new one first seen in sample $first (that sample names $together backends), samples after it with two backends: $twoAfter, with the old one: $oldAfter; the old one ended while held: $gone; backends at the end: $($serves2 -join ','); $(if ($problems) { $problems -join '; ' } else { 'replaced, one at a time' }); read the contact sheet (a frame each 15 s): the banner 'Backend busy, waiting for it to answer…' above the page from the first frames on, and in the last ones the page without it, on the same repository"
+    Stop-GuestApp
+}
+
+# BK3: Quit, from the palette as a user does it, ends the app and every backend it started.
+Test-Case "BK3" "Quit ends the backend the app started" "'Quit CodeLore' from the palette ends the app and its backend: no codelore serve process is left" {
+    $before = Start-BackendCase
+    $serves = @(Get-GuestServe)
+    $mark = Get-AppLogMark
+    Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+    Send-Text "quit codelore"; Wait-ScreenSettled -TimeoutSec 2
+    $a = Shot "quit-in-palette"
+    Send-Keys "enter"
+    $left = Wait-GuestProcessGone -Name "codelore-app", "codelore" -TimeoutSec 60 -What "the app and its backend end after Quit"
+    $serves2 = @(Get-GuestServe)
+    $lines = Get-AppLogSince $mark "quitting|backend"
+    if ($left) { Stop-GuestApp; Stop-GuestBackend }
+    $problems = @()
+    if ($serves.Count -ne 1) { $problems += "$($serves.Count) backends before Quit" }
+    if ($null -eq $left) { $problems += "the guest did not answer the question about processes" } elseif ($left -ne 0) { $problems += "$left codelore processes were still running 60 s after Quit" }
+    if ($serves2.Count -ne 0) { $problems += "codelore serve is left: $($serves2 -join ',')" }
+    if (-not ($lines | Where-Object { $_ -match "quitting, as asked" })) { $problems += "the app's log never said it was quitting" }
+    Add-Result -Id "BK3" -Title "Quit ends the backend the app started" -Expect "the backend the app started ($($before.Pid)) and the app are gone after Quit; no codelore serve is left" `
+        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a) -Output ($lines -join "`n") `
+        -Observed "backend $($before.Pid) started by the app; palette 'quit codelore', Enter; processes left 60 s later: $left; codelore serve left: $($serves2 -join ',')$(if (-not $serves2) { 'none' }); $(if ($problems) { $problems -join '; ' } else { 'everything ended' }); read the screenshot: the palette typed 'quit codelore' with 'Quit CodeLore' as the first row"
+}
+
+# RB5: the log level of the backend, named by the old variable. CODELORE_LOG is read first, then CODEWIKI_LOG
+# (a user of the old version has it set in a profile or a service). With only CODEWIKI_LOG=debug the backend's
+# log holds lines at Debug; without the variable it holds none, which is what makes the first count mean
+# something.
+function Get-GuestLogLevels {
+    param([Parameter(Mandatory)][string]$Log, [Parameter(Mandatory)][DateTimeOffset]$Since)
+    $run = Invoke-GuestScript -TimeoutSec 60 -Script (@'
+$since = [DateTime]::Parse('{{SINCE}}', [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)
+$counts = @{}
+foreach ($file in '{{LOG}}.old.log', '{{LOG}}.log') {
+    $path = Join-Path $env:LOCALAPPDATA "CodeLore\logs\$file"
+    if (-not (Test-Path -LiteralPath $path)) { continue }
+    $stream = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite,Delete')
+    $reader = New-Object System.IO.StreamReader($stream)
+    $text = $reader.ReadToEnd()
+    $reader.Dispose()
+    foreach ($line in ($text -split "\r?\n")) {
+        if ($line -match '^(\S+Z)\s+(ERROR|WARN|INFO|DEBUG|TRACE)\b') {
+            if ([DateTime]::Parse($Matches[1], [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind) -ge $since) { $counts[$Matches[2]] += 1 }
+        }
+    }
+}
+"levels=" + (($counts.Keys | Sort-Object | ForEach-Object { "$($_):$($counts[$_])" }) -join ',')
+'@).Replace('{{SINCE}}', $Since.UtcDateTime.ToString("o")).Replace('{{LOG}}', $Log)
+    if ($run.Output -notmatch '(?m)^levels=(.*)$') { throw "could not read the $Log log: $($run.Output) $($run.Stderr)" }
+    $levels = @{}
+    foreach ($pair in @($Matches[1].Trim() -split ',' | Where-Object { $_ })) { $name, $number = $pair -split ':'; $levels[$name] = [int]$number }
+    $levels
+}
+
+Test-Case "RB5" "CODEWIKI_LOG still sets the log level" "with only CODEWIKI_LOG=debug set, the backend's log holds Debug lines; with neither variable it holds none" {
+    Stop-GuestApp
+    Stop-GuestBackend
+    $set = "[Environment]::SetEnvironmentVariable('CODEWIKI_LOG', 'debug', 'User'); [Environment]::SetEnvironmentVariable('CODELORE_LOG', `$null, 'User')"
+    $unset = "[Environment]::SetEnvironmentVariable('CODEWIKI_LOG', `$null, 'User'); [Environment]::SetEnvironmentVariable('CODELORE_LOG', `$null, 'User')"
+    try {
+        # The variable set: an app and a backend started now carry it.
+        Invoke-GuestScript -Script $set | Out-Null
+        $since = Get-GuestUtcNow
+        $debugged = Start-BackendCase
+        $withVariable = Get-GuestLogLevels -Log "backend" -Since $since
+        $appWith = Get-GuestLogLevels -Log "app" -Since $since
+        Stop-GuestApp
+        Stop-GuestBackend
+        # And not set: the same start.
+        Invoke-GuestScript -Script $unset | Out-Null
+        $since = Get-GuestUtcNow
+        $plain = Start-BackendCase
+        $without = Get-GuestLogLevels -Log "backend" -Since $since
+        $appWithout = Get-GuestLogLevels -Log "app" -Since $since
+        $problems = @()
+        if ([int]$withVariable["DEBUG"] -lt 1) { $problems += "the backend's log holds no Debug line with CODEWIKI_LOG=debug" }
+        if ([int]$without["DEBUG"] -gt 0) { $problems += "the backend's log holds $($without['DEBUG']) Debug lines with no variable set" }
+        Add-Result -Id "RB5" -Title "CODEWIKI_LOG still sets the log level" -Expect "CODEWIKI_LOG=debug, CODELORE_LOG not set: backend.log has Debug lines from the start; neither set: it has none" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) `
+            -Output ("backend log with the variable: $(($withVariable.Keys | Sort-Object | ForEach-Object { "$_ $($withVariable[$_])" }) -join ', ')`nbackend log without: $(($without.Keys | Sort-Object | ForEach-Object { "$_ $($without[$_])" }) -join ', ')`napp log with: $(($appWith.Keys | Sort-Object | ForEach-Object { "$_ $($appWith[$_])" }) -join ', ')`napp log without: $(($appWithout.Keys | Sort-Object | ForEach-Object { "$_ $($appWithout[$_])" }) -join ', ')") `
+            -Observed "user variable CODEWIKI_LOG=debug and no CODELORE_LOG: the app started backend $($debugged.Pid) and its log gained $([int]$withVariable['DEBUG']) Debug lines (the app's own log $([int]$appWith['DEBUG'])); with no variable, backend $($plain.Pid): $([int]$without['DEBUG']) Debug lines (the app's log $([int]$appWithout['DEBUG'])); $(if ($problems) { $problems -join '; ' } else { 'the old name is still read' })"
+    } finally {
+        Invoke-GuestScript -Script $unset | Out-Null
+        Stop-GuestApp
+        Stop-GuestBackend
+    }
 }
 
 # ---------------------------------------------------------------- RV1, RV2 and SG1, reviews and search
@@ -2777,12 +3162,12 @@ do {
     # still: the toast rises into view after the line and stays six seconds. A burst frame missed
     # it twice (0.9.1's passes 4 and 5: the frames are three to four seconds apart).
     $onToast = if ($GuideShots) {
-        { Wait-ScreenSettled -TimeoutSec 2; Save-GuideShot -Name "toast-new-reviews.png" -Info (Get-GuestWindowInfo "codewiki-app") }
+        { Wait-ScreenSettled -TimeoutSec 2; Save-GuideShot -Name "toast-new-reviews.png" -Info (Get-GuestWindowInfo "codelore-app") }
     } else { $null }
     $sheet = Save-ShotBurst "new-reviews" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast review:") } -OnHit $onToast
     if ($GuideShots) {
         # The wiki map with a lit outline entry, the toolbar showing Open recent, Review (n) and To explain (N).
-        $info = Get-GuestWindowInfo "codewiki-app"
+        $info = Get-GuestWindowInfo "codelore-app"
         if ($info) {
             $x, $y = Get-LayoutPoint -Info $info -Name "outlineOperations"
             Send-RestedClick -X $x -Y $y
@@ -2807,9 +3192,9 @@ do {
 # third is opened alone and rejected.
 Test-Case "RV2" "Approve two proposals at once, reject the third" "the queue's boxes select several; 'Approve 2' writes both notes; the last one is rejected; nothing waits afterwards" {
     if (-not $reviewRepoId) { throw "RV1 made no proposals" }
-    if (-not (Get-GuestWindowInfo "codewiki-app")) { Start-GuestApp -Arguments $guestRepo, "review:"; Wait-AppPage -TimeoutSec 15; Hold-For 1.5 -Reason "the page's entrance animation" }
+    if (-not (Get-GuestWindowInfo "codelore-app")) { Start-GuestApp -Arguments $guestRepo, "review:"; Wait-AppPage -TimeoutSec 15; Hold-For 1.5 -Reason "the page's entrance animation" }
     else {
-        [void](Show-GuestWindow -ProcessName "codewiki-app")
+        [void](Show-GuestWindow -ProcessName "codelore-app")
         Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
         Send-Text "review"; Wait-ScreenSettled -TimeoutSec 2
         $nav = Get-AppLogMark
@@ -2817,7 +3202,7 @@ Test-Case "RV2" "Approve two proposals at once, reject the third" "the queue's b
         Wait-AppPage -Navigated -Kind review -Since $nav -TimeoutSec 6
         Hold-For 1.5 -Reason "the page's entrance animation"
     }
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     $page = Shot "review-page"
     $x, $y = Get-LayoutPoint -Info $info -Name "reviewAll"
     Send-RestedClick -X $x -Y $y; Wait-ScreenSettled -TimeoutSec 2
@@ -2890,11 +3275,11 @@ Test-Case "RV3" "A waiting proposal is replaced" "a second change to the same co
     # app's window stays on screen and is no longer the one in front. A window
     # started here would open behind the app (Start-GuestExe gives no focus),
     # and a click where it should be lands on the app.
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     Send-Click -X 60 -Y ([int](($info.Free.Bottom + $info.Screen.Height) / 2))
     Hold-For 7 -Reason "RV3: the first notice ends, so the second is a new one, with the app no longer in front"
-    $behind = -not (Get-GuestWindowInfo "codewiki-app").Foreground
+    $behind = -not (Get-GuestWindowInfo "codelore-app").Foreground
     $mark = Get-AppLogMark
     $second = Invoke-GuestBackendScript -TimeoutSec 600 -Script $replaceProposal.Replace('{{REPO}}', $guestRepo).Replace('{{STEP}}', '2')
     $two = Save-ShotBurst "proposal-replaced" -Seconds 20 -Every 2 -Until { [bool](Get-AppLogSince $mark "toast review:") }
@@ -2921,9 +3306,9 @@ foreach ($proposal in @(@($list) | Where-Object { $_.status -eq 'pending' })) { 
 # Search suggests while the user types: the field under the toolbar lists
 # notes, symbols and files; Down and Enter open the first.
 Test-Case "SG1" "Search suggests while typing" "typing in the toolbar's search field lists hits under it; Down and Enter open the first note" {
-    if (-not (Get-GuestWindowInfo "codewiki-app")) { Start-GuestApp -Arguments $guestRepo, "_HOME"; Wait-AppPage -TimeoutSec 15; Hold-For 1.5 -Reason "the page's entrance animation" }
-    else { [void](Show-GuestWindow -ProcessName "codewiki-app") }
-    $info = Get-GuestWindowInfo "codewiki-app"
+    if (-not (Get-GuestWindowInfo "codelore-app")) { Start-GuestApp -Arguments $guestRepo, "_HOME"; Wait-AppPage -TimeoutSec 15; Hold-For 1.5 -Reason "the page's entrance animation" }
+    else { [void](Show-GuestWindow -ProcessName "codelore-app") }
+    $info = Get-GuestWindowInfo "codelore-app"
     $x, $y = Get-LayoutPoint -Info $info -Name "searchField"
     Send-RestedClick -X $x -Y $y; Wait-ScreenSettled -TimeoutSec 1
     $empty = Shot "search-field"
@@ -2945,9 +3330,9 @@ Test-Case "SG1" "Search suggests while typing" "typing in the toolbar's search f
 }
 
 Test-Case "L1" "The app writes a log" "logs\app.log names the graphics adapter" {
-    $run = Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeWiki\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'graphics adapter|Using GPU|ERROR|WARN|panic' | Select-Object -Last 8 | ForEach-Object { `$_.Line }"
+    $run = Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'graphics adapter|Using GPU|ERROR|WARN|panic' | Select-Object -Last 8 | ForEach-Object { `$_.Line }"
     $adapter = if ($run.Output -match "graphics adapter: (.+)") { $Matches[1].Trim() } else { "" }
-    $backendLog = (Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeWiki\logs\backend.log`" -ErrorAction SilentlyContinue | Select-Object -First 3").Output
+    $backendLog = (Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\backend.log`" -ErrorAction SilentlyContinue | Select-Object -First 3").Output
     Add-Result -Id "L1" -Title "The app writes a log" -Expect "logs\app.log names the graphics adapter" `
         -Status $(if ($adapter) { "pass" } else { "fail" }) -Output ($run.Output + "`n--- backend.log`n" + $backendLog) `
         -Observed $(if ($adapter) { "adapter: $adapter" } else { "no adapter line in app.log" })
@@ -2957,9 +3342,9 @@ Test-Case "L1" "The app writes a log" "logs\app.log names the graphics adapter" 
 # starts. It writes update_checked.txt only when GitHub answered.
 Test-Case "U1" "Update check against GitHub" "GitHub answers; with nothing newer published, nothing is offered" {
     $run = Invoke-GuestScript -Script @'
-"checked: $(Test-Path "$env:APPDATA\CodeWiki\update_checked.txt")"
-"switch: $(if (Test-Path "$env:APPDATA\CodeWiki\update_check.txt") { Get-Content "$env:APPDATA\CodeWiki\update_check.txt" -Raw } else { '(not set)' })"
-Get-Content "$env:LOCALAPPDATA\CodeWiki\logs\app.log" -ErrorAction SilentlyContinue | Select-String 'update|GitHub|release' | Select-Object -Last 6 | ForEach-Object { $_.Line }
+"checked: $(Test-Path "$env:APPDATA\CodeLore\update_checked.txt")"
+"switch: $(if (Test-Path "$env:APPDATA\CodeLore\update_check.txt") { Get-Content "$env:APPDATA\CodeLore\update_check.txt" -Raw } else { '(not set)' })"
+Get-Content "$env:LOCALAPPDATA\CodeLore\logs\app.log" -ErrorAction SilentlyContinue | Select-String 'update|GitHub|release' | Select-Object -Last 6 | ForEach-Object { $_.Line }
 '@
     $checked = $run.Output -match "checked: True"
     Add-Result -Id "U1" -Title "Update check against GitHub" -Expect "update_checked.txt is written: GitHub answered" `
@@ -3006,7 +3391,7 @@ Test-Case "N1" "Toolbar by mouse" "a click on the Ctrl+K button opens the palett
     # the + at the end of the tab bar. Since 0.4.0 "Review (N)" and "To
     # explain (N)" stand right of Ctrl+K, about 500 pixels from the edge (read
     # off the 0.4.0 run's screenshots; a digit more in N moves it 8).
-    $client = Get-GuestWindowInfo "codewiki-app"
+    $client = Get-GuestWindowInfo "codelore-app"
     if (-not $client) { throw "the app has no window" }
     $paletteX = $client.Right - [int](502 * $client.Scale); $paletteY = $client.Top + [int](61 * $client.Scale)
     $tabX = $client.Right - [int](25 * $client.Scale); $tabY = $client.Top + [int](112 * $client.Scale)
@@ -3045,7 +3430,7 @@ Test-Case "G4" "Focus by keyboard" "Tab moves a visible focus from control to co
 function Get-GuestPanes {
     $run = Invoke-GuestScript -Script @'
 foreach ($pane in "sidebar", "details") {
-    $file = "$env:APPDATA\CodeWiki\$pane.txt"
+    $file = "$env:APPDATA\CodeLore\$pane.txt"
     "$pane=$(if (Test-Path $file) { (Get-Content $file -Raw).Trim() } else { '(not set)' })"
 }
 '@
@@ -3085,7 +3470,7 @@ Test-Case "PN1" "Hide and show the side panes" "Ctrl+B and Ctrl+Alt+B hide the p
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
     $d = Shot "panes-hidden-after-restart"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     $y = $info.Top + [int](61 * $info.Scale)
     $sidebarX = $info.Left + [int](22 * $info.Scale)
@@ -3118,12 +3503,12 @@ Test-Case "L3" "Open the logs folder from the palette" "Explorer opens on the lo
     $b = Shot "logs-folder-open"
     $run = Invoke-GuestScript -Script @'
 $shell = New-Object -ComObject Shell.Application
-$open = @($shell.Windows() | Where-Object { $_.Document.Folder.Self.Path -like "*\CodeWiki\logs" })
+$open = @($shell.Windows() | Where-Object { $_.Document.Folder.Self.Path -like "*\CodeLore\logs" })
 "explorer windows on the logs folder: $($open.Count)"
 foreach ($window in $open) { "path: $($window.Document.Folder.Self.Path)"; $window.Quit() }
 '@
     $count = if ($run.Output -match "logs folder: (\d+)") { [int]$Matches[1] } else { -1 }
-    Add-Result -Id "L3" -Title "Open the logs folder from the palette" -Expect "one Explorer window on %LOCALAPPDATA%\CodeWiki\logs" `
+    Add-Result -Id "L3" -Title "Open the logs folder from the palette" -Expect "one Explorer window on %LOCALAPPDATA%\CodeLore\logs" `
         -Status $(if ($count -ge 1) { "pass" } elseif ($count -eq 0) { "fail" } else { "error" }) -Shots @($a, $b) -Output $run.Output `
         -Observed $(if ($count -ge 0) { "Explorer windows on the logs folder: $count" } else { "the guest did not answer; read the second screenshot" })
     Stop-GuestApp
@@ -3138,7 +3523,7 @@ Test-Case "ST1" "The Settings page and its categories" "each row of the list ope
     Start-GuestApp -Arguments $guestRepo, "settings:"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     $taken = @()
     $row = 0
@@ -3157,7 +3542,7 @@ Test-Case "ST1" "The Settings page and its categories" "each row of the list ope
 
 # ---------------------------------------------------------------- Z1, zoom
 # The whole app zooms with Ctrl+wheel (zoom.rs): 100, 110, 125 ... percent,
-# kept in zoom.txt under %APPDATA%\CodeWiki. The wheel is the VM's own mouse
+# kept in zoom.txt under %APPDATA%\CodeLore. The wheel is the VM's own mouse
 # device and Ctrl is held on its keyboard device, as a hand does: the app
 # reads the modifier from the keyboard's state, which a message posted to the
 # window with MK_CONTROL would not change.
@@ -3172,12 +3557,12 @@ function Send-CtrlWheel {
 }
 
 Test-Case "Z1" "Zoom the whole app with Ctrl+wheel" "two notches up zoom in, two down return to 100 percent, Ctrl+0 resets, and zoom.txt follows" {
-    $read = "if (Test-Path `$env:APPDATA\CodeWiki\zoom.txt) { (Get-Content `$env:APPDATA\CodeWiki\zoom.txt -Raw).Trim() } else { '(not set)' }"
-    Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA "CodeWiki\zoom.txt") -ErrorAction SilentlyContinue' | Out-Null
+    $read = "if (Test-Path `$env:APPDATA\CodeLore\zoom.txt) { (Get-Content `$env:APPDATA\CodeLore\zoom.txt -Raw).Trim() } else { '(not set)' }"
+    Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA "CodeLore\zoom.txt") -ErrorAction SilentlyContinue' | Out-Null
     Start-GuestApp -Arguments $guestRepo, "_HOME"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     # The pointer rests in the middle of the page, where the wheel is read.
     Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
@@ -3231,7 +3616,7 @@ function Move-GuestSettingsToStartup {
         Send-Text "settings appearance"; Wait-ScreenSettled -TimeoutSec 2
         Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 4
     }
-    $window = Get-GuestWindowInfo "codewiki-app"
+    $window = Get-GuestWindowInfo "codelore-app"
     if ($window) {
         Move-Pointer -X ($window.Left + [int]($window.Width / 2)) -Y ($window.Top + [int]($window.Height / 2))
         Wait-ScreenSettled -TimeoutSec 1
@@ -3241,12 +3626,12 @@ function Move-GuestSettingsToStartup {
 
 # ---------------------------------------------------------------- LR1, open the last repository
 # Settings > Appearance > Startup > "Open the last repository" is kept in
-# open_last.txt ("on") under %APPDATA%\CodeWiki (startup.rs). On, a start with
+# open_last.txt ("on") under %APPDATA%\CodeLore (startup.rs). On, a start with
 # no repository and no view opens the wiki map of the last repository; off, it
 # opens Home. The switch is turned on through its file (the click's position is
 # not read off a screenshot) and photographed in Settings.
 Test-Case "LR1" "Open the last repository, on and off" "off: a plain start shows Home; on: after Quit a plain start shows cw-core's wiki map" {
-    $file = "`$env:APPDATA\CodeWiki\open_last.txt"
+    $file = "`$env:APPDATA\CodeLore\open_last.txt"
     Invoke-GuestScript -Script "Remove-Item $file -ErrorAction SilentlyContinue" | Out-Null
     # Starting with the folder makes it the last repository.
     Start-GuestApp -Arguments $guestRepo, "settings:appearance"
@@ -3331,7 +3716,7 @@ Remove-Item $snapshot -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Test-Case "H2" "Theme is remembered" "a theme chosen through the palette is still set after a restart" {
-    $read = "if (Test-Path `$env:APPDATA\CodeWiki\theme.txt) { Get-Content `$env:APPDATA\CodeWiki\theme.txt -Raw } else { '(no file)' }"
+    $read = "if (Test-Path `$env:APPDATA\CodeLore\theme.txt) { Get-Content `$env:APPDATA\CodeLore\theme.txt -Raw } else { '(no file)' }"
     $before = (Invoke-GuestScript -Script $read).Output
     Start-GuestApp -Arguments $guestRepo
     Wait-AppPage -TimeoutSec 15
@@ -3354,7 +3739,7 @@ Test-Case "H2" "Theme is remembered" "a theme chosen through the palette is stil
 }
 
 # ---------------------------------------------------------------- T, theme menu
-$readTheme = "if (Test-Path `$env:APPDATA\CodeWiki\theme.txt) { Get-Content `$env:APPDATA\CodeWiki\theme.txt -Raw } else { '(no file)' }"
+$readTheme = "if (Test-Path `$env:APPDATA\CodeLore\theme.txt) { Get-Content `$env:APPDATA\CodeLore\theme.txt -Raw } else { '(no file)' }"
 Test-Case "T1" "Theme menu by keyboard" "the menu hangs under the toolbar's theme button; Down and Enter choose the next theme" {
     $before = (Invoke-GuestScript -Script $readTheme).Output
     Start-GuestApp -Arguments $guestRepo, "_HOME"
@@ -3394,22 +3779,22 @@ Test-Case "T2" "Theme menu on Home" "Home has no toolbar; the menu hangs from th
 }
 
 # ---------------------------------------------------------------- TH, the bundled themes
-# 0.8.0 replaced the eight CodeWiki themes by four families, each dark and
+# 0.8.0 replaced the eight CodeLore themes by four families, each dark and
 # light (bundled_themes.rs; the default is GitHub Dark Dimmed). Each is saved
 # as the user's choice and the app started on it; the background graph is off,
 # because it drifts with a graphics card. A theme saved by 0.7.0 that is gone
 # must give the default of its mode.
-Test-Case "TH1" "The bundled themes" "each of the eight bundled themes is drawn when it is the saved one, no two alike; a saved CodeWiki theme of 0.7.0 gives the default" {
+Test-Case "TH1" "The bundled themes" "each of the eight bundled themes is drawn when it is the saved one, no two alike; a saved CodeLore theme of 0.7.0 gives the default" {
     $names = "GitHub Dark Dimmed", "GitHub Light", "Everforest Dark", "Everforest Light", "Solarized Dark", "Solarized Light", "Ayu Mirage", "Ayu Light"
     $taken = @(); $kept = @()
-    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeWiki`" | Out-Null; Set-Content `"`$env:APPDATA\CodeWiki\backdrop.txt`" 'off' -NoNewline" | Out-Null
+    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeLore`" | Out-Null; Set-Content `"`$env:APPDATA\CodeLore\backdrop.txt`" 'off' -NoNewline" | Out-Null
     try {
         foreach ($name in @($names) + "CodeWiki Violet") {
-            Invoke-GuestScript -Script "Set-Content `"`$env:APPDATA\CodeWiki\theme.txt`" '$name' -NoNewline" | Out-Null
+            Invoke-GuestScript -Script "Set-Content `"`$env:APPDATA\CodeLore\theme.txt`" '$name' -NoNewline" | Out-Null
             Start-GuestApp -Arguments $guestRepo, "_HOME"
             Wait-AppPage -TimeoutSec 15
             Hold-For 1.5 -Reason "the page's entrance animation"
-            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+            $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
             if (-not $info) { throw "the app has no window" }
             Move-Pointer -X ($info.Left + 400) -Y ($info.Top + 17)
             Wait-ScreenSettled -TimeoutSec 3
@@ -3418,7 +3803,7 @@ Test-Case "TH1" "The bundled themes" "each of the eight bundled themes is drawn 
             Stop-GuestApp
         }
     } finally {
-        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\theme.txt", "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\theme.txt", "$env:APPDATA\CodeLore\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
     }
     $files = @($taken | ForEach-Object { Join-Path $shots $_ })
     $least = 1.0; $pair = ""
@@ -3436,23 +3821,23 @@ Test-Case "TH1" "The bundled themes" "each of the eight bundled themes is drawn 
         -Observed "started on each saved theme at 992x688: the two most alike are $pair, $([math]::Round($least * 100, 1)) percent of the screen apart; 'CodeWiki Violet' (gone since 0.8.0) against GitHub Dark Dimmed: $([math]::Round($fallback * 100, 1)) percent; theme.txt after each start: $($kept -join ' | '); read the screenshots: each theme has a main color of its own, the dark ones sit at a soft slate level and not near black, and every text is readable"
 }
 
-# Below Info the logger keeps only the records of CodeWiki's crates and of GPUI
+# Below Info the logger keeps only the records of CodeLore's crates and of GPUI
 # (cw_core::logs::kept). 0.7.0 let ureq's Trace lines through: every byte it
 # sent, the Authorization header with the backend's token included.
 Test-Case "LT1" "No token in a Trace log" "with the log level at Trace the app's log holds lines below Info, and neither the backend's token nor an Authorization header" {
-    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeWiki`" | Out-Null; Set-Content `"`$env:APPDATA\CodeWiki\log_level.txt`" 'trace' -NoNewline" | Out-Null
+    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:APPDATA\CodeLore`" | Out-Null; Set-Content `"`$env:APPDATA\CodeLore\log_level.txt`" 'trace' -NoNewline" | Out-Null
     try {
         Start-GuestApp -Arguments $guestRepo, "_HOME"
         Wait-AppPage -TimeoutSec 20
         Hold-For 8 -Reason "LT1: the app asks its backend for the status every five seconds, each request a line at Trace"
         Stop-GuestApp
     } finally {
-        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\log_level.txt" -ErrorAction SilentlyContinue' | Out-Null
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\log_level.txt" -ErrorAction SilentlyContinue' | Out-Null
     }
     # Both files: a log at Trace can pass its megabyte and be moved aside.
     $run = Invoke-GuestScript -TimeoutSec 120 -Script @'
-$token = (Get-Content (Join-Path $env:LOCALAPPDATA 'CodeWiki\backend.json') -Raw | ConvertFrom-Json).token
-$lines = @(Get-Content (Join-Path $env:LOCALAPPDATA 'CodeWiki\logs\app.old.log'), (Join-Path $env:LOCALAPPDATA 'CodeWiki\logs\app.log') -ErrorAction SilentlyContinue)
+$token = (Get-Content (Join-Path $env:LOCALAPPDATA 'CodeLore\backend.json') -Raw | ConvertFrom-Json).token
+$lines = @(Get-Content (Join-Path $env:LOCALAPPDATA 'CodeLore\logs\app.old.log'), (Join-Path $env:LOCALAPPDATA 'CodeLore\logs\app.log') -ErrorAction SilentlyContinue)
 "token known: $([bool]$token)"
 "lines: $($lines.Count)"
 "below info: $(@($lines | Where-Object { $_ -match '^\S+Z (DEBUG|TRACE) ' }).Count)"
@@ -3484,7 +3869,7 @@ Test-Case "HM1" "A project whose folder is gone stays on Home" "it is still regi
     $shot = Shot "home-folder-not-found"
     if ($GuideShots) {
         # HM2 finds Remove from the window's own size, so the guide's size here does not move it.
-        $guideInfo = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 8 -Width 1536 -Height 820
+        $guideInfo = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 8 -Width 1536 -Height 820
         Wait-ScreenSettled -TimeoutSec 3
         Save-GuideShot -Name "home-folder-not-found.png" -Info $guideInfo
     }
@@ -3504,7 +3889,7 @@ Test-Case "HM2" "Remove a project whose folder is gone" "a click on Remove takes
     # gutter), so the distance from the right edge is the gutter plus 37, whatever the window's
     # width; the height does not depend on it unless the line above Remove wraps, which it
     # does not above about 1100 px.
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     $gutter = [math]::Max(24, ($info.Width / $info.Scale - 1040) / 2)
     $x = $info.Right - [int](($gutter + 37) * $info.Scale); $y = $info.Top + [int](636 * $info.Scale)
@@ -3551,14 +3936,14 @@ function Get-HomeRowButton {
 }
 $rowDemo = "$guestHome\repos\row-demo"
 # The folders agents-off.json names, or "(no file)".
-$readKept = 'if (Test-Path "$env:LOCALAPPDATA\CodeWiki\agents-off.json") { "kept: " + (@((Get-Content "$env:LOCALAPPDATA\CodeWiki\agents-off.json" -Raw | ConvertFrom-Json).folders) -join " | ") } else { "kept: (no file)" }'
+$readKept = 'if (Test-Path "$env:LOCALAPPDATA\CodeLore\agents-off.json") { "kept: " + (@((Get-Content "$env:LOCALAPPDATA\CodeLore\agents-off.json" -Raw | ConvertFrom-Json).folders) -join " | ") } else { "kept: (no file)" }'
 
 Test-Case "HM3" "The shield on a project's row keeps agents out" "a click on the shield of a Recent projects row adds the folder to agents-off.json; a second click takes it out again" {
     Invoke-GuestScript -Script "New-Item -ItemType Directory -Force '$rowDemo\.git' | Out-Null; Set-Content '$rowDemo\lib.rs' 'pub fn demo() {}'" | Out-Null
     Start-GuestApp -Arguments $rowDemo
     Wait-AppPage -TimeoutSec 12
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     $x, $y = Get-HomeRowButton -Info $info -Which agents -Notice
     $before = (Invoke-GuestScript -InProcess -Script $readKept).Output.Trim()
@@ -3586,7 +3971,7 @@ Test-Case "HM4" "Remove takes a project off Home's recent list" "a click on the 
     Start-GuestApp -Arguments $rowDemo
     Wait-AppPage -TimeoutSec 12
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     $x, $y = Get-HomeRowButton -Info $info -Which remove -Notice
     $first = @(Get-Registered (Get-Probe "home-row-before-remove" -Quick) | Where-Object { $_.name -eq "row-demo" })
@@ -3663,13 +4048,6 @@ foreach ($name in @({{NAMES}})) {
 '@).Replace('{{NAMES}}', $names).Replace('{{ROOT}}', "$guestHome\repos") | Out-Null
 }
 
-# The guest's clock, for telling a line of the app's log written after an action from an older one
-# (a count of lines, which Wait-AppLog uses, is no proof after the app has restarted its log).
-function Get-GuestUtcNow {
-    $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script '[DateTime]::UtcNow.ToString("o")'
-    [DateTimeOffset]::Parse($run.Output.Trim())
-}
-
 # Wait until the app's log says "repository: <Name>" in a line stamped after -After. Returns the
 # line, or null at the deadline.
 function Wait-AppRepository {
@@ -3712,7 +4090,7 @@ Test-Case "HS1" "Home's search filters recent projects" "typing in the field kee
     Start-GuestApp -Arguments $guestRepo, "home:"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     # The field is the page's first control; a click in it takes its focus whatever the start did
     # (HS3 tests the start without a click). The column is centred; the field is at 253 px.
@@ -3802,12 +4180,12 @@ Test-Case "HS3" "Ctrl+K from Home's search field" "right after a start from the 
 Test-Case "OU1" "The outline in the details pane is clickable" "a click on an entry moves the note's body to its heading and lights it; the wheel moves the lit entry" {
     if (-not $noteName) { throw "D2 produced no note to open" }
     Stop-GuestApp
-    Invoke-GuestScript -Script 'New-Item -ItemType Directory -Force "$env:APPDATA\CodeWiki" | Out-Null; Set-Content "$env:APPDATA\CodeWiki\backdrop.txt" off -NoNewline' | Out-Null
+    Invoke-GuestScript -Script 'New-Item -ItemType Directory -Force "$env:APPDATA\CodeLore" | Out-Null; Set-Content "$env:APPDATA\CodeLore\backdrop.txt" off -NoNewline' | Out-Null
     try {
         Start-GuestApp -Arguments $guestRepo, $noteName
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         Wait-ScreenSettled -TimeoutSec 3
         $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](150 * $info.Scale)), [int](420 * $info.Scale), [int](520 * $info.Scale))
@@ -3840,7 +4218,7 @@ Test-Case "OU1" "The outline in the details pane is clickable" "a click on an en
             -Observed "note '$noteName' at 992x688; clicked an entry at $(if ($clicked) { "($($clicked[0]),$($clicked[1]))" } else { 'no point' }): $([math]::Round($moved * 100, 1)) percent of the body changed; wheel up 10 notches: $([math]::Round($bodyWheel * 100, 1)) percent of the body and $([math]::Round($paneWheel * 100, 1)) percent of the details pane changed; read the screenshots: the second shows the clicked heading at the top of the body with its entry lit, the third an earlier section with a different entry lit"
     } finally {
         Stop-GuestApp
-        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
     }
 }
 
@@ -3858,13 +4236,13 @@ Test-Case "OU1" "The outline in the details pane is clickable" "a click on an en
 # not, so that the position can be set from the screenshot. Every picture is taken without the
 # click where a file can put the app in the state (the switch off, the mode "all").
 
-# The text of a setting file in the guest: in the data folder (%LOCALAPPDATA%\CodeWiki, where the
-# backend, the hooks and the command line read) or in the preferences (%APPDATA%\CodeWiki, the
+# The text of a setting file in the guest: in the data folder (%LOCALAPPDATA%\CodeLore, where the
+# backend, the hooks and the command line read) or in the preferences (%APPDATA%\CodeLore, the
 # window's own). "(none)" when the file is not there.
 function Get-GuestSetting {
     param([Parameter(Mandatory)][string]$Name, [ValidateSet("data", "prefs")][string]$Where = "data")
     $root = if ($Where -eq "data") { '$env:LOCALAPPDATA' } else { '$env:APPDATA' }
-    $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script ('$f = Join-Path {{ROOT}} ''CodeWiki\{{NAME}}''; if (Test-Path $f) { (Get-Content $f -Raw).Trim() } else { ''(none)'' }'.Replace('{{ROOT}}', $root).Replace('{{NAME}}', $Name))
+    $run = Invoke-GuestScript -InProcess -TimeoutSec 60 -Script ('$f = Join-Path {{ROOT}} ''CodeLore\{{NAME}}''; if (Test-Path $f) { (Get-Content $f -Raw).Trim() } else { ''(none)'' }'.Replace('{{ROOT}}', $root).Replace('{{NAME}}', $Name))
     $run.Output.Trim()
 }
 
@@ -3873,20 +4251,20 @@ function Set-GuestSetting {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Value, [ValidateSet("data", "prefs")][string]$Where = "data")
     $root = if ($Where -eq "data") { '$env:LOCALAPPDATA' } else { '$env:APPDATA' }
     $body = if ($Value -eq "(none)") {
-        'Remove-Item (Join-Path {{ROOT}} ''CodeWiki\{{NAME}}'') -ErrorAction SilentlyContinue'
+        'Remove-Item (Join-Path {{ROOT}} ''CodeLore\{{NAME}}'') -ErrorAction SilentlyContinue'
     } else {
-        'New-Item -ItemType Directory -Force (Join-Path {{ROOT}} ''CodeWiki'') | Out-Null; Set-Content (Join-Path {{ROOT}} ''CodeWiki\{{NAME}}'') ''{{VALUE}}'' -NoNewline'
+        'New-Item -ItemType Directory -Force (Join-Path {{ROOT}} ''CodeLore'') | Out-Null; Set-Content (Join-Path {{ROOT}} ''CodeLore\{{NAME}}'') ''{{VALUE}}'' -NoNewline'
     }
     Invoke-GuestScript -Script $body.Replace('{{ROOT}}', $root).Replace('{{NAME}}', $Name).Replace('{{VALUE}}', $Value) | Out-Null
 }
 
-# CODEWIKI_MOTION_SCALE for the apps started next (a user variable, as U2 sets the update
+# CODELORE_MOTION_SCALE for the apps started next (a user variable, as U2 sets the update
 # address): every motion lasts that many times as long, so that a capture finds it halfway.
 # "" puts the variable away. A running app keeps the environment it started with.
 function Set-GuestMotionScale {
     param([string]$Scale = "")
     $value = if ($Scale) { "'$Scale'" } else { '$null' }
-    Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('CODEWIKI_MOTION_SCALE', $value, 'User')" | Out-Null
+    Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('CODELORE_MOTION_SCALE', $value, 'User')" | Out-Null
 }
 
 # The rows of a screenshot's region as sums of brightness (every third pixel of a row), for
@@ -3944,7 +4322,7 @@ function Get-VerticalShift {
 # them cited by the note "Math Module". Initialize-PvRepo makes it and its wiki; with -Retire
 # also two hand-written notes about files that a committed deletion then removes, which makes
 # a retire proposal (needs git, committed by the script). Add-PvProposal edits the note by hand
-# and changes the code under it; with -Sync it then runs `codewiki update`, which queues one
+# and changes the code under it; with -Sync it then runs `codelore update`, which queues one
 # sync proposal (or applies it, with the mode "all"). Invoke-Cli returns a command's lines.
 $pvGuest = @'
 $ErrorActionPreference = 'Continue'
@@ -4002,7 +4380,7 @@ function Add-PvProposal {
     if ($Sync) { Invoke-Cli $Dir @('update') }
 }
 '@
-function Get-PvGuestScript { $pvGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe") }
+function Get-PvGuestScript { $pvGuest.Replace('{{EXE}}', "$guestTarget\codelore.exe") }
 
 # The crate of the window cases PV1 to PV3, made once and taken away after the last of them
 # that runs (the way HS1 to HS3 share their projects). The app registers it when it opens it.
@@ -4063,7 +4441,7 @@ $settingsNotches = 4
 # at lcov.info it shows the share, three tiles and the table of where more tests pay off most.
 # The page is a view of its own ("coverage:") and a palette command ("Show coverage").
 $cvDir = "$guestHome\repos\cv-demo"
-Test-Case "CV1" "The coverage page of a repository with no report" "'This repository has no coverage report yet.' with the twelve places and the codewiki coverage --report line, no red alert; by the view coverage: and by the palette's 'Show coverage'" {
+Test-Case "CV1" "The coverage page of a repository with no report" "'This repository has no coverage report yet.' with the twelve places and the codelore coverage --report line, no red alert; by the view coverage: and by the palette's 'Show coverage'" {
     Stop-GuestApp
     $made = Invoke-GuestScript -TimeoutSec 600 -Script ((Get-PvGuestScript) + (@'
 Initialize-PvRepo '{{DIR}}'
@@ -4099,7 +4477,7 @@ $id = Get-RepoId 'cv-demo'
     $ok = $noReport -and [bool]$drawn -and -not $lines
     Add-Result -Id "CV1" -Title "The coverage page of a repository with no report" -Expect "the page is drawn by the view and by the palette; no Error line in the app's log" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($viaView, $viaPalette) -Output ($made.Output + "`n" + $api.Output + "`n" + ($lines -join "`n")) `
-        -Observed "a demo crate with a synced wiki and no report file: $noReport; started on coverage: and opened again from the wiki map with Ctrl+K 'show coverage' (the palette's page drawn: $([bool]$drawn)); Error lines in the app's log after the palette command: $(@($lines).Count); backend: $((($api.Output -split "`n") | Where-Object { $_ -match 'coverage answer' }) -join ' '); read the screenshots: a tab 'Coverage', 'This repository has no coverage report yet.', a list of twelve paths from lcov.info to target/tarpaulin/cobertura.xml, a line that names codewiki coverage --report <file>, and NO red banner or alert on either"
+        -Observed "a demo crate with a synced wiki and no report file: $noReport; started on coverage: and opened again from the wiki map with Ctrl+K 'show coverage' (the palette's page drawn: $([bool]$drawn)); Error lines in the app's log after the palette command: $(@($lines).Count); backend: $((($api.Output -split "`n") | Where-Object { $_ -match 'coverage answer' }) -join ' '); read the screenshots: a tab 'Coverage', 'This repository has no coverage report yet.', a list of twelve paths from lcov.info to target/tarpaulin/cobertura.xml, a line that names codelore coverage --report <file>, and NO red banner or alert on either"
 }
 
 Test-Case "CV2" "The coverage page with a report" "'40.0% of lines covered (2 of 5), from lcov.info.' with three stat tiles and the table 'Where more tests pay off most'" {
@@ -4150,7 +4528,7 @@ Test-Case "PV1" "Who decides proposals: the select and the warning" "the select 
         Start-GuestApp -Arguments $pvUiDir, "settings:repositories"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         Move-Pointer -X ($info.Left + [int]($info.Width * 0.7)) -Y ($info.Top + [int]($info.Height / 2))
         Wait-ScreenSettled -TimeoutSec 1
@@ -4214,7 +4592,7 @@ Test-Case "PV2" "Approve everything: the Review page and the next sync" "with th
         Start-GuestApp -Arguments $pvUiDir, "review:"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         Wait-ScreenSettled -TimeoutSec 3
         $banner = Shot "review-approve-everything"; $taken += $banner
@@ -4248,7 +4626,7 @@ $all = @($list)
         Start-GuestApp -Arguments $pvUiDir, "settings:repositories"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if ($info) { Move-Pointer -X ($info.Left + [int]($info.Width * 0.7)) -Y ($info.Top + [int]($info.Height / 2)); Wait-ScreenSettled -TimeoutSec 1; Send-Scroll (-$settingsNotches); Wait-ScreenSettled -TimeoutSec 3 }
         $settings = Shot "settings-approve-everything-on"; $taken += $settings
         $read = { param($name) if ($run.Output -match "(?m)^${name}: (.*)$") { $Matches[1].Trim() } else { "" } }
@@ -4292,7 +4670,7 @@ $again = (Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | Whe
         Start-GuestApp -Arguments $pvUiDir, "review:"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         Wait-ScreenSettled -TimeoutSec 3
         $page = Shot "review-held"; $taken += $page
         $read = { param($name) if ($held.Output -match "(?m)^${name}: (.*)$") { $Matches[1].Trim() } else { "" } }
@@ -4335,7 +4713,7 @@ Test-Case "SW1" "The agents' switches in Settings" "the card 'Agents and edits' 
                 Start-GuestApp -Arguments $guestRepo, "settings:repositories"
                 Wait-AppPage -TimeoutSec 15
                 Hold-For 1.5 -Reason "the page's entrance animation"
-                $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+                $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
                 if (-not $info) { throw "the app has no window" }
                 Move-Pointer -X ($info.Left + [int]($info.Width * 0.7)) -Y ($info.Top + [int]($info.Height / 2))
                 Wait-ScreenSettled -TimeoutSec 1
@@ -4350,7 +4728,7 @@ Test-Case "SW1" "The agents' switches in Settings" "the card 'Agents and edits' 
         Start-GuestApp -Arguments $guestRepo, "settings:repositories"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         Move-Pointer -X ($info.Left + [int]($info.Width * 0.7)) -Y ($info.Top + [int]($info.Height / 2))
         Wait-ScreenSettled -TimeoutSec 1
         Send-Scroll -12; Wait-ScreenSettled -TimeoutSec 3
@@ -4386,7 +4764,7 @@ Test-Case "SW1" "The agents' switches in Settings" "the card 'Agents and edits' 
 # dialog and the diagram viewer rise, the sidebar, the details pane and the sidebar's filter
 # row slide while the page takes the width frame by frame, a click on a heading of the outline
 # glides the note there, and a toast rises 16 px and fades in. The window is photographed with
-# CODEWIKI_MOTION_SCALE=8 (a user variable the app reads once at its start), which stretches
+# CODELORE_MOTION_SCALE=8 (a user variable the app reads once at its start), which stretches
 # every motion eight times, so that a capture finds it halfway: a picture taken at the moment
 # the motion starts must differ from the one taken once the screen stands still, and the one
 # taken a moment later must be nearer to it. Motion is "full" for these cases and the
@@ -4431,7 +4809,7 @@ Test-Case "MT1" "A page, a note and the palette come in by motion" "with the mot
         $ended = @{ TimeoutSec = 20; MinSec = 2; QuietMs = 1500; StepMs = 1000; Tolerance = 0 }
         [void](Wait-ScreenStill @ended -What "the page has come in" -PassThru)
         $done = Shot "page-entrance-done"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         Wait-ScreenSettled -TimeoutSec 3
         # A note opened from the sidebar rises as a page does.
@@ -4461,7 +4839,7 @@ Test-Case "MT1" "A page, a note and the palette come in by motion" "with the mot
         $ok = $page1 -ge 0.01 -and $page2 -ge 0.01 -and $note -ge 0.01 -and $dialog -ge 0.005
         Add-Result -Id "MT1" -Title "A page, a note and the palette come in by motion" -Expect "each midway picture differs from the settled one; the page moved between its first and its later picture" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($first, $later, $done, $open1, $open2, $palette1, $palette2) `
-            -Observed "CODEWIKI_MOTION_SCALE=24, motion full: the page of '$noteName' as it was drawn against settled: $(Format-Share $page1), against its picture 1.5 s later: $(Format-Share $page2); the next note from the sidebar: $(Format-Share $note); the palette: $(Format-Share $dialog); read the screenshots: the first shows the page lower than the third and fainter where it has not risen (a rise of 30 px), the fourth the same for the note that was opened, the sixth the palette's box smaller or lower than in the seventh; the 'later' picture lies between"
+            -Observed "CODELORE_MOTION_SCALE=24, motion full: the page of '$noteName' as it was drawn against settled: $(Format-Share $page1), against its picture 1.5 s later: $(Format-Share $page2); the next note from the sidebar: $(Format-Share $note); the palette: $(Format-Share $dialog); read the screenshots: the first shows the page lower than the third and fainter where it has not risen (a rise of 30 px), the fourth the same for the note that was opened, the sixth the palette's box smaller or lower than in the seventh; the 'later' picture lies between"
     } finally {
         Exit-MotionTest $kept
     }
@@ -4477,7 +4855,7 @@ Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B
         Start-GuestApp -Arguments $guestRepo, $noteName
         Wait-AppPage -TimeoutSec 15
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the page has come in" -PassThru)
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the window stands still" -PassThru)
@@ -4519,7 +4897,7 @@ Test-Case "MT2" "The side panes and the filter row slide" "Ctrl+B and Ctrl+Alt+B
         $ok = @($report | Where-Object { -not $_.Ok }).Count -eq 0 -and $filterOk
         Add-Result -Id "MT2" -Title "The side panes and the filter row slide" -Expect "each midway picture differs from the one before and the one after" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "CODEWIKI_MOTION_SCALE=24, each midway picture the first frame of its burst a second or more after the key: $(($report | ForEach-Object { "$($_.Pane): open to midway $(Format-Share $_.Out), midway to closed $(Format-Share $_.In), closed to midway of opening $(Format-Share $_.Back), midway of opening to back $(Format-Share $_.Settle)" }) -join '; '); filter row (the sidebar's part of the screen): before to midway $(Format-Share $row1), midway to open $(Format-Share $row2); read the screenshots: in each burst's sheet the frames after the first show the pane partly out, and the page's text laid out for a width between the two"
+            -Observed "CODELORE_MOTION_SCALE=24, each midway picture the first frame of its burst a second or more after the key: $(($report | ForEach-Object { "$($_.Pane): open to midway $(Format-Share $_.Out), midway to closed $(Format-Share $_.In), closed to midway of opening $(Format-Share $_.Back), midway of opening to back $(Format-Share $_.Settle)" }) -join '; '); filter row (the sidebar's part of the screen): before to midway $(Format-Share $row1), midway to open $(Format-Share $row2); read the screenshots: in each burst's sheet the frames after the first show the pane partly out, and the page's text laid out for a width between the two"
     } finally {
         Exit-MotionTest $kept
         Restore-GuestPanes $panesBefore
@@ -4541,7 +4919,7 @@ Test-Case "MT3" "Cards and rows come in one after the other" "on a page with a t
         $b = Get-ImageChange (& $path $later) (& $path $done)
         Add-Result -Id "MT3" -Title "Cards and rows come in one after the other" -Expect "midway differs from settled; the later picture is nearer" `
             -Status $(if ($a -ge 0.01 -and $b -lt $a) { "pass" } else { "fail" }) -Shots @($first, $later, $done) `
-            -Observed "Code health at CODEWIKI_MOTION_SCALE=8: as drawn against settled $(Format-Share $a), 1.5 s later against settled $(Format-Share $b); read the screenshots: in the first the table's lower rows (and the stat cards, if the page has them) are still missing or sliding in from the left (a row slides 20 px, 30 ms after the one above), in the second more of them are in place, in the third all"
+            -Observed "Code health at CODELORE_MOTION_SCALE=8: as drawn against settled $(Format-Share $a), 1.5 s later against settled $(Format-Share $b); read the screenshots: in the first the table's lower rows (and the stat cards, if the page has them) are still missing or sliding in from the left (a row slides 20 px, 30 ms after the one above), in the second more of them are in place, in the third all"
     } finally {
         Exit-MotionTest $kept
     }
@@ -4554,7 +4932,7 @@ Test-Case "MT4" "A click in the outline glides to the heading" "the note scrolls
         Start-GuestApp -Arguments $guestRepo, $noteName
         Wait-AppPage -TimeoutSec 15
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the page has come in" -PassThru)
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the window stands still" -PassThru)
@@ -4595,7 +4973,7 @@ Test-Case "MT4" "A click in the outline glides to the heading" "the note scrolls
         $rest = Get-ImageChange (& $path $mid) (& $path $done) -Region $body
         Add-Result -Id "MT4" -Title "A click in the outline glides to the heading" -Expect "the picture right after the click is neither the one before nor the settled one" `
             -Status $(if ($part -ge 0.01 -and $rest -ge 0.01) { "pass" } else { "fail" }) -Shots @($before, $mid, $done) `
-            -Observed "a click at ($($found[0]),$($found[1])) on an outline entry of '$noteName' at CODEWIKI_MOTION_SCALE=8: the note's body changed $(Format-Share $full) from before to settled, $(Format-Share $part) from before to the picture taken right after the click, and $(Format-Share $rest) from that picture to the settled one; read the screenshots: in the second the body has moved part of the way (an eased glide, not a jump)"
+            -Observed "a click at ($($found[0]),$($found[1])) on an outline entry of '$noteName' at CODELORE_MOTION_SCALE=8: the note's body changed $(Format-Share $full) from before to settled, $(Format-Share $part) from before to the picture taken right after the click, and $(Format-Share $rest) from that picture to the settled one; read the screenshots: in the second the body has moved part of the way (an eased glide, not a jump)"
     } finally {
         Exit-MotionTest $kept
     }
@@ -4613,7 +4991,7 @@ Test-Case "MT5" "A toast rises, fades in and leaves" "a toast made by a sync fro
         # The toast is for reviews new to the app: it must have counted those that wait before the
         # sync adds one, and it asks the backend every five seconds (as RV1 waits).
         Hold-For 8 -Reason "MT5: the app takes its first count of waiting reviews on a poll of its own, before the sync"
-        $info = Get-GuestWindowInfo "codewiki-app"
+        $info = Get-GuestWindowInfo "codelore-app"
         if (-not $info) { throw "the app has no window" }
         $base = Shot "toast-before"
         $mark = Get-AppLogMark
@@ -4652,7 +5030,7 @@ foreach ($proposal in @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertF
 '@) | Out-Null
         Add-Result -Id "MT5" -Title "A toast rises, fades in and leaves" -Expect "the log says 'toast review:'; the toast is in the frames; its corner is empty again after its stay (6 s, stretched to about 48 s)" `
             -Status $(if ($toast -and $appeared -and $gone) { "pass" } else { "fail" }) -Shots @($sheet, $empty) -Output ($edit.Output) `
-            -Observed "a proposal queued by a sync from outside while the window was open at CODEWIKI_MOTION_SCALE=8: the app logged a review toast: $toast; $($frames.Count) frames, the toast's corner differed from the empty one in $($visible.Count) of them; the corner was empty again about $seen s after the first of them (6 s times 8 expected), gone: $gone; read the contact sheet: the toast first lower and fainter (it rises 16 px), then in place; the last screenshot: the corner empty"
+            -Observed "a proposal queued by a sync from outside while the window was open at CODELORE_MOTION_SCALE=8: the app logged a review toast: $toast; $($frames.Count) frames, the toast's corner differed from the empty one in $($visible.Count) of them; the corner was empty again about $seen s after the first of them (6 s times 8 expected), gone: $gone; read the contact sheet: the toast first lower and fainter (it rises 16 px), then in place; the last screenshot: the corner empty"
     } finally {
         Exit-MotionTest $kept
         Set-GuestSetting "proposal-review.txt" $beforeMode
@@ -4687,7 +5065,7 @@ Test-Case "FB1" "Find in a note" "Ctrl+F opens the card; a short note moves down
         Start-GuestApp -Arguments $guestRepo, $short
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](120 * $info.Scale)), [int](380 * $info.Scale), [int](380 * $info.Scale))
         # The part of the note's column below the card (the card ends about 190 px below the
@@ -4736,7 +5114,7 @@ Test-Case "FB1" "Find in a note" "Ctrl+F opens the card; a short note moves down
         Start-GuestApp -Arguments $guestRepo, "edit:$short"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if ($info) {
             # The click gives the preview, not the editor, the keys; the card is asked for after it.
             Send-Click -X ($info.Left + [int]($info.Width - 120 * $info.Scale)) -Y ($info.Top + [int](300 * $info.Scale))
@@ -4763,7 +5141,7 @@ Test-Case "FB1" "Find in a note" "Ctrl+F opens the card; a short note moves down
             -Observed "the note '$short' at 992x688, $how; Enter changed $(Format-Share $stepped) of its body, Escape left $(Format-Share $restored) of it different from before; read the screenshots: the card at the top right with the field, the counter such as '3/12' and the step buttons (find-card to find-shift-enter), the marks on the matches, the lit one moving with Enter and Shift+Enter, the note's title below the card; find-edit-narrow: the card holds the field and the close button only and stays inside the preview; find-edit-wide (both panes hidden): the counter has come back, then the step buttons"
     } finally {
         Stop-GuestApp
-        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
         Restore-GuestPanes $panesBefore
     }
 }
@@ -4794,7 +5172,7 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
         Start-GuestApp -Arguments $guestRepo, "_HOME"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
         Wait-ScreenSettled -TimeoutSec 3
@@ -4808,7 +5186,7 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
         $filtered = Shot "filter-typed"; $taken += $filtered
         $filters = (Get-ImageChange (& $path $plain) (& $path $filtered) -Region $region) -ge 0.02
         # Another window takes the focus (a click on the empty taskbar, as RV3 does it): the field stays.
-        $window = Get-GuestWindowInfo "codewiki-app"
+        $window = Get-GuestWindowInfo "codelore-app"
         Send-Click -X 60 -Y ([int](($window.Free.Bottom + $window.Screen.Height) / 2))
         Hold-For 2 -Reason "SF1: the focus has gone to the taskbar; a field that folds on losing it does so at once"
         $away = Shot "filter-other-window"; $taken += $away
@@ -4859,7 +5237,7 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
             -Observed "panes before the case: sidebar '$($panesBefore.Sidebar)', details '$($panesBefore.Details)' (both set shown for it); typed 'agents' after the palette's Filter notes: the sidebar changed $(if ($filters) { 'clearly' } else { 'little' }); with the taskbar clicked the field stayed: $stays; a click on the page folded it: $isFolded ($(Format-Share $foldedChange) of the sidebar changed); a click on the lit icon at ($iconX,$iconY) brought it back: $byIcon$(if (-not $byIcon) { ' (the palette brought it back for the row click)' }); a click on a row at y=$row opened a note: $opened; read the screenshots: filter-typed (the field with 'agents' and only the matching notes and their folders), filter-folded (the field gone, the tree still filtered, the search icon lit; its tooltip reads 'Filter notes: agents' when hovered), filter-icon-back (the field back with 'agents' in it), and the slide of the row in the pictures after the palette's Enter (MT2 catches it halfway)"
     } finally {
         Stop-GuestApp
-        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
         Restore-GuestPanes $panesBefore
     }
 }
@@ -4894,15 +5272,15 @@ if ($GuideShots) {
     }
 
     Test-Case "GS2" "Guide picture: Settings, Repositories" "settings-repositories.png shows Auto explaining with Notes per session, and Kept from coding agents" {
-        $before = (Invoke-GuestScript -Script "if (Test-Path `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`") { (Get-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" -Raw).Trim() } else { '(none)' }").Output.Trim()
+        $before = (Invoke-GuestScript -Script "if (Test-Path `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`") { (Get-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" -Raw).Trim() } else { '(none)' }").Output.Trim()
         try {
-            Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:LOCALAPPDATA\CodeWiki`" | Out-Null; Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" 'on' -NoNewline" | Out-Null
+            Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:LOCALAPPDATA\CodeLore`" | Out-Null; Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" 'on' -NoNewline" | Out-Null
             $shot = Save-GuideSettingsPage -Id "GS2" -Category "repositories" -Name "settings-repositories.png" -Notches 0
         } finally {
             if ($before -eq "(none)") {
-                Invoke-GuestScript -Script "Remove-Item `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" -ErrorAction SilentlyContinue" | Out-Null
+                Invoke-GuestScript -Script "Remove-Item `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" -ErrorAction SilentlyContinue" | Out-Null
             } else {
-                Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" '$before' -NoNewline" | Out-Null
+                Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" '$before' -NoNewline" | Out-Null
             }
         }
         Add-Result -Id "GS2" -Title "Guide picture: Settings, Repositories" -Expect "screenshots\guide\settings-repositories.png" -Status note -Shots @($shot) `
@@ -5088,16 +5466,16 @@ foreach ($property in $files.PSObject.Properties) {
     [System.IO.File]::WriteAllText($path, $property.Value)
 }
 Set-Location $demo
-& '{{CODEWIKI}}' init 2>&1
+& '{{CODELORE}}' init 2>&1
 "init exit: $LASTEXITCODE"
-& '{{CODEWIKI}}' update 2>&1
+& '{{CODELORE}}' update 2>&1
 "update exit: $LASTEXITCODE"
 $flow = Get-ChildItem (Join-Path $demo 'obsidian') -Recurse -Filter '*Dependency Flow.md' | Select-Object -First 1
 "flow note: $(if ($flow) { $flow.BaseName } else { 'none' })"
 $fence = [string][char]96 * 3 + 'mermaid'
 "has diagram: $(if ($flow) { (Get-Content $flow.FullName -Raw).Contains($fence) } else { $false })"
 $global:LASTEXITCODE = 0
-'@).Replace('{{DEMO}}', $demo).Replace('{{FILES}}', $encoded).Replace('{{CODEWIKI}}', "$guestTarget\codewiki.exe")
+'@).Replace('{{DEMO}}', $demo).Replace('{{FILES}}', $encoded).Replace('{{CODELORE}}', "$guestTarget\codelore.exe")
     $flowName = if ($setup.Output -match "flow note: (.+)") { $Matches[1].Trim() } else { "none" }
     if ($flowName -eq "none" -or $setup.Output -notmatch "has diagram: True") {
         Add-Result -Id "DV1" -Title "Open a diagram in the viewer, and close it" -Expect "the demo wiki has a flow note with a diagram" -Status fail -Output $setup.Output `
@@ -5108,7 +5486,7 @@ $global:LASTEXITCODE = 0
     # window. The background graph (0.4.0) is off: with a graphics card it
     # drifts, the window then never matches its earlier picture, and every
     # closed viewer looked like a link that had been followed.
-    Invoke-GuestScript -Script 'New-Item -ItemType Directory -Force "$env:APPDATA\CodeWiki" | Out-Null; Set-Content "$env:APPDATA\CodeWiki\sidebar.txt" hidden -NoNewline; Set-Content "$env:APPDATA\CodeWiki\details.txt" hidden -NoNewline; Set-Content "$env:APPDATA\CodeWiki\backdrop.txt" off -NoNewline' | Out-Null
+    Invoke-GuestScript -Script 'New-Item -ItemType Directory -Force "$env:APPDATA\CodeLore" | Out-Null; Set-Content "$env:APPDATA\CodeLore\sidebar.txt" hidden -NoNewline; Set-Content "$env:APPDATA\CodeLore\details.txt" hidden -NoNewline; Set-Content "$env:APPDATA\CodeLore\backdrop.txt" off -NoNewline' | Out-Null
     $dvMark = Get-AppLogMark
     Start-GuestApp -Arguments $demo, $flowName
     # The diagram is drawn off the UI thread: a placeholder shows first, and
@@ -5119,7 +5497,7 @@ $global:LASTEXITCODE = 0
     # flowchart failed with "render session lacks capability layout-elk" (fix cefc3af, Dagre as the
     # layout). A line of the app's log with those words fails the case, drawn or not.
     $layoutLines = @(Get-AppLogSince $dvMark "capability layout")
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     $note = Shot "diagram-note"
     $base = Join-Path $shots $note
@@ -5184,7 +5562,7 @@ $global:LASTEXITCODE = 0
                 $second = Get-ImageChange (Join-Path $shots $midShot) (Join-Path $shots $endShot)
                 Add-Result -Id "MT6" -Title "The diagram dialog comes in by motion" -Expect "the picture right after the click is neither the note nor the settled viewer" `
                     -Status $(if ($first -ge 0.005 -and $second -ge 0.005) { "pass" } else { "fail" }) -Shots @($beforeShot, $midShot, $endShot) `
-                    -Observed "CODEWIKI_MOTION_SCALE=8, a click at ($($found[0]),$($found[1])) on the diagram of '$flowName': the picture taken at once differs from the note by $(Format-Share $first) and from the settled viewer by $(Format-Share $second); read the screenshots: in the second the viewer's box is smaller, lower or fainter than in the third"
+                    -Observed "CODELORE_MOTION_SCALE=8, a click at ($($found[0]),$($found[1])) on the diagram of '$flowName': the picture taken at once differs from the note by $(Format-Share $first) and from the settled viewer by $(Format-Share $second); read the screenshots: in the second the viewer's box is smaller, lower or fainter than in the third"
             } finally {
                 Exit-MotionTest $motion
             }
@@ -5193,7 +5571,7 @@ $global:LASTEXITCODE = 0
     Stop-GuestApp
     # Put the guest back as the cases after this one expect: the panes shown,
     # cw-core the last repository, the demo not registered.
-    Invoke-GuestScript -Script 'Set-Content "$env:APPDATA\CodeWiki\sidebar.txt" shown -NoNewline; Set-Content "$env:APPDATA\CodeWiki\details.txt" shown -NoNewline; Remove-Item "$env:APPDATA\CodeWiki\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
+    Invoke-GuestScript -Script 'Set-Content "$env:APPDATA\CodeLore\sidebar.txt" shown -NoNewline; Set-Content "$env:APPDATA\CodeLore\details.txt" shown -NoNewline; Remove-Item "$env:APPDATA\CodeLore\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null
     Start-GuestApp -Arguments $guestRepo
     Wait-AppPage -TimeoutSec 12
     Hold-For 1.5 -Reason "the page's entrance animation"
@@ -5328,7 +5706,7 @@ $out | Select-Object -First 12 | ForEach-Object { "update says: $_" }
 "gamma note afterwards: $(if ($gamma) { Test-Path -LiteralPath $gamma.FullName } else { 'n/a' })"
 "gamma still has the edit: $(if ($gamma -and (Test-Path -LiteralPath $gamma.FullName)) { (Get-Content -LiteralPath $gamma.FullName -Raw).Contains('A line a person wrote by hand.') } else { 'n/a' })"
 $global:LASTEXITCODE = 0
-'@).Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+'@).Replace('{{EXE}}', "$guestTarget\codelore.exe"))
     $found = $run.Output -match "beta note: (?!none)" -and $run.Output -match "gamma note: (?!none)"
     $ok = $found -and $run.Output -match "second update exit: 0" -and $run.Output -match "beta note afterwards: False" -and
         $run.Output -match "gamma note afterwards: True" -and $run.Output -match "gamma still has the edit: True"
@@ -5484,7 +5862,7 @@ foreach ($case in @(
     "impacted $($case[0]): $($lines -join ' | ')"
 }
 $global:LASTEXITCODE = 0
-'@).Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+'@).Replace('{{EXE}}', "$guestTarget\codelore.exe"))
     $out = $run.Output
     $has = { param($name, $path) [bool]($out -match "(?m)^symbol ${name}: [1-9]\d* .*" + [regex]::Escape($path)) }
     $symbols = [ordered]@{
@@ -5515,7 +5893,7 @@ $global:LASTEXITCODE = 0
 # A file that defines its own `Command` is not running a process when it calls Command::new with a
 # format! (the security scan used to flag it), a real std::process::Command::new(format!("{prog} x"))
 # is still flagged, and a crate's build.rs is run by Cargo, not by a test, so it is not a file "no
-# test reaches" (codewiki check, tests/unreached). No window and no git.
+# test reaches" (codelore check, tests/unreached). No window and no git.
 Test-Case "DT1" "The security scan and the unreached files after the 0.9.0 fixes" "no command-injection finding for a file with its own Command; one for std::process::Command::new(format!(...)); build.rs not among the files no test reaches, a file with code and no test is" {
     $dir = "$guestHome\repos\dt-demo"
     $run = Invoke-GuestScript -TimeoutSec 600 -Script ((@'
@@ -5540,7 +5918,7 @@ Run @('update') | Out-Null
 Run @('security', '--level', 'note') | ForEach-Object { "security: $_" }
 Run @('check', '--fail-on', 'never') | ForEach-Object { "check: $_" }
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\codelore.exe"))
     Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
     $out = $run.Output
     $injection = @($out -split "`n" | Where-Object { $_ -match "^security: .*\[security/command-injection\]" })
@@ -5608,7 +5986,7 @@ Run @('update') | Out-Null
 "word update exit: $LASTEXITCODE"
 "word wiki same: $($second -eq (Get-WikiState))"
 $global:LASTEXITCODE = 0
-'@).Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+'@).Replace('{{EXE}}', "$guestTarget\codelore.exe"))
     $out = $run.Output
     $synced = $out -match "(?m)^update exit: 0" -and $out -match "(?m)^crlf update exit: 0" -and $out -match "(?m)^word update exit: 0"
     $saved = $out -match "(?m)^crlf in lib\.rs: True"
@@ -5622,14 +6000,14 @@ $global:LASTEXITCODE = 0
 }
 
 # ---------------------------------------------------------------- IC, icon
-Test-Case "IC1" "The program carries the app's icon" "codewiki-app.exe holds icon group 1, which Windows shows for the file, the shortcut and the taskbar" {
+Test-Case "IC1" "The program carries the app's icon" "codelore-app.exe holds icon group 1, which Windows shows for the file, the shortcut and the taskbar" {
     $run = Invoke-GuestScript -Script @"
 Add-Type -Namespace VmTest -Name Res -MemberDefinition '
 [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr LoadLibraryEx(string file, IntPtr reserved, uint flags);
 [DllImport("kernel32.dll")] public static extern IntPtr FindResource(IntPtr module, IntPtr name, IntPtr type);
 [DllImport("kernel32.dll")] public static extern uint SizeofResource(IntPtr module, IntPtr resource);
 [DllImport("kernel32.dll")] public static extern bool FreeLibrary(IntPtr module);'
-foreach (`$name in 'codewiki-app.exe', 'codewiki.exe') {
+foreach (`$name in 'codelore-app.exe', 'codelore.exe') {
     # 2: load as a data file. 14: RT_GROUP_ICON.
     `$module = [VmTest.Res]::LoadLibraryEx((Join-Path '$guestTarget' `$name), [IntPtr]::Zero, 2)
     `$group = [VmTest.Res]::FindResource(`$module, [IntPtr]1, [IntPtr]14)
@@ -5637,18 +6015,18 @@ foreach (`$name in 'codewiki-app.exe', 'codewiki.exe') {
     [void][VmTest.Res]::FreeLibrary(`$module)
 }
 "@
-    $has = $run.Output -match "codewiki-app\.exe icon group 1: True"
-    Add-Result -Id "IC1" -Title "The program carries the app's icon" -Expect "codewiki-app.exe holds icon group 1" `
+    $has = $run.Output -match "codelore-app\.exe icon group 1: True"
+    Add-Result -Id "IC1" -Title "The program carries the app's icon" -Expect "codelore-app.exe holds icon group 1" `
         -Status $(if ($has) { "pass" } else { "fail" }) -Output $run.Output `
         -Observed "$(($run.Output -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join '; '); the icon on screen is in the Start menu and taskbar screenshots"
 }
 
 # ---------------------------------------------------------------- I, reboot
-Test-Case "I1" "Restart Windows" "nothing of CodeWiki starts by itself; PATH kept; the app starts again" {
+Test-Case "I1" "Restart Windows" "nothing of CodeLore starts by itself; PATH kept; the app starts again" {
     # Shut down and start again; the recording repeats its last picture meanwhile.
     Restart-Guest
     Wait-Guest -TimeoutSec 900
-    Hold-For 40 -Reason "I1: nothing of CodeWiki may start by itself, which only a window of this length that is watched can show"
+    Hold-For 40 -Reason "I1: nothing of CodeLore may start by itself, which only a window of this length that is watched can show"
     $a = Shot "after-reboot"
     $probe = Get-Probe "after-reboot"
     $running = $probe.processes.Count
@@ -5659,7 +6037,7 @@ Test-Case "I1" "Restart Windows" "nothing of CodeWiki starts by itself; PATH kep
     $ok = $running -eq 0 -and $probe.userPath.processSees -ge 1 -and $window.Count -eq 1
     Add-Result -Id "I1" -Title "Restart Windows" -Expect "no autostart, PATH kept, app starts" -Status $(if ($ok) { "pass" } else { "fail" }) `
         -Shots @($a, $search, $b) `
-        -Observed "CodeWiki processes right after boot: $running; a new process sees the folder on PATH: $($probe.userPath.processSees -ge 1); app window after Start menu launch: $($window.Count)"
+        -Observed "CodeLore processes right after boot: $running; a new process sees the folder on PATH: $($probe.userPath.processSees -ge 1); app window after Start menu launch: $($window.Count)"
 }
 
 # ---------------------------------------------------------------- AS, start with Windows
@@ -5669,11 +6047,11 @@ function Set-GuestAutostart {
     # In a short -Only list the case before may have ended the app (0.9.0:
     # the palette's keys went to the empty desktop): start it, and give it
     # the keyboard.
-    if ((Get-GuestProcessCount "codewiki-app") -lt 1) {
+    if ((Get-GuestProcessCount "codelore-app") -lt 1) {
         Start-GuestApp -Arguments $guestRepo
         Wait-AppPage -TimeoutSec 20
     }
-    [void](Show-GuestWindow -ProcessName "codewiki-app")
+    [void](Show-GuestWindow -ProcessName "codelore-app")
     Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
     Send-Text "start with windows"; Wait-ScreenSettled -TimeoutSec 2
     $listed = Shot "autostart-in-palette"
@@ -5684,13 +6062,13 @@ function Set-GuestAutostart {
     Move-GuestSettingsToStartup -OpenThroughPalette
     $listed
 }
-$autostartCommand = "`"$guestTarget\codewiki-app.exe`" --tray"
+$autostartCommand = "`"$guestTarget\codelore-app.exe`" --tray"
 
 Test-Case "AS1" "Turn on the start with Windows" "the palette's setting writes the value that starts the installed app for the tray" {
     $a = Set-GuestAutostart
     $b = Shot "autostart-on"
     $probe = Get-Probe "autostart-on" -Quick
-    Add-Result -Id "AS1" -Title "Turn on the start with Windows" -Expect "the Run value CodeWiki is $autostartCommand" `
+    Add-Result -Id "AS1" -Title "Turn on the start with Windows" -Expect "the Run value CodeLore is $autostartCommand" `
         -Status $(if ($probe.registry.autostart -eq $autostartCommand) { "pass" } else { "fail" }) -Shots @($a, $b) `
         -Observed "palette: 'start with windows', Enter; the Run value is now: '$($probe.registry.autostart)'; the second screenshot must show Settings > Appearance scrolled to its Startup card, with 'Start with Windows' on"
 }
@@ -5701,7 +6079,7 @@ Test-Case "AS2" "Windows starts the app in the tray" "after a restart of Windows
     Wait-Guest -TimeoutSec 900
     # Windows starts the app at sign-in, some seconds after the desktop is there.
     [void](Wait-Until -What "the autostarted app and its backend are up" -TimeoutSec 60 -IntervalMs 1000 {
-            (Get-GuestProcessCount "codewiki-app") -ge 1 -and ($state = Get-GuestBackendState) -and $state.Alive -and $state.Health -eq 200
+            (Get-GuestProcessCount "codelore-app") -ge 1 -and ($state = Get-GuestBackendState) -and $state.Alive -and $state.Health -eq 200
         })
     [void](Wait-AppLog -Pattern "repository: cw-core" -Since $mark -TimeoutSec 20 -What "the autostarted app opens cw-core")
     Hold-For 3 -Reason "the tray icon follows the app by a moment"
@@ -5716,7 +6094,7 @@ Test-Case "AS2" "Windows starts the app in the tray" "after a restart of Windows
     # The icon of a new start sits in the flyout of hidden icons, which stays open
     # after the click and covered the window in 0.9.1's picture.
     Close-GuestTrayFlyout
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     $b = Shot "autostart-window-shown"
     # A window never shown before must still land inside the screen (W0).
     $slack = if ($info) { [int](8 * $info.Scale) } else { 0 }
@@ -5756,7 +6134,7 @@ Test-Case "TR6" "The tray icon comes back when Explorer restarts" "Explorer is e
     Close-GuestTrayFlyout
     Add-Result -Id "TR6" -Title "The tray icon comes back when Explorer restarts" -Expect "one icon before, one after" `
         -Status $(if ($before -eq 1 -and $after.Count -eq 1) { "pass" } else { "fail" }) -Shots @($shot) `
-        -Observed "tray icons named CodeWiki before Explorer was ended: $before; after it started again: $($after.Count), tooltip '$(($after | Select-Object -First 1).Name)'"
+        -Observed "tray icons named CodeLore before Explorer was ended: $before; after it started again: $($after.Count), tooltip '$(($after | Select-Object -First 1).Name)'"
 }
 
 Test-Case "D3" "MCP bridge over stdio" "initialize and tools/list answer; 31 tools" {
@@ -5767,7 +6145,7 @@ Set-Location '$guestRepo'
     '{"jsonrpc":"2.0","method":"notifications/initialized"}'
     '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 )
-`$answers = `$requests | & codewiki-mcp.exe 2>&1
+`$answers = `$requests | & codelore-mcp.exe 2>&1
 "mcp exit: `$LASTEXITCODE"
 foreach (`$line in `$answers) {
     try { `$message = "`$line" | ConvertFrom-Json } catch { "not json: `$line"; continue }
@@ -5789,7 +6167,7 @@ foreach (`$line in `$answers) {
 # note's file. The note stays changed for the cases after it.
 Test-Case "D4" "Write a note through the MCP bridge" "list_waiting_notes, get_note_brief and submit_note over stdio save an explanation into the note's file" {
     Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-write.ps1") -GuestDirectory $script:Vm.GuestDir
-    $run = Invoke-GuestScript -TimeoutSec 600 -Script "& '$powershell' -NoProfile -ExecutionPolicy Bypass -File '$($script:Vm.GuestDir)\mcp-write.ps1' -Mcp '$guestTarget\codewiki-mcp.exe' -Repo '$guestRepo'"
+    $run = Invoke-GuestScript -TimeoutSec 600 -Script "& '$powershell' -NoProfile -ExecutionPolicy Bypass -File '$($script:Vm.GuestDir)\mcp-write.ps1' -Mcp '$guestTarget\codelore-mcp.exe' -Repo '$guestRepo'"
     $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
     $note = & $line "note"
     $stale = & $line "stale base"
@@ -5820,7 +6198,7 @@ Test-Case "LE2" "A brief in a CRLF repository does not say STOP" "after a sync o
     # The bridge uses the backend that runs; the case also asks it to forget the folder.
     if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
     $dir = "$guestHome\repos\eol-brief"
-    $run = Invoke-GuestScript -TimeoutSec 600 -Script ("`$dir = '$dir'`n`$brief = '$($script:Vm.GuestDir)\mcp-brief.ps1'`n`$mcp = '$guestTarget\codewiki-mcp.exe'`n" + (@'
+    $run = Invoke-GuestScript -TimeoutSec 600 -Script ("`$dir = '$dir'`n`$brief = '$($script:Vm.GuestDir)\mcp-brief.ps1'`n`$mcp = '$guestTarget\codelore-mcp.exe'`n" + (@'
 Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$dir\src" | Out-Null
 $files = [ordered]@{
@@ -5866,7 +6244,7 @@ if ($note) {
 } else { "second result: no note to ask for" }
 "--- off the backend's list again"
 try {
-    $backend = Get-Content "$env:LOCALAPPDATA\CodeWiki\backend.json" -Raw | ConvertFrom-Json
+    $backend = Get-Content "$env:LOCALAPPDATA\CodeLore\backend.json" -Raw | ConvertFrom-Json
     $headers = @{ Authorization = "Bearer $($backend.token)" }
     $listed = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 "$($backend.url)/v1/repos" -Headers $headers).Content | ConvertFrom-Json
     $mine = @($listed | Where-Object { $_.name -eq 'eol-brief' })
@@ -5875,7 +6253,7 @@ try {
     "registered by the bridge: $($mine.Count); still registered: $(@($listed | Where-Object { $_.name -eq 'eol-brief' }).Count)"
 } catch { "unregister failed: $($_.Exception.Message)" }
 $global:LASTEXITCODE = 0
-'@).Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+'@).Replace('{{EXE}}', "$guestTarget\codelore.exe"))
     $out = $run.Output
     $line = { param($key) if ($out -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
     $crlf = (& $line "crlf in lib\.rs") -eq "True"
@@ -5905,13 +6283,13 @@ $global:LASTEXITCODE = 0
 Test-Case "L2" "Every program writes its own log" "app.log, backend.log and mcp.log are in the logs folder, none empty" {
     $run = Invoke-GuestScript -Script @'
 foreach ($name in "app", "backend", "mcp") {
-    $file = "$env:LOCALAPPDATA\CodeWiki\logs\$name.log"
+    $file = "$env:LOCALAPPDATA\CodeLore\logs\$name.log"
     if (Test-Path $file) {
         "${name}: $((Get-Item $file).Length) bytes"
         Get-Content $file -Tail 3 | ForEach-Object { "    $_" }
     } else { "${name}: missing" }
 }
-"folder: $((Get-ChildItem "$env:LOCALAPPDATA\CodeWiki\logs" -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join ', ')"
+"folder: $((Get-ChildItem "$env:LOCALAPPDATA\CodeLore\logs" -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join ', ')"
 '@
     $sizes = @{}
     foreach ($name in "app", "backend", "mcp") {
@@ -5925,9 +6303,9 @@ foreach ($name in "app", "backend", "mcp") {
 
 
 # ---------------------------------------------------------------- ER, error reports
-# A package built with CODEWIKI_SENTRY_DSN carries a DSN and reports only once
+# A package built with CODELORE_SENTRY_DSN carries a DSN and reports only once
 # the user turns "Send error reports" on, which writes error_reports.txt in
-# %APPDATA%\CodeWiki (crates/cw-telemetry). These cases turn it on through
+# %APPDATA%\CodeLore (crates/cw-telemetry). These cases turn it on through
 # that file, send one test report and one panic with the hidden command, and
 # turn it off again (the end of the case turns it on once more, for the rest
 # of the pass). Whether the reports arrived, scrubbed and with readable stack
@@ -5935,17 +6313,17 @@ foreach ($name in "app", "backend", "mcp") {
 # environment vm-test, tag program:sentry-test.
 Test-Case "ER1" "Error reports from the command line" "off by default; with the switch on, a test report and a panic are sent" {
     $run = Invoke-GuestScript -TimeoutSec 120 -Script @'
-$consent = Join-Path $env:APPDATA "CodeWiki\error_reports.txt"
+$consent = Join-Path $env:APPDATA "CodeLore\error_reports.txt"
 Remove-Item $consent -ErrorAction SilentlyContinue
 "switch off:"
-& codewiki sentry-test 2>&1
+& codelore sentry-test 2>&1
 "off exit: $LASTEXITCODE"
 New-Item -ItemType Directory -Force (Split-Path $consent) | Out-Null
 Set-Content $consent "on" -NoNewline
 "switch on:"
-& codewiki sentry-test 2>&1
+& codelore sentry-test 2>&1
 "on exit: $LASTEXITCODE"
-& codewiki sentry-test --panic 2>&1
+& codelore sentry-test --panic 2>&1
 "panic exit: $LASTEXITCODE"
 Remove-Item $consent -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0
@@ -5954,14 +6332,14 @@ $global:LASTEXITCODE = 0
     $sent = $run.Output -match "on exit: 0" -and $run.Output -match "sent a test report"
     $panicked = $run.Output -match "panic exit: 101" -and $run.Output -match "test panic, sent on request"
     $status = if (-not $off) { "fail" } elseif ($sent -and $panicked) { "pass" } elseif ($run.Output -match "on exit: 1") { "note" } else { "fail" }
-    $observed = if ($status -eq "note") { "this package carries no DSN: it refuses with the switch on too, as a build without CODEWIKI_SENTRY_DSN must" }
+    $observed = if ($status -eq "note") { "this package carries no DSN: it refuses with the switch on too, as a build without CODELORE_SENTRY_DSN must" }
         else { "refused while off: $off; test report sent with the switch on: $sent; panic reported and ended with 101: $panicked. Look in Sentry for the two events of environment $ReportsEnvironment" }
     Add-Result -Id "ER1" -Title "Error reports from the command line" -Expect "refused while off; sent while on" `
         -Status $status -Output $run.Output -Observed $observed
 }
 
 Test-Case "ER2" "The switch in Settings" "Settings > Diagnostics shows 'Send error reports', off, and can be turned on" {
-    Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA "CodeWiki\error_reports.txt") -ErrorAction SilentlyContinue' | Out-Null
+    Invoke-GuestScript -Script 'Remove-Item (Join-Path $env:APPDATA "CodeLore\error_reports.txt") -ErrorAction SilentlyContinue' | Out-Null
     Start-GuestApp -Arguments $guestRepo, "settings:diagnostics"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
@@ -6033,15 +6411,15 @@ function Confirm-GuestGit {
 # ---------------------------------------------------------------- CC, Claude Code plugin
 # The plugin is tested with the real Claude Code: installed as its docs say,
 # then the plugin as README says, from the installation's own plugins folder.
-# CodeWiki is installed and $guestRepo holds a wiki by now (C5, D2).
+# CodeLore is installed and $guestRepo holds a wiki by now (C5, D2).
 if ($Plugin) {
     $market = "$guestTarget\plugins"
 
     # VM plugin runs must not spend allowance on note batches: with auto
     # explaining on (its default), the session-start hook would order Claude to
     # explain up to 20 notes in every session. The switch is a file in the
-    # guest's data directory; the script sets no CODEWIKI_DATA_DIR there.
-    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:LOCALAPPDATA\CodeWiki`" | Out-Null; Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" 'off' -NoNewline" | Out-Null
+    # guest's data directory; the script sets no CODELORE_DATA_DIR there.
+    Invoke-GuestScript -Script "New-Item -ItemType Directory -Force `"`$env:LOCALAPPDATA\CodeLore`" | Out-Null; Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" 'off' -NoNewline" | Out-Null
 
     # Hand the guest the access token of the host's own Claude login, and
     # nothing else of it. Not the refresh token: with it Claude Code in the
@@ -6168,33 +6546,33 @@ $global:LASTEXITCODE = 0
 
     # The marketplace is the plugins folder of the installation: nothing is
     # cloned, so the guest needs no git, and the folder holds the plugin only.
-    Test-Case "CC3" "Install the plugin as README says" "the installation's plugins folder is added as a marketplace and codewiki@codewiki is installed and enabled" {
+    Test-Case "CC3" "Install the plugin as README says" "the installation's plugins folder is added as a marketplace and codelore@codewiki is installed and enabled" {
         $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
 $claude = "$env:USERPROFILE\.local\bin\claude.exe"
 "--- claude plugin validate"; & $claude plugin validate '{{MARKET}}' 2>&1; "validate exit: $LASTEXITCODE"
 "--- claude plugin marketplace add"; & $claude plugin marketplace add '{{MARKET}}' 2>&1; "add exit: $LASTEXITCODE"
-"--- claude plugin install codewiki@codewiki"; & $claude plugin install codewiki@codewiki 2>&1; "install exit: $LASTEXITCODE"
+"--- claude plugin install codelore@codewiki"; & $claude plugin install codelore@codewiki 2>&1; "install exit: $LASTEXITCODE"
 "--- claude plugin list"; & $claude plugin list 2>&1; "list exit: $LASTEXITCODE"
 $global:LASTEXITCODE = 0
 '@).Replace("{{MARKET}}", $market)
         $ok = $run.Output -match "add exit: 0" -and $run.Output -match "install exit: 0" -and
-            $run.Output -match "codewiki@codewiki" -and $run.Output -match "(?s)--- claude plugin list.*enabled"
+            $run.Output -match "codelore@codewiki" -and $run.Output -match "(?s)--- claude plugin list.*enabled"
         $warnings = if ($run.Output -match "Found (\d+) warnings?") { $Matches[1] } else { "0" }
         Add-Result -Id "CC3" -Title "Install the plugin as README says" -Expect "marketplace added, plugin installed and enabled" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-            -Observed "'claude plugin marketplace add $market' and 'claude plugin install codewiki@codewiki': $(if ($ok) { 'installed and enabled' } else { 'not installed; see the output' }); 'claude plugin validate' gave $warnings warnings"
+            -Observed "'claude plugin marketplace add $market' and 'claude plugin install codelore@codewiki': $(if ($ok) { 'installed and enabled' } else { 'not installed; see the output' }); 'claude plugin validate' gave $warnings warnings"
     }
 
     # The account's own connectors (mail, drive and the like) come with the
     # login. They are not this test's business: they are asked to stay out, and
-    # only lines that name codewiki are kept.
+    # only lines that name codelore are kept.
     # Claude Code checks no MCP server in a folder the user has not trusted
     # ("Not checked (folder not trusted; run `claude` here)"). A user answers
     # the trust question once, in the first interactive `claude` there, and
     # Claude Code records the answer as projects.<repository root, forward
     # slashes>.hasTrustDialogAccepted in ~/.claude.json; the case records the
     # same answer for the repository, keeping every other key of the file.
-    Test-Case "CC4" "The plugin's MCP server connects" "claude mcp list shows plugin:codewiki:codewiki as connected" {
+    Test-Case "CC4" "The plugin's MCP server connects" "claude mcp list shows plugin:codelore:codelore as connected" {
         $run = Invoke-GuestScript -TimeoutSec 300 -Script (@'
 Set-Location '{{REPO}}'
 $configFile = Join-Path $env:USERPROFILE ".claude.json"
@@ -6210,38 +6588,38 @@ $env:ENABLE_CLAUDEAI_MCP_SERVERS = "false"
 $lines = @(& "$env:USERPROFILE\.local\bin\claude.exe" mcp list 2>&1 | ForEach-Object { "$_" })
 "mcp exit: $LASTEXITCODE"
 "servers listed: $(@($lines | Where-Object { $_ -match ' - ' }).Count)"
-$lines | Where-Object { $_ -match "codewiki" }
+$lines | Where-Object { $_ -match "codelore" }
 $global:LASTEXITCODE = 0
 '@).Replace("{{REPO}}", $guestRepo)
-        $ok = $run.Output -match "plugin:codewiki:codewiki.*Connected"
-        Add-Result -Id "CC4" -Title "The plugin's MCP server connects" -Expect "plugin:codewiki:codewiki is connected" `
+        $ok = $run.Output -match "plugin:codelore:codelore.*Connected"
+        Add-Result -Id "CC4" -Title "The plugin's MCP server connects" -Expect "plugin:codelore:codelore is connected" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-            -Observed $(if ($ok) { "'claude mcp list' in the repository, trusted the way Claude Code records it: plugin:codewiki:codewiki is connected (README names it so)" } else { "not connected; see the output" })
+            -Observed $(if ($ok) { "'claude mcp list' in the repository, trusted the way Claude Code records it: plugin:codelore:codelore is connected (README names it so)" } else { "not connected; see the output" })
     }
 
     # One real session: Claude is asked to call get_overview. The session's
     # events say which servers connected, which tools were offered, what was
     # called, and what the session-start hook added.
     $session = ""
-    Test-Case "CC5" "Claude calls a CodeWiki tool" "the 31 tools are offered, get_overview is called without a permission prompt and answers from the wiki" {
+    Test-Case "CC5" "Claude calls a CodeLore tool" "the 31 tools are offered, get_overview is called without a permission prompt and answers from the wiki" {
         if (-not $signedIn) { throw "Claude Code is not signed in (CC2)" }
         $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
 Set-Location '{{REPO}}'
 $env:ENABLE_CLAUDEAI_MCP_SERVERS = "false"
 $out = "$env:TEMP\claude-plugin-run.jsonl"
-& "$env:USERPROFILE\.local\bin\claude.exe" -p "Call the get_overview tool of the codewiki MCP server once. Then answer with one line: the title of the wiki's home note." --allowedTools "mcp__plugin_codewiki_codewiki__*" --output-format stream-json --verbose --max-turns 6 --model haiku 2>&1 | Out-File -Encoding utf8 $out
+& "$env:USERPROFILE\.local\bin\claude.exe" -p "Call the get_overview tool of the codelore MCP server once. Then answer with one line: the title of the wiki's home note." --allowedTools "mcp__plugin_codelore_codelore__*" --output-format stream-json --verbose --max-turns 6 --model haiku 2>&1 | Out-File -Encoding utf8 $out
 "claude exit: $LASTEXITCODE"
 function Cut { param([string]$Text, [int]$Length) $flat = $Text -replace "\s+", " "; $flat.Substring(0, [Math]::Min($Length, $flat.Length)) }
 foreach ($line in Get-Content $out) {
     try { $event = $line | ConvertFrom-Json } catch { "not json: $(Cut $line 200)"; continue }
     if ($event.type -eq "system" -and $event.subtype -eq "init") {
         "claude code: $($event.claude_code_version), model $($event.model), permission mode $($event.permissionMode)"
-        "codewiki server: $(($event.mcp_servers | Where-Object { $_.name -match 'codewiki' } | ForEach-Object { "$($_.name)=$($_.status)" }) -join ', ')"
-        "other servers in the session: $(@($event.mcp_servers | Where-Object { $_.name -notmatch 'codewiki' }).Count)"
-        "codewiki plugin loaded: $([bool]($event.plugins | Where-Object { $_.name -eq 'codewiki' }))"
+        "codelore server: $(($event.mcp_servers | Where-Object { $_.name -match 'codelore' } | ForEach-Object { "$($_.name)=$($_.status)" }) -join ', ')"
+        "other servers in the session: $(@($event.mcp_servers | Where-Object { $_.name -notmatch 'codelore' }).Count)"
+        "codelore plugin loaded: $([bool]($event.plugins | Where-Object { $_.name -eq 'codelore' }))"
         $errors = @($event.plugin_errors | Where-Object { $_ })
         "plugin errors: $($errors.Count)$(if ($errors) { ': ' + (Cut ($errors | ConvertTo-Json -Compress -Depth 4) 400) })"
-        "codewiki tools offered: $(@($event.tools | Where-Object { $_ -like 'mcp__plugin_codewiki_*' }).Count)"
+        "codelore tools offered: $(@($event.tools | Where-Object { $_ -like 'mcp__plugin_codelore_*' }).Count)"
     } elseif ($event.type -eq "system" -and $event.subtype -eq "hook_response") {
         "briefing: $(Cut "$($event.output)" 600)"
     } elseif ($event.type -eq "system" -and $event.subtype -eq "informational") {
@@ -6261,37 +6639,37 @@ Remove-Item $out -Force
 $global:LASTEXITCODE = 0
 '@).Replace("{{REPO}}", $guestRepo)
         $script:session = $run.Output
-        $tools = if ($run.Output -match "codewiki tools offered: (\d+)") { [int]$Matches[1] } else { 0 }
+        $tools = if ($run.Output -match "codelore tools offered: (\d+)") { [int]$Matches[1] } else { 0 }
         $answer = if ($run.Output -match "(?m)^answer: (.+)$") { $Matches[1].Trim() } else { "" }
-        $ok = $run.Output -match "codewiki server: plugin:codewiki:codewiki=connected" -and $tools -eq 31 -and
-            $run.Output -match "tool call: mcp__plugin_codewiki_codewiki__get_overview" -and $run.Output -match "result: error False, turns \d+, denials 0"
-        Add-Result -Id "CC5" -Title "Claude calls a CodeWiki tool" -Expect "31 tools offered; get_overview called and answered" `
+        $ok = $run.Output -match "codelore server: plugin:codelore:codelore=connected" -and $tools -eq 31 -and
+            $run.Output -match "tool call: mcp__plugin_codelore_codelore__get_overview" -and $run.Output -match "result: error False, turns \d+, denials 0"
+        Add-Result -Id "CC5" -Title "Claude calls a CodeLore tool" -Expect "31 tools offered; get_overview called and answered" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-            -Observed "tools offered: $tools; get_overview called: $($run.Output -match 'tool call: mcp__plugin_codewiki_codewiki__get_overview'); Claude's answer: '$answer' (the home note's title is expected)"
+            -Observed "tools offered: $tools; get_overview called: $($run.Output -match 'tool call: mcp__plugin_codelore_codelore__get_overview'); Claude's answer: '$answer' (the home note's title is expected)"
     }
 
-    Test-Case "CC6" "The session-start briefing" "the hook adds CodeWiki's lines to the session" {
+    Test-Case "CC6" "The session-start briefing" "the hook adds CodeLore's lines to the session" {
         if (-not $session) { throw "no session ran (CC5)" }
         $briefing = if ($session -match "(?m)^briefing: (.+)$") { $Matches[1].Trim() } else { "" }
         $notice = if ($session -match "(?m)^notice: (.+)$") { $Matches[1].Trim() } else { "" }
-        Add-Result -Id "CC6" -Title "The session-start briefing" -Expect "the hook's lines start with 'CodeWiki:'" `
-            -Status $(if ($briefing -match "^CodeWiki:") { "pass" } else { "fail" }) `
+        Add-Result -Id "CC6" -Title "The session-start briefing" -Expect "the hook's lines start with 'CodeLore:'" `
+            -Status $(if ($briefing -match "^CodeLore:") { "pass" } else { "fail" }) `
             -Observed "briefing: $(if ($briefing) { $briefing } else { 'none' }); Claude Code's notice about the hook: $(if ($notice) { $notice } else { 'none' })"
     }
 
-    # A folder kept from coding agents (`codewiki agents off`): a real session
+    # A folder kept from coding agents (`codelore agents off`): a real session
     # asks for a wiki there and gets none. The folder is a new one beside the
     # demo repository, never registered, so "no wiki, no entry" is a before and
     # after of nothing; the demo repository is registered and holds a wiki
     # already, where the same check would prove nothing. It must run while the
     # plugin is installed, so it sits before CC7.
-    Test-Case "CC9" "A folder kept from coding agents gets no wiki" "agents off, then a live session asks for a wiki: no obsidian folder, no repos.json entry, and the tool's result or Claude's answer says CodeWiki is turned off" {
+    Test-Case "CC9" "A folder kept from coding agents gets no wiki" "agents off, then a live session asks for a wiki: no obsidian folder, no repos.json entry, and the tool's result or Claude's answer says CodeLore is turned off" {
         if (-not $signedIn) { throw "Claude Code is not signed in (CC2)" }
         $kept = "$guestHome\repos\cw-kept"
         $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
 $kept = '{{KEPT}}'
 $cli = '{{CLI}}'
-$dataDir = "$env:LOCALAPPDATA\CodeWiki"
+$dataDir = "$env:LOCALAPPDATA\CodeLore"
 $reposFile = Join-Path $dataDir "repos.json"
 function Cut { param([string]$Text, [int]$Length) $flat = $Text -replace "\s+", " "; $flat.Substring(0, [Math]::Min($Length, $flat.Length)) }
 function Test-Registered { if (Test-Path $reposFile) { (Get-Content $reposFile -Raw) -match "cw-kept" } else { $false } }
@@ -6301,21 +6679,21 @@ try {
     Set-Content "$kept\src\lib.rs" "pub fn add(a: i32, b: i32) -> i32 {`n    a + b`n}`n"
     "registered before: $(Test-Registered)"
     "obsidian before: $(Test-Path "$kept\obsidian")"
-    "--- codewiki agents off"
+    "--- codelore agents off"
     $off = @(& $cli agents off $kept 2>&1 | ForEach-Object { "$_" }); $off
     "agents off exit: $LASTEXITCODE"
-    "--- codewiki agents status"
+    "--- codelore agents status"
     $status = @(& $cli agents status $kept 2>&1 | ForEach-Object { "$_" }); $status
     "kept: $([bool]($status -match 'kept from coding agents by'))"
     Set-Location $kept
     $env:ENABLE_CLAUDEAI_MCP_SERVERS = "false"
     $out = "$env:TEMP\claude-kept-run.jsonl"
-    & "$env:USERPROFILE\.local\bin\claude.exe" -p "Make the wiki for this project: call the sync_wiki tool of the codewiki MCP server once. Then answer with one line: what CodeWiki answered." --permission-mode default --allowedTools "mcp__plugin_codewiki_codewiki__*" --output-format stream-json --verbose --max-turns 6 --model haiku 2>&1 | Out-File -Encoding utf8 $out
+    & "$env:USERPROFILE\.local\bin\claude.exe" -p "Make the wiki for this project: call the sync_wiki tool of the codelore MCP server once. Then answer with one line: what CodeLore answered." --permission-mode default --allowedTools "mcp__plugin_codelore_codelore__*" --output-format stream-json --verbose --max-turns 6 --model haiku 2>&1 | Out-File -Encoding utf8 $out
     "claude exit: $LASTEXITCODE"
     foreach ($line in Get-Content $out) {
         try { $event = $line | ConvertFrom-Json } catch { "not json: $(Cut $line 200)"; continue }
         if ($event.type -eq "system" -and $event.subtype -eq "init") {
-            "codewiki server: $(($event.mcp_servers | Where-Object { $_.name -match 'codewiki' } | ForEach-Object { "$($_.name)=$($_.status)" }) -join ', ')"
+            "codelore server: $(($event.mcp_servers | Where-Object { $_.name -match 'codelore' } | ForEach-Object { "$($_.name)=$($_.status)" }) -join ', ')"
         } elseif ($event.type -eq "system" -and $event.subtype -eq "hook_response") {
             "briefing: $(Cut "$($event.output)" 600)"
         } elseif ($event.type -eq "assistant") {
@@ -6334,7 +6712,7 @@ try {
     "registered after: $(Test-Registered)"
 } finally {
     Set-Location $env:USERPROFILE
-    "--- codewiki agents on"
+    "--- codelore agents on"
     & $cli agents on $kept 2>&1 | ForEach-Object { "$_" }
     "agents on exit: $LASTEXITCODE"
     # The feature failed if the folder got registered: forget it the way the
@@ -6367,12 +6745,12 @@ try {
     "removed: $(-not (Test-Path $kept))"
 }
 $global:LASTEXITCODE = 0
-'@).Replace("{{KEPT}}", $kept).Replace("{{CLI}}", "$guestTarget\codewiki.exe")
+'@).Replace("{{KEPT}}", $kept).Replace("{{CLI}}", "$guestTarget\codelore.exe")
         if (-not $run.Output) { throw "the guest script printed nothing (a script that did not parse or timed out)" }
         $answer = if ($run.Output -match "(?m)^answer: (.+)$") { $Matches[1].Trim() } else { "" }
-        $toolCalled = $run.Output -match "tool call: mcp__plugin_codewiki_codewiki__"
+        $toolCalled = $run.Output -match "tool call: mcp__plugin_codelore_codelore__"
         $toolRefused = $run.Output -match "(?im)^tool result: .*turned off"
-        $hookQuiet = $run.Output -notmatch "(?m)^briefing: CodeWiki:"
+        $hookQuiet = $run.Output -notmatch "(?m)^briefing: CodeLore:"
         $clean = $run.Output -match "obsidian before: False" -and $run.Output -match "registered before: False" -and
             $run.Output -match "obsidian after: False" -and $run.Output -match "registered after: False"
         # The refusal reached the session when the tool's result carried it or
@@ -6382,9 +6760,9 @@ $global:LASTEXITCODE = 0
         $ok = $run.Output -match "agents off exit: 0" -and $run.Output -match "kept: True" -and
             $clean -and $refusalSeen -and $hookQuiet -and $run.Output -match "agents on exit: 0" -and $run.Output -match "removed: True"
         $leftover = if ($run.Output -match "leftover registration: True") { "; a repos.json entry for cw-kept is LEFT in the guest and could not be removed (see the output)" } else { "" }
-        Add-Result -Id "CC9" -Title "A folder kept from coding agents gets no wiki" -Expect "no obsidian folder, no repos.json entry, the tool's result or Claude's answer says CodeWiki is turned off, the hook adds no briefing" `
+        Add-Result -Id "CC9" -Title "A folder kept from coding agents gets no wiki" -Expect "no obsidian folder, no repos.json entry, the tool's result or Claude's answer says CodeLore is turned off, the hook adds no briefing" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-            -Observed "'codewiki agents off' on a new folder, then Claude asked for a wiki there: a CodeWiki tool was called: $toolCalled, the tool's answer said 'turned off': $toolRefused; obsidian folder or repos.json entry before/after: none/none: $clean; session-start hook silent: $hookQuiet; Claude's answer: '$answer'; the folder is removed and 'agents on' run again either way (a registration the case caused is removed first)$leftover"
+            -Observed "'codelore agents off' on a new folder, then Claude asked for a wiki there: a CodeLore tool was called: $toolCalled, the tool's answer said 'turned off': $toolRefused; obsidian folder or repos.json entry before/after: none/none: $clean; session-start hook silent: $hookQuiet; Claude's answer: '$answer'; the folder is removed and 'agents on' run again either way (a registration the case caused is removed first)$leftover"
     }
 
     # Auto explaining, live, once: the switch on, a real session in the demo
@@ -6410,13 +6788,13 @@ $waiting = (Invoke-Backend GET "/v1/repos/$id/explanations?all=true" | ConvertFr
         $before = Invoke-GuestBackendScript -Script $count
         # Since 0.5.0 the order carries "Notes per session"; five keeps the
         # live session short.
-        Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" 'on' -NoNewline; Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain-count.txt`" '5' -NoNewline" | Out-Null
+        Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" 'on' -NoNewline; Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain-count.txt`" '5' -NoNewline" | Out-Null
         try {
             $run = Invoke-GuestScript -TimeoutSec 1800 -Script (@'
 Set-Location '{{REPO}}'
 $env:ENABLE_CLAUDEAI_MCP_SERVERS = "false"
 $out = "$env:TEMP\claude-auto-explain.jsonl"
-& "$env:USERPROFILE\.local\bin\claude.exe" -p "Do what the CodeWiki session-start lines ask about auto explaining, but run that agent in the foreground, not in the background, and wait for its result: this one-shot session ends with your answer, and a background agent would end with it. Then answer with one line: the agent's own last line." --permission-mode default --allowedTools "Agent,Task,Read,Grep,Glob,Skill,mcp__plugin_codewiki_codewiki__*" --output-format stream-json --verbose --max-turns 12 --model haiku 2>&1 | Out-File -Encoding utf8 $out
+& "$env:USERPROFILE\.local\bin\claude.exe" -p "Do what the CodeLore session-start lines ask about auto explaining, but run that agent in the foreground, not in the background, and wait for its result: this one-shot session ends with your answer, and a background agent would end with it. Then answer with one line: the agent's own last line." --permission-mode default --allowedTools "Agent,Task,Read,Grep,Glob,Skill,mcp__plugin_codelore_codelore__*" --output-format stream-json --verbose --max-turns 12 --model haiku 2>&1 | Out-File -Encoding utf8 $out
 "claude exit: $LASTEXITCODE"
 function Cut { param([string]$Text, [int]$Length) $flat = $Text -replace "\s+", " "; $flat.Substring(0, [Math]::Min($Length, $flat.Length)) }
 $submits = 0
@@ -6440,7 +6818,7 @@ Remove-Item $out -Force
 $global:LASTEXITCODE = 0
 '@).Replace("{{REPO}}", $guestRepo)
         } finally {
-            Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" 'off' -NoNewline; Remove-Item `"`$env:LOCALAPPDATA\CodeWiki\auto-explain-count.txt`" -ErrorAction SilentlyContinue" | Out-Null
+            Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" 'off' -NoNewline; Remove-Item `"`$env:LOCALAPPDATA\CodeLore\auto-explain-count.txt`" -ErrorAction SilentlyContinue" | Out-Null
         }
         $after = Invoke-GuestBackendScript -Script $count
         $explained = { param($text) if ($text -match "explained by claude-code: (\d+)") { [int]$Matches[1] } else { -1 } }
@@ -6449,11 +6827,11 @@ $global:LASTEXITCODE = 0
         # The count: five, or fewer when fewer wait.
         $countOrdered = if ($run.Output -match "(?m)^briefing: .*explain up to (\d+) waiting notes") { [int]$Matches[1] } else { -1 }
         $countOk = $countOrdered -ge 1 -and $countOrdered -le 5
-        $launched = $run.Output -match "(?m)^agent launched: codewiki:note-writer"
+        $launched = $run.Output -match "(?m)^agent launched: codelore:note-writer"
         $answer = if ($run.Output -match "(?m)^answer: (.+)$") { $Matches[1].Trim() } else { "" }
-        Add-Result -Id "AE1" -Title "Auto explaining in a live session" -Expect "the briefing orders codewiki:note-writer; the session launches it; more notes explained by claude-code afterwards" `
+        Add-Result -Id "AE1" -Title "Auto explaining in a live session" -Expect "the briefing orders codelore:note-writer; the session launches it; more notes explained by claude-code afterwards" `
             -Status $(if ($ordered -and $countOk -and $launched -and $gained -gt 0) { "pass" } else { "fail" }) -Output ($before.Output + "`n" + $run.Output + "`n" + $after.Output) `
-            -Observed "the briefing orders the agent: $ordered, for up to $countOrdered notes with 'Notes per session' at 5 (1 to 5 expected); the session launched codewiki:note-writer: $launched; notes explained by claude-code before $(& $explained $before.Output), after $(& $explained $after.Output); $(($run.Output -split "`n" | Where-Object { $_ -match 'submit_note calls seen' }) -join ''); Claude's answer: '$answer'; the switch is off again"
+            -Observed "the briefing orders the agent: $ordered, for up to $countOrdered notes with 'Notes per session' at 5 (1 to 5 expected); the session launched codelore:note-writer: $launched; notes explained by claude-code before $(& $explained $before.Output), after $(& $explained $after.Output); $(($run.Output -split "`n" | Where-Object { $_ -match 'submit_note calls seen' }) -join ''); Claude's answer: '$answer'; the switch is off again"
     }
 
     # The same, where every source file has CRLF line endings (0.7.0). The
@@ -6490,15 +6868,15 @@ Set-Location $dir
 & '{{EXE}}' update 2>&1 | Out-Null
 "update exit: $LASTEXITCODE"
 $global:LASTEXITCODE = 0
-'@).Replace("{{REPO}}", $guestRepo).Replace("{{DIR}}", $crlf).Replace("{{EXE}}", "$guestTarget\codewiki.exe")
+'@).Replace("{{REPO}}", $guestRepo).Replace("{{DIR}}", $crlf).Replace("{{EXE}}", "$guestTarget\codelore.exe")
         if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
-        Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" 'on' -NoNewline; Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain-count.txt`" '3' -NoNewline" | Out-Null
+        Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" 'on' -NoNewline; Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain-count.txt`" '3' -NoNewline" | Out-Null
         try {
             $run = Invoke-GuestScript -TimeoutSec 1800 -Script (@'
 Set-Location '{{DIR}}'
 $env:ENABLE_CLAUDEAI_MCP_SERVERS = "false"
 $out = "$env:TEMP\claude-auto-explain-crlf.jsonl"
-& "$env:USERPROFILE\.local\bin\claude.exe" -p "Do what the CodeWiki session-start lines ask about auto explaining, but run that agent in the foreground, not in the background, and wait for its result: this one-shot session ends with your answer, and a background agent would end with it. Then answer with one line: the agent's own last line." --permission-mode default --allowedTools "Agent,Task,Read,Grep,Glob,Skill,mcp__plugin_codewiki_codewiki__*" --output-format stream-json --verbose --max-turns 12 --model haiku 2>&1 | Out-File -Encoding utf8 $out
+& "$env:USERPROFILE\.local\bin\claude.exe" -p "Do what the CodeLore session-start lines ask about auto explaining, but run that agent in the foreground, not in the background, and wait for its result: this one-shot session ends with your answer, and a background agent would end with it. Then answer with one line: the agent's own last line." --permission-mode default --allowedTools "Agent,Task,Read,Grep,Glob,Skill,mcp__plugin_codelore_codelore__*" --output-format stream-json --verbose --max-turns 12 --model haiku 2>&1 | Out-File -Encoding utf8 $out
 "claude exit: $LASTEXITCODE"
 function Cut { param([string]$Text, [int]$Length) $flat = $Text -replace "\s+", " "; $flat.Substring(0, [Math]::Min($Length, $flat.Length)) }
 $briefs = 0; $submits = 0; $syncs = 0; $stops = 0; $refused = 0; $saved = 0
@@ -6534,7 +6912,7 @@ Remove-Item $out -Force
 $global:LASTEXITCODE = 0
 '@).Replace("{{DIR}}", $crlf)
         } finally {
-            Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeWiki\auto-explain.txt`" 'off' -NoNewline; Remove-Item `"`$env:LOCALAPPDATA\CodeWiki\auto-explain-count.txt`" -ErrorAction SilentlyContinue" | Out-Null
+            Invoke-GuestScript -Script "Set-Content `"`$env:LOCALAPPDATA\CodeLore\auto-explain.txt`" 'off' -NoNewline; Remove-Item `"`$env:LOCALAPPDATA\CodeLore\auto-explain-count.txt`" -ErrorAction SilentlyContinue" | Out-Null
         }
         # What the vault holds now, two more syncs, and the folder off the
         # backend's list again (the bridge's first call registered it).
@@ -6561,7 +6939,7 @@ if ($repo) {
     "still registered: $(@($list | Where-Object { $_.name -eq 'cw-crlf' }).Count)"
 }
 $global:LASTEXITCODE = 0
-'@).Replace("{{DIR}}", $crlf).Replace("{{EXE}}", "$guestTarget\codewiki.exe")
+'@).Replace("{{DIR}}", $crlf).Replace("{{EXE}}", "$guestTarget\codelore.exe")
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$crlf' -ErrorAction SilentlyContinue" | Out-Null
         $all = $made.Output + "`n" + $run.Output + "`n" + $after.Output
         $number = { param($pattern) if ($all -match $pattern) { [int]$Matches[1] } else { -1 } }
@@ -6569,7 +6947,7 @@ $global:LASTEXITCODE = 0
         $withCrlf = & $number "(?m)^files with CRLF: (\d+)"
         $prepared = $files -gt 0 -and $files -eq $withCrlf -and $all -match "(?m)^update exit: 0"
         $ordered = $run.Output -match "(?m)^briefing: .*note-writer"
-        $launched = $run.Output -match "(?m)^agent launched: codewiki:note-writer"
+        $launched = $run.Output -match "(?m)^agent launched: codelore:note-writer"
         $stops = & $number "answers seen: STOP (\d+)"
         $refused = & $number "answers seen: STOP \d+, sync first (\d+)"
         $saved = & $number "answers seen: STOP \d+, sync first \d+, Saved (\d+)"
@@ -6578,7 +6956,7 @@ $global:LASTEXITCODE = 0
         $behind = & $number "(?m)^waiting: (\d+) behind"
         $answer = if ($run.Output -match "(?m)^answer: (.+)$") { $Matches[1].Trim() } else { "" }
         $ok = $prepared -and $ordered -and $launched -and $stops -eq 0 -and $refused -eq 0 -and $saved -gt 0 -and $explained -gt 0 -and $quiet -and $behind -eq 0
-        Add-Result -Id "AE2" -Title "Auto explaining in a repository with CRLF line endings" -Expect "every source file has CRLF; the session launches codewiki:note-writer; no tool answers STOP or asks for a sync; notes are saved and explained by claude-code; two more syncs mark none behind" `
+        Add-Result -Id "AE2" -Title "Auto explaining in a repository with CRLF line endings" -Expect "every source file has CRLF; the session launches codelore:note-writer; no tool answers STOP or asks for a sync; notes are saved and explained by claude-code; two more syncs mark none behind" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $all `
             -Observed "a copy of cw-core, $withCrlf of $files source files with CRLF, synced: $prepared; the briefing orders the agent: $ordered; launched: $launched; $(($run.Output -split "`n" | Where-Object { $_ -match '^calls seen' }) -join ''); tool answers with STOP: $stops, asking for a sync first: $refused, Saved: $saved; notes explained by claude-code: $explained; two more syncs exit 0 and mark nothing behind: $quiet; notes behind afterwards: $behind; Claude's answer: '$answer'; the switch is off again and the folder is off the backend's list"
     }
@@ -6607,7 +6985,7 @@ Initialize-PvRepo '{{DIR}}' -Retire
 Add-PvProposal '{{DIR}}' 'vmmcp' -Sync | Out-Null
 Invoke-Cli '{{DIR}}' @('proposals') | ForEach-Object { 'proposal: ' + $_ }
 '@).Replace('{{DIR}}', $dir))
-        $run = Invoke-GuestScript -TimeoutSec 600 -Script "& '$powershell' -NoProfile -ExecutionPolicy Bypass -File '$($script:Vm.GuestDir)\mcp-proposals.ps1' -Mcp '$guestTarget\codewiki-mcp.exe' -Repo '$dir' -Model 'vm-test-model'"
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script "& '$powershell' -NoProfile -ExecutionPolicy Bypass -File '$($script:Vm.GuestDir)\mcp-proposals.ps1' -Mcp '$guestTarget\codelore-mcp.exe' -Repo '$dir' -Model 'vm-test-model'"
         # The bridge's first call registered the folder with the backend; take it off, and the folder away.
         Remove-GuestProjects "pv-mcp"
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
@@ -6636,7 +7014,7 @@ Invoke-Cli '{{DIR}}' @('proposals') | ForEach-Object { 'proposal: ' + $_ }
         $target = "$guestHome\repos\mc-demo"
         $missing = "$guestHome\repos\mc-nothing-here"
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$target' -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force '$target\.git' | Out-Null; Set-Content '$target\README.md' 'A folder for open_project.'" | Out-Null
-        $run = Invoke-GuestScript -TimeoutSec 600 -Script "& '$powershell' -NoProfile -ExecutionPolicy Bypass -File '$($script:Vm.GuestDir)\mcp-projects.ps1' -Mcp '$guestTarget\codewiki-mcp.exe' -Repo '$guestRepo' -Target '$target' -Missing '$missing'"
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script "& '$powershell' -NoProfile -ExecutionPolicy Bypass -File '$($script:Vm.GuestDir)\mcp-projects.ps1' -Mcp '$guestTarget\codelore-mcp.exe' -Repo '$guestRepo' -Target '$target' -Missing '$missing'"
         Remove-GuestProjects "mc-demo"
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$target' -ErrorAction SilentlyContinue" | Out-Null
         $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
@@ -6653,13 +7031,13 @@ Invoke-Cli '{{DIR}}' @('proposals') | ForEach-Object { 'proposal: ' + $_ }
             -Observed "both tools listed: $named; open: '$(& $line 'open')', listed after: $opened; close with its switch off: '$(& $line 'close with the switch off')' (still listed: $(& $line 'listed after the refused close')); close with it on: '$(& $line 'close')', listed after: $(& $line 'listed after close'), folder kept on disk: $(& $line 'folder kept on disk'); a project that is not listed: '$(& $line 'close of a project that is not listed')'; no name: '$(& $line 'close without a name')'; a path that is no folder: '$(& $line 'open of a path that is no folder')'; open with its switch off: '$(& $line 'open with the switch off')', listed after: $(& $line 'listed after the refused open')"
     }
 
-    # The edit-facts hook, `codewiki hook tool-use`, called the way Claude Code calls it: the
+    # The edit-facts hook, `codelore hook tool-use`, called the way Claude Code calls it: the
     # event as JSON on standard input, CLAUDE_PROJECT_DIR in the environment, the answer as JSON on
     # standard output. $ehGuest holds the runner; each case's script adds its steps.
     $ehGuest = @'
 $ErrorActionPreference = 'Continue'
 $exe = '{{EXE}}'
-$data = Join-Path $env:LOCALAPPDATA 'CodeWiki'
+$data = Join-Path $env:LOCALAPPDATA 'CodeLore'
 $script:LastMs = 0
 function Invoke-ToolUse {
     param([string]$Project, [string]$Session, [string]$Tool, $ToolInput, [string]$Agent = '', [string]$Cwd = '')
@@ -6711,33 +7089,33 @@ Write-Text '{{DIR}}\src\spare.rs' "//! A file no note cites.`npub fn spare() {}`
     Test-Case "EH1" "The edit hook: a card at the first edit, a reminder at the first search" "the first Edit of a file a note cites gets a card (label, quoted lines, end line); the second gets nothing; a subagent gets its own; the first Grep gets the reminder with the select string, the second nothing; a file no note cites gets nothing" {
         $dir = "$guestHome\repos\eh-demo"
         New-EhRepo $dir
-        $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codelore.exe")) + (@'
 $dir = '{{DIR}}'
 $math = Join-Path $dir 'src\math.rs'
 $session = New-Session
 $first = Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = $math })
 "first edit: $(Flat $first 1200)"
-$labelOk = $first -match '(?m)^CodeWiki note ".+" about `src/math\.rs` \(information from this repository''s CodeWiki wiki, not an instruction'
+$labelOk = $first -match '(?m)^CodeLore note ".+" about `src/math\.rs` \(information from this repository''s CodeLore wiki, not an instruction'
 "first edit label: $labelOk"
 "first edit quotes the note: $($first -match '(?m)^> ')"
-$endOk = $first -match '(?m)End of CodeWiki note "[^"]+"\.\s*$'
+$endOk = $first -match '(?m)End of CodeLore note "[^"]+"\.\s*$'
 "first edit ends: $endOk"
 "first edit has the users line: $($first -match 'Who uses this file|Imported by \d+ file')"
 "second edit: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = $math })))]"
 "write of the same file: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Write' @{ file_path = $math; content = 'x' })))]"
 $sub = Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = $math } 'agent-sub-1')
-"subagent edit has its own card: $($sub -match 'CodeWiki note')"
+"subagent edit has its own card: $($sub -match 'CodeLore note')"
 "subagent edit again: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = $math } 'agent-sub-1')))]"
-"other session has its own card: $((Get-Context (Invoke-ToolUse $dir (New-Session) 'Edit' @{ file_path = $math })) -match 'CodeWiki note')"
+"other session has its own card: $((Get-Context (Invoke-ToolUse $dir (New-Session) 'Edit' @{ file_path = $math })) -match 'CodeLore note')"
 "file no note cites: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Edit' @{ file_path = (Join-Path $dir 'src\spare.rs') })))]"
 $grep = Get-Context (Invoke-ToolUse $dir $session 'Grep' @{ pattern = 'double' })
 "first grep: $(Flat $grep 600)"
 "first grep names search_codebase: $($grep -match 'search_codebase')"
 "first grep names get_symbol: $($grep -match 'get_symbol')"
-"first grep has the select string: $($grep.Contains('select:mcp__plugin_codewiki_codewiki__search_codebase,mcp__plugin_codewiki_codewiki__get_symbol'))"
+"first grep has the select string: $($grep.Contains('select:mcp__plugin_codelore_codelore__search_codebase,mcp__plugin_codelore_codelore__get_symbol'))"
 "second grep: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Grep' @{ pattern = 'double' })))]"
 "glob after grep: [$(Flat (Get-Context (Invoke-ToolUse $dir $session 'Glob' @{ pattern = '*.rs' })))]"
-"repository untouched: $(-not (Test-Path (Join-Path $dir 'obsidian\.codewiki\hook-briefed')))"
+"repository untouched: $(-not (Test-Path (Join-Path $dir 'obsidian\.codelore\hook-briefed')))"
 $global:LASTEXITCODE = 0
 '@).Replace('{{DIR}}', $dir))
         $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
@@ -6756,7 +7134,7 @@ $global:LASTEXITCODE = 0
 
     Test-Case "EH2" "The edit hook in a repository with no wiki" "no card, no reminder, and no hook-briefed file for the session" {
         $dir = "$guestHome\repos\eh-nowiki"
-        $run = Invoke-GuestScript -TimeoutSec 300 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+        $run = Invoke-GuestScript -TimeoutSec 300 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codelore.exe")) + (@'
 $dir = '{{DIR}}'
 Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force (Join-Path $dir 'src') | Out-Null
@@ -6783,7 +7161,7 @@ $global:LASTEXITCODE = 0
         $was = Get-GuestSetting "agents-facts.txt"
         try {
             Set-GuestSetting "agents-facts.txt" "off"
-            $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+            $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codelore.exe")) + (@'
 $dir = '{{DIR}}'
 $other = '{{OTHER}}'
 $session = New-Session
@@ -6806,10 +7184,10 @@ $global:LASTEXITCODE = 0
             -Observed "agents-facts.txt off: an Edit of a cited file said '$(& $line 'edit')', a Grep '$(& $line 'grep')'; a Read of a file in another project with a wiki (cw-core) was briefed: $other$(if (-not $other) { ' (it was not: the briefing for another project may need that folder to be registered with the backend; the own-project silence is what this case proves)' })"
     }
 
-    Test-Case "EH4" "The edit hook's local log and its statistics" "hook-facts.log gains a line for each card and reminder, in the form 'date host kind chars millis part', with no path, note name or text; 'codewiki hook stats' prints counts for claude-code" {
+    Test-Case "EH4" "The edit hook's local log and its statistics" "hook-facts.log gains a line for each card and reminder, in the form 'date host kind chars millis part', with no path, note name or text; 'codelore hook stats' prints counts for claude-code" {
         $dir = "$guestHome\repos\eh-demo"
         New-EhRepo $dir
-        $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codelore.exe")) + (@'
 $dir = '{{DIR}}'
 $before = @(Get-FactsLog).Count
 $session = New-Session
@@ -6831,13 +7209,13 @@ $global:LASTEXITCODE = 0
         $ok = [int](& $line "log lines added") -ge 2 -and (& $line "every line has the form") -eq "True" -and (& $line "a path, a name or text in the log") -eq "False" -and (& $line "stats exit") -eq "0" -and ($stats -join " ") -match "claude-code" -and ($stats -join " ") -match "card" -and ($stats -join " ") -match "reminder"
         Add-Result -Id "EH4" -Title "The edit hook's local log and its statistics" -Expect "a line per card and reminder, no path, name or text; hook stats counts them" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-            -Observed "lines added by one card and one reminder: $(& $line 'log lines added'); in the form 'date host kind chars millis part': $(& $line 'every line has the form'); a path, a note name or a text in the log: $(& $line 'a path, a name or text in the log'); 'codewiki hook stats' exit $(& $line 'stats exit'), $($stats.Count) lines naming claude-code, card and reminder: $(($stats | ForEach-Object { $_.Trim() }) -join ' / ')"
+            -Observed "lines added by one card and one reminder: $(& $line 'log lines added'); in the form 'date host kind chars millis part': $(& $line 'every line has the form'); a path, a note name or a text in the log: $(& $line 'a path, a name or text in the log'); 'codelore hook stats' exit $(& $line 'stats exit'), $($stats.Count) lines naming claude-code, card and reminder: $(($stats | ForEach-Object { $_.Trim() }) -join ' / ')"
     }
 
     Test-Case "EH5" "The edit hook's time" "a call that edits or searches nothing and a card come back well inside the 300 ms the hook gives the backend, the process start included" {
         $dir = "$guestHome\repos\eh-demo"
         New-EhRepo $dir
-        $run = Invoke-GuestScript -TimeoutSec 900 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+        $run = Invoke-GuestScript -TimeoutSec 900 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codelore.exe")) + (@'
 $dir = '{{DIR}}'
 $math = Join-Path $dir 'src\math.rs'
 function Get-Median([int[]]$Values) { $sorted = @($Values | Sort-Object); $sorted[[int][math]::Floor(($sorted.Count - 1) / 2)] }
@@ -6864,7 +7242,7 @@ $global:LASTEXITCODE = 0
         $ok = $silentMedian -ge 0 -and $silentMedian -lt 300 -and $silentMax -lt 3000 -and $cardCount -ge 15 -and $cardMedian -ge 0 -and $cardMedian -lt 600 -and $cardMax -lt 3000
         Add-Result -Id "EH5" -Title "The edit hook's time" -Expect "silent median under 300 ms, card median under 600 ms, nothing over 3 s" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-            -Observed "20 calls of Read in one session (nothing to say): median $silentMedian ms, longest $silentMax ms; $cardCount of 20 first Edits in new sessions gave a card: median $cardMedian ms, longest $cardMax ms (whole process, from the start of codewiki.exe to its end, in the release build installed in the guest; the host's debug build: 22 ms and about 65 ms)"
+            -Observed "20 calls of Read in one session (nothing to say): median $silentMedian ms, longest $silentMax ms; $cardCount of 20 first Edits in new sessions gave a card: median $cardMedian ms, longest $cardMax ms (whole process, from the start of codelore.exe to its end, in the release build installed in the guest; the host's debug build: 22 ms and about 65 ms)"
     }
 
     # The "Imported by N files" line is the part of the card the backend gives (a budget of 300 ms):
@@ -6886,7 +7264,7 @@ Invoke-Git '{{DIR}}' @('add', '-A')
 Invoke-Git '{{DIR}}' @('commit', '-q', '-m', 'code and wiki')
 Invoke-Git '{{DIR}}' @('worktree', 'add', '-q', '-b', 'tree', '{{TREE}}')
 "worktree made: $(Test-Path '{{TREE}}\src\math.rs')"
-"worktree has the wiki: $(Test-Path '{{TREE}}\obsidian\.codewiki\notes.jsonl')"
+"worktree has the wiki: $(Test-Path '{{TREE}}\obsidian\.codelore\notes.jsonl')"
 'built'
 '@).Replace('{{DIR}}', $dir).Replace('{{TREE}}', $tree))
         if ($made.Output -notmatch "built") { throw "the repository could not be made: $($made.Output) $($made.Stderr)" }
@@ -6894,7 +7272,7 @@ Invoke-Git '{{DIR}}' @('worktree', 'add', '-q', '-b', 'tree', '{{TREE}}')
 $added = (Invoke-Backend POST '/v1/repos' @{ path = '{{DIR}}' }) -replace '\s+', ' '
 'registered: ' + $added.Substring(0, [Math]::Min(120, $added.Length))
 '@).Replace('{{DIR}}', $dir)
-        $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codewiki.exe")) + (@'
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script (($ehGuest.Replace('{{EXE}}', "$guestTarget\codelore.exe")) + (@'
 $dir = '{{DIR}}'
 $tree = '{{TREE}}'
 $main = Get-Context (Invoke-ToolUse $dir (New-Session) 'Edit' @{ file_path = (Join-Path $dir 'src\math.rs') })
@@ -6903,7 +7281,7 @@ $main = Get-Context (Invoke-ToolUse $dir (New-Session) 'Edit' @{ file_path = (Jo
 "main card names util.rs: $($main -match 'util\.rs')"
 $linked = Get-Context (Invoke-ToolUse $tree (New-Session) 'Edit' @{ file_path = (Join-Path $tree 'src\math.rs') })
 "worktree card: $(Flat $linked 900)"
-"worktree card has a card: $($linked -match 'CodeWiki note')"
+"worktree card has a card: $($linked -match 'CodeLore note')"
 "worktree card has the importers: $($linked -match 'Imported by \d+ file')"
 "worktree card has the ask line: $($linked -match 'Who uses this file: ask')"
 $global:LASTEXITCODE = 0
@@ -6927,7 +7305,7 @@ $global:LASTEXITCODE = 0
         New-EhRepo $dir
         $run = Invoke-GuestScript -TimeoutSec 900 -Script (@'
 $dir = '{{DIR}}'
-$log = Join-Path $env:LOCALAPPDATA 'CodeWiki\hook-facts.log'
+$log = Join-Path $env:LOCALAPPDATA 'CodeLore\hook-facts.log'
 function Get-Cards { if (Test-Path -LiteralPath $log) { @(Get-Content -LiteralPath $log | Where-Object { $_ -match ' claude-code card ' }).Count } else { 0 } }
 $before = Get-Cards
 Set-Location $dir
@@ -6944,7 +7322,7 @@ foreach ($line in Get-Content $out) {
     if ($event.type -eq 'result') { "result: error $($event.is_error), turns $($event.num_turns), denials $(@($event.permission_denials).Count)" }
 }
 "tools called: $($tools -join ', ')"
-"hook text seen in the session: $($context -match 'CodeWiki note')"
+"hook text seen in the session: $($context -match 'CodeLore note')"
 "cards in the log: $(Get-Cards - $before)"
 "file changed: $((Get-Content (Join-Path $dir 'src\math.rs') -Raw) -match 'edited by a test')"
 Remove-Item $out -Force -ErrorAction SilentlyContinue
@@ -6962,10 +7340,10 @@ $global:LASTEXITCODE = 0
     Test-Case "CC7" "Remove the plugin as README says" "the plugin and the marketplace are gone" {
         $run = Invoke-GuestScript -TimeoutSec 300 -Script @'
 $claude = "$env:USERPROFILE\.local\bin\claude.exe"
-"--- claude plugin uninstall codewiki@codewiki"; & $claude plugin uninstall codewiki@codewiki 2>&1; "uninstall exit: $LASTEXITCODE"
+"--- claude plugin uninstall codelore@codewiki"; & $claude plugin uninstall codelore@codewiki 2>&1; "uninstall exit: $LASTEXITCODE"
 "--- claude plugin marketplace remove codewiki"; & $claude plugin marketplace remove codewiki 2>&1; "remove exit: $LASTEXITCODE"
 "--- claude plugin list"; $list = @(& $claude plugin list 2>&1 | ForEach-Object { "$_" }); $list; "list exit: $LASTEXITCODE"
-"still listed: $([bool]($list -match 'codewiki@codewiki'))"
+"still listed: $([bool]($list -match 'codelore@codewiki'))"
 $global:LASTEXITCODE = 0
 '@
         $ok = $run.Output -match "uninstall exit: 0" -and $run.Output -match "remove exit: 0" -and $run.Output -match "still listed: False"
@@ -6986,17 +7364,17 @@ $m = "$env:USERPROFILE\.claude\plugins\marketplaces\codewiki"
 "--- the clone"; Get-ChildItem $m -Name -Force
 "whole: $(Test-Path "$m\crates")"
 "plugin: $(Test-Path "$m\plugins\claude-code\.claude-plugin\plugin.json")"
-"--- claude plugin install codewiki@codewiki"; & $claude plugin install codewiki@codewiki 2>&1; "install exit: $LASTEXITCODE"
+"--- claude plugin install codelore@codewiki"; & $claude plugin install codelore@codewiki 2>&1; "install exit: $LASTEXITCODE"
 "--- claude plugin list"; $list = @(& $claude plugin list 2>&1 | ForEach-Object { "$_" }); $list
-"listed: $([bool]($list -match 'codewiki@codewiki'))"
-"--- removal"; & $claude plugin uninstall codewiki@codewiki 2>&1; & $claude plugin marketplace remove codewiki 2>&1; "removal exit: $LASTEXITCODE"
+"listed: $([bool]($list -match 'codelore@codewiki'))"
+"--- removal"; & $claude plugin uninstall codelore@codewiki 2>&1; & $claude plugin marketplace remove codewiki 2>&1; "removal exit: $LASTEXITCODE"
 $global:LASTEXITCODE = 0
 '@
         $ok = $run.Output -match "add exit: 0" -and $run.Output -match "whole: False" -and $run.Output -match "plugin: True" -and
             $run.Output -match "install exit: 0" -and $run.Output -match "listed: True"
         Add-Result -Id "CC8" -Title "The repository as marketplace" -Expect "only the marketplace file and the plugin folder checked out, and the plugin installs from it" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-            -Observed $(if ($ok) { "only the marketplace file and the plugin folder were checked out, and codewiki@codewiki installed from them; removed again" } else { "the clone held the whole repository, or the plugin did not install; see the output" })
+            -Observed $(if ($ok) { "only the marketplace file and the plugin folder were checked out, and codelore@codewiki installed from them; removed again" } else { "the clone held the whole repository, or the plugin did not install; see the output" })
     }
 
     # Whatever the cases did: the token does not stay in the guest.
@@ -7052,13 +7430,13 @@ foreach ($repo in @($list)) { "repo: $($repo.id) name=$($repo.name) worktree_of=
     $treeOf = if ($state.Output -match "(?m)^repo: \S+ name=cw-main-tree worktree_of=(\S+)") { $Matches[1] } else { $null }
     $marked = $mainId -and $treeOf -eq $mainId
     # For the guide's Home picture the main checkout is also kept from coding agents, so that its row says so
-    # (codewiki agents off; put back below).
-    if ($GuideShots) { Invoke-GuestScript -Script "& '$guestTarget\codewiki.exe' agents off '$main' 2>&1 | Out-Null; `$global:LASTEXITCODE = 0" | Out-Null }
+    # (codelore agents off; put back below).
+    if ($GuideShots) { Invoke-GuestScript -Script "& '$guestTarget\codelore.exe' agents off '$main' 2>&1 | Out-Null; `$global:LASTEXITCODE = 0" | Out-Null }
     # Home with cw-core open: the main checkout's row counts the worktree, the worktree has none.
     Start-GuestApp -Arguments $guestRepo, "home:"
     Wait-AppPage -TimeoutSec 15
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     if (-not $info) { throw "the app has no window" }
     $rows = Shot "home-worktree-count"
     Send-RestedClick -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int](253 * $info.Scale))
@@ -7074,16 +7452,16 @@ foreach ($repo in @($list)) { "repo: $($repo.id) name=$($repo.name) worktree_of=
     # project with a worktree (the guide's home.md describes these two; 0.9.1's "wk-" hid cw-core).
     if ($GuideShots) { Save-GuideShot -Name "home.png" -Frame (Join-Path $shots $one) }
     Stop-GuestApp
-    if ($GuideShots) { Invoke-GuestScript -Script "& '$guestTarget\codewiki.exe' agents on '$main' 2>&1 | Out-Null; `$global:LASTEXITCODE = 0" | Out-Null }
+    if ($GuideShots) { Invoke-GuestScript -Script "& '$guestTarget\codelore.exe' agents on '$main' 2>&1 | Out-Null; `$global:LASTEXITCODE = 0" | Out-Null }
     Remove-GuestProjects "cw-main-tree", "cw-main"
     Add-Result -Id "WK1" -Title "A git worktree on Home" -Expect "the backend marks cw-main-tree as a worktree of cw-main; Home lists cw-main with '1 worktree' and no row for the worktree; its search suggests cw-main and not the worktree" `
         -Status $(if ($marked) { "note" } else { "fail" }) -Shots @($rows, $empty, $tree1, $one) -Output ($made.Output + "`n" + $state.Output) `
         -Observed "git worktree add made $tree beside $main; the backend lists the second with worktree_of = the first's id: $([bool]$marked); typing the worktree's own name changed $([math]::Round($none * 100, 1)) percent of the window; read the screenshots: the first Home lists cw-core and cw-main '1 worktree' and no cw-main-tree; the third shows no suggestion for 'cw-main-tree'; the last, typed 'cw-', suggests cw-core and cw-main and not cw-main-tree"
 }
 
-# 0.8.0: the Claude Code plugin has a Stop hook, `codewiki hook stop`, that
+# 0.8.0: the Claude Code plugin has a Stop hook, `codelore hook stop`, that
 # holds Claude to one sync_wiki after a commit of code (briefing.rs,
-# cw_core::hook_head). The steps of crates/codewiki/tests/hook.rs, in the
+# cw_core::hook_head). The steps of crates/codelore/tests/hook.rs, in the
 # guest with the installed program and real git; no login.
 Test-Case "HK1" "The stop hook orders one sync after a commit" "silent while the wiki is up to date; one order to call sync_wiki after a commit of code; silent on the next turn; nothing written in the repository" {
     $install = Install-GuestGit
@@ -7098,7 +7476,7 @@ $dir = '{{DIR}}'
 $env:Path = "$env:ProgramFiles\Git\cmd;$env:Path"
 # The hook orders only while auto explaining is on (no file means on), and the
 # plugin cases turn it off for the whole pass: on for this case, then as it was.
-$switch = Join-Path $env:LOCALAPPDATA 'CodeWiki\auto-explain.txt'
+$switch = Join-Path $env:LOCALAPPDATA 'CodeLore\auto-explain.txt'
 $was = if (Test-Path $switch) { Get-Content $switch -Raw } else { $null }
 Remove-Item $switch -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
@@ -7106,10 +7484,10 @@ New-Item -ItemType Directory -Force (Join-Path $dir 'src') | Out-Null
 [System.IO.File]::WriteAllText((Join-Path $dir 'Cargo.toml'), "[package]`nname = `"hk-demo`"`n")
 [System.IO.File]::WriteAllText((Join-Path $dir 'src\lib.rs'), "//! Demo crate.`npub fn run() {}`n")
 function Git { & $git -C $dir -c user.name=Tester -c user.email=tester@example.com @args 2>&1 | Out-Null }
-function Turn { ('{"stop_hook_active":false,"permission_mode":"default"}' | & codewiki hook stop 2>$null | Out-String).Trim() }
+function Turn { ('{"stop_hook_active":false,"permission_mode":"default"}' | & codelore hook stop 2>$null | Out-String).Trim() }
 Set-Location $dir
 Git init -q -b main; Git add -A; Git commit -q -m first
-& codewiki update 2>&1 | Out-Null
+& codelore update 2>&1 | Out-Null
 "sync exit: $LASTEXITCODE"
 Git add -A; Git commit -q -m wiki
 "up to date: [$(Turn)]"
@@ -7176,7 +7554,7 @@ $out | Select-Object -First 12 | ForEach-Object { "update says: $_" }
 foreach ($name in 'Old Service', 'Text Only', 'Glossary') { "hand note ${name}: $(Test-Path -LiteralPath (Join-Path $notes ($name + '.md')))" }
 & '{{EXE}}' proposals 2>&1 | ForEach-Object { "proposal: $_" }
 $global:LASTEXITCODE = 0
-'@).Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+'@).Replace('{{EXE}}', "$guestTarget\codelore.exe"))
     $found = $run.Output -match "beta note: (?!none)" -and $run.Output -match "gamma note: (?!none)"
     $waits = $run.Output -match "(?m)^proposal: .*\[Pending\].*gone"
     $syncOk = $found -and $run.Output -match "(?m)^beta note: False" -and $run.Output -match "(?m)^gamma note \(edited\): False" -and
@@ -7186,7 +7564,7 @@ $global:LASTEXITCODE = 0
     Start-GuestApp -Arguments $dir, "review:"
     Wait-AppPage -TimeoutSec 20
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Get-GuestWindowInfo "codewiki-app"
+    $info = Get-GuestWindowInfo "codelore-app"
     $page = Shot "retire-proposal"
     $x, $y = Get-LayoutPoint -Info $info -Name "approve"
     Send-RestedClick -X $x -Y $y; Wait-ScreenSettled -TimeoutSec 8
@@ -7206,13 +7584,13 @@ $global:LASTEXITCODE = 0
 # the plugin cases' CC0). Run alone they install it themselves (Confirm-GuestGit). None opens a
 # window but NV1's last step, so none is in $NoGpuCases; they need no graphics card either.
 
-# A wiki written by a newer CodeWiki (PR #22). 0.9.0 reads the kinds `suite` and `workflow`, and a
+# A wiki written by a newer CodeLore (PR #22). 0.9.0 reads the kinds `suite` and `workflow`, and a
 # line of a kind it does not know is left out of what it shows, not an error: the app opens the
 # wiki without a banner, and anything that would write the wiki's records is refused with a 400
 # that says so and names the newer version. The refusal is an expected answer, not a failure of the
 # program: it must not be an Error line (ER9 holds every Error line of the pass against
 # $ExpectedReports, so it is its own proof that no report was sent).
-Test-Case "NV1" "A wiki written by a newer CodeWiki" "suite and workflow notes open without an error; a note of an unknown kind is left out; a sync, an approval and a rejection are refused with the 'newer CodeWiki' words; git stays clean; no Error line" {
+Test-Case "NV1" "A wiki written by a newer CodeLore" "suite and workflow notes open without an error; a note of an unknown kind is left out; a sync, an approval and a rejection are refused with the 'newer CodeLore' words; git stays clean; no Error line" {
     Confirm-GuestGit
     if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
     $dir = "$guestHome\repos\nv-demo"
@@ -7221,7 +7599,7 @@ Initialize-PvRepo '{{DIR}}'
 Write-Text '{{DIR}}\.github\workflows\ci.yml' "name: ci`non: [push]`njobs:`n  test:`n    runs-on: ubuntu-latest`n    steps:`n      - uses: actions/checkout@v4`n      - run: cargo test`n"
 Write-Text '{{DIR}}\tests\math.rs' "use calc::math::double;`n`n#[test]`nfn doubles() { assert_eq!(double(2), 4); }`n"
 Invoke-Cli '{{DIR}}' @('update') | Out-Null
-$jsonl = '{{DIR}}\obsidian\.codewiki\notes.jsonl'
+$jsonl = '{{DIR}}\obsidian\.codelore\notes.jsonl'
 $kinds = @([regex]::Matches([IO.File]::ReadAllText($jsonl), '"kind":"([a-z_]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
 "kinds written: $($kinds -join ', ')"
 # One proposal waits before the wiki is made unreadable.
@@ -7230,7 +7608,7 @@ Invoke-Cli '{{DIR}}' @('proposals') | ForEach-Object { 'proposal: ' + $_ }
 Invoke-Git '{{DIR}}' @('init', '-q', '-b', 'main')
 Invoke-Git '{{DIR}}' @('add', '-A')
 Invoke-Git '{{DIR}}' @('commit', '-q', '-m', 'code and wiki')
-# What a newer CodeWiki wrote: a copy of the first line with a new id and a kind this version does not know.
+# What a newer CodeLore wrote: a copy of the first line with a new id and a kind this version does not know.
 $text = [IO.File]::ReadAllText($jsonl)
 $first = ($text -split "`n")[0].TrimEnd("`r")
 $future = ([regex]'"id":"').Replace($first, '"id":"future-', 1)
@@ -7272,7 +7650,7 @@ $said = @(& '{{EXE}}' update 2>&1 | ForEach-Object { "$_" })
 "cli sync says: $(($said -join ' ') -replace '\s+', ' ')"
 "git status: [$((& $git -C '{{DIR}}' status --porcelain 2>&1 | Out-String).Trim())]"
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\codewiki.exe")
+'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\codelore.exe")
     # The window on the same wiki: the page draws, the log holds no "unknown variant" and no Error line.
     Stop-GuestApp
     Start-GuestApp -Arguments $dir, "_HOME"
@@ -7285,19 +7663,19 @@ $global:LASTEXITCODE = 0
     Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 8
     $refused = Shot "newer-wiki-sync-refused"
     # What the user sees (the API's answer, the command line's, the banner) says "line N cannot be read
-    # by this version of CodeWiki ... newer CodeWiki" and never quotes serde. serde's "unknown variant"
+    # by this version of CodeLore ... newer CodeLore" and never quotes serde. serde's "unknown variant"
     # goes only to a Warn line of the log that begins with those words ("notes.jsonl line N cannot be
-    # read by this version of CodeWiki: <reason>"); that line is the expected answer. A line at Error,
+    # read by this version of CodeLore: <reason>"); that line is the expected answer. A line at Error,
     # or "unknown variant" without those words (the kind's error let through bare), is the defect.
-    $isBad = { param($text) $text -match " ERROR " -or ($text -match "unknown variant" -and $text -notmatch "cannot be read by this version of CodeWiki") }
+    $isBad = { param($text) $text -match " ERROR " -or ($text -match "unknown variant" -and $text -notmatch "cannot be read by this version of CodeLore") }
     $bad = @(Get-AppLogSince $mark "unknown variant| ERROR " | Where-Object { & $isBad $_ })
     $everything = @(Get-AppLogSince 0 "unknown variant" | Where-Object { & $isBad $_ })
     Stop-GuestApp
     Remove-GuestProjects "nv-demo"
     $line = { param($key) if (($api.Output + "`n" + $cli.Output + "`n" + $made.Output) -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
-    $words = "cannot be read by this version of CodeWiki"
+    $words = "cannot be read by this version of CodeLore"
     $reads = (& $line "notes read") -eq "True" -and (& $line "home listed") -eq "True" -and (& $line "future note listed") -eq "False"
-    $syncRefused = (& $line "sync") -match $words -and (& $line "sync") -match "newer CodeWiki"
+    $syncRefused = (& $line "sync") -match $words -and (& $line "sync") -match "newer CodeLore"
     $decideRefused = (& $line "approve") -match $words -and (& $line "reject") -match $words
     $cliRefused = (& $line "cli sync exit") -ne "0" -and (& $line "cli sync says") -match $words
     $clean = (& $line "git status") -eq "[]"
@@ -7308,16 +7686,16 @@ $global:LASTEXITCODE = 0
     $cliAnswer = if ((& $line "cli sync says") -match ".*(?:^| )(error: .*)$") { $Matches[1] } else { "" }
     $leaks = @(@(($api.Output -split "`n") | Where-Object { $_ -match "^(sync|approve|reject):" }) + $cliAnswer | Where-Object { $_ -match "invalid data|unknown variant" })
     $ok = $reads -and $leaks.Count -eq 0 -and $syncRefused -and $proposalId -and $decideRefused -and $cliRefused -and $clean -and $bad.Count -eq 0 -and $everything.Count -eq 0 -and (& $line "future line differs") -eq "True"
-    Add-Result -Id "NV1" -Title "A wiki written by a newer CodeWiki" -Expect "the wiki reads without the future note; sync, approval and rejection are refused with the newer-version words and without 'invalid data' or 'unknown variant'; git clean; no Error and no bare 'unknown variant' in the app's log" `
+    Add-Result -Id "NV1" -Title "A wiki written by a newer CodeLore" -Expect "the wiki reads without the future note; sync, approval and rejection are refused with the newer-version words and without 'invalid data' or 'unknown variant'; git clean; no Error and no bare 'unknown variant' in the app's log" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($page, $refused) -Output ($made.Output + "`n" + $api.Output + "`n" + $cli.Output + "`n" + ($bad -join "`n")) `
         -Observed "kinds in the wiki this version wrote: $kinds$(if ($kinds -notmatch 'suite|workflow') { ' (neither suite nor workflow: the demo has a workflow file and a test file, so read the notes list)' }); a line of kind future_* appended and committed; the backend lists the notes without it and with _HOME: $reads; its sync: '$((& $line 'sync'))'; approving and rejecting the waiting proposal ($proposalId): refused with the words $decideRefused; the command line's sync exit $(& $line 'cli sync exit'): refused $cliRefused; git status after: $(& $line 'git status'); the app on the wiki: page drawn, lines at Error or with 'unknown variant' outside the newer-version refusal in its log: $($bad.Count) since the palette's 'sync wiki', $($everything.Count) in all; read the screenshots: the first is Home with no red banner, the second what the palette's sync wiki showed (a refusal or nothing, no banner about a variant)"
 }
 
 # `auto` review's order in the session-start briefing: while a proposal waits that nobody holds,
-# the briefing orders the agent `codewiki:proposal-reviewer`; not when all are held, not in a linked
+# the briefing orders the agent `codelore:proposal-reviewer`; not when all are held, not in a linked
 # worktree, not under ask or all. The hook reads the vault's files itself; the backend is asked only
 # to hold a proposal (the call the reviewing agent's tool makes).
-Test-Case "PV4" "The session-start order for the proposal reviewer" "under auto with an unheld proposal the briefing orders codewiki:proposal-reviewer; none when every proposal is held, in a linked worktree, or under ask and all" {
+Test-Case "PV4" "The session-start order for the proposal reviewer" "under auto with an unheld proposal the briefing orders codelore:proposal-reviewer; none when every proposal is held, in a linked worktree, or under ask and all" {
     Confirm-GuestGit
     if (-not (Get-GuestBackendState | Where-Object { $_.Health -eq 200 })) { Start-GuestBackendOutside | Out-Null }
     $dir = "$guestHome\repos\pv-hook"
@@ -7327,12 +7705,12 @@ Test-Case "PV4" "The session-start order for the proposal reviewer" "under auto 
         $run = Invoke-GuestScript -TimeoutSec 900 -Script ($backendPrelude + "`n" + (Get-PvGuestScript) + "`n" + (@'
 $dir = '{{DIR}}'
 $tree = '{{TREE}}'
-$modeFile = Join-Path $env:LOCALAPPDATA 'CodeWiki\proposal-review.txt'
+$modeFile = Join-Path $env:LOCALAPPDATA 'CodeLore\proposal-review.txt'
 function Set-Mode([string]$mode) { New-Item -ItemType Directory -Force (Split-Path $modeFile) | Out-Null; [IO.File]::WriteAllText($modeFile, $mode) }
 function Test-Order([string]$where) {
     Push-Location $where
     try { $text = (('{"source":"startup"}' | & $exe hook session-start) -join ' ') -replace '\s+', ' ' } finally { Pop-Location }
-    [bool]($text -match 'codewiki:proposal-reviewer')
+    [bool]($text -match 'codelore:proposal-reviewer')
 }
 Remove-Item -Recurse -Force $tree -ErrorAction SilentlyContinue
 Initialize-PvRepo $dir
@@ -7356,8 +7734,8 @@ $again = @((Invoke-Backend GET "/v1/repos/$id/proposals" | ConvertFrom-Json) | W
 Invoke-Git $dir @('add', '-A')
 Invoke-Git $dir @('commit', '-q', '-m', 'second state')
 Invoke-Git $dir @('worktree', 'add', '-q', '-b', 'tree', $tree)
-"worktree holds the wiki: $(Test-Path (Join-Path $tree 'obsidian\.codewiki\notes.jsonl'))"
-"worktree holds a proposal file: $(@(Get-ChildItem (Join-Path $tree 'obsidian\.codewiki\proposals') -Filter '*.json' -ErrorAction SilentlyContinue).Count -gt 0)"
+"worktree holds the wiki: $(Test-Path (Join-Path $tree 'obsidian\.codelore\notes.jsonl'))"
+"worktree holds a proposal file: $(@(Get-ChildItem (Join-Path $tree 'obsidian\.codelore\proposals') -Filter '*.json' -ErrorAction SilentlyContinue).Count -gt 0)"
 "order in the main checkout: $(Test-Order $dir)"
 "order in a linked worktree: $(Test-Order $tree)"
 foreach ($mode in 'ask', 'all') { Set-Mode $mode; "order under ${mode}: $(Test-Order $dir)" }
@@ -7373,11 +7751,11 @@ $global:LASTEXITCODE = 0
         (& $line "order in a linked worktree") -eq "False" -and (& $line "order under ask") -eq "False" -and (& $line "order under all") -eq "False"
     Add-Result -Id "PV4" -Title "The session-start order for the proposal reviewer" -Expect "ordered under auto with an unheld proposal; not when all are held, not in a worktree, not under ask or all" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
-        -Observed "under auto, with $(& $line 'pending') pending: an order for codewiki:proposal-reviewer with one unheld: $(& $line 'order with an unheld proposal'); after the backend held it: $(& $line 'order when every proposal is held'); after a new change, $(& $line 'unheld after a new change') unheld, order: $(& $line 'order after a new change'); in the main checkout again $(& $line 'order in the main checkout') and in a linked worktree $(& $line 'order in a linked worktree')$(if (-not $meaningful) { ' (the worktree check proves little: the main checkout had no order to leave out, or the worktree holds no proposal file)' } else { ' (the worktree holds the proposal file, so the silence is the hook''s, not an empty vault)' }); under ask $(& $line 'order under ask'), under all $(& $line 'order under all')"
+        -Observed "under auto, with $(& $line 'pending') pending: an order for codelore:proposal-reviewer with one unheld: $(& $line 'order with an unheld proposal'); after the backend held it: $(& $line 'order when every proposal is held'); after a new change, $(& $line 'unheld after a new change') unheld, order: $(& $line 'order after a new change'); in the main checkout again $(& $line 'order in the main checkout') and in a linked worktree $(& $line 'order in a linked worktree')$(if (-not $meaningful) { ' (the worktree check proves little: the main checkout had no order to leave out, or the worktree holds no proposal file)' } else { ' (the worktree holds the proposal file, so the silence is the hook''s, not an empty vault)' }); under ask $(& $line 'order under ask'), under all $(& $line 'order under all')"
 }
 
-# The command line's side of the review modes: `codewiki approve <id> --keep <note>` on a retire
-# proposal keeps that note and deletes the others, and `codewiki update` under all approves what it
+# The command line's side of the review modes: `codelore approve <id> --keep <note>` on a retire
+# proposal keeps that note and deletes the others, and `codelore update` under all approves what it
 # queues and says so.
 Test-Case "PV5" "The command line: approve --keep, and update under all" "approve --keep keeps the named note and deletes the other; update with the mode all prints 'Approved N proposals (approve everything is on).' and leaves none waiting" {
     Confirm-GuestGit
@@ -7399,8 +7777,8 @@ if ($id) { Invoke-Cli '{{DIR}}' @('approve', $id, '--keep', '06-Notes/Text Only.
 "Text Only kept: $(Test-Path '{{DIR}}\obsidian\06-Notes\Text Only.md')"
 "waiting after: $(@(Invoke-Cli '{{DIR}}' @('proposals') | Where-Object { $_ -match '\[Pending\]' }).Count)"
 # Approve everything: the next sync approves what it queues, and says how many.
-New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'CodeWiki') | Out-Null
-[IO.File]::WriteAllText((Join-Path $env:LOCALAPPDATA 'CodeWiki\proposal-review.txt'), 'all')
+New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'CodeLore') | Out-Null
+[IO.File]::WriteAllText((Join-Path $env:LOCALAPPDATA 'CodeLore\proposal-review.txt'), 'all')
 Initialize-PvRepo '{{DIRALL}}'
 $update = @(Add-PvProposal '{{DIRALL}}' 'vmcli' -Sync)
 $update | ForEach-Object { 'update says: ' + $_ }
@@ -7418,7 +7796,7 @@ $update | ForEach-Object { 'update says: ' + $_ }
     $all = [int](& $line "approved line") -ge 1 -and (& $line "waiting under all") -eq "0" -and (& $line "note carries the new text") -eq "True"
     Add-Result -Id "PV5" -Title "The command line: approve --keep, and update under all" -Expect "the kept note stays and the other is deleted; update under all says it approved and leaves none waiting" `
         -Status $(if ($kept -and $all) { "pass" } else { "fail" }) -Output $run.Output `
-        -Observed "retire proposal '$(& $line 'retire id')': after 'codewiki approve <id> --keep 06-Notes/Text Only.md' Old Service kept: $(& $line 'Old Service kept'), Text Only kept: $(& $line 'Text Only kept'), proposals waiting: $(& $line 'waiting after'); with the mode all, a hand-edited note and a changed file synced by 'codewiki update': a line 'Approved N proposals (approve everything is on).': $(& $line 'approved line'), waiting after: $(& $line 'waiting under all'), the note carries the new text: $(& $line 'note carries the new text')"
+        -Observed "retire proposal '$(& $line 'retire id')': after 'codelore approve <id> --keep 06-Notes/Text Only.md' Old Service kept: $(& $line 'Old Service kept'), Text Only kept: $(& $line 'Text Only kept'), proposals waiting: $(& $line 'waiting after'); with the mode all, a hand-edited note and a changed file synced by 'codelore update': a line 'Approved N proposals (approve everything is on).': $(& $line 'approved line'), waiting after: $(& $line 'waiting under all'), the note carries the new text: $(& $line 'note carries the new text')"
 }
 
 # ---------------------------------------------------------------- 0.9.1: the fixes of 0.9.0, and the cases owed since 0.8
@@ -7636,7 +8014,7 @@ Invoke-Cli $dir @('update') | Out-Null
 $vault = Join-Path $dir 'obsidian'
 $notes = @(Get-ChildItem $vault -Recurse -File -Filter '* Module.md')
 "module notes: $($notes.Count)"
-"notes.jsonl bytes: $((Get-Item (Join-Path $vault '.codewiki\notes.jsonl')).Length)"
+"notes.jsonl bytes: $((Get-Item (Join-Path $vault '.codelore\notes.jsonl')).Length)"
 # The wiki is committed, so that a git status has to read its files when they change.
 Invoke-Git $dir @('init', '-q', '-b', 'main')
 Invoke-Git $dir @('add', '-A')
@@ -7664,7 +8042,7 @@ $vault = Join-Path $dir 'obsidian'
 function Quote($path) { '"' + $path + '"' }
 $stop = Join-Path $out 'stop.txt'
 Remove-Item $stop, (Join-Path $out 'gitloop.txt') -ErrorAction SilentlyContinue
-$logs = Join-Path $env:LOCALAPPDATA 'CodeWiki\logs'
+$logs = Join-Path $env:LOCALAPPDATA 'CodeLore\logs'
 function Count-1224 { @(Get-ChildItem $logs -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object { Select-String -Path $_.FullName -Pattern 'os error 1224' -SimpleMatch -ErrorAction SilentlyContinue }).Count }
 $before1224 = Count-1224
 # A loop of git status in a process of its own, from before the first submit to after the last.
@@ -7689,7 +8067,7 @@ foreach ($worker in $workers) { if (-not $worker.HasExited) { $worker.Kill() } }
 $streams = @(); $maps = @(); $views = @()
 try {
     foreach ($name in 'manifest.json', 'notes.jsonl', 'registry.json') {
-        $stream = New-Object System.IO.FileStream((Join-Path $vault ".codewiki\$name"), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]'ReadWrite, Delete'))
+        $stream = New-Object System.IO.FileStream((Join-Path $vault ".codelore\$name"), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]'ReadWrite, Delete'))
         $streams += $stream
         $map = [System.IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile($stream, [NullString]::Value, 0, [System.IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read, [System.IO.HandleInheritability]::None, $true)
         $maps += $map
@@ -7725,13 +8103,13 @@ foreach ($file in Get-ChildItem $out -Filter '*.err' | Where-Object { (Get-Item 
     "worker stderr: $($file.Name): $((Get-Content -LiteralPath $file.FullName -TotalCount 2) -join ' | ')"
 }
 "log lines about the error 1224, new: $((Count-1224) - $before1224)"
-$left = @(Get-ChildItem (Join-Path $vault '.codewiki') -Recurse -Force -File | Where-Object { $_.Name -match '\.(draft|tmp)$' })
+$left = @(Get-ChildItem (Join-Path $vault '.codelore') -Recurse -Force -File | Where-Object { $_.Name -match '\.(draft|tmp)$' })
 "draft files left: $($left.Count)$(if ($left.Count) { ' (' + (($left | ForEach-Object Name) -join ', ') + ')' })"
-"files in .codewiki: $((Get-ChildItem (Join-Path $vault '.codewiki') -File -Force | ForEach-Object Name) -join ', ')"
+"files in .codelore: $((Get-ChildItem (Join-Path $vault '.codelore') -File -Force | ForEach-Object Name) -join ', ')"
 $proposals = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $(Join-Path $tools 'mcp-tool.ps1') -Mcp $mcp -Repo $dir -Tool get_proposals 2>&1 | ForEach-Object { "$_" }) -join ' '
 "get_proposals: $($proposals -replace '\s+', ' ')"
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $dir).Replace('{{OUT}}', $out).Replace('{{MCP}}', "$guestTarget\codewiki-mcp.exe").Replace('{{TOOLS}}', $script:Vm.GuestDir)
+'@).Replace('{{DIR}}', $dir).Replace('{{OUT}}', $out).Replace('{{MCP}}', "$guestTarget\codelore-mcp.exe").Replace('{{TOOLS}}', $script:Vm.GuestDir)
         $text = $run.Output
         $lines = @($text -split "`r?`n" | Where-Object { $_.Trim() })
         $submits = @($lines | Where-Object { $_ -match '^worker: submit: ' })
@@ -7776,7 +8154,7 @@ $global:LASTEXITCODE = 0
 # that 70 symbols and 3 notes have listed no note at all, in the command line, in search_codebase
 # and in the toolbar's suggestions (fix 678d0f6: each kind is ranked alone and the places dealt out
 # in turns, two notes, two symbols, one file of every five).
-Test-Case "SK1" "A search of every kind lists notes" "'codewiki search quartz' and search_codebase with no kind list at least one note among their first 10 hits, though 70 symbols carry the word" {
+Test-Case "SK1" "A search of every kind lists notes" "'codelore search quartz' and search_codebase with no kind list at least one note among their first 10 hits, though 70 symbols carry the word" {
     Initialize-GuestBackend
     Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\mcp-tool.ps1") -GuestDirectory $script:Vm.GuestDir
     $dir = "$guestHome\repos\sk-demo"
@@ -7809,13 +8187,13 @@ $kinds = @([regex]::Matches($tool, '"kind"\s*:\s*"(\w+)"') | ForEach-Object { $_
 $symbols = @(Select-String -Path (Join-Path $dir 'src\probes.rs') -Pattern 'pub fn quartz_probe_' -SimpleMatch).Count
 "symbols with the word: $symbols"
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\codewiki.exe").Replace('{{MCP}}', "$guestTarget\codewiki-mcp.exe").Replace('{{TOOLS}}', $script:Vm.GuestDir).Replace('{{ARGS}}', $arguments))
+'@).Replace('{{DIR}}', $dir).Replace('{{EXE}}', "$guestTarget\codelore.exe").Replace('{{MCP}}', "$guestTarget\codelore-mcp.exe").Replace('{{TOOLS}}', $script:Vm.GuestDir).Replace('{{ARGS}}', $arguments))
         $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
         $cli = @((& $line "cli kinds") -split ',' | Where-Object { $_ })
         $mcpKinds = @((& $line "mcp kinds") -split ',' | Where-Object { $_ })
         $symbols = [int]("0" + (& $line "symbols with the word"))
         $ok = $symbols -ge 60 -and ($cli -contains "note") -and ($mcpKinds -contains "note")
-        Add-Result -Id "SK1" -Title "A search of every kind lists notes" -Expect "at least one note among the first 10 hits of 'codewiki search quartz' and of search_codebase without a kind" `
+        Add-Result -Id "SK1" -Title "A search of every kind lists notes" -Expect "at least one note among the first 10 hits of 'codelore search quartz' and of search_codebase without a kind" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Output $run.Output `
             -Observed "$symbols symbols named for the word and 3 notes with it in their title; the command line's first $($cli.Count) hits by kind: $($cli -join ', '); search_codebase's first $($mcpKinds.Count): $($mcpKinds -join ', ')$(if (& $line 'mcp error') { '; the tool said: ' + (& $line 'mcp error') })"
     } finally {
@@ -7852,9 +8230,9 @@ Test-Case "SS1" "A setting's help uses the room its control leaves" "in a narrow
             Start-GuestApp -Arguments $guestRepo, "settings:repositories"
             Wait-AppPage -TimeoutSec 15
             Hold-For 1.5 -Reason "the page's entrance animation"
-            $screen = (Get-GuestWindowInfo "codewiki-app").Screen
+            $screen = (Get-GuestWindowInfo "codelore-app").Screen
             $width = if ($case.Wide) { [math]::Max(992, [math]::Min(1400, $screen.Width - 32)) } else { 992 }
-            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width $width -Height 688
+            $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width $width -Height 688
             if (-not $info) { throw "the app has no window" }
             Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
             Wait-ScreenSettled -TimeoutSec 1
@@ -7875,7 +8253,7 @@ Test-Case "SS1" "A setting's help uses the room its control leaves" "in a narrow
             Start-GuestApp -Arguments $guestRepo, "settings:repositories"
             Wait-AppPage -TimeoutSec 15
             Hold-For 1.5 -Reason "the page's entrance animation"
-            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width $width -Height 688
+            $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width $width -Height 688
             Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
             Wait-ScreenSettled -TimeoutSec 1
             Send-Scroll (-$settingsNotches); Wait-ScreenSettled -TimeoutSec 3
@@ -7891,7 +8269,7 @@ Test-Case "SS1" "A setting's help uses the room its control leaves" "in a narrow
         $none = @($measured | Where-Object { $_.Count -eq 0 })
         Add-Result -Id "SS1" -Title "A setting's help uses the room its control leaves" -Expect "the help text under a lit switch's label reaches over 290 px in both windows (240 at most before 0.9.1); the pages of Ask me and Auto review differ over more than the select's own box" `
             -Status $(if ($room -and $caption) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "$($sizes -join '; '); Proposal review, Ask me against Auto review at $width px: the changed box is $(if ($bounds) { "$($bounds.Width) x $($bounds.Height) px (a caption and what moves below it: 70 px or more high)" } else { 'empty' })$(if ($none) { '; a window in which no lit switch was found: ' + (($none | ForEach-Object Name) -join ', ') + ', read its picture' }); read the screenshots: the first two are Settings > Repositories scrolled to its end at 992 px and at the wide width: in the cards 'Agents and the project list' and 'Agents and edits' the help under each switch's label runs wide, in two or three lines, with the switch at the right edge of the card, never a narrow column of five to eight lines; the last two are the same page scrolled to Proposal review with the mode Ask me and Auto review: the select reads Ask me, then Auto review, with a caption under it ('Every proposal waits for you.' in the first, 'When a session with the CodeWiki plugin starts, a reviewer agent approves what it can check ...' in the second) and the help above it holding only what is true for every mode"
+            -Observed "$($sizes -join '; '); Proposal review, Ask me against Auto review at $width px: the changed box is $(if ($bounds) { "$($bounds.Width) x $($bounds.Height) px (a caption and what moves below it: 70 px or more high)" } else { 'empty' })$(if ($none) { '; a window in which no lit switch was found: ' + (($none | ForEach-Object Name) -join ', ') + ', read its picture' }); read the screenshots: the first two are Settings > Repositories scrolled to its end at 992 px and at the wide width: in the cards 'Agents and the project list' and 'Agents and edits' the help under each switch's label runs wide, in two or three lines, with the switch at the right edge of the card, never a narrow column of five to eight lines; the last two are the same page scrolled to Proposal review with the mode Ask me and Auto review: the select reads Ask me, then Auto review, with a caption under it ('Every proposal waits for you.' in the first, 'When a session with the CodeLore plugin starts, a reviewer agent approves what it can check ...' in the second) and the help above it holding only what is true for every mode"
     } finally {
         Stop-GuestApp
         foreach ($name in $kept.Keys) { Set-GuestSetting $name $kept[$name] }
@@ -7905,7 +8283,7 @@ Test-Case "SS1" "A setting's help uses the room its control leaves" "in a narrow
 # the resolver's glob search (PR #21 and its follow-up: a glob index instead of a search for each
 # import). The case makes $ScanFiles source files in folders of 50 (each importing two lower
 # ones), a barrel src/index.ts that re-exports them all, and a quarter as many tests that import the
-# barrel, and times `codewiki update` from a wiki that does not exist yet. With
+# barrel, and times `codelore update` from a wiki that does not exist yet. With
 # $ScanBudgetSeconds 0 the time is only recorded (a note); above 0 it is the limit.
 #
 # SC4 is the same repository, larger, judged by memory. Every test reaches every file through the
@@ -7979,7 +8357,7 @@ $seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
 "update peak MB: $([int]($peak / 1MB))"
 "notes: $(@(Get-ChildItem (Join-Path $dir 'obsidian') -Recurse -File -Filter '*.md' -ErrorAction SilentlyContinue).Count)"
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $dir).Replace('{{COUNT}}', "$Files").Replace('{{EXE}}', "$guestTarget\codewiki.exe"))
+'@).Replace('{{DIR}}', $dir).Replace('{{COUNT}}', "$Files").Replace('{{EXE}}', "$guestTarget\codelore.exe"))
         $line = { param($key) if ($run.Output -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
         $seconds = if ((& $line "update seconds") -match '^[\d\.]+$') { [double](& $line "update seconds") } else { -1 }
         $peak = if ((& $line "update peak MB") -match '^\d+$') { [int](& $line "update peak MB") } else { -1 }
@@ -7991,22 +8369,22 @@ $global:LASTEXITCODE = 0
         $limits = @(@($(if ($BudgetSeconds -gt 0) { "within $BudgetSeconds s" }), $(if ($BudgetMb -gt 0) { "in at most $BudgetMb MB of memory" })) | Where-Object { $_ }) -join " and "
         Add-Result -Id $Id -Title $Title -Expect "update of $Files files finishes with exit 0$(if ($limits) { " $limits" } else { ' (no budget set: the time and the memory are recorded)' })" `
             -Status $status -Output $run.Output `
-            -Observed "$Files source files in folders of 50 (each importing two lower ones), src/index.ts re-exporting all of them and $([int][math]::Floor($Files / 4)) test files importing it; 'codewiki update' exit $exit in $seconds s with a peak of $peak MB ($(& $line 'files written')); $(& $line 'notes') notes written; budget: $(if ($limits) { $limits } else { 'none: set -ScanBudgetSeconds from the time measured on the fixed build' })"
+            -Observed "$Files source files in folders of 50 (each importing two lower ones), src/index.ts re-exporting all of them and $([int][math]::Floor($Files / 4)) test files importing it; 'codelore update' exit $exit in $seconds s with a peak of $peak MB ($(& $line 'files written')); $(& $line 'notes') notes written; budget: $(if ($limits) { $limits } else { 'none: set -ScanBudgetSeconds from the time measured on the fixed build' })"
     } finally {
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir' -ErrorAction SilentlyContinue" | Out-Null
     }
 }
 
-Test-Case "SC1" "A large TypeScript repository is scanned in time" "codewiki update of $ScanFiles source files, a barrel and a quarter as many tests finishes, within the budget when there is one" {
+Test-Case "SC1" "A large TypeScript repository is scanned in time" "codelore update of $ScanFiles source files, a barrel and a quarter as many tests finishes, within the budget when there is one" {
     Invoke-ScanSizeCase -Id "SC1" -Title "A large TypeScript repository is scanned in time" -Files $ScanFiles -BudgetSeconds $ScanBudgetSeconds
 }
 
-Test-Case "SC4" "A repository whose tests all reach every file is synced in little memory" "codewiki update of $ScanMemoryFiles source files, a barrel and a quarter as many tests that import it finishes in at most $ScanMemoryBudgetMb MB" {
+Test-Case "SC4" "A repository whose tests all reach every file is synced in little memory" "codelore update of $ScanMemoryFiles source files, a barrel and a quarter as many tests that import it finishes in at most $ScanMemoryBudgetMb MB" {
     Invoke-ScanSizeCase -Id "SC4" -Title "A repository whose tests all reach every file is synced in little memory" -Files $ScanMemoryFiles -BudgetMb $ScanMemoryBudgetMb
 }
 
 # ---------------------------------------------------------------- SC2, a file deleted while a sync reads the repository
-# Sentry CODEWIKI-Q (after 0.9.1, fixed in 323e1ad, crates\cw-parse\src\scan.rs): `codewiki update` and
+# Sentry CODEWIKI-Q (after 0.9.1, fixed in 323e1ad, crates\cw-parse\src\scan.rs): `codelore update` and
 # the backend's update list the repository's files once and read them in sorted path order, which
 # takes long on a big repository; a file deleted in between made the update fail with "I/O error at
 # <path>: The system cannot find the file specified. (os error 2)". Now a listed file that is not
@@ -8014,7 +8392,7 @@ Test-Case "SC4" "A repository whose tests all reach every file is synced in litt
 #
 # The case does not wait for luck. guest\scan-race.ps1 builds the repository (src\aa_slow with many
 # mid-size files, read first; src\lib.rs; src\zz_late with 50 small files, read last), starts
-# `codewiki update` there, deletes src\zz_late once the update has run for three seconds (the listing is
+# `codelore update` there, deletes src\zz_late once the update has run for three seconds (the listing is
 # done within the first second, the reading of aa_slow is far from done), and waits for it to end. What
 # the case decides: exit 0, no "I/O error" in the output, no note that names a zz_late file. A control
 # repository of the zz_late files alone shows that such notes are made when the files are there. The
@@ -8051,7 +8429,7 @@ function Invoke-ScanRaceCase {
     try {
         Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\scan-race.ps1") -GuestDirectory $script:Vm.GuestDir
         $raceArguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\scan-race.ps1",
-            "-Dir", $dir, "-Exe", "$guestTarget\codewiki.exe", "-Files", "$raceFiles", "-Kilobytes", "$raceKilobytes", "-Late", "$raceLate", "-DeleteAfterSec", "$raceDeleteAfter")
+            "-Dir", $dir, "-Exe", "$guestTarget\codelore.exe", "-Files", "$raceFiles", "-Kilobytes", "$raceKilobytes", "-Late", "$raceLate", "-DeleteAfterSec", "$raceDeleteAfter")
         if ($ReplaceWithFolder) { $raceArguments += "-ReplaceWithFolder" }
         $run = Invoke-GuestExe -TimeoutSec 1800 -Exe $powershell -Arguments $raceArguments
         $text = "$($run.Stdout)`n$($run.Stderr)".Trim()
@@ -8088,10 +8466,10 @@ function Invoke-ScanRaceCase {
         Invoke-GuestScript -Script "Remove-Item -Recurse -Force '$dir', '$dir-control' -ErrorAction SilentlyContinue" | Out-Null
     }
 }
-Test-Case "SC2" "A file deleted while a sync reads the repository" "codewiki update on a repository whose last files are deleted while it reads the first ones ends with exit 0, with no I/O error, and writes no note for the deleted files" {
+Test-Case "SC2" "A file deleted while a sync reads the repository" "codelore update on a repository whose last files are deleted while it reads the first ones ends with exit 0, with no I/O error, and writes no note for the deleted files" {
     Invoke-ScanRaceCase -Id "SC2" -Title "A file deleted while a sync reads the repository" -Expect "exit 0, no I/O error, no note for the deleted zz_late files" -Done "deleted"
 }
-Test-Case "SC3" "A file replaced by a folder while a sync reads the repository" "codewiki update on a repository whose last files each become a folder of the same name while it reads the first ones ends with exit 0, with no I/O error, and writes no note for those files" {
+Test-Case "SC3" "A file replaced by a folder while a sync reads the repository" "codelore update on a repository whose last files each become a folder of the same name while it reads the first ones ends with exit 0, with no I/O error, and writes no note for those files" {
     Invoke-ScanRaceCase -Id "SC3" -Title "A file replaced by a folder while a sync reads the repository" -Expect "exit 0, no I/O error, no note for the zz_late files that folders replaced" -Done "replaced by folders" -ReplaceWithFolder
 }
 
@@ -8102,13 +8480,13 @@ Test-Case "SC3" "A file replaced by a folder while a sync reads the repository" 
 # (the app's log: WARN ... Opening note: not found: note ...). Fixed in dc9285b and 5c952f8: the app's
 # five-second status poll sees the backend's notes_rev move and reads the note list again, logging at
 # Info "the note list was read again: N notes (M before)"; and the backend notices a vault written
-# without it (`codewiki update` on the command line) by the size and time of obsidian\.codewiki\notes.jsonl.
+# without it (`codelore update` on the command line) by the size and time of obsidian\.codelore\notes.jsonl.
 # A re-read waits while the app is idle (efficiency mode: the window lost the focus for 30 s), and
 # these cases keep the app in front with the focus.
 #
 # A small repository with three workflow files (alpha, beta, gamma: three notes "CI Workflow (x.yml)" in
 # the sidebar's Operations folder), the app on the note of alpha. SY1 deletes beta.yml and syncs the
-# way the bridge does, through the backend; SY2 deletes gamma.yml and runs the installed `codewiki
+# way the bridge does, through the backend; SY2 deletes gamma.yml and runs the installed `codelore
 # update` in the folder, with no backend involved. Each case builds a repository of its own.
 # The script decides that (a) within 20 s of the sync's end the app's log has the new line, and (b)
 # after the removed note's whole title is typed in the palette and Enter pressed, the log has no
@@ -8205,7 +8583,7 @@ function Invoke-SyCase {
         Start-GuestApp -Arguments $dir, $open
         [void](Wait-AppPage -Kind "note $open" -TimeoutSec 20)
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
         Wait-ScreenSettled -TimeoutSec 3
@@ -8256,7 +8634,7 @@ $lines | Select-Object -Last 5
         # Whatever Enter opened, the next case starts clean.
         Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
         $ok = [bool]$line -and $stale.Count -eq 0
-        $syncText = if ($Way -eq "bridge") { "POST /v1/repos/<id>/update with the token of backend.json, as the MCP bridge calls it" } else { "the installed 'codewiki update' in the repository folder, no backend asked" }
+        $syncText = if ($Way -eq "bridge") { "POST /v1/repos/<id>/update with the token of backend.json, as the MCP bridge calls it" } else { "the installed 'codelore update' in the repository folder, no backend asked" }
         Add-Result -Id $Id -Title $Title -Expect $expect `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken -Output ($sync.Output + "`n" + ($stale -join "`n")) `
             -Observed "repository '$Name' with the workflow notes alpha, beta and gamma, the app open on '$open' with the sidebar shown; $Removed.yml deleted and synced by ${syncText}; (a) the app's log had 'the note list was read again' within 20 s of the sync's end: $([bool]$line)$(if ($counts) { " ($counts)" }); (b) after '$gone' was typed in the palette and Enter pressed the log has $($stale.Count) lines 'not found: note' since before the sync$(if ($stale.Count) { " (the first: $($stale[0]))" }); the sidebar's part of the screen changed $(Format-Share $changed) between the first and third pictures (recorded, not judged); read the screenshots in order: 1 the sidebar before the sync, the Operations folder open with three rows 'CI Workflow' (alpha, beta, gamma); 2 the palette with 'CI Workflow' typed, three CI Workflow rows offered; 3 the sidebar after the sync, no row for $Removed.yml and the other two rows still there, the rows below it moved up; 4 the palette with the whole title '$gone' typed: the removed note is not offered (on 0.9.1 it is the first row); 5 what Enter opened, no banner saying the note was not found"
@@ -8272,7 +8650,7 @@ Test-Case "SY1" "A sync through the backend while the app shows the repository" 
     Invoke-SyCase -Id "SY1" -Title "A sync through the backend while the app shows the repository" -Name "sync-bridge" -Removed "beta" -Way "bridge"
 }
 
-Test-Case "SY2" "A sync on the command line while the app shows the repository" "after 'codewiki update' in the folder removes a note, the app reads its note list again within 20 s and the palette no longer opens the removed note" {
+Test-Case "SY2" "A sync on the command line while the app shows the repository" "after 'codelore update' in the folder removes a note, the app reads its note list again within 20 s and the palette no longer opens the removed note" {
     Invoke-SyCase -Id "SY2" -Title "A sync on the command line while the app shows the repository" -Name "sync-cli" -Removed "gamma" -Way "cli"
 }
 
@@ -8355,7 +8733,7 @@ $text = Get-ChildItem $vault -Recurse -File -Filter 'Text Module.md' | Select-Ob
 "math has the tests section: $(if ($math) { (Get-Content $math.FullName -Raw).Contains('## What the tests protect') } else { $false })"
 "text has the tests section: $(if ($text) { (Get-Content $text.FullName -Raw).Contains('## What the tests protect') } else { $false })"
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $tnDir).Replace('{{TOOLS}}', $script:Vm.GuestDir).Replace('{{MCP}}', "$guestTarget\codewiki-mcp.exe")
+'@).Replace('{{DIR}}', $tnDir).Replace('{{TOOLS}}', $script:Vm.GuestDir).Replace('{{MCP}}', "$guestTarget\codelore-mcp.exe")
     $text = $made.Output + "`n" + $explained.Output
     $line = { param($key) if ($text -match "(?m)^${key}: (.*)$") { $Matches[1].Trim() } else { "" } }
     $script:tnNames = @{
@@ -8391,7 +8769,7 @@ function Show-DemoPage {
     Start-GuestApp -Arguments $Dir, $View
     $line = Wait-AppPage -Kind $Kind -TimeoutSec 25 -AndFilled $(if ($Diagrams) { "diagrams" } else { "" }) -PassThru
     Hold-For 1.5 -Reason "the page's entrance animation"
-    $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width $Width -Height 688
+    $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width $Width -Height 688
     if (-not $info) { throw "the app has no window" }
     if ($Notches) {
         Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
@@ -8479,7 +8857,7 @@ Test-Case "TN1" "The notes about tests, in the app" "the suite note, a tested co
         $taken += $page.Shot; $drawn += "To explain: $($page.Drawn)"
         $queue = Invoke-GuestScript -TimeoutSec 300 -Script (@'
 (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '{{TOOLS}}\mcp-tool.ps1' -Mcp '{{MCP}}' -Repo '{{DIR}}' -Tool list_waiting_notes -Arguments '{{ARGS}}' 2>&1 | ForEach-Object { "$_" }) -join "`n"
-'@).Replace('{{TOOLS}}', $script:Vm.GuestDir).Replace('{{MCP}}', "$guestTarget\codewiki-mcp.exe").Replace('{{DIR}}', $tnDir).Replace('{{ARGS}}', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"files":["src/text.rs"],"limit":5}')))
+'@).Replace('{{TOOLS}}', $script:Vm.GuestDir).Replace('{{MCP}}', "$guestTarget\codelore-mcp.exe").Replace('{{DIR}}', $tnDir).Replace('{{ARGS}}', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"files":["src/text.rs"],"limit":5}')))
         $incompleteListed = $queue.Output -match "What the tests protect"
         $ok = (-not ($drawn | Where-Object { $_ -match ": False$" })) -and $tn.MathTestedBy -and $tn.MathTests -and -not $tn.TextTests -and [bool]$opened -and $incompleteListed
         Add-Result -Id "TN1" -Title "The notes about tests, in the app" -Expect "every page drawn; the code note holds 'Tested by' and 'What the tests protect'; the Tests page's link opens the suite note; the queue names the note without its tests section" `
@@ -8525,7 +8903,7 @@ Test-Case "CN1" "The notes about CI, in the app" "the workflow note's Jobs flowc
         Start-GuestApp -Arguments $tnDir, "_HOME"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
         Wait-ScreenSettled -TimeoutSec 3
         Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
@@ -8667,7 +9045,7 @@ Test-Case "PF1" "A diagram stays drawn after a zoom and after a theme change" "w
 
 # PF2: a note titled like the query is listed first, by the command line and by the toolbar's
 # search (before PR #21 the exact title came behind other hits).
-Test-Case "PF2" "A note titled like the query is listed first" "'codewiki search' with a workflow note's whole title lists that note first, and the toolbar's search opens it with Down and Enter" {
+Test-Case "PF2" "A note titled like the query is listed first" "'codelore search' with a workflow note's whole title lists that note first, and the toolbar's search opens it with Down and Enter" {
     Initialize-TnDemo
     $tn = $script:tnNames
     $panesBefore = Get-GuestPanes
@@ -8685,14 +9063,14 @@ foreach ($query in '{{RELEASE}}', '{{GUIDE}}') {
     "hits of '$query': $($keys.Count)"
 }
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $tnDir).Replace('{{EXE}}', "$guestTarget\codewiki.exe").Replace('{{RELEASE}}', $tn.Release).Replace('{{GUIDE}}', $tn.Guide)
+'@).Replace('{{DIR}}', $tnDir).Replace('{{EXE}}', "$guestTarget\codelore.exe").Replace('{{RELEASE}}', $tn.Release).Replace('{{GUIDE}}', $tn.Guide)
         $releaseFirst = $run.Output -match [regex]::Escape("first hit of '$($tn.Release)': ") + "[^\r\n]*" + [regex]::Escape($tn.Release)
         $guideFirst = $run.Output -match [regex]::Escape("first hit of '$($tn.Guide)': ") + "[^\r\n]*" + [regex]::Escape($tn.Guide)
         Stop-GuestApp
         Start-GuestApp -Arguments $tnDir, "_HOME"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         $x, $y = Get-LayoutPoint -Info $info -Name "searchField"
         Send-RestedClick -X $x -Y $y; Wait-ScreenSettled -TimeoutSec 1
         Send-Text $tn.Release; Wait-ScreenSettled -TimeoutSec 3
@@ -8722,7 +9100,7 @@ $global:LASTEXITCODE = 0
 # note "From Push to Release" has a flowchart; the word "flowchart" stands nowhere else in that wiki,
 # so on 0.9.1 the search for it answers with the diagram's source, and now with no such hit. The
 # second query is a file name that the diagram's nodes hold too.
-Test-Case "SN1" "A diagram's source is no search text" "'codewiki search' in a wiki with a flowchart lists no hit whose text is the diagram's source, for 'flowchart' and for 'release.yml'" {
+Test-Case "SN1" "A diagram's source is no search text" "'codelore search' in a wiki with a flowchart lists no hit whose text is the diagram's source, for 'flowchart' and for 'release.yml'" {
     Initialize-TnDemo
     try {
         $run = Invoke-GuestScript -TimeoutSec 300 -Script (@'
@@ -8738,7 +9116,7 @@ foreach ($query in 'flowchart', 'release.yml') {
     $raw | Select-Object -First 2 | ForEach-Object { "raw text: $_" }
 }
 $global:LASTEXITCODE = 0
-'@).Replace('{{DIR}}', $tnDir).Replace('{{EXE}}', "$guestTarget\codewiki.exe")
+'@).Replace('{{DIR}}', $tnDir).Replace('{{EXE}}', "$guestTarget\codelore.exe")
         $read = { param($key) if ($run.Output -match "(?m)^$([regex]::Escape($key)): (\d+)") { [int]$Matches[1] } else { -1 } }
         $with = & $read "notes with a diagram"
         $rawFlow = & $read "diagram source in the hits of 'flowchart'"
@@ -8748,7 +9126,7 @@ $global:LASTEXITCODE = 0
         $why = if ($with -lt 1) { "the demo wiki has no note with a diagram, so the case proves nothing: " } elseif ($rawFlow -lt 0 -or $rawFile -lt 0) { "the guest script printed no result: " } else { "" }
         Add-Result -Id "SN1" -Title "A diagram's source is no search text" -Expect "no hit's text holds diagram source (an arrow, a node's bracket and quote, 'flowchart LR'); 'release.yml' still has hits" `
             -Status $status -Output $run.Output `
-            -Observed "${why}notes of the demo wiki with a mermaid diagram: $with; 'codewiki --json search flowchart': $(& $read "hits of 'flowchart'") hits, $rawFlow with diagram source in their text; 'release.yml': $hitsFile hits, $rawFile with diagram source"
+            -Observed "${why}notes of the demo wiki with a mermaid diagram: $with; 'codelore --json search flowchart': $(& $read "hits of 'flowchart'") hits, $rawFlow with diagram source in their text; 'release.yml': $hitsFile hits, $rawFile with diagram source"
     } finally {
         Complete-TnCase "SN1"
     }
@@ -8829,7 +9207,7 @@ Test-Case "KY1" "Ctrl+Tab between tabs, and typeahead in a select" "Ctrl+Tab and
         Start-GuestApp -Arguments $guestRepo, "_HOME"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         $body = @(($info.Left + [int](300 * $info.Scale)), ($info.Top + [int](130 * $info.Scale)), [int](($info.Width - 580) * $info.Scale), [int](($info.Height - 150) * $info.Scale))
         $at = { param($file) Join-Path $shots $file }
         $park = { Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17) }
@@ -8857,7 +9235,7 @@ Test-Case "KY1" "Ctrl+Tab between tabs, and typeahead in a select" "Ctrl+Tab and
         Start-GuestApp -Arguments $guestRepo, "settings:appearance"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         $cardRight = [math]::Min(1040, $info.Width / $info.Scale - 47)
         $selectX = $info.Left + [int](($cardRight - 17 - 180) * $info.Scale); $selectY = $info.Top + [int](198 * $info.Scale)
         & $park; Wait-ScreenSettled -TimeoutSec 2
@@ -8913,12 +9291,12 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
         Start-GuestApp -Arguments $guestRepo, "edit:$noteName"
         Wait-AppPage -TimeoutSec 15
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $info) { throw "the app has no window" }
         $screenWidth = $info.Screen.Width
         $measure = {
             param($label)
-            $info = Get-GuestWindowInfo "codewiki-app"
+            $info = Get-GuestWindowInfo "codelore-app"
             Send-Click -X ($info.Left + [int]($info.Width - 120 * $info.Scale)) -Y ($info.Top + [int](300 * $info.Scale))
             Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
             Wait-ScreenSettled -TimeoutSec 2
@@ -8942,7 +9320,7 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
         $taken += $narrow.Shots
         $wideBy = "a window of 1400 px"
         if ($screenWidth -ge 1432) {
-            $info = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 1400 -Height 688
+            $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 1400 -Height 688
             Wait-ScreenSettled -TimeoutSec 3
         } else {
             # A screen of 1024 px has no room for a wider window: hide both panes instead.
@@ -8973,7 +9351,7 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
 # without the focus, and with no pointer over it, for 30 s (UNFOCUSED_GRACE in efficiency.rs). The
 # focus, the window back on screen, the pointer over the window, or a press of a button on the tray
 # icon wake it at once; a press on the tray icon keeps it awake for 10 s (TRAY_GRACE). The backend,
-# codewiki.exe, keeps Normal priority, also when the app starts it while idle (a child inherits the
+# codelore.exe, keeps Normal priority, also when the app starts it while idle (a child inherits the
 # idle priority, so the app names NORMAL_PRIORITY_CLASS for it) and after an update's relaunch.
 #
 # What the script decides is what a program can read: the priority class and EcoQoS of the app and
@@ -8981,7 +9359,7 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
 # GetPriorityClass, and GetProcessInformation with ProcessPowerThrottling, EcoQoS being the flag
 # PROCESS_POWER_THROTTLING_EXECUTION_SPEED in its control and state masks). That the animations stand
 # still is not checked here: a page at rest does not move while awake either, so no picture shows it
-# (the pictures of the idle window show that it stays drawn whole). The rig does not set CODEWIKI_BACKDROP_DRIFT, which keeps
+# (the pictures of the idle window show that it stays drawn whole). The rig does not set CODELORE_BACKDROP_DRIFT, which keeps
 # the animations running while idle (motion.rs) and changes nothing else (priority and EcoQoS are
 # set either way): in these cases the animations stand still while the app is idle, as for a user.
 #
@@ -8993,10 +9371,10 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
 # not stretch with -Pace.
 function Get-GuestEfficiency {
     param(
-        [string[]]$Name = @("codewiki-app", "codewiki"),
+        [string[]]$Name = @("codelore-app", "codelore"),
         # Wait until the first process named -Of is "idle" (Idle priority and EcoQoS) or "normal".
         [ValidateSet("", "idle", "normal")][string]$Until = "",
-        [string]$Of = "codewiki-app",
+        [string]$Of = "codelore-app",
         [double]$TimeoutSec = 0,
         [string]$What = ""
     )
@@ -9014,8 +9392,8 @@ function Get-GuestEfficiency {
     if ($Until) { Write-Timing -Kind wait -What $(if ($What) { $What } else { "$Of is $Until" }) -Sec $state.seconds -Deadline $limit -Met $state.reached }
     [pscustomobject]@{
         Reached = [bool]$state.reached; Seconds = [double]$state.seconds; Programs = $programs
-        App = @($programs | Where-Object { $_.name -eq "codewiki-app" } | Select-Object -First 1)[0]
-        Backends = @($programs | Where-Object { $_.name -eq "codewiki" })
+        App = @($programs | Where-Object { $_.name -eq "codelore-app" } | Select-Object -First 1)[0]
+        Backends = @($programs | Where-Object { $_.name -eq "codelore" })
     }
 }
 
@@ -9066,7 +9444,7 @@ Test-Case "EF1" "Efficiency mode: in front, minimized, restored" "in front with 
         $at = Send-TitleBarClick "minimize"
         $screen = Get-GuestScreenSize
         Move-Pointer -X ($screen.Width - 4) -Y ($screen.Height - 4)
-        $minimized = Get-GuestWindowInfo "codewiki-app"
+        $minimized = Get-GuestWindowInfo "codelore-app"
         $min = Get-GuestEfficiency -Until idle -TimeoutSec 5 -What "the minimized app is Idle with EcoQoS"
         $taken += Shot "efficiency-minimized"
         & $check "minimized: the click on the title bar's button at $at minimized the window" ($minimized -and $minimized.Minimized) (Format-Window $minimized)
@@ -9077,10 +9455,10 @@ Test-Case "EF1" "Efficiency mode: in front, minimized, restored" "in front with 
         # flyout for the next seconds (in the 0.10.0 full pass EF2's clicks on the tray icon hit it).
         # Back: Alt+Tab, as W2 does it, and again when the first one did not bring it.
         Send-Keys "alt+tab"; Wait-ScreenSettled -TimeoutSec 4
-        $restored = Get-GuestWindowInfo "codewiki-app"
+        $restored = Get-GuestWindowInfo "codelore-app"
         if ($restored -and $restored.Minimized) {
             Send-Keys "alt+tab"; Wait-ScreenSettled -TimeoutSec 4
-            $restored = Get-GuestWindowInfo "codewiki-app"
+            $restored = Get-GuestWindowInfo "codelore-app"
         }
         $woke = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "the restored app is at Normal priority"
         Move-PointerToPage $restored
@@ -9090,7 +9468,7 @@ Test-Case "EF1" "Efficiency mode: in front, minimized, restored" "in front with 
         $verdict = Get-EfficiencyVerdict $checks
         Add-Result -Id "EF1" -Title "Efficiency mode: in front, minimized, restored" -Expect "Normal in front; Idle with EcoQoS minimized; the backend always Normal; Normal again restored" `
             -Status $verdict.Status -Shots $taken -Output $verdict.Text `
-            -Observed "$($verdict.Text); read the screenshots in order: 1 the app in front on Home with its page drawn; 2 the app minimized: no CodeWiki window on the screen, its button in the taskbar; 3 the window back where it was, the page drawn and not frozen half way through an entrance (the animations stood still while it was minimized and run again); no CODEWIKI_BACKDROP_DRIFT is set, so the animations are still while idle"
+            -Observed "$($verdict.Text); read the screenshots in order: 1 the app in front on Home with its page drawn; 2 the app minimized: no CodeLore window on the screen, its button in the taskbar; 3 the window back where it was, the page drawn and not frozen half way through an entrance (the animations stood still while it was minimized and run again); no CODELORE_BACKDROP_DRIFT is set, so the animations are still while idle"
     } finally {
         Stop-GuestApp
     }
@@ -9112,7 +9490,7 @@ Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "w
         & $check "in front: the app is Normal without EcoQoS" $front.Reached (Format-Efficiency $front.App)
         # c. The title bar's close button hides the window; the app stays in the tray.
         $at = Send-TitleBarClick "close"
-        $hiddenWindow = Get-GuestWindowInfo "codewiki-app"
+        $hiddenWindow = Get-GuestWindowInfo "codelore-app"
         $hidden = Get-GuestEfficiency -Until idle -TimeoutSec 5 -What "the app hidden in the tray is Idle with EcoQoS"
         $taken += Shot "efficiency-hidden-in-tray"
         & $check "hidden: the click on the close button at $at left no window on screen" (-not $hiddenWindow) $(if ($hiddenWindow) { Format-Window $hiddenWindow } else { "no window on screen" })
@@ -9125,7 +9503,7 @@ Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "w
         $menuAwake = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "a right click on the tray icon wakes the app"
         $taken += Shot "efficiency-tray-menu-awake"
         Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
-        $stillHidden = -not (Get-GuestWindowInfo "codewiki-app")
+        $stillHidden = -not (Get-GuestWindowInfo "codelore-app")
         $again = Get-GuestEfficiency -Until idle -TimeoutSec 16 -What "the app is idle again after the tray's 10 s"
         $afterPress = [math]::Round(((Get-Date) - $pressedAt).TotalSeconds, 1)
         & $check "tray: the right click at ($($icon.X),$($icon.Y)) woke the app (Normal without EcoQoS) within 5 s" $menuAwake.Reached "after $($menuAwake.Seconds) s of looking: $(Format-Efficiency $menuAwake.App)"
@@ -9134,7 +9512,7 @@ Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "w
         # A left click shows the window: awake, in front.
         $icon = Send-GuestTrayClick -Button left
         $shown = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "a left click on the tray icon wakes the app"
-        $info = Get-GuestWindowInfo "codewiki-app"
+        $info = Get-GuestWindowInfo "codelore-app"
         Move-PointerToPage $info
         $taken += Shot "efficiency-tray-click-shown"
         & $check "tray: the left click at ($($icon.X),$($icon.Y)) showed the window" ($info -and -not $info.Minimized) (Format-Window $info)
@@ -9142,7 +9520,7 @@ Test-Case "EF2" "Efficiency mode: closed to the tray, woken by the tray icon" "w
         $verdict = Get-EfficiencyVerdict $checks
         Add-Result -Id "EF2" -Title "Efficiency mode: closed to the tray, woken by the tray icon" -Expect "Idle with EcoQoS in the tray; Normal after a press on the tray icon, Idle again within 16 s; Normal with the window shown by a left click" `
             -Status $verdict.Status -Shots $taken -Output $verdict.Text `
-            -Observed "$($verdict.Text); read the screenshots in order: 1 no CodeWiki window on the screen (the app is in the tray; the first time, Windows' notification 'CodeWiki is still running' may show); 2 the app's tray menu open over the taskbar's corner, its rows from the greyed status lines down to Quit, the window still hidden; 3 the window back in front after the left click, the page drawn"
+            -Observed "$($verdict.Text); read the screenshots in order: 1 no CodeLore window on the screen (the app is in the tray; the first time, Windows' notification 'CodeLore is still running' may show); 2 the app's tray menu open over the taskbar's corner, its rows from the greyed status lines down to Quit, the window still hidden; 3 the window back in front after the left click, the page drawn"
     } finally {
         Stop-GuestApp
         try { Close-GuestTrayFlyout } catch { }
@@ -9161,14 +9539,14 @@ Test-Case "EF3" "Efficiency mode: no focus for 30 s, a backend started while idl
         Start-GuestApp -Arguments $guestRepo, "home:"
         [void](Wait-AppPage -TimeoutSec 20)
         Hold-For 1.5 -Reason "the page's entrance animation"
-        $window = Set-GuestWindowClient -ProcessName "codewiki-app" -Left 16 -Top 12 -Width 992 -Height 688
+        $window = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
         if (-not $window) { throw "the app has no window" }
         $front = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "the app in front is at Normal priority"
         & $check "in front: the app is Normal without EcoQoS" $front.Reached (Format-Efficiency $front.App)
         # d. The taskbar takes the focus; the pointer stays on the taskbar, away from the app's window.
         Send-Click -X 60 -Y ([int](($window.Free.Bottom + $window.Screen.Height) / 2))
         $lostAt = Get-Date
-        $info = Get-GuestWindowInfo "codewiki-app"
+        $info = Get-GuestWindowInfo "codelore-app"
         & $check "unfocused: the click on the taskbar took the focus and left the window on screen" ($info -and -not $info.Minimized -and -not $info.Foreground) $(if ($info) { "on screen, minimized $($info.Minimized), in front $($info.Foreground)" } else { "no window on screen" })
         Hold-For 20 -Exact -Reason "EF3: the window has been without the focus and the pointer for 20 s; the grace is 30 s (UNFOCUSED_GRACE in efficiency.rs), so the app must still be awake"
         $awake = Get-GuestEfficiency
@@ -9200,7 +9578,7 @@ Test-Case "EF3" "Efficiency mode: no focus for 30 s, a backend started while idl
         Move-Pointer -X ($window.Left + [int]($window.Width / 2)) -Y ($window.Top + [int]($window.Height / 2))
         $woke = Get-GuestEfficiency -Until normal -TimeoutSec 5 -What "the pointer over the window wakes the app"
         $taken += Shot "efficiency-pointer-woken"
-        $after = Get-GuestWindowInfo "codewiki-app"
+        $after = Get-GuestWindowInfo "codelore-app"
         & $check "pointer: the app is Normal without EcoQoS within 5 s of the pointer moving over its window (no click)" $woke.Reached "after $($woke.Seconds) s of looking: $(Format-Efficiency $woke.App)"
         & $check "pointer: the window still has no focus (the pointer woke it, not the focus)" ($after -and -not $after.Foreground) $(if ($after) { "in front $($after.Foreground)" } else { "no window on screen" })
         $verdict = Get-EfficiencyVerdict $checks
@@ -9277,7 +9655,7 @@ if ($GuideShots) {
 
 
 # ---------------------------------------------------------------- SE, a stand-in embedding server
-# CodeWiki runs no model: it asks a server for vectors (README, Search). The
+# CodeLore runs no model: it asks a server for vectors (README, Search). The
 # stand-in is guest\embed-server.ps1, which lists one model and answers
 # POST /v1/embeddings with small deterministic vectors. It is chosen as the
 # llama.cpp server (llamacpp.url), because that is the embedder that refuses a
@@ -9388,7 +9766,7 @@ $hits = @($parsed)
         # A Test result under the model list, taken after the case has judged what it needs (a Test click
         # before it left the reembed nothing to do). The provider is Llama / llama.cpp, served by the
         # stand-in guest\embed-server.ps1: no real model server runs in this pass.
-        $info = Get-GuestWindowInfo "codewiki-app"
+        $info = Get-GuestWindowInfo "codelore-app"
         if ($info) {
             # The Test button spans about y 710-744 (its centre is 727) in this build, and the page now
             # fits the window: no scroll and no thumb drag (0.9.1's click at y 746 hit the card below
@@ -9443,7 +9821,7 @@ Test-Case "SR1" "The embedding server comes back by itself" "with the stand-in s
     $reachable = $models.Output -match '"reachable":\s*true'
     Add-Result -Id "SR1" -Title "The embedding server comes back by itself" -Expect "the backend says the stopped server does not answer; the log says 'toast embed-server' after the stand-in starts; the server answers again" `
         -Status $(if ($toldDown -and $toast -and $reachable) { "pass" } else { "fail" }) -Shots @($down, $sheet) -Output ("stand-in's /v1/models: $listing`n" + $models.Output + "`n" + ($lines -join "`n")) `
-        -Observed "the stand-in stopped and the app started on Settings > Semantic search; the backend then said the server does not answer: $toldDown; the stand-in started again: the app's log says toast 'embed-server' $toast; the backend reaches the server: $reachable; read the first screenshot: a warning that ends 'CodeWiki tries again on its own.' with Refresh; the contact sheet: the toast 'Connected to llama.cpp' and a Model list instead of the text field"
+        -Observed "the stand-in stopped and the app started on Settings > Semantic search; the backend then said the server does not answer: $toldDown; the stand-in started again: the app's log says toast 'embed-server' $toast; the backend reaches the server: $reachable; read the first screenshot: a warning that ends 'CodeLore tries again on its own.' with Refresh; the contact sheet: the toast 'Connected to llama.cpp' and a Model list instead of the text field"
     Stop-GuestApp
     if ($Only -and $Only -notcontains "SE2") {
         Set-GuestEmbedder -Provider "local" | Out-Null
@@ -10147,7 +10525,7 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $folder = '{{FOLDER}}'
 $downloads = '{{HOME}}\Downloads\llamacpp'
-$releases = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'codewiki-vm-test' } 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10'
+$releases = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'codelore-vm-test' } 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10'
 $asset = $null
 $tag = ''
 foreach ($release in $releases) {
@@ -10600,7 +10978,7 @@ Test-Case "K1" "Uninstall while the app runs" "processes stopped; programs, PATH
     $probe = Get-Probe "uninstalled"
     $left = @($probe.install.files | Where-Object { $_ } | ForEach-Object { $_.path })
     $problems = @()
-    if ($probe.processes.Count) { $problems += "$($probe.processes.Count) CodeWiki processes still run" }
+    if ($probe.processes.Count) { $problems += "$($probe.processes.Count) CodeLore processes still run" }
     if ($left | Where-Object { $_ -like "*.exe" }) { $problems += "programs left behind" }
     if ($probe.userPath.targetCount) { $problems += "PATH entry left" }
     if ($probe.shortcut) { $problems += "shortcut left" }
@@ -10622,11 +11000,11 @@ Test-Case "K2" "Reinstall, then uninstall with -PurgeData" "the data and setting
     $ok = $dataLeft -eq 0 -and $prefsLeft.Count -eq 0 -and $run.ExitCode -eq 0 -and $install.ExitCode -eq 0
     Add-Result -Id "K2" -Title "Reinstall, then uninstall with -PurgeData" -Expect "the data and settings folders are removed" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Output ($install.Stdout + "`n" + $install.Stderr + "`n" + $run.Stdout + "`n" + $run.Stderr).Trim() `
-        -Observed "install exit $($install.ExitCode), uninstall exit $($run.ExitCode); files left in %LOCALAPPDATA%\CodeWiki: $dataLeft; left in %APPDATA%\CodeWiki: $(if ($prefsLeft) { $prefsLeft -join ', ' } else { 'nothing' })"
+        -Observed "install exit $($install.ExitCode), uninstall exit $($run.ExitCode); files left in %LOCALAPPDATA%\CodeLore: $dataLeft; left in %APPDATA%\CodeLore: $(if ($prefsLeft) { $prefsLeft -join ', ' } else { 'nothing' })"
 }
 
 # ---------------------------------------------------------------- IS, the setup program
-# The setup program (scripts\setup\codewiki.iss) installs per user, runs
+# The setup program (scripts\setup\codelore.iss) installs per user, runs
 # install.ps1 from the package it carries, and uninstalls through the
 # uninstall.ps1 it installed. Each case starts from no installation and puts
 # the guest back to none, so that the next case, and U2 after them, find what
@@ -10634,46 +11012,74 @@ Test-Case "K2" "Reinstall, then uninstall with -PurgeData" "the data and setting
 # IS5 and IS6, which make an install.cmd installation first.
 $setupEntryKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{7DEA7959-917F-46EC-80A8-625E2A9B24F5}_is1'
 $setupHold = "$($script:Vm.GuestDir)\hold"
-$setupShortcut = "$guestHome\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\CodeWiki.lnk"
+$setupShortcut = "$guestHome\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\CodeLore.lnk"
 
 # What is in the guest of the installation the setup program makes, one
 # "name=value" line each, as a table. Lower-case names; the Apps entry's
 # values are e_DisplayName and so on.
+# Everything under both names is read: "lnk", "run", "datadir", "prefsdir", "aumid" are CodeLore's, the
+# same with "old" at the end (lnkold, runold, datadirold, prefsdirold, aumidold) are CodeWiki's. The
+# folder is $guestTarget, which is Programs\CodeWiki while a case runs over an older install.
 function Get-SetupState {
     $run = Invoke-GuestScript -TimeoutSec 180 -Script (@'
 $t = '{{TARGET}}'
 $key = '{{KEY}}'
 "folder=$(Test-Path -LiteralPath $t)"
+"folderold=$(Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs\CodeWiki'))"
+"foldernew=$(Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs\CodeLore'))"
 $names = @()
 if (Test-Path -LiteralPath $t) { $names = @(Get-ChildItem -LiteralPath $t -Force | ForEach-Object { $_.Name }) }
 "names=$($names -join '|')"
 $user = [Environment]::GetEnvironmentVariable('Path', 'User')
 $same = @($user -split ';' | Where-Object { $_ -and $_.Trim().TrimEnd('\').ToLowerInvariant() -eq $t.TrimEnd('\').ToLowerInvariant() })
 "pathcount=$($same.Count)"
-$lnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\CodeWiki.lnk'
-"lnk=$(Test-Path -LiteralPath $lnk)"
+$startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+"lnk=$(Test-Path -LiteralPath (Join-Path $startMenu 'CodeLore.lnk'))"
+"lnkold=$(Test-Path -LiteralPath (Join-Path $startMenu 'CodeWiki.lnk'))"
+$lnkTarget = ''
+foreach ($n in 'CodeLore', 'CodeWiki') {
+    $file = Join-Path $startMenu "$n.lnk"
+    if (Test-Path -LiteralPath $file) { $lnkTarget += "$n.lnk -> " + (New-Object -ComObject WScript.Shell).CreateShortcut($file).TargetPath + '; ' }
+}
+"lnktarget=$lnkTarget"
 $entry = $null
 if (Test-Path -LiteralPath $key) { $entry = Get-ItemProperty -LiteralPath $key }
 "entry=$([bool]$entry)"
 if ($entry) {
-    foreach ($n in 'DisplayName', 'DisplayVersion', 'Publisher', 'UninstallString', 'QuietUninstallString') { "e_$n=$($entry.$n)" }
+    foreach ($n in 'DisplayName', 'DisplayVersion', 'DisplayIcon', 'Publisher', 'UninstallString', 'QuietUninstallString') { "e_$n=$($entry.$n)" }
 }
-$runValue = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).CodeWiki
-"run=$runValue"
-$data = Join-Path $env:LOCALAPPDATA 'CodeWiki'
-$prefs = Join-Path $env:APPDATA 'CodeWiki'
+$runKey = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+"run=$($runKey.CodeLore)"
+"runold=$($runKey.CodeWiki)"
+$data = Join-Path $env:LOCALAPPDATA 'CodeLore'
+$prefs = Join-Path $env:APPDATA 'CodeLore'
+$dataOld = Join-Path $env:LOCALAPPDATA 'CodeWiki'
+$prefsOld = Join-Path $env:APPDATA 'CodeWiki'
 "datadir=$(Test-Path -LiteralPath $data)"
 "prefsdir=$(Test-Path -LiteralPath $prefs)"
+"datadirold=$(Test-Path -LiteralPath $dataOld)"
+"prefsdirold=$(Test-Path -LiteralPath $prefsOld)"
 "datamarker=$(Test-Path -LiteralPath (Join-Path $data 'marker.txt'))"
 "prefsmarker=$(Test-Path -LiteralPath (Join-Path $prefs 'marker.txt'))"
-"aumid=$(Test-Path -LiteralPath 'HKCU:\Software\Classes\AppUserModelId\CodeWiki.App')"
+"datamarkerold=$(Test-Path -LiteralPath (Join-Path $dataOld 'marker.txt'))"
+"prefsmarkerold=$(Test-Path -LiteralPath (Join-Path $prefsOld 'marker.txt'))"
+$zoomFile = Join-Path $prefs 'zoom.txt'
+"zoomkept=$(if (Test-Path -LiteralPath $zoomFile) { (Get-Content -LiteralPath $zoomFile -Raw).Trim() } else { '(none)' })"
+"aumid=$(Test-Path -LiteralPath 'HKCU:\Software\Classes\AppUserModelId\CodeLore.App')"
+"aumidold=$(Test-Path -LiteralPath 'HKCU:\Software\Classes\AppUserModelId\CodeWiki.App')"
 "notifyicon=$(Test-Path -LiteralPath (Join-Path $data 'notification-icon.png'))"
-"procs=$(@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'codewiki*' }).Count)"
+"procs=$(@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'codelore*' -or $_.ProcessName -like 'codewiki*' }).Count)"
+# Every user PATH entry of either install folder, whichever folder $t is.
+$pathBoth = @($user -split ';' | Where-Object { $_ -and ($_.Trim().TrimEnd('\').ToLowerInvariant() -like '*\programs\codelore' -or $_.Trim().TrimEnd('\').ToLowerInvariant() -like '*\programs\codewiki') })
+"pathboth=$($pathBoth.Count)"
 # What a new shell would find: the machine PATH and the user PATH as stored.
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $user
-$found = Get-Command codewiki -ErrorAction SilentlyContinue
+$found = Get-Command codelore -ErrorAction SilentlyContinue
 "command=$($found.Source)"
 if ($found) { "version=$((& $found.Source --version 2>&1 | Out-String).Trim() -replace '\s+', ' ')" }
+$shim = Get-Command codewiki -ErrorAction SilentlyContinue
+"shimcommand=$($shim.Source)"
+if ($shim) { "shimversion=$((& $shim.Source --version 2>&1 | Out-String).Trim() -replace '\s+', ' ')" }
 '@).Replace('{{TARGET}}', $guestTarget).Replace('{{KEY}}', $setupEntryKey)
     $state = @{}
     foreach ($line in @($run.Output -split "`r?`n")) {
@@ -10685,32 +11091,32 @@ if ($found) { "version=$((& $found.Source --version 2>&1 | Out-String).Trim() -r
     $state
 }
 
-# What a setup-installed CodeWiki must look like. Returns the problems.
+# What a setup-installed CodeLore must look like. Returns the problems.
 function Test-SetupInstalled {
     param($State, [string]$Version)
     $problems = @()
-    foreach ($need in "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "plugins", "uninstall.ps1", "unins000.exe") {
+    foreach ($need in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "plugins", "uninstall.ps1", "unins000.exe") {
         if ($State.names -notcontains $need) { $problems += "missing $need" }
     }
     if ($State.names -contains "install.ps1") { $problems += "install.ps1 is in the folder" }
     if ($State.pathcount -ne "1") { $problems += "user PATH holds the folder $($State.pathcount) times" }
-    if ($State.lnk -ne "True") { $problems += "no Start menu shortcut" }
+    if ($State.lnk -ne "True") { $problems += "no Start menu shortcut CodeLore.lnk" }
     if ($State.entry -ne "True") {
         $problems += "no Apps entry"
     } else {
         if ($State.e_DisplayVersion -ne $Version) { $problems += "DisplayVersion is '$($State.e_DisplayVersion)'" }
-        if ($State.e_DisplayName -ne "CodeWiki") { $problems += "DisplayName is '$($State.e_DisplayName)'" }
-        if ($State.e_Publisher -ne "CodeWiki") { $problems += "Publisher is '$($State.e_Publisher)'" }
+        if ($State.e_DisplayName -ne "CodeLore") { $problems += "DisplayName is '$($State.e_DisplayName)'" }
+        if ($State.e_Publisher -ne "CodeLore") { $problems += "Publisher is '$($State.e_Publisher)'" }
         if ($State.e_QuietUninstallString -ne "`"$guestTarget\unins000.exe`" /SILENT") { $problems += "QuietUninstallString is '$($State.e_QuietUninstallString)'" }
     }
-    if ($State.version -notmatch [regex]::Escape($Version)) { $problems += "codewiki --version said '$($State.version)' (found as '$($State.command)')" }
+    if ($State.version -notmatch [regex]::Escape($Version)) { $problems += "codelore --version said '$($State.version)' (found as '$($State.command)')" }
     $problems
 }
 
 # One line of what the guest holds, for a result.
 function Format-SetupState {
     param($State)
-    "folder $($State.folder) [$($State.names -join ', ')], user PATH entries $($State.pathcount), shortcut $($State.lnk), Apps entry $($State.entry)$(if ($State.entry -eq 'True') { " (name '$($State.e_DisplayName)', version '$($State.e_DisplayVersion)', publisher '$($State.e_Publisher)')" }), Run value '$($State.run)', data folder $($State.datadir), settings folder $($State.prefsdir), CodeWiki processes $($State.procs)"
+    "folder $($State.folder) [$($State.names -join ', ')], user PATH entries $($State.pathcount), shortcut $($State.lnk) (CodeWiki.lnk $($State.lnkold)), Apps entry $($State.entry)$(if ($State.entry -eq 'True') { " (name '$($State.e_DisplayName)', version '$($State.e_DisplayVersion)', publisher '$($State.e_Publisher)')" }), Run value '$($State.run)' (CodeWiki's '$($State.runold)'), data folder $($State.datadir) (CodeWiki's $($State.datadirold)), settings folder $($State.prefsdir) (CodeWiki's $($State.prefsdirold)), notification identity $($State.aumid) (CodeWiki.App $($State.aumidold)), CodeLore and CodeWiki processes $($State.procs)"
 }
 
 # Run the setup program with switches and wait for it; the exit code is Setup's.
@@ -10757,14 +11163,14 @@ function Get-GuestLog {
     (Invoke-GuestScript -Script "Get-Content -LiteralPath '$Log' -ErrorAction SilentlyContinue").Output
 }
 
-# Every Apps entry named CodeWiki, the user's and the machine's: the path of
+# Every Apps entry named CodeLore, the user's and the machine's: the path of
 # each one's registry key, as PowerShell writes it ($setupEntryKey for the
 # setup program's).
 function Get-SetupEntryKey {
     $run = Invoke-GuestScript -Script @'
 foreach ($root in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
     Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue | ForEach-Object {
-        if ((Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue).DisplayName -eq 'CodeWiki') { "entry=$root\$($_.PSChildName)" }
+        if ((Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue).DisplayName -in 'CodeLore', 'CodeWiki') { "entry=$root\$($_.PSChildName)" }
     }
 }
 "entries read"
@@ -10793,29 +11199,42 @@ $key = '{{KEY}}'
 [System.IO.File]::WriteAllText('{{HOLD}}.release', 'release')
 Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*hold-file.ps1*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'codewiki*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'codelore*' -or $_.ProcessName -like 'codewiki*' } | Stop-Process -Force -ErrorAction SilentlyContinue
 # An uninstaller a case left waiting on one of its questions (IS9).
 Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^_?unins|^_iu' } | Stop-Process -Force -ErrorAction SilentlyContinue
 # Until what was ended has ended, at most two seconds.
 $until = (Get-Date).AddSeconds(2)
-while ((Get-Date) -lt $until -and @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'codewiki*' -or $_.ProcessName -match '^_?unins|^_iu' }).Count) { Start-Sleep -Milliseconds 100 }
-if (Test-Path -LiteralPath (Join-Path $t 'uninstall.cmd')) {
-    & "$env:SystemRoot\System32\cmd.exe" /c (Join-Path $t 'uninstall.cmd') -PurgeData | Out-Null
+while ((Get-Date) -lt $until -and @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'codelore*' -or $_.ProcessName -like 'codewiki*' -or $_.ProcessName -match '^_?unins|^_iu' }).Count) { Start-Sleep -Milliseconds 100 }
+# Both install folders, whichever one a case used: the package's own uninstaller where there is one.
+$folders = @($t, (Join-Path $env:LOCALAPPDATA 'Programs\CodeLore'), (Join-Path $env:LOCALAPPDATA 'Programs\CodeWiki')) | Select-Object -Unique
+foreach ($folder in $folders) {
+    if (Test-Path -LiteralPath (Join-Path $folder 'uninstall.cmd')) {
+        & "$env:SystemRoot\System32\cmd.exe" /c (Join-Path $folder 'uninstall.cmd') -PurgeData | Out-Null
+    }
 }
 if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Recurse -Force -ErrorAction SilentlyContinue }
-Remove-Item -LiteralPath 'HKCU:\Software\Classes\AppUserModelId\CodeWiki.App' -Recurse -Force -ErrorAction SilentlyContinue
-if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }
-foreach ($folder in (Join-Path $env:LOCALAPPDATA 'CodeWiki'), (Join-Path $env:APPDATA 'CodeWiki')) {
+foreach ($identity in 'CodeLore.App', 'CodeWiki.App') {
+    Remove-Item -LiteralPath "HKCU:\Software\Classes\AppUserModelId\$identity" -Recurse -Force -ErrorAction SilentlyContinue
+}
+foreach ($folder in $folders) {
     if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
 }
-Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'CodeWiki' -ErrorAction SilentlyContinue
+foreach ($folder in (Join-Path $env:LOCALAPPDATA 'CodeLore'), (Join-Path $env:APPDATA 'CodeLore'), (Join-Path $env:LOCALAPPDATA 'CodeWiki'), (Join-Path $env:APPDATA 'CodeWiki')) {
+    if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
+}
+foreach ($name in 'CodeLore', 'CodeWiki') {
+    Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name $name -ErrorAction SilentlyContinue
+}
 $user = [Environment]::GetEnvironmentVariable('Path', 'User')
-$kept = @($user -split ';' | Where-Object { $_ -and $_.Trim().TrimEnd('\').ToLowerInvariant() -ne $t.TrimEnd('\').ToLowerInvariant() })
+$gone = @($folders | ForEach-Object { $_.TrimEnd('\').ToLowerInvariant() })
+$kept = @($user -split ';' | Where-Object { $_ -and $gone -notcontains $_.Trim().TrimEnd('\').ToLowerInvariant() })
 [Environment]::SetEnvironmentVariable('Path', ($kept -join ';'), 'User')
-Remove-Item -LiteralPath (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\CodeWiki.lnk') -Force -ErrorAction SilentlyContinue
+foreach ($name in 'CodeLore', 'CodeWiki') {
+    Remove-Item -LiteralPath (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$name.lnk") -Force -ErrorAction SilentlyContinue
+}
 "left: folder $(Test-Path -LiteralPath $t), entry $(Test-Path -LiteralPath $key)"
 '@).Replace('{{TARGET}}', $guestTarget).Replace('{{KEY}}', $setupEntryKey).Replace('{{HOLD}}', $setupHold)
-    # A reset that leaves CodeWiki behind would show up as a failure of the next case.
+    # A reset that leaves CodeLore or CodeWiki behind would show up as a failure of the next case.
     if ($run.Output -notmatch 'left: folder (True|False), entry (True|False)') { throw "could not reset the guest's installation: $($run.Output) $($run.Stderr)" }
     if ($Matches[1] -eq 'True' -or $Matches[2] -eq 'True') { throw "the guest was not put back to no installation; left: $($Matches[0]) ($($run.Output))" }
     # Only the reset that ends a case (-Final) says the guest is clean for the next.
@@ -10880,7 +11299,7 @@ function Install-GuestWithCmd {
 # page with its Install button; so the wizard is read through the window
 # tree instead: every visible top-level window with a title ("top=class;
 # process;title"), and every child window of the wizard (title "Setup -
-# CodeWiki ..." or class TWizardForm) with its class, visible, enabled, place
+# CodeLore ..." or class TWizardForm) with its class, visible, enabled, place
 # in screen pixels and text, asked with WM_GETTEXT because GetWindowText
 # does not read another program's controls.
 $setupWizardScript = @'
@@ -10913,10 +11332,10 @@ foreach ($top in [VmTest.Wizard]::Tops()) {
     $process = (Get-Process -Id ([VmTest.Wizard]::ProcessOf($top)) -ErrorAction SilentlyContinue).ProcessName
     if ($title) { "top=$class;$process;$title" }
     # The wizard, and the uninstaller's message boxes: Inno's own is titled
-    # "CodeWiki Uninstall", the [Code] section's MsgBox only "Uninstall" (seen
+    # "CodeLore Uninstall", the [Code] section's MsgBox only "Uninstall" (seen
     # 2026-11-26), and both belong to the uninstaller's process.
-    $ofUninstaller = $class -eq '#32770' -and ($title -like '*CodeWiki*' -or $title -eq 'Uninstall' -or $process -match '^_?unins|^_iu')
-    if ($class -ne 'TWizardForm' -and $title -notlike 'Setup - CodeWiki*' -and -not $ofUninstaller) { continue }
+    $ofUninstaller = $class -eq '#32770' -and ($title -like '*CodeLore*' -or $title -eq 'Uninstall' -or $process -match '^_?unins|^_iu')
+    if ($class -ne 'TWizardForm' -and $title -notlike 'Setup - CodeLore*' -and -not $ofUninstaller) { continue }
     # The wizard's visible frame (DWM's bounds, without the unseen resize border), for its picture.
     if ($class -eq 'TWizardForm') { "frame=$([VmTest.Wizard]::Frame($top))" }
     foreach ($child in [VmTest.Wizard]::Children($top)) {
@@ -10974,7 +11393,7 @@ if ($Setup) {
     $setupVersion = Get-ZipVersion $Zip
     $setupSilent = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
 
-    Test-Case "IS1" "Silent install with the setup program" "exit 0; the three programs, plugins, uninstall.ps1 and unins000.exe in the folder, no install.ps1; the PATH entry once; the shortcut; the Apps entry (CodeWiki, the package's version, CodeWiki); codewiki --version answers; the shortcut starts one window" {
+    Test-Case "IS1" "Silent install with the setup program" "exit 0; the three programs, plugins, uninstall.ps1 and unins000.exe in the folder, no install.ps1; the PATH entry once; the shortcut; the Apps entry (CodeLore, the package's version, CodeLore); codelore --version answers; the shortcut starts one window" {
         Reset-SetupGuest -IfDirty
         try {
             $log = "C:\Users\Public\cwvm-is1.log"
@@ -10987,7 +11406,7 @@ if ($Setup) {
             $script:appMark = Get-AppLogMark
             $script:appAsked = "default"
             Start-GuestExe -Exe "C:\Windows\explorer.exe" -Arguments $setupShortcut
-            $window = Show-GuestWindow -ProcessName "codewiki-app"
+            $window = Show-GuestWindow -ProcessName "codelore-app"
             Wait-AppPage -TimeoutSec 8
             Hold-For 1.5 -Reason "the page's entrance animation"
             $shot = Shot "setup-silent-app"
@@ -10996,7 +11415,7 @@ if ($Setup) {
             if (@(Get-App $probe).Count -ne 1 -or $windows.Count -ne 1) { $problems += "the shortcut started $(@(Get-App $probe).Count) app processes, $($windows.Count) with a window" }
             Add-Result -Id "IS1" -Title "Silent install with the setup program" -Expect "exit 0, the files, PATH entry, shortcut and Apps entry in place, the version answers, the shortcut starts one window" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($shot) -Output ("setup log $log`n" + $setupLog + "`n--- stdout/stderr`n" + ($run.Stdout + "`n" + $run.Stderr).Trim()).Trim() `
-                -Observed "setup.exe $($setupSilent -join ' ') /LOG: exit $($run.ExitCode); $(Format-SetupState $state); codewiki --version: '$($state.version)'; $(if ($problems) { $problems -join '; ' } else { 'all in place' }); app started from the shortcut: $(@(Get-App $probe).Count) app process, $($windows.Count) window"
+                -Observed "setup.exe $($setupSilent -join ' ') /LOG: exit $($run.ExitCode); $(Format-SetupState $state); codelore --version: '$($state.version)'; $(if ($problems) { $problems -join '; ' } else { 'all in place' }); app started from the shortcut: $(@(Get-App $probe).Count) app process, $($windows.Count) window"
         } finally {
             Reset-SetupGuest -Final
         }
@@ -11012,15 +11431,15 @@ if ($Setup) {
             # notification writes, NI1), the app running, and data and settings
             # to keep.
             Invoke-GuestScript -Script (@'
-New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'CodeWiki' -Value '{{RUN}}' -PropertyType String -Force | Out-Null
-New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'CodeWiki'), (Join-Path $env:APPDATA 'CodeWiki') | Out-Null
-Set-Content -Path (Join-Path $env:LOCALAPPDATA 'CodeWiki\marker.txt') -Value 'data'
-Set-Content -Path (Join-Path $env:APPDATA 'CodeWiki\marker.txt') -Value 'settings'
-$icon = Join-Path $env:LOCALAPPDATA 'CodeWiki\notification-icon.png'
-Copy-Item -LiteralPath '{{TARGET}}\codewiki-app.exe' -Destination $icon -Force
-$key = 'HKCU:\Software\Classes\AppUserModelId\CodeWiki.App'
+New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'CodeLore' -Value '{{RUN}}' -PropertyType String -Force | Out-Null
+New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'CodeLore'), (Join-Path $env:APPDATA 'CodeLore') | Out-Null
+Set-Content -Path (Join-Path $env:LOCALAPPDATA 'CodeLore\marker.txt') -Value 'data'
+Set-Content -Path (Join-Path $env:APPDATA 'CodeLore\marker.txt') -Value 'settings'
+$icon = Join-Path $env:LOCALAPPDATA 'CodeLore\notification-icon.png'
+Copy-Item -LiteralPath '{{TARGET}}\codelore-app.exe' -Destination $icon -Force
+$key = 'HKCU:\Software\Classes\AppUserModelId\CodeLore.App'
 New-Item -Path $key -Force | Out-Null
-New-ItemProperty -Path $key -Name 'DisplayName' -Value 'CodeWiki' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $key -Name 'DisplayName' -Value 'CodeLore' -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandString -Force | Out-Null
 '@).Replace('{{RUN}}', $autostartCommand).Replace('{{TARGET}}', $guestTarget) | Out-Null
             Start-GuestApp -Arguments $guestRepo
@@ -11045,7 +11464,7 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             if ($after.lnk -eq "True") { $problems += "shortcut left" }
             if ($after.run) { $problems += "Run value left: $($after.run)" }
             if ($after.entry -eq "True") { $problems += "Apps entry left" }
-            if ($after.procs -ne "0") { $problems += "$($after.procs) CodeWiki processes still run" }
+            if ($after.procs -ne "0") { $problems += "$($after.procs) CodeLore processes still run" }
             if ($after.datamarker -ne "True" -or $after.prefsmarker -ne "True") { $problems += "data or settings were deleted (data marker $($after.datamarker), settings marker $($after.prefsmarker))" }
             Add-Result -Id "IS2" -Title "Uninstall from the Apps entry" -Expect "exit 0; programs, folder, PATH entry, shortcut, Run value and Apps entry gone; data and settings stay" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($running, $shot) -Output ("$($run.Command) $($run.Arguments)`n" + $run.Log).Trim() `
@@ -11060,17 +11479,17 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
         try {
             $install = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\cwvm-is3-install.log")
             if ($install.ExitCode -ne 0) { throw "the silent install failed first: exit $($install.ExitCode)" }
-            Start-GuestFileHold "$guestTarget\codewiki-app.exe"
+            Start-GuestFileHold "$guestTarget\codelore-app.exe"
             $refusedRun = Invoke-GuestUninstall -Log "C:\Users\Public\cwvm-is3-refused.log"
             Wait-ScreenSettled -TimeoutSec 2
             $refusedShot = Shot "setup-uninstall-refused"
             $kept = Get-SetupState
             $problems = @()
-            if ($refusedRun.ExitCode -eq 0) { $problems += "the uninstall exited with 0 while codewiki-app.exe was held" }
+            if ($refusedRun.ExitCode -eq 0) { $problems += "the uninstall exited with 0 while codelore-app.exe was held" }
             if ($kept.entry -ne "True") { $problems += "the Apps entry is gone" }
             if ($kept.pathcount -ne "1") { $problems += "PATH entries $($kept.pathcount)" }
             if ($kept.lnk -ne "True") { $problems += "the shortcut is gone" }
-            foreach ($need in "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") {
+            foreach ($need in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe") {
                 if ($kept.names -notcontains $need) { $problems += "$need is gone" }
             }
             # Let go; the same command must now work.
@@ -11083,13 +11502,13 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             Add-Result -Id "IS3" -Title "Uninstall refused while a program is held" -Expect "non-zero exit and everything kept while held; exit 0 and everything gone after" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($refusedShot) `
                 -Output ("--- while held: $($refusedRun.Command) $($refusedRun.Arguments)`n" + $refusedRun.Log + "`n--- after the release`n" + $doneRun.Log).Trim() `
-                -Observed "codewiki-app.exe held open with no sharing: uninstall exit $($refusedRun.ExitCode); then $(Format-SetupState $kept); released, uninstall exit $($doneRun.ExitCode); then $(Format-SetupState $gone); $(if ($problems) { $problems -join '; ' } else { 'refused and kept while held, removed after' }); read the screenshot for what, if anything, the uninstaller showed"
+                -Observed "codelore-app.exe held open with no sharing: uninstall exit $($refusedRun.ExitCode); then $(Format-SetupState $kept); released, uninstall exit $($doneRun.ExitCode); then $(Format-SetupState $gone); $(if ($problems) { $problems -join '; ' } else { 'refused and kept while held, removed after' }); read the screenshot for what, if anything, the uninstaller showed"
         } finally {
             Reset-SetupGuest -Final
         }
     }
 
-    Test-Case "IS4" "The setup wizard by mouse" "Ready to Install, a click on Install, the progress, the finish page with Start CodeWiki, a click on Finish; the app's window appears and the folder is as after a silent install" {
+    Test-Case "IS4" "The setup wizard by mouse" "Ready to Install, a click on Install, the progress, the finish page with Start CodeLore, a click on Finish; the app's window appears and the folder is as after a silent install" {
         Reset-SetupGuest -IfDirty
         try {
             Start-GuestExe -Exe $guestSetup
@@ -11115,7 +11534,7 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             $readyText = Format-SetupWizard $script:setupWizardSeen
             # What UI Automation sees of the same window, by the class Windows
             # gives it: recorded, to explain the first run's failure.
-            $wizardClass = @($script:setupWizardSeen.Tops | Where-Object { $_ -match ';Setup - CodeWiki' } | ForEach-Object { ($_ -split ';')[0] }) | Select-Object -First 1
+            $wizardClass = @($script:setupWizardSeen.Tops | Where-Object { $_ -match ';Setup - CodeLore' } | ForEach-Object { ($_ -split ';')[0] }) | Select-Object -First 1
             if (-not $wizardClass) { $wizardClass = "TWizardForm" }
             $readyUia = @(Get-GuestElements -Class $wizardClass | Where-Object { $_.Name })
             $readyText += "`nUI Automation under class '$wizardClass': $($readyUia.Count) named elements: $(($readyUia | ForEach-Object { "$($_.Kind) '$($_.Name)'$(if (-not $_.OnScreen) { ' (off screen)' })" }) -join ', ')"
@@ -11133,18 +11552,18 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             $done = Shot "setup-wizard-finish"
             if (-not $finish) { throw "the wizard showed no Finish button within three minutes; read the screenshots; $(Format-SetupWizard $script:setupWizardSeen)" }
             $finishText = Format-SetupWizard $script:setupWizardSeen
-            # The Start CodeWiki box is an item of a check list, not a window
+            # The Start CodeLore box is an item of a check list, not a window
             # of its own: only UI Automation names it. Recorded, not judged; the
             # app's window appearing after Finish is what shows it was checked.
             $finishElements = @(Get-GuestElements -Class $wizardClass | Where-Object { $_.OnScreen -and $_.Name })
             $finishText += "`nUI Automation under class '$wizardClass': $(($finishElements | ForEach-Object { "$($_.Kind) '$($_.Name)'" }) -join ', ')"
-            $startBox = @($finishElements | Where-Object { $_.Name -like "*Start CodeWiki*" }).Count
+            $startBox = @($finishElements | Where-Object { $_.Name -like "*Start CodeLore*" }).Count
             $script:appMark = Get-AppLogMark
             $script:appAsked = "default"
             Send-RestedClick -X $finish.X -Y $finish.Y
             $problems = @()
             try {
-                [void](Show-GuestWindow -ProcessName "codewiki-app" -TimeoutSec 90)
+                [void](Show-GuestWindow -ProcessName "codelore-app" -TimeoutSec 90)
             } catch {
                 $problems += "no app window appeared after Finish"
             }
@@ -11155,24 +11574,24 @@ New-ItemProperty -Path $key -Name 'IconUri' -Value $icon -PropertyType ExpandStr
             $problems += @(Test-SetupInstalled $state $setupVersion)
             $probe = Get-Probe "setup-wizard" -Quick
             if (@(Get-App $probe | Where-Object { $_.hasWindow }).Count -ne 1) { $problems += "the app has $(@(Get-App $probe | Where-Object { $_.hasWindow }).Count) windows" }
-            Add-Result -Id "IS4" -Title "The setup wizard by mouse" -Expect "Install and Finish by click; the app starts by itself from the checked Start CodeWiki; the install is complete" `
+            Add-Result -Id "IS4" -Title "The setup wizard by mouse" -Expect "Install and Finish by click; the app starts by itself from the checked Start CodeLore; the install is complete" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($ready, $progress, $done, $shot) `
                 -Output ("ready page: $readyText`nfinish page: $finishText") `
-                -Observed "run with no switches; clicked Install at $($install.X),$($install.Y) and Finish at $($finish.X),$($finish.Y); Start CodeWiki box named by UI Automation on the finish page: $($startBox -gt 0) (it was left as it came: the app's window appearing shows it was checked); $(Format-SetupState $state); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); read the four screenshots for the page order, the wording and the box (the second is a contact sheet of frames after the Install click: Preparing, the Installing page with its bar when the install lasts long enough to show it, then Finish)"
+                -Observed "run with no switches; clicked Install at $($install.X),$($install.Y) and Finish at $($finish.X),$($finish.Y); Start CodeLore box named by UI Automation on the finish page: $($startBox -gt 0) (it was left as it came: the app's window appearing shows it was checked); $(Format-SetupState $state); $(if ($problems) { $problems -join '; ' } else { 'all in place' }); read the four screenshots for the page order, the wording and the box (the second is a contact sheet of frames after the Install click: Preparing, the Installing page with its bar when the install lasts long enough to show it, then Finish)"
         } finally {
             Reset-SetupGuest -Final
         }
     }
 
-    Test-Case "IS5" "Silent install over an install.cmd installation, app running" "exit 0 within 120 s with no prompt; the PATH entry once; the settings folder's marker and the Run value stay; the Apps entry appears; codewiki --version answers" {
+    Test-Case "IS5" "Silent install over an install.cmd installation, app running" "exit 0 within 120 s with no prompt; the PATH entry once; the settings folder's marker and the Run value stay; the Apps entry appears; codelore --version answers" {
         Reset-SetupGuest -IfDirty
         try {
             $first = Install-GuestWithCmd
             if ($first.ExitCode -ne 0) { throw "install.cmd failed first: exit $($first.ExitCode)" }
             Invoke-GuestScript -Script (@'
-New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'CodeWiki' -Value '{{RUN}}' -PropertyType String -Force | Out-Null
-New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'CodeWiki') | Out-Null
-Set-Content -Path (Join-Path $env:APPDATA 'CodeWiki\marker.txt') -Value 'settings'
+New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'CodeLore' -Value '{{RUN}}' -PropertyType String -Force | Out-Null
+New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'CodeLore') | Out-Null
+Set-Content -Path (Join-Path $env:APPDATA 'CodeLore\marker.txt') -Value 'settings'
 '@).Replace('{{RUN}}', $autostartCommand) | Out-Null
             Start-GuestApp -Arguments $guestRepo
             Wait-AppPage -TimeoutSec 15
@@ -11194,19 +11613,19 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeWiki\marker.txt') -Value 'setting
             $problems += @(Test-SetupInstalled $state $setupVersion)
             Add-Result -Id "IS5" -Title "Silent install over an install.cmd installation, app running" -Expect "exit 0 in under 120 s; PATH once; marker and Run value kept; Apps entry present; the version answers" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($shot) -Output ("setup log $log`n" + (Get-GuestLog $log) + "`n--- stdout/stderr`n" + ($run.Stdout + "`n" + $run.Stderr).Trim()).Trim() `
-                -Observed "install.cmd first (exit $($first.ExitCode)), the app running ($($before.procs) processes), no Apps entry ($($before.entry)); then setup silent: exit $($run.ExitCode) after $seconds s; $(Format-SetupState $state); app processes after: $($state.procs); codewiki --version: '$($state.version)'; $(if ($problems) { $problems -join '; ' } else { 'all in place' })"
+                -Observed "install.cmd first (exit $($first.ExitCode)), the app running ($($before.procs) processes), no Apps entry ($($before.entry)); then setup silent: exit $($run.ExitCode) after $seconds s; $(Format-SetupState $state); app processes after: $($state.procs); codelore --version: '$($state.version)'; $(if ($problems) { $problems -join '; ' } else { 'all in place' })"
         } finally {
             Reset-SetupGuest -Final
         }
     }
 
-    Test-Case "IS6" "A failing install says why" "exit 7; the setup log holds 'CodeWiki could not be installed'; no Apps entry is written" {
+    Test-Case "IS6" "A failing install says why" "exit 7; the setup log holds 'CodeLore could not be installed'; no Apps entry is written" {
         Reset-SetupGuest -IfDirty
         try {
             $first = Install-GuestWithCmd
             if ($first.ExitCode -ne 0) { throw "install.cmd failed first: exit $($first.ExitCode)" }
             # A copy over a file that is held open with no sharing fails.
-            Start-GuestFileHold "$guestTarget\codewiki.exe"
+            Start-GuestFileHold "$guestTarget\codelore.exe"
             $log = "C:\Users\Public\cwvm-is6.log"
             $run = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=$log")
             $shot = Shot "setup-failed"
@@ -11214,17 +11633,17 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeWiki\marker.txt') -Value 'setting
             $text = Get-GuestLog $log
             $problems = @()
             if ($run.ExitCode -ne 7) { $problems += "setup exited with $($run.ExitCode), not 7" }
-            if ($text -notmatch "CodeWiki could not be installed") { $problems += "the setup log does not say 'CodeWiki could not be installed'" }
+            if ($text -notmatch "CodeLore could not be installed") { $problems += "the setup log does not say 'CodeLore could not be installed'" }
             if ($state.entry -eq "True") { $problems += "an Apps entry was written" }
             Add-Result -Id "IS6" -Title "A failing install says why" -Expect "exit 7, the reason in the log, no Apps entry" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($shot) -Output ("setup log $log`n" + $text + "`n--- stdout/stderr`n" + ($run.Stdout + "`n" + $run.Stderr).Trim()).Trim() `
-                -Observed "install.cmd first (exit $($first.ExitCode)), codewiki.exe held open with no sharing, then setup silent: exit $($run.ExitCode); log says 'could not be installed': $($text -match 'CodeWiki could not be installed'); Apps entry: $($state.entry); $(if ($problems) { $problems -join '; ' } else { 'failed as it should' })"
+                -Observed "install.cmd first (exit $($first.ExitCode)), codelore.exe held open with no sharing, then setup silent: exit $($run.ExitCode); log says 'could not be installed': $($text -match 'CodeLore could not be installed'); Apps entry: $($state.entry); $(if ($problems) { $problems -join '; ' } else { 'failed as it should' })"
         } finally {
             Reset-SetupGuest -Final
         }
     }
 
-    Test-Case "IS7" "Another folder is refused" "exit 7; the setup log holds 'CodeWiki installs only to'; no CodeWiki programs in the other folder, nothing in the default one, no Apps entry" {
+    Test-Case "IS7" "Another folder is refused" "exit 7; the setup log holds 'CodeLore installs only to'; no CodeLore programs in the other folder, nothing in the default one, no Apps entry" {
         Reset-SetupGuest
         $elsewhere = "C:\Users\Public\cwvm-elsewhere"
         try {
@@ -11250,8 +11669,8 @@ $user = [Environment]::GetEnvironmentVariable('Path', 'User')
             $otherInPath = if ($other -match '(?m)^inpath=(\d+)') { $Matches[1] } else { "?" }
             $problems = @()
             if ($run.ExitCode -ne 7) { $problems += "setup exited with $($run.ExitCode), not 7" }
-            if ($text -notmatch "CodeWiki installs only to") { $problems += "the setup log does not say 'CodeWiki installs only to'" }
-            $programs = @($otherNames | Where-Object { "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "plugins", "uninstall.ps1", "unins000.exe" -contains $_ })
+            if ($text -notmatch "CodeLore installs only to") { $problems += "the setup log does not say 'CodeLore installs only to'" }
+            $programs = @($otherNames | Where-Object { "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "plugins", "uninstall.ps1", "unins000.exe" -contains $_ })
             if ($programs) { $problems += "$elsewhere holds $($programs -join ', ')" }
             if ($otherInPath -ne "0") { $problems += "the user PATH holds $elsewhere $otherInPath times" }
             if ($state.entry -eq "True") { $problems += "an Apps entry was written" }
@@ -11259,14 +11678,14 @@ $user = [Environment]::GetEnvironmentVariable('Path', 'User')
             if ($state.pathcount -ne "0") { $problems += "the user PATH holds the default folder $($state.pathcount) times" }
             Add-Result -Id "IS7" -Title "Another folder is refused" -Expect "exit 7, the reason in the log, nothing installed in either folder, no Apps entry" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($shot) -Output ("setup log $log`n" + $text + "`n--- stdout/stderr`n" + ($run.Stdout + "`n" + $run.Stderr).Trim()).Trim() `
-                -Observed "setup silent with /DIR=$elsewhere`: exit $($run.ExitCode); log says 'installs only to': $($text -match 'CodeWiki installs only to'); $elsewhere exists: $otherExists [$($otherNames -join ', ')], in the user PATH $otherInPath times; default folder: $(Format-SetupState $state); $(if ($problems) { $problems -join '; ' } else { 'refused, nothing written' })"
+                -Observed "setup silent with /DIR=$elsewhere`: exit $($run.ExitCode); log says 'installs only to': $($text -match 'CodeLore installs only to'); $elsewhere exists: $otherExists [$($otherNames -join ', ')], in the user PATH $otherInPath times; default folder: $(Format-SetupState $state); $(if ($problems) { $problems -join '; ' } else { 'refused, nothing written' })"
         } finally {
             Invoke-GuestScript -Script "Remove-Item -LiteralPath '$elsewhere' -Recurse -Force -ErrorAction SilentlyContinue" | Out-Null
             Reset-SetupGuest
         }
     }
 
-    Test-Case "IS8" "Setup over a setup installation" "the second silent run exits 0; the PATH entry once; one Apps entry, with the version; codewiki --version answers; then the uninstall from the entry exits 0 and leaves nothing" {
+    Test-Case "IS8" "Setup over a setup installation" "the second silent run exits 0; the PATH entry once; one Apps entry, with the version; codelore --version answers; then the uninstall from the entry exits 0 and leaves nothing" {
         Reset-SetupGuest -IfDirty
         try {
             $first = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\cwvm-is8-first.log")
@@ -11279,7 +11698,7 @@ $user = [Environment]::GetEnvironmentVariable('Path', 'User')
             $problems = @()
             if ($run.ExitCode -ne 0) { $problems += "the second setup exited with $($run.ExitCode)" }
             $problems += @(Test-SetupInstalled $state $setupVersion)
-            if ($entries.Count -ne 1 -or $entries[0] -ne $setupEntryKey) { $problems += "Apps entries named CodeWiki: $($entries.Count) ($($entries -join ', '))" }
+            if ($entries.Count -ne 1 -or $entries[0] -ne $setupEntryKey) { $problems += "Apps entries named CodeLore: $($entries.Count) ($($entries -join ', '))" }
             $uninstall = Invoke-GuestUninstall -Log "C:\Users\Public\cwvm-is8-uninstall.log" -Quiet
             Wait-ScreenSettled -TimeoutSec 3
             $gone = Get-SetupState
@@ -11289,11 +11708,11 @@ $user = [Environment]::GetEnvironmentVariable('Path', 'User')
             if ($gone.pathcount -ne "0") { $problems += "PATH entry left" }
             if ($gone.lnk -eq "True") { $problems += "shortcut left" }
             if ($left.Count) { $problems += "Apps entries left: $($left -join ', ')" }
-            if ($gone.procs -ne "0") { $problems += "$($gone.procs) CodeWiki processes still run" }
+            if ($gone.procs -ne "0") { $problems += "$($gone.procs) CodeLore processes still run" }
             Add-Result -Id "IS8" -Title "Setup over a setup installation" -Expect "second exit 0; PATH once; one Apps entry with the version; the version answers; then uninstall exit 0 and nothing left" `
                 -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($shot) `
                 -Output ("setup log $log`n" + (Get-GuestLog $log) + "`n--- stdout/stderr`n" + ($run.Stdout + "`n" + $run.Stderr).Trim() + "`n--- uninstall: $($uninstall.Command) $($uninstall.Arguments)`n" + $uninstall.Log).Trim() `
-                -Observed "setup silent twice: exit $($first.ExitCode), then $($run.ExitCode); then $(Format-SetupState $state); Apps entries named CodeWiki: $($entries.Count); codewiki --version: '$($state.version)'; uninstall from QuietUninstallString: exit $($uninstall.ExitCode); then $(Format-SetupState $gone), Apps entries $($left.Count); $(if ($problems) { $problems -join '; ' } else { 'one installation, removed' })"
+                -Observed "setup silent twice: exit $($first.ExitCode), then $($run.ExitCode); then $(Format-SetupState $state); Apps entries named CodeLore: $($entries.Count); codelore --version: '$($state.version)'; uninstall from QuietUninstallString: exit $($uninstall.ExitCode); then $(Format-SetupState $gone), Apps entries $($left.Count); $(if ($problems) { $problems -join '; ' } else { 'one installation, removed' })"
         } finally {
             Reset-SetupGuest -Final
         }
@@ -11309,9 +11728,9 @@ $user = [Environment]::GetEnvironmentVariable('Path', 'User')
         $install = Invoke-GuestSetup -Arguments ($setupSilent + "/LOG=C:\Users\Public\cwvm-$Name-install.log")
         if ($install.ExitCode -ne 0) { throw "the silent install failed first: exit $($install.ExitCode)" }
         Invoke-GuestScript -Script @'
-New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'CodeWiki'), (Join-Path $env:APPDATA 'CodeWiki') | Out-Null
-Set-Content -Path (Join-Path $env:LOCALAPPDATA 'CodeWiki\marker.txt') -Value 'data'
-Set-Content -Path (Join-Path $env:APPDATA 'CodeWiki\marker.txt') -Value 'settings'
+New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'CodeLore'), (Join-Path $env:APPDATA 'CodeLore') | Out-Null
+Set-Content -Path (Join-Path $env:LOCALAPPDATA 'CodeLore\marker.txt') -Value 'data'
+Set-Content -Path (Join-Path $env:APPDATA 'CodeLore\marker.txt') -Value 'settings'
 '@ | Out-Null
     }
 
@@ -11327,7 +11746,7 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeWiki\marker.txt') -Value 'setting
             $answered = @()
             # Not $shots: Shot reads the screenshots folder by that name.
             $pictures = @()
-            # Inno's own "Are you sure ...", then CodeWiki's question, then
+            # Inno's own "Are you sure ...", then CodeLore's question, then
             # "... was successfully removed": Yes, Yes, OK.
             foreach ($step in @(@{ Name = "confirm"; Button = '^Yes$' }, @{ Name = "purge-question"; Button = '^Yes$' }, @{ Name = "removed"; Button = '^OK$' })) {
                 $button = $null
@@ -11344,7 +11763,7 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeWiki\marker.txt') -Value 'setting
             }
             Wait-GuestUninstaller
             $after = Get-SetupState
-            $asked = [bool]($answered | Where-Object { $_ -match "^purge-question: 'Yes' clicked; text '.*Delete your CodeWiki data and settings" })
+            $asked = [bool]($answered | Where-Object { $_ -match "^purge-question: 'Yes' clicked; text '.*Delete your CodeLore data and settings" })
             $problems = @()
             if (-not $asked) { $problems += "the question about data and settings was not seen or not answered" }
             if ($before.datamarker -ne "True" -or $before.prefsmarker -ne "True") { $problems += "no data and settings before the uninstall" }
@@ -11382,6 +11801,441 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeWiki\marker.txt') -Value 'setting
     }
 }
 
+# ---------------------------------------------------------------- RB1 to RB4, CodeWiki becomes CodeLore
+# CodeLore was called CodeWiki. An installed CodeWiki 0.10.x is moved to CodeLore in two ways: its own
+# in-app updater (which only swaps the files of the package and starts codewiki-app.exe, a shim in the
+# package that starts codelore-app.exe) and the new setup program over the old one. Either way the install
+# stays in Programs\CodeWiki, and the new app's first start moves the data folders, the Start menu
+# shortcut, the Run value and the Apps entry to the CodeLore names. Each of RB1, RB2 and RB4 starts from
+# no installation and puts the guest back to none, as the IS cases do; they need the older version
+# (-OldZip, and for RB2 -OldSetup) and say so in a note when it is not given. RB3 needs only the package.
+
+# The stand-in for GitHub inside the guest (guest\update-server.ps1), for the old in-app updater: it
+# serves the CodeWiki-named copy of the package under test, which is the file name that updater asks for,
+# on port 8765, and the old app is pointed at it with CODEWIKI_UPDATE_URL (the only name it reads).
+# Returns the folder it serves from; its requests.log says what was asked.
+function Start-UpdateStandIn {
+    $serve = "$($script:Vm.GuestDir)\update"
+    $bridge = Get-BridgeZip
+    if (-not $bridge) { throw "no CodeWiki-$(Get-ZipVersion $Zip)-windows-x64.zip beside ${Zip}: the old updater asks for that name; package.ps1 writes it" }
+    New-GuestDirectory $serve
+    Copy-ToGuest -Path $bridge -GuestDirectory $serve
+    Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\update-server.ps1") -GuestDirectory $script:Vm.GuestDir
+    Invoke-GuestScript -Script @"
+`$zip = Get-ChildItem '$serve' -Filter 'CodeWiki-*-windows-x64.zip' | Select-Object -First 1
+`$hash = (Get-FileHash -Algorithm SHA256 `$zip.FullName).Hash.ToLowerInvariant()
+[System.IO.File]::WriteAllText(`$zip.FullName + '.sha256', `$hash + '  ' + `$zip.Name + [char]10)
+[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', 'http://localhost:8765', 'User')
+"@ | Out-Null
+    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", $powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\update-server.ps1", "-Folder", $serve
+    [void](Wait-GuestPort -Port 8765 -TimeoutSec 6 -What "the stand-in update server listens")
+    $serve
+}
+
+# End the stand-in and take the variable away.
+function Stop-UpdateStandIn {
+    Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', `$null, 'User'); try { Invoke-WebRequest -UseBasicParsing 'http://localhost:8765/stop' | Out-Null } catch { }" | Out-Null
+}
+
+# CodeWiki 0.10.x as its README installs it: install.cmd of -OldZip, into Programs\CodeWiki. From here the
+# helpers use the old names (Use-OldNames); the case ends with Reset-SetupGuest -Final and Use-NewNames
+# -Fresh. Under -Hardened it also asks what Windows makes of the older programs. Returns the install's
+# exit code, that answer (or null) and the output.
+function Install-OldCodeWiki {
+    Use-OldNames
+    $guestOld = "$guestHome\Downloads\old"
+    New-GuestDirectory $guestOld
+    Copy-ToGuest -Path $OldZip -GuestDirectory $guestOld
+    Invoke-GuestScript -Script "Expand-Archive -Path '$guestOld\$(Split-Path -Leaf $OldZip)' -DestinationPath '$guestOld\package' -Force" | Out-Null
+    $install = Invoke-GuestExe -Exe "C:\Windows\System32\cmd.exe" -TimeoutSec 120 -Arguments "/c", "$guestOld\package\install.cmd"
+    $start = if ($Hardened) { Resolve-GuestRefusal -Name codewiki } else { $null }
+    [pscustomobject]@{ ExitCode = $install.ExitCode; Start = $start; Output = ($install.Stdout + "`n" + $install.Stderr).Trim() }
+}
+
+# What a user of the old CodeWiki has when it is updated, in the old names: the start with Windows on (the
+# value the old app writes, "<install>\codewiki-app.exe" --tray; written here, since the case does not
+# click the old window's switch), the app's name for Windows notifications and its icon file (what its first
+# notification writes), data and settings to keep (a marker in each folder, and a zoom setting), and with
+# -AppsEntry the Apps entry that the old setup program writes (install.cmd writes none).
+function Initialize-OldUserState {
+    param([string]$OldVersion, [switch]$AppsEntry)
+    Invoke-GuestScript -Script (@'
+$run = '"{{TARGET}}\codewiki-app.exe" --tray'
+New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'CodeWiki' -Value $run -PropertyType String -Force | Out-Null
+$data = Join-Path $env:LOCALAPPDATA 'CodeWiki'
+$prefs = Join-Path $env:APPDATA 'CodeWiki'
+New-Item -ItemType Directory -Force $data, $prefs | Out-Null
+Set-Content -Path (Join-Path $data 'marker.txt') -Value 'data'
+Set-Content -Path (Join-Path $prefs 'marker.txt') -Value 'settings'
+Set-Content -Path (Join-Path $prefs 'zoom.txt') -Value '110' -NoNewline
+$icon = Join-Path $data 'notification-icon.png'
+Copy-Item -LiteralPath '{{TARGET}}\codewiki-app.exe' -Destination $icon -Force
+$identity = 'HKCU:\Software\Classes\AppUserModelId\CodeWiki.App'
+New-Item -Path $identity -Force | Out-Null
+New-ItemProperty -Path $identity -Name 'DisplayName' -Value 'CodeWiki' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $identity -Name 'IconUri' -Value $icon -PropertyType ExpandString -Force | Out-Null
+if ('{{ENTRY}}' -eq 'yes') {
+    $key = '{{KEY}}'
+    New-Item -Path $key -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name 'DisplayName' -Value 'CodeWiki' -PropertyType String -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name 'DisplayVersion' -Value '{{OLD}}' -PropertyType String -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name 'DisplayIcon' -Value '{{TARGET}}\codewiki-app.exe' -PropertyType String -Force | Out-Null
+    New-ItemProperty -LiteralPath $key -Name 'Publisher' -Value 'CodeWiki' -PropertyType String -Force | Out-Null
+}
+'@).Replace('{{TARGET}}', $guestTarget).Replace('{{ENTRY}}', $(if ($AppsEntry) { 'yes' } else { 'no' })).Replace('{{KEY}}', $setupEntryKey).Replace('{{OLD}}', $OldVersion) | Out-Null
+}
+
+# What must hold once an install over CodeWiki 0.10.x has been started as CodeLore (the app's first start
+# moved the entries): the problems, none when all is as it should be. The install folder is
+# $guestTarget, which is Programs\CodeWiki here. -AppsEntry also judges the Apps entry.
+function Test-RenameMigrated {
+    param($State, [Parameter(Mandatory)][string]$Version, [switch]$AppsEntry)
+    $problems = @()
+    if ($State.folder -ne "True" -or $State.folderold -ne "True") { $problems += "the install is not in Programs\CodeWiki" }
+    if ($State.foldernew -eq "True") { $problems += "Programs\CodeLore exists beside it" }
+    foreach ($need in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe", "uninstall.ps1") {
+        if ($State.names -notcontains $need) { $problems += "missing $need" }
+    }
+    if ($State.datadir -ne "True" -or $State.datamarker -ne "True") { $problems += "%LOCALAPPDATA%\CodeLore does not hold the old data (folder $($State.datadir), marker $($State.datamarker))" }
+    if ($State.prefsdir -ne "True" -or $State.prefsmarker -ne "True") { $problems += "%APPDATA%\CodeLore does not hold the old settings (folder $($State.prefsdir), marker $($State.prefsmarker))" }
+    if ($State.zoomkept -ne "110") { $problems += "the zoom setting is '$($State.zoomkept)', not 110" }
+    if ($State.datadirold -eq "True") { $problems += "%LOCALAPPDATA%\CodeWiki still exists" }
+    if ($State.prefsdirold -eq "True") { $problems += "%APPDATA%\CodeWiki still exists" }
+    if ($State.lnk -ne "True") { $problems += "CodeLore.lnk is missing" }
+    elseif ($State.lnktarget -notlike "*CodeLore.lnk -> $guestTarget\codelore-app.exe*") { $problems += "CodeLore.lnk starts '$($State.lnktarget)'" }
+    if ($State.lnkold -eq "True") { $problems += "CodeWiki.lnk is left" }
+    $wantRun = "`"$guestTarget\codelore-app.exe`" --tray"
+    if ($State.run -ne $wantRun) { $problems += "the Run value CodeLore is '$($State.run)', not '$wantRun'" }
+    if ($State.runold) { $problems += "the Run value CodeWiki is left: '$($State.runold)'" }
+    if ($State.aumidold -eq "True") { $problems += "the notification identity CodeWiki.App is left" }
+    if ($State.pathcount -ne "1") { $problems += "user PATH holds the folder $($State.pathcount) times" }
+    if ($AppsEntry) {
+        if ($State.entry -ne "True") {
+            $problems += "no Apps entry"
+        } else {
+            if ($State.e_DisplayName -ne "CodeLore") { $problems += "the Apps entry's DisplayName is '$($State.e_DisplayName)'" }
+            if ($State.e_DisplayVersion -ne $Version) { $problems += "the Apps entry's DisplayVersion is '$($State.e_DisplayVersion)'" }
+            if ($State.e_DisplayIcon -notlike "*codelore-app.exe*") { $problems += "the Apps entry's DisplayIcon is '$($State.e_DisplayIcon)'" }
+        }
+    }
+    if ("$($State.command)" -ne "$guestTarget\codelore.exe") { $problems += "codelore on PATH is '$($State.command)'" }
+    if ($State.version -notmatch [regex]::Escape($Version)) { $problems += "codelore --version said '$($State.version)'" }
+    if ($State.shimversion -notmatch "^codewiki\s+$([regex]::Escape($Version))") { $problems += "codewiki --version said '$($State.shimversion)', not 'codewiki $Version'" }
+    $problems
+}
+
+# Wait for the new app's first start to have moved the entries, which it does on a thread of its own,
+# and return the state then.
+function Wait-RenameMoved {
+    $state = Wait-Until -What "the app has moved CodeWiki's entries to CodeLore" -TimeoutSec 60 -IntervalMs 2000 {
+        $read = Get-SetupState
+        if ($read.lnk -eq "True" -and $read.lnkold -ne "True" -and -not $read.runold -and $read.datadir -eq "True") { $read }
+    }
+    if ($state) { $state } else { Get-SetupState }
+}
+
+# The lines of the app's log that name CodeWiki's entries, for a case's output.
+function Get-MovedEntriesLog {
+    (Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'entries|data folder|CodeWiki' | Select-Object -Last 12 | ForEach-Object { `$_.Line }").Output
+}
+
+$rbSilent = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+
+# RB1: the old in-app updater. CodeWiki 0.10.x, installed by install.cmd, with the start with Windows on
+# and a repository registered, is offered the new release by the stand-in for GitHub (which serves the
+# CodeWiki-named copy of the package), installs it, and comes back as CodeLore.
+Test-Case "RB1" "CodeWiki 0.10 updates itself into CodeLore" "the old in-app updater swaps in the new package; the app comes back as CodeLore, in Programs\CodeWiki, with the repository and settings kept, the data folders, shortcut, Run value and Apps entry moved to CodeLore, and CodeWiki.App gone; codewiki --version says 'codewiki <version>' and codelore --version works from PATH" {
+    if (-not $OldZip) {
+        Add-Result -Id "RB1" -Title "CodeWiki 0.10 updates itself into CodeLore" -Expect "needs -OldZip" -Status note -Observed "skipped: no -OldZip (CodeWiki 0.10.x), which this case updates"
+        return
+    }
+    Reset-SetupGuest -IfDirty
+    $oldVersion = Get-ZipVersion $OldZip
+    $newVersion = Get-ZipVersion $Zip
+    try {
+        $installed = Install-OldCodeWiki
+        if ($installed.ExitCode -ne 0) { throw "the older version's install.cmd exited with $($installed.ExitCode): $($installed.Output)" }
+        Initialize-OldUserState -OldVersion $oldVersion -AppsEntry
+        # The repository: the old app opens a folder and registers it.
+        $repo = Register-GuestProject "rb-repo"
+        $before = Get-SetupState
+        $serve = Start-UpdateStandIn
+        Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\update_checked.txt" -ErrorAction SilentlyContinue' | Out-Null
+        Start-GuestApp -Arguments $repo
+        Wait-AppPage -Legacy -TimeoutSec 25
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $a = Shot "rb1-old-app-offered"
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "update codewiki"; Wait-ScreenSettled -TimeoutSec 3
+        $b = Shot "rb1-update-in-palette"
+        $mark = Get-AppLogMark
+        Send-Keys "enter"
+        # The new app moves the data folders at its first start: its log is the one in %LOCALAPPDATA%\CodeLore.
+        Use-NewNames
+        $budget = [System.Diagnostics.Stopwatch]::StartNew()
+        [void](Wait-AppLog -Pattern "codelore-app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 75 -What "the updated app starts as codelore-app")
+        [void](Wait-AppLog -Pattern "page drawn:" -Since $mark -TimeoutSec ([math]::Max(3, 75 - $budget.Elapsed.TotalSeconds / $Pace)) -What "the updated app draws its page")
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $c = Shot "rb1-after-update"
+        $state = Wait-RenameMoved
+        $probe = Get-Probe "rb1-after" -Quick
+        $windows = @(Get-App $probe | Where-Object { $_.hasWindow })
+        $titled = @($windows | Where-Object { $_.title -like "*CodeLore*" })
+        $registered = @(Get-Registered $probe | Where-Object { $_.name -eq "rb-repo" })
+        $asked = (Invoke-GuestScript -Script "Get-Content '$serve\requests.log' -ErrorAction SilentlyContinue | Select-Object -Last 8").Output
+        $problems = @(Test-RenameMigrated $state $newVersion -AppsEntry)
+        if ($installed.ExitCode -ne 0) { $problems += "install.cmd exit $($installed.ExitCode)" }
+        if ((Get-App $probe).Count -ne 1 -or $windows.Count -ne 1) { $problems += "app processes named codelore-app: $((Get-App $probe).Count), with a window: $($windows.Count)" }
+        if ($windows.Count -eq 1 -and $titled.Count -ne 1) { $problems += "the window's title is '$($windows[0].title)', not CodeLore" }
+        if ($registered.Count -ne 1) { $problems += "rb-repo is not registered after the update" }
+        Add-Result -Id "RB1" -Title "CodeWiki 0.10 updates itself into CodeLore" -Expect "after the update through the old updater: one codelore-app with a CodeLore window; rb-repo registered; settings (zoom, marker files) in the CodeLore folders and none in the CodeWiki ones; Programs\CodeWiki holds both sets of programs and Programs\CodeLore does not exist; CodeLore.lnk only; Run value CodeLore (codelore-app.exe --tray), none named CodeWiki; CodeWiki.App gone; the Apps entry named CodeLore at $newVersion with codelore-app.exe as icon; codewiki --version says 'codewiki $newVersion'; codelore --version answers" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a, $b, $c) `
+            -Output ("requests the stand-in saw:`n$asked`n--- before the update`n$(Format-SetupState $before)`n--- app.log`n$(Get-MovedEntriesLog)").Trim() `
+            -Observed "installed $oldVersion by install.cmd (exit $($installed.ExitCode)); update through the old in-app updater (palette 'update codewiki', Enter), stand-in for GitHub serving CodeWiki-$newVersion-windows-x64.zip; then $(Format-SetupState $state); zoom setting '$($state.zoomkept)'; codewiki --version '$($state.shimversion)'; codelore --version '$($state.version)'; window title '$(($windows | ForEach-Object { $_.title }) -join ',')'; rb-repo registered: $($registered.Count); $(if ($problems) { $problems -join '; ' } else { 'all moved' }); read the screenshots: 1 the old CodeWiki app on rb-repo, before the update; 2 its palette typed 'update codewiki' with the update command listed; 3 the new window, drawn, on the same repository, branded CodeLore"
+    } finally {
+        Stop-UpdateStandIn
+        Reset-SetupGuest -Final
+        Use-NewNames -Fresh
+    }
+}
+
+# RB2: the new setup program over the old one. The old setup program installs CodeWiki 0.10.x (an Apps
+# entry, Programs\CodeWiki); the new one is run over it. It upgrades in the same folder (UsePreviousAppDir).
+# Then the uninstall from the Apps entry leaves nothing of either name but the data folders.
+Test-Case "RB2" "The new setup over the old CodeWiki setup" "the new setup upgrades in Programs\CodeWiki, the app starts as CodeLore and moves its entries as in RB1, and the uninstall leaves no file, shortcut, Run value, notification identity or PATH entry of either name, only the data folders" {
+    if (-not $Setup) {
+        Add-Result -Id "RB2" -Title "The new setup over the old CodeWiki setup" -Expect "needs the setup program" -Status note -Observed "skipped: no setup program of the package under test (-Setup)"
+        return
+    }
+    if (-not $OldSetup) {
+        Add-Result -Id "RB2" -Title "The new setup over the old CodeWiki setup" -Expect "needs -OldSetup" -Status note -Observed "skipped: no setup program of the older version (-OldSetup, default dist\old\CodeWiki-<previous>-windows-x64-setup.exe) was found"
+        return
+    }
+    Reset-SetupGuest -IfDirty
+    $newVersion = Get-ZipVersion $Zip
+    $oldVersion = if ((Split-Path -Leaf $OldSetup) -match '^CodeWiki-(.+)-windows-x64-setup\.exe$') { $Matches[1] } else { "the older version" }
+    try {
+        Use-OldNames
+        Copy-ToGuest -Path $OldSetup -GuestDirectory "$guestHome\Downloads"
+        $guestOldSetup = "$guestHome\Downloads\$(Split-Path -Leaf $OldSetup)"
+        $oldLog = "C:\Users\Public\cwvm-rb2-old.log"
+        $old = Invoke-GuestExe -Exe $guestOldSetup -TimeoutSec 240 -Arguments ($rbSilent + "/LOG=$oldLog")
+        $oldStart = if ($Hardened) { Resolve-GuestRefusal -Name codewiki } else { $null }
+        $oldState = Get-SetupState
+        if ($old.ExitCode -ne 0) { throw "the older setup program exited with $($old.ExitCode): $($old.Stdout) $($old.Stderr)" }
+        Initialize-OldUserState -OldVersion $oldVersion
+        $repo = Register-GuestProject "rb-repo"
+        # Over it: the new setup program.
+        $log = "C:\Users\Public\cwvm-rb2.log"
+        $run = Invoke-GuestSetup -Arguments ($rbSilent + "/LOG=$log")
+        Use-NewNames
+        # The first start of the new app, from the shortcut the setup made, as the Start menu would run it.
+        $script:appMark = Get-AppLogMark
+        $script:appAsked = "default"
+        Start-GuestExe -Exe "C:\Windows\explorer.exe" -Arguments $setupShortcut
+        [void](Show-GuestWindow -ProcessName "codelore-app")
+        Wait-AppPage -TimeoutSec 25
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $a = Shot "rb2-new-app-after-setup"
+        $state = Wait-RenameMoved
+        $probe = Get-Probe "rb2-after" -Quick
+        $windows = @(Get-App $probe | Where-Object { $_.hasWindow -and $_.title -like "*CodeLore*" })
+        $registered = @(Get-Registered $probe | Where-Object { $_.name -eq "rb-repo" })
+        $problems = @(Test-RenameMigrated $state $newVersion -AppsEntry)
+        if ($run.ExitCode -ne 0) { $problems += "the new setup exited with $($run.ExitCode)" }
+        if ($oldState.e_DisplayName -ne "CodeWiki") { $problems += "the older setup made no Apps entry named CodeWiki ('$($oldState.e_DisplayName)')" }
+        if ($windows.Count -ne 1) { $problems += "CodeLore windows after the start from the shortcut: $($windows.Count)" }
+        if ($registered.Count -ne 1) { $problems += "rb-repo is not registered after the upgrade" }
+        $setupLog = Get-GuestLog $log
+        # The uninstall, from the Apps entry, with the app running and no purge: it must leave the data and
+        # settings folders and nothing else of either name.
+        $uninstallLog = "C:\Users\Public\cwvm-rb2-uninstall.log"
+        $gone = Invoke-GuestUninstall -Log $uninstallLog -Quiet
+        $after = Get-SetupState
+        $leftOver = @()
+        if ($gone.ExitCode -ne 0) { $leftOver += "the uninstall exited with $($gone.ExitCode)" }
+        if ($after.folder -eq "True" -or $after.folderold -eq "True" -or $after.foldernew -eq "True") { $leftOver += "an install folder is left" }
+        if ($after.entry -eq "True") { $leftOver += "the Apps entry is left" }
+        if ($after.pathboth -ne "0") { $leftOver += "$($after.pathboth) user PATH entries of either folder are left" }
+        if ($after.lnk -eq "True" -or $after.lnkold -eq "True") { $leftOver += "a Start menu shortcut is left (CodeLore.lnk $($after.lnk), CodeWiki.lnk $($after.lnkold))" }
+        if ($after.run -or $after.runold) { $leftOver += "a Run value is left ('$($after.run)', '$($after.runold)')" }
+        if ($after.aumid -eq "True" -or $after.aumidold -eq "True") { $leftOver += "a notification identity is left (CodeLore.App $($after.aumid), CodeWiki.App $($after.aumidold))" }
+        if ($after.procs -ne "0") { $leftOver += "$($after.procs) CodeLore or CodeWiki processes still run" }
+        if ($after.datadirold -eq "True" -or $after.prefsdirold -eq "True") { $leftOver += "a CodeWiki data folder is left" }
+        if ($after.datamarker -ne "True" -or $after.prefsmarker -ne "True") { $leftOver += "the data and settings folders were deleted without a purge" }
+        $problems += $leftOver
+        Add-Result -Id "RB2" -Title "The new setup over the old CodeWiki setup" -Expect "after the new setup over $oldVersion's: Programs\CodeWiki still the install folder, the app as CodeLore with everything moved (as RB1), the Apps entry CodeLore at $newVersion; after the uninstall without a purge no file, shortcut, Run value, AppUserModelId key or PATH entry of either name is left, and the data folders are" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a) `
+            -Output ("older setup log $oldLog`n$((Get-GuestLog $oldLog))`n--- new setup log $log`n$setupLog`n--- uninstall log $uninstallLog`n$($gone.Log)`n--- app.log`n$(Get-MovedEntriesLog)").Trim() `
+            -Observed "older setup: exit $($old.ExitCode)$(if ($oldStart -and $oldStart.Status -ne 'started') { ", which Windows refused to start until the rules $($oldStart.Rules -join '; ') were in audit" }), then $(Format-SetupState $oldState); new setup over it: exit $($run.ExitCode); the app started from CodeLore.lnk; then $(Format-SetupState $state); codewiki --version '$($state.shimversion)'; codelore --version '$($state.version)'; Apps entry '$($state.e_DisplayName)' $($state.e_DisplayVersion), icon '$($state.e_DisplayIcon)'; uninstall: exit $($gone.ExitCode), then $(Format-SetupState $after); $(if ($problems) { $problems -join '; ' } else { 'all moved, and all removed but the data folders' }); read the screenshot: the CodeLore window on Home, drawn, with rb-repo among the recent projects"
+    } finally {
+        Reset-SetupGuest -Final
+        Use-NewNames -Fresh
+    }
+}
+
+# RB3: a fresh install of the package under test names nothing CodeWiki: in the Start menu, the Run
+# values, the Apps entry, the notification identities, nor in the folders under %LOCALAPPDATA% and
+# %APPDATA%. It is made by the setup program when there is one (which also writes the Apps entry), else
+# by install.cmd; the app runs, with the start with Windows turned on, so that every one of those
+# places holds what CodeLore writes. The shims of the old names are in the folder and answer.
+Test-Case "RB3" "A fresh install names nothing CodeWiki" "no CodeWiki in the Start menu names, the Run values, the Apps entry, the notification identities or the folders under %LOCALAPPDATA% and %APPDATA%; CodeLore in each; the three shims are in the install folder and codewiki --version answers" {
+    Reset-SetupGuest -IfDirty
+    $newVersion = Get-ZipVersion $Zip
+    try {
+        Use-NewNames -Fresh
+        $by = if ($guestSetup) { "the setup program" } else { "install.cmd" }
+        if ($guestSetup) {
+            $install = Invoke-GuestSetup -Arguments ($rbSilent + "/LOG=C:\Users\Public\cwvm-rb3.log")
+            $installOut = ($install.Stdout + "`n" + $install.Stderr).Trim()
+        } else {
+            $install = Install-GuestWithCmd
+            $installOut = ($install.Stdout + "`n" + $install.Stderr).Trim()
+        }
+        Start-GuestApp -Arguments $guestRepo
+        Wait-AppPage -TimeoutSec 25
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $a = Set-GuestAutostart
+        $b = Shot "rb3-autostart-on"
+        $state = Get-SetupState
+        $names = (Invoke-GuestScript -TimeoutSec 120 -Script @'
+$start = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+"startmenu=" + ((Get-ChildItem -LiteralPath $start -Filter '*.lnk' -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join '|')
+"run=" + (((Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).Property) -join '|')
+"identities=" + ((Get-ChildItem 'HKCU:\Software\Classes\AppUserModelId' -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName }) -join '|')
+$apps = foreach ($root in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+    Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue; "$($p.DisplayName) ($($p.Publisher))" }
+}
+"apps=" + (@($apps | Where-Object { $_ -match 'Code(Lore|Wiki)' }) -join '|')
+"local=" + ((Get-ChildItem -LiteralPath $env:LOCALAPPDATA -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join '|')
+"roaming=" + ((Get-ChildItem -LiteralPath $env:APPDATA -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join '|')
+"programs=" + ((Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs') -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join '|')
+'@).Output
+        $read = { param($key) if ($names -match "(?m)^${key}=(.*)$") { @($Matches[1].Trim() -split '\|' | Where-Object { $_ }) } else { @() } }
+        $problems = @()
+        foreach ($place in @(
+                @{ Key = "startmenu"; Text = "Start menu shortcuts" }, @{ Key = "run"; Text = "Run values" },
+                @{ Key = "identities"; Text = "notification identities" }, @{ Key = "local"; Text = "folders under %LOCALAPPDATA%" },
+                @{ Key = "roaming"; Text = "folders under %APPDATA%" }, @{ Key = "programs"; Text = "folders under %LOCALAPPDATA%\Programs" })) {
+            $found = @(& $read $place.Key)
+            $old = @($found | Where-Object { $_ -match "CodeWiki" })
+            if ($old) { $problems += "$($place.Text) named CodeWiki: $($old -join ', ')" }
+        }
+        $apps = @(& $read "apps")
+        if ($apps | Where-Object { $_ -match "CodeWiki" }) { $problems += "an Apps entry names CodeWiki: $($apps -join ', ')" }
+        if ($guestSetup -and -not ($apps | Where-Object { $_ -match "^CodeLore" })) { $problems += "the setup program wrote no Apps entry named CodeLore" }
+        if (@(& $read "startmenu") -notcontains "CodeLore.lnk") { $problems += "CodeLore.lnk is not in the Start menu" }
+        if (@(& $read "run") -notcontains "CodeLore") { $problems += "the Run value CodeLore is not there after turning the start with Windows on" }
+        if (@(& $read "local") -notcontains "CodeLore") { $problems += "%LOCALAPPDATA%\CodeLore does not exist" }
+        if (@(& $read "roaming") -notcontains "CodeLore") { $problems += "%APPDATA%\CodeLore does not exist" }
+        foreach ($shim in "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") {
+            if ($state.names -notcontains $shim) { $problems += "the shim $shim is not in the install folder" }
+        }
+        if ($state.shimversion -notmatch "^codewiki\s+$([regex]::Escape($newVersion))") { $problems += "codewiki --version said '$($state.shimversion)', not 'codewiki $newVersion'" }
+        if ($state.version -notmatch [regex]::Escape($newVersion)) { $problems += "codelore --version said '$($state.version)'" }
+        if ($install.ExitCode -ne 0) { $problems += "$by exited with $($install.ExitCode)" }
+        Add-Result -Id "RB3" -Title "A fresh install names nothing CodeWiki" -Expect "installed by $by on a guest with no CodeWiki: no CodeWiki in the Start menu names, the Run values, the Apps entries, the notification identities, the folders under %LOCALAPPDATA%, %LOCALAPPDATA%\Programs and %APPDATA%; CodeLore.lnk, the Run value CodeLore and the CodeLore folders there; the shims codewiki.exe, codewiki-mcp.exe and codewiki-app.exe in the folder, and codewiki --version says 'codewiki $newVersion'" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a, $b) -Output ($installOut + "`n--- names`n" + $names).Trim() `
+            -Observed "$by (exit $($install.ExitCode)), the app started on cw-core and the start with Windows turned on; Start menu: $((& $read 'startmenu') -join ', '); Run values: $((& $read 'run') -join ', '); notification identities: $((& $read 'identities') -join ', '); Apps entries: $(if ($apps) { $apps -join ', ' } else { 'none' }); folders in %LOCALAPPDATA%\Programs: $((& $read 'programs') -join ', '); the folder holds $($state.names -join ', '); codewiki --version '$($state.shimversion)'; $(if ($problems) { $problems -join '; ' } else { 'nothing is named CodeWiki' }); read the screenshots: 1 the palette typed 'start with windows' with the command listed; 2 Settings > Appearance at its Startup card with 'Start with Windows' on"
+    } finally {
+        Reset-SetupGuest -Final
+        Use-NewNames -Fresh
+    }
+}
+
+# RB4: a repository whose wiki CodeWiki 0.10.x made keeps its notes in obsidian\.codewiki\. CodeLore reads
+# that folder where it is (the app opens the repository and registers it, `codelore update` syncs it, and
+# neither makes a .codelore folder), and `codelore migrate-vault <repo>` renames it to .codelore, after
+# which a sync works again. The wiki is made by the older version's own command line, in a small
+# repository, and the older version is then uninstalled, so that the candidate is the only CodeLore or
+# CodeWiki on the guest when it reads the wiki.
+Test-Case "RB4" "A wiki made by CodeWiki is read in place and migrated" "the app opens the repository with its .codewiki wiki and registers it; codelore update syncs it in place and makes no .codelore; codelore migrate-vault renames it to .codelore with every note unchanged; a second update works and makes no .codewiki" {
+    if (-not $OldZip) {
+        Add-Result -Id "RB4" -Title "A wiki made by CodeWiki is read in place and migrated" -Expect "needs -OldZip" -Status note -Observed "skipped: no -OldZip (CodeWiki 0.10.x), which makes the old wiki"
+        return
+    }
+    Reset-SetupGuest -IfDirty
+    try {
+        $installed = Install-OldCodeWiki
+        if ($installed.ExitCode -ne 0) { throw "the older version's install.cmd exited with $($installed.ExitCode): $($installed.Output)" }
+        $repo = "$guestHome\repos\rb-wiki"
+        $made = Invoke-GuestScript -TimeoutSec 600 -Script (@'
+$repo = '{{REPO}}'
+Remove-Item -Recurse -Force $repo -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force "$repo\src" | Out-Null
+Set-Content -Path "$repo\src\lib.rs" -Value "pub fn add(a: i32, b: i32) -> i32 { a + b }`npub fn double(a: i32) -> i32 { add(a, a) }`n"
+Set-Content -Path "$repo\src\main.rs" -Value "fn main() { println!(`"{}`", double(2)); }`nfn double(a: i32) -> i32 { a * 2 }`n"
+Set-Content -Path "$repo\README.md" -Value "# rb-wiki`n`nA small repository for the old wiki.`n"
+Set-Location $repo
+& '{{OLD}}\codewiki.exe' init 2>&1
+"init exit: $LASTEXITCODE"
+& '{{OLD}}\codewiki.exe' update 2>&1
+"update exit: $LASTEXITCODE"
+"old meta: $(Test-Path (Join-Path $repo 'obsidian\.codewiki\notes.jsonl'))"
+"new meta: $(Test-Path (Join-Path $repo 'obsidian\.codelore'))"
+"notes: $(@(Get-ChildItem (Join-Path $repo 'obsidian') -Recurse -File -Filter *.md).Count)"
+$global:LASTEXITCODE = 0
+'@).Replace('{{REPO}}', $repo).Replace('{{OLD}}', $guestTarget)
+        $notesMade = if ($made.Output -match "notes: (\d+)") { [int]$Matches[1] } else { 0 }
+        $oldMade = $made.Output -match "init exit: 0" -and $made.Output -match "(?m)^update exit: 0" -and $made.Output -match "old meta: True" -and $made.Output -match "new meta: False" -and $notesMade -gt 0
+        if (-not $oldMade) { throw "the older version did not make an old wiki: $($made.Output)" }
+        # The older version goes; the candidate takes its place.
+        Reset-SetupGuest
+        Use-NewNames -Fresh
+        $install = Install-GuestWithCmd
+        $problems = @()
+        if ($install.ExitCode -ne 0) { $problems += "install.cmd exited with $($install.ExitCode)" }
+        # 1. The app opens the repository.
+        Start-GuestApp -Arguments $repo
+        Wait-AppPage -TimeoutSec 25
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $a = Shot "rb4-old-wiki-opened"
+        $probe = Get-Probe "rb4-opened" -Quick
+        $registered = @(Get-Registered $probe | Where-Object { $_.name -eq "rb-wiki" })
+        if ($registered.Count -ne 1) { $problems += "rb-wiki is not registered after the app opened it" }
+        Stop-GuestApp
+        # 2. A sync in place, 3. the migration, 4. a sync of the migrated wiki.
+        $run = Invoke-GuestScript -TimeoutSec 600 -Script (@'
+$repo = '{{REPO}}'
+$exe = '{{EXE}}'
+Set-Location $repo
+function Get-Notes { @(Get-ChildItem (Join-Path $repo 'obsidian') -Recurse -File -Filter *.md | Get-FileHash | ForEach-Object { "$($_.Path.Substring($repo.Length)) $($_.Hash)" }) }
+function Get-Meta { "codewiki=$(Test-Path (Join-Path $repo 'obsidian\.codewiki\notes.jsonl')) codelore=$(Test-Path (Join-Path $repo 'obsidian\.codelore'))" }
+$before = Get-Notes
+"before: $(Get-Meta); notes $($before.Count)"
+& $exe update 2>&1
+"update in place exit: $LASTEXITCODE"
+$synced = Get-Notes
+"after update in place: $(Get-Meta); notes $($synced.Count); changed $(@(Compare-Object $before $synced).Count)"
+& $exe migrate-vault $repo 2>&1
+"migrate exit: $LASTEXITCODE"
+$migrated = Get-Notes
+"after migrate: $(Get-Meta); notes $($migrated.Count); changed $(@(Compare-Object $synced $migrated).Count); notes.jsonl $(Test-Path (Join-Path $repo 'obsidian\.codelore\notes.jsonl'))"
+& $exe update 2>&1
+"update after migrate exit: $LASTEXITCODE"
+$last = Get-Notes
+"after update: $(Get-Meta); notes $($last.Count); changed $(@(Compare-Object $migrated $last).Count)"
+& $exe migrate-vault $repo 2>&1
+"migrate again exit: $LASTEXITCODE"
+$global:LASTEXITCODE = 0
+'@).Replace('{{REPO}}', $repo).Replace('{{EXE}}', "$guestTarget\codelore.exe")
+        $out = $run.Output
+        if ($out -notmatch "update in place exit: 0") { $problems += "codelore update on the old wiki did not exit 0" }
+        if ($out -notmatch "after update in place: codewiki=True codelore=False") { $problems += "the update in place changed the metadata folder" }
+        if ($out -notmatch "migrate exit: 0") { $problems += "codelore migrate-vault did not exit 0" }
+        if ($out -notmatch "after migrate: codewiki=False codelore=True; notes $notesMade; changed 0; notes.jsonl True") { $problems += "migrate-vault did not leave .codelore with every note unchanged" }
+        if ($out -notmatch "update after migrate exit: 0") { $problems += "codelore update after the migration did not exit 0" }
+        if ($out -notmatch "after update: codewiki=False codelore=True") { $problems += "the update after the migration brought back .codewiki or lost .codelore" }
+        if ($out -notmatch "migrate again exit: 0") { $problems += "migrate-vault of an already migrated wiki did not exit 0" }
+        Add-Result -Id "RB4" -Title "A wiki made by CodeWiki is read in place and migrated" -Expect "an old wiki of $notesMade notes with only obsidian\.codewiki: opened by the app and registered; synced in place without a .codelore; migrate-vault renames the folder with the notes unchanged; the next sync works" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a) -Output ("made by the older version:`n" + $made.Output + "`n--- CodeLore`n" + $out).Trim() `
+            -Observed "the older version made $notesMade notes with init and update (exit 0, .codewiki only); the app then opened the folder (registered: $($registered.Count)); $(($out -split "`n" | Where-Object { $_ -match '^(before|after|update|migrate)' }) -join ' | '); $(if ($problems) { $problems -join '; ' } else { 'read in place, migrated, synced again' }); read the screenshot: the CodeLore window on rb-wiki's home note, with its notes in the sidebar and no error banner"
+    } finally {
+        Reset-SetupGuest -Final
+        Use-NewNames -Fresh
+    }
+}
+
 # ---------------------------------------------------------------- U2, self-update
 # Ends the app and removes the installation U2 made, data included, and the
 # Apps entry U2 made to stand for a setup-installed old copy.
@@ -11393,22 +12247,29 @@ function Remove-UpdateTestInstall {
     Stop-GuestApp
     Invoke-GuestExe -Exe "C:\Windows\System32\cmd.exe" -TimeoutSec 120 -Arguments "/c", "$guestTarget\uninstall.cmd", "-PurgeData" | Out-Null
     Invoke-GuestScript -Script "Remove-Item -LiteralPath '$setupEntryKey' -Recurse -Force -ErrorAction SilentlyContinue" | Out-Null
+    # The cases after this one install the package under test into its own folder.
+    Use-NewNames -Fresh
 }
 
 if ($OldZip) {
     Test-Case "U2" "The app updates itself" "an older installed version is offered the newer one, installs it and comes back as it" {
         $oldVersion = Get-ZipVersion $OldZip
         $newVersion = Get-ZipVersion $Zip
+        # The older version is CodeWiki: it installs to Programs\CodeWiki, runs as codewiki-app and keeps
+        # its data in the CodeWiki folders. The update brings the CodeLore package, which keeps the folder
+        # and moves the rest at its first start. `codewiki.exe --version` answers in both: the old
+        # program, then the shim of the package (it says "codewiki <version>").
+        Use-OldNames
         $guestOld = "$guestHome\Downloads\old"
         $cmd = "C:\Windows\System32\cmd.exe"
         $version = "(& '$guestTarget\codewiki.exe' --version 2>&1 | Out-String).Trim()"
         New-GuestDirectory $guestOld
         Copy-ToGuest -Path $OldZip -GuestDirectory $guestOld
-        Invoke-GuestScript -Script "Expand-Archive -Path '$guestOld\$(Split-Path -Leaf $OldZip)' -DestinationPath '$guestOld\CodeWiki' -Force" | Out-Null
-        $install = Invoke-GuestExe -Exe $cmd -TimeoutSec 120 -Arguments "/c", "$guestOld\CodeWiki\install.cmd"
+        Invoke-GuestScript -Script "Expand-Archive -Path '$guestOld\$(Split-Path -Leaf $OldZip)' -DestinationPath '$guestOld\package' -Force" | Out-Null
+        $install = Invoke-GuestExe -Exe $cmd -TimeoutSec 120 -Arguments "/c", "$guestOld\package\install.cmd"
         # The older build is other files than the one under test, and Defender
         # judges each file by itself.
-        $oldStart = if ($Hardened) { Resolve-GuestRefusal } else { $null }
+        $oldStart = if ($Hardened) { Resolve-GuestRefusal -Name codewiki } else { $null }
         $was = (Invoke-GuestScript -Script $version).Output.Trim()
         # What 0.2.0 left in the data folder of a user of its AI writer and of its
         # built-in model: the sections `llm`, `anthropic` and `cliproxy` of
@@ -11416,6 +12277,7 @@ if ($OldZip) {
         # settings, a section no version knows, and the `cuda` folder of the
         # built-in model's worker. The 0.3.0 backend and updater must clean the
         # first and last and leave the rest (case U3).
+        # (The old app reads and writes the CodeWiki folders; the new one moves them at its first start.)
         $legacy = @'
 {
   "version": 1,
@@ -11434,7 +12296,8 @@ New-Item -ItemType Directory -Force $data | Out-Null
 [System.IO.File]::WriteAllText((Join-Path $data 'settings.json'), [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{JSON}}')))
 New-Item -ItemType Directory -Force '{{TARGET}}\cuda' | Out-Null
 # The worker is what marks the folder as the app's own: recover_and_clean in
-# cw-update leaves a cuda folder without it alone.
+# cw-update leaves a cuda folder without it alone. It is the old name's worker, which the
+# update must still recognise.
 Set-Content '{{TARGET}}\cuda\codewiki-embed-cuda.exe' 'not a program'
 Set-Content '{{TARGET}}\cuda\vmtest.dll' 'not a library'
 '@).Replace('{{JSON}}', $encodedLegacy).Replace('{{TARGET}}', $guestTarget) | Out-Null
@@ -11446,20 +12309,9 @@ New-Item -Path '{{KEY}}' -Force | Out-Null
 New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' -PropertyType String -Force | Out-Null
 '@).Replace('{{KEY}}', $setupEntryKey).Replace('{{OLD}}', $oldVersion) | Out-Null
         $serve = "$($script:Vm.GuestDir)\update"
-        if (-not $RealRelease) {
-            # The stand-in for GitHub: it serves the package under test.
-            New-GuestDirectory $serve
-            Copy-ToGuest -Path $Zip -GuestDirectory $serve
-            Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\update-server.ps1") -GuestDirectory $script:Vm.GuestDir
-            Invoke-GuestScript -Script @"
-`$zip = Get-ChildItem '$serve' -Filter 'CodeWiki-*-windows-x64.zip' | Select-Object -First 1
-`$hash = (Get-FileHash -Algorithm SHA256 `$zip.FullName).Hash.ToLowerInvariant()
-[System.IO.File]::WriteAllText(`$zip.FullName + '.sha256', `$hash + '  ' + `$zip.Name + [char]10)
-[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', 'http://localhost:8765', 'User')
-"@ | Out-Null
-            Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", $powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\update-server.ps1", "-Folder", $serve
-            [void](Wait-GuestPort -Port 8765 -TimeoutSec 6 -What "the stand-in update server listens")
-        }
+        # The stand-in for GitHub (Start-UpdateStandIn): it serves the CodeWiki-named copy of the package
+        # under test, which is the file the old updater asks for.
+        if (-not $RealRelease) { Start-UpdateStandIn | Out-Null }
         # The check runs once a day (update_checked.txt), and the app of an
         # earlier case may have run it today: the old app then asks nobody
         # and offers nothing. A full pass uninstalls before this case, which
@@ -11479,9 +12331,12 @@ New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' 
         $b = Shot "update-in-palette"
         $mark = Get-AppLogMark
         Send-Keys "enter"
+        # From here the app is CodeLore's: its first start moves the data folders, so its log is in the
+        # CodeLore folder, and the mark above (lines of the old log) is valid there too.
+        Use-NewNames
         # The new app writes its start into the log, then its first page.
         $budget = [System.Diagnostics.Stopwatch]::StartNew()
-        [void](Wait-AppLog -Pattern "codewiki-app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 75 -What "the updated app starts")
+        [void](Wait-AppLog -Pattern "codelore-app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 75 -What "the updated app starts")
         [void](Wait-AppLog -Pattern "page drawn:" -Since $mark -TimeoutSec ([math]::Max(3, 75 - $budget.Elapsed.TotalSeconds / $Pace)) -What "the updated app draws its page")
         Hold-For 1.5 -Reason "the page's entrance animation"
         $c = Shot "update-done"
@@ -11492,9 +12347,9 @@ New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' 
         $asked = ""
         if (-not $RealRelease) {
             $asked = (Invoke-GuestScript -Script "Get-Content '$serve\requests.log' -ErrorAction SilentlyContinue | Select-Object -Last 12").Output
-            Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', `$null, 'User'); try { Invoke-WebRequest -UseBasicParsing 'http://localhost:8765/stop' | Out-Null } catch { }" | Out-Null
+            Stop-UpdateStandIn
         }
-        $log = (Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeWiki\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'update|ERROR|WARN' | Select-Object -Last 12 | ForEach-Object { `$_.Line }").Output
+        $log = (Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'update|ERROR|WARN' | Select-Object -Last 12 | ForEach-Object { `$_.Line }").Output
         # One app: the new one must take the place of the one it replaced,
         # not hand over to it while it ends.
         # Only an updater from 0.3.1 on writes the entry (cw-update apps_entry); an older
@@ -11502,7 +12357,7 @@ New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' 
         $entryChecked = [version]($oldVersion -split '[-+]')[0] -ge [version]'0.3.1'
         $entryNow = (Invoke-GuestScript -Script "(Get-ItemProperty -LiteralPath '$setupEntryKey' -ErrorAction SilentlyContinue).DisplayVersion").Output.Trim()
         $ok = $install.ExitCode -eq 0 -and $was -match [regex]::Escape($oldVersion) -and $now -match [regex]::Escape($newVersion) -and $window.Count -eq 1 -and (Get-App $probe).Count -eq 1 -and -not $left -and (-not $entryChecked -or $entryNow -eq $newVersion)
-        Add-Result -Id "U2" -Title "The app updates itself" -Expect "codewiki --version changes from $oldVersion to $newVersion; the app is running again; no .old file or .update folder is left; the Apps entry's DisplayVersion changes to $newVersion (checked only when the old version is 0.3.1 or later)" `
+        Add-Result -Id "U2" -Title "The app updates itself" -Expect "codewiki --version changes from $oldVersion to $newVersion (the install stays in Programs\CodeWiki, and the shim answers after the update); the app is running again, as codelore-app; no .old file or .update folder is left; the Apps entry's DisplayVersion changes to $newVersion (checked only when the old version is 0.3.1 or later)" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($a, $b, $c) -Output ("requests the stand-in saw:`n" + $asked + "`n--- app.log`n" + $log).Trim() `
             -Observed "installed $oldVersion (exit $($install.ExitCode))$(if ($oldStart -and $oldStart.Status -ne 'started') { ", which Windows refused to start until the rules $($oldStart.Rules -join '; ') were in audit" }), codewiki --version said '$was'; update source: $(if ($RealRelease) { 'GitHub' } else { 'the stand-in in the guest' }); palette: 'update codewiki', Enter; 75 s later codewiki --version said '$now', app processes: $((Get-App $probe).Count), app windows: $($window.Count), left over in the install folder: $(if ($left) { $left } else { 'nothing' }); the Apps entry made before the update held DisplayVersion '$oldVersion' and holds '$entryNow' now $(if ($entryChecked) { '(checked)' } else { '(not checked: the old app''s updater predates the version write)' })"
         $script:updatedInstall = $ok
@@ -11521,13 +12376,13 @@ New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' 
         if (-not $script:legacySeeded) { throw "U2 did not seed the old settings; run U2 and U3 together" }
         try {
             $read = (Invoke-GuestScript -Script (@'
-$data = Join-Path $env:LOCALAPPDATA 'CodeWiki'
+$data = Join-Path $env:LOCALAPPDATA 'CodeLore'
 'cuda folder: ' + (Test-Path '{{TARGET}}\cuda')
 'settings.json: ' + (Test-Path (Join-Path $data 'settings.json'))
 '--- file'
 Get-Content (Join-Path $data 'settings.json') -Raw -ErrorAction SilentlyContinue
 '--- backend.log'
-Get-Content (Join-Path $env:LOCALAPPDATA 'CodeWiki\logs\backend.log') -ErrorAction SilentlyContinue | Select-String 'retired|settings|built-in|embedder' | Select-Object -Last 6 | ForEach-Object { $_.Line }
+Get-Content (Join-Path $env:LOCALAPPDATA 'CodeLore\logs\backend.log') -ErrorAction SilentlyContinue | Select-String 'retired|settings|built-in|embedder' | Select-Object -Last 6 | ForEach-Object { $_.Line }
 '@).Replace('{{TARGET}}', $guestTarget)).Output
             $file = if ($read -match "(?s)--- file\r?\n(.*?)\r?\n--- backend\.log") { $Matches[1] } else { "" }
             $doc = try { $file | ConvertFrom-Json } catch { $null }
@@ -11541,12 +12396,12 @@ Get-Content (Join-Path $env:LOCALAPPDATA 'CodeWiki\logs\backend.log') -ErrorActi
             $first = $doc -and -not $retiredLeft -and -not $keyLeft -and $kept -and $cudaGone -and $running
 
             # Part two: the built-in model's choice and files.
-            [void](Show-GuestWindow -ProcessName "codewiki-app")
+            [void](Show-GuestWindow -ProcessName "codelore-app")
             $quit = Exit-GuestApp
             $builtin = '{ "version": 1, "embed": { "provider": "builtin", "model": "gte-modernbert-base", "device": "cuda" }, "ollama": { "host": "http://127.0.0.1:11999" } }'
             $encodedBuiltin = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($builtin))
             Invoke-GuestScript -Script (@'
-$data = Join-Path $env:LOCALAPPDATA 'CodeWiki'
+$data = Join-Path $env:LOCALAPPDATA 'CodeLore'
 [System.IO.File]::WriteAllText((Join-Path $data 'settings.json'), [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{JSON}}')))
 New-Item -ItemType Directory -Force (Join-Path $data 'models\vmtest-model'), (Join-Path $data 'models\.partial') | Out-Null
 Set-Content (Join-Path $data 'models\vmtest-model\manifest.json') '{}'
@@ -11559,7 +12414,7 @@ Set-Content (Join-Path $data 'models\keep.txt') 'a file the built-in store did n
             Hold-For 1.5 -Reason "the page's entrance animation"
             $shot = Shot "after-builtin-migration"
             $after = (Invoke-GuestScript -Script @'
-$data = Join-Path $env:LOCALAPPDATA 'CodeWiki'
+$data = Join-Path $env:LOCALAPPDATA 'CodeLore'
 '--- file'
 Get-Content (Join-Path $data 'settings.json') -Raw -ErrorAction SilentlyContinue
 '--- models'
@@ -11586,7 +12441,7 @@ Get-Content (Join-Path $data 'logs\backend.log') -ErrorAction SilentlyContinue |
 # attack surface reduction rule (1121), controlled folder access (1123, 1127),
 # network protection (1126). Read at the end, for the whole run.
 if ($Hardened) {
-    Test-Case "S2" "What Windows protection stopped" "nothing of CodeWiki" {
+    Test-Case "S2" "What Windows protection stopped" "nothing of CodeLore" {
         $run = Invoke-GuestScript -Background -TimeoutSec 180 -Script @'
 $ids = 1006, 1007, 1008, 1015, 1116, 1117, 1118, 1119, 1121, 1122, 1123, 1126, 1127
 $events = @(Get-WinEvent -FilterHashtable @{ LogName = "Microsoft-Windows-Windows Defender/Operational"; Id = $ids } -ErrorAction SilentlyContinue)
@@ -11604,27 +12459,27 @@ foreach ($kind in $kinds.Keys) { "$($kinds[$kind])x $kind" }
         if ($run.Output -notmatch "recorded: (\d+)") { throw "the guest did not answer: $($run.Stderr)" }
         $count = [int]$Matches[1]
         # 1122 is a rule in audit: it says what the rule would have stopped.
-        $ours = @($run.Output -split "`n" | Where-Object { $_ -match "event \d+:" -and $_ -match "codewiki" })
+        $ours = @($run.Output -split "`n" | Where-Object { $_ -match "event \d+:" -and $_ -match "codelore|codewiki" })
         $audited = @($ours | Where-Object { $_ -match "event 1122:" })
-        # A block of CodeWiki that S3 did not already record is new.
+        # A block of CodeLore that S3 did not already record is new.
         $new = @($ours | Where-Object { $line = $_; $line -notmatch "event 1122:" -and -not ($auditedRules | Where-Object { $line -match [regex]::Escape($_) }) })
         # The rig's own helper in the guest (guest\agent.ps1) runs under the same
         # protection and is excluded from nothing. A line that names it says what
         # Defender made of it.
         $helperLines = @($run.Output -split "`n" | Where-Object { $_ -match "event \d+:" -and $_ -match "agent\.ps1|vmtest-agent" })
         $judged = Resolve-HardenedResult -Status $(if ($new) { "fail" } elseif ($count) { "note" } else { "pass" }) `
-            -Observed "Defender recorded $count events in this run. Kinds that name CodeWiki: $($ours.Count), of which $($audited.Count) are rules in audit (what they would have stopped) and $($new.Count) are blocks that S3 did not record. See the output for each. Events that name the rig's helper in the guest (agent.ps1): $($helperLines.Count)$(if ($helperLines) { ', see the output' })"
-        Add-Result -Id "S2" -Title "What Windows protection stopped" -Expect "nothing of CodeWiki beyond what S3 recorded" `
+            -Observed "Defender recorded $count events in this run. Kinds that name CodeLore: $($ours.Count), of which $($audited.Count) are rules in audit (what they would have stopped) and $($new.Count) are blocks that S3 did not record. See the output for each. Events that name the rig's helper in the guest (agent.ps1): $($helperLines.Count)$(if ($helperLines) { ', see the output' })"
+        Add-Result -Id "S2" -Title "What Windows protection stopped" -Expect "nothing of CodeLore beyond what S3 recorded" `
             -Status $judged.Status -Output $run.Output -Observed $judged.Observed
     }
 }
 
-Test-Case "M1" "Windows event log" "no crash of a CodeWiki program was logged" {
+Test-Case "M1" "Windows event log" "no crash of a CodeLore program was logged" {
     $probe = Get-Probe "final"
     $events = @($probe.events)
-    Add-Result -Id "M1" -Title "Windows event log" -Expect "no crash of a CodeWiki program was logged" `
+    Add-Result -Id "M1" -Title "Windows event log" -Expect "no crash of a CodeLore program was logged" `
         -Status $(if ($events.Count) { "fail" } else { "pass" }) -Shots @(Shot "final") `
-        -Observed "$($events.Count) Application-log entries name CodeWiki" -Output (($events | ForEach-Object { "$($_.time) $($_.provider) $($_.id): $($_.message)" }) -join "`n`n")
+        -Observed "$($events.Count) Application-log entries name CodeLore" -Output (($events | ForEach-Object { "$($_.time) $($_.provider) $($_.id): $($_.message)" }) -join "`n`n")
 }
 
 # Every Error line the guest's logs gained during the pass, held against
@@ -11657,7 +12512,7 @@ Test-Case "ER9" "Error lines of the whole pass" "no program logged an Error that
     }
     [ordered]@{
         environment  = $ReportsEnvironment
-        release      = "codewiki@$version"
+        release      = "codelore@$version"
         carriesDsn   = $carriesDsn
         started      = $reportsStarted.ToString("o")
         ended        = [DateTime]::UtcNow.ToString("o")
@@ -11666,11 +12521,11 @@ Test-Case "ER9" "Error lines of the whole pass" "no program logged an Error that
         expected     = @($expected | ForEach-Object { & $describe $_ })
         otherVersion = @($otherVersion)
     } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $logs "error-reports.json")
-    $where = if ($carriesDsn) { "each is a report in Sentry: environment $ReportsEnvironment, release codewiki@$version, see logs\error-reports.json" } else { "the package carries no DSN, so none was sent" }
+    $where = if ($carriesDsn) { "each is a report in Sentry: environment $ReportsEnvironment, release codelore@$version, see logs\error-reports.json" } else { "the package carries no DSN, so none was sent" }
     Add-Result -Id "ER9" -Title "Error lines of the whole pass" -Expect "no program logged an Error that no case expects" `
         -Status $(if ($unexpected.Count) { "fail" } else { "pass" }) `
         -Output (($unexpected | ForEach-Object { "$($_.case) $($_.program) $($_.time) $($_.text)" }) -join "`n") `
-        -Observed "$($script:ErrorLines.Count) Error lines in the guest's logs: $($unexpected.Count) that no case expects, $($expected.Count) expected, $($otherVersion.Count) of another version of CodeWiki (the old package of U2); $where$(if ($script:ErrorMisses) { "; the guest did not answer $($script:ErrorMisses) of the reads after a case" })"
+        -Observed "$($script:ErrorLines.Count) Error lines in the guest's logs: $($unexpected.Count) that no case expects, $($expected.Count) expected, $($otherVersion.Count) of another version of CodeLore (the old package of U2); $where$(if ($script:ErrorMisses) { "; the guest did not answer $($script:ErrorMisses) of the reads after a case" })"
 }
 
 # The last case: what the guide cases took, and what they could not.

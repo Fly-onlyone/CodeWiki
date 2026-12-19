@@ -1,5 +1,5 @@
-# Stands in for an embedding server inside the guest, so that CodeWiki's
-# OpenAI-compatible embedder can be driven without a real model. CodeWiki is
+# Stands in for an embedding server inside the guest, so that CodeLore's
+# OpenAI-compatible embedder can be driven without a real model. CodeLore is
 # pointed at it as the llama.cpp server (llamacpp.url = http://localhost:<port>),
 # which reads /v1/models and refuses a model that list lacks.
 #

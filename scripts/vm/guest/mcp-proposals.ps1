@@ -3,7 +3,7 @@
 # get_proposals (the list and one proposal), and decide_proposal under each mode of
 # "Who decides proposals" (proposal-review.txt in the data folder, which this script
 # writes and puts back). Prints one "key: value" line per fact; the host reads them.
-#   -Mcp   codewiki-mcp.exe
+#   -Mcp   codelore-mcp.exe
 #   -Repo  a repository with a wiki that has a pending sync proposal and a pending
 #          retire proposal (the bridge's working folder)
 #   -Model the model id decide_proposal records
@@ -13,7 +13,7 @@ param(
     [string]$Model = "vm-test-model"
 )
 $ErrorActionPreference = "Stop"
-$modeFile = Join-Path $env:LOCALAPPDATA "CodeWiki\proposal-review.txt"
+$modeFile = Join-Path $env:LOCALAPPDATA "CodeLore\proposal-review.txt"
 $was = if (Test-Path -LiteralPath $modeFile) { [System.IO.File]::ReadAllText($modeFile) } else { $null }
 function Set-Mode([string]$mode) {
     New-Item -ItemType Directory -Force (Split-Path $modeFile) | Out-Null
@@ -100,11 +100,11 @@ try {
     "list after the hold: $(Flat (($after -split "`n" | Select-Object -First 4) -join ' | '))"
     "list marks the held ones: $(($after -match '\(held: skip\)'))"
     "approve: $(Flat (Invoke-Tool 'decide_proposal' @{ id = $syncId; decision = 'approve'; model = $Model }))"
-    $file = Join-Path $Repo "obsidian\.codewiki\proposals\$syncId.json"
+    $file = Join-Path $Repo "obsidian\.codelore\proposals\$syncId.json"
     $json = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw | ConvertFrom-Json } else { $null }
     "decided_by: $(if ($json) { $json.decided_by } else { '(no proposal file)' })"
     "status: $(if ($json) { $json.status } else { '' })"
-    $retireFile = Join-Path $Repo "obsidian\.codewiki\proposals\$retireId.json"
+    $retireFile = Join-Path $Repo "obsidian\.codelore\proposals\$retireId.json"
     $retireJson = if (Test-Path -LiteralPath $retireFile) { Get-Content -LiteralPath $retireFile -Raw | ConvertFrom-Json } else { $null }
     "retire status: $(if ($retireJson) { $retireJson.status } else { '(no proposal file)' })"
     "retire held by: $(if ($retireJson -and $retireJson.held) { $retireJson.held.by } else { '' })"

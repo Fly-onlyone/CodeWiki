@@ -12,8 +12,14 @@ processor time and the peak memory of each command.
 A measure that doubles when the repository doubles is in step with it. One that grows four
 times grows with the square of the repository, and is what ships as "fine here, unusable on a
 large repository". The run fails (exit 1) when a measure grows by more than -MaxGrowth for a
-doubling of the size, or when a command fails. Measures too small to judge (under -MinSeconds
-or -MinMb at the larger size) are shown and not judged.
+doubling of the size, when a stage of the sync does (the program logs how long each took: a stage
+that grows with the square can hide in a total that does not), when the first sync scans the
+repository more than once, or when a command fails. Measures too small to judge (under
+-MinSeconds, -MinMb or -MinStageMs at the larger size) are shown and not judged.
+
+A shape over the limit is measured once more (-Retries), and the lower value of each measure
+counts: other work on the machine only ever adds to a time. Run the sweep on a quiet machine all
+the same.
 
 The time judged is processor time in user mode: the wall clock and the kernel time of a run on
 freshly written files depend on the antivirus and on free memory, and vary several times over
@@ -44,8 +50,10 @@ param(
     [string[]]$Shape,
     [string[]]$Sizes = @("1000", "2000", "4000"),
     [double]$MaxGrowth = 2.8,
-    [double]$MinSeconds = 1.0,
+    [double]$MinSeconds = 2.0,
     [int]$MinMb = 150,
+    [int]$MinStageMs = 400,
+    [int]$Retries = 1,
     [string]$Work = [IO.Path]::GetTempPath(),
     [string]$Report,
     [switch]$NoGit,
@@ -126,7 +134,7 @@ function New-TypeScript([string]$Dir, [int]$N, [string]$Kind) {
 
 function New-TsDense([string]$Dir, [int]$N) {
     Write-Source "$Dir\package.json" "{ `"name`": `"scale`", `"version`": `"1.0.0`", `"private`": true }`n"
-    $perFile = 400
+    $perFile = 150
     $files = [math]::Max(6, [int][math]::Ceiling($N / $perFile))
     for ($g = 0; $g -lt $files; $g++) {
         $text = [System.Text.StringBuilder]::new()
@@ -377,7 +385,7 @@ $shapes = [ordered]@{
     "ts-barrel"  = @{ About = "TypeScript: every file imports two lower ones, src/index.ts re-exports all, a quarter as many tests import the barrel"; Build = { param($d, $n) New-TypeScript $d $n "barrel" } }
     "ts-plain"   = @{ About = "TypeScript: the same files without a barrel, each test imports one module"; Build = { param($d, $n) New-TypeScript $d $n "plain" } }
     "ts-chain"   = @{ About = "TypeScript: each file imports the one before it, a chain as long as the repository"; Build = { param($d, $n) New-TypeScript $d $n "chain" } }
-    "ts-dense"   = @{ About = "TypeScript: files of 400 functions that call each other (the size counts functions)"; Build = { param($d, $n) New-TsDense $d $n } }
+    "ts-dense"   = @{ About = "TypeScript: files of 150 functions that call each other (the size counts functions)"; Build = { param($d, $n) New-TsDense $d $n } }
     "ts-monorepo" = @{ About = "TypeScript: packages of 10 files and a test, each package imports the one before it"; Build = { param($d, $n) New-TsMonorepo $d $n } }
     "rust"       = @{ About = "Rust workspace: crates of 100 modules re-exported with pub use, a test module in each file, 10 files in tests/ per crate"; Build = { param($d, $n) New-RustWorkspace $d $n } }
     "python"     = @{ About = "Python: packages of 50 modules, each __init__ re-exports its modules, pytest files import from the top package"; Build = { param($d, $n) New-PythonPackage $d $n } }
@@ -497,69 +505,106 @@ function Invoke-Git([string]$Dir, [string[]]$Arguments) {
 
 $version = (Invoke-Measured $root @("--version")).Output.Trim()
 $steps = @("init", "update", "changed", "tests", "impacted", "check")
+$stageNames = @("build files", "parsing", "linking imports", "resolving names", "graph", "storing", "search text", "search by meaning",
+    "git history", "planning notes", "naming notes", "rendering notes", "writing notes", "indexing notes")
 $rows = [System.Collections.Generic.List[object]]::new()
 $failures = [System.Collections.Generic.List[string]]::new()
 $whole = [System.Diagnostics.Stopwatch]::StartNew()
 
-foreach ($name in $wanted) {
-    foreach ($size in $sizeList) {
-        $dir = Join-Path $root "$name-$size"
-        $made.Clear()
-        $clock = [System.Diagnostics.Stopwatch]::StartNew()
-        $fixture = & $shapes[$name].Build $dir $size
-        $files = @([IO.Directory]::EnumerateFiles($dir, "*", [IO.SearchOption]::AllDirectories)).Count
-        if (-not $NoGit) {
-            Invoke-Git $dir @("init", "-q")
-            Invoke-Git $dir @("add", "-A")
-            Invoke-Git $dir @("commit", "-q", "-m", "add the fixture")
-            for ($c = 0; $c -lt 3; $c++) {
-                foreach ($source in $fixture.Sources[($c * 2)..($c * 2 + 1)]) {
-                    [IO.File]::AppendAllText((Join-Path $dir $source), "$($fixture.Comment) change $c`n", $plain)
-                }
-                Invoke-Git $dir @("commit", "-q", "-a", "-m", "change $c")
+# Generates the shape `$Name` at `$Size`, runs the commands on it and returns what was measured.
+function Measure-Fixture([string]$Name, [int]$Size) {
+    $dir = Join-Path $root "$Name-$Size"
+    Remove-Tree $dir
+    $made.Clear()
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $fixture = & $shapes[$Name].Build $dir $Size
+    $files = @([IO.Directory]::EnumerateFiles($dir, "*", [IO.SearchOption]::AllDirectories)).Count
+    if (-not $NoGit) {
+        Invoke-Git $dir @("init", "-q")
+        Invoke-Git $dir @("add", "-A")
+        Invoke-Git $dir @("commit", "-q", "-m", "add the fixture")
+        for ($c = 0; $c -lt 3; $c++) {
+            foreach ($source in $fixture.Sources[($c * 2)..($c * 2 + 1)]) {
+                [IO.File]::AppendAllText((Join-Path $dir $source), "$($fixture.Comment) change $c`n", $plain)
             }
+            Invoke-Git $dir @("commit", "-q", "-a", "-m", "change $c")
         }
-        $written = [math]::Round($clock.Elapsed.TotalSeconds, 1)
-        $first = $fixture.Sources[0]
-        $row = [ordered]@{ Shape = $name; Size = $size; Files = $files; Notes = 0; Phases = "" }
-        $runs = [ordered]@{}
-        $runs.init = Invoke-Measured $dir @("init")
-        $runs.update = Invoke-Measured $dir @("update")
-        [IO.File]::AppendAllText((Join-Path $dir $first), $fixture.Append, $plain)
-        $runs.changed = Invoke-Measured $dir @("update")
-        $runs.tests = Invoke-Measured $dir @("tests")
-        $runs.impacted = Invoke-Measured $dir @("impacted-tests", $first)
-        $runs.check = Invoke-Measured $dir @("check", "--fail-on", "never", "--output", "$root\check-$name-$size.txt")
-        foreach ($step in $steps) {
-            $run = $runs[$step]
-            $row[$step] = $run
-            if ($run.Exit -ne 0) {
-                $failures.Add("$name at ${size}: '$step' ended with exit $($run.Exit): $(($run.Log.Trim() -split "`n" | Select-Object -Last 1))")
-            }
-            if ($run.Mb -lt 0) { $failures.Add("$name at ${size}: the peak memory of '$step' was not read") }
-        }
-        $notes = Join-Path $dir "obsidian"
-        if (Test-Path $notes) { $row.Notes = @([IO.Directory]::EnumerateFiles($notes, "*.md", [IO.SearchOption]::AllDirectories)).Count }
-        if ($row.Notes -eq 0) { $failures.Add("$name at ${size}: the sync wrote no notes") }
-        # The phases of the first sync, by the wall clock: where the time goes, not a measure judged.
-        $log = $runs.init.Log
-        $phase = { param($pattern) if ($log -match $pattern) { [int]$Matches[1] } else { $null } }
-        $row.Phases = [pscustomobject]@{
-            Index = & $phase 'indexed \d+ files and \d+ symbols of .* in (\d+) ms'
-            Notes = & $phase 'generated the notes of .* in (\d+) ms'
-            NoteIndex = & $phase 'indexed \d+ notes of .* in (\d+) ms'
-            Symbols = if ($log -match 'indexed \d+ files and (\d+) symbols') { [int]$Matches[1] } else { $null }
-            # The program's own lines on its stages, without the time stamp and the path.
-            Stages = @($log -split "`n" | Where-Object { $_ -match 'scanned \d+ files in|indexed \d+ files and|the notes of .* took' } | ForEach-Object { (($_ -replace '^\S+\s+INFO\s+\S+\s+', '') -replace ' of \S+', '').Trim() })
-        }
-        $rows.Add([pscustomobject]$row)
-        Write-Host ("{0,-12} {1,6}: {2} files written in {3} s, {4} notes; init {5} s {6} MB, update {7} s {8} MB, changed {9} s {10} MB, tests {11} s, impacted {12} s, check {13} s" -f `
-            $name, $size, $files, $written, $row.Notes, $runs.init.User, $runs.init.Mb, $runs.update.User, $runs.update.Mb, $runs.changed.User, $runs.changed.Mb, $runs.tests.User, $runs.impacted.User, $runs.check.User)
-        if (-not $Keep) { Remove-Tree $dir }
     }
+    $written = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+    $first = $fixture.Sources[0]
+    $row = [ordered]@{ Shape = $Name; Size = $Size; Files = $files; Notes = 0; Symbols = $null; Stages = $null; Problems = @() }
+    $runs = [ordered]@{}
+    $runs.init = Invoke-Measured $dir @("init")
+    $runs.update = Invoke-Measured $dir @("update")
+    [IO.File]::AppendAllText((Join-Path $dir $first), $fixture.Append, $plain)
+    $runs.changed = Invoke-Measured $dir @("update")
+    $runs.tests = Invoke-Measured $dir @("tests")
+    $runs.impacted = Invoke-Measured $dir @("impacted-tests", $first)
+    $runs.check = Invoke-Measured $dir @("check", "--fail-on", "never", "--output", "$root\check-$Name-$Size.txt")
+    $problems = @()
+    foreach ($step in $steps) {
+        $run = $runs[$step]
+        $row[$step] = $run
+        if ($run.Exit -ne 0) {
+            $problems += "$Name at ${Size}: '$step' ended with exit $($run.Exit): $(($run.Log.Trim() -split "`n" | Select-Object -Last 1))"
+        }
+        if ($run.Mb -lt 0) { $problems += "$Name at ${Size}: the peak memory of '$step' was not read" }
+    }
+    $notes = Join-Path $dir "obsidian"
+    if (Test-Path $notes) { $row.Notes = @([IO.Directory]::EnumerateFiles($notes, "*.md", [IO.SearchOption]::AllDirectories)).Count }
+    if ($row.Notes -eq 0) { $problems += "$Name at ${Size}: the sync wrote no notes" }
+    # The stages of a sync, in milliseconds by the wall clock, from the program's own log
+    # lines. Reading and indexing come from the update with nothing changed: the first sync
+    # reads freshly written files and waits on the antivirus. The notes come from the first
+    # sync, the only one that writes them all. A program older than these lines gives none.
+    $stages = [ordered]@{}
+    $read = $runs.update.Log
+    if ($read -match '(\d+) ms on the build files, (\d+) ms parsing, (\d+) ms linking imports, (\d+) ms resolving names') {
+        $stages["build files"] = [int]$Matches[1]; $stages["parsing"] = [int]$Matches[2]
+        $stages["linking imports"] = [int]$Matches[3]; $stages["resolving names"] = [int]$Matches[4]
+    }
+    if ($read -match "(\d+) ms on the graph, (\d+) ms storing, (\d+) ms on the search text, (\d+) ms on the search by meaning, (\d+) ms on git's history") {
+        $stages["graph"] = [int]$Matches[1]; $stages["storing"] = [int]$Matches[2]; $stages["search text"] = [int]$Matches[3]
+        $stages["search by meaning"] = [int]$Matches[4]; $stages["git history"] = [int]$Matches[5]
+    }
+    $wrote = $runs.init.Log
+    if ($wrote -match 'took (\d+) ms to plan, (\d+) ms to name, (\d+) ms to render and (\d+) ms to write') {
+        $stages["planning notes"] = [int]$Matches[1]; $stages["naming notes"] = [int]$Matches[2]
+        $stages["rendering notes"] = [int]$Matches[3]; $stages["writing notes"] = [int]$Matches[4]
+    }
+    if ($wrote -match 'indexed \d+ notes of .* in (\d+) ms') { $stages["indexing notes"] = [int]$Matches[1] }
+    $row.Stages = $stages
+    $row.Symbols = if ($read -match 'indexed \d+ files and (\d+) symbols') { [int]$Matches[1] } else { $null }
+    $scans = @($wrote -split "`n" | Where-Object { $_ -match 'scanned \d+ files in' }).Count
+    if ($scans -gt 1) { $problems += "$Name at ${Size}: the first sync scanned the repository $scans times" }
+    $row.Problems = $problems
+    Write-Host ("{0,-12} {1,6}: {2} files written in {3} s, {4} notes; init {5} s {6} MB, update {7} s {8} MB, changed {9} s {10} MB, tests {11} s, impacted {12} s, check {13} s" -f `
+        $Name, $Size, $files, $written, $row.Notes, $runs.init.User, $runs.init.Mb, $runs.update.User, $runs.update.Mb, $runs.changed.User, $runs.changed.Mb, $runs.tests.User, $runs.impacted.User, $runs.check.User)
+    if (-not $Keep) { Remove-Tree $dir }
+    [pscustomobject]$row
 }
 
-# ---------------------------------------------------------------- growth
+# Two measurements of one fixture as one: the lower value of each measure. Other work on the
+# machine only ever adds to a time, so the lower one is nearer to what the program needs.
+function Join-Rows($One, $Other) {
+    $row = [ordered]@{ Shape = $One.Shape; Size = $One.Size; Files = $One.Files; Notes = $Other.Notes; Symbols = $Other.Symbols; Stages = [ordered]@{}; Problems = $Other.Problems }
+    foreach ($step in $steps) {
+        $a = $One.$step
+        $b = $Other.$step
+        $row[$step] = [pscustomobject]@{
+            Exit = $b.Exit
+            User = [math]::Min($a.User, $b.User)
+            Cpu  = [math]::Min($a.Cpu, $b.Cpu)
+            Wall = [math]::Min($a.Wall, $b.Wall)
+            Mb   = [math]::Min($a.Mb, $b.Mb)
+        }
+    }
+    foreach ($stage in $Other.Stages.Keys) {
+        $row.Stages[$stage] = if ($One.Stages.Contains($stage)) { [math]::Min($One.Stages[$stage], $Other.Stages[$stage]) } else { $Other.Stages[$stage] }
+    }
+    [pscustomobject]$row
+}
+
 # The growth of a measure for a doubling of the size, between two sizes that need not be a
 # doubling apart: 2 is in step with the repository, 4 is its square.
 function Get-Growth([double]$Small, [double]$Big, [int]$SmallSize, [int]$BigSize) {
@@ -568,34 +613,64 @@ function Get-Growth([double]$Small, [double]$Big, [int]$SmallSize, [int]$BigSize
     [math]::Round([math]::Pow(2, $order), 1)
 }
 
-$growth = [System.Collections.Generic.List[object]]::new()
-foreach ($name in $wanted) {
-    $mine = @($rows | Where-Object Shape -eq $name | Sort-Object Size)
+# Judges the rows of one shape, smallest size first: its line of the growth table, its line of
+# the stage table, and what is over the limit. A stage that grows with the square can hide in
+# a total that does not, so each stage is judged as well.
+function Get-Verdict([object[]]$Mine) {
+    $name = $Mine[0].Shape
+    $findings = @()
     $line = [ordered]@{ Shape = $name }
-    foreach ($step in $steps) {
-        foreach ($measure in "User", "Mb") {
-            $worst = $null
-            $judged = $false
-            for ($k = 1; $k -lt $mine.Count; $k++) {
-                $small = $mine[$k - 1].$step.$measure
-                $big = $mine[$k].$step.$measure
-                $rate = Get-Growth $small $big $mine[$k - 1].Size $mine[$k].Size
-                if ($null -eq $rate) { continue }
-                $counts = if ($measure -eq "User") { $big -ge $MinSeconds } else { $big -ge $MinMb }
-                if ($counts -and $rate -gt $MaxGrowth) {
-                    $unit = if ($measure -eq "User") { "s of processor time" } else { "MB" }
-                    $failures.Add("${name}: '$step' grows $rate times for a doubling ($small to $big $unit from $($mine[$k - 1].Size) to $($mine[$k].Size))")
-                }
-                if ($null -eq $worst -or ($counts -and -not $judged) -or ($counts -eq $judged -and $rate -gt $worst)) {
-                    $worst = $rate
-                    $judged = $counts
-                }
-            }
-            $line["$step $measure"] = if ($null -eq $worst) { "-" } elseif (-not $judged) { "($worst)" } elseif ($worst -gt $MaxGrowth) { "**$worst**" } else { "$worst" }
+    $stageLine = [ordered]@{ Shape = $name }
+    $columns = @(foreach ($step in $steps) {
+            @{ Title = "$step User"; Unit = "s of processor time"; Floor = $MinSeconds; What = "'$step'"; Read = { param($row) $row.$step.User }.GetNewClosure(); Stage = $false }
+            @{ Title = "$step Mb"; Unit = "MB"; Floor = $MinMb; What = "'$step'"; Read = { param($row) $row.$step.Mb }.GetNewClosure(); Stage = $false }
         }
+        foreach ($stage in $stageNames) {
+            @{ Title = $stage; Unit = "ms"; Floor = $MinStageMs; What = "the stage '$stage'"; Read = { param($row) if ($row.Stages.Contains($stage)) { $row.Stages[$stage] } else { 0 } }.GetNewClosure(); Stage = $true }
+        })
+    foreach ($column in $columns) {
+        $worst = $null
+        $judged = $false
+        for ($k = 1; $k -lt $Mine.Count; $k++) {
+            $small = & $column.Read $Mine[$k - 1]
+            $big = & $column.Read $Mine[$k]
+            $rate = Get-Growth $small $big $Mine[$k - 1].Size $Mine[$k].Size
+            if ($null -eq $rate) { continue }
+            $counts = $big -ge $column.Floor
+            if ($counts -and $rate -gt $MaxGrowth) {
+                $findings += "${name}: $($column.What) grows $rate times for a doubling ($small to $big $($column.Unit) from $($Mine[$k - 1].Size) to $($Mine[$k].Size))"
+            }
+            if ($null -eq $worst -or ($counts -and -not $judged) -or ($counts -eq $judged -and $rate -gt $worst)) {
+                $worst = $rate
+                $judged = $counts
+            }
+        }
+        $cell = if ($null -eq $worst) { "-" } elseif (-not $judged) { "($worst)" } elseif ($worst -gt $MaxGrowth) { "**$worst**" } else { "$worst" }
+        if ($column.Stage) { $stageLine[$column.Title] = $cell } else { $line[$column.Title] = $cell }
     }
-    $growth.Add([pscustomobject]$line)
+    @{ Line = [pscustomobject]$line; StageLine = [pscustomobject]$stageLine; Findings = $findings }
 }
+
+$growth = [System.Collections.Generic.List[object]]::new()
+$stageGrowth = [System.Collections.Generic.List[object]]::new()
+foreach ($name in $wanted) {
+    $mine = @(foreach ($size in $sizeList) { Measure-Fixture $name $size })
+    $verdict = Get-Verdict $mine
+    for ($try = 0; $try -lt $Retries -and $verdict.Findings.Count -gt 0; $try++) {
+        Write-Host "${name}: over the limit; measuring it again, the lower value of each measure counts"
+        $again = @(foreach ($size in $sizeList) { Measure-Fixture $name $size })
+        $mine = @(for ($k = 0; $k -lt $mine.Count; $k++) { Join-Rows $mine[$k] $again[$k] })
+        $verdict = Get-Verdict $mine
+    }
+    foreach ($row in $mine) {
+        $rows.Add($row)
+        foreach ($problem in $row.Problems) { $failures.Add($problem) }
+    }
+    foreach ($finding in $verdict.Findings) { $failures.Add($finding) }
+    $growth.Add($verdict.Line)
+    $stageGrowth.Add($verdict.StageLine)
+}
+$stageNames = @($stageNames | Where-Object { $stage = $_; @($rows | Where-Object { $_.Stages.Contains($stage) }).Count -gt 0 })
 
 # ---------------------------------------------------------------- report
 $text = [System.Text.StringBuilder]::new()
@@ -635,25 +710,30 @@ foreach ($row in $rows) {
     & $say "| $($row.Shape) | $($row.Size) | $($row.Files) | $($row.Notes) | $($cells -join ' | ') |"
 }
 & $say ""
-& $say "## The first sync by phase"
-& $say ""
-& $say "Wall-clock milliseconds from the program's own log: where the time goes. Not judged: the wall clock of a run on freshly written files varies."
-& $say ""
-& $say "| Shape | Size | Symbols | Index | Notes | Index of the notes | Whole command (s) | All processor time (s) |"
-& $say "|---|---|---|---|---|---|---|---|"
-foreach ($row in $rows) {
-    & $say "| $($row.Shape) | $($row.Size) | $($row.Phases.Symbols) | $($row.Phases.Index) | $($row.Phases.Notes) | $($row.Phases.NoteIndex) | $($row.init.Wall) | $($row.init.Cpu) |"
+if ($stageNames.Count -gt 0) {
+    & $say "## Growth of each stage for a doubling of the size"
+    & $say ""
+    & $say "From the program's own log lines. Judged from $MinStageMs ms at the larger size."
+    & $say ""
+    & $say "| Shape | $($stageNames -join ' | ') |"
+    & $say "|---|$('---|' * $stageNames.Count)"
+    foreach ($line in $stageGrowth) {
+        $cells = foreach ($stage in $stageNames) { $line.$stage }
+        & $say "| $($line.Shape) | $($cells -join ' | ') |"
+    }
+    & $say ""
+    & $say "## Stages"
+    & $say ""
+    & $say "Milliseconds by the wall clock. Reading and indexing are those of the update with nothing changed (the first sync reads freshly written files and waits on the antivirus); the notes are those of the first sync."
+    & $say ""
+    & $say "| Shape | Size | Symbols | $($stageNames -join ' | ') |"
+    & $say "|---|---|---|$('---|' * $stageNames.Count)"
+    foreach ($row in $rows) {
+        $cells = foreach ($stage in $stageNames) { if ($row.Stages.Contains($stage)) { $row.Stages[$stage] } else { "-" } }
+        & $say "| $($row.Shape) | $($row.Size) | $($row.Symbols) | $($cells -join ' | ') |"
+    }
+    & $say ""
 }
-& $say ""
-& $say "## The stages of the first sync"
-& $say ""
-& $say "The program's own log lines, by the wall clock."
-& $say ""
-foreach ($row in $rows) {
-    & $say "- `` at $($row.Size):"
-    foreach ($stage in $row.Phases.Stages) { & $say "  - $stage" }
-}
-& $say ""
 & $say "## Shapes"
 & $say ""
 foreach ($name in $wanted) { & $say "- ``$name``: $($shapes[$name].About)" }

@@ -1,0 +1,604 @@
+//! The backend on this machine: whether it runs, starting one, and stopping
+//! one that hung or was replaced.
+//!
+//! A backend counts as gone only when nothing listens on its port or its
+//! process has ended. One whose process lives and whose port is open but that
+//! answers slowly is busy, as on a starved machine, and is kept: a client
+//! never starts a backend beside a live one for the same data directory. The
+//! process is known by the `Child` this program kept when it started it, or
+//! else by the lock the backend holds (`cw_core::backend_lock`), which also
+//! makes a second `codelore serve` exit at once.
+
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use cw_core::backend_lock;
+use serde_json::Value;
+
+use crate::{
+    BACKEND_FILE, Backend, Health, Origin, STARTUP_TIMEOUT, STOP_TIMEOUT, codelore_binary, health,
+    is_older, start_failure,
+};
+
+/// A backend on this machine: the data directory it serves and, when
+/// `backend.json` named it, its process.
+#[derive(Debug, Clone)]
+pub(crate) struct Process {
+    pub(crate) data_dir: PathBuf,
+    pub(crate) pid: Option<u32>,
+}
+
+/// Whether a backend runs, as far as a client can tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Presence {
+    /// It answers `/v1/health`.
+    Answers,
+    /// It does not answer in time, but its process lives and its port is
+    /// open: it is busy. Keep it.
+    Busy,
+    /// Nothing listens at its address, or its process has ended.
+    Gone,
+}
+
+/// [`Presence`], with the version a backend that answers reports.
+pub(crate) enum Probe {
+    Answers(String),
+    Busy,
+    Gone,
+}
+
+/// How long asking a backend to stop may take when it is being replaced or
+/// the app quits. A busy backend may take the request and answer late; it
+/// stops once it gets to it, and the wait for its process covers that.
+const ASK_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// How long that request may take to connect: the backend is on this
+/// machine, which accepts at once while it listens.
+const ASK_CONNECT_TIMEOUT: Duration = Duration::from_millis(100);
+
+/// A backend this process started.
+#[derive(Debug)]
+pub(crate) struct Started {
+    pub(crate) child: Child,
+    /// Its address and token, once `backend.json` named its process: it
+    /// listened. Quit asks it to stop with them.
+    pub(crate) published: Option<(String, String)>,
+}
+
+impl Started {
+    pub(crate) fn new(child: Child) -> Self {
+        Self {
+            child,
+            published: None,
+        }
+    }
+
+    fn runs(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+}
+
+/// The backends this process starts.
+#[derive(Debug, Default)]
+pub(crate) struct Starts {
+    /// Every backend this process started that may still run, the last one
+    /// started last. While one runs no other is started, however long it
+    /// takes to listen (a cold disk, a virus scan of a new program) and
+    /// whether or not it answers now: the app may try twice at once, by
+    /// itself and by the user's "Try again".
+    pub(crate) children: Vec<Started>,
+    /// A call is starting a backend outside the lock; the others wait for it.
+    pub(crate) spawning: bool,
+    /// No backend is started while this is set ([`hold_starts`]).
+    pub(crate) held: bool,
+}
+
+pub(crate) static STARTS: Mutex<Starts> = Mutex::new(Starts {
+    children: Vec::new(),
+    spawning: false,
+    held: false,
+});
+
+/// `backend.json` in `data_dir`, as JSON.
+fn backend_file(data_dir: &Path) -> Option<Value> {
+    let text = std::fs::read_to_string(data_dir.join(BACKEND_FILE)).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// The process that `backend.json` in `data_dir` names, if it names one.
+pub(crate) fn published_pid(data_dir: &Path) -> Option<u32> {
+    backend_file(data_dir)?["pid"]
+        .as_u64()
+        .and_then(|pid| u32::try_from(pid).ok())
+}
+
+pub(crate) fn starts() -> MutexGuard<'static, Starts> {
+    lock(&STARTS)
+}
+
+pub(crate) fn lock(starts: &Mutex<Starts>) -> MutexGuard<'_, Starts> {
+    starts.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Keep this process from starting a backend, or let it again. The app holds
+/// starts while an update replaces the programs: a backend started then
+/// would run the program being replaced.
+pub fn hold_starts(held: bool) {
+    starts().held = held;
+}
+
+/// Whether a backend ended because another one holds the lock of its data
+/// directory: it is no failure, the holder is the one to use.
+fn found_lock_held(status: ExitStatus) -> bool {
+    status.code() == Some(i32::from(backend_lock::HELD_EXIT))
+}
+
+/// What a start does next.
+enum Step {
+    /// A backend is starting, runs or holds the lock: wait for it to answer.
+    Wait,
+    /// The start is taken on: make it ([`spawn_claimed`]).
+    Spawn,
+    /// The backend this call started ended without answering.
+    Failed(ExitStatus),
+}
+
+impl Starts {
+    /// Note the address and token of a backend started here once
+    /// `backend.json` in `data_dir` names its process.
+    pub(crate) fn notice_published(&mut self, data_dir: &Path) {
+        let Some(file) = backend_file(data_dir) else {
+            return;
+        };
+        let pid = file["pid"].as_u64();
+        let (Some(url), Some(token)) = (file["url"].as_str(), file["token"].as_str()) else {
+            return;
+        };
+        for started in &mut self.children {
+            if started.published.is_none() && pid == Some(u64::from(started.child.id())) {
+                started.published = Some((url.to_string(), token.to_string()));
+            }
+        }
+    }
+
+    /// Whether the backend started here with process `pid` still runs;
+    /// `None` when this process did not start it.
+    fn child_alive(&mut self, pid: u32) -> Option<bool> {
+        self.children
+            .iter_mut()
+            .find(|started| started.child.id() == pid)
+            .map(Started::runs)
+    }
+
+    /// End the backend started here with process `pid`. False when this
+    /// process did not start it.
+    fn end_child(&mut self, pid: u32) -> bool {
+        let Some(started) = self.children.iter_mut().find(|s| s.child.id() == pid) else {
+            return false;
+        };
+        if started.runs() {
+            let _ = started.child.kill();
+        }
+        let _ = started.child.wait();
+        true
+    }
+
+    /// Forget the backends that ended, but the last one: how it ended tells
+    /// a start whether it failed.
+    fn prune(&mut self) {
+        let last = self.children.len().saturating_sub(1);
+        let mut index = 0;
+        self.children.retain_mut(|started| {
+            let keep = index == last || started.runs();
+            index += 1;
+            keep
+        });
+    }
+
+    /// What a start for `data_dir` does now. `mine` is the process of the
+    /// backend this call started, if it started one.
+    fn step(&mut self, data_dir: &Path, mine: Option<u32>) -> Result<Step, String> {
+        if self.spawning {
+            return Ok(Step::Wait);
+        }
+        self.notice_published(data_dir);
+        self.prune();
+        // Never beside a backend of this process that still runs, whether
+        // it is starting, ending or hung.
+        if self.children.iter_mut().any(Started::runs) {
+            return Ok(Step::Wait);
+        }
+        if let Some(last) = self.children.last_mut()
+            && Some(last.child.id()) == mine
+            && let Ok(Some(status)) = last.child.try_wait()
+            && !found_lock_held(status)
+        {
+            return Ok(Step::Failed(status));
+        }
+        // Never beside a backend of another process either: one holds the
+        // lock while it starts, serves and finishes its requests.
+        if backend_lock::held(data_dir) == Some(true) {
+            return Ok(Step::Wait);
+        }
+        self.claim(data_dir)?;
+        Ok(Step::Spawn)
+    }
+
+    /// Take a start on: delete `backend.json` in `data_dir` and mark the
+    /// start under way, for [`spawn_claimed`] to make. Refused while starts
+    /// are held.
+    pub(crate) fn claim(&mut self, data_dir: &Path) -> Result<(), String> {
+        if self.held {
+            return Err("no backend is started while CodeLore is being updated".into());
+        }
+        // No backend runs for the folder (none holds its lock): the file
+        // names one that ended, and would only mislead the wait for the new
+        // one.
+        let _ = std::fs::remove_file(data_dir.join(BACKEND_FILE));
+        self.spawning = true;
+        Ok(())
+    }
+}
+
+/// Make the start that [`Starts::claim`] took on, keep its child and return
+/// its process.
+fn spawn_claimed(
+    starts: &Mutex<Starts>,
+    spawn: &mut impl FnMut() -> Result<Child, String>,
+) -> Result<u32, String> {
+    // Outside the lock: starting a program can take a while (a virus scan of
+    // it), and the app calls `hold_starts` on its UI thread. `spawning` keeps
+    // the other calls waiting meanwhile.
+    let child = spawn();
+    let mut starts = lock(starts);
+    starts.spawning = false;
+    let child = child?;
+    let pid = child.id();
+    starts.children.push(Started::new(child));
+    Ok(pid)
+}
+
+/// `CreateProcess` flags: no console window, and the normal priority.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+#[cfg(windows)]
+const NORMAL_PRIORITY_CLASS: u32 = 0x0000_0020;
+
+/// Start `codelore serve` in the background.
+pub(crate) fn spawn_backend(data_dir: &Path) -> Result<Child, String> {
+    let binary = codelore_binary();
+    log::info!("starting a backend: {}", binary.display());
+    let mut serve = Command::new(&binary);
+    serve
+        .arg("serve")
+        // The backend writes `backend.json` where this program waits for
+        // it. Without the variable, a release `codelore` found on `PATH`
+        // would use the installed CodeLore's folder, not a development
+        // build's (`cw_core::paths::APP_FOLDER`).
+        .env(cw_core::paths::DATA_DIR_ENV, data_dir)
+        // The backend writes `backend.log` itself, in the folder this
+        // program logs to, a relative `CODELORE_LOG_DIR` included.
+        .env(cw_core::logs::LOG_DIR_ENV, cw_core::logs::dir())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        // Not inherited: a pipe from here that nobody reads any more (an
+        // IDE that stopped this program, an agent host) fills up and
+        // stalls the backend. Its own log has what it reports.
+        .stderr(Stdio::null());
+    // `codelore` is a console program. Started by the desktop app, which
+    // has no console, it would get a console window of its own: a black
+    // terminal on top of the app, and on Windows 11 the backend then waits
+    // for that terminal before it serves (147 s on a slow machine, against
+    // 0.6 s without one, in a clean-Windows test on 2026-11-13). Closing
+    // the terminal would also stop the backend.
+    // At normal priority, named: a process inherits the idle priority of the
+    // one that starts it, and the desktop app runs at idle priority while
+    // nobody uses it (Windows' efficiency mode). The backend scans and syncs
+    // for coding agents too, which must not wait for the app's user.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        serve.creation_flags(CREATE_NO_WINDOW | NORMAL_PRIORITY_CLASS);
+    }
+    serve.spawn().map_err(|e| start_failure(&binary, &e))
+}
+
+/// Ask every backend this process started that still runs to stop, as the
+/// app quits: one that listened with its token, and one that never listened
+/// is ended, since it serves nobody. Returns once each was asked; the app
+/// does not wait for them to finish.
+pub fn stop_started() {
+    stop_started_in(&STARTS);
+}
+
+pub(crate) fn stop_started_in(starts: &Mutex<Starts>) {
+    let listening: Vec<Backend> = {
+        let mut starts = lock(starts);
+        let mut listening = Vec::new();
+        for started in &mut starts.children {
+            if !started.runs() {
+                continue;
+            }
+            match &started.published {
+                Some((url, token)) => {
+                    listening.push(Backend::new(url.clone(), token.clone(), Origin::Local))
+                }
+                None => {
+                    let _ = started.child.kill();
+                    let _ = started.child.wait();
+                }
+            }
+        }
+        listening
+    };
+    for backend in listening {
+        match backend.ask_to_stop() {
+            Ok(()) => log::info!("asked the backend at {} to stop", backend.url),
+            Err(e) => log::warn!("could not ask the backend at {} to stop: {e}", backend.url),
+        }
+    }
+}
+
+impl Backend {
+    /// The backend that `backend.json` in `data_dir` names, not checked:
+    /// it may be busy, or gone. See [`Backend::presence`].
+    pub fn published_in(data_dir: &Path) -> Option<Self> {
+        let file = backend_file(data_dir)?;
+        let mut backend = Self::new(
+            file["url"].as_str()?.to_string(),
+            file["token"].as_str()?.to_string(),
+            Origin::Local,
+        );
+        backend.process = Some(Process {
+            data_dir: data_dir.to_path_buf(),
+            pid: file["pid"].as_u64().and_then(|pid| u32::try_from(pid).ok()),
+        });
+        Some(backend)
+    }
+
+    /// Whether the backend runs: it answers, it is busy, or it is gone. A
+    /// backend that was named, by `CODELORE_URL` or in the app's settings,
+    /// is gone when it does not answer: its process cannot be seen from
+    /// here.
+    pub fn presence(&self) -> Presence {
+        match self.probe_in(&STARTS) {
+            Probe::Answers(_) => Presence::Answers,
+            Probe::Busy => Presence::Busy,
+            Probe::Gone => Presence::Gone,
+        }
+    }
+
+    pub(crate) fn probe_in(&self, starts: &Mutex<Starts>) -> Probe {
+        match health(&self.url) {
+            Health::Version(version) => Probe::Answers(version),
+            Health::Refused => Probe::Gone,
+            Health::Silent if self.is_remote() => Probe::Gone,
+            // Windows takes about two seconds to refuse a connection, so a
+            // backend that ended may look silent too: its process says.
+            Health::Silent => match self.alive_in(starts) {
+                Some(false) => Probe::Gone,
+                Some(true) | None => Probe::Busy,
+            },
+        }
+    }
+
+    /// Whether the process of this backend on this machine runs: by the
+    /// `Child` kept when this process started it, else by the lock of its
+    /// data directory. `None` when it cannot be told.
+    pub(crate) fn alive_in(&self, starts: &Mutex<Starts>) -> Option<bool> {
+        let process = self.process.as_ref()?;
+        if let Some(pid) = process.pid
+            && let Some(alive) = lock(starts).child_alive(pid)
+        {
+            return Some(alive);
+        }
+        if !backend_lock::held(&process.data_dir)? {
+            return Some(false);
+        }
+        // A backend holds the lock: this one, unless `backend.json` now
+        // names another process.
+        Some(match (process.pid, published_pid(&process.data_dir)) {
+            (Some(ours), Some(named)) => ours == named,
+            _ => true,
+        })
+    }
+
+    /// Ask the backend to stop, waiting [`ASK_TIMEOUT`] at most.
+    pub(crate) fn ask_to_stop(&self) -> Result<(), String> {
+        let agent = crate::agent(ASK_TIMEOUT);
+        Self::finish(
+            self.authorized(agent.post(&format!("{}/v1/shutdown", self.url)))
+                .config()
+                .timeout_connect(Some(ASK_CONNECT_TIMEOUT))
+                .build()
+                .send_empty(),
+        )
+        .map(|_| ())
+    }
+
+    /// Find the backend on this machine, starting one only when none runs:
+    /// one that answers is used (an older one is replaced), and so is one
+    /// that is busy.
+    pub(crate) fn connect_local(
+        data_dir: &Path,
+        starts: &Mutex<Starts>,
+        spawn: impl FnMut() -> Result<Child, String>,
+        timeout: Duration,
+    ) -> Result<Self, String> {
+        if let Some(backend) = Self::published_in(data_dir) {
+            match backend.probe_in(starts) {
+                Probe::Answers(version) => {
+                    // A backend from before an update keeps serving the old
+                    // code. Replace it, but never one that is newer: an older
+                    // client must not stop the backend a newer one started.
+                    if !is_older(&version, cw_core::VERSION) || !backend.stop() {
+                        // Its log stays where it was started, which may not
+                        // be the folder this program logs to.
+                        log::info!("using the running backend {version} at {}", backend.url);
+                        return Ok(backend);
+                    }
+                    log::info!("stopped the older backend {version} at {}", backend.url);
+                }
+                Probe::Busy => {
+                    log::info!(
+                        "the backend at {} is busy; using it rather than starting another",
+                        backend.url
+                    );
+                    return Ok(backend);
+                }
+                Probe::Gone => {}
+            }
+        }
+        Self::start_in(data_dir, starts, spawn, timeout)
+    }
+
+    /// Wait up to `timeout` for the `backend.json` in `data_dir` to name a
+    /// backend that answers, starting one with `spawn` when none runs. While
+    /// a backend runs, started here or holding the data directory's lock,
+    /// that one is waited for instead. A backend started here that finds the
+    /// lock held exits at once; the holder is then waited for.
+    pub(crate) fn start_in(
+        data_dir: &Path,
+        starts: &Mutex<Starts>,
+        mut spawn: impl FnMut() -> Result<Child, String>,
+        timeout: Duration,
+    ) -> Result<Self, String> {
+        let live = || Self::running_in(data_dir).map(|(backend, _)| backend);
+        let log = cw_core::logs::path("backend");
+        let mut mine = None;
+        let mut told = false;
+        let mut waited = Instant::now();
+        while waited.elapsed() < timeout {
+            // The health checks run without the lock: each may take seconds,
+            // and the app calls `hold_starts` on its UI thread.
+            if let Some(backend) = live() {
+                lock(starts).notice_published(data_dir);
+                log::info!(
+                    "the backend at {} answered after {} ms",
+                    backend.url,
+                    waited.elapsed().as_millis()
+                );
+                return Ok(backend);
+            }
+            let step = lock(starts).step(data_dir, mine)?;
+            match step {
+                Step::Wait => {
+                    if !told {
+                        log::info!("waiting for the backend that runs or is starting");
+                        told = true;
+                    }
+                    std::thread::sleep(Duration::from_millis(150));
+                }
+                Step::Spawn => {
+                    if mine.is_some() {
+                        log::info!("the backend that held the lock ended; starting another");
+                    }
+                    mine = Some(spawn_claimed(starts, &mut spawn)?);
+                    waited = Instant::now();
+                }
+                Step::Failed(status) => {
+                    // Another client may have started one at the same moment.
+                    if let Some(backend) = live() {
+                        return Ok(backend);
+                    }
+                    return Err(format!(
+                        "the backend stopped before it answered ({status}); see {}",
+                        log.display()
+                    ));
+                }
+            }
+        }
+        Err(format!(
+            "the backend did not start within {} seconds; see {}",
+            timeout.as_secs(),
+            log.display()
+        ))
+    }
+
+    /// Replace this backend on this machine after it hung: stop it first
+    /// ([`Backend::retire`]), then start another. Refused when it still runs
+    /// and this process did not start it, so it cannot be ended: a second
+    /// backend beside it would be refused by its lock anyway.
+    pub fn replace(&self) -> Result<Self, String> {
+        if self.is_remote() {
+            return Err("a backend that was named is not this app's to replace".into());
+        }
+        let data_dir = self
+            .process
+            .as_ref()
+            .map_or_else(cw_core::paths::data_dir, |p| p.data_dir.clone());
+        self.replace_in(
+            &data_dir,
+            &STARTS,
+            || spawn_backend(&data_dir),
+            STOP_TIMEOUT,
+            STARTUP_TIMEOUT,
+        )
+    }
+
+    pub(crate) fn replace_in(
+        &self,
+        data_dir: &Path,
+        starts: &Mutex<Starts>,
+        spawn: impl FnMut() -> Result<Child, String>,
+        stop_timeout: Duration,
+        start_timeout: Duration,
+    ) -> Result<Self, String> {
+        log::warn!("replacing the backend at {}, which hung", self.url);
+        if !self.retire_in(starts, stop_timeout) {
+            return Err(
+                "CodeLore's backend does not answer and could not be stopped: this app did not start it. End codelore.exe in Task Manager, or wait for it."
+                    .into(),
+            );
+        }
+        Self::start_in(data_dir, starts, spawn, start_timeout)
+    }
+
+    /// Stop this backend, which was replaced: ask it to stop with its token,
+    /// wait [`STOP_TIMEOUT`] for its process to end, then end the process if
+    /// this one started it. Returns false when it still runs. A backend that
+    /// was named is not this client's to stop. Blocks; run it off the UI
+    /// thread.
+    pub fn retire(&self) -> bool {
+        self.retire_in(&STARTS, STOP_TIMEOUT)
+    }
+
+    pub(crate) fn retire_in(&self, starts: &Mutex<Starts>, stop_timeout: Duration) -> bool {
+        if self.is_remote() {
+            return true;
+        }
+        // A backend that has gone refuses at once; one that is busy may take
+        // the request and get to it later.
+        let _ = self.ask_to_stop();
+        let asked = Instant::now();
+        loop {
+            match self.alive_in(starts) {
+                // Ended, or there is no way to tell: the lock still keeps a
+                // second backend out while it runs.
+                Some(false) | None => return true,
+                Some(true) if asked.elapsed() >= stop_timeout => break,
+                Some(true) => std::thread::sleep(Duration::from_millis(150)),
+            }
+        }
+        let pid = self.process.as_ref().and_then(|p| p.pid);
+        if let Some(pid) = pid
+            && lock(starts).end_child(pid)
+        {
+            log::warn!(
+                "ended the backend process {pid}, which did not stop within {} s",
+                stop_timeout.as_secs()
+            );
+            return true;
+        }
+        log::warn!(
+            "the backend at {} still runs, and this program did not start it",
+            self.url
+        );
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests;

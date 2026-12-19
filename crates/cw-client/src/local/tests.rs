@@ -1,0 +1,499 @@
+//! Starting the backend on this machine, telling a busy one from a gone
+//! one, and stopping one that hung or was replaced.
+
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, PoisonError};
+
+use super::*;
+use crate::tests::{dead_address, guarded_backend, stoppable_backend, temp_dir};
+
+/// A program that runs for about `seconds` and does nothing else: the
+/// stand-in for a backend's process.
+#[cfg(windows)]
+fn stand_in(seconds: u32) -> Child {
+    Command::new("ping")
+        .args(["-n", &(seconds + 1).to_string(), "127.0.0.1"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap()
+}
+
+/// The starts of a process whose last backend is `child`, not yet named
+/// in `backend.json`.
+#[cfg(windows)]
+fn started_last(child: Child) -> Mutex<Starts> {
+    Mutex::new(Starts {
+        children: vec![Started::new(child)],
+        ..Starts::default()
+    })
+}
+
+/// `backend.json` in `dir`, naming `url` and, when given, the process
+/// that listens there.
+#[cfg(windows)]
+fn publish(dir: &Path, url: &str, pid: Option<u32>) {
+    let file = serde_json::json!({ "url": url, "token": "t", "pid": pid });
+    std::fs::write(dir.join(BACKEND_FILE), file.to_string()).unwrap();
+}
+
+#[cfg(windows)]
+fn end(starts: Mutex<Starts>) {
+    let starts = starts.into_inner().unwrap_or_else(PoisonError::into_inner);
+    for mut started in starts.children {
+        let _ = started.child.kill();
+        let _ = started.child.wait();
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_start_waits_for_the_backend_this_program_is_starting() {
+    let dir = temp_dir("starting");
+    let child = stand_in(30);
+    let pid = child.id();
+    let starts = started_last(child);
+    // It writes its file a moment later, once it listens.
+    let url = guarded_backend("t");
+    let writer = {
+        let (dir, url) = (dir.clone(), url.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            publish(&dir, &url, Some(pid));
+        })
+    };
+    let mut spawns = 0;
+    let spawn = || {
+        spawns += 1;
+        Err("a second backend was started".to_string())
+    };
+    let backend = Backend::start_in(&dir, &starts, spawn, Duration::from_secs(10)).unwrap();
+    writer.join().unwrap();
+    assert_eq!(backend.url(), url);
+    assert_eq!(spawns, 0);
+    // It listened: from now on, a silence of it means it is ending.
+    assert!(lock(&starts).children.last().unwrap().published.is_some());
+    end(starts);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_backend_still_starting_holds_up_a_start_however_long_it_takes() {
+    let dir = temp_dir("slow");
+    // A cold disk or a virus scan keeps it from listening past the first
+    // wait, and the user presses "Try again": no second one. The guard
+    // keeps no age, so how long it has run does not matter.
+    let starts = started_last(stand_in(30));
+    let mut spawns = 0;
+    for _ in 0..2 {
+        let spawn = || {
+            spawns += 1;
+            Err("a second backend was started".to_string())
+        };
+        let error = Backend::start_in(&dir, &starts, spawn, Duration::from_secs(1)).unwrap_err();
+        assert!(error.contains("did not start within"), "{error}");
+    }
+    assert_eq!(spawns, 0);
+    end(starts);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_backend_that_ends_unanswered_while_waited_for_is_replaced_once() {
+    let dir = temp_dir("ending");
+    let starts = started_last(stand_in(30));
+    // A stale file of another backend, which does not answer.
+    publish(&dir, &dead_address(), None);
+    let url = guarded_backend("t");
+    let ended = AtomicBool::new(false);
+    let mut spawns = 0;
+    std::thread::scope(|scope| {
+        // It ends without answering while the start waits for it.
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_millis(500));
+            let mut starts = lock(&starts);
+            let last = starts.children.last_mut().unwrap();
+            last.child.kill().unwrap();
+            last.child.wait().unwrap();
+            ended.store(true, Ordering::SeqCst);
+        });
+        let spawn = || {
+            spawns += 1;
+            // Only once the one waited for ended: the start did wait.
+            assert!(ended.load(Ordering::SeqCst));
+            assert!(!dir.join(BACKEND_FILE).exists(), "the stale file stayed");
+            publish(&dir, &url, None);
+            Ok(stand_in(30))
+        };
+        let backend = Backend::start_in(&dir, &starts, spawn, Duration::from_secs(10)).unwrap();
+        assert_eq!(backend.url(), url);
+    });
+    assert_eq!(spawns, 1);
+    end(starts);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn two_starts_waiting_for_a_backend_that_ends_replace_it_once() {
+    let dir = temp_dir("two");
+    let starts = started_last(stand_in(30));
+    let url = guarded_backend("t");
+    let spawns = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let start = || {
+            let spawn = || {
+                spawns.fetch_add(1, Ordering::SeqCst);
+                // A slow start, as of a program being scanned.
+                std::thread::sleep(Duration::from_millis(300));
+                publish(&dir, &url, None);
+                Ok(stand_in(30))
+            };
+            Backend::start_in(&dir, &starts, spawn, Duration::from_secs(10))
+        };
+        let first = scope.spawn(start);
+        let second = scope.spawn(start);
+        std::thread::sleep(Duration::from_millis(500));
+        {
+            let mut starts = lock(&starts);
+            let last = starts.children.last_mut().unwrap();
+            last.child.kill().unwrap();
+            last.child.wait().unwrap();
+        }
+        assert_eq!(first.join().unwrap().unwrap().url(), url);
+        assert_eq!(second.join().unwrap().unwrap().url(), url);
+    });
+    assert_eq!(spawns.load(Ordering::SeqCst), 1);
+    end(starts);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_backend_that_listened_and_is_silent_now_is_waited_for_until_it_ends() {
+    let dir = temp_dir("published");
+    // It listened and published, and now drains after a shutdown: its
+    // file is still there, its port no longer answers, its process runs.
+    let child = stand_in(30);
+    publish(&dir, &dead_address(), Some(child.id()));
+    let starts = started_last(child);
+    let url = guarded_backend("t");
+    let ended = AtomicBool::new(false);
+    let mut spawns = 0;
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_millis(500));
+            let mut starts = lock(&starts);
+            let last = starts.children.last_mut().unwrap();
+            last.child.kill().unwrap();
+            last.child.wait().unwrap();
+            ended.store(true, Ordering::SeqCst);
+        });
+        let spawn = || {
+            spawns += 1;
+            // Never beside it: only once it ended.
+            assert!(
+                ended.load(Ordering::SeqCst),
+                "started beside a live backend"
+            );
+            publish(&dir, &url, None);
+            Ok(stand_in(30))
+        };
+        let backend = Backend::start_in(&dir, &starts, spawn, Duration::from_secs(10)).unwrap();
+        assert_eq!(backend.url(), url);
+    });
+    assert_eq!(spawns, 1);
+    end(starts);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn no_backend_is_started_while_starts_are_held() {
+    let dir = temp_dir("held");
+    let starts = Mutex::new(Starts {
+        held: true,
+        ..Starts::default()
+    });
+    let mut spawns = 0;
+    let spawn = || {
+        spawns += 1;
+        Err("started".to_string())
+    };
+    let error = Backend::start_in(&dir, &starts, spawn, Duration::from_secs(2)).unwrap_err();
+    assert!(error.contains("being updated"), "{error}");
+    assert_eq!(spawns, 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A backend whose port is open and that answers nothing, as a starved one
+/// does. It keeps every connection, and notes the lines of each request it
+/// was sent.
+fn silent_backend() -> (String, Arc<Mutex<Vec<String>>>) {
+    use std::io::{BufRead, BufReader};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let noted = heard.clone();
+    std::thread::spawn(move || {
+        let mut kept = Vec::new();
+        for stream in listener.incoming() {
+            let Ok(stream) = stream else { return };
+            let mut reader = BufReader::new(stream);
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap_or(0) == 0 || line.trim_end().is_empty() {
+                    break;
+                }
+                lock_list(&noted).push(line.trim_end().to_string());
+            }
+            kept.push(reader);
+        }
+    });
+    (url, heard)
+}
+
+fn lock_list(list: &Mutex<Vec<String>>) -> MutexGuard<'_, Vec<String>> {
+    list.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A process that has ended with `code`.
+#[cfg(windows)]
+fn ended_with(code: u8) -> Child {
+    let mut child = Command::new("cmd")
+        .args(["/c", &format!("exit {code}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    child.wait().unwrap();
+    child
+}
+
+/// Whether `heard` holds a request to stop that carried token `t`.
+fn asked_to_stop(heard: &Mutex<Vec<String>>) -> bool {
+    let heard = lock_list(heard);
+    heard
+        .iter()
+        .any(|line| line.starts_with("POST /v1/shutdown "))
+        && heard
+            .iter()
+            .any(|line| line.eq_ignore_ascii_case("authorization: Bearer t"))
+}
+
+#[cfg(windows)]
+#[test]
+fn a_slow_but_live_backend_starts_no_other() {
+    let dir = temp_dir("busy");
+    // Its process runs and its port takes the request, but no answer comes
+    // within the health check's time: a machine under load.
+    let (url, _) = silent_backend();
+    let child = stand_in(30);
+    publish(&dir, &url, Some(child.id()));
+    let starts = started_last(child);
+    let mut spawns = 0;
+    let spawn = || {
+        spawns += 1;
+        Err("a second backend was started".to_string())
+    };
+    let backend = Backend::connect_local(&dir, &starts, spawn, Duration::from_secs(5)).unwrap();
+    assert_eq!(backend.url(), url);
+    assert_eq!(spawns, 0);
+    // Its file stays: it is the backend of this folder.
+    assert!(dir.join(BACKEND_FILE).exists());
+    end(starts);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_silent_backend_is_busy_while_its_lock_is_held_and_gone_after() {
+    let dir = temp_dir("busy-lock");
+    let (url, _) = silent_backend();
+    // Another program started it: only its lock says that it runs.
+    let held = cw_core::backend_lock::acquire(&dir).unwrap();
+    publish(&dir, &url, None);
+    let starts = Mutex::new(Starts::default());
+    let mut spawns = 0;
+    let spawn = || {
+        spawns += 1;
+        Err("a second backend was started".to_string())
+    };
+    let backend = Backend::connect_local(&dir, &starts, spawn, Duration::from_secs(5)).unwrap();
+    assert_eq!(backend.url(), url);
+    assert_eq!(spawns, 0);
+    assert_eq!(backend.presence(), Presence::Busy);
+    let unanswered = backend.poll_status().unwrap_err();
+    assert!(unanswered.busy, "{unanswered:?}");
+
+    // Its process ended (the lock went with it), though something still
+    // holds the port open: gone.
+    drop(held);
+    assert_eq!(backend.presence(), Presence::Gone);
+    assert!(!backend.poll_status().unwrap_err().busy);
+    // Nothing listens: gone, whatever holds the lock.
+    let _held = cw_core::backend_lock::acquire(&dir).unwrap();
+    let dead = Backend::new(dead_address(), "t".into(), Origin::Local);
+    assert_eq!(dead.presence(), Presence::Gone);
+    assert!(!dead.poll_status().unwrap_err().busy);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_silent_backend_whose_process_ended_is_replaced() {
+    let dir = temp_dir("ended");
+    let (silent, _) = silent_backend();
+    let gone = ended_with(1);
+    publish(&dir, &silent, Some(gone.id()));
+    let starts = started_last(gone);
+    let url = guarded_backend("t");
+    let mut spawns = 0;
+    let spawn = || {
+        spawns += 1;
+        publish(&dir, &url, None);
+        Ok(stand_in(30))
+    };
+    let backend = Backend::connect_local(&dir, &starts, spawn, Duration::from_secs(10)).unwrap();
+    assert_eq!(backend.url(), url);
+    assert_eq!(spawns, 1);
+    end(starts);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_held_lock_means_adopting_not_starting() {
+    let dir = temp_dir("adopt");
+    // Another program's backend holds the lock and has not listened yet.
+    let _held = cw_core::backend_lock::acquire(&dir).unwrap();
+    let url = guarded_backend("t");
+    let writer = {
+        let (dir, url) = (dir.clone(), url.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            publish(&dir, &url, None);
+        })
+    };
+    let starts = Mutex::new(Starts::default());
+    let mut spawns = 0;
+    let spawn = || {
+        spawns += 1;
+        Err("a second backend was started".to_string())
+    };
+    let backend = Backend::start_in(&dir, &starts, spawn, Duration::from_secs(10)).unwrap();
+    writer.join().unwrap();
+    assert_eq!(backend.url(), url);
+    assert_eq!(spawns, 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_backend_that_finds_the_lock_held_hands_over_to_the_holder() {
+    let dir = temp_dir("handover");
+    let url = guarded_backend("t");
+    let holder = Mutex::new(None);
+    let starts = Mutex::new(Starts::default());
+    let mut spawns = 0;
+    let spawn = || {
+        spawns += 1;
+        // Another client's backend took the lock first: the one started
+        // here exits at once with the status that says so, and the holder
+        // listens a moment later.
+        *holder.lock().unwrap() = Some(cw_core::backend_lock::acquire(&dir).unwrap());
+        let (dir, url) = (dir.clone(), url.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(500));
+            publish(&dir, &url, None);
+        });
+        Ok(ended_with(cw_core::backend_lock::HELD_EXIT))
+    };
+    let backend = Backend::start_in(&dir, &starts, spawn, Duration::from_secs(10)).unwrap();
+    assert_eq!(backend.url(), url);
+    assert_eq!(spawns, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_replacement_stops_the_hung_backend_first() {
+    let dir = temp_dir("replace");
+    let (silent, heard) = silent_backend();
+    let child = stand_in(30);
+    let pid = child.id();
+    publish(&dir, &silent, Some(pid));
+    let starts = started_last(child);
+    let hung = Backend::published_in(&dir).unwrap();
+    let url = guarded_backend("t");
+    let mut spawns = 0;
+    let spawn = || {
+        spawns += 1;
+        // Asked with its token, then ended after the stop timeout.
+        assert!(asked_to_stop(&heard), "{:?}", lock_list(&heard));
+        assert_eq!(lock(&starts).child_alive(pid), Some(false));
+        publish(&dir, &url, None);
+        Ok(stand_in(30))
+    };
+    let backend = hung
+        .replace_in(
+            &dir,
+            &starts,
+            spawn,
+            Duration::from_millis(500),
+            Duration::from_secs(10),
+        )
+        .unwrap();
+    assert_eq!(backend.url(), url);
+    assert_eq!(spawns, 1);
+    end(starts);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_hung_backend_this_program_did_not_start_is_not_replaced() {
+    let dir = temp_dir("not-ours");
+    let (silent, heard) = silent_backend();
+    let _held = cw_core::backend_lock::acquire(&dir).unwrap();
+    publish(&dir, &silent, None);
+    let hung = Backend::published_in(&dir).unwrap();
+    let starts = Mutex::new(Starts::default());
+    let mut spawns = 0;
+    let spawn = || {
+        spawns += 1;
+        Err("a second backend was started".to_string())
+    };
+    let error = hung
+        .replace_in(
+            &dir,
+            &starts,
+            spawn,
+            Duration::from_millis(300),
+            Duration::from_secs(5),
+        )
+        .unwrap_err();
+    assert!(error.contains("could not be stopped"), "{error}");
+    assert!(asked_to_stop(&heard));
+    assert_eq!(spawns, 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn quit_stops_every_backend_this_program_started() {
+    let url = stoppable_backend("secret");
+    let mut listened = Started::new(stand_in(30));
+    listened.published = Some((url.clone(), "secret".into()));
+    let starting = Started::new(stand_in(30));
+    let starts = Mutex::new(Starts {
+        children: vec![listened, starting],
+        ..Starts::default()
+    });
+    stop_started_in(&starts);
+    // The one that listened was asked with its token, and stopped.
+    assert!(!Backend::new(url, "secret".into(), Origin::Local).answers());
+    // The one that never listened served nobody, and was ended.
+    assert!(!lock(&starts).children[1].runs());
+    end(starts);
+}

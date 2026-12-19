@@ -809,6 +809,9 @@ const FILTER_ROW_GAP: f32 = 8.0;
 const FILTER_ROW_HEIGHT: f32 = mui::text_field::HEIGHT + FILTER_ROW_GAP;
 
 fn main() {
+    // Before anything opens a file in the data folders: a user of CodeWiki
+    // has them under the old names, which are renamed once here.
+    cw_core::paths::move_legacy_folders();
     // Set `CODELORE_MOTION_SCALE` to a number above 1 to stretch every motion
     // by that factor, so that a window capture can catch an animation half
     // way. Read once, before anything moves.

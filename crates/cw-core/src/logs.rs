@@ -311,6 +311,21 @@ pub fn set_level(level: LevelFilter) {
     }
 }
 
+/// Records made before a logger was installed, such as the move of the data
+/// folder ([`crate::paths::migrated`]), which happens when the log's own
+/// folder is first asked for. [`install`] writes them.
+static EARLY: Mutex<Vec<(log::Level, String)>> = Mutex::new(Vec::new());
+
+/// Log `message` at `level` now, or, before [`init`] installed a logger,
+/// as soon as it does.
+pub(crate) fn note(level: log::Level, message: String) {
+    if INSTALLED.get().is_some() {
+        log::log!(level, "{message}");
+    } else if let Ok(mut early) = EARLY.lock() {
+        early.push((level, message));
+    }
+}
+
 /// Install `logger`, whose level is `level`, as the process logger. False
 /// when one is set already.
 fn install(logger: Box<dyn Log>, level: Level) -> bool {
@@ -319,6 +334,10 @@ fn install(logger: Box<dyn Log>, level: Level) -> bool {
     }
     log::set_max_level(level.get());
     let _ = INSTALLED.set(level);
+    let early = EARLY.lock().map(|mut early| std::mem::take(&mut *early));
+    for (level, message) in early.unwrap_or_default() {
+        log::log!(level, "{message}");
+    }
     true
 }
 

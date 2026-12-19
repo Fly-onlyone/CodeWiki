@@ -9,9 +9,10 @@
 use std::path::{Path, PathBuf};
 
 /// The settings directory, or `None` when the system does not say where
-/// application data goes.
+/// application data goes. A folder left under the CodeWiki name is renamed
+/// on the first call ([`cw_core::paths::roaming_dir`]).
 pub fn dir() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|root| PathBuf::from(root).join(cw_core::paths::APP_FOLDER))
+    cw_core::paths::roaming_dir()
 }
 
 /// The value of the setting `name`, trimmed. `None` when it is not set or is

@@ -132,13 +132,7 @@ fn choose(
 /// or under `CodeLore-Dev` in a development build
 /// ([`cw_core::paths::APP_FOLDER`]).
 pub fn consent_path() -> Option<PathBuf> {
-    std::env::var_os("APPDATA")
-        .filter(|root| !root.is_empty())
-        .map(|root| {
-            PathBuf::from(root)
-                .join(cw_core::paths::APP_FOLDER)
-                .join(CONSENT_FILE)
-        })
+    cw_core::paths::roaming_dir().map(|dir| dir.join(CONSENT_FILE))
 }
 
 /// Whether the user turned on "Send error reports".

@@ -21,6 +21,9 @@ use bridge::Bridge;
 
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
+    // Before anything opens a file in the data folders: a user of CodeWiki
+    // has them under the old names, which are renamed once here.
+    cw_core::paths::move_legacy_folders();
     // Standard output carries the protocol; the log goes to `mcp.log` and to
     // standard error, which the agent's host keeps.
     let _telemetry = cw_telemetry::init("mcp", log::LevelFilter::Info);

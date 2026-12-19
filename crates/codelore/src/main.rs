@@ -207,6 +207,9 @@ fn sentry_test(panic: bool) -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    // Before anything opens a file in the data folders: a user of CodeWiki
+    // has them under the old names, which are renamed once here.
+    cw_core::paths::move_legacy_folders();
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         // A hook stays silent and succeeds even when its arguments are wrong;

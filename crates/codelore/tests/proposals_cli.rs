@@ -7,17 +7,28 @@ use std::process::{Command, Output};
 
 use cw_core::proposal_review::{self, Mode};
 
+/// The folders the programs of a test keep their data in, in place of the
+/// machine's: a program renames CodeWiki's folders when it starts.
+const ROOTS: &str = concat!(
+    env!("CARGO_TARGET_TMPDIR"),
+    "/roots/",
+    env!("CARGO_CRATE_NAME")
+);
+
 const NOTE: &str = "obsidian/01-Core/demo/Math Module.md";
 
 /// Run the binary on the repository `repo` against its own data folder `data`.
 fn codelore(repo: &Path, data: &Path, args: &[&str]) -> Output {
     // None of the machine's variables of CodeLore's, under either name.
-    cw_core::env::remove_own(&mut Command::new(env!("CARGO_BIN_EXE_codelore")))
-        .current_dir(repo)
-        .args(args)
-        .env("CODELORE_DATA_DIR", data)
-        .output()
-        .expect("the codelore binary runs")
+    cw_core::env::remove_own_in(
+        &mut Command::new(env!("CARGO_BIN_EXE_codelore")),
+        Path::new(ROOTS),
+    )
+    .current_dir(repo)
+    .args(args)
+    .env("CODELORE_DATA_DIR", data)
+    .output()
+    .expect("the codelore binary runs")
 }
 
 fn stdout(output: &Output) -> String {

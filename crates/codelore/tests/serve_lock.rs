@@ -11,6 +11,14 @@ use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
+/// The folders the programs of a test keep their data in, in place of the
+/// machine's: a program renames CodeWiki's folders when it starts.
+const ROOTS: &str = concat!(
+    env!("CARGO_TARGET_TMPDIR"),
+    "/roots/",
+    env!("CARGO_CRATE_NAME")
+);
+
 const HOLD_DIR: &str = "CODELORE_TEST_HOLD_LOCK_DIR";
 const READY: &str = "holder-ready";
 
@@ -18,15 +26,18 @@ const READY: &str = "holder-ready";
 /// end.
 fn serve(data: &Path, port: u16) -> Output {
     // None of the machine's variables of CodeLore's, under either name.
-    let mut serve = cw_core::env::remove_own(&mut Command::new(env!("CARGO_BIN_EXE_codelore")))
-        .args(["serve", "--port", &port.to_string()])
-        .env("CODELORE_DATA_DIR", data)
-        .env("CODELORE_LOG_DIR", data.join("logs"))
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
+    let mut serve = cw_core::env::remove_own_in(
+        &mut Command::new(env!("CARGO_BIN_EXE_codelore")),
+        Path::new(ROOTS),
+    )
+    .args(["serve", "--port", &port.to_string()])
+    .env("CODELORE_DATA_DIR", data)
+    .env("CODELORE_LOG_DIR", data.join("logs"))
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .spawn()
+    .unwrap();
     let started = Instant::now();
     while serve.try_wait().unwrap().is_none() {
         if started.elapsed() > Duration::from_secs(60) {

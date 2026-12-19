@@ -30,6 +30,14 @@ pub fn legacy_launch_with(lookup: impl Fn(&str) -> Option<String>) -> bool {
     lookup(LEGACY_ENV).is_some_and(|value| value.trim() == "1")
 }
 
+/// The name of the coding-agent plugin that belongs to a launch: CodeLore's
+/// (`codelore`) or, when `legacy` ([`legacy_launch`]), CodeWiki's, whose
+/// skills, agents and tools bear its name (`using-codewiki`,
+/// `codewiki:note-writer`).
+pub fn plugin_name(legacy: bool) -> &'static str {
+    if legacy { "codewiki" } else { "codelore" }
+}
+
 /// `CODELORE_<suffix>`, else `CODEWIKI_<suffix>`, from this process's
 /// environment. A value that is not Unicode counts as unset.
 pub fn var(suffix: &str) -> Option<String> {
@@ -89,6 +97,36 @@ pub fn legacy_name(name: &str) -> Option<String> {
 /// a `CODEWIKI_` one of the machine through.
 pub fn remove_own(command: &mut std::process::Command) -> &mut std::process::Command {
     remove_own_of(command, std::env::vars_os().map(|(name, _)| name))
+}
+
+/// [`remove_own`], and the folder roots of the program `command` starts set
+/// inside `roots` ([`isolate_roots`]). A test that starts one of the
+/// workspace's programs calls it: every program renames CodeWiki's folders to
+/// CodeLore's when it starts (`paths::move_legacy_folders`), and without
+/// roots of its own a test run would move the folders of the machine it runs
+/// on.
+pub fn remove_own_in<'a>(
+    command: &'a mut std::process::Command,
+    roots: &std::path::Path,
+) -> &'a mut std::process::Command {
+    isolate_roots(remove_own(command), roots)
+}
+
+/// Point the places the program `command` starts keeps its folders in
+/// (`%APPDATA%`, `%LOCALAPPDATA%`, and `XDG_DATA_HOME` beyond Windows) into
+/// `roots`. `HOME` and `USERPROFILE` stay as they are: the programs run
+/// `git`, which reads them. No folder is made.
+pub fn isolate_roots<'a>(
+    command: &'a mut std::process::Command,
+    roots: &std::path::Path,
+) -> &'a mut std::process::Command {
+    command
+        .env("APPDATA", roots.join("roaming"))
+        .env("LOCALAPPDATA", roots.join("local"));
+    if cfg!(not(windows)) {
+        command.env("XDG_DATA_HOME", roots.join("share"));
+    }
+    command
 }
 
 /// [`remove_own`], for a process whose variables are named `names`.
@@ -256,6 +294,28 @@ mod tests {
                 ("codewiki_embed".to_string(), None),
             ]
         );
+    }
+
+    #[test]
+    fn a_started_program_gets_folder_roots_inside_the_given_folder() {
+        let roots = std::path::Path::new("scratch");
+        let mut command = std::process::Command::new("codelore");
+        remove_own_in(&mut command, roots);
+        let set: std::collections::BTreeMap<_, _> = command
+            .get_envs()
+            .filter_map(|(name, value)| Some((name.to_str()?.to_string(), value?.to_owned())))
+            .collect();
+        assert_eq!(set["APPDATA"], roots.join("roaming"));
+        assert_eq!(set["LOCALAPPDATA"], roots.join("local"));
+        assert_eq!(set.contains_key("XDG_DATA_HOME"), cfg!(not(windows)));
+        // The programs run git, which reads these.
+        assert!(!set.contains_key("HOME") && !set.contains_key("USERPROFILE"));
+    }
+
+    #[test]
+    fn the_plugin_of_a_launch_is_named_after_the_program_that_started_it() {
+        assert_eq!(plugin_name(false), "codelore");
+        assert_eq!(plugin_name(true), "codewiki");
     }
 
     #[test]

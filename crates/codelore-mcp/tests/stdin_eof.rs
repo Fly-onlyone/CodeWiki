@@ -10,15 +10,13 @@ use std::time::{Duration, Instant};
 #[test]
 fn the_bridge_ends_when_its_input_ends() {
     let data = tempfile::tempdir().unwrap();
-    let roaming = tempfile::tempdir().unwrap();
+    let roots = tempfile::tempdir().unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_codelore-mcp"));
-    cw_core::env::remove_own(&mut command);
+    // No folder of this machine's is moved or read.
+    cw_core::env::remove_own_in(&mut command, roots.path());
     let mut child = command
         .env("CODELORE_DATA_DIR", data.path())
         .env("CODELORE_LOG_DIR", data.path().join("logs"))
-        // No folder of this machine's is moved or read.
-        .env("APPDATA", roaming.path())
-        .env("LOCALAPPDATA", roaming.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

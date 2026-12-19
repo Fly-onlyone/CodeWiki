@@ -13,13 +13,21 @@ mod turn_end;
 #[path = "hook/worktree_backend.rs"]
 mod worktree_backend;
 
+/// The folders the programs of a test keep their data in, in place of the
+/// machine's: a program renames CodeWiki's folders when it starts.
+const ROOTS: &str = concat!(
+    env!("CARGO_TARGET_TMPDIR"),
+    "/roots/",
+    env!("CARGO_CRATE_NAME")
+);
+
 /// The binary, with none of CodeLore's variables of the machine's
 /// environment under either name: no backend named, the default wait for the
 /// backend, no model or embedding service, and not marked as started under
 /// CodeWiki's names (`cw_core::env::LEGACY_ENV`). A test sets its own.
 fn bin() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_codelore"));
-    cw_core::env::remove_own(&mut command);
+    cw_core::env::remove_own_in(&mut command, Path::new(ROOTS));
     command
 }
 

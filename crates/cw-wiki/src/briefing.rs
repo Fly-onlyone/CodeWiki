@@ -41,9 +41,7 @@ const TOOLS_LINE: &str = "The CodeLore MCP tools `get_overview` (architecture an
 /// The name of the plugin a briefing names the agents of: CodeLore's, or,
 /// in a session the plugin of before the rename started (`legacy`,
 /// `cw_core::env::legacy_launch`), CodeWiki's, whose agents bear its name.
-pub fn plugin_name(legacy: bool) -> &'static str {
-    if legacy { "codewiki" } else { "codelore" }
-}
+pub use cw_core::env::plugin_name;
 
 /// The plugin agent `agent`, qualified by [`plugin_name`].
 fn plugin_agent(agent: &str, legacy: bool) -> String {

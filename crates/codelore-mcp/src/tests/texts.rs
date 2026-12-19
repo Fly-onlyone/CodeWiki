@@ -520,3 +520,15 @@ fn formats_workspace_contracts() {
         "{body}"
     );
 }
+
+#[test]
+fn the_instructions_name_the_skill_of_the_plugin_that_started_the_server() {
+    let new = crate::server::instructions(false);
+    let old = crate::server::instructions(true);
+    assert!(new.contains("the using-codelore skill"), "{new}");
+    assert!(!new.contains("using-codewiki"), "{new}");
+    assert!(old.contains("the using-codewiki skill"), "{old}");
+    assert!(!old.contains("using-codelore"), "{old}");
+    // Nothing else of the text differs.
+    assert_eq!(new.replace("using-codelore", "using-codewiki"), old);
+}

@@ -888,8 +888,10 @@ fn using_codelore_skills_name_the_tools_the_bridge_has() {
 
     // The server's instructions name the groups they left out and point to
     // the skill; each tool they name exists.
-    let start = bridge.find("instructions = \"").expect("the instructions");
-    let end = bridge[start..].find("\"\n)").expect("their end");
+    let start = bridge
+        .find("const INSTRUCTIONS: &str = \"")
+        .expect("the instructions");
+    let end = bridge[start..].find("\";\n").expect("their end");
     let instructions = &bridge[start..start + end];
     for tool in [
         "get_blast_radius",

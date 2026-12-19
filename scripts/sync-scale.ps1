@@ -79,8 +79,9 @@ function Get-Group([int]$I, [int]$By) { [int](($I - ($I % $By)) / $By) }
 
 # Two numbers below `$I` (which is 2 or more), spread over all the lower ones.
 function Get-Lower([int]$I) {
-    $a = ($I * 13 + 1) % $I
-    $b = ($I * 29 + 5) % $I
+    # The fractional parts of the multiples of an irrational number fall evenly between 0 and 1.
+    $a = [int][math]::Floor($I * (($I * 0.6180339887) % 1))
+    $b = [int][math]::Floor($I * (($I * 0.7548776662) % 1))
     if ($b -eq $a) { $b = ($a + 1) % $I }
     $a, $b
 }
@@ -271,8 +272,10 @@ function New-PythonPackage([string]$Dir, [int]$N) {
     }
 }
 
-function New-Go([string]$Dir, [int]$N, [int]$PerPackage) {
+function New-Go([string]$Dir, [int]$N, [int]$PerPackage, [switch]$Methods) {
     Write-Source "$Dir\go.mod" "module example.com/scale`n`ngo 1.22`n"
+    # A call of the function, or of the method `Run`, of file `$k`.
+    $call = { param($k, $prefix) if ($Methods) { "${prefix}T${k}{}.Run(x)" } else { "${prefix}F${k}(x)" } }
     $sources = @()
     for ($i = 0; $i -lt $N; $i++) {
         $p = Get-Group $i $PerPackage
@@ -282,15 +285,21 @@ function New-Go([string]$Dir, [int]$N, [int]$PerPackage) {
         $body = "x + $i"
         if ($i -eq $first -and $p -ge 1) {
             $import = ("import `"example.com/scale/pkg/p{0:d3}`"`n`n" -f ($p - 1))
-            $body = ("p{0:d3}.F{1}(x) + {2}" -f ($p - 1), (($p - 1) * $PerPackage), $i)
+            $body = "$(& $call (($p - 1) * $PerPackage) ("p{0:d3}." -f ($p - 1))) + $i"
         } elseif ($i - $first -ge 2) {
             $a, $b = Get-Lower ($i - $first)
-            $body = "F$($first + $a)(x) + F$($first + $b)(x) + $i"
+            $body = "$(& $call ($first + $a) '') + $(& $call ($first + $b) '') + $i"
         }
-        Write-Source ("$Dir\pkg\$package\f{0:d5}.go" -f $i) "package $package`n`n${import}// F$i adds.`nfunc F$i(x int) int {`n`treturn $body`n}`n"
+        $declared = if ($Methods) {
+            "// T$i adds.`ntype T$i struct{}`n`n// Run adds.`nfunc (t T$i) Run(x int) int {`n`treturn $body`n}`n"
+        } else {
+            "// F$i adds.`nfunc F$i(x int) int {`n`treturn $body`n}`n"
+        }
+        Write-Source ("$Dir\pkg\$package\f{0:d5}.go" -f $i) "package $package`n`n${import}$declared"
         if ($sources.Count -lt 6 -and $i % 7 -eq 0) { $sources += ("pkg/$package/f{0:d5}.go" -f $i) }
         if ($i % 4 -eq 0) {
-            Write-Source ("$Dir\pkg\$package\f{0:d5}_test.go" -f $i) "package $package`n`nimport `"testing`"`n`nfunc TestF$i(t *testing.T) {`n`tif F$i(1) < 0 {`n`t`tt.Fatal(`"negative`")`n`t}`n}`n"
+            $probe = if ($Methods) { "(T${i}{}).Run(1)" } else { "F$i(1)" }
+            Write-Source ("$Dir\pkg\$package\f{0:d5}_test.go" -f $i) "package $package`n`nimport `"testing`"`n`nfunc TestF$i(t *testing.T) {`n`tif $probe < 0 {`n`t`tt.Fatal(`"negative`")`n`t}`n}`n"
         }
     }
     @{
@@ -300,7 +309,7 @@ function New-Go([string]$Dir, [int]$N, [int]$PerPackage) {
     }
 }
 
-function New-CHeaders([string]$Dir, [int]$N, [switch]$Umbrella) {
+function New-CHeaders([string]$Dir, [int]$N, [switch]$Umbrella, [switch]$Foreign) {
     $pairs = [int][math]::Ceiling($N / 2)
     $path = { param($k) "d{0:d3}/h{1:d5}" -f (Get-Group $k 50), $k }
     $all = [System.Text.StringBuilder]::new("#ifndef SCALE_ALL`n#define SCALE_ALL`n")
@@ -312,6 +321,8 @@ function New-CHeaders([string]$Dir, [int]$N, [switch]$Umbrella) {
             if (-not $Umbrella) { $includes = "#include `"../$(& $path $a).h`"`n#include `"../$(& $path $b).h`"`n" }
             $body = "f$a(x) + f$b(x) + $i"
         }
+        # A header includes only lower ones, so the next one's function is in no header this file sees.
+        if ($Foreign -and $i + 1 -lt $pairs) { $body += " + f$($i + 1)(x)" }
         $rel = (& $path $i).Replace('/', '\')
         [void]$all.Append("#include `"$(& $path $i).h`"`n")
         $own = if ($Umbrella) { "all" } else { & $path $i }
@@ -381,6 +392,114 @@ function New-Java([string]$Dir, [int]$N) {
     }
 }
 
+function New-Kotlin([string]$Dir, [int]$N) {
+    Write-Source "$Dir\build.gradle.kts" "plugins {`n    kotlin(`"jvm`") version `"2.0.0`"`n}`n`ndependencies {`n    testImplementation(kotlin(`"test`"))`n}`n"
+    Write-Source "$Dir\settings.gradle.kts" "rootProject.name = `"scale`"`n"
+    $class = { param($k) "C{0:d5}" -f $k }
+    $package = { param($k) "p{0:d3}" -f (Get-Group $k 50) }
+    for ($i = 0; $i -lt $N; $i++) {
+        $own = & $package $i
+        $name = & $class $i
+        $imports = ""
+        $body = "x + $i"
+        if ($i -ge 2) {
+            $a, $b = Get-Lower $i
+            $imports = (@($a, $b) | Where-Object { (& $package $_) -ne $own } | ForEach-Object { "import com.scale.$(& $package $_).$(& $class $_)`n" }) -join ""
+            if ($imports) { $imports += "`n" }
+            $body = "$(& $class $a)().total(x) + $(& $class $b)().total(x) + $i"
+        }
+        Write-Source "$Dir\src\main\kotlin\com\scale\$own\$name.kt" "package com.scale.$own`n`n${imports}class $name {`n    fun total(x: Int): Int {`n        return $body`n    }`n}`n"
+        if ($i % 4 -eq 0) {
+            Write-Source "$Dir\src\test\kotlin\com\scale\$own\${name}Test.kt" "package com.scale.$own`n`nimport kotlin.test.Test`nimport kotlin.test.assertTrue`n`nclass ${name}Test {`n    @Test`n    fun totals() {`n        assertTrue($name().total(1) > 0)`n    }`n}`n"
+        }
+    }
+    @{
+        Sources = @(Get-Picks $N | ForEach-Object { "src/main/kotlin/com/scale/$(& $package $_)/$(& $class $_).kt" })
+        Comment = "//"
+        Append  = "`nclass Extra {`n    fun total(x: Int): Int {`n        return x + 1`n    }`n}`n"
+    }
+}
+
+function New-Cpp([string]$Dir, [int]$N) {
+    $pairs = [int][math]::Ceiling($N / 2)
+    $path = { param($k) "d{0:d3}/c{1:d5}" -f (Get-Group $k 50), $k }
+    for ($i = 0; $i -lt $pairs; $i++) {
+        $includes = ""
+        $locals = ""
+        $body = "x + $i"
+        if ($i -ge 2) {
+            $a, $b = Get-Lower $i
+            $includes = "#include `"../$(& $path $a).hpp`"`n#include `"../$(& $path $b).hpp`"`n"
+            $locals = "    C$a first;`n    C$b second;`n"
+            $body = "first.total(x) + second.total(x) + $i"
+        }
+        $rel = (& $path $i).Replace('/', '\')
+        Write-Source "$Dir\include\$rel.hpp" "#ifndef SCALE_C${i}`n#define SCALE_C${i}`n${includes}`nnamespace scale {`n`nclass C$i {`npublic:`n    int total(int x) const;`n};`n`n}`n`n#endif`n"
+        Write-Source "$Dir\src\$rel.cpp" "#include `"../../include/$(& $path $i).hpp`"`n`nnamespace scale {`n`nint C${i}::total(int x) const {`n${locals}    return $body;`n}`n`n}`n"
+    }
+    for ($t = 0; $t * 4 -lt $pairs; $t++) {
+        $k = $t * 4
+        Write-Source ("$Dir\tests\test_{0:d5}.cpp" -f $t) "#include `"../include/$(& $path $k).hpp`"`n`nint main() {`n    scale::C$k subject;`n    return subject.total(1) > 0 ? 0 : 1;`n}`n"
+    }
+    @{
+        Sources = @(Get-Picks $pairs | ForEach-Object { "src/$(& $path $_).cpp" })
+        Comment = "//"
+        Append  = "`nint extra(int x) {`n    return x + 1;`n}`n"
+    }
+}
+
+function New-TsNames([string]$Dir, [int]$N) {
+    Write-Source "$Dir\package.json" "{ `"name`": `"scale`", `"version`": `"1.0.0`", `"private`": true }`n"
+    Write-Source "$Dir\tsconfig.json" "{ `"compilerOptions`": { `"target`": `"es2020`", `"module`": `"commonjs`", `"strict`": true } }`n"
+    for ($i = 0; $i -lt $N; $i++) {
+        $imports = ""
+        $body = "  return $i;"
+        if ($i -ge 2) {
+            $a, $b = Get-Lower $i
+            $imports = "import { handle as handle$a } from `"../$(Get-TsPath $a)`";`nimport { Service as Service$b } from `"../$(Get-TsPath $b)`";`n`n"
+            $body = "  return handle$a(x) + new Service$b().run(x) + $i;"
+        }
+        Write-Source "$Dir\src\$((Get-TsPath $i).Replace('/', '\')).ts" "${imports}export function handle(x: number): number {`n$body`n}`n`nexport class Service {`n  run(x: number): number {`n    return handle(x);`n  }`n}`n"
+    }
+    for ($t = 0; $t * 4 -lt $N; $t++) {
+        $k = $t * 4
+        Write-Source ("$Dir\tests\t{0:d5}.test.ts" -f $t) "import { handle } from `"../src/$(Get-TsPath $k)`";`n`ndescribe(`"t$t`", () => {`n  it(`"calls handle`", () => {`n    expect(handle(1)).toBeGreaterThan(0);`n  });`n});`n"
+    }
+    @{
+        Sources = @(Get-Picks $N | ForEach-Object { "src/$(Get-TsPath $_).ts" })
+        Comment = "//"
+        Append  = "`nexport function extra(x: number): number {`n  return x + 1;`n}`n"
+    }
+}
+
+function New-PythonNames([string]$Dir, [int]$N) {
+    Write-Source "$Dir\pyproject.toml" "[project]`nname = `"scale`"`nversion = `"0.1.0`"`n"
+    Write-Source "$Dir\scale\__init__.py" ""
+    $groups = [int][math]::Ceiling($N / 50)
+    for ($g = 0; $g -lt $groups; $g++) {
+        Write-Source ("$Dir\scale\s{0:d3}\__init__.py" -f $g) ""
+    }
+    for ($i = 0; $i -lt $N; $i++) {
+        $imports = ""
+        $body = "    return $i"
+        if ($i -ge 2) {
+            $a, $b = Get-Lower $i
+            $imports = ("from scale.s{0:d3} import m{1:d5}`nfrom ..s{2:d3} import m{3:d5}`n`n`n" -f (Get-Group $a 50), $a, (Get-Group $b 50), $b)
+            $body = ("    return m{0:d5}.handle(x) + m{1:d5}.Service().run(x) + {2}" -f $a, $b, $i)
+        }
+        Write-Source ("$Dir\scale\s{0:d3}\m{1:d5}.py" -f (Get-Group $i 50), $i) "${imports}def handle(x):`n$body`n`n`nclass Service:`n    def run(self, x):`n        return handle(x)`n"
+    }
+    for ($t = 0; $t * 4 -lt $N; $t++) {
+        $k = $t * 4
+        Write-Source ("$Dir\tests\test_t{0:d5}.py" -f $t) ("from scale.s{0:d3} import m{1:d5}`n`n`ndef test_handle():`n    assert m{1:d5}.handle(1) > 0`n" -f (Get-Group $k 50), $k)
+    }
+    @{
+        Sources = @(Get-Picks $N | ForEach-Object { "scale/s{0:d3}/m{1:d5}.py" -f (Get-Group $_ 50), $_ })
+        Comment = "#"
+        Append  = "`n`ndef extra(x):`n    return x + 1`n"
+    }
+}
+
 $shapes = [ordered]@{
     "ts-barrel"  = @{ About = "TypeScript: every file imports two lower ones, src/index.ts re-exports all, a quarter as many tests import the barrel"; Build = { param($d, $n) New-TypeScript $d $n "barrel" } }
     "ts-plain"   = @{ About = "TypeScript: the same files without a barrel, each test imports one module"; Build = { param($d, $n) New-TypeScript $d $n "plain" } }
@@ -395,6 +514,12 @@ $shapes = [ordered]@{
     "c-umbrella" = @{ About = "C: one header includes all the others and every source file includes it"; Build = { param($d, $n) New-CHeaders $d $n -Umbrella } }
     "csharp"     = @{ About = "C#: a project of classes in namespaces of 50 and a test project that refers to it"; Build = { param($d, $n) New-CSharp $d $n } }
     "java"       = @{ About = "Java: packages of 50 classes, a JUnit test for every fourth"; Build = { param($d, $n) New-Java $d $n } }
+    "kotlin"     = @{ About = "Kotlin: packages of 50 classes, a test for every fourth"; Build = { param($d, $n) New-Kotlin $d $n } }
+    "cpp"        = @{ About = "C++: a class per header with a method of one name, a source file per class, a test for every fourth"; Build = { param($d, $n) New-Cpp $d $n } }
+    "c-foreign"  = @{ About = "C: as c-headers, and each source file also calls a function of a header it does not include"; Build = { param($d, $n) New-CHeaders $d $n -Foreign } }
+    "ts-names"   = @{ About = "TypeScript: every file exports a function and a class of the same two names, imported under other names"; Build = { param($d, $n) New-TsNames $d $n } }
+    "python-names" = @{ About = "Python: every module defines a function and a class of the same two names, called through the module"; Build = { param($d, $n) New-PythonNames $d $n } }
+    "go-methods" = @{ About = "Go: packages of 40 files, each a type with a method of one name"; Build = { param($d, $n) New-Go $d $n 40 -Methods } }
 }
 
 if ($List) {

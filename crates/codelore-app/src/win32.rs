@@ -9,6 +9,7 @@
 
 #![allow(unsafe_code)]
 
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
@@ -417,6 +418,135 @@ unsafe extern "system" fn console_handler(event: u32) -> windows_sys::core::BOOL
     }
 }
 
+/// What a shortcut (`.lnk`) holds, of what the app reads and writes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Shortcut {
+    /// The program it starts.
+    pub target: PathBuf,
+    /// The words it passes the program, as one line.
+    pub arguments: String,
+    /// The folder the program starts in.
+    pub working_dir: PathBuf,
+    /// What the shell shows when the pointer rests on it.
+    pub description: String,
+}
+
+/// COM, set up on this thread for as long as it lives. A thread that already
+/// has it, in either model, keeps its own: each successful call is matched by
+/// one `CoUninitialize`, and a failed one by none.
+struct Com {
+    owned: bool,
+}
+
+impl Com {
+    fn init() -> Self {
+        use windows::Win32::System::Com::{
+            COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx,
+        };
+        // SAFETY: no reserved pointer is passed; the call only sets up COM
+        // for this thread, and `drop` undoes it on the same thread (`Com` is
+        // neither `Send` nor kept past the function that made it).
+        let result =
+            unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+        // RPC_E_CHANGED_MODE: the thread has COM in the other model, which
+        // serves the shell's link object as well.
+        Self {
+            owned: result.is_ok(),
+        }
+    }
+}
+
+impl Drop for Com {
+    fn drop(&mut self) {
+        if self.owned {
+            // SAFETY: matches the successful `CoInitializeEx` of `init`, on
+            // the same thread; every interface made under it is released.
+            unsafe { windows::Win32::System::Com::CoUninitialize() };
+        }
+    }
+}
+
+/// The shell's link object, made on a thread that has [`Com`].
+fn shell_link(_com: &Com) -> Result<windows::Win32::UI::Shell::IShellLinkW, String> {
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+    use windows::Win32::UI::Shell::ShellLink;
+    // SAFETY: `ShellLink` is the class id of the shell's link object, which
+    // implements `IShellLinkW`; there is no outer object. COM is set up on
+    // this thread for as long as `_com` lives, which outlives the call.
+    unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }
+        .map_err(|e| format!("could not make a shortcut object: {e}"))
+}
+
+/// The text of a buffer a shell call filled: up to its first NUL.
+fn from_wide(buffer: &[u16]) -> String {
+    let end = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+    String::from_utf16_lossy(&buffer[..end])
+}
+
+/// Read the shortcut at `path`.
+pub fn read_shortcut(path: &Path) -> Result<Shortcut, String> {
+    use windows::Win32::System::Com::{IPersistFile, STGM_READ};
+    use windows::Win32::UI::Shell::SLGP_RAWPATH;
+    use windows::core::{HSTRING, Interface};
+
+    let com = Com::init();
+    let link = shell_link(&com)?;
+    let file: IPersistFile = link
+        .cast()
+        .map_err(|e| format!("a shortcut object cannot be read: {e}"))?;
+    let failed = |e: windows::core::Error| format!("could not read {}: {e}", path.display());
+    // Long enough for any path a shortcut holds (its paths are MAX_PATH at
+    // most) and for its arguments (INFOTIPSIZE).
+    let mut target = vec![0u16; 4096];
+    let mut arguments = vec![0u16; 4096];
+    let mut working_dir = vec![0u16; 4096];
+    let mut description = vec![0u16; 4096];
+    // SAFETY: `file` and `link` are live interfaces of one object, made on
+    // this thread under `com`. `Load` reads the path from a string that
+    // lives through the call. Each `Get…` writes at most the length of the
+    // slice it is given, NUL included; `GetPath` takes no find data (null is
+    // allowed) and the raw path, unexpanded.
+    unsafe {
+        file.Load(&HSTRING::from(path), STGM_READ).map_err(failed)?;
+        link.GetPath(&mut target, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32)
+            .map_err(failed)?;
+        link.GetArguments(&mut arguments).map_err(failed)?;
+        link.GetWorkingDirectory(&mut working_dir).map_err(failed)?;
+        link.GetDescription(&mut description).map_err(failed)?;
+    }
+    Ok(Shortcut {
+        target: PathBuf::from(from_wide(&target)),
+        arguments: from_wide(&arguments),
+        working_dir: PathBuf::from(from_wide(&working_dir)),
+        description: from_wide(&description),
+    })
+}
+
+/// Write `shortcut` to `path`, over a file that is there.
+pub fn write_shortcut(path: &Path, shortcut: &Shortcut) -> Result<(), String> {
+    use windows::Win32::System::Com::IPersistFile;
+    use windows::core::{HSTRING, Interface};
+
+    let com = Com::init();
+    let link = shell_link(&com)?;
+    let failed = |e: windows::core::Error| format!("could not write {}: {e}", path.display());
+    let file: IPersistFile = link.cast().map_err(failed)?;
+    // SAFETY: as for `read_shortcut`: live interfaces of one object made
+    // under `com`, and each string lives through the call that reads it.
+    unsafe {
+        link.SetPath(&HSTRING::from(shortcut.target.as_path()))
+            .map_err(failed)?;
+        link.SetArguments(&HSTRING::from(shortcut.arguments.as_str()))
+            .map_err(failed)?;
+        link.SetWorkingDirectory(&HSTRING::from(shortcut.working_dir.as_path()))
+            .map_err(failed)?;
+        link.SetDescription(&HSTRING::from(shortcut.description.as_str()))
+            .map_err(failed)?;
+        file.Save(&HSTRING::from(path), true).map_err(failed)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{has_preferred_app_mode, menu_mode, menu_mode_calls, prefer_menu_mode};
@@ -445,5 +575,26 @@ mod tests {
         assert!(menu_mode_calls().is_ok());
         prefer_menu_mode(true);
         prefer_menu_mode(false);
+    }
+
+    #[test]
+    fn a_shortcut_is_written_and_read_back() {
+        use super::{Shortcut, read_shortcut, write_shortcut};
+        let dir = std::env::temp_dir().join(format!("codelore-shortcut-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("CodeLore.lnk");
+        let shortcut = Shortcut {
+            target: dir.join("codelore-app.exe"),
+            arguments: "--tray".into(),
+            working_dir: dir.clone(),
+            description: "CodeLore desktop app".into(),
+        };
+        let written = write_shortcut(&path, &shortcut);
+        let back = read_shortcut(&path);
+        let missing = read_shortcut(&dir.join("missing.lnk"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(written, Ok(()));
+        assert_eq!(back, Ok(shortcut));
+        assert!(missing.is_err());
     }
 }

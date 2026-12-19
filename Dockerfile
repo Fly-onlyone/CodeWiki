@@ -10,6 +10,11 @@
 # Then register a repository by its path inside the container, for example
 # /repos/my-project, and point the app or MCP bridge at it with
 # CODELORE_URL=http://127.0.0.1:7411 and the same CODELORE_TOKEN.
+#
+# The image is published as ghcr.io/<owner>/codelore and, unchanged, as
+# ghcr.io/<owner>/codewiki. The program is `codelore`; `codewiki` beside it is
+# a symlink to it, so a pinned CodeWiki image's `--entrypoint codewiki` and
+# the action's old calls keep working. The CODEWIKI_* variables are still read.
 
 FROM rust:1-bookworm AS build
 WORKDIR /src
@@ -31,6 +36,7 @@ RUN apt-get update \
     # Mounted repositories are owned by the host user, which git otherwise refuses.
     && git config --system --add safe.directory '*'
 COPY --from=build /src/target/release/codelore /usr/local/bin/codelore
+RUN ln -s codelore /usr/local/bin/codewiki
 USER codelore
 ENV CODELORE_DATA_DIR=/data
 VOLUME ["/data"]

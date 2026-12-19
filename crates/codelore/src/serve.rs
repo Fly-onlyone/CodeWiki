@@ -2,7 +2,9 @@
 
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
+use std::process::ExitCode;
 
+use cw_core::backend_lock;
 use cw_core::settings::Resolved;
 use cw_core::{Error, Result};
 use cw_server::ServerConfig;
@@ -54,6 +56,34 @@ fn withdraw(data_dir: &Path) {
     if ours {
         let _ = std::fs::remove_file(path);
     }
+}
+
+/// Take the lock that keeps one backend to the data directory
+/// (`cw_core::backend_lock`), before anything of the backend runs: before it
+/// tidies the settings, before it binds. The backend holds it for as long as
+/// it runs. When another backend holds it, say so and give the status its
+/// client knows ([`backend_lock::HELD_EXIT`]): the client then uses that one.
+pub fn lock() -> std::result::Result<backend_lock::Lock, ExitCode> {
+    let data_dir = cw_core::paths::data_dir();
+    lock_in(&data_dir).map_err(|refused| match refused {
+        backend_lock::Refused::Held => {
+            let message = format!(
+                "another CodeLore backend already serves {}; this one exits and its clients use that one",
+                data_dir.display()
+            );
+            log::warn!("{message}");
+            eprintln!("error: {message}");
+            ExitCode::from(backend_lock::HELD_EXIT)
+        }
+        backend_lock::Refused::Failed(e) => {
+            log::error!("the backend stopped: {e}");
+            ExitCode::FAILURE
+        }
+    })
+}
+
+fn lock_in(data_dir: &Path) -> std::result::Result<backend_lock::Lock, backend_lock::Refused> {
+    backend_lock::acquire(data_dir)
 }
 
 /// The secrets the environment gives the backend, each read under its
@@ -164,7 +194,8 @@ pub fn run(host: IpAddr, port: u16) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Named, names_process};
+    use super::{Named, lock_in, names_process};
+    use cw_core::backend_lock::Refused;
 
     #[test]
     fn the_token_and_the_webhook_secret_are_read_under_both_names() {
@@ -198,5 +229,14 @@ mod tests {
         assert!(!names_process(file, 4761));
         assert!(!names_process("not json", 4760));
         assert!(!names_process(r#"{"url":"http://127.0.0.1:1"}"#, 4760));
+    }
+
+    #[test]
+    fn a_second_backend_on_one_data_directory_is_refused_until_the_first_ends() {
+        let data = tempfile::tempdir().unwrap();
+        let first = lock_in(data.path()).unwrap();
+        assert!(matches!(lock_in(data.path()), Err(Refused::Held)));
+        drop(first);
+        assert!(lock_in(data.path()).is_ok());
     }
 }

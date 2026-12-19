@@ -250,6 +250,15 @@ fn main() -> ExitCode {
         cw_core::logs::init_console(log::LevelFilter::Warn);
         None
     };
+    // Held until `main` returns: one backend for each data directory.
+    let _backend_lock = if serving {
+        match serve::lock() {
+            Ok(lock) => Some(lock),
+            Err(code) => return code,
+        }
+    } else {
+        None
+    };
     match commands::run(cli) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) if serving => {

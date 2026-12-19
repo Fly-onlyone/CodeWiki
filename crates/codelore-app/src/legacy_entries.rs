@@ -14,8 +14,8 @@
 //! - the Start Menu shortcut `CodeWiki.lnk` becomes `CodeLore.lnk`, starting
 //!   `codelore-app.exe` in the same folder (CodeWiki's install script set
 //!   no AppUserModelID on it, so there is none to keep);
-//! - the setup program's entry in Settings > Apps shows CodeLore's name and
-//!   icon.
+//! - the setup program's entry in Settings > Apps shows CodeLore's name, icon
+//!   and publisher.
 //!
 //! Each step writes the new entry before it removes the old one, so a failure
 //! leaves the old entry, and the next start tries again. A step finds nothing
@@ -47,6 +47,8 @@ const LEGACY_PROGRAM: &str = "codewiki-app.exe";
 const PROGRAM: &str = "codelore-app.exe";
 /// The name the setup program gives the Apps entry (`UninstallDisplayName`).
 const APPS_NAME: &str = "CodeLore";
+/// The publisher the setup program gives the Apps entry (`AppPublisher`).
+const APPS_PUBLISHER: &str = "CodeLore";
 
 /// Where the entries are: Windows' own places, or a test's.
 struct Places {
@@ -227,6 +229,7 @@ fn apps_values(
     location: Option<&str>,
     name: Option<&str>,
     icon: Option<&str>,
+    publisher: Option<&str>,
 ) -> Vec<(&'static str, String)> {
     let installed_here = location.is_some_and(|location| {
         Path::new(location.trim_end_matches(['\\', '/']))
@@ -244,10 +247,13 @@ fn apps_values(
     if icon != Some(icon_wanted.as_str()) {
         values.push(("DisplayIcon", icon_wanted));
     }
+    if publisher != Some(APPS_PUBLISHER) {
+        values.push(("Publisher", APPS_PUBLISHER.to_string()));
+    }
     values
 }
 
-/// Give the setup program's Apps entry `key` CodeLore's name and icon. The
+/// Give the setup program's Apps entry `key` CodeLore's name, icon and publisher. The
 /// key is opened, never made: an installation by `install.cmd` has none.
 fn rename_apps_entry(install: &Path, key: &str) -> Option<Result<String, String>> {
     let entry = CURRENT_USER.options().read().write().open(key).ok()?;
@@ -257,6 +263,7 @@ fn rename_apps_entry(install: &Path, key: &str) -> Option<Result<String, String>
         read("InstallLocation").as_deref(),
         read("DisplayName").as_deref(),
         read("DisplayIcon").as_deref(),
+        read("Publisher").as_deref(),
     );
     if values.is_empty() {
         return None;
@@ -317,22 +324,41 @@ mod tests {
     }
 
     #[test]
-    fn the_apps_entry_gets_codelores_name_and_icon_once() {
+    fn the_apps_entry_gets_codelores_name_icon_and_publisher_once() {
         let install = Path::new(INSTALL);
         let icon = format!(r"{INSTALL}\codelore-app.exe");
         let old_icon = format!(r"{INSTALL}\codewiki-app.exe");
         let location = format!(r"{INSTALL}\");
+        let entry = |location: Option<&str>, publisher: Option<&str>| {
+            apps_values(
+                install,
+                location,
+                Some("CodeWiki"),
+                Some(&old_icon),
+                publisher,
+            )
+        };
         assert_eq!(
-            apps_values(install, Some(&location), Some("CodeWiki"), Some(&old_icon)),
+            entry(Some(&location), Some("CodeWiki")),
             [
                 ("DisplayName", "CodeLore".to_string()),
-                ("DisplayIcon", icon.clone())
+                ("DisplayIcon", icon.clone()),
+                ("Publisher", "CodeLore".to_string())
             ]
         );
-        assert!(apps_values(install, None, Some("CodeWiki"), None).is_empty());
-        assert!(apps_values(install, Some(&location), Some("CodeLore"), Some(&icon)).is_empty());
-        // Installed elsewhere: not this installation's entry.
-        assert!(apps_values(install, Some(r"D:\Other\"), Some("CodeWiki"), None).is_empty());
+        assert!(apps_values(install, None, Some("CodeWiki"), None, None).is_empty());
+        assert!(
+            apps_values(
+                install,
+                Some(&location),
+                Some("CodeLore"),
+                Some(&icon),
+                Some("CodeLore")
+            )
+            .is_empty()
+        );
+        // Installed elsewhere: not this installation's entry, publisher included.
+        assert!(entry(Some(r"D:\Other\"), Some("CodeWiki")).is_empty());
     }
 
     /// Places under a test key of their own and a temporary folder, never
@@ -371,6 +397,7 @@ mod tests {
             .unwrap();
         let apps = CURRENT_USER.create(&places.apps_entry).unwrap();
         apps.set_string("DisplayName", "CodeWiki").unwrap();
+        apps.set_string("Publisher", "CodeWiki").unwrap();
         apps.set_string("InstallLocation", format!(r"{INSTALL}\"))
             .unwrap();
         apps.set_string("DisplayVersion", "0.11.0").unwrap();
@@ -391,6 +418,7 @@ mod tests {
         let apps_values = (
             apps.get_string("DisplayName").ok(),
             apps.get_string("DisplayIcon").ok(),
+            apps.get_string("Publisher").ok(),
             apps.get_string("DisplayVersion").ok(),
         );
         let new_shortcut = win32::read_shortcut(&menu.join(SHORTCUT));
@@ -422,6 +450,7 @@ mod tests {
             (
                 Some("CodeLore".into()),
                 Some(format!(r"{INSTALL}\codelore-app.exe")),
+                Some("CodeLore".into()),
                 Some("0.11.0".into())
             )
         );

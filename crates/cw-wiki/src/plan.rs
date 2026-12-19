@@ -128,6 +128,12 @@ pub struct Repo<'a> {
     /// The workflow files of the repository, read once for the planner and
     /// the renderer.
     pub(crate) workflows: WorkflowView<'a>,
+    /// The module symbols of each unit, by unit name, in the order of the
+    /// facts; Go packages of tests alone left out. Built when first asked:
+    /// [`Repo::top_modules`] and [`Repo::module_count`] ask once for each
+    /// unit, and a pass over every symbol for each would grow with units
+    /// times symbols.
+    unit_modules: std::cell::OnceCell<HashMap<String, Vec<&'a Symbol>>>,
 }
 
 impl<'a> Repo<'a> {
@@ -208,7 +214,31 @@ impl<'a> Repo<'a> {
             packages,
             tests,
             workflows: WorkflowView::new(facts),
+            unit_modules: std::cell::OnceCell::new(),
         }
+    }
+
+    /// The module symbols of the unit named `unit`, in the order of the
+    /// facts, without Go packages of tests alone.
+    fn modules_of(&self, unit: &str) -> &[&'a Symbol] {
+        self.unit_modules
+            .get_or_init(|| {
+                let mut out: HashMap<String, Vec<&'a Symbol>> = HashMap::new();
+                for s in self
+                    .facts
+                    .symbols
+                    .iter()
+                    .filter(|s| s.kind == SymbolKind::Module && !self.is_go_test_package(s))
+                {
+                    if let Some(index) = self.unit_index(&s.qualified) {
+                        let name = &self.units.list[index].name;
+                        out.entry(name.clone()).or_default().push(s);
+                    }
+                }
+                out
+            })
+            .get(unit)
+            .map_or(&[], Vec::as_slice)
     }
 
     /// The calls `qualified` makes, in the order they stand in its source,
@@ -255,16 +285,11 @@ impl<'a> Repo<'a> {
                 .collect();
         }
         let root = unit.root.as_deref();
-        self.facts
-            .symbols
+        self.modules_of(&unit.name)
             .iter()
+            .copied()
             .filter(|s| {
-                s.kind == SymbolKind::Module
-                    && Some(s.qualified.as_str()) != root
-                    && !self.is_go_test_package(s)
-                    && self
-                        .unit_of(&s.qualified)
-                        .is_some_and(|u| u.name == unit.name)
+                Some(s.qualified.as_str()) != root
                     // Nested in another module of the unit: not at the top.
                     && !s.parent.as_deref().is_some_and(|p| {
                         Some(p) != root
@@ -280,17 +305,9 @@ impl<'a> Repo<'a> {
     /// Number of source modules in `unit`. A package's `__init__` file is the
     /// package itself, not one of its modules.
     pub fn module_count(&self, unit: &Unit) -> usize {
-        self.facts
-            .symbols
+        self.modules_of(&unit.name)
             .iter()
-            .filter(|s| {
-                s.kind == SymbolKind::Module
-                    && !s.file.contains("__init__.")
-                    && !self.is_go_test_package(s)
-                    && self
-                        .unit_of(&s.qualified)
-                        .is_some_and(|u| u.name == unit.name)
-            })
+            .filter(|s| !s.file.contains("__init__."))
             .count()
     }
 
@@ -501,12 +518,140 @@ fn startup_messages(repo: &Repo, owner: &HashMap<String, String>, entry: &str) -
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
     fn detects_test_paths() {
         assert!(is_test_path("app::tests::helper"));
         assert!(!is_test_path("app::testing_tools"));
+    }
+
+    /// A repository of several units in several languages, with nested
+    /// folders, calls between functions and a Go folder of tests alone.
+    pub(crate) fn sample_repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |rel: &str, text: &str| {
+            let path = dir.path().join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(
+            "package.json",
+            "{ \"name\": \"root\", \"private\": true, \"workspaces\": [\"packages/*\"] }\n",
+        );
+        for package in ["alpha", "beta"] {
+            write(
+                &format!("packages/{package}/package.json"),
+                &format!("{{ \"name\": \"@s/{package}\", \"version\": \"1.0.0\" }}\n"),
+            );
+            for (file, body) in [
+                (
+                    "src/index.ts",
+                    "import { one } from \"./one\";\n\nexport function main(x: number): number {\n  return one(x);\n}\n",
+                ),
+                (
+                    "src/one.ts",
+                    "import { two } from \"./deep/two\";\n\nexport function one(x: number): number {\n  return two(x) + 1;\n}\n",
+                ),
+                (
+                    "src/deep/two.ts",
+                    "export function two(x: number): number {\n  return x * 2;\n}\n\nexport class Pair {\n  sum(a: number, b: number): number {\n    return two(a) + b;\n  }\n}\n",
+                ),
+                (
+                    "src/deep/er/three.ts",
+                    "export function three(x: number): number {\n  return x * 3;\n}\n",
+                ),
+                (
+                    "tests/one.test.ts",
+                    "import { one } from \"../src/one\";\n\ntest(\"one\", () => {\n  expect(one(1)).toBe(3);\n});\n",
+                ),
+            ] {
+                write(&format!("packages/{package}/{file}"), body);
+            }
+        }
+        write(
+            "pyproject.toml",
+            "[project]\nname = \"tool\"\nversion = \"0.1.0\"\n",
+        );
+        write("tool/__init__.py", "from .core import run\n");
+        write(
+            "tool/core.py",
+            "def run(x):\n    return helper(x)\n\n\ndef helper(x):\n    return x + 1\n",
+        );
+        write("tool/sub/__init__.py", "");
+        write("tool/sub/extra.py", "def extra(x):\n    return x\n");
+        write("go.mod", "module example.com/s\n\ngo 1.22\n");
+        write(
+            "svc/a.go",
+            "package svc\n\n// A adds.\nfunc A(x int) int {\n\treturn B(x) + 1\n}\n",
+        );
+        write(
+            "svc/b.go",
+            "package svc\n\n// B doubles.\nfunc B(x int) int {\n\treturn x * 2\n}\n",
+        );
+        write(
+            "svc/a_test.go",
+            "package svc\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A(1) != 3 {\n\t\tt.Fatal(\"a\")\n\t}\n}\n",
+        );
+        write(
+            "svc/e2e/flow_test.go",
+            "package e2e\n\nimport \"testing\"\n\nfunc TestFlow(t *testing.T) {}\n",
+        );
+        dir
+    }
+
+    #[test]
+    fn the_modules_of_each_unit_are_the_ones_a_pass_over_all_symbols_finds() {
+        let dir = sample_repo();
+        let facts = cw_parse::scan_repo(dir.path()).unwrap();
+        let repo = Repo::at(dir.path(), &facts, &[]);
+        assert!(repo.units.list.len() >= 3, "{:?}", repo.units.list);
+        let mut modules = 0;
+        for unit in &repo.units.list {
+            // The pass over every symbol the cache stands for.
+            let of_unit = |s: &&Symbol| {
+                s.kind == SymbolKind::Module
+                    && !repo.is_go_test_package(s)
+                    && repo
+                        .unit_of(&s.qualified)
+                        .is_some_and(|u| u.name == unit.name)
+            };
+            let count = facts
+                .symbols
+                .iter()
+                .filter(of_unit)
+                .filter(|s| !s.file.contains("__init__."))
+                .count();
+            assert_eq!(repo.module_count(unit), count, "{}", unit.name);
+            modules += count;
+            if unit.is_rust() {
+                continue;
+            }
+            let root = unit.root.as_deref();
+            let top: Vec<&str> = facts
+                .symbols
+                .iter()
+                .filter(of_unit)
+                .filter(|s| {
+                    Some(s.qualified.as_str()) != root
+                        && !s.parent.as_deref().is_some_and(|p| {
+                            Some(p) != root
+                                && repo.symbols.get(p).is_some_and(|parent| {
+                                    parent.kind == SymbolKind::Module
+                                        && repo.units.index_of(parent) == repo.units.index_of(s)
+                                })
+                        })
+                })
+                .map(|s| s.qualified.as_str())
+                .collect();
+            let cached: Vec<&str> = repo
+                .top_modules(unit)
+                .iter()
+                .map(|s| s.qualified.as_str())
+                .collect();
+            assert_eq!(cached, top, "{}", unit.name);
+        }
+        assert!(modules > 0);
     }
 }

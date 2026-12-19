@@ -311,6 +311,9 @@ fn log_filter(metadata: &log::Metadata<'_>) -> LogFilter {
 /// records of a recovered graphics device loss, and of a pointer that
 /// another desktop holds, go only as trail.
 fn map_record(record: &log::Record<'_>) -> Vec<RecordMapping> {
+    if cw_core::logs::is_font_probe(record) {
+        return Vec::new();
+    }
     if is_recovered_gpu_reset(record) || is_pointer_on_another_desktop(record) {
         return vec![RecordMapping::Breadcrumb(breadcrumb_from_record(record))];
     }
@@ -520,6 +523,24 @@ mod tests {
             _ => '?',
         })
         .collect()
+    }
+
+    #[test]
+    fn the_font_probe_of_the_ui_toolkit_is_not_even_trail() {
+        let warn = log::Level::Warn;
+        let probe = format!(
+            "failed to load font Font {{ family: \"{}\" }}: not found",
+            cw_core::logs::FONT_PROBE_FAMILY
+        );
+        assert_eq!(mapped(warn, "gpui::text_system", &probe), "");
+        assert_eq!(
+            mapped(
+                warn,
+                "gpui::text_system",
+                "failed to load font Font { family: \"Segoe UI\" }"
+            ),
+            "B"
+        );
     }
 
     #[test]

@@ -241,13 +241,28 @@ fn kept(level: log::Level, target: &str) -> bool {
     level <= log::Level::Info || own(target)
 }
 
+/// The family `gpui-component` asks gpui for on purpose, to learn the
+/// fallback font (`theme/mono_font.rs`, `MISSING_FONT_FAMILY`).
+pub const FONT_PROBE_FAMILY: &str = "gpui-kit-font-that-is-not-installed";
+
+/// Whether a record is gpui's `failed to load font` about [`FONT_PROBE_FAMILY`]
+/// (`text_system.rs`, target `gpui::text_system`): a probe that fails by
+/// design, noise in the log and in the trail of a report. A real missing font
+/// is another record and stays.
+pub fn is_font_probe(record: &Record) -> bool {
+    record.target().starts_with("gpui") && record.level() == log::Level::Warn && {
+        let message = record.args().to_string();
+        message.starts_with("failed to load font") && message.contains(FONT_PROBE_FAMILY)
+    }
+}
+
 impl Log for Logger {
     fn enabled(&self, metadata: &Metadata) -> bool {
         metadata.level() <= self.level.get() && kept(metadata.level(), metadata.target())
     }
 
     fn log(&self, record: &Record) {
-        if !self.enabled(record.metadata()) {
+        if !self.enabled(record.metadata()) || is_font_probe(record) {
             return;
         }
         let line = line(SystemTime::now(), record);
@@ -774,6 +789,28 @@ mod tests {
         assert!(!text.contains("secret"), "{text}");
         assert!(lines[0].ends_with(" TRACE cw_client: our own detail"));
         assert!(lines[1].ends_with(" WARN  ureq::pool: a warning stays"));
+    }
+
+    #[test]
+    fn gpuis_failure_to_load_the_probe_family_is_not_written() {
+        let scratch = Scratch::new("font-probe");
+        let log = scratch.0.join("logs").join("app.log");
+        let logger = Logger::new(Some(log.clone()), LevelFilter::Trace, false);
+        send_from(
+            &logger,
+            log::Level::Warn,
+            "gpui::text_system",
+            &format!("failed to load font Font {{ family: \"{FONT_PROBE_FAMILY}\" }}: not found"),
+        );
+        send_from(
+            &logger,
+            log::Level::Warn,
+            "gpui::text_system",
+            "failed to load font Font { family: \"Segoe UI\" }: not found",
+        );
+        let text = fs::read_to_string(&log).unwrap();
+        assert_eq!(text.lines().count(), 1, "{text}");
+        assert!(text.contains("Segoe UI"), "{text}");
     }
 
     #[test]

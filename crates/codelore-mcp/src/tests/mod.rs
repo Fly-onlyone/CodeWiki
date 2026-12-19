@@ -15,6 +15,7 @@ use crate::format::*;
 use crate::params::*;
 use crate::tools::review::{proposal_text, proposals_text};
 
+mod backend;
 mod projects;
 mod review;
 mod screen;

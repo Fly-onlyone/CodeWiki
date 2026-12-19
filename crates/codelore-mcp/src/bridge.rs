@@ -22,24 +22,45 @@ pub(crate) struct Bridge {
 
 /// The backend in `slot`, connecting on first use. Only a success is kept:
 /// after a failed start the next tool call tries again, where a kept error
-/// disabled the bridge until the agent restarted it. A kept backend that no
-/// longer answers is dropped and a new one found: the app stops the backend
-/// when it installs an update, and the bridge outlives that. The lock is held
-/// while connecting, so two calls at once never start two backends.
+/// disabled the bridge until the agent restarted it. A kept backend that is
+/// busy (its process runs and its port is open, as on a starved machine) is
+/// kept, and the call waits for it: `connect` would only find it again, and
+/// never starts one beside it. One that is gone is dropped, asked to stop in
+/// case its process still runs, and a new one found: the app stops the
+/// backend when it installs an update, and the bridge outlives that. The lock
+/// is held while connecting, so two calls at once never start two backends.
 pub(crate) fn connected(slot: &Mutex<Option<Backend>>) -> Result<Backend, String> {
+    // Named, so that the backend can tell the app when an agent last called.
+    connected_with(slot, || {
+        Backend::connect().map(|backend| backend.with_client(cw_client::MCP_CLIENT))
+    })
+}
+
+/// [`connected`], connecting with `connect`.
+pub(crate) fn connected_with(
+    slot: &Mutex<Option<Backend>>,
+    connect: impl FnOnce() -> Result<Backend, String>,
+) -> Result<Backend, String> {
     let mut slot = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some(backend) = slot.as_ref() {
-        if backend.answers() {
-            return Ok(backend.clone());
+        match backend.presence() {
+            cw_client::Presence::Answers => return Ok(backend.clone()),
+            cw_client::Presence::Busy => {
+                log::info!("the backend at {} is busy; waiting for it", backend.url());
+                return Ok(backend.clone());
+            }
+            cw_client::Presence::Gone => {}
         }
         log::info!(
             "the backend at {} stopped answering; connecting again",
             backend.url()
         );
-        *slot = None;
+        if let Some(old) = slot.take().filter(|old| !old.is_remote()) {
+            // Off the call: a process that still runs is waited for.
+            std::thread::spawn(move || old.retire());
+        }
     }
-    // Named, so that the backend can tell the app when an agent last called.
-    let backend = Backend::connect()?.with_client(cw_client::MCP_CLIENT);
+    let backend = connect()?;
     *slot = Some(backend.clone());
     Ok(backend)
 }

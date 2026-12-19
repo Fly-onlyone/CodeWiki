@@ -69,6 +69,20 @@ fn a_setting_from_the_environment_is_locked_and_says_which_variable() {
         "{words}"
     );
     assert!(words.contains("[Set by OPENAI_API_KEY in the backend's environment]"));
+    // The backend names the variable that set it: the legacy one, when only
+    // that one is set.
+    let mut legacy = Fixture::new();
+    let mut settings = defaults();
+    settings["embed"]["provider"]["value"] = json!("openai");
+    settings["embed"]["model"] = json!({
+        "value": "m", "source": "env", "env": "CODEWIKI_EMBED_MODEL"
+    });
+    legacy.settings = Some(settings);
+    let legacy_words = legacy.page(Category::Search).words();
+    assert!(
+        legacy_words.contains("[Set by CODEWIKI_EMBED_MODEL in the backend's environment]"),
+        "{legacy_words}"
+    );
     assert!(words.contains("the openai embedder needs a key"));
     // A locked select offers no choice; what is not locked still does.
     let actions = doc.actions();

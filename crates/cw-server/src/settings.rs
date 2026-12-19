@@ -57,6 +57,15 @@ fn selected<T: ?Sized>(
     }
 }
 
+/// The variable that sets `key` under the environment `env` reads, as
+/// [`Resolved`] reads them: a blank one counts as unset, and the legacy
+/// `CODEWIKI_` name stands in for the `CODELORE_` one only when that one is
+/// not set. The setting's own name when neither is.
+fn env_name(env: fn(&str) -> Option<String>, key: Key) -> String {
+    cw_core::env::set_name_with(key.env, |name| env(name).map(|v| v.trim().to_string()))
+        .unwrap_or_else(|| key.env.to_string())
+}
+
 /// Every setting with its value in effect and where that comes from.
 pub(crate) fn describe(state: &AppState) -> Value {
     let resolved = resolved(state);
@@ -65,14 +74,15 @@ pub(crate) fn describe(state: &AppState) -> Value {
         "writable": state.0.config.settings_writable,
     });
     for key in settings::ALL {
+        let env_name = env_name(state.0.config.env, key);
         out[key.section()][key.field()] = if key.secret {
             let state = resolved.secret_state(key);
-            json!({ "state": state.as_str(), "hint": state.hint(), "env": key.env })
+            json!({ "state": state.as_str(), "hint": state.hint(), "env": env_name })
         } else {
             json!({
                 "value": resolved.get(key.env),
                 "source": resolved.source(key).as_str(),
-                "env": key.env,
+                "env": env_name,
                 "default": key.default,
             })
         };
@@ -292,7 +302,7 @@ pub(crate) fn change(state: &AppState, body: &Value) -> Result<Value> {
                     return Err(Error::invalid(format!(
                         "{} is set by the environment variable {}; change or remove the variable",
                         key.path(),
-                        key.env
+                        env_name(config.env, key)
                     )));
                 }
                 apply(saved, key, value)?;

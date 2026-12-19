@@ -71,7 +71,7 @@ struct Fixture {
     agents_open: bool,
     agents_close: bool,
     agents_facts: bool,
-    log_level_locked: bool,
+    log_level_env: Option<&'static str>,
     error_reports: Reporting,
     error_reports_on: bool,
 }
@@ -110,7 +110,7 @@ impl Fixture {
             agents_open: cw_core::agent_projects::OPEN_DEFAULT,
             agents_close: cw_core::agent_projects::CLOSE_DEFAULT,
             agents_facts: cw_core::agent_facts::DEFAULT,
-            log_level_locked: false,
+            log_level_env: None,
             error_reports: Reporting::Switch,
             error_reports_on: false,
         }
@@ -156,7 +156,7 @@ impl Fixture {
                 agents_close: self.agents_close,
                 agents_facts: self.agents_facts,
                 log_level: "info",
-                log_level_locked: self.log_level_locked,
+                log_level_env: self.log_level_env,
                 logs_dir: "C:/data/logs",
                 data_dir: "C:/data",
                 error_reports: self.error_reports,
@@ -931,9 +931,14 @@ fn diagnostics_offer_the_log_level_and_the_two_folders() {
     assert!(actions.contains(&Action::OpenDataFolder));
 
     // The variable fixes the level for this run.
-    fixture.log_level_locked = true;
+    fixture.log_level_env = Some("CODELORE_LOG");
     let doc = fixture.page(Category::Diagnostics);
     assert!(doc.words().contains("[Set by CODELORE_LOG]"));
+    // Set under the legacy name alone: that name is the one given.
+    fixture.log_level_env = Some("CODEWIKI_LOG");
+    let words = fixture.page(Category::Diagnostics).words();
+    assert!(words.contains("[Set by CODEWIKI_LOG]"), "{words}");
+    assert!(!words.contains("CODELORE_LOG"), "{words}");
     assert!(
         !doc.actions()
             .iter()

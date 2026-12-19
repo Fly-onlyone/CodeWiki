@@ -219,8 +219,16 @@ async fn a_setting_given_by_its_legacy_variable_counts_as_given_by_the_environme
     let settings = h.get("/v1/settings").await;
     assert_eq!(settings["embed"]["model"]["value"], "old-env-model");
     assert_eq!(settings["embed"]["model"]["source"], "env");
-    let (status, _) = h.refused(json!({ "embed": { "model": "other" } })).await;
+    // The page names the variable that set it, under the name it was set by.
+    assert_eq!(settings["embed"]["model"]["env"], "CODEWIKI_EMBED_MODEL");
+    // A setting no variable sets keeps its own name.
+    assert_eq!(settings["embed"]["provider"]["env"], "CODELORE_EMBED");
+    let (status, error) = h.refused(json!({ "embed": { "model": "other" } })).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(
+        error.contains("set by the environment variable CODEWIKI_EMBED_MODEL"),
+        "{error}"
+    );
 }
 
 #[tokio::test]

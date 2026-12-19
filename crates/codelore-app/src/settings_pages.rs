@@ -127,10 +127,10 @@ pub struct Model<'a> {
     pub agents_close: bool,
     /// Whether the hook gives coding agents a file's wiki facts before an edit.
     pub agents_facts: bool,
-    /// The level of the app's log, by its name, and whether `CODELORE_LOG`
-    /// fixes it.
+    /// The level of the app's log, by its name, and the variable that fixes
+    /// it, if one does: `CODELORE_LOG`, or the legacy `CODEWIKI_LOG`.
     pub log_level: &'a str,
-    pub log_level_locked: bool,
+    pub log_level_env: Option<&'a str>,
     pub logs_dir: &'a str,
     pub data_dir: &'a str,
     /// Whether this build can send error reports, and how; and whether the
@@ -828,9 +828,7 @@ fn diagnostics(model: &Model) -> Vec<Block> {
                             icon: None,
                         })
                         .collect(),
-                    locked: model
-                        .log_level_locked
-                        .then(|| "Set by CODELORE_LOG".to_string()),
+                    locked: model.log_level_env.map(|name| format!("Set by {name}")),
                     note: None,
                     detail: None,
                     // The level is set in this process, at once.

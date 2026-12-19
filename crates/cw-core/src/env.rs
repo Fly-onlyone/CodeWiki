@@ -63,6 +63,18 @@ pub fn named_with(name: &str, lookup: impl Fn(&str) -> Option<String>) -> Option
     }
 }
 
+/// The name of the variable that gives a value for the name `name` reads
+/// ([`named_with`]): `name` itself, or its legacy name when only that one is
+/// set. `None` when neither is. What a page that says where a setting comes
+/// from names.
+pub fn set_name_with(name: &str, lookup: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let set = |name: &str| lookup(name).is_some_and(|value| !value.is_empty());
+    if set(name) {
+        return Some(name.to_string());
+    }
+    legacy_name(name).filter(|legacy| set(legacy))
+}
+
 /// The legacy name of a `CODELORE_` variable: `CODEWIKI_` and the same
 /// suffix. `None` for a name without [`PREFIX`].
 pub fn legacy_name(name: &str) -> Option<String> {
@@ -169,6 +181,27 @@ mod tests {
         assert!(!legacy_launch_with(env_of(&[])));
         // Not a variable with a legacy name of its own.
         assert!(!legacy_launch_with(env_of(&[("CODEWIKI_LEGACY", "1")])));
+    }
+
+    #[test]
+    fn the_name_that_set_a_value_is_the_one_that_holds_it() {
+        let new = [("CODELORE_EMBED", "a"), ("CODEWIKI_EMBED", "b")];
+        assert_eq!(
+            set_name_with("CODELORE_EMBED", env_of(&new)).as_deref(),
+            Some("CODELORE_EMBED")
+        );
+        let old = [("CODELORE_EMBED", ""), ("CODEWIKI_EMBED", "b")];
+        assert_eq!(
+            set_name_with("CODELORE_EMBED", env_of(&old)).as_deref(),
+            Some("CODEWIKI_EMBED")
+        );
+        assert_eq!(set_name_with("CODELORE_EMBED", env_of(&[])), None);
+        let key = [("OPENAI_API_KEY", "k")];
+        assert_eq!(
+            set_name_with("OPENAI_API_KEY", env_of(&key)).as_deref(),
+            Some("OPENAI_API_KEY")
+        );
+        assert_eq!(set_name_with("OPENAI_API_KEY", env_of(&[])), None);
     }
 
     #[test]

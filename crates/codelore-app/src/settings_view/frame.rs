@@ -250,6 +250,7 @@ impl AppView {
         let env_url = cw_client::env_remote();
         let logs_dir = cw_core::logs::dir().display().to_string();
         let data_dir = cw_core::paths::data_dir().display().to_string();
+        let log_level_env = cw_core::logs::level_set_by();
         let level = cw_core::logs::level_name(cw_core::logs::current_level());
         settings_pages::page(
             category,
@@ -290,7 +291,7 @@ impl AppView {
                 agents_close: self.settings.agents_close,
                 agents_facts: self.settings.agents_facts,
                 log_level: level,
-                log_level_locked: cw_core::logs::level_in_env().is_some(),
+                log_level_env: log_level_env.as_deref(),
                 logs_dir: &logs_dir,
                 data_dir: &data_dir,
                 error_reports: cw_telemetry::reporting(),

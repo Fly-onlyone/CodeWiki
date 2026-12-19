@@ -291,6 +291,17 @@ fn level_in(env: impl Fn(&str) -> Option<String>) -> Option<LevelFilter> {
     crate::env::var_with("LOG", env).and_then(|value| level_named(&value))
 }
 
+/// The variable that sets the level ([`level_in_env`]): `CODELORE_LOG`, or
+/// `CODEWIKI_LOG` when only that one names a level.
+pub fn level_set_by() -> Option<String> {
+    level_set_by_in(|name| std::env::var(name).ok())
+}
+
+fn level_set_by_in(env: impl Fn(&str) -> Option<String>) -> Option<String> {
+    level_in(&env)?;
+    crate::env::set_name_with(LEVEL_ENV, env)
+}
+
 fn level(default: LevelFilter) -> LevelFilter {
     level_in_env().unwrap_or(default)
 }
@@ -581,6 +592,17 @@ mod tests {
             Some(LevelFilter::Trace)
         );
         assert_eq!(level_in(env(&[])), None);
+        // And the variable that set it is named.
+        assert_eq!(
+            level_set_by_in(env(&[("CODEWIKI_LOG", "debug")])).as_deref(),
+            Some("CODEWIKI_LOG")
+        );
+        assert_eq!(
+            level_set_by_in(env(&[("CODELORE_LOG", "warn"), ("CODEWIKI_LOG", "debug")])).as_deref(),
+            Some("CODELORE_LOG")
+        );
+        assert_eq!(level_set_by_in(env(&[("CODEWIKI_LOG", "loud")])), None);
+        assert_eq!(level_set_by_in(env(&[])), None);
     }
 
     #[test]

@@ -22,6 +22,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
+use std::sync::Arc;
 
 use cw_core::{Edge, FileRecord, Language, Result, Symbol, SymbolKind};
 use cw_index::Index;
@@ -85,15 +86,42 @@ pub struct FileTests {
     pub unit_tests: usize,
     /// Other test files that depend on this file directly.
     pub direct: Vec<String>,
-    /// Test files that reach this file only through other files.
+    /// Test files that reach this file only through other files, by path:
+    /// the first 8 (`MAX_LISTED`). Behind a file that re-exports a whole
+    /// package every test reaches every file, so a full list for each file
+    /// grows with tests times files: 5 GB of paths at 16,000 files and 4,000
+    /// tests.
     pub indirect: Vec<String>,
+    /// How many test files reach this file only through other files.
+    #[serde(default)]
+    pub indirect_total: usize,
     /// The test files kept apart from the code (of kind
     /// [`TestKind::Integration`]) that reach this file in the fewest steps,
-    /// by path, with that step count; `None` when none reaches it. Left out
-    /// of the JSON: [`TestMap::nearest`] reads it. A map read back from JSON
-    /// has `None` here for every file, so it has no nearest test files.
+    /// with that step count; `None` when none reaches it. Each is its place
+    /// in [`TestMap::test_files`], so the list is in path order, and files
+    /// with the same list share one ([`SharedLists`]), for the reason
+    /// `indirect` is cut. Left out of the JSON: [`TestMap::nearest`] reads
+    /// it. A map read back from JSON has `None` here for every file, so it
+    /// has no nearest test files.
     #[serde(skip)]
-    pub(crate) nearest: Option<(u32, Vec<String>)>,
+    pub(crate) nearest: Option<(u32, Arc<[u32]>)>,
+}
+
+/// Lists of test file numbers, each kept once however many source files
+/// have it: the files behind one re-exporting file all have the same.
+#[derive(Default)]
+struct SharedLists(HashSet<Arc<[u32]>>);
+
+impl SharedLists {
+    /// The kept list equal to `list`, kept now when it is new.
+    fn of(&mut self, list: &[u32]) -> Arc<[u32]> {
+        if let Some(kept) = self.0.get(list) {
+            return Arc::clone(kept);
+        }
+        let kept: Arc<[u32]> = Arc::from(list);
+        self.0.insert(Arc::clone(&kept));
+        kept
+    }
 }
 
 /// The tests of a repository and how they reach its source files.
@@ -619,38 +647,52 @@ pub fn test_map_of(root: &Path, facts: &RepoFacts) -> TestMap {
 
 fn map_of(root: &Path, repo: &RepoView) -> TestMap {
     let facts = gather(root, repo);
-    let own: HashMap<&str, &TestFile> = facts
+    // Each test file with its number: its place in `test_files`, which are
+    // in path order.
+    let own: HashMap<&str, (u32, &TestFile)> = facts
         .test_files
         .iter()
-        .map(|t| (t.path.as_str(), t))
+        .zip(0..)
+        .map(|(t, number)| (t.path.as_str(), (number, t)))
         .collect();
     let mut reach = TestReach::new(
         &facts.sources,
         facts.test_files.iter().map(|t| t.path.as_str()),
         &facts.dependents,
     );
+    let mut lists = SharedLists::default();
+    let mut near: Vec<u32> = Vec::new();
     let files: Vec<FileTests> = facts
         .sources
         .iter()
         .map(|path| {
             let mut direct = Vec::new();
             let mut indirect = Vec::new();
-            let mut nearest: Option<(u32, Vec<String>)> = None;
+            let mut indirect_total = 0;
+            let mut best: Option<u32> = None;
+            near.clear();
             // In path order, so each list is too.
             for (file, hops) in reach.reaching(path) {
-                let Some(test) = own.get(file) else {
+                let Some(&(number, test)) = own.get(file) else {
                     continue;
                 };
                 if hops == 1 {
                     direct.push(file.to_string());
                 } else {
-                    indirect.push(file.to_string());
+                    indirect_total += 1;
+                    if indirect.len() < MAX_LISTED {
+                        indirect.push(file.to_string());
+                    }
                 }
                 if test.kind == TestKind::Integration {
-                    match &mut nearest {
-                        Some((best, near)) if *best == hops => near.push(file.to_string()),
-                        Some((best, _)) if *best < hops => {}
-                        _ => nearest = Some((hops, vec![file.to_string()])),
+                    match best {
+                        Some(at) if at == hops => near.push(number),
+                        Some(at) if at < hops => {}
+                        _ => {
+                            best = Some(hops);
+                            near.clear();
+                            near.push(number);
+                        }
                     }
                 }
             }
@@ -658,14 +700,15 @@ fn map_of(root: &Path, repo: &RepoView) -> TestMap {
             let unit_tests = std::iter::once(path)
                 .chain(facts.credits.get(path).into_iter().flatten())
                 .filter_map(|file| own.get(file.as_str()))
-                .map(|t| t.tests.len())
+                .map(|(_, t)| t.tests.len())
                 .sum();
             FileTests {
                 unit_tests,
                 path: path.clone(),
                 direct,
                 indirect,
-                nearest,
+                indirect_total,
+                nearest: best.map(|hops| (hops, lists.of(&near))),
             }
         })
         .collect();
@@ -749,16 +792,28 @@ impl TestMap {
             .filter_map(|f| f.nearest.as_ref().map(|(hops, _)| *hops))
             .min()
             .filter(|hops| *hops <= NEAR_HOPS);
-        let mut near: Vec<&str> = of
+        // Files that share a list give it once.
+        let mut lists: Vec<&Arc<[u32]>> = of
             .iter()
             .filter_map(|f| f.nearest.as_ref())
             .filter(|(at, _)| Some(*at) == hops)
-            .flat_map(|(_, near)| near.iter().map(String::as_str))
+            .map(|(_, near)| near)
+            .collect();
+        lists.sort_unstable_by_key(|list| Arc::as_ptr(list).cast::<u32>());
+        lists.dedup_by(|a, b| Arc::ptr_eq(a, b));
+        let mut near: Vec<u32> = lists
+            .into_iter()
+            .flat_map(|list| list.iter().copied())
             .collect();
         near.sort_unstable();
         near.dedup();
         let more = near.len().saturating_sub(MAX_LISTED);
         near.truncate(MAX_LISTED);
+        // The numbers are places in `test_files`, so they are in path order.
+        let near: Vec<&TestFile> = near
+            .into_iter()
+            .filter_map(|number| self.test_files.get(number as usize))
+            .collect();
 
         let test_file = |path: &str| {
             self.test_files
@@ -789,17 +844,14 @@ impl TestMap {
                     .into_iter()
                     .map(|t| ImpactedTestFile::of(t, 0, Vec::new())),
             )
-            .chain(near.iter().filter_map(|path| {
-                Some(ImpactedTestFile::of(
-                    test_file(path)?,
-                    hops.unwrap_or(0),
-                    Vec::new(),
-                ))
-            }))
+            .chain(
+                near.iter()
+                    .map(|test| ImpactedTestFile::of(test, hops.unwrap_or(0), Vec::new())),
+            )
             .collect();
         NearTests {
             inline_tests: of.iter().map(|f| f.unit_tests).sum(),
-            files: near.into_iter().map(str::to_string).collect(),
+            files: near.iter().map(|test| test.path.clone()).collect(),
             more,
             hops,
             reached: of
@@ -937,6 +989,18 @@ mod tests {
             has_lib,
             has_bin: !has_lib,
         }
+    }
+
+    #[test]
+    fn equal_lists_of_test_files_are_kept_once() {
+        let mut lists = SharedLists::default();
+        let first = lists.of(&[1, 2, 3]);
+        let again = lists.of(&[1, 2, 3]);
+        let other = lists.of(&[1, 2]);
+        assert!(Arc::ptr_eq(&first, &again));
+        assert!(!Arc::ptr_eq(&first, &other));
+        assert_eq!((&*again, &*other), (&[1, 2, 3][..], &[1, 2][..]));
+        assert_eq!(lists.0.len(), 2);
     }
 
     #[test]

@@ -23,13 +23,13 @@ pub(super) fn tests(root: &Path, vault: &Path, json: bool) -> Result<()> {
         map.test_files.len()
     );
     for file in &map.files {
-        let reached = file.direct.len() + file.indirect.len();
+        let reached = file.direct.len() + file.indirect_total;
         if file.unit_tests + reached > 0 {
             println!(
                 "{:>3} unit  {:>3} direct  {:>3} indirect  {}",
                 file.unit_tests,
                 file.direct.len(),
-                file.indirect.len(),
+                file.indirect_total,
                 file.path
             );
         }

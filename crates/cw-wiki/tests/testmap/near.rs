@@ -64,6 +64,105 @@ fn the_nearest_test_files_are_the_ones_fewest_steps_away() {
     );
 }
 
+/// Twelve test files that import `a` from a barrel, which re-exports three
+/// modules.
+fn barrel_fixture() -> (tempfile::TempDir, Index) {
+    let tests: Vec<(String, String)> = (1..=12)
+        .map(|n| {
+            (
+                format!("tests/t{n:02}.test.ts"),
+                format!(
+                    "import {{ a }} from \"../src/index\";\n\ndescribe(\"t{n:02}\", () => {{\n  it(\"calls a\", () => {{\n    expect(a()).toBe(1);\n  }});\n}});\n"
+                ),
+            )
+        })
+        .collect();
+    let mut files: Vec<(&str, &str)> = vec![
+        (
+            "package.json",
+            "{ \"name\": \"barrel-demo\", \"version\": \"1.0.0\", \"private\": true }\n",
+        ),
+        (
+            "src/a.ts",
+            "export function a(): number {\n  return 1;\n}\n",
+        ),
+        (
+            "src/b.ts",
+            "export function b(): number {\n  return 2;\n}\n",
+        ),
+        (
+            "src/c.ts",
+            "export function c(): number {\n  return 3;\n}\n",
+        ),
+        (
+            "src/index.ts",
+            "export * from \"./a\";\nexport * from \"./b\";\nexport * from \"./c\";\n",
+        ),
+    ];
+    files.extend(
+        tests
+            .iter()
+            .map(|(path, text)| (path.as_str(), text.as_str())),
+    );
+    repo(&files)
+}
+
+#[test]
+fn a_file_many_tests_reach_through_a_barrel_names_eight_and_counts_all() {
+    let (dir, index) = barrel_fixture();
+    let map = testmap::test_map(dir.path(), &index).unwrap();
+    assert_eq!(map.test_files.len(), 12);
+    let file = |path: &str| {
+        map.files
+            .iter()
+            .find(|f| f.path == path)
+            .unwrap_or_else(|| panic!("{path} is no source file: {:?}", map.files))
+    };
+    let first_eight: Vec<String> = (1..=8).map(|n| format!("tests/t{n:02}.test.ts")).collect();
+
+    // The barrel and the module the tests use are one step from every
+    // test: all twelve are named.
+    for path in ["src/index.ts", "src/a.ts"] {
+        let used = file(path);
+        assert_eq!(used.direct.len(), 12, "{path}");
+        assert_eq!((used.indirect.len(), used.indirect_total), (0, 0), "{path}");
+    }
+    // A module the barrel only passes on is two steps from each: the first
+    // eight by path are named and all twelve are counted. What the map keeps
+    // for a file must not grow with the number of tests that reach it
+    // through other files.
+    for path in ["src/b.ts", "src/c.ts"] {
+        let behind = file(path);
+        assert!(behind.direct.is_empty(), "{behind:?}");
+        assert_eq!(behind.indirect, first_eight, "{path}");
+        assert_eq!(behind.indirect_total, 12, "{path}");
+    }
+
+    // The nearest test files of one such module, and of both: the same
+    // twelve, not twenty-four.
+    for files in [&["src/b.ts"][..], &["src/b.ts", "src/c.ts"][..]] {
+        let near = nearest(&map, files);
+        assert_eq!(near.files, first_eight, "{files:?}");
+        assert_eq!((near.more, near.hops, near.reached), (4, Some(2), true));
+    }
+    let used = nearest(&map, &["src/a.ts", "src/b.ts"]);
+    assert_eq!(
+        (used.files, used.more, used.hops),
+        (first_eight.clone(), 4, Some(1))
+    );
+
+    // The JSON holds the count beside the names.
+    let json = serde_json::to_value(&map).unwrap();
+    let b = json["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["path"] == "src/b.ts")
+        .unwrap();
+    assert_eq!(b["indirect"].as_array().unwrap().len(), 8);
+    assert_eq!(b["indirect_total"], 12);
+}
+
 #[test]
 fn check_notes_each_file_no_test_reaches() {
     let (dir, index) = fixture();

@@ -587,6 +587,7 @@ mod tests {
                     unit_tests: 0,
                     direct: direct.iter().map(|d| d.to_string()).collect(),
                     indirect: Vec::new(),
+                    indirect_total: 0,
                     nearest: None,
                 })
                 .collect(),

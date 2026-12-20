@@ -3,16 +3,26 @@
 //! the body to a heading the user clicks.
 //!
 //! Places are in design units, measured down from the top of the note: what
-//! the body's text view reports, divided by one zoomed pixel.
+//! the body's text view reports in pixels, as a number of zoomed pixels
+//! (`/ px(1.)` turns a length into a plain number, the window's zoom included).
 
 use std::time::Instant;
 
 use gpui_kit::EntityId;
 use gpui_kit::base::text::DocumentHeading;
 
-/// How far below the top of the body the line lies that decides which
-/// section is being read: a heading at or above it has begun its section.
+/// The least distance below the top of the body at which the line lies that
+/// decides which section is being read: a heading at or above it has begun its
+/// section.
 pub const SPY_LINE: f32 = 32.0;
+
+/// How far below the top of the body the line lies, for a body whose view is
+/// `viewport` high: a quarter of the view, so that a reader whose view shows
+/// only the last line of one section above the next heading is reading the
+/// next, and never less than [`SPY_LINE`].
+pub fn line(viewport: f32) -> f32 {
+    SPY_LINE.max(viewport / 4.0)
+}
 
 /// A place in the body as its list keeps it: a block and how far into it the
 /// view starts. The glide remembers the one it wrote, to tell it from a
@@ -110,6 +120,28 @@ mod tests {
     fn a_note_that_fits_its_view_lights_by_the_line_alone() {
         assert_eq!(spy(&[0.0, 300.0], 0.0, 0.0, SPY_LINE), Some(0));
         assert_eq!(spy(&[200.0, 300.0], 0.0, 0.0, SPY_LINE), None);
+    }
+
+    #[test]
+    fn the_line_is_a_quarter_of_the_view_and_at_least_the_spy_line() {
+        assert_eq!(line(800.0), 200.0);
+        assert_eq!(line(100.0), SPY_LINE);
+        assert_eq!(line(0.0), SPY_LINE);
+        assert_eq!(line(SPY_LINE * 4.0), SPY_LINE);
+    }
+
+    #[test]
+    fn a_heading_a_quarter_down_the_view_lights_its_entry_before_it_reaches_the_top() {
+        // A view 640 high: the line is 160 down. With the second heading
+        // (400) 70 below the top, it has begun its section; the 32 px line
+        // would still have the first lit.
+        assert_eq!(spy(&TOPS, 330.0, 1_000.0, 160.0), Some(1));
+        assert_eq!(spy(&TOPS, 330.0, 1_000.0, SPY_LINE), Some(0));
+        // One more pixel below the line and it has not begun.
+        assert_eq!(spy(&TOPS, 239.0, 1_000.0, 160.0), Some(0));
+        assert_eq!(spy(&TOPS, 240.0, 1_000.0, 160.0), Some(1));
+        // The very bottom still lights the last entry.
+        assert_eq!(spy(&TOPS, 800.0, 800.0, 160.0), Some(2));
     }
 
     #[test]

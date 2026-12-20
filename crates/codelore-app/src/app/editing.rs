@@ -189,7 +189,8 @@ impl AppView {
                         let list = state.list_state();
                         let scroll = -list.scroll_px_offset_for_scrollbar().y / px(1.);
                         let max = list.max_offset_for_scrollbar().y / px(1.);
-                        outline::spy(&tops, scroll, max, outline::SPY_LINE)
+                        let height = list.viewport_bounds().size.height / px(1.);
+                        outline::spy(&tops, scroll, max, outline::line(height))
                     }
                     // Not laid out with these blocks yet: as in the last frame.
                     None => self

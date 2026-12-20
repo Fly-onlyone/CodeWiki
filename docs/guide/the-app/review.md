@@ -62,7 +62,7 @@ By default you decide every proposal. In Settings → Repositories, the card **P
 
 ### Let an agent review
 
-With **Auto review**, a reviewer agent works for you. When a coding agent with the CodeWiki plugin starts a session, it reads the waiting proposals with `get_proposals` and decides them with `decide_proposal`:
+With **Auto review**, a reviewer agent works for you. When a coding agent with the CodeLore plugin starts a session, it reads the waiting proposals with `get_proposals` and decides them with `decide_proposal`:
 
 * It approves a proposal it can check against the code.
 * It holds the others, with its reason. It never rejects one.
@@ -72,7 +72,7 @@ A held proposal stays in the list with a **Held** label, and its reason shows un
 
 ### Approve everything
 
-With **Approve everything**, CodeWiki applies every proposal as soon as it is made, without a review by you or an agent. Deleted notes are deleted too. The Review page then starts with a banner: **Approve everything is on: new proposals are applied without review.**
+With **Approve everything**, CodeLore applies every proposal as soon as it is made, without a review by you or an agent. Deleted notes are deleted too. The Review page then starts with a banner: **Approve everything is on: new proposals are applied without review.**
 
 ![The Review page with the banner Approve everything is on at its head](../.gitbook/assets/review-approve-everything.png)
 
@@ -93,4 +93,4 @@ A note you keep is not proposed again.
 
 ## From a terminal
 
-`codewiki proposals`, `codewiki approve <id>` and `codewiki reject <id>` decide one proposal at a time. Deciding several at once is in the app only. For a proposal that deletes notes, `codewiki approve <id>` deletes every note it lists. Add `--keep <note path>` to keep a note as history; repeat it for each note. A coding agent decides proposals only under **Auto review**, and never deletes notes.
+`codelore proposals`, `codelore approve <id>` and `codelore reject <id>` decide one proposal at a time. Deciding several at once is in the app only. For a proposal that deletes notes, `codelore approve <id>` deletes every note it lists. Add `--keep <note path>` to keep a note as history; repeat it for each note. A coding agent decides proposals only under **Auto review**, and never deletes notes.

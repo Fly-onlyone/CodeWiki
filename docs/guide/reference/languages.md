@@ -1,5 +1,5 @@
 ---
-description: Which languages CodeWiki reads in depth, and how it maps the rest.
+description: Which languages CodeLore reads in depth, and how it maps the rest.
 icon: code
 ---
 
@@ -9,11 +9,11 @@ Every repository gets a wiki. How much the wiki knows about the code depends on 
 
 ## Read in depth
 
-CodeWiki reads the **symbols** of ten languages: Rust, Python, TypeScript, JavaScript, Java, C#, Go, Kotlin, C and C++. For these it knows the functions, types and constants, what calls what, which files depend on which, where the program starts, and which tests exist.
+CodeLore reads the **symbols** of ten languages: Rust, Python, TypeScript, JavaScript, Java, C#, Go, Kotlin, C and C++. For these it knows the functions, types and constants, what calls what, which files depend on which, where the program starts, and which tests exist.
 
 That feeds the notes, the [graph](../the-app/graph.md), the reports and the [MCP tools](../agents/mcp-tools.md).
 
-| Language               | What CodeWiki understands                                                                                                                                                                                                        |
+| Language               | What CodeLore understands                                                                                                                                                                                                        |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Rust                   | Crates, modules and symbols.                                                                                                                                                                                                     |
 | Python                 | A module is named by where its import starts. A folder of `.py` files counts whether or not it has an `__init__.py`, below a root such as the folder of `pyproject.toml`, `setup.py` or `setup.cfg`, or a `src` folder under it. |
@@ -27,11 +27,11 @@ That feeds the notes, the [graph](../the-app/graph.md), the reports and the [MCP
 
 Source in any other language is mapped at file level. The language is named from the file extension. Examples are Swift, Ruby, PHP, shell, SQL, HTML, CSS and XAML.
 
-For such source, CodeWiki writes a note for each project folder and for each folder that holds three or more of its files. A note lists the files, their language and their size in lines. It has no symbols, no imports and no call links.
+For such source, CodeLore writes a note for each project folder and for each folder that holds three or more of its files. A note lists the files, their language and their size in lines. It has no symbols, no imports and no call links.
 
 Your coding agent can explain these notes from the files themselves. See [Agent-written notes](../agents/writing-notes.md).
 
-The Wiki map then says, for example, that the repository is a Swift codebase mapped at file level, and that CodeWiki has no parser for Swift yet. Files that are not source code are indexed by path.
+The Wiki map then says, for example, that the repository is a Swift codebase mapped at file level, and that CodeLore has no parser for Swift yet. Files that are not source code are indexed by path.
 
 ## What works for which language
 
@@ -44,7 +44,7 @@ The Wiki map then says, for example, that the repository is a Swift codebase map
 
 ## Impacted tests
 
-After a change, the MCP tool `get_impacted_tests`, `codewiki impacted-tests` and the Tests page name the tests to run, nearest first, with the command for each language:
+After a change, the MCP tool `get_impacted_tests`, `codelore impacted-tests` and the Tests page name the tests to run, nearest first, with the command for each language:
 
 | Language               | Command                                                                                                                                      |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |

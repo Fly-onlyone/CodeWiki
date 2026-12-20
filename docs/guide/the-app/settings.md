@@ -31,7 +31,7 @@ Each setting is a row: its name and help at the left and its control at the righ
 | **Zoom**    | How large the whole window is drawn, except its title bar: 50 to 200 percent, 100 by default. Ctrl+wheel, Ctrl+= and Ctrl+- zoom in and out, and Ctrl+0 goes back to 100 percent.                           |
 | **Tabs**    | **Tabs** turns tabs on or off. **Open notes in a new tab** gives every note a tab of its own, and a note that is already open switches to its tab. It needs tabs on.                                        |
 | **Sidebar** | **Remember which folders are collapsed**, on by default. The app then keeps which folders of the sidebar were open, for each project. |
-| **Startup** | **Open the last repository** starts the app on the wiki map instead of Home. **Start with Windows** starts CodeWiki in the tray with no window when you sign in. See below.                                 |
+| **Startup** | **Open the last repository** starts the app on the wiki map instead of Home. **Start with Windows** starts CodeLore in the tray with no window when you sign in. See below.                                 |
 
 See [Reading notes](reading-notes.md#tabs) for what tabs can do.
 
@@ -47,16 +47,16 @@ Choose the **Embedder**, its address and model, test it, and re-embed. See [Set 
 
 The **Connection** card shows the address of the backend the app is connected to, and says how the app came to it:
 
-* **It runs on this machine and stops when CodeWiki closes.** The app started it.
-* **CODEWIKI\_URL names it. It is left running when CodeWiki closes.**
-* **It is the backend saved below. It is left running when CodeWiki closes.**
+* **It runs on this machine and stops when CodeLore closes.** The app started it.
+* **CODELORE\_URL names it. It is left running when CodeLore closes.**
+* **It is the backend saved below. It is left running when CodeLore closes.**
 
-The card **Backend on another machine** lets you use a backend in Docker or on another machine. Enter its **Address** and **Token** and press **Connect**. CodeWiki checks that it answers, and takes the token, before anything is saved. The app and an agent's MCP bridge on this machine then read the same wikis. The token is stored encrypted for your Windows user.
+The card **Backend on another machine** lets you use a backend in Docker or on another machine. Enter its **Address** and **Token** and press **Connect**. CodeLore checks that it answers, and takes the token, before anything is saved. The app and an agent's MCP bridge on this machine then read the same wikis. The token is stored encrypted for your Windows user.
 
 * **Use local backend** goes back to a backend on this machine. It keeps the address and token.
 * **Forget** removes the saved backend.
 
-If you set the environment variables `CODEWIKI_URL` and `CODEWIKI_TOKEN` before you start the app, they win over a saved address, and the fields are locked.
+If you set the environment variables `CODELORE_URL` and `CODELORE_TOKEN` before you start the app, they win over a saved address, and the fields are locked.
 
 If the saved backend stops answering, the app says so and offers **Use local backend**. It never goes back to a backend on this machine by itself. See [Notifications and reconnecting](notifications.md).
 
@@ -66,11 +66,11 @@ A backend on another machine takes the search settings from its own environment 
 
 ![Settings, Repositories: the list of projects, the Auto explaining card with Notes per session, and the Proposal review card](../.gitbook/assets/settings-repositories.png)
 
-The page lists the projects CodeWiki knows, with their folders. To remove one whose folder is gone, use **Remove** on [Home](home.md). These cards follow.
+The page lists the projects CodeLore knows, with their folders. To remove one whose folder is gone, use **Remove** on [Home](home.md). These cards follow.
 
 ### Auto explaining
 
-**Explain waiting notes at the start of a session** lets coding agents with the CodeWiki plugin explain waiting notes in the background when a session starts. It is on by default. While it is on, **Notes per session** sets how many a session explains: 5, 10, 20 (the default), 50, 100 or **Unlimited**. Folders kept from coding agents are left out. See [Agent-written notes](../agents/writing-notes.md).
+**Explain waiting notes at the start of a session** lets coding agents with the CodeLore plugin explain waiting notes in the background when a session starts. It is on by default. While it is on, **Notes per session** sets how many a session explains: 5, 10, 20 (the default), 50, 100 or **Unlimited**. Folders kept from coding agents are left out. See [Agent-written notes](../agents/writing-notes.md).
 
 ### Proposal review
 
@@ -92,11 +92,11 @@ Under the select, a line says what the mode you chose does. The setting applies 
 
 ![Settings, Repositories: the card Agents and edits with its switch on](../.gitbook/assets/settings-agents-and-edits.png)
 
-**Give agents a file's wiki facts before an edit** is on by default. Right before an agent's first edit of a file, CodeWiki gives it a short card with what the wiki note about that file says. It also reminds each agent once of CodeWiki's search tools. See [A file's facts before an edit](../agents/claude-code-plugin.md#a-files-facts-before-an-edit).
+**Give agents a file's wiki facts before an edit** is on by default. Right before an agent's first edit of a file, CodeLore gives it a short card with what the wiki note about that file says. It also reminds each agent once of CodeLore's search tools. See [A file's facts before an edit](../agents/claude-code-plugin.md#a-files-facts-before-an-edit).
 
 ### Kept from coding agents
 
-The folders where Claude Code and Codex get no CodeWiki tools. The app and the command line still work there. **Add folder…** adds one, and **Remove** takes one off. See [Folders kept from coding agents](../agents/keep-agents-out.md).
+The folders where Claude Code and Codex get no CodeLore tools. The app and the command line still work there. **Add folder…** adds one, and **Remove** takes one off. See [Folders kept from coding agents](../agents/keep-agents-out.md).
 
 ## Updates
 
@@ -118,6 +118,6 @@ See [Logs and diagnostics](../reference/logs-and-diagnostics.md) and [Error repo
 
 ## Where settings are kept
 
-Your choices are small text files in `%APPDATA%\CodeWiki`: the theme, the animation setting, the zoom, the project opened last, the recent projects and so on. Delete the folder to return to the defaults.
+Your choices are small text files in `%APPDATA%\CodeLore`: the theme, the animation setting, the zoom, the project opened last, the recent projects and so on. Delete the folder to return to the defaults.
 
-Settings that coding agents also use are in the data folder, `%LOCALAPPDATA%\CodeWiki`: the search settings, a saved backend, the switch for auto explaining and the list of folders kept from coding agents.
+Settings that coding agents also use are in the data folder, `%LOCALAPPDATA%\CodeLore`: the search settings, a saved backend, the switch for auto explaining and the list of folders kept from coding agents.

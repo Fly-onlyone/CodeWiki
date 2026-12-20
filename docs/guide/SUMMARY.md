@@ -1,10 +1,11 @@
 # Table of contents
 
-* [CodeWiki](README.md)
+* [CodeLore](README.md)
 * [Getting started](getting-started/README.md)
   * [Install](getting-started/install.md)
   * [Your first wiki](getting-started/your-first-wiki.md)
   * [Updating](getting-started/updating.md)
+  * [Coming from CodeWiki](getting-started/coming-from-codewiki.md)
   * [Set up semantic search](getting-started/semantic-search.md)
 * [The app](the-app/README.md)
   * [Home](the-app/home.md)

@@ -1,11 +1,11 @@
 ---
-description: An installed CodeWiki finds new versions itself and installs one with a click.
+description: An installed CodeLore finds new versions itself and installs one with a click.
 icon: arrows-rotate
 ---
 
 # Updating
 
-An installed CodeWiki updates itself. This holds for an installation made by the setup program and for one made by `install.cmd` from the zip.
+An installed CodeLore updates itself. This holds for an installation made by the setup program and for one made by `install.cmd` from the zip.
 
 ## Install an update
 
@@ -14,7 +14,7 @@ Once a day, while it runs, the app asks GitHub whether a newer version has been 
 * on **Home**, as a notice with an **Update to \<version>** button;
 * in the toolbar, as an **Update to \<version>** button;
 * in the tray menu, as **Update available: \<version>**;
-* in the command palette (Ctrl+K), as **Update CodeWiki to \<version> and restart**;
+* in the command palette (Ctrl+K), as **Update CodeLore to \<version> and restart**;
 * in Settings → Updates, where the button reads **Install and restart**.
 
 ![Home offering an update](../.gitbook/assets/update-notice.png)
@@ -29,7 +29,7 @@ Press any of them. The app then:
 This takes a few seconds. If anything goes wrong, the app says what, and leaves the installation as it was. After an update from the setup program, the version in the Settings → Apps entry is updated too.
 
 {% hint style="info" %}
-A coding agent that is using CodeWiki keeps working through an update. Its next call reaches the new backend. Restart the agent's session to give it the new bridge program as well.
+A coding agent that is using CodeLore keeps working through an update. Its next call reaches the new backend. Restart the agent's session to give it the new bridge program as well.
 {% endhint %}
 
 ## Check now, or turn the check off
@@ -40,14 +40,14 @@ Open Settings → Updates (Ctrl+K, then **Open settings**). The **Version** line
 * When an update waits, the button reads **Install and restart**.
 * **Daily check** says whether the app checks by itself. Switch it off to stop the daily check. The app then looks only when you press **Check now**.
 
-## A wiki written by a newer CodeWiki
+## A wiki written by a newer CodeLore
 
-When a project's wiki was written by a newer CodeWiki than yours, the app and the agents still open it. CodeWiki reads the notes it understands and never changes the wiki, so that it cannot drop a note it does not know. A change is refused with a message that says the wiki was likely written by a newer CodeWiki. Update CodeWiki, and the change goes through.
+When a project's wiki was written by a newer CodeLore than yours, the app and the agents still open it. CodeLore reads the notes it understands and never changes the wiki, so that it cannot drop a note it does not know. A change is refused with a message that says the wiki was likely written by a newer CodeLore. Update CodeLore, and the change goes through.
 
 ## What is never installed
 
 * **Pre-releases.** Only full releases are offered.
-* **Anything from elsewhere.** The app accepts a package only from the CodeWiki repository's releases on GitHub, over a secure connection.
+* **Anything from elsewhere.** The app accepts a package only from the CodeLore repository's releases on GitHub, over a secure connection.
 
 ## Copies that do not update themselves
 

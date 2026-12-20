@@ -5,9 +5,9 @@ icon: magnifying-glass
 
 # Set up semantic search
 
-Search in CodeWiki always combines full-text matching with vectors. Without a model server, the vectors match word forms. That works without setup and finds more than exact words.
+Search in CodeLore always combines full-text matching with vectors. Without a model server, the vectors match word forms. That works without setup and finds more than exact words.
 
-To search by meaning, you run a model server on your machine and tell CodeWiki to use it. CodeWiki runs no model itself and downloads none. It sends the server short texts and gets vectors back. These vectors are for search only: nothing writes notes with them.
+To search by meaning, you run a model server on your machine and tell CodeLore to use it. CodeLore runs no model itself and downloads none. It sends the server short texts and gets vectors back. These vectors are for search only: nothing writes notes with them.
 
 No key is needed for a server on your machine, and no text leaves it.
 
@@ -19,7 +19,7 @@ No key is needed for a server on your machine, and no text leaves it.
 | Ollama            | Run `ollama pull embeddinggemma`, or name another embedding model.                         | 11434 |
 | Llama / llama.cpp | Load an embedding model (GGUF) in Llama for Windows, or start `llama-server` with one.     | 9931  |
 | Lemonade          | Pull an embedding model in Lemonade, such as `nomic-embed-text-v1-GGUF`.                   | 13305 |
-| mistral.rs        | Run `mistralrs serve -m Qwen/Qwen3-Embedding-0.6B`.                                        | 1234  |
+| mistral.rs        | Run `mistralrs serve --host 127.0.0.1 -m Qwen/Qwen3-Embedding-0.6B`.                                        | 1234  |
 | OpenAI-compatible | Any service with an OpenAI-compatible embeddings route. It runs elsewhere and needs a key. | none  |
 
 LM Studio and mistral.rs both use port 1234. Llama for Windows and `llama-server` both use port 9931. Run one of each pair at a time, or give one of them another address.
@@ -30,7 +30,7 @@ LM Studio and mistral.rs both use port 1234. Llama for Windows and `llama-server
 {% step %}
 ### Start the server and load a model
 
-Follow the row of your server in the table. Start the server before you go on. CodeWiki can wait for a server that is not running yet, but it cannot choose a model from it.
+Follow the row of your server in the table. Start the server before you go on. CodeLore can wait for a server that is not running yet, but it cannot choose a model from it.
 {% endstep %}
 
 {% step %}
@@ -52,7 +52,7 @@ Without a model, search stays full-text alone, and the page says so.
 {% step %}
 ### Test it
 
-Press **Test**. CodeWiki sends the server one small request and shows its answer or its error.
+Press **Test**. CodeLore sends the server one small request and shows its answer or its error.
 
 ![Settings, Semantic search, with Llama / llama.cpp chosen, its address, a model chosen from the server's list and a Works result after Test. The server in this picture is a stand-in used for the screenshot. Your page shows your own server's models.](../.gitbook/assets/settings-search.png)
 {% endstep %}

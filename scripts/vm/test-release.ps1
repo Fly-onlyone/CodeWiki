@@ -1479,7 +1479,10 @@ Set-Location '$guestRepo'
 `$after = Get-ChildItem obsidian -Recurse -File -Filter *.md | Get-FileHash
 "notes: `$(@(`$after).Count)"
 "changed by second update: `$(@(Compare-Object @(`$before) @(`$after) -Property Path, Hash).Count)"
-"first note: `$((Get-ChildItem obsidian -Recurse -File -Filter *.md | Sort-Object Length -Descending | Select-Object -First 1).BaseName)"
+# The largest note that does not name the old product: the cases that open it take
+# pictures, one of them the guide's agent-view.png, and the module of the old names'
+# fallbacks (Paths Module, 0.11.0) quotes CODEWIKI_DATA_DIR.
+"first note: `$((Get-ChildItem obsidian -Recurse -File -Filter *.md | Where-Object { -not (Select-String -LiteralPath `$_.FullName -Pattern 'codewiki' -SimpleMatch -Quiet) } | Sort-Object Length -Descending | Select-Object -First 1).BaseName)"
 `$global:LASTEXITCODE = 0
 "@
     if ($run.Output -match "first note: (.+)") { $script:noteName = $Matches[1].Trim() }
@@ -2047,6 +2050,15 @@ Test-Case "W3" "Maximize button" "a click on it fills the free part of the scree
     $info = Get-GuestWindowInfo "codelore-app"
     $fills = $info -and $info.Maximized -and $info.Width -eq ($info.Free.Right - $info.Free.Left) -and $info.Bottom -le $info.Free.Bottom
     Move-PointerToPage $info
+    # The caption button's tooltip ("Minimize") stays up when the window grew under a resting pointer
+    # (0.11.0, picture 27): move the pointer across the page body, then by a pixel, and wait for the
+    # tooltip to go before the picture.
+    if ($info -and -not $info.Minimized) {
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height * 0.6))
+        Hold-For 0.5 -Exact -Reason "the pointer leaves the caption buttons"
+        Move-Pointer -X ($info.Left + [int]($info.Width / 2) + 1) -Y ($info.Top + [int]($info.Height * 0.6))
+        Wait-ScreenSettled -TimeoutSec 3 -MinSec 1.5 -QuietMs 800 -What "the caption button's tooltip is gone"
+    }
     Add-Result -Id "W3" -Title "Maximize button" -Expect "maximized, as wide as the screen, not over the taskbar" `
         -Status $(if ($fills) { "pass" } else { "fail" }) -Shots @(Shot "window-maximized") `
         -Observed "pointer rested 1.5 s at $at, then one click; after it: $(Format-Window $info); free of the taskbar: ($($info.Free.Left),$($info.Free.Top)) to ($($info.Free.Right),$($info.Free.Bottom))"
@@ -2340,8 +2352,13 @@ function Save-ShotBurst {
 function Save-MidwayBurst {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Keys, [double]$Seconds = 3)
     $script:midwayKeysAt = $null
-    $sheet = Save-ShotBurst $Name -Seconds $Seconds -Every 0.25 -AfterFirst {
+    # The burst runs until a frame was saved a second or more after the keys (-Until, with no tail),
+    # and at the latest -Seconds plus 15 later: a host that needs seconds for each frame (the
+    # 0.11.0 pass: 2 frames in 3 s, the second too soon after the key) must not end it early.
+    $sheet = Save-ShotBurst $Name -Seconds ($Seconds + 15) -Every 0.25 -TailSec 0 -AfterFirst {
         Send-Keys $Keys; $script:midwayKeysAt = Get-Date
+    } -Until {
+        $script:midwayKeysAt -and (Get-Item $script:BurstFrames[-1]).LastWriteTime -ge $script:midwayKeysAt.AddSeconds(1)
     }
     $frames = @($script:BurstFrames)
     $frame = @($frames | Where-Object { $script:midwayKeysAt -and (Get-Item $_).LastWriteTime -ge $script:midwayKeysAt.AddSeconds(1) }) | Select-Object -First 1
@@ -5632,6 +5649,35 @@ if ($GuideShots) {
         Stop-GuestApp
         Add-Result -Id "GS16" -Title "Guide picture: the theme menu" -Expect "screenshots\guide\theme-menu.png" -Status note -Shots @($shot) `
             -Observed "the note '$noteName' at 1536x820 with the theme menu opened from the palette's Choose theme; read the picture: the menu under the toolbar's theme button, each theme with its swatch, the one in use marked"
+    }
+
+    # The guide's picture of an update offer shows CodeLore offering one. U2 starts from the
+    # previous release, which is named CodeWiki, so the picture is taken here: the stand-in
+    # serves the package under a later version's name, the app checks when it starts and
+    # Home offers it; nothing is installed.
+    Test-Case "GS17" "Guide picture: an update offered" "update-notice.png shows Home offering a newer CodeLore" {
+        $current = Get-ZipVersion $Zip
+        $parts = $current -split '\.'
+        $offer = "$($parts[0]).$($parts[1]).$([int]($parts[2] -replace '\D.*$', '') + 1)"
+        Stop-GuestApp
+        Start-UpdateStandIn -OfferVersion $offer | Out-Null
+        try {
+            # The check runs once a day; an earlier case's app may have run it today.
+            Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\update_checked.txt" -ErrorAction SilentlyContinue' | Out-Null
+            $info = Start-GuidePage -Arguments @($guestRepo)
+            $offered = Wait-Until -What "Home offers $offer" -TimeoutSec (30 * $Pace) -IntervalMs 1000 {
+                (Invoke-GuestScript -Script "Get-Content '$($script:Vm.GuestDir)\update\requests.log' -ErrorAction SilentlyContinue | Select-String 'releases/latest' -Quiet").Output -match 'True'
+            }
+            Wait-ScreenSettled -TimeoutSec 3
+            $shot = Shot "guide-update-offered"
+            Save-GuideShot -Name "update-notice.png" -Frame (Join-Path $shots $shot) -Info $info
+            Stop-GuestApp
+            Add-Result -Id "GS17" -Title "Guide picture: an update offered" -Expect "screenshots\guide\update-notice.png" -Status note -Shots @($shot) `
+                -Observed "CodeLore $current on Home at 1536x820, the stand-in offering $offer (asked: $([bool]$offered)); read the picture: Home with the line 'CodeLore $offer is available.' and its button 'Update to $offer', in the CodeLore window with the new icon"
+        } finally {
+            Stop-UpdateStandIn
+            Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\update_checked.txt" -ErrorAction SilentlyContinue' | Out-Null
+        }
     }
 
     Test-Case "GS10" "Guide picture: the sidebar's filter" "sidebar-filter.png shows the filter field under the sidebar's header with the tree filtered" {
@@ -8984,7 +9030,8 @@ function Complete-TnCase {
 function Show-DemoPage {
     param(
         [Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string]$View, [Parameter(Mandatory)][string]$Kind,
-        [Parameter(Mandatory)][string]$Name, [switch]$Diagrams, [int]$Width = 992, [int]$Notches = 0
+        [Parameter(Mandatory)][string]$Name, [switch]$Diagrams, [int]$Width = 992, [int]$Notches = 0,
+        [switch]$NoShot
     )
     Stop-GuestApp
     Start-GuestApp -Arguments $Dir, $View
@@ -8999,7 +9046,8 @@ function Show-DemoPage {
     }
     Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + 17)
     Wait-ScreenSettled -TimeoutSec 3
-    [pscustomobject]@{ Shot = (Shot $Name); Drawn = [bool]$line; Info = $info }
+    # -NoShot: the caller takes its own picture once the page has stood still (PF1's fresh starts).
+    [pscustomobject]@{ Shot = $(if ($NoShot) { $null } else { Shot $Name }); Drawn = [bool]$line; Info = $info }
 }
 
 # ---------------------------------------------------------------- TN1, the notes about tests
@@ -9236,13 +9284,13 @@ Test-Case "PF1" "A diagram stays drawn after a zoom and after a theme change" "w
         Stop-GuestApp
         Set-GuestSetting "theme.txt" "(none)" prefs
         Set-GuestZoom $(if ($zoomedUp) { "$level" } else { "125" })
-        $zoomRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-zoom-fresh" -Diagrams -Notches 10
+        $zoomRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-zoom-fresh" -Diagrams -Notches 10 -NoShot
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the fresh page at the zoom stands still" -PassThru)
         $refZoom = Shot "diagram-zoomed-fresh"; $taken += $refZoom
         Stop-GuestApp
         Set-GuestZoom "100"
         Set-GuestSetting "theme.txt" "GitHub Light" prefs
-        $themeRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-light-fresh" -Diagrams -Notches 10
+        $themeRef = Show-DemoPage -Dir $tnDir -View $name -Kind "note $name" -Name "diagram-light-fresh" -Diagrams -Notches 10 -NoShot
         [void](Wait-ScreenStill -TimeoutSec 20 -MinSec 2 -QuietMs 1500 -What "the fresh page in the theme stands still" -PassThru)
         $refTheme = Shot "diagram-light-fresh-still"; $taken += $refTheme
         $changeZoom = Get-ImageChange (& $at $liveZoom) (& $at $refZoom) -Region $body
@@ -9532,8 +9580,12 @@ Test-Case "FC1" "The find card in a narrow pane" "at 992 px in Edit mode the car
             $next = Shot "find-$label-enter"
             Send-Keys "shift+enter"; Wait-ScreenSettled -TimeoutSec 2
             $previous = Shot "find-$label-shift-enter"
+            # Each key must move the current mark. Shift+Enter is not compared with the
+            # picture before Enter: when Enter scrolls the next mark into view, the view
+            # stays there after Shift+Enter (both marks are visible), so only the mark's
+            # colour changes back.
             $steps = (Get-ImageChange (& $at $typed) (& $at $next) -Region $region) -ge 0.0005
-            $steps = $steps -and (Get-ImageChange (& $at $typed) (& $at $previous) -Region $region) -le 0.003
+            $steps = $steps -and (Get-ImageChange (& $at $next) (& $at $previous) -Region $region) -ge 0.0005
             Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
             [pscustomobject]@{ Shots = @($open, $typed, $next, $previous); Box = $box; Steps = $steps; Info = $info }
         }
@@ -10804,10 +10856,10 @@ if ((Test-Path $file) -and (Get-Item $file).Length -gt 100MB) { 'downloaded: alr
     $script:llamaModelId = $resolved.Id
     Set-EmbedFact "llamacpp/$($resolved.Id)" "modelMb" (Get-OutputNumber $download.Output "model MB: ([\d\.]+)")
     Set-EmbedFact "llamacpp/$($resolved.Id)" "pullS" (Get-OutputNumber $download.Output "downloaded: .* in (\d+) s")
-    $shot = Shot "llama-server-running"
+    # No picture: llama-server has no window, the desktop would be empty (0.11.0, picture 366).
     Add-Result -Id "LC2" -Title "llama-server with nomic-embed-text v1.5" -Expect "llama-server -m <Q8_0 GGUF> --embedding --port 9931 -ub 2048 -b 2048 answers and lists the model" `
-        -Status $(if ($wait -match "answered after" -and $resolved.Id) { "pass" } else { "fail" }) -Shots @($shot) -Output ($download.Output + "`n" + $wait + "`n" + $resolved.Output) `
-        -Observed "$nomicUrl; $(($download.Output -split "`n" | Where-Object { $_ -match '^(downloaded|model MB)' }) -join '; '); $(($wait -split "`n" | Select-Object -First 1)); the server lists the model as '$($resolved.Id)'"
+        -Status $(if ($wait -match "answered after" -and $resolved.Id) { "pass" } else { "fail" }) -Output ($download.Output + "`n" + $wait + "`n" + $resolved.Output) `
+        -Observed "No picture: llama-server runs without a window. $nomicUrl; $(($download.Output -split "`n" | Where-Object { $_ -match '^(downloaded|model MB)' }) -join '; '); $(($wait -split "`n" | Select-Object -First 1)); the server lists the model as '$($resolved.Id)'"
 }
 
 Test-Case "LC3" "Semantic search through llama.cpp" "llama-server and nomic-embed-text chosen: the model is listed, a reembed stores every document's vector, and the five searches answer" {
@@ -10888,7 +10940,9 @@ $home1 = Split-Path -Parent (Split-Path -Parent $lms)
 
 Test-Case "LS2" "lms get and load nomic-embed-text" "lms downloads an embedding model and loads it" {
     if (-not (Test-Path (Join-Path $PSScriptRoot "guest\serve-logged.ps1"))) { throw "guest\serve-logged.ps1 is missing" }
-    Start-GuestExe -Exe $lmsExe -Arguments "daemon", "up"
+    # Without a console window: LM Studio's own node.exe consoles and a Game Bar protocol dialog
+    # covered the picture of the 0.11.0 pass (368).
+    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", $lmsExe, "daemon", "up"
     Hold-For 20 -Reason "LM Studio's daemon starts"
     $run = Invoke-GuestScript -TimeoutSec 3600 -Script ((Get-GuestFreeDiskText 3) + "`n" + (@'
 $lms = '{{LMS}}'
@@ -10953,10 +11007,10 @@ $models = Join-Path (Split-Path -Parent (Split-Path -Parent $lms)) 'models'
     Set-EmbedFact "lmstudio/nomic" "modelMb" (Get-OutputNumber $run.Output "model MB: ([\d\.]+)")
     Set-EmbedFact "lmstudio/nomic" "pullS" (Get-OutputNumber $run.Output "get seconds: (\d+)")
     $loaded = $run.Output -match "(?s)--- lms ps.*nomic"
-    $shot = Shot "lmstudio-model-loaded"
+    # No picture: lms and its daemon have no window of the app under test to show.
     Add-Result -Id "LS2" -Title "lms get and load nomic-embed-text" -Expect "lms get downloads nomic-embed-text v1.5, lms load loads it and lms ps lists it" `
-        -Status $(if ($route -like "lms get*" -and $loaded) { "pass" } elseif ($key -and $loaded) { "note" } else { "fail" }) -Shots @($shot) -Output $run.Output `
-        -Observed "model reached the machine by: $route (anything but 'lms get ...' means the catalog name or the -y flag was not accepted, see the output); model key '$key', quantization $quant, loaded: $loaded; $(($run.Output -split "`n" | Where-Object { $_ -match '^(get seconds|load seconds|model MB)' }) -join '; ')"
+        -Status $(if ($route -like "lms get*" -and $loaded) { "pass" } elseif ($key -and $loaded) { "note" } else { "fail" }) -Output $run.Output `
+        -Observed "No picture: the daemon runs without a window and lms prints to the guest's output. Model reached the machine by: $route (anything but 'lms get ...' means the catalog name or the -y flag was not accepted, see the output); model key '$key', quantization $quant, loaded: $loaded; $(($run.Output -split "`n" | Where-Object { $_ -match '^(get seconds|load seconds|model MB)' }) -join '; ')"
 }
 
 Test-Case "LS3" "Semantic search through LM Studio" "LM Studio's server and nomic-embed-text chosen: the model is listed, a reembed stores every document's vector, and the five searches answer" {
@@ -11096,7 +11150,12 @@ Test-Case "LM3" "Semantic search through Lemonade" "Lemonade and nomic-embed-tex
 # Run `-Only D2,MR1,MR2,MR3`. Sources (read 2026-11-21):
 #  - https://github.com/EricLBuehler/mistral.rs README, Quick Start, Windows:
 #    `irm https://mistralrs.dev/install.ps1 | iex`; `mistralrs serve -m <model>`
-#    (port 1234, web UI at /ui).
+#    (port 1234, web UI at /ui). Its `--host` is 0.0.0.0 by default ("127.0.0.1
+#    accepts local connections only", guides/serve/openai-compatible-apis.md):
+#    on 0.0.0.0 Windows Firewall asks the user to allow it, and in the 0.11.0
+#    full pass that prompt covered the screen and caught the clicks of every
+#    later case. Our docs name `--host 127.0.0.1`; MR2 runs that and fails
+#    when a firewall prompt opens all the same, and closes it.
 #  - https://mistralrs.dev/install.ps1: `-Yes` or the environment variable
 #    MISTRALRS_INSTALL_YES=1 skips the menu; the prebuilt zip
 #    mistralrs-cpu-x86_64-pc-windows-msvc.zip (32 MB, a GitHub release asset) is
@@ -11140,11 +11199,11 @@ $signature = Get-AuthenticodeSignature $exe
         -Observed "$vc; $(($run.Output -split "`n" | Where-Object { $_ -match '^(installer exit|installed in|exe:|version:|installed MB|signature|Defender)' }) -join '; ') (the script downloads and unpacks in one step: no separate download time)"
 }
 
-Test-Case "MR2" "mistralrs serve -m Qwen/Qwen3-Embedding-0.6B" "README's command starts the server on port 1234 and it lists the model" {
+Test-Case "MR2" "mistralrs serve --host 127.0.0.1 -m Qwen/Qwen3-Embedding-0.6B" "README's command starts the server on port 1234 and it lists the model" {
     if (-not (Test-Path (Join-Path $PSScriptRoot "guest\serve-logged.ps1"))) { throw "guest\serve-logged.ps1 is missing" }
     $log = "$embedLogs\mistralrs"
     $watch = Get-Date
-    Start-LoggedServer -Exe $mistralExe -Log $log -ArgLine "serve -m $mistralModel"
+    Start-LoggedServer -Exe $mistralExe -Log $log -ArgLine "serve --host 127.0.0.1 -m $mistralModel"
     # The first start downloads the model (about 1.2 GB) and loads it.
     $wait = Wait-GuestServer -Url "http://127.0.0.1:1234/v1/models" -ServerProcess $mistralPattern -Seconds 1500 -Log $log
     $script:mistralQuant = "F32 (mistral.rs's choice on the processor)"
@@ -11160,7 +11219,7 @@ Test-Case "MR2" "mistralrs serve -m Qwen/Qwen3-Embedding-0.6B" "README's command
         # Once more, 8-bit, which a machine with little free memory needs.
         $asWritten += " ($(($wait -split "`n" | Where-Object { $_ -match $tooBig } | Select-Object -First 1).Trim()))"
         $watch = Get-Date
-        Start-LoggedServer -Exe $mistralExe -Log $log -ArgLine "serve -m $mistralModel --isq 8"
+        Start-LoggedServer -Exe $mistralExe -Log $log -ArgLine "serve --host 127.0.0.1 -m $mistralModel --isq 8"
         $wait = Wait-GuestServer -Url "http://127.0.0.1:1234/v1/models" -ServerProcess $mistralPattern -Seconds 1500 -Log $log
         $script:mistralQuant = "8-bit ISQ (--isq 8): README's command did not fit"
         $asWritten += "; with --isq 8: $(($wait -split "`n" | Select-Object -First 1))"
@@ -11173,9 +11232,11 @@ Test-Case "MR2" "mistralrs serve -m Qwen/Qwen3-Embedding-0.6B" "README's command
     Set-EmbedFact "mistralrs/$($resolved.Id)" "pullS" $seconds
     $memory = (Invoke-GuestScript -TimeoutSec 60 -Script "`$free = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB); `"guest free memory MB: `$free`"").Output
     $shot = Shot "mistralrs-running"
-    Add-Result -Id "MR2" -Title "mistralrs serve -m Qwen/Qwen3-Embedding-0.6B" -Expect "the server answers on 1234 and lists the model, within 25 minutes" `
-        -Status $(if ($wait -match "answered after" -and $resolved.Id) { if ($script:mistralQuant -match "ISQ") { "note" } else { "pass" } } else { "fail" }) -Shots @($shot) -Output ($asWritten + "`n" + $wait + "`n" + $resolved.Output + "`n" + $memory) `
-        -Observed "$asWritten (load, $seconds s from the last start; model on disk $modelMb MB); serving as $($script:mistralQuant); the server lists the model as '$($resolved.Id)'; $memory"
+    # The documented command keeps the server on 127.0.0.1, so Windows asks nothing.
+    $prompt = Close-GuestFirewallPrompt
+    Add-Result -Id "MR2" -Title "mistralrs serve --host 127.0.0.1 -m Qwen/Qwen3-Embedding-0.6B" -Expect "the server answers on 1234 and lists the model, within 25 minutes, and no Windows Firewall prompt opens" `
+        -Status $(if ($prompt) { "fail" } elseif ($wait -match "answered after" -and $resolved.Id) { if ($script:mistralQuant -match "ISQ") { "note" } else { "pass" } } else { "fail" }) -Shots @($shot) -Output ($asWritten + "`n" + $wait + "`n" + $resolved.Output + "`n" + $memory) `
+        -Observed "$asWritten (load, $seconds s from the last start; model on disk $modelMb MB); serving as $($script:mistralQuant); the server lists the model as '$($resolved.Id)'; $memory; $(if ($prompt) { "a Windows Firewall prompt opened ($prompt), closed with Cancel" } else { 'no Windows Firewall prompt' }); read the screenshot: the guest's desktop with no 'Windows Security' prompt"
 }
 
 Test-Case "MR3" "Semantic search through mistral.rs" "mistral.rs and Qwen3-Embedding-0.6B chosen: the model is listed, a reembed stores every document's vector, and the five searches answer" {
@@ -12040,11 +12101,19 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeLore\marker.txt') -Value 'setting
 # on port 8765, and the old app is pointed at it with CODEWIKI_UPDATE_URL (the only name it reads).
 # Returns the folder it serves from; its requests.log says what was asked.
 function Start-UpdateStandIn {
+    # -OfferVersion serves the package under a later version's name, so that the
+    # package under test is offered an update (the guide's update-notice.png);
+    # nothing installs it.
+    param([string]$OfferVersion)
     $serve = "$($script:Vm.GuestDir)\update"
     $bridge = Get-BridgeZip
     if (-not $bridge) { throw "no CodeWiki-$(Get-ZipVersion $Zip)-windows-x64.zip beside ${Zip}: the old updater asks for that name; package.ps1 writes it" }
     New-GuestDirectory $serve
+    Invoke-GuestScript -Script "Remove-Item '$serve\*' -Force -ErrorAction SilentlyContinue" | Out-Null
     Copy-ToGuest -Path $bridge -GuestDirectory $serve
+    if ($OfferVersion) {
+        Invoke-GuestScript -Script "Rename-Item '$serve\$(Split-Path -Leaf $bridge)' 'CodeWiki-$OfferVersion-windows-x64.zip'" | Out-Null
+    }
     Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\update-server.ps1") -GuestDirectory $script:Vm.GuestDir
     Invoke-GuestScript -Script @"
 `$zip = Get-ChildItem '$serve' -Filter 'CodeWiki-*-windows-x64.zip' | Select-Object -First 1
@@ -12586,15 +12655,13 @@ New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' 
         # and offers nothing. A full pass uninstalls before this case, which
         # clears the file; a short case list does not (0.8.1).
         Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\update_checked.txt" -ErrorAction SilentlyContinue' | Out-Null
-        # For the guide's picture of the offer: the default theme, not the one a theme case left.
-        if ($GuideShots) { Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeWiki\theme.txt" -ErrorAction SilentlyContinue' | Out-Null }
-        # The app checks when it starts; Home then offers the update.
+        # The app checks when it starts; Home then offers the update. (The guide's picture of
+        # the offer is GS17's: this is the previous release, named CodeWiki.)
         Start-GuestApp -Arguments $guestRepo
         # The old package writes no ready line: the screen standing still.
         Wait-AppPage -Legacy -TimeoutSec 25
         Hold-For 1.5 -Reason "the page's entrance animation"
         $a = Shot "update-offered"
-        if ($GuideShots) { Save-GuideShot -Name "update-notice.png" -Frame (Join-Path $shots $a) }
         Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
         Send-Text "update codewiki"; Wait-ScreenSettled -TimeoutSec 3
         $b = Shot "update-in-palette"

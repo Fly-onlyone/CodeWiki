@@ -1682,6 +1682,26 @@ function Get-GuestElements {
         })
 }
 
+# A Windows Firewall prompt ("Windows Security": "Do you want to allow public
+# and private networks to access this app?"), which opens when a program the
+# guest started listens on every address. Left open, it covers the screen and
+# catches the clicks and keys of every case after it (the 0.11.0 full pass,
+# after mistral.rs). Closes it with its Cancel button and says what it was;
+# returns nothing when none is open. Other dialogs of the same window class
+# (pickers) are left alone.
+function Close-GuestFirewallPrompt {
+    $elements = @(Get-GuestElements -Class "Shell_SystemDialogProxy")
+    $about = @($elements | Where-Object { $_.Name -match "networks to access|Firewall has blocked" })
+    if (-not $about) { return $null }
+    $what = "'$($about[0].Name)'"
+    $cancel = $elements | Where-Object { $_.Name -eq "Cancel" -and $_.Enabled -and $_.OnScreen } | Select-Object -First 1
+    if (-not $cancel) { return "$what (no Cancel button found: still open)" }
+    Send-Click -X $cancel.X -Y $cancel.Y
+    Start-Sleep -Milliseconds 800
+    $left = @(Get-GuestElements -Class "Shell_SystemDialogProxy" | Where-Object { $_.Name -match "networks to access|Firewall has blocked" })
+    "$what$(if ($left) { ' (Cancel clicked: still open)' } else { ', closed with Cancel' })"
+}
+
 # The taskbar's notification area, and the flyout that holds the icons Windows
 # does not show on the taskbar. A new icon starts in the flyout.
 $script:TrayClasses = "Shell_TrayWnd", "TopLevelWindowForOverflowXamlIsland"

@@ -1210,6 +1210,48 @@ function Restart-Guest {
     Start-Guest
 }
 
+# Set the display scaling of the logged-in user of the guest, as Settings > Display does in the
+# registry (-Dpi 96 is 100 percent, 120 is 125, 144 is 150). It takes effect at the next sign-in, so
+# restart the guest (Restart-Guest, Wait-Guest) before looking at it. Returns the values that were
+# there ("none" for a value that did not exist) for Restore-GuestDisplayScale.
+function Set-GuestDisplayScale {
+    param([Parameter(Mandatory)][int]$Dpi)
+    $run = Invoke-GuestScript -TimeoutSec 60 -Script (@'
+$desktop = 'HKCU:\Control Panel\Desktop'
+$metrics = 'HKCU:\Control Panel\Desktop\WindowMetrics'
+function Read-Value($path, $name) { $item = Get-ItemProperty -LiteralPath $path -Name $name -ErrorAction SilentlyContinue; if ($item) { "$($item.$name)" } else { 'none' } }
+"was LogPixels=$(Read-Value $desktop 'LogPixels') Win8DpiScaling=$(Read-Value $desktop 'Win8DpiScaling') AppliedDPI=$(Read-Value $metrics 'AppliedDPI')"
+Set-ItemProperty -LiteralPath $desktop -Name LogPixels -Value {{DPI}} -Type DWord
+Set-ItemProperty -LiteralPath $desktop -Name Win8DpiScaling -Value 1 -Type DWord
+if (-not (Test-Path -LiteralPath $metrics)) { New-Item -Path $metrics | Out-Null }
+Set-ItemProperty -LiteralPath $metrics -Name AppliedDPI -Value {{DPI}} -Type DWord
+"set LogPixels=$(Read-Value $desktop 'LogPixels')"
+'@).Replace('{{DPI}}', "$Dpi")
+    $text = @($run.Output) -join "`n"
+    if ($text -notmatch 'was LogPixels=(\S+) Win8DpiScaling=(\S+) AppliedDPI=(\S+)') {
+        throw "could not set the guest's display scaling to $Dpi dpi: $text $($run.Stderr)"
+    }
+    $was = [pscustomobject]@{ LogPixels = $Matches[1]; Win8DpiScaling = $Matches[2]; AppliedDPI = $Matches[3] }
+    if ($text -notmatch "set LogPixels=$Dpi") { throw "the guest's LogPixels did not become ${Dpi}: $text $($run.Stderr)" }
+    $was
+}
+
+# Put back what Set-GuestDisplayScale found (its return value); restart the guest afterwards.
+function Restore-GuestDisplayScale {
+    param([Parameter(Mandatory)]$Was)
+    $run = Invoke-GuestScript -TimeoutSec 60 -Script (@'
+function Put-Value($path, $name, $value) {
+    if ($value -eq 'none') { Remove-ItemProperty -LiteralPath $path -Name $name -ErrorAction SilentlyContinue }
+    else { Set-ItemProperty -LiteralPath $path -Name $name -Value ([int]$value) -Type DWord }
+}
+Put-Value 'HKCU:\Control Panel\Desktop' 'LogPixels' '{{LOG}}'
+Put-Value 'HKCU:\Control Panel\Desktop' 'Win8DpiScaling' '{{WIN8}}'
+Put-Value 'HKCU:\Control Panel\Desktop\WindowMetrics' 'AppliedDPI' '{{APPLIED}}'
+'restored'
+'@).Replace('{{LOG}}', "$($Was.LogPixels)").Replace('{{WIN8}}', "$($Was.Win8DpiScaling)").Replace('{{APPLIED}}', "$($Was.AppliedDPI)")
+    if ($run.Output -notmatch 'restored') { throw "could not put the guest's display scaling back: $($run.Output) $($run.Stderr)" }
+}
+
 # Put the VM back to the named checkpoint. A checkpoint taken while the VM
 # was off leaves it off; Start-Guest then boots it.
 function Restore-Guest {

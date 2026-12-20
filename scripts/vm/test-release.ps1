@@ -179,12 +179,15 @@ $ErrorActionPreference = "Stop"
 # minimized, in the tray or without the focus, and its animations stand still); SC2, SY1 and SY2 (a
 # file deleted during a sync, a sync that someone else starts) draw no differently and are for the full pass.
 # 0.11.0 adds the banner of a busy backend (BK1, whose picture is the one thing in it that draws); the rename
-# cases RB1 to RB5 and BK2, BK3 draw nothing new and are for the full pass.
+# cases RB1 to RB5 and BK2, BK3 draw nothing new and are for the full pass. The cases of the 0.11.0 bug hunt:
+# HS4 (the palette opens after a click on a recent project) is in the list; BK4, BK5, SG2 and RB4's path check
+# need the held backend or the old package and draw nothing that differs without a card, and WS1 restarts the
+# guest twice to change its display scaling: all for the full pass.
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
     "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "WT1", "LK1", "TT1", "PN1", "Z1", "G3", "TH1",
-    "HM3", "HM4", "HS1", "HS2", "HS3", "OU1", "ER1",
+    "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
     "EF1", "EF2", "EF3",
@@ -198,6 +201,11 @@ $CaseNeeds = @{
     "BK1" = @("C1", "C5", "D2", "E1", "E3")
     "BK2" = @("C1", "C5", "D2", "E1", "E3")
     "BK3" = @("C1", "C5", "D2", "E1", "E3")
+    "BK4" = @("C1", "C5", "D2", "E1", "E3")
+    "BK5" = @("C1", "C5", "D2", "E1", "E3")
+    "SG2" = @("C1", "C5", "D2", "E1", "E3")
+    "HS4" = @("C1", "C5", "D2", "E1", "E3")
+    "WS1" = @("C1", "C5", "D2")
 }
 # "pwsh -File ... -Only A1,C1" hands the list over as one text.
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
@@ -2967,7 +2975,7 @@ Test-Case "RC2" "A start with no backend, then one appears" "the offline page; t
     Stop-GuestApp
 }
 
-# ---------------------------------------------------------------- BK1 to BK3 and RB5, one backend, and a busy one
+# ---------------------------------------------------------------- BK1 to BK5, WS1 and RB5, one backend, and a busy one
 # The backend (`codelore serve`) is one for each data directory (backend.lock: a second serve exits with
 # status 3). The app waits for a backend that is alive and does not answer: a banner "Backend busy, waiting
 # for it to answer…" and "Backend busy" in the tray, and it polls it less often. A backend that stays busy
@@ -3279,6 +3287,165 @@ Test-Case "BK3" "Quit ends the backend the app started" "'Quit CodeLore' from th
         -Observed "backend $($before.Pid) started by the app; $paletteText; palette 'quit codelore', Enter; processes left 60 s later: $left; codelore serve left: $($serves2 -join ',')$(if (-not $serves2) { 'none' }); $(if ($problems) { $problems -join '; ' } else { 'everything ended' }); read the screenshots: 1 the app just before Ctrl+K, 2 just after it with the palette's box over the page, 3 the palette typed 'quit codelore' with 'Quit CodeLore' as the first row"
 }
 
+# BK4: Quit while the backend is held (0.11.0 hunt: the app ended at once, logged "timed out waiting on
+# app_will_quit", and left the backend, which was still alive a minute after the hold ended, with a
+# backend.json that names it). BK3 holds only for a backend that answers. The app is quit from the tray menu
+# as the hunt did it (TR5's keys: Up, Enter), and from the palette when the menu cannot be used. Once the
+# hold ends, the held backend must be gone within 10 s: ended by the app while it was held ("gone" in the
+# helper's log), or by itself when it is running again.
+Test-Case "BK4" "Quit while the backend is held ends it" "the backend is held and the app is quit from the tray menu; no codelore-app and no codelore serve process is left within 10 s of the end of the hold" {
+    $before = Start-BackendCase
+    $mark = Get-AppLogMark
+    $held = $null
+    try {
+        $held = Start-GuestSuspend -ProcessId $before.Pid -Name "bk4" -Seconds 10 -WithRelease -MaxSeconds 150
+        $suspended = Wait-Until -What "the helper holds the backend" -TimeoutSec 30 -IntervalMs 1000 { (Read-GuestSuspendLog $held) -match "suspended pid=$($before.Pid) status=0" }
+        $busy = Wait-AppLog -Pattern "the backend is busy" -Since $mark -TimeoutSec 45 -What "the app sees that the backend is busy"
+        $banner = Shot "quit-held-banner"
+        $via = "the tray menu"
+        $menu = $null
+        try {
+            [void](Send-GuestTrayClick -Button right)
+            Wait-ScreenSettled -TimeoutSec 2
+            $menu = Shot "quit-held-tray-menu"
+            # Up from a menu that has just opened is its last row, and that is Quit (TR5).
+            Send-Keys "up", "enter"
+        } catch { $via = "the palette (the tray icon could not be used: $($_.Exception.Message))" }
+        $quit = if ($menu) { Wait-AppLog -Pattern "quitting, as asked" -Since $mark -TimeoutSec 10 -What "the app quits from the tray menu while the backend is held" }
+        if (-not $quit) {
+            if ($menu) { $via = "the palette (the tray menu's Quit left no 'quitting' line in the app's log)" }
+            Send-Keys "esc"
+            [void](Show-GuestWindow -ProcessName "codelore-app" -TimeoutSec 10)
+            Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+            Send-Text "quit codelore"; Wait-ScreenSettled -TimeoutSec 2
+            Send-Keys "enter"
+            $quit = Wait-AppLog -Pattern "quitting, as asked" -Since $mark -TimeoutSec 10 -What "the app quits from the palette while the backend is held"
+        }
+        try { Send-Keys "esc"; Close-GuestTrayFlyout } catch { }
+        $appLeft = Wait-GuestProcessGone -Name "codelore-app" -TimeoutSec 20 -What "the app ends after Quit while the backend is held"
+        Set-GuestSuspendRelease $held
+        $ended = Wait-Until -What "the helper has put the backend back or found it gone" -TimeoutSec 60 -IntervalMs 1000 { (Read-GuestSuspendLog $held) -match "(resumed|gone) pid=$($before.Pid)" }
+        $stopped = Wait-Until -What "no codelore serve process is left within 10 s of the end of the hold" -TimeoutSec 10 -IntervalMs 500 { @(Get-GuestServe).Count -eq 0 }
+        $serveLeft = @(Get-GuestServe)
+        $state = Get-GuestBackendState
+        $shot = Shot "quit-held-after"
+        $helperLog = Read-GuestSuspendLog $held
+        $lines = Get-AppLogSince $mark "busy|quitting|ERROR|WARN|backend"
+        $problems = @()
+        if (-not $suspended) { $problems += "the helper did not hold the backend: $((($helperLog -split "`n") | Select-Object -First 3) -join ' | ')" }
+        if (-not $busy) { $problems += "the app never logged that the backend is busy, so Quit may not have met a held backend" }
+        if (-not $quit) { $problems += "the app's log never said it was quitting, from the tray menu or from the palette" }
+        if ($null -eq $appLeft) { $problems += "the guest did not answer the question about the app" } elseif ($appLeft -ne 0) { $problems += "codelore-app was still running 20 s after Quit" }
+        if (-not $ended) { $problems += "the helper's log never said the backend was put back or gone" }
+        if ($serveLeft.Count -gt 0) { $problems += "codelore serve $($serveLeft -join ', ') is still running 10 s after the hold ended and the app had quit (backend.json names $(if ($state) { "$($state.Pid), alive $($state.Alive)" } else { 'nothing' }))" }
+        Add-Result -Id "BK4" -Title "Quit while the backend is held ends it" -Expect "backend $($before.Pid) held, the app quit: codelore-app is gone, and within 10 s of the end of the hold no codelore serve process is left (the held one ended while held or when it ran again)" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($banner, $(if ($menu) { $menu }), $shot | Where-Object { $_ }) -Output ($helperLog + "`n--- app.log`n" + ($lines -join "`n")).Trim() `
+            -Observed "backend $($before.Pid) held with NtSuspendProcess (the app's log says busy: $([bool]$busy)); quit from $via, the log says quitting: $([bool]$quit); the app was gone after Quit: $($appLeft -eq 0); the hold ended: $([bool]$ended); codelore serve left 10 s later: $(if ($serveLeft) { $serveLeft -join ',' } else { 'none' }); $(if ($problems) { $problems -join '; ' } else { 'the app and the held backend both ended' }); read the screenshots: 1 the window with the warning line 'Backend busy, waiting for it to answer…' above the page, 2 the tray's menu above the taskbar with 'Quit' as its last row, 3 the desktop after the hold ended, with no CodeLore window"
+    } finally {
+        if ($held) { try { Set-GuestSuspendRelease $held } catch { } }
+        Stop-GuestApp
+        Stop-GuestBackend
+    }
+}
+
+# BK5: after a held backend answers again, the graph that was asked for shows (0.11.0 hunt: Sync, then Open
+# graph while the backend was held; when it answered, the page stayed on the Sync result and the graph never
+# opened, with no message; only a second click on Open graph drew it). Sync is run from the palette, the
+# same call as the toolbar's button, whose place depends on the window's width, and so is the graph. The app
+# logs "page drawn: graph" when it draws it.
+Test-Case "BK5" "The graph opens after a held backend answers again" "Sync wiki and then Open graph from the palette while the backend is held; within 20 s of the app seeing it answer again the app draws the graph page, and no other page replaces it" {
+    $before = Start-BackendCase
+    $mark = Get-AppLogMark
+    $held = $null
+    try {
+        $held = Start-GuestSuspend -ProcessId $before.Pid -Name "bk5" -Seconds 10 -WithRelease -MaxSeconds 150
+        $suspended = Wait-Until -What "the helper holds the backend" -TimeoutSec 30 -IntervalMs 1000 { (Read-GuestSuspendLog $held) -match "suspended pid=$($before.Pid) status=0" }
+        $busy = Wait-AppLog -Pattern "the backend is busy" -Since $mark -TimeoutSec 45 -What "the app sees that the backend is busy"
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Text "sync wiki"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 3
+        $syncing = Shot "graph-held-after-sync"
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        $second = Shot "graph-held-palette"
+        $paletteChange = Get-ImageChange (Join-Path $shots $syncing) (Join-Path $shots $second)
+        Send-Text "open graph"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 3
+        $asked = Shot "graph-held-asked"
+        Set-GuestSuspendRelease $held
+        $answers = Wait-AppLog -Pattern "the backend answers again" -Since $mark -TimeoutSec 90 -What "the app sees the backend answer again"
+        $drawn = Wait-AppLog -Pattern "page drawn: graph" -Since $mark -TimeoutSec 20 -What "the app draws the graph after the backend answers"
+        Wait-ScreenStill -TimeoutSec 10 -MinSec 2 -QuietMs 1500 -What "the page after the backend answered has settled"
+        $after = Shot "graph-after-held"
+        $pages = @(Get-AppLogSince $mark "page drawn")
+        $last = if ($pages) { $pages[-1] } else { "" }
+        $lines = Get-AppLogSince $mark "busy|answers again|page drawn|ERROR|WARN"
+        $problems = @()
+        if (-not $suspended) { $problems += "the helper did not hold the backend" }
+        if (-not $busy) { $problems += "the app never logged that the backend is busy" }
+        if ($paletteChange -lt 0.03) { $problems += "Ctrl+K after the Sync left the window as it was ($([math]::Round($paletteChange * 100, 1)) percent changed): the palette did not open, so Open graph was not asked" }
+        if (-not $answers) { $problems += "the app's log never said the backend answers again" }
+        if (-not $drawn) { $problems += "the app drew no graph page within 20 s of the backend answering (the pages it drew: $(($pages | ForEach-Object { ($_ -replace '^.*page drawn: ', '') }) -join ', '))" }
+        elseif ($last -notmatch "page drawn: graph") { $problems += "a page drawn after the graph replaced it: '$last'" }
+        Add-Result -Id "BK5" -Title "The graph opens after a held backend answers again" -Expect "backend $($before.Pid) held; Sync wiki, then Open graph, from the palette; within 20 s of 'the backend answers again' the app's log says 'page drawn: graph' and no later page replaces it" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($syncing, $second, $asked, $after) -Output ($lines -join "`n") `
+            -Observed "backend $($before.Pid) held; the app's log says busy: $([bool]$busy), answers again: $([bool]$answers), graph drawn: $([bool]$drawn); the last page drawn: '$($last -replace '^.*page drawn: ', '')'; the second Ctrl+K changed $([math]::Round($paletteChange * 100, 1)) percent of the window; $(if ($problems) { $problems -join '; ' } else { 'the graph showed' }); read the screenshots: 1 after 'Sync wiki' ('Syncing wiki…' in the toolbar, the banner 'Backend busy…' above the page), 2 the palette's box over it, 3 after 'Open graph' ('Loading graph…'), 4 the page after the backend answered: the dependency graph with its nodes and names, not the Sync result"
+    } finally {
+        if ($held) { try { Set-GuestSuspendRelease $held } catch { } }
+        Stop-GuestApp
+    }
+}
+
+# WS1: the first window must fit the screen at 150 percent (0.11.0 hunt: on a 1600x900 screen at 150 percent
+# the first window had its title bar above the screen's top edge and its foot under the taskbar). The app
+# keeps no window size, so every start is a first one. The scaling is set in the registry as the hunt did and
+# takes the guest's restart, and a second restart puts it back: this case costs the two. The start with Windows
+# is taken off for the time, so that the restart starts no app, and put back after the second one without
+# starting one. The window is read as W0 reads it, in the screen's own pixels.
+Test-Case "WS1" "The first window fits a small screen at 150 percent" "at 150 percent display scaling the first window of the app, title bar included, is inside the part of the screen the taskbar leaves free" {
+    Stop-GuestApp
+    $scaleWas = $null
+    $runWas = $null
+    try {
+        $read = Invoke-GuestScript -TimeoutSec 60 -Script @'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$item = Get-ItemProperty -LiteralPath $key -Name CodeLore -ErrorAction SilentlyContinue
+if ($item) { Remove-ItemProperty -LiteralPath $key -Name CodeLore; "run=" + $item.CodeLore } else { "run=none" }
+'@
+        if ((@($read.Output) -join "`n") -notmatch '(?m)^run=(.*)$') { throw "could not read the start with Windows of the guest: $($read.Output) $($read.Stderr)" }
+        if ($Matches[1].Trim() -ne "none") { $runWas = $Matches[1].Trim() }
+        $scaleWas = Set-GuestDisplayScale -Dpi 144
+        Restart-Guest
+        Wait-Guest -TimeoutSec 900
+        Stop-GuestApp
+        $search = Start-FromStartMenu
+        $info = Get-GuestWindowInfo "codelore-app"
+        if (-not $info) { throw "the app has no window" }
+        $shot = Shot "window-at-150-percent"
+        $dpi = [int]($info.Scale * 96)
+        if ($dpi -lt 140) { throw "the guest's scaling is $dpi dpi after the restart, not 144: the case cannot test 150 percent" }
+        # A window's unseen border may reach a few pixels past an edge (W0).
+        $slack = [int](8 * $info.Scale)
+        $inside = $info.Outer.Top -ge $info.Free.Top - $slack -and $info.Outer.Bottom -le $info.Free.Bottom + $slack -and
+            $info.Outer.Left -ge $info.Free.Left - $slack -and $info.Outer.Right -le $info.Free.Right + $slack
+        $window = "($($info.Outer.Left),$($info.Outer.Top)) to ($($info.Outer.Right),$($info.Outer.Bottom))"
+        Add-Result -Id "WS1" -Title "The first window fits a small screen at 150 percent" -Expect "at 144 dpi the whole window is inside the free part of the screen, with 8 px of slack for its unseen border" `
+            -Status $(if ($inside -and -not $info.Maximized) { "pass" } else { "fail" }) -Shots @($search, $shot) `
+            -Observed "scaling $dpi dpi ($([int]($info.Scale * 100)) percent), screen $($info.Screen.Width)x$($info.Screen.Height) in pixels; free of the taskbar: ($($info.Free.Left),$($info.Free.Top)) to ($($info.Free.Right),$($info.Free.Bottom)); the window: $window, $(Format-Window $info); $(if ($inside) { 'inside' } else { "NOT inside: the title bar or the foot is out of the free part by more than $slack px" }); read the second screenshot: the whole window on the screen, its title bar with the minimize, maximize and close buttons at the top and its foot above the taskbar"
+    } finally {
+        try { Stop-GuestApp } catch { }
+        $restart = $false
+        if ($scaleWas) {
+            try { Restore-GuestDisplayScale -Was $scaleWas; $restart = $true } catch { Write-Host "WS1: the display scaling could not be put back: $($_.Exception.Message)" }
+        }
+        if ($restart) {
+            try { Restart-Guest; Wait-Guest -TimeoutSec 900; Stop-GuestApp } catch { Write-Host "WS1: the guest did not come back after putting the scaling back: $($_.Exception.Message)" }
+        }
+        if ($runWas) {
+            try { Invoke-GuestScript -TimeoutSec 60 -Script "Set-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name CodeLore -Value '$($runWas -replace "'", "''")'" | Out-Null } catch { Write-Host "WS1: the start with Windows could not be put back: $($_.Exception.Message)" }
+        }
+    }
+}
+
 # RB5: the log level of the backend, named by the old variable. CODELORE_LOG is read first, then CODEWIKI_LOG
 # (a user of the old version has it set in a profile or a service). With only CODEWIKI_LOG=debug the backend's
 # log holds lines at Debug; without the variable it holds none, which is what makes the first count mean
@@ -3559,6 +3726,63 @@ Test-Case "SG1" "Search suggests while typing" "typing in the toolbar's search f
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($empty, $listed, $opened) `
         -Observed "typed 'paths' into the search field: $([math]::Round($shown * 100, 1)) percent of the window changed; Down, Enter: $([math]::Round($moved * 100, 1)) percent changed; read the screenshots: the empty field; a list under it in groups, 'Notes' first, then 'Symbols' and 'Files' as far as the list's height shows them (it scrolls: a last row cut by its lower edge is that); then the Paths note"
     Stop-GuestApp
+}
+
+# SG2: a suggestion list opens only for a field that has the focus (0.11.0 hunt: while the backend was held a
+# query typed in the toolbar's search waited; after Escape and a click on the page its answer opened the
+# list under a field that had lost the focus, and it stayed open over the page). The window is 992x688 on the
+# first note, as SG1 has it. The popup is looked for under the field (the region below), against a picture
+# taken before anything was typed; a control at the end types the query again with the backend answering and
+# must change the same region, or the region sees nothing and the case proves nothing.
+Test-Case "SG2" "A suggestion list does not open after the field lost focus" "with the backend held, a query typed in the search field, Escape and a click on the page; after the backend answers and 5 s more no list is open under the field" {
+    $before = Start-BackendCase
+    $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 992 -Height 688
+    if (-not $info) { throw "the app has no window" }
+    Wait-ScreenSettled -TimeoutSec 3
+    $mark = Get-AppLogMark
+    $region = @(($info.Left + [int](280 * $info.Scale)), ($info.Top + [int](84 * $info.Scale)), [int](520 * $info.Scale), [int](380 * $info.Scale))
+    $fieldX, $fieldY = Get-LayoutPoint -Info $info -Name "searchField"
+    $pageX, $pageY = Get-LayoutPoint -Info $info -Name "detailsBlank"
+    Move-Pointer -X ($info.Left + [int](600 * $info.Scale)) -Y ($info.Top + [int](17 * $info.Scale))
+    Wait-ScreenSettled -TimeoutSec 2
+    $empty = Shot "search-before-typing"
+    $held = $null
+    try {
+        $held = Start-GuestSuspend -ProcessId $before.Pid -Name "sg2" -Seconds 10 -WithRelease -MaxSeconds 150
+        $suspended = Wait-Until -What "the helper holds the backend" -TimeoutSec 30 -IntervalMs 1000 { (Read-GuestSuspendLog $held) -match "suspended pid=$($before.Pid) status=0" }
+        $busy = Wait-AppLog -Pattern "the backend is busy" -Since $mark -TimeoutSec 45 -What "the app sees that the backend is busy"
+        Send-RestedClick -X $fieldX -Y $fieldY; Wait-ScreenSettled -TimeoutSec 1
+        Send-Text "paths"; Wait-ScreenSettled -TimeoutSec 3
+        $typed = Shot "search-typed-while-held"
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 1
+        Send-RestedClick -X $pageX -Y $pageY -RestSeconds 0.5; Wait-ScreenSettled -TimeoutSec 1
+        $left = Shot "search-focus-left"
+        Set-GuestSuspendRelease $held
+        $answers = Wait-AppLog -Pattern "the backend answers again" -Since $mark -TimeoutSec 90 -What "the app sees the backend answer again"
+        # A deliberate pause: the late answer of the lookup arrives after the backend is back, and a list that
+        # opens for it is the bug; nothing in the log says when it would.
+        Hold-For 5 -Reason "SG2: the held lookup's answer is given time to open a list that must not open" -Exact
+        $late = Shot "search-late-answer"
+        $opened = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $late) -Region $region
+        # The control: the query again, with the backend answering, over the same region.
+        Send-RestedClick -X $fieldX -Y $fieldY; Wait-ScreenSettled -TimeoutSec 1
+        Send-Keys "ctrl+a"
+        Send-Text "paths"; Wait-ScreenSettled -TimeoutSec 3
+        $control = Shot "search-control-list"
+        $seen = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $control) -Region $region
+        $problems = @()
+        if (-not $suspended) { $problems += "the helper did not hold the backend" }
+        if (-not $busy) { $problems += "the app never logged that the backend is busy" }
+        if (-not $answers) { $problems += "the app's log never said the backend answers again" }
+        if ($opened -ge 0.05) { $problems += "a suggestion list is open under the field 5 s after the backend answered ($([math]::Round($opened * 100, 1)) percent of the region under the field differs from before the typing)" }
+        if ($seen -lt 0.1) { $problems += "the control failed: with the backend answering, typing 'paths' changed only $([math]::Round($seen * 100, 1)) percent of the region under the field, so a list there cannot be seen" }
+        Add-Result -Id "SG2" -Title "A suggestion list does not open after the field lost focus" -Expect "backend held, 'paths' typed in the toolbar's search field, Escape, a click on the page; 5 s after the backend answers less than 5 percent of the region under the field differs from the picture before the typing; typed again with the backend answering, 10 percent or more does" `
+            -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($empty, $typed, $left, $late, $control) `
+            -Observed "backend $($before.Pid) held (the app's log says busy: $([bool]$busy), answers again: $([bool]$answers)); region under the search field against the picture before typing: $([math]::Round($opened * 100, 1)) percent changed 5 s after the answer, $([math]::Round($seen * 100, 1)) percent in the control; $(if ($problems) { $problems -join '; ' } else { 'no list opened for the late answer' }); read the screenshots: 1 the note's page, the field empty; 2 'paths' typed, with no list under the field while the backend is held; 3 after Escape and a click on the page; 4 after the backend answered, the same page with NO list under the field; 5 the control, 'Notes', 'Symbols' and 'Files' hits listed under the field"
+    } finally {
+        if ($held) { try { Set-GuestSuspendRelease $held } catch { } }
+        Stop-GuestApp
+    }
 }
 
 Test-Case "L1" "The app writes a log" "logs\app.log names the graphics adapter" {
@@ -4306,7 +4530,7 @@ function Initialize-HsProjects {
 # The projects go with the last case of the group that runs.
 function Complete-HsCase {
     param([string]$Id)
-    $order = @("HS1", "HS2", "HS3")
+    $order = @("HS1", "HS2", "HS3", "HS4")
     $at = [array]::IndexOf($order, $Id)
     $later = @($order | Select-Object -Skip ($at + 1) | Where-Object { Test-Selected $_ })
     if ($later.Count -eq 0 -and $script:hsReady) {
@@ -4401,6 +4625,48 @@ Test-Case "HS3" "Ctrl+K from Home's search field" "right after a start from the 
         -Observed "Home started from the Start menu with several projects opened before, no click; Ctrl+K changed $([math]::Round($change * 100, 1)) percent of the window, Escape left $([math]::Round($again * 100, 1)) percent changed from the start; read the screenshots: the palette's box over Home, and the search field with its focus before it"
     Stop-GuestApp
     Complete-HsCase "HS3"
+}
+
+# HS4: a click on a project's row of Home's Recent projects opens it, and the keys must still work then. The
+# 0.11.0 hunt found Ctrl+K dead after such a click (a click on the search field gave the keyboard back).
+# The page is the one Home shows with cw-core open, the list's first row at 465 px from the window's top (HM3
+# measured it); a Home with a notice above the list has it 64 px lower, so that is the second try.
+Test-Case "HS4" "Keys work after opening a recent project from Home" "a click on a row of Home's Recent projects opens that project; Ctrl+K, with no click first, then opens the palette over the page" {
+    Initialize-HsProjects
+    Stop-GuestApp
+    Start-GuestApp -Arguments $guestRepo, "home:"
+    Wait-AppPage -TimeoutSec 15
+    Hold-For 1.5 -Reason "the page's entrance animation"
+    $info = Get-GuestWindowInfo "codelore-app"
+    if (-not $info) { throw "the app has no window" }
+    $homeShot = Shot "recent-row-home"
+    $opened = $null
+    $at = ""
+    foreach ($down in 0, 64) {
+        $x = $info.Left + [int]($info.Width / 2)
+        $y = $info.Top + [int]((465 + $down) * $info.Scale)
+        $nav = Get-AppLogMark
+        Send-RestedClick -X $x -Y $y
+        $opened = Wait-AppPage -Navigated -Since $nav -TimeoutSec 5 -PassThru
+        if ($opened) { $at = "($x,$y)"; break }
+    }
+    Wait-ScreenStill -TimeoutSec 4 -MinSec 1.5 -QuietMs 800 -What "the opened project is drawn"
+    # Who has the keyboard right before the key, with no click to give it back (as BK3 does).
+    $fore = Get-GuestForeground
+    $foreText = if ($fore) { "$($fore.Process) '$($fore.Title)'" } else { "no window" }
+    $beforeKey = Shot "recent-row-opened"
+    Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+    $palette = Shot "recent-row-palette"
+    $change = Get-ImageChange (Join-Path $shots $beforeKey) (Join-Path $shots $palette)
+    Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
+    $problems = @()
+    if (-not $opened) { $problems += "no click on the list's first row (tried 465 and 529 px from the window's top) drew a page: the app's log shows no navigation" }
+    if ($change -lt 0.03) { $problems += "Ctrl+K left the window as it was ($([math]::Round($change * 100, 1)) percent changed): the palette did not open; the keyboard was with $foreText" }
+    Add-Result -Id "HS4" -Title "Keys work after opening a recent project from Home" -Expect "a click on Home's first Recent projects row draws a page; Ctrl+K with no click first opens the palette (3 percent or more of the window changes)" `
+        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($homeShot, $beforeKey, $palette) -Output ($opened) `
+        -Observed "the app started on Home with cw-core open; clicked the first Recent projects row at $(if ($at) { $at } else { 'no point that opened a page' }): the app's log says '$opened'; keyboard before Ctrl+K: $foreText; Ctrl+K changed $([math]::Round($change * 100, 1)) percent of the window; $(if ($problems) { $problems -join '; ' } else { 'the palette opened' }); read the screenshots: 1 Home with its Recent projects list, 2 the page the click opened, 3 the same with the palette's box over it"
+    Stop-GuestApp
+    Complete-HsCase "HS4"
 }
 
 # ---------------------------------------------------------------- OU1, the clickable outline (0.6.0)
@@ -12565,9 +12831,19 @@ $global:LASTEXITCODE = 0
         if ($out -notmatch "after update: codewiki=False codelore=True") { $problems += "the update after the migration brought back .codewiki or lost .codelore" }
         if ($nLast -ne $nMigrated) { $problems += "the update after the migration left $nLast notes, the migrated wiki had $nMigrated" }
         if ($out -notmatch "migrate again exit: 0") { $problems += "migrate-vault of an already migrated wiki did not exit 0" }
+        # What migrate-vault printed (its two runs), for the paths in it: a verbatim prefix \\?\ is what the 0.11.0
+        # hunt found in every message, a path that Explorer and cmd do not take.
+        $migrateText = ""
+        foreach ($pattern in '(?s)after update in place: [^\r\n]*\r?\n(.*?)migrate exit: \d+', '(?s)after update: [^\r\n]*\r?\n(.*?)migrate again exit: \d+') {
+            $found = [regex]::Match($out, $pattern)
+            if ($found.Success) { $migrateText += $found.Groups[1].Value + "`n" }
+        }
+        $verbatim = $migrateText.Contains('\\?\')
+        if (-not $migrateText.Trim()) { $problems += "migrate-vault printed nothing that the case could read, so its paths were not checked" }
+        if ($verbatim) { $problems += "migrate-vault printed a verbatim path prefix \\?\ in: $((($migrateText -split "`n" | Where-Object { $_.Contains('\\?\') } | Select-Object -First 2) -join ' | ').Trim())" }
         Add-Result -Id "RB4" -Title "A wiki made by CodeWiki is read in place and migrated" -Expect "an old wiki of $notesMade note files (.md in the folder, counted the same way at every step) with only obsidian\.codewiki: opened by the app and registered; synced in place without a .codelore and without losing a note; migrate-vault renames the folder and leaves the same files with the same content (changed 0); the next sync works and keeps their number" `
             -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($a) -Output ("made by the older version:`n" + $made.Output + "`n--- CodeLore`n" + $out).Trim() `
-            -Observed "the older version made $notesMade note files with init and update (exit 0, .codewiki only; its own summary line says 'notes: N total', a different count); note files by step: older $notesMade, codelore first read $nBefore, in place $nSynced, migrated $nMigrated, synced again $nLast; the app then opened the folder (registered: $($registered.Count)); $(($out -split "`n" | Where-Object { $_ -match '^(before|after|update|migrate)' }) -join ' | '); $(if ($problems) { $problems -join '; ' } else { 'read in place, migrated, synced again' }); read the screenshot: the CodeLore window on rb-wiki's home note, with its notes in the sidebar and no error banner"
+            -Observed "the older version made $notesMade note files with init and update (exit 0, .codewiki only; its own summary line says 'notes: N total', a different count); note files by step: older $notesMade, codelore first read $nBefore, in place $nSynced, migrated $nMigrated, synced again $nLast; the app then opened the folder (registered: $($registered.Count)); $(($out -split "`n" | Where-Object { $_ -match '^(before|after|update|migrate)' }) -join ' | '); migrate-vault's output holds a \\?\ prefix: $verbatim; $(if ($problems) { $problems -join '; ' } else { 'read in place, migrated, synced again' }); read the screenshot: the CodeLore window on rb-wiki's home note, with its notes in the sidebar and no error banner"
     } finally {
         Reset-SetupGuest -Final
         Use-NewNames -Fresh

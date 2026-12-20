@@ -162,7 +162,7 @@ $ErrorActionPreference = "Stop"
 # -Hardened), C1 and C5 (unpack, install), D2 (the wiki of cw-core), E1, P1
 # and E3 (start from the Start menu, idle load, a repository opened); NG0
 # ends that app; then the title bar's buttons and unsaved edits (W0 to W7),
-# F2 (start and leave alone), the look (BG1, HV1, TB1, CH1, WT1, LK1, TT1,
+# F2 (start and leave alone), the look (BG1, HV1, TB1, CH1, PL1, WT1, LK1, TT1,
 # PN1, Z1), editing (G3), the 0.6.0 window cases (HS1 to HS3, OU1), the
 # 0.7.0 buttons of Home's rows (HM3, HM4), what 0.8.0 draws anew (BG2, TH1)
 # and ER1, so that this pass too has its two events in Sentry. 0.9.0 added what the window
@@ -186,7 +186,7 @@ $ErrorActionPreference = "Stop"
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
-    "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "WT1", "LK1", "TT1", "PN1", "Z1", "G3", "TH1",
+    "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "PL1", "WT1", "LK1", "TT1", "PN1", "Z1", "G3", "TH1",
     "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
@@ -203,6 +203,7 @@ $CaseNeeds = @{
     "BK3" = @("C1", "C5", "D2", "E1", "E3")
     "BK4" = @("C1", "C5", "D2", "E1", "E3")
     "BK5" = @("C1", "C5", "D2", "E1", "E3")
+    "PL1" = @("C1", "C5", "D2", "E1", "E3")
     "SG2" = @("C1", "C5", "D2", "E1", "E3")
     "HS4" = @("C1", "C5", "D2", "E1", "E3")
     "WS1" = @("C1", "C5", "D2")
@@ -2734,6 +2735,32 @@ Test-Case "CH1" "Code health in a narrow window" "the Score column's head stays 
         -Observed "window placed at 992x688 on health:; read the screenshot: the table's head reads 'Score' on one line, and every row's bar and number end before the next column's file path"
 }
 
+# PL1: the command palette lists only the whole rows that fit the window (0.11.0 hunt: at 960x600 the palette's
+# frame ran past the window's bottom and its last row, "Choose theme", was cut). The rig has no helper that
+# finds a palette's frame in a picture (Get-ChangedBounds would also see the backdrop's dimming), so the
+# pictures are read by eye.
+Test-Case "PL1" "The palette fits a small window" "at 960x600 the palette's frame ends above the window's bottom edge and its last row is whole, with an empty query and after typing 'theme'" {
+    Stop-GuestApp
+    $taken = @()
+    try {
+        Start-GuestApp -Arguments $guestRepo, "_HOME"
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width 960 -Height 600
+        if (-not $info) { throw "the app has no window" }
+        Wait-ScreenSettled -TimeoutSec 3
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        $taken += Shot "palette-small-empty"
+        Send-Text "theme"; Wait-ScreenSettled -TimeoutSec 2
+        $taken += Shot "palette-small-theme"
+        Send-Keys "escape"; Wait-ScreenSettled -TimeoutSec 2
+    } finally {
+        Stop-GuestApp
+    }
+    Add-Result -Id "PL1" -Title "The palette fits a small window" -Expect "at 960x600 the palette's frame and its bottom border end inside the window and its last row is whole (not cut)" -Status note -Shots $taken `
+        -Observed "window placed at 960x600 on _HOME; Ctrl+K with an empty query (picture 1), then 'theme' typed (picture 2), then Escape; read the screenshots: the palette's frame and its bottom border end above the window's bottom edge, the rows are whole (none cut, 'Choose theme' included when it is listed), and the list holds fewer rows rather than a cut one"
+}
+
 Test-Case "WT1" "The window title on Home" "a note of the repository shows 'CodeLore — cw-core' in the title bar, Home shows 'CodeLore' alone" {
     Stop-GuestApp
     $noteShot = Show-NarrowWindow -Arguments $guestRepo, "_HOME" -Name "title-note"
@@ -3466,9 +3493,30 @@ Test-Case "BK5" "The graph opens after a held backend answers again" "Sync wiki 
         if (-not $answers) { $problems += "the app's log never said the backend answers again" }
         if (-not $drawn) { $problems += "the app drew no graph page within 20 s of the backend answering (the pages it drew: $(($pages | ForEach-Object { ($_ -replace '^.*page drawn: ', '') }) -join ', '))" }
         elseif ($last -notmatch "page drawn: graph") { $problems += "a page drawn after the graph replaced it: '$last'" }
-        Add-Result -Id "BK5" -Title "The graph opens after a held backend answers again" -Expect "backend $($before.Pid) held; Sync wiki, then Open graph, from the palette; within 20 s of 'the backend answers again' the app's log says 'page drawn: graph' and no later page replaces it" `
+        # Any answer of the backend ends the busy state: 'the backend answers again' comes before the graph is
+        # drawn, or at most 2 s after it. Before the fix the banner stayed up to 30 s over the drawn graph. Each
+        # log line starts with its UTC time (2026-11-13T20:03:13.123Z, cw-core logs.rs); without one the order of
+        # the lines in the log decides.
+        $gapText = "not measured"
+        if ($answers -and $drawn) {
+            $stamp = '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z'
+            $timeOfAnswers = $null; $timeOfDrawn = $null
+            if ("$answers" -match $stamp) { $timeOfAnswers = [datetimeoffset]::Parse($Matches[0], [cultureinfo]::InvariantCulture) }
+            if ("$drawn" -match $stamp) { $timeOfDrawn = [datetimeoffset]::Parse($Matches[0], [cultureinfo]::InvariantCulture) }
+            if ($timeOfAnswers -and $timeOfDrawn) {
+                $late = ($timeOfAnswers - $timeOfDrawn).TotalSeconds
+                $gapText = "$([math]::Round($late, 1)) s after the graph was drawn"
+                if ($late -gt 2) { $problems += "the busy state ended $([math]::Round($late, 1)) s after the graph was drawn: the banner stayed over the page" }
+            } else {
+                $indexOfAnswers = [array]::IndexOf(@($lines), "$answers")
+                $indexOfDrawn = [array]::IndexOf(@($lines), "$drawn")
+                $gapText = "no time in the lines; answers again at line $indexOfAnswers, graph drawn at line $indexOfDrawn"
+                if ($indexOfAnswers -ge 0 -and $indexOfDrawn -ge 0 -and $indexOfAnswers -gt $indexOfDrawn) { $problems += "the busy state ended after the graph was drawn: the banner stayed over the page" }
+            }
+        }
+        Add-Result -Id "BK5" -Title "The graph opens after a held backend answers again" -Expect "backend $($before.Pid) held; Sync wiki, then Open graph, from the palette; within 20 s of 'the backend answers again' the app's log says 'page drawn: graph' and no later page replaces it; 'the backend answers again' comes before 'page drawn: graph' or at most 2 s after it (the busy state ends with the first answer, not 30 s later)" `
             -Status $(if ($problems) { "fail" } else { "pass" }) -Shots @($syncing, $second, $asked, $after) -Output ($lines -join "`n") `
-            -Observed "backend $($before.Pid) held; the app's log says busy: $([bool]$busy), answers again: $([bool]$answers), graph drawn: $([bool]$drawn); the last page drawn: '$($last -replace '^.*page drawn: ', '')'; the second Ctrl+K changed $([math]::Round($paletteChange * 100, 1)) percent of the window; $(if ($problems) { $problems -join '; ' } else { 'the graph showed' }); read the screenshots: 1 after 'Sync wiki' ('Syncing wiki…' in the toolbar, the banner 'Backend busy…' above the page), 2 the palette's box over it, 3 after 'Open graph' ('Loading graph…'), 4 the page after the backend answered: the dependency graph with its nodes and names, not the Sync result"
+            -Observed "backend $($before.Pid) held; the app's log says busy: $([bool]$busy), answers again: $([bool]$answers), graph drawn: $([bool]$drawn); 'answers again' was logged $gapText (a negative number: before the graph); the last page drawn: '$($last -replace '^.*page drawn: ', '')'; the second Ctrl+K changed $([math]::Round($paletteChange * 100, 1)) percent of the window; $(if ($problems) { $problems -join '; ' } else { 'the graph showed' }); read the screenshots: 1 after 'Sync wiki' ('Syncing wiki…' in the toolbar, the banner 'Backend busy…' above the page), 2 the palette's box over it, 3 after 'Open graph' ('Loading graph…'), 4 the page after the backend answered: the dependency graph with its nodes and names, not the Sync result"
     } finally {
         if ($held) { try { Set-GuestSuspendRelease $held } catch { } }
         Stop-GuestApp

@@ -25,6 +25,60 @@ pub enum Palette {
     Dark,
 }
 
+/// What the dark palette sets on top of `redux-dark-color`, as Mermaid's
+/// `themeVariables`. The theme's own nodes are near black (`#111113`) with a
+/// white border, which sits hard on the app's slate and violet surfaces. Here
+/// a node is a faint lift of whatever surface shows through (the canvas is
+/// clear, so a translucent fill follows every dark theme), with a soft
+/// border and light text, and edges are a quiet blue grey.
+const DARK_VARIABLES: &[(&str, &str)] = &[
+    // Flowchart and state nodes.
+    ("mainBkg", "#ffffff14"),
+    ("nodeBorder", "#8e98bd"),
+    ("primaryColor", "#ffffff14"),
+    ("primaryBorderColor", "#8e98bd"),
+    ("primaryTextColor", "#e4e6ee"),
+    ("nodeTextColor", "#e4e6ee"),
+    ("textColor", "#e4e6ee"),
+    // Edges, arrows and their labels.
+    ("lineColor", "#a3acc8"),
+    ("arrowheadColor", "#a3acc8"),
+    ("edgeLabelBackground", "#2a2f3c"),
+    // Subgraphs.
+    ("clusterBkg", "#ffffff0a"),
+    ("clusterBorder", "#59627f"),
+    // State diagrams: their states, start and end marks, transitions and
+    // composite states.
+    ("stateBkg", "#ffffff14"),
+    ("stateBorder", "#8e98bd"),
+    ("stateLabelColor", "#e4e6ee"),
+    ("specialStateColor", "#a3acc8"),
+    ("innerEndBackground", "#a3acc8"),
+    ("compositeBackground", "#ffffff0a"),
+    ("compositeTitleBackground", "#ffffff14"),
+    ("compositeBorder", "#59627f"),
+    ("transitionColor", "#a3acc8"),
+    ("transitionLabelColor", "#e4e6ee"),
+    ("labelBackgroundColor", "#2a2f3c"),
+    // Sequence diagrams.
+    ("actorBkg", "#ffffff14"),
+    ("actorBorder", "#8e98bd"),
+    ("actorTextColor", "#e4e6ee"),
+    ("actorLineColor", "#7d87a8"),
+    ("signalColor", "#a3acc8"),
+    ("signalTextColor", "#e4e6ee"),
+    ("labelBoxBkgColor", "#2a2f3c"),
+    ("labelBoxBorderColor", "#8e98bd"),
+    ("labelTextColor", "#e4e6ee"),
+    ("loopTextColor", "#e4e6ee"),
+    ("noteBkgColor", "#3a3a4d"),
+    ("noteBorderColor", "#8e98bd"),
+    ("noteTextColor", "#e4e6ee"),
+    ("activationBkgColor", "#3b4259"),
+    ("activationBorderColor", "#8e98bd"),
+    ("sequenceNumberColor", "#1e2230"),
+];
+
 /// Apply a palette with Mermaid's own `init` directive, unless the diagram
 /// already carries one.
 fn themed(source: &str, palette: Palette) -> String {
@@ -33,7 +87,14 @@ fn themed(source: &str, palette: Palette) -> String {
     }
     // Mermaid 12 draws in "redux-color" by default; its dark twin keeps the
     // same font and shapes.
-    format!("%%{{init: {{\"theme\": \"redux-dark-color\"}}}}%%\n{source}")
+    let variables: Vec<String> = DARK_VARIABLES
+        .iter()
+        .map(|(name, color)| format!("\"{name}\": \"{color}\""))
+        .collect();
+    format!(
+        "%%{{init: {{\"theme\": \"redux-dark-color\", \"themeVariables\": {{{}}}}}}}%%\n{source}",
+        variables.join(", ")
+    )
 }
 
 /// Repair a mistake common in hand-written flowcharts: a node label that
@@ -190,6 +251,63 @@ pub fn render_png_drawn(source: &str, palette: Palette, asked: f32) -> Result<Dr
 mod tests {
     use super::*;
 
+    /// The fill and the stroke of the nodes' rule in the SVG's style sheet.
+    fn node_paint(svg: &str) -> (String, String) {
+        let rule = svg
+            .split("#merman .node rect")
+            .nth(1)
+            .and_then(|rest| rest.split('{').nth(1))
+            .and_then(|rest| rest.split('}').next())
+            .unwrap_or_else(|| panic!("no node rule in {svg:.200}"));
+        let value = |name: &str| {
+            let tail = rule.split(&format!("{name}:")).nth(1).unwrap_or("");
+            tail.split(';').next().unwrap_or("").to_ascii_lowercase()
+        };
+        (value("fill"), value("stroke"))
+    }
+
+    #[test]
+    fn the_dark_palettes_nodes_are_not_black_with_a_white_border() {
+        let flowchart = "flowchart LR\n  A[Start here] --> B[Then this]\n";
+        let dark = svg_of(&themed(flowchart, Palette::Dark)).unwrap();
+        let (fill, stroke) = node_paint(&dark);
+        // The theme's own nodes: near black, outlined in white.
+        for plain in ["", "#000", "#000000", "#111113", "#fff", "#ffffff"] {
+            assert_ne!(fill, plain);
+            assert_ne!(stroke, plain);
+        }
+        assert_eq!((fill.as_str(), stroke.as_str()), ("#ffffff14", "#8e98bd"));
+        // A state's fill is set too, and the look's own rule, which comes
+        // after the plain one, gives its border.
+        let state = "stateDiagram-v2\n    [*] --> Idle\n    Idle --> Busy\n";
+        let dark = svg_of(&themed(state, Palette::Dark)).unwrap();
+        assert_eq!(node_paint(&dark).0, "#ffffff14");
+        assert!(
+            dark.contains("[data-look=\"neo\"].node rect") && dark.contains("stroke:#8e98bd;"),
+            "{dark:.300}"
+        );
+        // The light palette keeps the theme's colors.
+        let light = svg_of(&themed(flowchart, Palette::Light)).unwrap();
+        assert_ne!(node_paint(&light).0, "#ffffff14");
+    }
+
+    #[test]
+    fn the_light_palette_and_a_diagram_with_its_own_directive_are_left_as_written() {
+        let source = "flowchart LR\n  A --> B\n";
+        assert_eq!(themed(source, Palette::Light), source);
+        let own = "%%{init: {\"theme\": \"forest\"}}%%\nflowchart LR\n  A --> B\n";
+        assert_eq!(themed(own, Palette::Dark), own);
+        let dark = themed(source, Palette::Dark);
+        assert!(
+            dark.ends_with(source) && dark.starts_with("%%{init:"),
+            "{dark}"
+        );
+        // The directive is JSON that Mermaid reads: every name once.
+        let names: std::collections::HashSet<&str> =
+            DARK_VARIABLES.iter().map(|(name, _)| *name).collect();
+        assert_eq!(names.len(), DARK_VARIABLES.len());
+    }
+
     #[test]
     fn a_picture_past_the_limits_has_less_than_the_scale_asked_for() {
         assert_eq!(used_scale((300, 100), 2.0), 2.0);
@@ -319,12 +437,13 @@ mod tests {
         let (_, dark) = rgba(&dark);
         assert_eq!(dark[3], 0, "{:?}", &dark[..4]);
         assert_eq!(light[3], 0, "{:?}", &light[..4]);
-        // The middle row crosses both boxes and the edge between them.
+        // The middle row crosses both boxes and the edge between them. The
+        // dark boxes are a faint wash, so any ink counts.
         let drawn = |pixels: &[u8]| {
             let row = pixels.len() / (width * 4) / 2 * width * 4;
             pixels[row..row + width * 4]
                 .chunks(4)
-                .filter(|pixel| pixel[3] >= 128)
+                .filter(|pixel| pixel[3] > 0)
                 .count()
         };
         let (light, dark) = (drawn(&light), drawn(&dark));

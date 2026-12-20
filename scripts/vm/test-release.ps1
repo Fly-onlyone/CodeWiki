@@ -207,6 +207,14 @@ $CaseNeeds = @{
     "SG2" = @("C1", "C5", "D2", "E1", "E3")
     "HS4" = @("C1", "C5", "D2", "E1", "E3")
     "WS1" = @("C1", "C5", "D2")
+    # W0 opens the window and records the size that W2 and W4 compare with (0.11.0: W2 and W4 failed
+    # in a list without it); W2 restores what W1 minimized, W4 unmaximizes what W3 maximized.
+    "W1" = @("C1", "C5", "D2", "E1", "E3", "W0")
+    "W2" = @("C1", "C5", "D2", "E1", "E3", "W0", "W1")
+    "W3" = @("C1", "C5", "D2", "E1", "E3", "W0")
+    "W4" = @("C1", "C5", "D2", "E1", "E3", "W0", "W3")
+    "W5" = @("C1", "C5", "D2", "E1", "E3", "W0")
+    "W6" = @("C1", "C5", "D2", "E1", "E3", "W0")
 }
 # "pwsh -File ... -Only A1,C1" hands the list over as one text.
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }

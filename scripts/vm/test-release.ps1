@@ -2103,13 +2103,16 @@ Test-Case "W0" "The window opens clear of the taskbar" "the whole window is insi
 # in the picture (0.9.1: 27-window-restored and 28-window-maximized). A move to the middle of the
 # window, and a wait until the screen is quiet, put the light out. Windows' own tooltip ("Minimize")
 # can stay all the same: the rig's pointer jumps from the button to the page, and the title bar does
-# not see a pointer leave that way (ROADMAP, known issues). It is in W2's picture of most passes
-# since 0.9.0.
+# not see a pointer leave that way (ROADMAP, known issues). So the pointer moves across the page body,
+# rests, moves by a pixel, and the picture waits for the tooltip to go (W3's picture 27 in 0.11.0,
+# W2's picture 10 of the pass without a card).
 function Move-PointerToPage {
     param($Info)
     if (-not $Info -or $Info.Minimized) { return }
-    Move-Pointer -X ($Info.Left + [int]($Info.Width / 2)) -Y ($Info.Top + [int]($Info.Height / 2))
-    Wait-ScreenSettled -TimeoutSec 3
+    Move-Pointer -X ($Info.Left + [int]($Info.Width / 2)) -Y ($Info.Top + [int]($Info.Height * 0.6))
+    Hold-For 0.5 -Exact -Reason "the pointer leaves the caption buttons"
+    Move-Pointer -X ($Info.Left + [int]($Info.Width / 2) + 1) -Y ($Info.Top + [int]($Info.Height * 0.6))
+    Wait-ScreenSettled -TimeoutSec 3 -MinSec 1.5 -QuietMs 800 -What "the caption button's tooltip is gone"
 }
 
 Test-Case "W1" "Minimize button" "a click on it, after the pointer has rested there, minimizes the window" {
@@ -2139,15 +2142,6 @@ Test-Case "W3" "Maximize button" "a click on it fills the free part of the scree
     $info = Get-GuestWindowInfo "codelore-app"
     $fills = $info -and $info.Maximized -and $info.Width -eq ($info.Free.Right - $info.Free.Left) -and $info.Bottom -le $info.Free.Bottom
     Move-PointerToPage $info
-    # The caption button's tooltip ("Minimize") stays up when the window grew under a resting pointer
-    # (0.11.0, picture 27): move the pointer across the page body, then by a pixel, and wait for the
-    # tooltip to go before the picture.
-    if ($info -and -not $info.Minimized) {
-        Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height * 0.6))
-        Hold-For 0.5 -Exact -Reason "the pointer leaves the caption buttons"
-        Move-Pointer -X ($info.Left + [int]($info.Width / 2) + 1) -Y ($info.Top + [int]($info.Height * 0.6))
-        Wait-ScreenSettled -TimeoutSec 3 -MinSec 1.5 -QuietMs 800 -What "the caption button's tooltip is gone"
-    }
     Add-Result -Id "W3" -Title "Maximize button" -Expect "maximized, as wide as the screen, not over the taskbar" `
         -Status $(if ($fills) { "pass" } else { "fail" }) -Shots @(Shot "window-maximized") `
         -Observed "pointer rested 1.5 s at $at, then one click; after it: $(Format-Window $info); free of the taskbar: ($($info.Free.Left),$($info.Free.Top)) to ($($info.Free.Right),$($info.Free.Bottom))"
@@ -5448,6 +5442,9 @@ Test-Case "MT1" "A page, a note and the palette come in by motion" "with the mot
         $open2 = Shot "note-entrance-done"
         # The palette's dialog.
         Send-Keys "ctrl+k"
+        # A picture at once holds the dialog's first frame, its rows a faint smear (0.11.0, picture 120
+        # without a card and 221 with one).
+        Hold-For 1 -Exact -Reason "MT1: a deliberate pause; at 24 times slower the palette's entrance shows its box 1 s in"
         $palette1 = Shot "palette-entrance-midway"
         [void](Wait-ScreenStill @ended -What "the palette has come in" -PassThru)
         $palette2 = Shot "palette-entrance-done"
@@ -8880,6 +8877,7 @@ Test-Case "SS1" "A setting's help uses the room its control leaves" "in a narrow
         foreach ($name in "agents-facts.txt", "agents-open.txt", "agents-close.txt", "proposal-review.txt", "auto-explain.txt") { Set-GuestSetting $name "(none)" }
         $sizes = @()
         $measured = @()
+        $wideSkipped = $false
         foreach ($case in @(@{ Name = "narrow"; Wide = $false }, @{ Name = "wide"; Wide = $true })) {
             Stop-GuestApp
             Start-GuestApp -Arguments $guestRepo, "settings:repositories"
@@ -8887,6 +8885,14 @@ Test-Case "SS1" "A setting's help uses the room its control leaves" "in a narrow
             Hold-For 1.5 -Reason "the page's entrance animation"
             $screen = (Get-GuestWindowInfo "codelore-app").Screen
             $width = if ($case.Wide) { [math]::Max(992, [math]::Min(1400, $screen.Width - 32)) } else { 992 }
+            # A screen of 1024 px has no window wider than the narrow one: the second picture would be
+            # the first again (0.11.0, the pass without a card, pictures 162 and 163).
+            if ($case.Wide -and $width -le 992) {
+                $sizes += "wide window not tried: the screen is $($screen.Width) px wide, no wider than the narrow window allows"
+                $wideSkipped = $true
+                $width = 992
+                continue
+            }
             $info = Set-GuestWindowClient -ProcessName "codelore-app" -Left 16 -Top 12 -Width $width -Height 688
             if (-not $info) { throw "the app has no window" }
             Move-Pointer -X ($info.Left + [int]($info.Width / 2)) -Y ($info.Top + [int]($info.Height / 2))
@@ -8920,10 +8926,10 @@ Test-Case "SS1" "A setting's help uses the room its control leaves" "in a narrow
         $page = @(($info.Left + [int](280 * $info.Scale)), ($info.Top + [int](40 * $info.Scale)), [int](($info.Width - 300) * $info.Scale), [int](($info.Height - 40) * $info.Scale))
         $bounds = Get-ChangedBounds -A (Join-Path $shots $modes[0]) -B (Join-Path $shots $modes[1]) -Region $page
         $caption = $bounds -and $bounds.Height -ge [int](70 * $info.Scale)
-        $room = @($measured | Where-Object { $_.Count -gt 0 -and $_.Widest -ge 290 }).Count -eq 2
+        $room = $measured.Count -gt 0 -and @($measured | Where-Object { $_.Count -gt 0 -and $_.Widest -ge 290 }).Count -eq $measured.Count
         $none = @($measured | Where-Object { $_.Count -eq 0 })
         Add-Result -Id "SS1" -Title "A setting's help uses the room its control leaves" -Expect "the help text under a lit switch's label reaches over 290 px in both windows (240 at most before 0.9.1); the pages of Ask me and Auto review differ over more than the select's own box" `
-            -Status $(if ($room -and $caption) { "pass" } else { "fail" }) -Shots $taken `
+            -Status $(if (-not ($room -and $caption)) { "fail" } elseif ($wideSkipped) { "note" } else { "pass" }) -Shots $taken `
             -Observed "$($sizes -join '; '); Proposal review, Ask me against Auto review at $width px: the changed box is $(if ($bounds) { "$($bounds.Width) x $($bounds.Height) px (a caption and what moves below it: 70 px or more high)" } else { 'empty' })$(if ($none) { '; a window in which no lit switch was found: ' + (($none | ForEach-Object Name) -join ', ') + ', read its picture' }); read the screenshots: the first two are Settings > Repositories scrolled to its end at 992 px and at the wide width: in the cards 'Agents and the project list' and 'Agents and edits' the help under each switch's label runs wide, in two or three lines, with the switch at the right edge of the card, never a narrow column of five to eight lines; the last two are the same page scrolled to Proposal review with the mode Ask me and Auto review: the select reads Ask me, then Auto review, with a caption under it ('Every proposal waits for you.' in the first, 'When a session with the CodeLore plugin starts, a reviewer agent approves what it can check ...' in the second) and the help above it holding only what is true for every mode"
     } finally {
         Stop-GuestApp

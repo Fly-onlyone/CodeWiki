@@ -235,11 +235,14 @@ fn each_server_shows_only_its_own_rows() {
         "{llama}"
     );
     let words = search_with("mistralrs", None).words();
-    assert!(words.contains("mistralrs serve -m Qwen/Qwen3-Embedding-0.6B"));
+    assert!(words.contains("mistralrs serve --host 127.0.0.1 -m Qwen/Qwen3-Embedding-0.6B"));
     // A command is set in the code font, not between backticks.
     for (provider, command) in [
         ("ollama", "ollama pull embeddinggemma"),
-        ("mistralrs", "mistralrs serve -m Qwen/Qwen3-Embedding-0.6B"),
+        (
+            "mistralrs",
+            "mistralrs serve --host 127.0.0.1 -m Qwen/Qwen3-Embedding-0.6B",
+        ),
         ("llamacpp", "-ub 2048 -b 2048"),
     ] {
         let doc = search_with(provider, None);

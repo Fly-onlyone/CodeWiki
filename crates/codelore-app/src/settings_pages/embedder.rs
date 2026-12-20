@@ -261,7 +261,10 @@ pub(crate) fn server_label(provider: &str) -> &str {
 // Ollama: https://ollama.com/library/embeddinggemma (`ollama pull embeddinggemma`).
 // mistral.rs: https://docs.mistralrs.dev/reference/supported-models/ lists
 // Qwen/Qwen3-Embedding-0.6B as an embedding model, and `mistralrs serve -m <model>`
-// is the serve form of its README, on port 1234.
+// is the serve form of its README, on port 1234. `--host 127.0.0.1` keeps it off
+// the network: the default 0.0.0.0 exposes a server without authentication and
+// brings up a Windows Firewall prompt
+// (https://github.com/ericlbuehler/mistral.rs/blob/master/docs/src/content/docs/guides/serve/openai-compatible-apis.md).
 // Lemonade: nomic-embed-text-v1-GGUF is in
 // https://github.com/lemonade-sdk/lemonade/blob/main/src/cpp/resources/server_models.json
 // llama-server: `-ub` is the physical batch (512 by default) and `-b` the
@@ -289,7 +292,7 @@ pub(super) fn serve_help(provider: &str) -> Option<Vec<Span>> {
         )],
         "mistralrs" => vec![
             text("Run "),
-            code("mistralrs serve -m Qwen/Qwen3-Embedding-0.6B"),
+            code("mistralrs serve --host 127.0.0.1 -m Qwen/Qwen3-Embedding-0.6B"),
             text(". mistral.rs and LM Studio both use port 1234."),
         ],
         _ => return None,

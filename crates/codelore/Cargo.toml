@@ -26,3 +26,7 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "s
 [dev-dependencies]
 cw-illustrate = { path = "../cw-illustrate" }
 tempfile = "3"
+
+[build-dependencies]
+# The one the app uses for its icon, already in the tree.
+embed-resource = "3.0.12"

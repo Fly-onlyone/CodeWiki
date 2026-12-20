@@ -20,7 +20,7 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 
 use crate::status;
 
-/// The icon in the program's resources (`resources/codelore.rc`).
+/// The icon in the program's resources (`resources/windows_resource.rs`).
 const ICON_RESOURCE: u16 = 1;
 /// How many repositories "Recent repositories" lists.
 pub const RECENT_ROWS: usize = 8;

@@ -21,3 +21,7 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std"]
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+[build-dependencies]
+# The one the app uses for its icon, already in the tree.
+embed-resource = "3.0.12"

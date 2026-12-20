@@ -19,7 +19,7 @@ No key is needed for a server on your machine, and no text leaves it.
 | Ollama            | Run `ollama pull embeddinggemma`, or name another embedding model.                         | 11434 |
 | Llama / llama.cpp | Load an embedding model (GGUF) in Llama for Windows, or start `llama-server` with one.     | 9931  |
 | Lemonade          | Pull an embedding model in Lemonade, such as `nomic-embed-text-v1-GGUF`.                   | 13305 |
-| mistral.rs        | Run `mistralrs serve -m Qwen/Qwen3-Embedding-0.6B`.                                        | 1234  |
+| mistral.rs        | Run `mistralrs serve --host 127.0.0.1 -m Qwen/Qwen3-Embedding-0.6B`.                                        | 1234  |
 | OpenAI-compatible | Any service with an OpenAI-compatible embeddings route. It runs elsewhere and needs a key. | none  |
 
 LM Studio and mistral.rs both use port 1234. Llama for Windows and `llama-server` both use port 9931. Run one of each pair at a time, or give one of them another address.

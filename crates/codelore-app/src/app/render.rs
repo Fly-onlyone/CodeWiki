@@ -186,7 +186,7 @@ impl Render for AppView {
             // The list of a select of the Settings page, while one is open.
             .children(self.settings_menu_view(cx))
             .children(self.context_menu_view(cx))
-            .children(self.suggestions_view(cx))
+            .children(self.suggestions_view(window, cx))
             .children(diagram_viewer)
             .children(toasts)
             // The place of the title bar, which the shell draws.

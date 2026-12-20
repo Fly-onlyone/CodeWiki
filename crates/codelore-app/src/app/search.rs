@@ -151,7 +151,11 @@ impl AppView {
 
     /// The search field's suggestions, under the field, while their list is
     /// open and the palette is not.
-    pub(crate) fn suggestions_view(&self, cx: &mut Context<Self>) -> Option<Listbox> {
+    pub(crate) fn suggestions_view(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Listbox> {
         if !self.suggestions.is_open() || self.palette_open {
             return None;
         }
@@ -163,9 +167,17 @@ impl AppView {
         let mut listbox = Listbox::new("suggestions", anchor)
             .highlighted(self.suggestions.highlighted())
             .empty("No results");
-        for (heading, hits) in self.suggestions.groups() {
+        // The list holds its rows to a share of the window and cuts the one
+        // that crosses its edge: give it the rows that fit whole.
+        let groups = self.suggestions.groups();
+        let fitted = suggest::fit(groups, window.viewport_size().height / px(1.));
+        let total: usize = groups.iter().map(|(_, hits)| hits.len()).sum();
+        let shown: usize = fitted.iter().sum();
+        self.suggestions.set_shown((shown < total).then_some(shown));
+        for ((heading, hits), count) in groups.iter().zip(fitted) {
             let choices = hits
                 .iter()
+                .take(count)
                 .map(|hit| {
                     let choice = Choice::new(hit.icon, hit.label.clone()).code(hit.code);
                     if hit.detail.is_empty() {
@@ -175,6 +187,7 @@ impl AppView {
                     }
                 })
                 .collect();
+            // A group with no row shows no heading either.
             listbox = listbox.group(Group::new(*heading, choices));
         }
         let view = cx.entity().downgrade();

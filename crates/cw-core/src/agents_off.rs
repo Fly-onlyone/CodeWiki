@@ -259,7 +259,7 @@ fn save(data_dir: &Path, folders: &[PathBuf]) -> Result<()> {
 fn forms(path: &Path) -> Vec<Vec<String>> {
     let mut forms = vec![components(path)];
     if let Ok(real) = path.canonicalize() {
-        let real = components(&strip_verbatim(&real));
+        let real = components(&crate::paths::strip_verbatim(&real));
         if !forms.contains(&real) {
             forms.push(real);
         }
@@ -282,18 +282,6 @@ fn fold(text: &str) -> String {
 #[cfg(not(windows))]
 fn fold(text: &str) -> String {
     text.to_string()
-}
-
-/// Drop the `\\?\` prefix `canonicalize` adds on Windows.
-fn strip_verbatim(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
-        PathBuf::from(format!(r"\\{rest}"))
-    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
-        PathBuf::from(rest)
-    } else {
-        path.to_path_buf()
-    }
 }
 
 #[cfg(test)]

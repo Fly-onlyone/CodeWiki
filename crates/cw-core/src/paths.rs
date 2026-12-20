@@ -338,9 +338,34 @@ pub fn index_path_in(data_dir: &Path, root: &Path) -> PathBuf {
     data_dir.join("index").join(format!("{}.db", repo_id(root)))
 }
 
+/// `path` as people read and type it: without the `\\?\` prefix that
+/// `canonicalize` adds on Windows. `\\?\C:\a` is `C:\a`, and
+/// `\\?\UNC\host\share` is `\\host\share`.
+pub fn strip_verbatim(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{rest}"))
+    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
+        PathBuf::from(rest)
+    } else {
+        path.to_path_buf()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_verbatim_path_is_shown_as_people_type_it() {
+        assert_eq!(strip_verbatim(Path::new(r"\\?\C:\a")), Path::new(r"C:\a"));
+        assert_eq!(
+            strip_verbatim(Path::new(r"\\?\UNC\h\s")),
+            Path::new(r"\\h\s")
+        );
+        assert_eq!(strip_verbatim(Path::new(r"C:\a")), Path::new(r"C:\a"));
+        assert_eq!(strip_verbatim(Path::new("a/b")), Path::new("a/b"));
+    }
 
     #[test]
     fn repo_id_is_stable_and_file_name_safe() {

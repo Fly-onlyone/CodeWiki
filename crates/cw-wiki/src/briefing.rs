@@ -479,8 +479,9 @@ pub fn other_project(place: &Path, own_root: &Path) -> Option<PathBuf> {
 
 /// A path as people read it: no `\\?\` prefix.
 fn shown(path: &Path) -> String {
-    let text = path.to_string_lossy();
-    text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
+    cw_core::paths::strip_verbatim(path)
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Most characters of context a `PreToolUse` hook may add (the host cuts at

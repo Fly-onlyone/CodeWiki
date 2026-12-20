@@ -189,9 +189,9 @@ impl AppView {
             ContextCommand::Reveal(path) => self.reveal_note(path, window, cx),
             ContextCommand::CopyPath(path) => {
                 if let Some(file) = self.note_file(&path) {
-                    let file = file.to_string_lossy();
-                    let file = file.strip_prefix(r"\\?\").unwrap_or(&file);
-                    cx.write_to_clipboard(ClipboardItem::new_string(file.to_string()));
+                    let file = cw_core::paths::strip_verbatim(&file);
+                    let file = file.to_string_lossy().into_owned();
+                    cx.write_to_clipboard(ClipboardItem::new_string(file));
                 }
             }
         }

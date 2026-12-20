@@ -70,7 +70,9 @@ pub fn add(data_dir: &Path, path: &str) -> Result<RepoEntry> {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_else(|| display.to_string()),
         // Windows canonical paths carry a `\\?\` prefix that tools reject.
-        path: display.trim_start_matches(r"\\?\").to_string(),
+        path: cw_core::paths::strip_verbatim(&root)
+            .to_string_lossy()
+            .into_owned(),
         worktree_of: main_of(&root),
     };
     repos.push(entry.clone());

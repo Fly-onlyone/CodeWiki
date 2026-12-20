@@ -29,10 +29,9 @@ pub(super) fn status(root: &Path, vault: &Path) -> Result<()> {
         .filter(|p| p.status == proposal::ProposalStatus::Pending)
         .count();
     // Canonical Windows paths carry a `\\?\` prefix nobody types.
-    let shown = root.display().to_string();
     println!(
         "repository: {}",
-        shown.strip_prefix(r"\\?\").unwrap_or(&shown)
+        cw_core::paths::strip_verbatim(root).display()
     );
     println!("files indexed: {}", index.files()?.len());
     println!("symbols indexed: {}", index.symbols()?.len());

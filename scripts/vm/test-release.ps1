@@ -243,6 +243,10 @@ if ($Only) {
 # ER9 judges the Error lines of whatever ran, so it belongs to every selection. Not with the previous
 # package: its guest reports nothing (Sync-GuestErrorReporting), and PP0 says what the package is.
 if ($Only) { $Only = @(@($Only) + $(if ($PreviousPackage) { "PP0" } else { "ER9" }) | Select-Object -Unique) }
+# -Hardened means S1 hardens the guest, and -ExceptCodeLore that SX exempts CodeLore's files from the
+# attack surface reduction rules: a selection without SX had every CodeLore program refused (a new,
+# unsigned build has no prevalence) and judged nothing after S3 (2026-12-20).
+if ($Only -and $Hardened -and -not $PreviousPackage) { $Only = @(@($Only) + "S1" + $(if ($ExceptCodeLore) { "SX" }) | Select-Object -Unique) }
 if ($Skip) { $Skip = @($Skip | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 . (Join-Path $PSScriptRoot "Vm.ps1")
 Initialize-Vm -Name $VmName -User $User -Password $Password -NoAgent:$NoGuestAgent
@@ -298,6 +302,40 @@ function Get-ZipVersion {
 function Get-BridgeZip {
     $bridge = Join-Path (Split-Path -Parent $Zip) ("CodeWiki-" + (Get-ZipVersion $Zip) + "-windows-x64.zip")
     if (Test-Path -LiteralPath $bridge) { (Resolve-Path $bridge).Path } else { $null }
+}
+# The stand-in for GitHub inside the guest (guest\update-server.ps1), for the old in-app updater: it
+# serves the CodeWiki-named copy of the package under test, which is the file name that updater asks for,
+# on port 8765, and the old app is pointed at it with CODEWIKI_UPDATE_URL (the only name it reads).
+# Returns the folder it serves from; its requests.log says what was asked.
+function Start-UpdateStandIn {
+    # -OfferVersion serves the package under a later version's name, so that the
+    # package under test is offered an update (the guide's update-notice.png);
+    # nothing installs it.
+    param([string]$OfferVersion)
+    $serve = "$($script:Vm.GuestDir)\update"
+    $bridge = Get-BridgeZip
+    if (-not $bridge) { throw "no CodeWiki-$(Get-ZipVersion $Zip)-windows-x64.zip beside ${Zip}: the old updater asks for that name; package.ps1 writes it" }
+    New-GuestDirectory $serve
+    Invoke-GuestScript -Script "Remove-Item '$serve\*' -Force -ErrorAction SilentlyContinue" | Out-Null
+    Copy-ToGuest -Path $bridge -GuestDirectory $serve
+    if ($OfferVersion) {
+        Invoke-GuestScript -Script "Rename-Item '$serve\$(Split-Path -Leaf $bridge)' 'CodeWiki-$OfferVersion-windows-x64.zip'" | Out-Null
+    }
+    Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\update-server.ps1") -GuestDirectory $script:Vm.GuestDir
+    Invoke-GuestScript -Script @"
+`$zip = Get-ChildItem '$serve' -Filter 'CodeWiki-*-windows-x64.zip' | Select-Object -First 1
+`$hash = (Get-FileHash -Algorithm SHA256 `$zip.FullName).Hash.ToLowerInvariant()
+[System.IO.File]::WriteAllText(`$zip.FullName + '.sha256', `$hash + '  ' + `$zip.Name + [char]10)
+[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', 'http://localhost:8765', 'User')
+"@ | Out-Null
+    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", $powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\update-server.ps1", "-Folder", $serve
+    [void](Wait-GuestPort -Port 8765 -TimeoutSec 6 -What "the stand-in update server listens")
+    $serve
+}
+
+# End the stand-in and take the variable away.
+function Stop-UpdateStandIn {
+    Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', `$null, 'User'); try { Invoke-WebRequest -UseBasicParsing 'http://localhost:8765/stop' | Out-Null } catch { }" | Out-Null
 }
 # Whether the package's programs carry a Sentry DSN (a build made with
 # CODELORE_SENTRY_DSN set): only such a package sends error reports. Read
@@ -960,7 +998,7 @@ function Start-FromStartMenu {
 }
 
 # ---------------------------------------------------------------- A1, host
-Test-Case "A1" "Package contents" "three programs and the three shims of the old names, licence files, the scripts and their launchers, and the plugins; the CodeWiki-named copy is the same file" {
+Test-Case "A1" "Package contents" "three programs and the three shims of the old names, each with CodeLore's icon and version information, licence files, the scripts and their launchers, and the plugins; the CodeWiki-named copy is the same file" {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead($Zip)
     try { $entries = @($archive.Entries | ForEach-Object { $_.FullName -replace "\\", "/" }) } finally { $archive.Dispose() }
@@ -995,11 +1033,53 @@ Test-Case "A1" "Package contents" "three programs and the three shims of the old
         $dlls = [regex]::Matches($text, '(?i)\b[a-z0-9_\-\.]{2,40}\.dll\b') | ForEach-Object { $_.Value.ToLowerInvariant() } | Sort-Object -Unique
         "$exe`: " + ($dlls -join ", ")
     }
+    # Each program carries CodeLore's icon (icon group 1, the same picture as the app's) and version
+    # information naming CodeLore and the package's version: Explorer, the Start search and a taskbar
+    # pin read them, and a pin or shortcut that CodeWiki 0.10 left starts a shim.
+    if (-not ("CwvmResources" -as [type])) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class CwvmResources {
+    [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryExW(string file, IntPtr reserved, uint flags);
+    [DllImport("kernel32", SetLastError = true)] static extern IntPtr FindResourceW(IntPtr module, IntPtr name, IntPtr type);
+    [DllImport("kernel32")] static extern bool FreeLibrary(IntPtr module);
+    // LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE; RT_GROUP_ICON is 14.
+    public static bool HasIconGroup(string path) {
+        IntPtr module = LoadLibraryExW(path, IntPtr.Zero, 0x2 | 0x20);
+        if (module == IntPtr.Zero) return false;
+        try { return FindResourceW(module, (IntPtr)1, (IntPtr)14) != IntPtr.Zero; } finally { FreeLibrary(module); }
+    }
+}
+"@
+    }
+    Add-Type -AssemblyName System.Drawing
+    $iconHash = {
+        param([string]$Path)
+        $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($Path)
+        $stream = [System.IO.MemoryStream]::new()
+        try {
+            $icon.ToBitmap().Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+            [Convert]::ToBase64String([System.Security.Cryptography.SHA256]::Create().ComputeHash($stream.ToArray()))
+        } finally { $stream.Dispose(); $icon.Dispose() }
+    }
+    $packageVersion = Get-ZipVersion $Zip
+    $appIcon = & $iconHash (Join-Path $unpacked "codelore-app.exe")
+    $resources = foreach ($exe in "codelore.exe", "codelore-mcp.exe", "codelore-app.exe", "codewiki.exe", "codewiki-mcp.exe", "codewiki-app.exe") {
+        $path = Join-Path $unpacked $exe
+        $info = (Get-Item $path).VersionInfo
+        $hasIcon = [CwvmResources]::HasIconGroup($path)
+        $sameIcon = $hasIcon -and ((& $iconHash $path) -eq $appIcon)
+        if ($info.ProductName -ne "CodeLore" -or $info.ProductVersion -ne $packageVersion -or -not $sameIcon) {
+            $missing += "$exe`: icon and version information (product '$($info.ProductName)', version '$($info.ProductVersion)', icon group 1: $hasIcon, the app's icon: $sameIcon)"
+        }
+        "$exe '$($info.FileDescription)' $($info.ProductVersion), the app's icon: $sameIcon"
+    }
     Remove-Item -Recurse -Force $unpacked
     $size = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
     $status = if ($missing.Count -eq 0 -and $plugins -gt 0) { "pass" } else { "fail" }
-    Add-Result -Id "A1" -Title "Package contents" -Expect "three programs and the three shims of the old names, licence files, the scripts and their launchers, and the plugins; the CodeWiki-named copy is the same file" -Status $status `
-        -Observed "$(Split-Path -Leaf $Zip), $size MB, $($entries.Count) entries, $plugins under plugins/, missing: $(if ($missing) { $missing -join ', ' } else { 'none' }); $bridgeText" `
+    Add-Result -Id "A1" -Title "Package contents" -Expect "three programs and the three shims of the old names, each with CodeLore's icon and version information, licence files, the scripts and their launchers, and the plugins; the CodeWiki-named copy is the same file" -Status $status `
+        -Observed "$(Split-Path -Leaf $Zip), $size MB, $($entries.Count) entries, $plugins under plugins/, missing: $(if ($missing) { $missing -join ', ' } else { 'none' }); $bridgeText; resources: $($resources -join '; ')" `
         -Output ($imports -join "`n")
 }
 
@@ -10466,6 +10546,10 @@ function Get-GuestDefenderText {
 $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; Id = 1121, 1122, 1116, 1117 } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match '{{WORD}}' })
 "Defender events naming {{WORD}}: $($events.Count)"
 foreach ($event in $events | Select-Object -First 4) { "  event $($event.Id): $(($event.Message -split "`r?`n" | Where-Object { $_ -match '^\s*(ID|Path|Name):' } | ForEach-Object { $_.Trim() }) -join ' | ')" }
+# Smart App Control and application control policies block in Code Integrity's log, not Defender's.
+$blocks = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-CodeIntegrity/Operational'; Id = 3033, 3077, 3089 } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match '{{WORD}}' })
+"Code Integrity events naming {{WORD}}: $($blocks.Count)"
+foreach ($event in $blocks | Select-Object -First 2) { "  event $($event.Id): $(($event.Message -split "`r?`n" | Select-Object -First 1).Trim())" }
 '@).Replace('{{WORD}}', $Word)
 }
 
@@ -11053,6 +11137,8 @@ Remove-Item $setup -Force -ErrorAction SilentlyContinue
 $llamaFolder = "$guestHome\llama.cpp"
 $llamaServer = "$llamaFolder\llama-server.exe"
 $llamaModelId = $null
+# Set by LC1 when the hardened guest refuses llama-server; LC2 and LC3 then say so instead of failing.
+$llamaBlocked = ""
 $nomicUrl = "https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q8_0.gguf"
 $nomicFile = "$embedModels\nomic-embed-text-v1.5.Q8_0.gguf"
 $llamaPattern = '\\llama\.cpp\\|\\llama-server\.exe$'
@@ -11087,9 +11173,14 @@ if (-not $exe) { 'result: no llama-server.exe in the archive'; return }
 "exe: $($exe.FullName)"
 $signature = Get-AuthenticodeSignature $exe.FullName
 "signature: $($signature.Status) $($signature.SignerCertificate.Subject)"
-$version = @(& $exe.FullName --version 2>&1 | ForEach-Object { "$_" })
-"version exit: $LASTEXITCODE"
-"version output: $($version -join ' | ')"
+# A program Windows refuses to start throws here; say so, and let the Defender lines below name the rule.
+try {
+    $version = @(& $exe.FullName --version 2>&1 | ForEach-Object { "$_" })
+    "version exit: $LASTEXITCODE"
+    "version output: $($version -join ' | ')"
+} catch {
+    "version failed: $($_.Exception.Message)"
+}
 "installed MB: $([math]::Round(((Get-ChildItem $folder -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 1))"
 '@).Replace('{{FOLDER}}', $llamaFolder).Replace('{{HOME}}', $guestHome) + "`n" + (Get-GuestDefenderText "llama") + "`n" + "'result: installed'")
     $exePath = if ($run.Output -match "(?m)^exe: (.+)$") { $Matches[1].Trim() } else { $null }
@@ -11100,12 +11191,23 @@ $version = @(& $exe.FullName --version 2>&1 | ForEach-Object { "$_" })
     Set-EmbedFact "llamacpp" "downloadS" (Get-OutputNumber $run.Output "downloaded: [\d\.]+ MB in (\d+) s")
     Set-EmbedFact "llamacpp" "installS" (Get-OutputNumber $run.Output "extracted in (\d+) s")
     $ok = $run.Output -match "result: installed" -and $run.Output -match "version exit: 0"
+    # Under -Hardened, Defender's attack surface reduction rules may refuse a llama.cpp build that is a
+    # few hours old and unsigned (rule 01443614, "prevalence, age or trusted list"). Event 1121 naming
+    # llama-server shows it: the guest's policy, which LC2 and LC3 then cannot get past.
+    $rules = @([regex]::Matches($run.Output, "event 1121: ID: ([0-9A-Fa-f-]{36})[^\r\n]*llama") | ForEach-Object { $_.Groups[1].Value.ToUpperInvariant() } | Select-Object -Unique)
+    $status = if ($ok) { "pass" } elseif ($run.Output -match "version failed" -and $rules) { "note" } else { "fail" }
+    $blocked = if ($status -eq "note") { "Defender's attack surface reduction rules $($rules -join ', ') refused llama-server.exe (event 1121): the hardened guest's policy against a new unsigned build, not CodeLore; " } else { "" }
+    if ($blocked) { $script:llamaBlocked = $blocked }
     Add-Result -Id "LC1" -Title "Install llama.cpp's llama-server" -Expect "the Windows CPU zip downloads, unpacks, and llama-server.exe --version exits 0" `
-        -Status $(if ($ok) { "pass" } else { "fail" }) -Output ("$vc`n" + $run.Output) `
-        -Observed "$vc; $(($run.Output -split "`n" | Where-Object { $_ -match '^(release|downloaded|extracted|signature|version exit|installed MB|Defender)' }) -join '; ')"
+        -Status $status -Output ("$vc`n" + $run.Output) `
+        -Observed "$blocked$vc; $(($run.Output -split "`n" | Where-Object { $_ -match '^(release|downloaded|extracted|signature|version exit|version failed|installed MB|Defender|Code Integrity|  event)' }) -join '; ')"
 }
 
 Test-Case "LC2" "llama-server with nomic-embed-text v1.5" "README's flags start llama-server on port 9931 and it lists the model" {
+    if ($script:llamaBlocked) {
+        Add-Result -Id "LC2" -Title "llama-server with nomic-embed-text v1.5" -Expect "README's flags start llama-server on port 9931 and it lists the model" -Status note -Observed "not run: LC1 found $($script:llamaBlocked)"
+        return
+    }
     if (-not (Test-Path (Join-Path $PSScriptRoot "guest\serve-logged.ps1"))) { throw "guest\serve-logged.ps1 is missing" }
     $download = Invoke-GuestScript -Background -TimeoutSec 1800 -Script ((Get-GuestFreeDiskText 2) + "`n" + (@'
 $file = '{{FILE}}'
@@ -11129,6 +11231,10 @@ if ((Test-Path $file) -and (Get-Item $file).Length -gt 100MB) { 'downloaded: alr
 }
 
 Test-Case "LC3" "Semantic search through llama.cpp" "llama-server and nomic-embed-text chosen: the model is listed, a reembed stores every document's vector, and the five searches answer" {
+    if ($script:llamaBlocked) {
+        Add-Result -Id "LC3" -Title "Semantic search through llama.cpp" -Expect "llama-server and nomic-embed-text chosen: the model is listed, a reembed stores every document's vector, and the five searches answer" -Status note -Observed "not run: LC1 found $($script:llamaBlocked)"
+        return
+    }
     if (-not $llamaModelId) { $llamaModelId = (Resolve-GuestModelId -Url "http://127.0.0.1:9931/v1/models" -Match "nomic").Id }
     if (-not $llamaModelId) { throw "llama-server lists no model on port 9931; run LC1 and LC2 first" }
     Measure-RealEmbedder -Id "LC3" -Title "Semantic search through llama.cpp" -Provider llamacpp -Model $llamaModelId `
@@ -12361,41 +12467,6 @@ Set-Content -Path (Join-Path $env:APPDATA 'CodeLore\marker.txt') -Value 'setting
 # shortcut, the Run value and the Apps entry to the CodeLore names. Each of RB1, RB2 and RB4 starts from
 # no installation and puts the guest back to none, as the IS cases do; they need the older version
 # (-OldZip, and for RB2 -OldSetup) and say so in a note when it is not given. RB3 needs only the package.
-
-# The stand-in for GitHub inside the guest (guest\update-server.ps1), for the old in-app updater: it
-# serves the CodeWiki-named copy of the package under test, which is the file name that updater asks for,
-# on port 8765, and the old app is pointed at it with CODEWIKI_UPDATE_URL (the only name it reads).
-# Returns the folder it serves from; its requests.log says what was asked.
-function Start-UpdateStandIn {
-    # -OfferVersion serves the package under a later version's name, so that the
-    # package under test is offered an update (the guide's update-notice.png);
-    # nothing installs it.
-    param([string]$OfferVersion)
-    $serve = "$($script:Vm.GuestDir)\update"
-    $bridge = Get-BridgeZip
-    if (-not $bridge) { throw "no CodeWiki-$(Get-ZipVersion $Zip)-windows-x64.zip beside ${Zip}: the old updater asks for that name; package.ps1 writes it" }
-    New-GuestDirectory $serve
-    Invoke-GuestScript -Script "Remove-Item '$serve\*' -Force -ErrorAction SilentlyContinue" | Out-Null
-    Copy-ToGuest -Path $bridge -GuestDirectory $serve
-    if ($OfferVersion) {
-        Invoke-GuestScript -Script "Rename-Item '$serve\$(Split-Path -Leaf $bridge)' 'CodeWiki-$OfferVersion-windows-x64.zip'" | Out-Null
-    }
-    Copy-ToGuest -Path (Join-Path $PSScriptRoot "guest\update-server.ps1") -GuestDirectory $script:Vm.GuestDir
-    Invoke-GuestScript -Script @"
-`$zip = Get-ChildItem '$serve' -Filter 'CodeWiki-*-windows-x64.zip' | Select-Object -First 1
-`$hash = (Get-FileHash -Algorithm SHA256 `$zip.FullName).Hash.ToLowerInvariant()
-[System.IO.File]::WriteAllText(`$zip.FullName + '.sha256', `$hash + '  ' + `$zip.Name + [char]10)
-[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', 'http://localhost:8765', 'User')
-"@ | Out-Null
-    Start-GuestExe -Exe "C:\Windows\System32\conhost.exe" -Arguments "--headless", $powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$($script:Vm.GuestDir)\update-server.ps1", "-Folder", $serve
-    [void](Wait-GuestPort -Port 8765 -TimeoutSec 6 -What "the stand-in update server listens")
-    $serve
-}
-
-# End the stand-in and take the variable away.
-function Stop-UpdateStandIn {
-    Invoke-GuestScript -Script "[Environment]::SetEnvironmentVariable('CODEWIKI_UPDATE_URL', `$null, 'User'); try { Invoke-WebRequest -UseBasicParsing 'http://localhost:8765/stop' | Out-Null } catch { }" | Out-Null
-}
 
 # CodeWiki 0.10.x as its README installs it: install.cmd of -OldZip, into Programs\CodeWiki. From here the
 # helpers use the old names (Use-OldNames); the case ends with Reset-SetupGuest -Final and Use-NewNames

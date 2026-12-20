@@ -28,6 +28,7 @@
       <sourceFolder url="file://$MODULE_DIR$/crates/codelore-mcp/tests" isTestSource="true" />
       <sourceFolder url="file://$MODULE_DIR$/crates/legacy-names/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/legacy-names/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/cw-mermaid/tests" isTestSource="true" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />

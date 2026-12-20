@@ -350,5 +350,8 @@ fn a_path_on_another_machine_is_never_looked_up() {
         let input = call("s1", &cwd, "Read", tool_input);
         assert_eq!(tool_use(session.path(), data.path(), &input), "");
     }
-    assert!(started.elapsed() < std::time::Duration::from_secs(4));
+    // A lookup of an unreachable host waits for SMB's timeouts, 20 s and more
+    // each; four hook runs of a debug build on a loaded machine took over 4 s
+    // (2026-12-20).
+    assert!(started.elapsed() < std::time::Duration::from_secs(15));
 }

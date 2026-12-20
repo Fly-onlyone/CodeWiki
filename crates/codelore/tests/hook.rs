@@ -696,21 +696,26 @@ fn hook_run(
     args: &[&str],
     env: &[(&str, &std::ffi::OsStr)],
 ) -> String {
-    use std::io::Write;
+    use std::io::{Seek, Write};
     use std::process::Stdio;
-    let mut child = bin()
+    // From a file, not a pipe: the hook gives its input one second from its
+    // own start (src/hook.rs, `hook_input_up_to`), and through a pipe that
+    // second also holds this thread's write, which a loaded machine delayed
+    // past it (two card tests printed nothing in a workspace run, 2026-12-20).
+    let mut input = tempfile::tempfile().unwrap();
+    input.write_all(stdin.as_bytes()).unwrap();
+    input.seek(std::io::SeekFrom::Start(0)).unwrap();
+    let output = bin()
         .current_dir(dir)
         .args(args)
         .env("CODELORE_DATA_DIR", data)
         .env_remove("CLAUDE_PROJECT_DIR")
         .envs(env.iter().copied())
-        .stdin(Stdio::piped())
+        .stdin(Stdio::from(input))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn()
+        .output()
         .expect("the codelore binary runs");
-    let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
-    let output = child.wait_with_output().unwrap();
     assert!(output.status.success(), "{args:?}");
     assert!(output.stderr.is_empty(), "{}", stderr(&output));
     stdout(&output)

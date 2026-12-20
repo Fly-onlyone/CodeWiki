@@ -377,7 +377,9 @@ fn a_billion_laughs_file_gives_a_problem_quickly() {
     assert!(text.len() < MAX_WORKFLOW_BYTES);
     let started = std::time::Instant::now();
     let workflow = parse_workflow(&text);
-    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    // Expanded, the aliases would take far longer than this; a loaded machine
+    // took over 5 s for the refusal in a debug build (2026-12-20).
+    assert!(started.elapsed() < std::time::Duration::from_secs(15));
     assert!(workflow.problem.is_some(), "{workflow:?}");
     let reason = workflow.problem.unwrap();
     assert!(!reason.contains('\n'), "{reason:?}");

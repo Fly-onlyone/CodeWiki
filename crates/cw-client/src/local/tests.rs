@@ -507,6 +507,13 @@ fn quit_stops_every_backend_this_program_started() {
 #[cfg(windows)]
 const QUIT_BUDGET: Duration = Duration::from_millis(150);
 
+/// How late a quit may end in these tests. GPUI gives the quit 200 ms, but a
+/// loaded test machine schedules late (202 ms in a workspace run on
+/// 2026-12-20); what the tests guard against is a quit that waits for the
+/// backend's whole answer, `ASK_TIMEOUT` (2 s).
+#[cfg(windows)]
+const QUIT_LATE: Duration = Duration::from_millis(350);
+
 /// A budget no test machine misses, for the tests of who is asked and who
 /// is ended rather than of the time it takes. Under load a request to a
 /// loopback port can take longer than the quit's 150 ms, and is then
@@ -555,7 +562,7 @@ fn quit_ends_a_started_backend_that_never_answers_within_the_budget() {
     let quit = Instant::now();
     stop_started_in(&starts, QUIT_BUDGET);
     assert!(
-        quit.elapsed() < Duration::from_millis(200),
+        quit.elapsed() < QUIT_BUDGET + QUIT_LATE,
         "took {:?}",
         quit.elapsed()
     );
@@ -592,7 +599,7 @@ fn quit_only_asks_a_backend_in_use_that_another_program_started() {
     let quit = Instant::now();
     stop_on_quit_in(&starts, Some(&foreign), QUIT_BUDGET);
     assert!(
-        quit.elapsed() < Duration::from_millis(200),
+        quit.elapsed() < QUIT_BUDGET + QUIT_LATE,
         "took {:?}",
         quit.elapsed()
     );

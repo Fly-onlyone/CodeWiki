@@ -25,6 +25,9 @@ path = "src/bin/codewiki-mcp.rs"
 name = "codewiki-app"
 path = "src/bin/codewiki-app.rs"
 
+[build-dependencies]
+embed-resource = "3.0.12"
+
 [dev-dependencies]
 # The version parse of the updater, which 0.10's is the same as.
 cw-update = { path = "../cw-update" }

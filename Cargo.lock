@@ -4557,6 +4557,7 @@ name = "legacy-names"
 version = "0.11.0"
 dependencies = [
  "cw-update",
+ "embed-resource",
  "semver",
  "tempfile",
 ]

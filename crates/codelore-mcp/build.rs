@@ -6,5 +6,5 @@ mod windows_resource;
 fn main() {
     let icon = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../codelore-app/resources/codelore.ico");
-    windows_resource::embed(&icon, "CodeLore MCP server", "codelore-mcp.exe");
+    windows_resource::embed(&icon, "CodeLore MCP server", "codelore-mcp");
 }

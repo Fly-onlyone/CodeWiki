@@ -1,7 +1,22 @@
 //! The command palette's entries and matching. No UI here.
 
+use gpui_mui::list::ROW_HEIGHT;
+
 use crate::motion::MotionPref;
 use crate::settings::Category;
+
+/// The space above the palette's frame, in design units.
+pub const TOP: f32 = 90.0;
+
+/// The height of the palette's text field with the space around it.
+pub const FIELD: f32 = 56.0;
+
+/// The space under the list's last row (`pb_2`).
+const LIST_PADDING: f32 = 8.0;
+
+/// The space kept free under the frame, so it does not touch the window's
+/// edge.
+const BOTTOM_MARGIN: f32 = 16.0;
 
 /// What running a palette entry does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -229,6 +244,17 @@ pub fn filter(entries: &[Entry], query: &str, limit: usize) -> Vec<Entry> {
     out
 }
 
+/// How many rows the palette lists in a window `window_height` high, of at
+/// most `cap`: only whole rows below `TOP`, the field and the padding, so
+/// that the frame ends inside the window. At least one, in a window too low
+/// for it. `ROW_HEIGHT` is gpui-mui's `list.rs` row height, the one
+/// `ListItemButton` draws.
+pub fn rows_that_fit(window_height: f32, cap: usize) -> usize {
+    let room = window_height - TOP - FIELD - LIST_PADDING - BOTTOM_MARGIN;
+    let rows = (room / ROW_HEIGHT).floor().max(0.0) as usize;
+    rows.clamp(1, cap.max(1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,6 +376,30 @@ mod tests {
         let none = filter(&entries(), "zzz", 10);
         assert_eq!(none.len(), 1);
         assert_eq!(none[0].command, Command::Search("zzz".into()));
+    }
+
+    #[test]
+    fn the_palette_lists_only_whole_rows_within_the_window() {
+        assert_eq!(rows_that_fit(600., 14), 11);
+        assert_eq!(rows_that_fit(900., 14), 14);
+        assert_eq!(rows_that_fit(100., 14), 1);
+        // The frame, as drawn, ends inside the window at the least height.
+        let frame = |rows: usize| TOP + FIELD + LIST_PADDING + rows as f32 * ROW_HEIGHT;
+        assert!(frame(rows_that_fit(600., 14)) + BOTTOM_MARGIN <= 600.);
+        // A query for the themes fills every row there is, and the search
+        // entry stays the last of them.
+        let mut all = actions();
+        all.extend((0..20).map(|n| {
+            Entry::new(
+                format!("Theme: Sample {n}"),
+                "Theme",
+                Command::Theme(format!("Sample {n}")),
+            )
+        }));
+        let hits = filter(&all, "theme", rows_that_fit(600., 14));
+        assert_eq!(hits.len(), 11);
+        assert_eq!(hits[10].command, Command::Search("theme".into()));
+        assert!(hits[..10].iter().all(|hit| hit.hint != "Search"));
     }
 
     #[test]

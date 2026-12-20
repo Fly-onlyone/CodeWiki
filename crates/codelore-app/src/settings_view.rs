@@ -394,6 +394,9 @@ impl AppView {
                 .spawn(async move { work(&backend) })
                 .await;
             _ = this.update(cx, |this, cx| {
+                if result.is_ok() {
+                    this.backend_answered(cx);
+                }
                 done(this, result, cx);
                 cx.notify();
             });

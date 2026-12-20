@@ -175,7 +175,7 @@ impl Render for AppView {
             .size_full()
             .text_color(cx.theme().foreground)
             .when(palette.should_render(), |root| {
-                root.child(self.palette_view(palette.progress, cx))
+                root.child(self.palette_view(palette.progress, window, cx))
             })
             .when(theme_menu.should_render(), |root| {
                 root.children(self.theme_menu_view(theme_menu.progress, window, cx))
@@ -396,7 +396,7 @@ impl AppView {
             }))
             .capture_action(cx.listener(|this, _: &MoveDown, window, cx| {
                 if this.palette_open {
-                    let count = this.palette_matches(cx).len();
+                    let count = this.palette_matches(Self::palette_rows(window), cx).len();
                     this.palette_selected =
                         (this.palette_selected + 1).min(count.saturating_sub(1));
                     cx.stop_propagation();

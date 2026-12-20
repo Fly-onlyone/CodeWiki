@@ -34,8 +34,17 @@ impl AppView {
         SIDEBAR_WIDTH * self.sidebar_shown + DETAILS_WIDTH * self.details_shown
     }
 
-    /// Entries the palette lists for what is typed now.
-    pub(crate) fn palette_matches(&self, cx: &App) -> Vec<palette::Entry> {
+    /// How many rows the palette lists in `window`: all it can, but only
+    /// whole rows that end inside the window. Every place that lists or
+    /// walks the palette asks this, so that the selection never lands on a
+    /// row that is not drawn.
+    pub(crate) fn palette_rows(window: &Window) -> usize {
+        palette::rows_that_fit(window.viewport_size().height / px(1.), PALETTE_ROWS)
+    }
+
+    /// At most `rows` entries the palette lists for what is typed now; the
+    /// search entry stays the last of them.
+    pub(crate) fn palette_matches(&self, rows: usize, cx: &App) -> Vec<palette::Entry> {
         let mut entries = palette::actions();
         // With tabs turned off there is no tab to open or close.
         if !tab_prefs::tabs(cx) {
@@ -112,11 +121,11 @@ impl AppView {
             }
         }
         let query = self.palette_input.read(cx).value().to_string();
-        palette::filter(&entries, &query, PALETTE_ROWS)
+        palette::filter(&entries, &query, rows)
     }
 
     pub(crate) fn run_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let entries = self.palette_matches(cx);
+        let entries = self.palette_matches(Self::palette_rows(window), cx);
         let index = self.palette_selected.min(entries.len().saturating_sub(1));
         if let Some(entry) = entries.into_iter().nth(index) {
             self.run_command(entry.command, window, cx);
@@ -228,10 +237,11 @@ impl AppView {
     pub(crate) fn palette_view(
         &self,
         shown: f32,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let open = self.palette_open;
-        let entries = self.palette_matches(cx);
+        let entries = self.palette_matches(Self::palette_rows(window), cx);
         let selected = self.palette_selected.min(entries.len().saturating_sub(1));
         let (muted, backdrop) = {
             let theme = cx.theme();
@@ -269,23 +279,27 @@ impl AppView {
                     )
                 })
                 .child(
-                    h_flex().w_full().justify_center().pt(px(90.)).child(
-                        surfaces::paper(24, cx)
-                            .id("palette")
-                            .w(px(560.))
-                            .overflow_hidden()
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .child(glass::hairline(cx))
-                            .child(
-                                div().p_2().child(
-                                    TextField::new("palette-input", &self.palette_input)
-                                        .icon(icons::SEARCH),
-                                ),
-                            )
-                            .child(list.pb_2())
-                            // Drops into place as it fades in.
-                            .enter("palette-in", Enter::dialog()),
-                    ),
+                    h_flex()
+                        .w_full()
+                        .justify_center()
+                        .pt(px(palette::TOP))
+                        .child(
+                            surfaces::paper(24, cx)
+                                .id("palette")
+                                .w(px(560.))
+                                .overflow_hidden()
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .child(glass::hairline(cx))
+                                .child(
+                                    div().h(px(palette::FIELD)).p_2().child(
+                                        TextField::new("palette-input", &self.palette_input)
+                                            .icon(icons::SEARCH),
+                                    ),
+                                )
+                                .child(list.pb_2())
+                                // Drops into place as it fades in.
+                                .enter("palette-in", Enter::dialog()),
+                        ),
                 ),
         )
         .with_priority(1)

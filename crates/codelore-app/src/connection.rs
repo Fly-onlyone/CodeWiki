@@ -235,6 +235,21 @@ impl Supervisor {
         }
     }
 
+    /// The backend in use answered a request that is not a status poll, such
+    /// as a graph request it held for a while. A busy backend is busy no more,
+    /// and the next poll comes at its normal pace, so the banner does not wait
+    /// for a poll that the busy back-off put off. Returns true when this ended
+    /// the busy state; a lost connection stays lost, as only an attempt ends
+    /// that.
+    pub fn answered(&mut self) -> bool {
+        if self.loss.is_some() || self.busy_since.is_none() {
+            return false;
+        }
+        self.silent = 0;
+        self.not_busy();
+        true
+    }
+
     fn not_busy(&mut self) {
         self.busy_since = None;
         self.busy_wait = None;
@@ -764,6 +779,33 @@ mod tests {
         // Busy again later: the waits start from the first.
         watch.polled(Poll::Busy, false, now);
         assert_eq!(watch.poll_pause(secs(5)), secs(5));
+    }
+
+    #[test]
+    fn an_answer_to_any_request_ends_the_busy_state() {
+        let t0 = Instant::now();
+        let mut watch = Supervisor::default();
+        // Not busy: nothing to end.
+        assert!(!watch.answered());
+        watch.polled(Poll::Busy, false, t0);
+        watch.polled(Poll::Busy, false, t0 + secs(5));
+        assert!(watch.backend_busy());
+        assert_eq!(watch.poll_pause(secs(5)), secs(10));
+        // A graph request was answered between two polls.
+        assert!(watch.answered());
+        assert!(!watch.backend_busy());
+        assert_eq!(watch.poll_pause(secs(5)), secs(5));
+        assert!(!watch.answered());
+        // The waits start from the first again.
+        watch.polled(Poll::Busy, false, t0 + secs(20));
+        assert_eq!(watch.poll_pause(secs(5)), secs(5));
+        // A lost connection stays lost: an answer does not end it.
+        let mut lost = Supervisor::default();
+        lost.polled(Poll::Silent, false, t0);
+        assert!(lost.polled(Poll::Silent, false, t0 + secs(5)));
+        assert_eq!(lost.lost(), Some(Lost::MidSession));
+        assert!(!lost.answered());
+        assert_eq!(lost.lost(), Some(Lost::MidSession));
     }
 
     #[test]

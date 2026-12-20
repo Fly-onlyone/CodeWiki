@@ -87,6 +87,9 @@ impl AppView {
                 let (navigates, newest) = this.runs.finish(id);
                 this.busy = newest;
                 this.tell_backdrop(cx);
+                if result.is_ok() {
+                    this.backend_answered(cx);
+                }
                 match result {
                     Ok(value) if navigates => done(this, value, cx),
                     Ok(value) => {

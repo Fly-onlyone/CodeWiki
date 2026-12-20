@@ -192,6 +192,18 @@ impl AppView {
         self.tell_backdrop(cx);
     }
 
+    /// The backend answered a request that is not a status poll. A backend
+    /// that was busy is then busy no more: the banner goes now, and does not
+    /// wait for the next poll, which the busy back-off may have put off by
+    /// half a minute.
+    pub(crate) fn backend_answered(&mut self, cx: &mut Context<Self>) {
+        if self.connection.answered() {
+            log::info!("the backend answers again");
+            self.refresh_tray();
+            cx.notify();
+        }
+    }
+
     /// Read the note list and the waiting notes again when the backend's
     /// `notes_rev` says a vault changed since they were read. Not while the
     /// app is idle (`efficiency`): only the window shows them, and the app
@@ -244,6 +256,7 @@ impl AppView {
                 }
                 match answer {
                     Ok(queue) => {
+                        this.backend_answered(cx);
                         this.waiting = Some(queue);
                         cx.notify();
                     }

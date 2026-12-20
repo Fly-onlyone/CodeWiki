@@ -37,7 +37,10 @@ impl AppView {
                     return;
                 }
                 match answer {
-                    Ok(hits) => this.suggestions.show(&query, &hits),
+                    Ok(hits) => {
+                        this.backend_answered(cx);
+                        this.suggestions.show(&query, &hits)
+                    }
                     Err(message) => {
                         // Never what was typed: a log holds no query.
                         log::debug!("no suggestions: {message}");

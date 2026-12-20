@@ -63,7 +63,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The suite tests of the pipeline run whole syncs on sample repositories and read the generated notes. They hold in place that a code note with tests carries a `Tested by` section with suite links and commands, that code no test reaches says so in the exact words, that suite notes cap the files they list and say how many more, that the guide to the tests appears for a repository with tests, and that odd names in test files and folders leave the vault lint clean. The explained-note tests hold that a note whose tests changed is marked as behind.
+The suite tests of the pipeline run whole syncs on sample repositories and read the generated notes. They hold in place that a code note with tests carries a `Tested by` section with suite links and commands, that code no test reaches says so in the exact words, that suite notes cap the files they list and say how many more, that the guide to the tests appears for a repository with tests, and that odd names in test files and folders leave the vault lint clean. They also hold that a suite note keeps its id, its explanation and its place when a test file is split into module files, and that an explained suite note the plan drops waits in a retire proposal. The explained-note tests hold that a note whose tests changed is marked as behind. The moves tests use a repository without tests, so they do not exercise this module.
 
 The health test generates a wiki for a small fixture whose only tests are inline, and reads only the unit note and the drift report. It adds no protection here.
 

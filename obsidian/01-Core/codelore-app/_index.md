@@ -13,7 +13,7 @@ tags: [moc, core, codelore-app]
 - [[Autostart Module]] — starting the app when the user signs in to Windows.
 - [[Backdrop Module]] — the drifting backdrop: soft color under the glass.
 - [[Block]] — A part of a page.
-- [[Build Module]] — embeds the app's icon in the Windows program.
+- [[Build Module]] — embeds the icon and the version information in the Windows program.
 - [[Bundled Themes Module]] — the themes that ship with the app: their files and the order the theme menu lists them in.
 - [[Category]] — A group of settings, with a page of its own.
 - [[codelore-app]] — CodeLore desktop app for Windows.
@@ -62,7 +62,7 @@ tags: [moc, core, codelore-app]
 - [[Startup Module]] — which repository the app opens when it starts.
 - [[Status Module]] — what the app says about itself in the tray: what the backend is doing and whether an agent is using it.
 - [[Suggest Module]] — what the search field suggests while it is typed in: the hits of its text, looked up at each pause in typing, in a list under the field.
-- [[Suggestions]] — `Suggestions` struct defined in `codelore_app::suggest` with 15 methods.
+- [[Suggestions]] — `Suggestions` struct defined in `codelore_app::suggest` with 18 methods.
 - [[Supervisor]] — watches the backend and decides when, and how, to try it again.
 - [[Tab Ops Module]] — which tabs stay when some are closed: the logic of the tab menu, kept apart from the view so that it can be tested.
 - [[Tab Prefs Module]] — the two tab settings: whether the app has tabs at all, and whether a note the user opens goes to a tab of its own.
@@ -75,9 +75,10 @@ tags: [moc, core, codelore-app]
 
 ## Folders
 
-- [[01-Core/codelore-app/app/_index|app]] — 11 notes
+- [[01-Core/codelore-app/app/_index|app]] — 12 notes
 - [[01-Core/codelore-app/doc_view/_index|doc_view]] — 2 notes
 - [[01-Core/codelore-app/live/_index|live]] — 3 notes
+- [[01-Core/codelore-app/resources/_index|resources]] — 1 notes
 - [[01-Core/codelore-app/settings_pages/_index|settings_pages]] — 2 notes
 - [[01-Core/codelore-app/settings_view/_index|settings_view]] — 1 notes
 

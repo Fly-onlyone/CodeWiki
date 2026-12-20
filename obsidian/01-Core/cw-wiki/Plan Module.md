@@ -105,10 +105,9 @@ The other tests reach `plan` only through a full generation of fixture repositor
 - which crates, modules, types, flows and integrations get notes, for Rust, React, pnpm, Python and Go fixtures;
 - that a second run of an unchanged repository plans the same notes under the same names;
 - that a note an agent explained keeps its place when the ranking would drop it, while a note nobody explained follows the ranking;
-- that notes follow their subject when a type moves between crates or a unit changes its folder, and that a move with two possible ends carries nothing;
+- that notes follow their subject when a type moves between crates or a package is renamed, that a moved note never takes a name another note owns, and that a move with two possible ends carries nothing;
 - that suite notes are planned per folder, per big test file and for tests beside the code, that a suite lists at most forty files, and that a test file split into modules keeps its note;
-- that a crate with no tests of its own says whether tests of another crate lie within three steps;
-- that an explained note whose subject is gone waits in a retire proposal.
+- that a crate with no tests of its own says whether tests of another crate lie within three steps.
 
 The health, decisions and agent-docs suites use the plan only as the source of the notes they work on.
 

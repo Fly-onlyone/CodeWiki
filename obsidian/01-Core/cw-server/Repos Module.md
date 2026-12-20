@@ -36,8 +36,8 @@ Two functions keep worktrees tidy. `mark_worktrees` marks entries that were regi
 ## Depends on
 
 - [[Error]] — uses `external`, `invalid`, `io`, `not_found`
+- [[Paths Module]] — uses `repo_id`, `strip_verbatim`
 - [[Error Module]] — uses `Result`
-- [[Paths Module]] — uses `repo_id`
 - [[Git Module]] — uses `main_checkout`
 - [[Workflows Module]] — uses `file_name`
 
@@ -70,19 +70,19 @@ What the API suite holds in place:
 - The repository list says whether each folder is still there. The flag is worked out per request and never written to `repos.json`. Removing the entry of a gone folder leaves the other one listed.
 - A linked git worktree is filed under its main repository (`worktree_of`) and forgotten, with its index file, once its folder is gone. This runs real `git` commands, so it needs git installed. The main repository carries no `worktree_of`.
 - A repository whose folder is gone is left out of the status.
-- The job suite registers a repository the same way, so every job test uses `add` and `load`.
+- The job suite in `crates/cw-server/tests/embed_job.rs` registers a repository the same way, so every job test uses `add` and `load`.
 
-Left unprotected: a damaged `repos.json` (only a missing file is a known case), removing an unknown id as an error, the Windows case where an open index file keeps a gone worktree listed (the test only retries until the index is gone), `mark_worktrees` for entries registered before worktrees were told apart (the startup tidy in `serve` is not driven with such entries), and the `\\?\` prefix cut. Two spellings of one path giving one entry is not asserted either.
+Left unprotected: a damaged `repos.json` (only a missing file is a known case), removing an unknown id as an error, the Windows case where an open index file keeps a gone worktree listed (the test only retries until the index is gone), `mark_worktrees` for entries registered before worktrees were told apart, and the `\\?\` prefix cut. Two spellings of one path giving one entry is not asserted either.
 
 ## Gotchas
 
-- Callers that change the list must hold the write lock. The module itself does no locking, and `save` rewrites the whole file.
+- `save` rewrites the whole file with one plain write, not through a temporary file, and the module does no locking. Two callers that change the list at once can lose an entry.
 - `remove` forgets the entry only. The vault and the source stay. `prune_worktrees` is different: it also deletes the index of the worktree.
 - On Windows an open file cannot be deleted. If a job still holds the index of a gone worktree, the entry stays listed and the next call tries again.
 - Only worktrees are pruned. A normal repository on an unplugged drive stays in the list.
 - On Windows the `\\?\` prefix of canonical paths is cut off, because tools reject it.
 - A corrupt `repos.json` makes `load` fail with an error. Only a missing file gives an empty list.
-- The same folder added by a different path spelling gives the same id and the same entry.
+- The same folder added by a different path spelling gives the same id and the same entry, since `add` canonicalizes first.
 
 ## See also
 

@@ -69,7 +69,7 @@ The tests inside `crates/cw-core/src/settings.rs` hold the table of settings in 
 
 The server tests in `crates/cw-server/tests/api/settings.rs` check the table from outside: the settings endpoint shows each setting with its variable name, default and source, a value set by the environment cannot be changed over HTTP, a value set under the legacy `CODEWIKI_` name is reported under that name, and the local servers come with their default addresses.
 
-The test files of the `codelore` and `codelore-mcp` crates (the hook tests, the agents tests, the folder roots test and the stdin test) do not name a `Key`. They start the real program with a temporary data folder and check the hook's output, the list of closed folders and that the program ends with its input. Those tests that name a backend use `CODELORE_URL` or a saved remote file, which is a different setting.
+The tests in the `codelore` and `codelore-mcp` crates (hook, agents, folder roots, stdin) do not use a `Key`. They start the real program in a temporary data folder and check its output. Those that name a backend use `CODELORE_URL` or a saved remote file, which is a different thing.
 
 Left unprotected: that `ALL` lists every constant (a new `Key` left out of it is caught only if it clashes with another), and the exact text of `path` for most settings.
 

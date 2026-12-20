@@ -10,7 +10,7 @@ tags: [core, codelore-app]
 
 `codelore-app` is the Windows desktop app. It shows the wiki of a repository: notes, graphs, reports, settings and the review of proposals. It draws with GPUI and the `gpui-mui` controls. The app links none of the engine crates. Every fact comes from the CodeLore backend over HTTP, and the app starts that backend when it needs one. The one thing it does alone is update its own installation, through `cw-update`.
 
-It stays in the tray when its window closes, and it can start with Windows.
+It stays in the tray when its window closes, and it can start with Windows. An installation that was updated from CodeWiki, as CodeLore was called, has its Windows entries moved to the new name when the app starts (the start at sign-in, the Start Menu shortcut, the notification identity and the Settings > Apps entry).
 
 ## Source
 
@@ -21,7 +21,11 @@ It stays in the tray when its window closes, and it can start with Windows.
 
 `main` runs the start in a fixed order. It renames old CodeWiki data folders, sets the motion speed, starts logging and error reports, and takes the single-instance slot. A second launch hands its request to the first and ends. Then GPUI runs, `init_app` sets up the shared parts (the `mui` host, motion, backdrop, fonts, themes, zoom and key bindings), and `open_main_window` opens the window.
 
-`AppView` is the one view of the window. Pages are values of the `Page` enum: a note, a generated page, Home, Settings and the like. Each tab holds a page and its history. Things that happen outside GPUI, such as a second launch, a tray click or a click on a notification, are sent as `Event` through a channel and carried out by one task, so none runs while GPUI is in the middle of a frame. The app asks the backend for its status every few seconds, for the tray and for the list of waiting notes.
+`AppView` is the one view of the window. Pages are values of the `Page` enum: a note, a generated page, Home, Settings and the like. Each tab holds a page and its history. Things that happen outside GPUI, such as a second launch, a tray click or a click on a notification, are sent as `Event` through a channel and carried out by one task, so none runs while GPUI is in the middle of a frame.
+
+The app asks the backend for its status every few seconds, for the tray and for the list of waiting notes. The same loop feeds the connection supervisor, which decides when to try a lost backend again, and shows a banner while the backend is lost or busy.
+
+Closing the window only hides it while a tray icon exists. Quitting asks the backend to stop within a short budget, unless it is a remote one or an update is installing. Several small modules own one concern each: `zoom` scales design units, `glass` fits the see-through surfaces to the theme's contrast, `efficiency` puts the process in efficiency mode while nobody uses it, and `motion` holds animations still.
 
 ## Items
 
@@ -30,7 +34,7 @@ Modules:
 - [[App Module]] — the app's view, `AppView`, by part: each file holds one group of its methods.
 - [[Autostart Module]] — starting the app when the user signs in to Windows.
 - [[Backdrop Module]] — the drifting backdrop: soft color under the glass.
-- [[Build Module]] — embeds the app's icon in the Windows program.
+- [[Build Module]] — embeds the icon and the version information in the Windows program.
 - [[Bundled Themes Module]] — the themes that ship with the app: their files and the order the theme menu lists them in.
 - [[Connection Module]] — when the app tries to reach its backend again, and how.
 - [[Constellation Module]] — the constellation behind the glass: a made-up graph of notes and the links between them, which the backdrop (`backdrop.rs`) draws over its soft color.
@@ -98,28 +102,28 @@ Defined at the crate root:
 - `struct Reader` — the note's text view, kept by the app so that the outline can read its headings and scroll it.
 - `enum Page` — what the centre pane shows.
 - `const SIDEBAR_WIDTH: f32` — width of the sidebar and of the details pane, in pixels.
-- `fn min_window_size() -> Size<Pixels>` — the smallest the window may be made. The window's own measures are the screen's pixels, whatever the zoom.
+- `fn min_window_size(free: Option<Size<Pixels>>) -> Size<Pixels>` — the smallest the window may be made: `MIN_WINDOW`, or less on a screen whose free area (`free`) is smaller, such as a small screen at 150 %. The window's own measures are the screen's pixels, whatever the zoom.
 - `fn stops_backend_on_quit(remote: bool, installing: bool) -> bool` — whether ending the app also stops the backend. `remote` says that the backend is the one `CODELORE_URL` names; `installing` that an update is being installed or waits for a restart.
 - `const SEARCH_HINT: &str` — the search field's placeholder, whole and short.
 - `const FILTER_ROW_GAP: f32` — the room under the sidebar's filter field, and the height of its row: the field and that room.
 - `fn main()` — private function; called by `listed`.
 
-And 34 more items.
+And 35 more items.
 
 ## Depends on
 
 - [[Review Module]] — uses `Click`, `Item`, `State`, `Targets`
 - [[Graph Module (codelore-app)]] — uses `Camera`, `GraphData`, `LABEL_HEIGHT`, `LABEL_PAD`
 - [[Sidebar Tree Module]] — uses `Note`, `Row`, `Tree`, `collapse_all`
+- [[Supervisor]] — uses `Supervisor`, `answered`, `backend_busy`, `default`
 - [[Diagrams Module]] — uses `Diagrams`, `Key`, `Picture`, `default`
 - [[Settings View Module]] — uses `JOB_PAUSE`, `LOG_LEVEL_PREF`, `NOTE_HOLD`, `OpenMenu`
-- [[Supervisor]] — uses `Supervisor`, `backend_busy`, `default`, `due`
+- [[Suggestions]] — uses `Suggestions`, `blur`, `chosen`, `close`
 - [[Glass Module]] — uses `Levels`, `OPAQUE`, `Side`, `chrome`
-- [[Live Module]] — uses `HitTarget`, `agent_view_line`, `explanation_lines`, `file_page`
 
 ## Used by
 
-- [[App Module]] — from `closing_stops_a_local_backend_only_and_not_during_an_update`, `open_recent_lists_as_many_as_the_tray`, `repo`, `the_first_window_stays_inside_the_free_part_of_the_screen`
+- [[App Module]] — from `closing_stops_a_local_backend_only_and_not_during_an_update`, `open_recent_lists_as_many_as_the_tray`, `repo`, `the_first_window_fits_a_small_screen_at_150_percent`
 - [[Repos Module (app)]] — from `Reached`, `listed`, `parse_notes`, `parse_repos`
 - [[Menus Module]] — from `recent_menu_entries`, `theme_menu_item`
 - [[Diagram Draw Module]] — from `diagram_block`
@@ -130,7 +134,7 @@ And 34 more items.
 
 ## Tested by
 
-523 tests inline in the crate's source files.
+535 tests inline in the crate's source files.
 
 ```sh
 cargo test -p codelore-app
@@ -138,7 +142,7 @@ cargo test -p codelore-app
 
 ## What the tests protect
 
-The tests inside the crate hold the pure rules of the app in place, away from the screen. They check the zoom levels and steps, the wheel gesture, the glass levels and contrast of every bundled theme, the idle rules of efficiency mode, the motion choice, the registry entries for start-up, notifications and the old CodeWiki names, and that every icon and the logo load. Many other modules have tests of the same kind for their own logic.
+The tests inside the crate hold the pure rules of the app in place, away from the screen. They check the zoom levels and steps, the wheel gesture, the glass levels and contrast of every bundled theme, the idle rules of efficiency mode, the motion choice, the registry entries for start-up, notifications and the old CodeWiki names, and that every icon and the logo load. A test also checks that the suggestion list stays readable in every bundled dark theme. Many other modules have tests of the same kind for their own logic.
 
 They leave the window itself unprotected: no test opens the GPUI window, draws a frame or clicks a control. What is drawn, the order of `init_app` and the quit path are checked by hand and in the release test in a virtual machine.
 
@@ -147,8 +151,10 @@ They leave the window itself unprotected: no test opens the GPUI window, draws a
 - The crate root is only the start. Most of the app lives in the modules listed above.
 - The window is never really closed while a tray icon exists. Closing hides it, and unsaved edits stay.
 - Quitting asks the backend to stop unless it is a remote one (`CODELORE_URL`) or an update is being installed.
-- Zoom turns design units into pixels through `zoom::px`. GPUI's own `px` is allowed only where a screen pixel is meant.
+- Zoom turns design units into pixels through `zoom::px`. GPUI's own `px` is allowed only where a screen pixel is meant, such as the window's own size.
 - A development build has its own Windows identity, so its notifications and taskbar button are not taken for an installed CodeLore's.
+- The Windows icon and version information are built by the build script from `resources/windows_resource.rs`, which the other programs of the suite share.
+- The bundled fonts are static files, one for each weight, and their family names must match what the themes name.
 
 ## See also
 

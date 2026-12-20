@@ -48,6 +48,7 @@ Members:
 - [[Review Module]] — from `State`, `a_plain_click_selects_its_row_alone_and_opens_it`, `a_selection_is_decided_and_never_the_open_proposal_beside_it`, `a_sync_and_an_agent_proposal_for_one_note_warn`
 - [[codelore-app]] — from `click_review_row`, `open_find`, `palette_matches`, `review_queue`
 - [[Toasts Module]] — from `offer`, `push`, `sent`
+- [[Connect Module]] — from `finish`
 - [[Startup Module]] — from `touched`
 
 ## Tested by

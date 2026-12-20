@@ -8,7 +8,7 @@ tags: [core, codelore-app, module]
 
 ## What it does
 
-This module holds the data a generated page is made of. A page function turns backend data into a [[Doc]]: a title, a lead line and a list of [[Block]]s such as tables, cards, rows, settings controls and progress bars. The module has no drawing code. The doc view in [[Doc View Module]] draws a `Doc` with the `mui` components. Keeping the two apart lets a test read a page, its words and its actions, without a window.
+This module holds the data a generated page is made of. A page function turns backend data into a [[Doc]]: a title, a lead line and a list of [[Block]]s such as tables, cards, pressable `Row`s, settings controls and progress bars. The module has no drawing code. The doc view in [[Doc View Module]] draws a `Doc` with the `mui` components. Keeping the two apart lets a test read a page, its words and its actions, without a window.
 
 ## Source
 

@@ -18,11 +18,11 @@ tags: [core, codelore-app]
 
 After each poll the app calls `polled` with a `Poll`. Two silent polls in a row (`SILENT_POLLS`) make the backend lost mid-session, and the first attempt is due at once. A local backend gets one full attempt (`Attempt::Full`, which may start a backend); every later one only looks (`Attempt::ProbeOnly`). A remote backend is only looked for, never started.
 
-A `Busy` poll is not silence. The backend is kept, and `poll_pause` gives a wait that doubles from 5 to 30 seconds, so a starved machine is not asked every few seconds. Only a local backend that stays busy for `HANG_LIMIT` (three minutes) is lost. Its one attempt is then `Attempt::Replace`, which stops the hung backend before it starts another. A remote backend is never replaced.
+A `Busy` poll is not silence. The backend is kept, and `poll_pause` gives a wait that doubles from 5 to 30 seconds, so a starved machine is not asked every few seconds. If the backend answers some other request, such as a graph request, the app calls `answered`: the busy state ends at once and polls return to their normal pace, so the banner does not wait for a delayed poll. `answered` never ends a loss. Only a local backend that stays busy for `HANG_LIMIT` (three minutes) is lost. Its one attempt is then `Attempt::Replace`, which stops the hung backend before it starts another. A remote backend is never replaced.
 
 `due` hands out the next attempt with its sequence number, and no other becomes due until `failed` or `succeeded` is called with that number. A failure schedules the next try after a doubling wait, 5 seconds up to 30 (`Backoff`). A success clears the loss and resets the waits.
 
-The sequence number guards against old results. `restart` (the user switched backend or pressed Try again) bumps it, so earlier attempts are dropped when they return. `retry_now` does the same for a mid-session loss and makes the next attempt immediate. `offline` is for a failed first connect: the offline page shows and attempts only look. `lose` covers a backend that vanished with no poll, such as after a failed update.
+The sequence number guards against old results. `restart` (the user switched backend or pressed Try again) bumps it, so earlier attempts are dropped when they return. `retry_now` does the same for a mid-session loss and makes the next attempt immediate. `offline` is for a failed first connect: attempts only look. `lose` covers a backend that vanished with no poll, such as after a failed update.
 
 ## Items
 
@@ -36,6 +36,7 @@ Members:
 - `pub fn lost(&self) -> Option<Lost>` — what is lost, while it is.
 - `pub fn backend_busy(&self) -> bool` — whether the backend in use is busy: it does not answer, but runs.
 - `pub fn poll_pause(&self, normal: Duration) -> Duration` — the pause before the next status poll: `normal`, or a wait that doubles while the backend is busy, so that a starved machine is not asked every few seconds.
+- `pub fn answered(&mut self) -> bool` — the backend in use answered a request that is not a status poll, such as a graph request it held for a while. A busy backend is busy no more, and the next poll comes at its normal pace, so the banner does not wait for a poll that the busy back-off put off. Returns true when this ended the busy state; a lost connection stays lost, as only an attempt ends that.
 - `pub fn restart(&mut self) -> u64` — the user switched backends or pressed "Try again", and a connect follows. The results of the attempts made before are dropped, and the waits start again from the first. Returns the connect's number.
 - `pub fn offline(&mut self, now: Instant)` — the connect failed and the offline page shows. Look for a backend after each wait from now on; these attempts start none.
 - `pub fn polled(&mut self, poll: Poll, remote: bool, now: Instant) -> bool` — take what a status poll of the backend in use found. Returns true when this poll makes the backend lost. `remote` says whether that backend was named rather than found or started on this machine; only one on this machine may be started again. A busy backend is kept and polled less often; one on this machine that stays busy for `HANG_LIMIT` is lost, to be replaced.
@@ -54,11 +55,11 @@ And 1 more private item with no comment.
 
 ## Used by
 
-- [[codelore-app]] — from `AppView`, `assemble`, `connect`, `palette_matches`
+- [[codelore-app]] — from `AppView`, `assemble`, `backend_answered`, `connect`
 
 ## Tested by
 
-20 tests inline in `crates/codelore-app/src/connection.rs`.
+21 tests inline in `crates/codelore-app/src/connection.rs`.
 
 ```sh
 cargo test -p codelore-app connection::
@@ -70,10 +71,10 @@ The tests run `Supervisor` with fake clock values (`Instant` plus seconds) and c
 
 - Loss: the backend is lost only after two silent polls in a row. An answer or a poll that was not made resets the count, and more silence once lost starts no new loss.
 - Which attempt: a lost local backend gets one `Full` attempt at once, then only `ProbeOnly` looks after the waits 5, 10, 20 and 30 seconds. A remote backend is only ever looked for.
-- Busy backends: a busy backend is never lost however often it is busy, makes no attempt, and is polled at doubling pauses. A local one busy for the hang limit is lost once and gets a `Replace` attempt, then only looks. One whose process ended goes silent and is started again. A remote one is never replaced.
-- Timing: one attempt runs at a time. `until_due` answers none while one runs, and an answered poll during a loss makes the next attempt due now.
+- Busy backends: a busy backend is never lost however often it is busy, makes no attempt, and is polled at doubling pauses. An answer to any request ends the busy state and restores the normal pause, but does not end a loss. A local one busy for the hang limit is lost once and gets a `Replace` attempt, then only looks. One whose process ended goes silent and is started again. A remote one is never replaced.
+- Timing: one attempt runs at a time, and an answered poll during a loss makes the next attempt due now.
 - The offline page waits before its first look, and its looks never start a backend, also after `lose`.
-- Stale results: `restart` and `retry_now` drop the results of earlier attempts. `lose` marks a backend lost that could not be restarted.
+- Stale results: `restart` and `retry_now` drop the results of earlier attempts.
 
 The same list covers `Sequence`, the `Backoff` doubling and its cap, and the retry rules of the embedding server.
 
@@ -83,6 +84,7 @@ Not protected: the app's real polling, the real starting or stopping of a backen
 
 - A single silent poll never counts: a busy machine can miss one.
 - Busy is not lost. On a starved machine backends stayed silent for minutes and answered once the load was gone, and replacing one then put two backends on one data directory. That is why a hang needs three minutes.
+- `answered` returns true only when it ended a busy state. After a loss it returns false and the loss stays until an attempt succeeds.
 - `failed` and `succeeded` ignore a result whose number is no longer current, and a found backend is dropped then.
 - While a loss is open, an answered poll makes the next attempt due now. A remote backend that comes back needs no wait.
 - `retry_now` returns false for a startup loss; the offline page's Try again is a new connect through `restart`.

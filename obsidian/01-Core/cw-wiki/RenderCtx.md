@@ -86,7 +86,7 @@ The inline tests of the render module pin its text helpers only. `RenderCtx` its
 - notes of tested code carry a `Tested by` section, and a crate with no tests of its own says whether tests of another crate lie within three steps;
 - suite, Testing and workflow notes are rendered, and the file cap of a suite note holds.
 
-The pipeline suites also hold what happens when rules render a note an agent explained. The agent's sections and pictures stay to the letter while the facts follow the code, and the note is marked behind when its sources change. A dead link of an agent's is mended into plain words. A note that moves with its code keeps its explanation. A note of gone code is kept until git can bring it back. A note its owner edited gets a proposal, not an overwrite. The decision, health and agent-docs suites reach the renderer the same way.
+The pipeline suites also hold what happens when rules render a note an agent explained. The agent's sections and pictures stay to the letter while the facts follow the code, and the note is marked behind when its sources change. A dead link of an agent's is mended into plain words. A note that moves with its code, or with its renamed package, keeps its explanation and takes a name no other note has. A note of gone code is kept until git can bring it back. A note its owner edited gets a proposal, not an overwrite. The decision, health and agent-docs suites reach the renderer the same way.
 
 Left unprotected: summaries are checked only where a fixture quotes them. The cap on bullets and symbol names in dependency lists, the warning text of startup flows, and the rule that the home note lists hand-written folders only after `hand_zones` is set have no test aimed at them.
 

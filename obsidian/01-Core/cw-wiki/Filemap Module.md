@@ -88,7 +88,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline unit tests hold how the map is cut: projects under a container folder become units, a small unit folds into the root unit (and a repository that also has parsed code needs a root of three files), folders roll their files up until they hold enough for a note, a folder with a note below another is its child, folders with the same name are told apart by their place, and the folder limit cuts the smallest folder but never a pinned one. They also hold the wording of the language sentences and the home note's sentence about parsers.
 
-The suites that list this module (pipeline, test suites, explanations, health, decisions, agent docs) build Rust, Python and Go fixtures. Those languages have parsers, so no file reaches the file-level map and these tests check nothing about it. They only show that a repository with no such file gets no such notes, and that a second sync writes nothing.
+The suites that list this module (pipeline, moves and removals of notes, test suites, explanations, health, decisions, agent docs) build Rust, Python and Go fixtures. Those languages have parsers, so no file reaches the file-level map and these tests check nothing about it. They only show that a repository with no such file gets no such notes, and that a second sync writes nothing.
 
 Left unprotected: the exact one-line summaries of units and folders, the file lists cut at the listing limit with their closing line, the pinned unit that survives with fewer files than the minimum, and the id scheme for a folder beyond the unit tests. No test shows what happens when a language gains a parser after notes exist for its files.
 

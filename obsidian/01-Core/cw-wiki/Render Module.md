@@ -98,7 +98,8 @@ The larger suites reach this module through a full generation of fixture reposit
 - an integration note says what is imported and at which version each build file asks for it;
 - the `Build and Test` note keeps its whole text, for a repository with every kind of build file and for a plain Cargo workspace;
 - a suite note, a `Tested by` section and the `Testing` note carry the facts about tests, and the map of a folder lists the suite;
-- rules draw no pictures, and every note splits into its sections and joins back to itself.
+- rules draw no pictures, and every note splits into its sections and joins back to itself;
+- a note that moved to a new place is rendered under a name no other note has, and the text an agent wrote in it is kept.
 
 The health, decisions and agent-docs suites use the generated vault as a fixture and say little about wording.
 

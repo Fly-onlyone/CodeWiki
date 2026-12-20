@@ -8,7 +8,7 @@ tags: [core, codelore-app, module]
 
 ## What it does
 
-This is the math behind the dependency graph view in CodeLore's desktop app. The backend lays the nodes out and sends their positions. This module turns those world positions into screen positions, chooses what is worth drawing at the current zoom, and finds the node under the mouse. It holds no UI types, so plain unit tests cover it.
+This is the math behind the dependency graph view in CodeLore's desktop app. The backend lays the nodes out and sends their positions. This module turns those world positions into screen positions with its `Camera` struct, chooses what is worth drawing at the current zoom, and finds the node under the mouse. It holds no UI types, so plain unit tests cover it. [[Diagram View Module]] reuses `Camera` for the diagram viewer.
 
 It has to stay fast on graphs of many thousands of nodes. So it caps what it draws: a limited number of edges, a few labels, and density cells when too many nodes are in view.
 

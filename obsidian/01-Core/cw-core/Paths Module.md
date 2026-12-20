@@ -18,9 +18,11 @@ Says where CodeLore keeps per-user files and which file holds a repository's ind
 
 `data_dir` picks the first that applies: `CODELORE_DATA_DIR` (or the legacy `CODEWIKI_DATA_DIR`, used in Docker), then `%LOCALAPPDATA%` plus the app folder, then `$XDG_DATA_HOME` or `~/.local/share` plus a lower-case folder, and as a last resort `.codelore-data` in the working folder. Empty variables count as unset. A development build has folders of its own (`CodeLore-Dev`, `codelore-dev`), so a run from the sources never touches an installed copy.
 
-The move. A program calls `move_legacy_folders` first in `main`; until then nothing is moved, so a test never touches the machine's folders. `data_dir` and `roaming_dir` then pass the old folder (`CodeWiki`) and the new one through `migrated`. When only the old exists, it is renamed. If the rename fails, the old folder is used for this run and a warning is logged. When both exist, the new one wins and the old is left alone. The app calls `move_legacy_folders_patiently`, which retries a refused rename for about five seconds, since the old app may still hold a file while it ends. A path given under the legacy variable that names the old default folder counts as the default and goes through the move (`names_legacy_default`), but the new variable naming the old folder is kept as a choice.
+The move. A program calls `move_legacy_folders` first in `main`; until then nothing is moved, so a test never touches the machine's folders. `data_dir` and `roaming_dir` then pass the old folder (`CodeWiki`) and the new one through `migrated`. When only the old exists, it is renamed. If the rename fails, the old folder is used for this run and a warning is logged. When both exist, the new one wins and the old is left alone. The app calls `move_legacy_folders_patiently`, which retries a refused rename for about five seconds through `rename_retrying`, since the old app may still hold a file while it ends. The retries stop as soon as the new folder exists or the old one is gone. A path given under the legacy variable that names the old default folder counts as the default and goes through the move (`names_legacy_default`), but the new variable naming the old folder is kept as a choice.
 
-`repo_id` names a repository from its folder name plus the first 8 hex characters of a SHA-256 ([[Hash Module]]) of its full path. The path is made canonical, lower-cased and given forward slashes first, so `C:\Code\My Repo` and `c:/code/my repo/` give the same id. Characters other than letters, digits, dash and underscore in the name become dashes. `index_path` is `<data dir>/index/<repo id>.db`.
+`repo_id` names a repository from its folder name plus the first 8 hex characters of a SHA-256 ([[Hash Module]]) of its full path. The path is made canonical, lower-cased and given forward slashes first, so `C:\Code\My Repo` and `c:/code/my repo/` give the same id. Other characters in the name become dashes. `index_path` is `<data dir>/index/<repo id>.db`.
+
+`strip_verbatim` turns a `\\?\` path, as `canonicalize` returns it on Windows, back into the form people type.
 
 ## Items
 
@@ -40,12 +42,12 @@ The move. A program calls `move_legacy_folders` first in `main`; until then noth
 - `pub fn roaming_dir() -> Option<PathBuf>` — CodeLore's folder under `%APPDATA%`, for the app's small settings and the error-report switch: `%APPDATA%\CodeLore` (`CodeLore-Dev` for a development build). A folder left under the CodeWiki name is renamed on the first call (`migrated`). `None` when `APPDATA` is not set.
 - `fn roaming_dir_in(env: impl Fn(&str) -> Option<OsString>, migrate: bool) -> Option<PathBuf>` — `roaming_dir`, with the environment read through `env`; `migrate` says whether a folder under its legacy name is moved.
 - `pub fn migrated(new: &Path, old: &Path) -> PathBuf` — the folder to use for `new`, once `old`, its legacy name, has been moved to it: `migrate_with` with a rename, done once per process for each folder. Later calls give the same answer without touching the disk.
-- `migrate_with` — the folder to use for `new`. When only `old` exists, it is renamed to `new` with `rename`, one atomic step on one volume. When the rename fails (a running CodeWiki holds a file in it), a warning goes to the log and `old` is used for this run. When both exist, `new` is used and `old` is left alone. No other folder is touched.
 - `pub fn repo_id(root: &Path) -> String` — stable identifier for a repository: its folder name plus a short hash of the full path, so two checkouts with the same name do not collide.
 - `pub fn index_path(root: &Path) -> PathBuf` — path of the index database for a repository.
 - `pub fn index_path_in(data_dir: &Path, root: &Path) -> PathBuf` — path of the index database for a repository under a given data directory.
+- `pub fn strip_verbatim(path: &Path) -> PathBuf` — `path` as people read and type it: without the `\\?\` prefix that `canonicalize` adds on Windows. `\\?\C:\a` is `C:\a`, and `\\?\UNC\host\share` is `\\host\share`.
 
-And 9 more items.
+And 10 more items.
 
 ## Depends on
 
@@ -68,7 +70,7 @@ And 9 more items.
 
 ## Tested by
 
-19 tests inline in `crates/cw-core/src/paths.rs`.
+20 tests inline in `crates/cw-core/src/paths.rs`.
 
 - [[Tests of codelore]] — `crates/codelore/tests/folder_roots.rs`
 

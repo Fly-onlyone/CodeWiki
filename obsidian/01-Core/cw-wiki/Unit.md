@@ -71,9 +71,9 @@ cargo test -p cw-wiki --test pipeline
 
 `Unit` is a plain data type, so no test is aimed at it. It is held through the inline tests of the units module, which build units from small file lists for each language and check the fields that come out: that a Go module, a C# project, a Gradle module of Java and Kotlin, and a CMake target each become one unit with the right name, root and manifests, that files without a build file are grouped by folder or namespace, that a vendored tree gets no unit, and that `declares` matches a package name as a whole word only. Names and slugs are checked to be safe in paths and tags.
 
-The pipeline suites reach units through the whole generator, so they show that units end up as crate notes, suite notes and test commands, and that notes follow their unit when its folder changes, also for an explained Python module whose module path changes. The plugin, hook, explanation and briefing suites only generate a wiki on a small fixture (the hook tests run the real program on a demo crate), so they would fail if a unit were missing, but they check nothing about how its fields are filled.
+The pipeline suites reach units through the whole generator. In `crates/cw-wiki/tests/pipeline/js_python_units.rs` a React project, a pnpm workspace and a Python source layout without `__init__.py` files each become the expected units, and notes follow their unit when its folder changes, also for an explained Python module whose module path changes. The plugin, hook, explanation and briefing suites only generate a wiki on a small fixture, so they would fail if a unit were missing, but they check nothing about how its fields are filled.
 
-Left unprotected: `declares` is checked only on a few strings and never against a comment that names a package. The `lock`, `pm` and `scripts` fields are checked for the languages whose fixtures fill them. The rule that a test project becomes a unit marked `tests` is held for C# only.
+Left unprotected: `declares` is checked only on a few strings and never against a comment that names a package. The `lock`, `pm` and `scripts` fields are checked only for the languages whose fixtures fill them.
 
 ## Gotchas
 

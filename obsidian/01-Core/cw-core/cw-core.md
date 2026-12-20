@@ -72,7 +72,7 @@ Defined at the crate root:
 
 ## Tested by
 
-152 tests inline in the crate's source files.
+153 tests inline in the crate's source files.
 
 ```sh
 cargo test -p cw-core

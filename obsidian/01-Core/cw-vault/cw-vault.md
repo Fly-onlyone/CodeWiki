@@ -17,7 +17,7 @@ The model of an Obsidian vault for CodeLore. It knows what a note is and how to 
 
 ## How it works
 
-The crate is a library with eight modules, all declared in its root. The root re-exports their main types, so callers write `cw_vault::NoteEntry` or `cw_vault::Proposal`, including `Retired`, `Inferred`, `Offer` and `Held` of the proposal queue.
+The crate is a library with eight modules, all declared in its root. The root re-exports their main types and functions, so callers write `cw_vault::NoteEntry`, `cw_vault::Proposal` or `cw_vault::weave`. This includes `Retired`, `Inferred`, `Offer` and `Held` of the proposal queue, and `extract`, `unlink_dead` and `rename_links` of the explanation module.
 
 1. [[Note Module]] parses a note into title, summary, sections and links, and defines [[NoteKind]].
 2. [[Manifest Module]] stores the bookkeeping for every note, loaded as [[VaultMeta]]. The folder is `.codelore/`, or `.codewiki/` in a vault made before the rename.
@@ -25,7 +25,7 @@ The crate is a library with eight modules, all declared in its root. The root re
 4. [[Lint Module]] checks a note's style.
 5. [[Lifecycle Module]] turns a note's state into an action: keep, regenerate, merge or propose.
 6. [[Proposal Module]] stores proposals for notes a person edited, and retire proposals for notes whose code is gone. A reviewer can hold a pending proposal for a person.
-7. [[Explanation Module]] splits a note between the rules' sections and an agent's sections and weaves them back together.
+7. [[Explanation Module]] splits a note between the rules' sections and an agent's sections and weaves them back together. It also rewrites the links in an agent's text: a link to a removed note becomes plain words, and a link to a renamed note takes the new name.
 8. [[Migrate Module]] backs the `codelore migrate-vault` command.
 
 A typical update asks `state` and `action` about each note, writes or merges the note if allowed, runs the linter, and records the result in the manifest.

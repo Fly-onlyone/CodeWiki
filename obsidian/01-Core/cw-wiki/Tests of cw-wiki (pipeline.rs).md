@@ -8,15 +8,15 @@ tags: [core, cw-wiki, test-suite]
 
 ## What it protects
 
-This suite guards the whole wiki generation pipeline, from scanning a repository to the notes on disk. A first run writes a linked vault, a second run changes nothing, a source change regenerates only the notes it affects, and a note a person edited gets a proposal and is never overwritten. The report of a run breaks its lint warnings down by rule, and a link by folder path opens its note.
+This suite guards the whole wiki generation pipeline, from scanning a repository to the notes on disk. A first run writes a linked vault, a second run changes nothing, a source change regenerates only the notes it affects, and a note a person edited gets a proposal and is never overwritten.
 
-It also guards what happens to notes when code moves or goes away. An explanation follows its subject. Hand-written notes about deleted code, or whose links all lead nowhere, wait in one retire proposal; nothing is deleted before the deletion is committed, approving can leave chosen notes as history, and a note changed after the proposal is kept. Links to retired notes become plain words and their pictures go.
+It also guards what happens to notes when code moves or goes away. An explanation follows its subject to a new crate, with its picture, and is marked behind. A move with two possible ends carries nothing, and git can name the right end. A moved note never takes a name another note owns, and one named after its old package takes the new package's name, also in a vault an older sync left, with links an agent wrote following along. A note nobody wrote in goes with its subject at once; written work waits until the deletion is committed, and without git it stays. After the commit a hand-edited note goes and an explained note waits in a retire proposal.
 
-Proposals are decided in batches too: one call approves a sync, an agent and a retire proposal and records who decided.
+Hand-written notes about deleted code, or whose links all lead nowhere, wait in one retire proposal. Approving can leave chosen notes as history, and a note changed after the proposal is kept. Links to retired notes become plain words. One call can approve a sync, an agent and a retire proposal and record who decided.
 
-Python, TypeScript, Java, Kotlin, C#, Go, C, C++ and mixed repositories each get a full vault with the right build and test commands. A repository in a language CodeLore has no parser for is mapped at file level, in units and folder notes. The `Build and Test` text is pinned whole.
+Python, TypeScript, Java, Kotlin, C#, Go, C, C++ and mixed repositories each get a full vault with the right build and test commands. A language without a parser is mapped at file level.
 
-Further tests guard the notes about tests (suite notes, the Testing note, `Tested by`, and when an explanation is behind, incomplete or never explained) and the notes about CI: one note per workflow file, the guide from push to release with its diagram of events and workflows, workflow files that do not parse, hostile or very long names, and size limits. Odd file, folder and workflow names must never fail the vault linter.
+Further tests guard the notes about tests and the notes about CI (one note per workflow, the guide from push to release, unparsable files, hostile or long names, size limits). Odd names must never fail the vault linter.
 
 ## Source
 

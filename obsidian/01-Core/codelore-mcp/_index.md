@@ -4,12 +4,13 @@ tags: [moc, core, codelore-mcp]
 
 # Core / codelore-mcp — Map of Content
 
-> Notes for `codelore-mcp`: 16 concepts.
+> Notes for `codelore-mcp`: 17 concepts.
 
 ## Notes
 
 - [[Bridge]] — `Bridge` struct defined in `codelore_mcp::bridge` with 3 methods.
 - [[Bridge Module]] — the bridge: its backend connection, the check that runs before every tool call, and the answers it gives to a refused one.
+- [[Build Module (codelore-mcp)]] — embeds the icon and the version information in the Windows program.
 - [[ChangeParams]] — `ChangeParams` struct defined in `codelore_mcp::params`.
 - [[ClaimIds]] — the agent ids this bridge lists notes under.
 - [[Claims Module (codelore-mcp)]] — the ids this bridge lists notes under, and the notes each id holds.

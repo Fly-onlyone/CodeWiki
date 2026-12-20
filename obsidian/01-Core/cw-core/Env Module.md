@@ -78,7 +78,9 @@ cargo test -p codelore --test proposals_cli
 
 The tests in this file promise: the new name wins over the old; the old one works alone; an empty value counts as unset under both names; a full name falls back only when it is CodeLore's; only the value `1` marks a legacy launch; the name that set a value is the one reported; a started program loses every variable under either prefix, case-insensitively; the scratch roots are set and `HOME` and `USERPROFILE` are not; and the plugin name follows the launch.
 
-The test files of the `codelore` and `codelore-mcp` crates use `remove_own_in` for every program they start. They show it works as a whole: the folder-roots test proves a started program moves only the old folders inside the roots it was given. Nothing tests `var_os` against the real environment, or what happens with a name that is not valid Unicode.
+The other test files use the module as a tool, not as the thing under test. The CLI, hook and bridge tests start the real programs through `remove_own_in`, so no variable of the developer's machine reaches them, and then set their own data folder. Two behaviours rest on it. The folder-roots test proves a started program moves only the old folders inside the roots it was given. The hook tests start a session with `CODELORE_LEGACY` set and check that the old plugin gets the old plugin's agent and tool names and a notice, and that a session without it gets neither.
+
+Nothing tests `var_os` against the real environment, or what happens with a variable name that is not valid Unicode. The hook helpers do not prove that a test forgot to set a variable it needs: an unset one just reads as the default.
 
 ## Gotchas
 

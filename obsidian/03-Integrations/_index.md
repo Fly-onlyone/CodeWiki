@@ -10,7 +10,7 @@ tags: [moc, integration]
 
 - [[axum]] — external crate `axum`, imported by 4 source files.
 - [[gpui_kit]] — external crate `gpui_kit`, imported by 21 source files.
-- [[gpui_mui]] — external crate `gpui_mui`, imported by 4 source files.
+- [[gpui_mui]] — external crate `gpui_mui`, imported by 5 source files.
 - [[rmcp]] — external crate `rmcp`, imported by 10 source files.
 - [[rusqlite]] — external crate `rusqlite`, imported by 3 source files.
 - [[semver]] — external crate `semver`, imported by 3 source files.

@@ -70,13 +70,13 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests run discovery through full syncs. They check that a React project resolves its imports through `tsconfig` aliases, that a pnpm workspace gets a unit per package, that a Python source layout without init files is one unit, that an explained Python module survives a change of its module path, and that notes follow their unit when its folder changes. The explained-note tests build on the units this module finds.
+The pipeline tests in `crates/cw-wiki/tests/pipeline/js_python_units.rs` run discovery through full syncs. They check that a React project resolves its imports through `tsconfig` aliases and becomes one unit named by its `package.json`, that a pnpm workspace gets a unit per package, that a Python source layout without init files is one unit named by its build file, that an explained Python module survives a change of its module path, and that notes follow their unit when its folder changes. The explained-note tests in `crates/cw-wiki/tests/pipeline/explained.rs` build on the units this module finds, in a Rust fixture where units come from the scanner's crates.
 
 The hook and plugin tests of `codelore` only reach it by running the real program on small demo repositories (the hook tests) or by reading plugin files (the plugin tests), and they check nothing about units. The briefing tests and the explanation tests use small fixtures in the same way.
 
-The test map tests in this crate also depend on discovery, since test commands name a package, project or module that discovery found, but they are not listed as tests of this module.
+The tests inline in the units module cover the other languages, and the test map tests also depend on discovery, but they are not listed as tests of this module.
 
-Not pinned down: Go workspaces and C targets are covered only broadly, and the naming collision step `unique_name` has no test I could name.
+Not pinned down by the files above: Go workspaces, C targets and the naming collision step `unique_name` have no case in them.
 
 ## Gotchas
 

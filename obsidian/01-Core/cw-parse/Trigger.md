@@ -52,11 +52,13 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The parser tests in `crates/cw-parse/src/actions/tests.rs` guard the three shapes of `on:` (a string, a list, a mapping), the filters and the cron schedule, and the input and secret names of dispatch and call events. They also guard that no value of `with` or `secrets` is kept, and that an input's default value never reaches the output.
+The parser tests in `crates/cw-parse/src/actions/tests.rs` guard the three shapes of `on:` (a string, a list, a mapping), the filters and the cron schedule, and the input and secret names of dispatch and call events. A filter key outside the seven is shown to be dropped. They also guard that no value of `with` or `secrets` is kept, and that an input's default value never reaches the output.
 
 One test pins how the key `on` is read: the plain key, the quoted key and the key `true` all give the same event, and the parser, with its default options and with strict booleans, keeps `on` as text. If a parser upgrade went back to reading `on` as a boolean, the plain case would still pass through the `true` fallback, but this test would flag the change.
 
-The other test files that reach this type run a scan or the binary and do not check the shape of a trigger. The briefing, health, pipeline and explanation tests scan fixtures with no workflow file. The hook tests start the binary on small projects with none either. The plugin tests in `crates/codelore/tests/plugins.rs` read the plugin files: they check the skill's text about CI notes, not what `parse_workflow` returns. A filter on an event outside the list of filter keys is silently left out, and one parser test uses such a key (`other`) to show it is dropped. An input or secret listed under an event other than dispatch and call has no check.
+The other test files that reach this type run a scan or the binary and do not check the shape of a trigger. The hook tests start the binary on small projects with no workflow file. The plugin tests in `crates/codelore/tests/plugins.rs` read the plugin files: they check the skill's text about CI notes, not what `parse_workflow` returns. The pipeline tests of `cw-wiki` show triggers only as they appear in a rendered note.
+
+Left unprotected: an input or secret listed under an event other than dispatch and call, and an event whose value is not a mapping, beyond the plain forms.
 
 ## Gotchas
 

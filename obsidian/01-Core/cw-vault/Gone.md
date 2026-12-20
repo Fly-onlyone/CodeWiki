@@ -69,11 +69,11 @@ The pipeline tests in `crates/cw-wiki/tests/pipeline/moves_and_gone.rs` drive th
 - Written work waits as `Uncommitted` until the deletion is committed, and returns to normal when the file comes back.
 - Once the deletion is committed, a hand-edited note goes. An explained note is never deleted by a sync: it waits as `Pending` in one retire proposal, and approving it deletes the note and its pictures.
 - A note edited after the last commit stays as `Unsaved`, and becomes `Pending` once committed.
-- A type that moves between crates carries its explanation. When the move is ambiguous, the old note is kept as `Unsaved`.
+- When a type moves between crates, its explanation moves with it. When the move has two possible ends, the old note is kept as `Unsaved` and nothing is carried.
 
 The API tests check that a retire proposal is approved with chosen notes left out, and that a line of a newer kind in `notes.jsonl` does not hide the other notes. The briefing test checks that a note waiting to be retired is not counted as a note of the wiki, is read as gone, and gives one drift finding. The explanation tests do not set or check `Gone`; they reach it only through the entries they load and save.
 
-Unprotected: that each value is shown the same way everywhere, and `History` after a rejected retire proposal, which no test here sets directly. A new fifth value would load and save fine and fall into no branch of the tests until someone adds one.
+Unprotected: that each value is shown the same way everywhere, and `History` after a rejected retire proposal, which no test here sets directly. A fifth value would load and save fine and fall into no branch of the tests until someone adds one.
 
 ## Gotchas
 

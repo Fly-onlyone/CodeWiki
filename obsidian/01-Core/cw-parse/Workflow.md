@@ -60,9 +60,9 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests inline in `crates/cw-parse/src/actions.rs` (kept in `crates/cw-parse/src/actions/tests.rs`) build a `Workflow` from small YAML texts and compare its fields. They hold that the order of triggers and jobs follows the file, that a problem leaves every other field empty and never quotes the file, that no value of `env`, `with` or `secrets` appears in the result, and that a file over the size limit, one with an alias bomb, or one nested too deep gives a problem quickly. The working directories of the workflow, a job and a step are kept as written.
+The tests in `crates/cw-parse/src/actions/tests.rs` build a `Workflow` from small YAML texts and compare its fields. They hold that the order of triggers and jobs follows the file, that a problem leaves every other field empty and never quotes the file, that no value of `env`, `with` or `secrets` appears in the result, and that a file over the size limit, one with an alias bomb, or one nested too deep gives a problem quickly. The working directories of the workflow, a job and a step are kept as written. One test reads a typical pair of real-looking workflows end to end.
 
-Some of the listed test files only share the name or scan a repository without a workflow. In `crates/codelore/tests/plugins.rs` and the explanation tests, `Workflow` is the kind of a wiki note (`NoteKind::Workflow`), not this struct. `plugins.rs` checks that the plugin's skill describes the three sections an agent writes in a CI note (`What it checks`, `When it fails`, `Run it locally`) and the rule about secrets. The hook tests in `crates/codelore/tests/hook.rs` start the binary on small projects with no workflow file. The briefing, health, pipeline and explanation tests scan fixtures with none, so they only run a scan that yields an empty list. None of these check what `parse_workflow` returns.
+Some of the listed test files only share the name. In `crates/codelore/tests/plugins.rs` and the explanation tests, `Workflow` is the kind of a wiki note (`NoteKind::Workflow`), not this struct. `plugins.rs` checks that the plugin's skill describes the three sections an agent writes in a CI note and the rule about secrets. The hook tests in `crates/codelore/tests/hook.rs` start the binary on small projects with no workflow file. The workflow tests of `cw-wiki` show a `Workflow` only as the note rendered from it.
 
 Left unprotected: how another crate uses a `Workflow` field it does not render, and any new field a later change adds, until a test names it.
 
@@ -71,7 +71,7 @@ Left unprotected: how another crate uses a `Workflow` field it does not render, 
 - A `Workflow` with a `problem` is the whole result for that file. Do not read its empty lists as "this workflow has no jobs".
 - An alias copies a scalar to every place that uses it. A value of `env:` aliased into `name:` shows in the name.
 - `working_directory` is the default of the workflow only. A job and a step have their own, each as written.
-- The type is serialized into the index, so a field added to it needs a default for an index written by an older build.
+- The key `on` is looked up first, then the key `true`; a file with neither has no triggers and no problem.
 
 ## See also
 

@@ -8,7 +8,7 @@ tags: [moc, core, cw-client]
 
 ## Notes
 
-- [[Backend]] — `Backend` struct defined in `cw_client` with 31 methods.
+- [[Backend]] — `Backend` struct defined in `cw_client` with 33 methods.
 - [[cw-client]] — client for the CodeLore backend: discovery, autostart and HTTP calls.
 - [[Local Module]] — the backend on this machine: whether it runs, starting one, and stopping one that hung or was replaced.
 - [[Remote Module]] — A backend on another machine, or in Docker, that the user chose in the app instead of naming it with `CODELORE_URL`.

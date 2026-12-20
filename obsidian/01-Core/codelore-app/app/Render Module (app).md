@@ -16,15 +16,15 @@ This file draws every frame of the app's window. It lays out the body (sidebar, 
 
 ## How it works
 
-`render` runs once per frame in this order. `start_frame` picks the diagram palette from the theme and redraws diagram pages when the palette or scale changed. It returns focus to the app when a layer closed, and carries out start arguments such as a palette query, an edit or a command. `sync_frame` then lets the views read what they need: the settings, the note's view, find, the outline, the zoom, the glass levels and the panes' slide. A zoom change closes every menu, since menus hang from where their button was.
+`render` runs once per frame in this order. `start_frame` picks the diagram palette from the theme and redraws diagram pages when the palette or scale changed. It returns focus to the app when a layer closed, or when Home was left with its search field still focused, and carries out start arguments such as a palette query, an edit or a command. `sync_frame` then lets the views read what they need: the settings, the note's view, find, the outline, the zoom, the glass levels and the panes' slide. A zoom change closes every menu, since menus hang from where their button was.
 
 `sync_frame` also decides `details_make_way`: on the review page, when the details pane would leave the open proposal too little room, the details step aside, though the user's choice to show them is kept. From that it works out `pane_width`, the centre pane's width.
 
-The layers (palette, theme menu, recent menu, diagram viewer) each use a `Presence` so they stay drawn while they fade out. The settings select list, the context menu, the search suggestions and the toasts are drawn when they are open. `body` builds the layout. Pages that fill the window (Home, settings, early messages) have no chrome. Other pages get a sidebar and details pane that slide, with the toolbar, busy line, tabs and page between them.
+The layers (palette, theme menu, recent menu, diagram viewer) each use a `Presence` so they stay drawn while they fade out. The settings select list, the context menu, the search suggestions and the toasts are drawn when they are open. `body` builds the layout. `fills_window` is true for Home, settings and the early messages: they have no sidebar, toolbar or tabs, but keep the busy bar and the reconnect banner. Other pages get a sidebar and details pane that slide, with the toolbar, busy line, tabs, banner and page between them.
 
-The root gets the app's `shortcuts`. `root_keys` handles Escape, Up and Down for whichever layer is on top, and closes the find bar on Escape when nothing else took it. `finish_frame` clears the shell's slots for a page, margins or pane that this frame did not place.
+The root gets the app's `shortcuts`. `root_keys` handles Escape, Up and Down for whichever layer is on top. `finish_frame` clears the shell's slots for a page, margins or pane that this frame did not place.
 
-`title_bar` is drawn by the shell, not by the view. It shows the logo, `window_title` and a zoom chip. On a light theme the pale logo tile gets a thin ring, or it would lose its edge.
+`title_bar` is drawn by the shell, not by the view. It shows the logo, `window_title` and a zoom chip.
 
 ## Items
 

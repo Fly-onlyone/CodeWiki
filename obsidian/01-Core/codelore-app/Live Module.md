@@ -73,6 +73,7 @@ Submodules: [[Home Module]].
 - [[codelore-app]] — from `agent_view_notice`, `connect`, `details`, `filter_notes`
 - [[Suggestions]] — from `Suggestions`, `chosen`, `groups`, `show`
 - [[Review View Module]] — from `empty_review`
+- [[Suggest Module]] — from `fit`
 
 ## Tested by
 

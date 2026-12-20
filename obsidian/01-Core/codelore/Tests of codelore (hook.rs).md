@@ -14,9 +14,9 @@ These tests run the real `codelore hook` command the way Claude Code and Codex r
 - **The session briefing** is facts or an order, by case. A fresh Claude Code session is told to launch `codelore:note-writer`, a Codex session to use the `write-notes` skill, and a session of the old plugin gets the old names plus a one-line notice of the rename. Resumed, compacted, forked and plan-mode sessions, the auto-explain switch off, and linked worktrees get the facts only.
 - **Folders closed to agents** (`agents-off.json`) get no briefing, card or order, also through a parent, a child or a broken list.
 - **Cards before an edit:** the first edit of a file quotes its note once per agent and session, at most 2000 characters and three cards in a call, then one line each after fifteen. The first search gets a reminder of the search tools once.
-- **Other projects:** a file in another project with a wiki gets a facts-only briefing once, never an order.
+- **Other projects:** a file in another project with a wiki gets a facts-only briefing once, never an order. A path on another machine is never looked up.
 - **End of a turn:** one sync order for each commit of code, never twice, never for ignored files, uncommitted changes or a first wiki.
-- **The backend** is asked for importers within a short budget and is never started by a hook.
+- **The backend** is asked for importers within a short budget, is never started by a hook, and a backend on another machine is never called.
 - **The log** holds numbers and no text.
 
 ## Source
@@ -31,7 +31,7 @@ These tests run the real `codelore hook` command the way Claude Code and Codex r
 
 The helpers live in `crates/codelore/tests/hook.rs`; the four modules in `crates/codelore/tests/hook/` use them through `use super::*`.
 
-`bin()` builds the binary's command with every CodeLore variable removed from the environment (`remove_own_in`, with a scratch roots folder), so the machine's settings never leak in. Each test gets its own temporary data folder through `CODELORE_DATA_DIR`. `hook_run` pipes a JSON input to the hook's standard input, then requires success and an empty standard error.
+`bin()` builds the binary's command with every CodeLore variable removed from the environment (`remove_own_in`, with a scratch roots folder), so the machine's settings never leak in. Each test gets its own temporary data folder through `CODELORE_DATA_DIR`. `hook_run` writes the JSON input to a temporary file and gives that file to the hook as standard input, then requires success and an empty standard error. A file is used and not a pipe because the hook gives its input one second from its own start, and a pipe write delayed on a loaded machine could miss it.
 
 Projects are made two ways: `project_with_wiki` runs `codelore init` on a tiny crate, and `hand_made(n)` writes `n` notes and a `notes.jsonl` by hand, so card text is known exactly. `project_in_git` also commits and syncs, for the turn-end tests.
 
@@ -74,11 +74,12 @@ Run one test with `cargo test -p codelore --test hook <name>`.
 
 - Tests that check the backend's answer set `CODELORE_HOOK_BACKEND_MS` to 10 seconds. The default wait of 300 ms is missed on a busy machine and the card then comes without the importers.
 - The timing tests compare the hook's own logged milliseconds, not the process time, because starting the program can take seconds on a loaded machine. `warm_up` runs the binary once first.
+- The bounds are loose on purpose: the unreachable-host test allows 15 seconds, and the open-stdin test allows 30 seconds, so a failure there means a hang or a real lookup, not a slow machine.
 - `assert_no_backend_started` sleeps a second, so a few tests are slow.
 - Worktree tests call `git` and need it installed.
 - `a_saved_backend_on_this_machine_is_asked` runs on Windows only, because it stores the token with DPAPI.
 - The stand-in listens on IPv4 only, so a test must not name `localhost`.
-- Two tests hold a pipe or a long input open and rely on a 30 second deadline: a failure shows as a hang first.
+- The test of a very long write feeds the hook through a real pipe from a writer thread, on purpose, to check that the hook reads the input to its end.
 
 ## See also
 

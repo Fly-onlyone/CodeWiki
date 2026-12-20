@@ -67,13 +67,13 @@ The inline tests hold the spelling of the commands for each manager:
 
 - a script runs the way each of npm, pnpm, yarn and bun runs one, for the root package, for a workspace member (the filter form, with a scoped name in quotes) and for a package in a folder (`--prefix` for npm, a change of folder for the others);
 - an install follows the lock file, in the folder that holds it: `npm ci`, a frozen pnpm or bun install, `yarn install --immutable` for berry;
-- a program runs through the manager's own exec form, and the answer is nothing for a bun workspace member.
+- a program runs through the manager's own exec form, for the root, for a member and for a plain package in a folder, and the answer is nothing for a bun workspace member.
 
-The pipeline tests check the same strings from the other end. They build pnpm, yarn classic, yarn berry and bun repositories with lock files and compare the commands the operations note prints, including the pnpm filter with a quoted scoped name, and that a binary `bun.lockb` gives a plain `bun install`.
+The pipeline tests in `crates/cw-wiki/tests/pipeline/js_python_units.rs` check the same strings from the other end. They build pnpm, yarn classic, yarn berry and bun repositories with lock files and compare the commands the operations note prints, including the pnpm filter with a quoted scoped name, and that a binary `bun.lockb` gives a plain `bun install`.
 
-The hook, plugin, briefing, explanation and fixture-based pipeline tests in the other suites reach this code only as part of generating a wiki. They check session briefings, plugin files, submit answers and note weaving, and assert no command from this module.
+The hook, plugin, briefing, explanation and other pipeline tests reach this code only as part of generating a wiki. They check session briefings, plugin files, submit answers and note weaving, and assert no command from this module.
 
-Unprotected: a workspace member without a name, npm with a nested folder together with an exec, and a repository with two lock files have no case I could find. Whether a printed command really runs under the manager is not tested: the tests compare text only.
+Unprotected: a workspace member without a name, and a repository with two lock files, have no case I could find. Whether a printed command really runs under the manager is not tested: the tests compare text only.
 
 ## Gotchas
 

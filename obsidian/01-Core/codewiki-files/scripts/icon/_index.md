@@ -8,7 +8,7 @@ tags: [moc, core, icon]
 
 ## Notes
 
-- [[Icon Folder]] — PowerShell source folder `scripts/icon` of `CodeWiki` with 5 source files, mapped at file level.
+- [[Icon Folder]] — PowerShell source folder `scripts/icon` of `CodeWiki` with 6 source files, mapped at file level.
 
 ## See also
 

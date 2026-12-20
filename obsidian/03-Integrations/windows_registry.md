@@ -31,7 +31,7 @@ The [[Identity Module]] writes `DisplayName` and `IconUri` under the key for the
 
 The [[Apps Entry Module]] opens the setup program's uninstall key and sets `DisplayVersion`.
 
-The [[Legacy Entries Module]] runs `migrate_installed` at start, once the app runs from an installation and `codelore-app.exe` is in its folder. It moves the `Run` value, removes the old notification identity `CodeWiki.App` (or `CodeWiki.App.Dev`), moves the Start Menu shortcut to `CodeLore.lnk`, and gives the Apps entry CodeLore's name and icon. Each step writes the new entry before it removes the old one.
+The [[Legacy Entries Module]] runs `migrate_installed` at start, once the app runs from an installation and `codelore-app.exe` is in its folder. It moves the `Run` value, removes the old notification identity `CodeWiki.App` (or `CodeWiki.App.Dev`) when its icon is a file of CodeWiki's data folder, moves the Start Menu shortcut to `CodeLore.lnk`, and gives the Apps entry CodeLore's name, icon and publisher, only when its `InstallLocation` is this installation. The shortcut and the Run value are written before the old ones are removed. `identity.rs` registers `CodeLore.App` later, before the first notification.
 
 ## Auth mode
 

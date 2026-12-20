@@ -74,7 +74,7 @@ The two tests inline in the module hold its safety promises: a list stops at twe
 
 The pipeline tests carry the rest by running real workflow files through the wiki and checking the note text: triggers, jobs and links, an unreadable file that still gets a note, hostile names that do not break the lint, a workflow with thousands of names, many workflows in the guide, and a diagram that leaves out what does not fit. Events that start the same workflows form one node of the guide.
 
-The health, agent-docs, decisions and explained-note tests only meet the module through a whole run, on fixtures that mostly have no workflow files, and do not check its text.
+The health, agent-docs, decisions, explained-note and moves tests only meet the module through a whole run, on fixtures that have no workflow files, and do not check its text.
 
 Left unprotected: the exact wording of a job bullet when several facts combine, and which note a target links to when a file has several candidates.
 

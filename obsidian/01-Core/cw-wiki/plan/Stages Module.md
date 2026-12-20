@@ -70,7 +70,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests run full plans over fixture repositories in many languages and read the notes that come out. They check that an explained note keeps its place when ranking would drop it (the pinned ids), that notes follow their unit when its folder changes, and that suite and testing notes appear beside their unit. The explained-note tests build their explanations by hand and then check that the plan, the proposals and the behind marks still agree. Workflow notes appear only when a repository has workflow files, and a repository without them keeps its earlier notes.
+The pipeline tests run full plans over fixture repositories in many languages and read the notes that come out. They check that an explained note keeps its place when ranking would drop it (the pinned ids), that notes follow their unit when its folder changes, and that suite and testing notes appear beside their unit. The explained-note tests build their explanations by hand and then check that the plan, the proposals and the behind marks still agree. The moves tests plan a type or module in a new crate or a renamed package and check that the old note is matched to the new plan, or leaves, as the case may be; they show the plan's output only through where notes end up. Workflow notes appear only when a repository has workflow files, and a repository without them keeps its earlier notes.
 
 The health test plans a small two-crate fixture and reads the unit note, so it shows that a unit note exists and carries its crate comment. It checks nothing about ranking.
 

@@ -33,6 +33,7 @@ The argument list is declared with `clap` in this crate's root. The work of each
 Modules:
 
 - [[Agents Module]] — `codelore agents`: the folders kept from coding agents.
+- [[Build Module (codelore)]] — embeds the icon and the version information in the Windows program.
 - [[Commands Module (codelore)]] — one handler for each subcommand that works on a repository, and the dispatch to them.
 - [[Hook Module]] — the three hooks of a coding agent's lifecycle, `codelore hook ...`, and what they share.
 - [[Serve Module]] — `codelore serve`: run the backend HTTP server.
@@ -82,6 +83,7 @@ Only a few tests sit inside this file. The crate's own test files run the real b
 - `serve` is the only command that sends error reports; a command that fails prints one line to standard error.
 - The legacy-folder rename runs before argument parsing, so even `--help` can move folders.
 - `sentry-test` is hidden from help and fails unless error reports are on.
+- The Windows icon comes from a build script that reads files of the `codelore-app` crate; the `embed-resource` build dependency is the same one the app uses.
 
 ## See also
 

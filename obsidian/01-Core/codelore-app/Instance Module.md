@@ -54,6 +54,7 @@ And 7 more items.
 ## Depends on
 
 - [[Startup Module]] — uses `Launch`, `named_repo`
+- [[Connect Module]] — uses `finish`
 - [[Diagrams Module]] — uses `store`
 - [[Icons Module]] — uses `load`
 - [[Prefs Module]] — uses `dir`

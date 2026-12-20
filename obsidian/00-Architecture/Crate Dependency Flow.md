@@ -101,11 +101,11 @@ The middle layer holds the engine. [[cw-server]] is the HTTP API of the backend.
 
 The bottom layer is [[cw-core]]: shared identifiers, hashing, configuration and errors. Thirteen crates use it. [[cw-mermaid]] and [[openui-lang]] have no workspace dependencies.
 
-The app's UI comes from crates.io, so the diagram shows no arrow to it. `crates/codelore-app/Cargo.toml` pins `gpui-kit` to exactly 1.0.0, which runs on Zed's published GPUI 0.3.0. It takes `gpui-mui` 0.3.1, the Material UI port, which `crates/codelore-app/src/mui.rs` re-exports as `crate::mui`. `gpui-mui` pulls in `gpui-kinetic` 0.2.1 for springs and entrances. The app's glass, brand colors, name and logo reach `gpui-mui` at run time.
+The app's UI comes from crates.io, so the diagram shows no arrow to it. `crates/codelore-app/Cargo.toml` pins `gpui-kit` to exactly 1.0.0, which runs on Zed's published GPUI 0.3.0, and takes `gpui-mui` 0.3.1, the Material UI port, which `crates/codelore-app/src/mui.rs` re-exports as `crate::mui`.
 
 The app and the MCP bridge do not link the engine. Both reach the backend through [[cw-client]]. [[cw-telemetry]] gives the programs and the server opt-in error reports. The app also uses [[cw-update]] for self-update, [[cw-mermaid]] for diagrams and [[openui-lang]] for model-written UI, which [[cw-illustrate]] uses too.
 
-The diagram leaves out dev-dependencies.
+The diagram leaves out dev-dependencies and build-dependencies. The app, `codelore`, `codelore-mcp` and `legacy-names` each use `embed-resource` in a build script to give their Windows programs an icon. The last three read that icon and a helper from the app's `resources` folder by path, so they depend on that folder without depending on the crate.
 
 ## Depends on
 
@@ -138,10 +138,11 @@ The diagram leaves out dev-dependencies.
 - A change to the controls or the motion is made in the `gpui-mui` or `gpui-kinetic` repository and released there. The app takes it by raising the `gpui-mui` version. A weekly check keeps one issue open while crates.io holds a newer `gpui-kit`, `gpui-mui` or `gpui-kinetic` than the lock file. See [[From Push to Release]].
 - The workspace needs Rust 1.100, because GPUI 0.3.0 calls `str::trim_prefix`.
 - The root `Cargo.toml` patches `gpui-base` to `vendor/gpui-base`: version 1.0.0 plus a few additions. Drop or re-patch it when `gpui-kit` is bumped.
-- A dependency with both a path and a version must keep that version equal to the target crate's own (0.11.0 now, the workspace version). Raise them together.
-- [[cw-mermaid]] has one dependency, `merman`, with default features off on purpose: they pull in the EPL-2.0 ELK layout. Without `system-fonts` every PNG render fails.
+- A dependency with both a path and a version must keep that version equal to the target crate's own (0.11.0 now). Raise them together.
+- [[cw-mermaid]] has one dependency, `merman`, with default features off on purpose: they pull in the EPL-2.0 ELK layout.
+- The icon build scripts of `codelore`, `codelore-mcp` and `legacy-names` break if `crates/codelore-app/resources` moves.
 - [[legacy-names]] is not published. Its three program names are the ones an installed CodeWiki 0.10 knows, so do not rename them.
-- `windows` and `windows-sys` are 0.101 across the app, [[cw-core]], [[cw-client]] and [[cw-vault]]; `windows-registry` 0.6 is shared by the app and [[cw-update]]. Keep them in line.
+- `windows` and `windows-sys` are 0.101 across the app, [[cw-core]], [[cw-client]] and [[cw-vault]]; keep them in line.
 
 ## See also
 

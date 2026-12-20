@@ -75,9 +75,9 @@ The unit tests inside `crates/cw-core/src/settings.rs` reach `Settings` through 
 - On Windows a saved secret is stored encrypted with its hint and read back; it is not readable as a plain value.
 - The retired writer sections are removed from the file, and the file is not written when none are there.
 
-The server tests in `crates/cw-server/tests/api/settings.rs` add a view from outside: a saved value reads back as saved, a null or blank value clears it so the default shows again, a field that is not named stays, and a change that is refused (unknown setting, wrong type, a bad address) changes nothing. A saved API key is neither returned nor written in plain text; this test runs on Windows only.
+The server tests in `crates/cw-server/tests/api/settings.rs` add a view from outside: a saved value reads back as saved, a null or blank value clears it so the default shows again, a field that is not named stays, and a change that is refused (unknown setting, wrong type, a bad address) changes nothing. A saved API key is neither returned nor written in plain text; that test runs on Windows only.
 
-The hook suite, the agents test, the folder roots test and the `codelore-mcp` stdin test only start the real programs on a temporary data folder and do not check settings.
+The hook, agents, folder-roots and `codelore-mcp` stdin tests only start the real programs on a temporary data folder and do not check settings.
 
 Left unprotected: that `put` replaces a section that is not an object, and that `secret` gives `None` for a plain setting.
 

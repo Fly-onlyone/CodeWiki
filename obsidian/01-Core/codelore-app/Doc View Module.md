@@ -67,8 +67,8 @@ Submodules: [[Controls Module]], [[Table Module]].
 - [[Reading Module]] — uses `WIDE_MEASURE`, `gutter`, `link_hover`
 - [[Doc]] — uses `Doc`, `heading`, `new`
 - [[Icons Module]] — uses `LOGO`, `color`
+- [[Connect Module]] — uses `finish`
 - [[Connection Module]] — uses `reset`
-- [[Entrances Module]] — uses `STAGGER_CAP`
 
 ## Used by
 

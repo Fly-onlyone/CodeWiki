@@ -64,8 +64,8 @@ And 16 more items.
 
 ## Depends on
 
-- [[Backend]] — uses `answers`, `authorized`, `connect`, `decide_proposals`
-- [[Local Module]] — uses `ASK_CONNECT_TIMEOUT`, `ASK_TIMEOUT`, `Presence`, `Probe`
+- [[Backend]] — uses `answers`, `ask_shutdown`, `connect`, `decide_proposals`
+- [[Local Module]] — uses `ASK_TIMEOUT`, `Presence`, `Probe`, `Process`
 - [[Remote Module]] — uses `Remote`, `forget_in`, `normalized`, `save_in`
 - [[Starts]] — uses `Starts`, `child_alive`, `end_child`, `notice_published`
 - [[Logs Module]] — uses `current_level`, `flush`, `init`, `path`
@@ -77,7 +77,7 @@ And 16 more items.
 
 - [[codelore-app]] — from `backend_to_stop`, `connect`, `connect_remote`, `diagram_stage`
 - [[Local Module]] — from `a_backend_still_starting_holds_up_a_start_however_long_it_takes`, `a_backend_that_ends_unanswered_while_waited_for_is_replaced_once`, `a_backend_that_finds_the_lock_held_hands_over_to_the_holder`, `a_backend_that_listened_and_is_silent_now_is_waited_for_until_it_ends`
-- [[Backend]] — from `Backend`, `answers`, `busy_after`, `connect`
+- [[Backend]] — from `Backend`, `answers`, `ask_shutdown`, `busy_after`
 - [[codelore-mcp]] — from `decide_proposal`, `get_architecture`, `get_blast_radius`, `get_context`
 - [[Review Module]] — from `a_decided_retire_proposal_is_told_in_its_own_words`, `an_approval_names_the_notes_it_wrote`, `decided_notices`, `failed`
 - [[Live Module]] — from `plain_snippet`, `symbol_page`, `without_title`
@@ -86,7 +86,7 @@ And 16 more items.
 
 ## Tested by
 
-40 tests inline in the crate's source files.
+43 tests inline in the crate's source files.
 
 - [[Tests of cw-client]]
 
@@ -118,8 +118,9 @@ What they leave unprotected: spawning the real `codelore serve`, the missing con
 - `check_remote` needs a token: passed in, or saved for the same address.
 - `is_loopback_url` only reads the address text; it looks nothing up, so a name that points to this machine but is not `localhost` does not count as loopback.
 - Error answers are not turned into transport errors. The agent is built with `http_status_as_error(false)` so the JSON message reaches the caller.
-- `shutdown` gives up connecting after 100 ms. That is enough for a backend on this machine that runs, and a refused connection must not hold the app's quit.
-- Log only what `noted` logs. The HTTP client's own Debug lines hold the full address, the token and the bytes sent; `cw_core::logs` drops every Debug and Trace line of other crates for that reason.
+- `shutdown` gives up connecting after 100 ms. A refused connection must not hold the app's quit.
+- `health` gives a loopback address one second to connect. A timeout there counts as refused, so a backend on this machine is not called silent just because Windows is slow to refuse.
+- Log only what `noted` logs. `cw_core::logs` drops every Debug and Trace line of other crates, because the HTTP client's own lines hold the full address and the token.
 
 ## See also
 

@@ -16,13 +16,11 @@ This file holds the app's popup menus: the theme menu, the Open recent menu and 
 
 ## How it works
 
-Each menu has an open flag, a highlighted row and its own focus handle. Opening one first closes the palette and the other menus, so only one layer is open. A menu closes when its focus handle loses focus (Tab, for example), and then `restore_focus` is false because the focus already went elsewhere.
+Each menu has an open flag (or, for the right-click menu, a stored target), a highlighted row and its own focus handle. Opening one closes the palette and the other menus. A menu closes when its focus handle loses focus (Tab, for example), and then `restore_focus` is false because the focus already went elsewhere.
 
-`theme_menu_view` hangs the menu under the toolbar's theme button. On a page that fills the window there is no toolbar, so it hangs from the top right corner under the title bar. It splits themes into Dark and Light sections and builds each row with `theme_menu_item`.
+`theme_menu_view` hangs the menu under the toolbar's theme button. On a page that fills the window there is no toolbar, so it hangs from the top right corner under the title bar. It splits themes into Dark and Light sections and builds each row with `theme_menu_item`. `recent_menu_view` lists projects from `recent_menu_rows`, then an Open folder row, and draws nothing on a page that fills the window. `recent_menu_entries` takes the recent paths, keeps those that are registered, drops the open project, and stops at the tray's row count.
 
-`recent_menu_view` lists projects from `recent_menu_rows`, then an Open folder row. `recent_menu_entries` takes the recent paths, keeps those that are registered, drops the open project, and stops at the tray's row count.
-
-`context_items` decides the rows for a tab or a note. `run_context_command` runs one: close tabs, open in a new tab, reveal in the sidebar, or copy the note's file path. `reveal_note` opens the sidebar and folder, empties a filter that may hide the note, and `follow_reveal` keeps scrolling to the row while its folder opens.
+`context_items` decides the rows for a tab or a note. For a tab they are the closing rows from [[Tab Ops Module]], then Reveal in sidebar and Copy note path when the tab shows a note. For a note they are Open in new tab (when tabs are on) and Copy note path. `run_context_command` runs one. `note_secondary` and `tab_secondary` turn a right press into the menu and a middle press into a new tab or a closed tab. `reveal_note` opens the sidebar and folder, empties a filter that may hide the note, and `follow_reveal` keeps scrolling to the row while its folder opens, for a short time that follows the motion setting.
 
 ## Items
 
@@ -51,8 +49,9 @@ No test file reaches this code within three steps.
 - A right-click on a target with nothing to offer opens no menu.
 - Copy path strips the Windows `\\?\` prefix so the pasted path is usable.
 - Middle click closes a tab, and opens a sidebar note in a new tab only when tabs are enabled.
-- Opening one menu while another is open must close the other, or two layers would fight for focus.
+- Opening the theme menu closes the Open recent menu and the other way round, but `open_context_menu` closes only the theme menu and the palette. Keep that in mind when adding a menu, or two layers may fight for focus.
 - The Open recent list is capped at the tray's row count so the two lists agree.
+- `follow_reveal` asks for another frame itself. Without that GPUI would skip the frame and the list would show its old place.
 - No test file reaches this code through the index, although tests of `recent_menu_entries` sit in the app's own test file.
 
 ## See also

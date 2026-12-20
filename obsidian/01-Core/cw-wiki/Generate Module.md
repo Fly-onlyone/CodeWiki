@@ -18,19 +18,20 @@ This is the engine that turns scanned code into a vault of notes. It runs the sa
 
 `generate_with` does these steps in order.
 
-- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know, with their kind from file name or tags.
+- Load the manifest. `adopt_existing` registers Markdown notes on disk the manifest does not know.
 - Ask the plan module which notes should exist. Files covered by adopted notes get no new notes.
-- Follow subjects. `carry` gives a note whose type, module or pattern moved to the new planned note. It takes the new file name only if no other note has that name, compared without case. Notes also move into the folder of a renamed unit.
-- Freeze names: existing notes keep their paths, new notes get a free name from the registry.
+- Follow subjects. `carry` gives a note whose type, module or pattern moved to the new planned note, and returns the renames it made. A moved note takes the new file name only if no other note has it, compared without case. A note named after its old package takes the name its new place gives.
+- Freeze names: existing notes keep their paths, new notes get a free name.
 - Judge hand-written notes with `gone::cited` and `gone::dangling`. Gone notes are queued in one retire proposal. A run deletes none.
-- Render every draft and lint it in strict mode. Any lint error aborts the run. Warnings do not; the `Report` counts them for each rule.
+- Render every draft and lint it in strict mode. A lint error aborts the run; warnings do not, and the `Report` counts them by rule.
+- `renamed_links` turns the renames into new link targets. A link an agent wrote to a moved note is pointed at its new name, and a link to a removed note becomes plain words.
 - For each planned note, hash the draft with the template version. A new note is written. A known note goes through `lifecycle::state` and `lifecycle::action`: keep, merge, propose or regenerate. A merge keeps the agent's sections and pictures, except that a note no test reaches loses `What the tests protect`.
-- Each note records whether a test reaches it and which test files it lists. Those count as sources of the explanation.
-- Behind check: each file an explanation was written from is hashed again, and a changed or missing one puts a line in `NoteEntry::behind`. A test file listed since adds "now tests this code".
+- Each note records which test files reach it, as sources of the explanation.
+- Behind check: each file an explanation was written from is hashed again, and a changed or missing one puts a line in `NoteEntry::behind`.
 - `explanations::waits` sorts the notes into `Report::behind`, `Report::behind_edited` and `Report::incomplete`.
-- Notes CodeLore wrote whose subject is gone are removed, or kept and marked `gone`.
+- Notes whose subject is gone are removed, or kept and marked `gone`.
 
-A lap timer runs through the function. It ends with one Info line: milliseconds spent to plan, name, render and write. `scripts/sync-scale.ps1` reads this line.
+The function ends with one Info line of timings, which `scripts/sync-scale.ps1` reads.
 
 ## Items
 
@@ -94,14 +95,14 @@ The suites that list this module run the whole generator against temporary repos
 
 - A first run writes every planned note, and a second run of an unchanged repository writes nothing, a tested one included. The same test pins `TEMPLATE_VERSION` at 4 in the manifest.
 - A hand-edited note gets a proposal and is never overwritten. A rejected proposal is not made again.
-- An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A moved note keeps a name that is unique in the vault.
+- An explanation survives a sync, follows its subject when the subject moves, and is marked behind only when a file it was written from changed or went. A move with two possible ends carries nothing. A moved note never takes a name another note owns, and a note named after its old package takes the new package's name, with the links an agent wrote to it.
 - A note nobody wrote in goes with its subject. Written work waits until git holds the deletion, and an explained note waits in a retire proposal; the next sync queues no second one.
 - Notes that tests reach get their tests recorded; a listed file that stops reaching a note does not make it behind.
-- CRLF files and raw byte hashes do not cause false changes: test facts are equal for both line endings.
-- The report breaks lint warnings down by rule, and a report written before the breakdown still reads.
-- The health tests generate a vault, then change the source and check that drift is reported against it.
+- CRLF files and raw byte hashes do not cause false changes.
+- The report breaks lint warnings down by rule, and an older report still reads.
+- The health tests change the source and check that drift is reported.
 
-Left unprotected: no test aims at the rule that a style error in one draft stops the whole run, and adoption, moves and gone notes interact only in the cases the fixtures build.
+Left unprotected: the rule that a style error in one draft stops the whole run, and the wording of the summary lines.
 
 ## Gotchas
 

@@ -155,6 +155,21 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codelore::build",
+    "path": "01-Core/codelore/Build Module (codelore).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codelore_mcp::build",
+    "path": "01-Core/codelore-mcp/Build Module (codelore-mcp).md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:legacy_names::build",
+    "path": "01-Core/legacy-names/Build Module (legacy-names).md",
+    "kind": "concept"
+  },
+  {
     "id": "mod:codelore_app::bundled_themes",
     "path": "01-Core/codelore-app/Bundled Themes Module.md",
     "kind": "concept"
@@ -362,6 +377,11 @@
   {
     "id": "type:cw_core::model::Confidence",
     "path": "01-Core/cw-core/Confidence.md",
+    "kind": "concept"
+  },
+  {
+    "id": "mod:codelore_app::app::connect",
+    "path": "01-Core/codelore-app/app/Connect Module.md",
     "kind": "concept"
   },
   {
@@ -2030,6 +2050,11 @@
     "kind": "concept"
   },
   {
+    "id": "mod:codelore_app::resources::windows_resource",
+    "path": "01-Core/codelore-app/resources/Windows Resource Module.md",
+    "kind": "concept"
+  },
+  {
     "id": "integration:windows_registry",
     "path": "03-Integrations/windows_registry.md",
     "kind": "integration"
@@ -2127,6 +2152,11 @@
   {
     "id": "index:01-Core/codelore-app/live",
     "path": "01-Core/codelore-app/live/_index.md",
+    "kind": "index"
+  },
+  {
+    "id": "index:01-Core/codelore-app/resources",
+    "path": "01-Core/codelore-app/resources/_index.md",
     "kind": "index"
   },
   {

@@ -4,7 +4,7 @@ tags: [core, cw-client]
 
 # Backend
 
-> `Backend` struct defined in `cw_client` with 31 methods.
+> `Backend` struct defined in `cw_client` with 33 methods.
 
 ## What it does
 
@@ -40,6 +40,7 @@ Members:
 - `pub fn origin(&self) -> Origin` — how this client came to its backend.
 - `pub fn is_remote(&self) -> bool` — whether the backend was named, by `CODELORE_URL` or in the app's settings, rather than found or started on this machine. A named backend is not this client's to stop.
 - `pub fn shutdown(&self) -> Result<(), String>` — ask the backend to stop once its running requests are done.
+- `pub fn shutdown_within(&self, timeout: Duration) -> Result<(), String>` — `Backend::shutdown`, waiting `timeout` at most for the answer, as the app does when it quits: GPUI gives it 200 ms, and a backend that is suspended takes the connection and never answers.
 - `pub fn is_same(&self, other: &Backend) -> bool` — whether `other` is this backend: the same address and token.
 - `pub fn answers(&self) -> bool` — whether the backend still answers `/v1/health`.
 - `pub fn stop(&self) -> bool` — stop the backend and wait until it no longer answers. Returns false when it could not be asked or is still running after `STOP_TIMEOUT`.
@@ -48,14 +49,13 @@ Members:
 - `pub fn poll_status(&self) -> Result<Option<Value>, Unanswered>` — `Self::status`, saying of a backend that did not answer whether it is busy or gone, for the app's poll: a busy one is kept.
 - `pub fn get(&self, path: &str) -> Result<Value, String>` — public method, returns `Result<Value, String>`; called by `Backend::get_optional`, `Backend::poll_status`, `Backend::proposal`, `Backend::proposals` and 1 more.
 - `pub fn get_optional(&self, path: &str) -> Result<Option<Value>, String>` — `Self::get` for a route whose 404 says that what it looks for is not there, such as coverage with no report: `None` then, not an error. Any other failure is the backend's error, as with `get`.
-- `pub fn put(&self, path: &str, body: &Value) -> Result<Value, String>` — public method, returns `Result<Value, String>`.
-- `pub fn post(&self, path: &str, body: &Value) -> Result<Value, String>` — public method, returns `Result<Value, String>`; called by `Backend::decide_proposals`, `Backend::repo_id`, `Backend::review_proposal`, `Backend::shutdown`.
+- `pub fn post(&self, path: &str, body: &Value) -> Result<Value, String>` — public method, returns `Result<Value, String>`; called by `Backend::ask_shutdown`, `Backend::decide_proposals`, `Backend::repo_id`, `Backend::review_proposal`.
 - `pub fn delete(&self, path: &str) -> Result<Value, String>` — public method, returns `Result<Value, String>`.
 - `pub fn repo_id(&self, path: &str) -> Result<String, String>` — id of the repository at `path`, registering it on first use.
 - `decide_proposals` — approve (`approve` true) or reject several proposals of `repo` in one call. One result per id, in the order given: a proposal that cannot be decided does not stop the others. An older backend has no such route; the error says so, and the proposals can still be decided one by one.
 - `review_proposal` — A reviewing agent's decision about the pending proposal `id` of `repo`: `decision` is `approve` or `hold`, `by` says who decides and `reason` why a person has to decide (required for `hold`). A hold leaves the proposal pending. The backend refuses to approve a proposal that deletes notes, whatever the client. An older backend has no such route; the error says so.
 
-And 11 more items.
+And 13 more items.
 
 ## Depends on
 
@@ -112,11 +112,12 @@ Unprotected: a real `codelore serve`, the 30 second wait, the 600 second timeout
 - A named backend that fails is an error. `connect` never falls back to a local backend, because that would show other wikis or none.
 - `stop` refuses nothing for remote origins, so callers check `is_remote` first: a named backend is not the client's to stop.
 - `shutdown` limits connecting to 100 ms. The app asks as it quits and GPUI waits only 200 ms; a refused Windows connection otherwise takes about 2 seconds.
+- `health` on a loopback address limits connecting to one second, and a timeout there counts as refused, because Windows takes about two seconds to refuse a connection.
 - `stop` waits up to 30 seconds, because the backend finishes running requests first.
 - `hold_starts(true)` makes a start fail while an update replaces the programs.
-- A start that finds its own child ended says so at once, with the exit status and the path of the backend log. The user text for a missing program names only the file, not the folder.
+- A start that finds its own child ended says so at once, with the exit status and the path of the backend log.
 - The spawned backend gets no console window on Windows. A console made it wait 147 s to serve in a clean-Windows test.
-- It is also started with the normal priority class. The app puts itself at idle priority when idle (efficiency mode), and a child would inherit that; the backend serves coding agents too.
+- It is started with the normal priority class. The app puts itself at idle priority when idle, and a child would inherit that; the backend serves coding agents too.
 - Requests time out after 600 seconds; `status` uses 3 seconds.
 - Keep tokens out of the log. `noted` logs no query, token or body, and `cw_core::logs` keeps no Debug or Trace line from other crates, because `ureq` writes the full address with its query. Do not log a request path without `route`.
 - `decide_proposals` and `review_proposal` turn a 404 or 405 with no error body into a message to update the backend.

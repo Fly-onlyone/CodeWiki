@@ -36,6 +36,7 @@ Each handler opens the index with `service::open_index`.
 - [[Index]] — uses `files`, `find_symbols`, `symbols`
 - [[cw-client]] — uses `replace`
 - [[Error Module]] — uses `Result`
+- [[Paths Module]] — uses `strip_verbatim`
 - [[Proposal Module]] — uses `list`
 - [[Semantic Module]] — uses `search_with`
 - [[VaultMeta]] — uses `load`
@@ -54,6 +55,7 @@ No test reaches this code.
 - `symbol` always caps at 20 matches and has no JSON mode.
 - `search` prints nothing, not even a message, when there are no hits.
 - `search` never uses the embedder, so a word in another form finds less here than in the app or the MCP tools, which embed the query too.
+- `reindex` and `status` ignore `--json`; only `search` honours it.
 
 ## See also
 

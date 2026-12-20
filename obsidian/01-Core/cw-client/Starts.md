@@ -42,12 +42,12 @@ Members:
 
 ## Used by
 
-- [[Local Module]] — from `STARTS`, `a_replacement_stops_the_hung_backend_first`, `end`, `lock`
+- [[Local Module]] — from `STARTS`, `a_replacement_stops_the_hung_backend_first`, `end`, `ends_soon`
 - [[cw-client]] — from `alive_in`, `connect_local`, `probe_in`, `replace_in`
 
 ## Tested by
 
-17 tests inline in `crates/cw-client/src/local.rs`.
+20 tests inline in `crates/cw-client/src/local.rs`.
 
 - [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
@@ -65,6 +65,7 @@ The tests of the local module drive `Starts` through `start_in`. They hold: no s
 - The last child is kept after it ends on purpose; do not prune it away.
 - A poisoned mutex is recovered, so one panicking caller does not lock every later start.
 - `spawning` stays set until `spawn_claimed` returns, so a slow program start blocks other callers' decisions, not the mutex.
+- `step` sees only this process's children and the data folder's lock. A backend of another program that holds no lock yet is not seen.
 
 ## See also
 

@@ -49,6 +49,7 @@ A failure is logged and the loop goes on.
 ## Depends on
 
 - [[Toasts Module]] — uses `ACTION_ID`, `Notice`
+- [[Connect Module]] — uses `finish`
 - [[Review Module]] — uses `name`
 
 ## Used by

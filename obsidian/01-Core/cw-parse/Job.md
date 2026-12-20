@@ -64,9 +64,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The tests of the parser in `crates/cw-parse/src/actions/tests.rs` guard how jobs read. They cover `needs` as a string and a list, the order of jobs, every shape of `runs-on` (including one with no usable value), the forms of a matrix with numbers kept as written, a job that calls a reusable workflow, steps with `run` and `uses`, secrets read only from expressions, env names in file order, working directories from defaults, jobs and steps, and that no value of `env`, `with` or `secrets` is kept. They also check that aliases and merge keys work as YAML says, that a name which is a number or a boolean reads as text, and that a job with tens of thousands of names reads at once.
+The tests of the parser in `crates/cw-parse/src/actions/tests.rs` guard how jobs read. They cover `needs` as a string and a list, the order of jobs, every shape of `runs-on` (including one with no usable value), the forms of a matrix with numbers kept as written and a null written as `null`, a job that calls a reusable workflow, steps with `run` and `uses` (a step that is no mapping is dropped), secrets read only from expressions, env names in file order, and working directories from defaults, jobs and steps. They also check that no value of `env`, `with` or `secrets` is kept, even from a file that also has names and runners, that aliases and merge keys work as YAML says, that a name that is a number or a boolean reads as text, and that a job with tens of thousands of names reads at once.
 
-The other test files that reach this type only run the code around it. The briefing, pipeline, explanation, hook and plugin tests run a scan or an update, start the binary, or read plugin files and skill texts, on projects with no workflow file. The health tests do the same on Rust fixtures. So none of them pins down the shape of a `Job`. Real workflows with unusual expressions in `runs-on` are not covered beyond the cases above.
+The other test files that reach this type only run the code around it. The pipeline tests of `cw-wiki` read workflows through a whole sync, and the hook and plugin tests start the binary or read plugin files and skill texts. None of them pins down the shape of a `Job`.
+
+Left unprotected: real workflows with unusual expressions in `runs-on`, and a `Job` made from a file the parser reads only in part.
 
 ## Gotchas
 

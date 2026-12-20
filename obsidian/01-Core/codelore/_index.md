@@ -4,11 +4,12 @@ tags: [moc, core, codelore]
 
 # Core / codelore — Map of Content
 
-> Notes for `codelore`: 8 concepts.
+> Notes for `codelore`: 9 concepts.
 
 ## Notes
 
 - [[Agents Module]] — `codelore agents`: the folders kept from coding agents.
+- [[Build Module (codelore)]] — embeds the icon and the version information in the Windows program.
 - [[codelore]] — CodeLore command line and backend server.
 - [[Commands Module (codelore)]] — one handler for each subcommand that works on a repository, and the dispatch to them.
 - [[Hook Module]] — the three hooks of a coding agent's lifecycle, `codelore hook ...`, and what they share.

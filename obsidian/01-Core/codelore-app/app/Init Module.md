@@ -18,9 +18,11 @@ This file builds the app's view, `AppView`, when the window opens. It creates th
 
 `AppView::new` calls `parts`, which makes everything that needs the window and a context, and returns it as `Parts` together with the settings' subscriptions. `parts` keeps the order the view always made them in. It also makes the page view for generated pages and gives it the app's `shortcuts`, so a focused input or button on that page still reaches the app's key handlers. `search_inputs` makes the toolbar search and Home's search with their subscriptions and the slot through which Home's page passes its keys back.
 
-`assemble` then builds the view from the parts, one field at a time. The view starts as a message page with one tab, no backend, an empty note list and "Connecting" as its busy label. The panes open or closed as `panes::load` found them. Two counters of the notes start empty: `rev_seen`, the `notes_rev` the status poll last acted on, and `list_rev`, the `notes_rev` the note list was read at. With `rev_seen` empty, the first status poll that carries a `notes_rev` reads the note list and the waiting notes.
+`assemble` then builds the view from the parts, one field at a time. The view starts as a message page with one tab, no backend, an empty note list and "Connecting" as its busy label. The panes open or closed as `panes::load` found them. Two counters of the notes start empty: `rev_seen`, the `notes_rev` the status poll last acted on, and `list_rev`, the `notes_rev` the note list was read at.
 
-After assembly, `new` adds the settings' subscriptions and those of `watch_idle`, which tells `efficiency` whether the window is visible and active. When the app wakes from idle, `watch_idle` calls `take_notes_rev`, so the note list and the waiting notes catch up on what changed meanwhile. Then `new` starts the work in order: `connect` for the backend, `start_updates`, `start_tray`, `start_status_poll`, and `listen` for events. The status poll, in `tray_status.rs`, is what later compares `notes_rev` with `rev_seen`.
+After assembly, `new` adds the settings' subscriptions and those of `watch_idle`, which tells `efficiency` whether the window is visible and active. When the app wakes from idle, `watch_idle` calls `take_notes_rev`, so the note list and the waiting notes catch up. Then `new` starts the work in order: `connect`, `start_updates`, `start_tray`, `start_status_poll`, and `listen` for events.
+
+The status poll in `tray_status.rs` runs for as long as the app does. Each round it asks the backend for its status, gives the answer to `take_status`, which tells the connection supervisor whether it was answered, silent or busy, and then calls `supervise`. A busy backend is asked less often. `take_status` also compares `notes_rev` with `rev_seen` and refreshes the tray. `start_tray` makes the tray icon and passes its clicks to the app as events. `backend_answered` lets any other successful request end the busy state at once.
 
 ## Items
 
@@ -45,6 +47,8 @@ No test reaches this code.
 - The sidebar filter's Blur only folds the filter when the window is active, because a switch to another window is not leaving the field.
 - The order inside `parts` matters; it is kept as the view always made it.
 - While the app is idle, the status poll does not read the note list or the waiting notes, even when `notes_rev` moved. `watch_idle` reads them once the app wakes.
+- Without a tray icon (no window handle, or Windows refused) closing the window ends the app. If the app was started for the tray, it shows the window at once instead of running unseen.
+- The status poll stops while an update installs, because the update stops the backend.
 - No test reaches this code, since it needs a live GPUI window.
 
 ## See also

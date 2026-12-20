@@ -33,12 +33,12 @@ Members:
 
 ## Used by
 
+- [[Local Module]] — from `ends_soon`, `quit_asks_a_started_backend_with_its_token_before_it_ends_it`, `quit_ends_a_started_backend_that_never_answers_within_the_budget`, `quit_stops_every_backend_this_program_started`
 - [[Starts]] — from `Starts`, `child_alive`, `end_child`, `prune`
-- [[Local Module]] — from `quit_stops_every_backend_this_program_started`, `spawn_claimed`, `started_last`, `stop_started_in`
 
 ## Tested by
 
-17 tests inline in `crates/cw-client/src/local.rs`.
+20 tests inline in `crates/cw-client/src/local.rs`.
 
 - [[Tests of codelore]] — `crates/codelore/tests/plugins.rs`
 
@@ -49,7 +49,7 @@ cargo test -p codelore --test plugins
 
 ## What the tests protect
 
-The tests of the local module use `Started` throughout. They check that a start waits for the backend this program is starting, and that its `published` pair is filled once the backend names its process. They also check that quit asks the backend that listened to stop with its token, and ends the one that never listened. Nothing tests `runs` alone, or a child whose status cannot be read.
+The tests of the local module use `Started` throughout. They check that a start waits for the backend this program is starting, and that its `published` pair is filled once the backend names its process. They also check the quit: a backend that listened is asked to stop with its token and left to finish, and one that never listened or never answers is ended. These tests give the quit a large budget, so that a loaded machine cannot make them fail on timing; separate tests check the time itself. Nothing tests `runs` alone, or a child whose status cannot be read.
 
 ## Gotchas
 

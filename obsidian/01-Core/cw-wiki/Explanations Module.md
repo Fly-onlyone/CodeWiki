@@ -108,12 +108,12 @@ The tests under `crates/cw-wiki/tests/explanations/` run the whole queue-and-sub
 - A command block is accepted in `Run it locally` of a workflow note and refused in `How it works` of the guide from push to release.
 - A note its owner edited gets a proposal and is not written.
 - Pictures follow the sections that are sent.
-- CRLF line endings and raw byte hashes do not make a note look behind.
+- CRLF line endings do not make a note look behind.
 - A batch decision by a reviewer records who decided.
 
-Other suites touch the module from outside. A health test checks that drift looks only at the agent's sections. The plugin tests check that the skills name the limits and answers `submit` gives.
+The pipeline tests of moves and removals reach `approve` through a real sync: an explained note whose code is gone waits in a retire proposal, and approving it deletes the note and its pictures. A health test checks that drift looks only at the agent's sections.
 
-Unprotected: `approve`, `reject` and `hold` are reached mostly through the server and the app. The undo is tested for the registry save only; a failed write of the note or the pictures file has no test.
+Unprotected: `reject` and `hold` are reached mostly through the server and the app. A failed write of the note or the pictures file has no test.
 
 ## Gotchas
 

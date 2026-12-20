@@ -74,19 +74,20 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests call `weave`, `extract` and `unlink_dead` on small notes. They hold in place that the agent's sections take their places while the facts stay as the base has them, that the facts can change under an explanation that stays, and that a diagram inside an agent section is a fact and remains first. Text under a heading the kind lost is found and placed in another section, and a section the template does not know, such as one the owner added, stays. A link that leads nowhere becomes plain words. Code blocks and prose are told apart.
+The inline tests call `weave`, `extract`, `unlink_dead` and `rename_links` on small notes. They hold in place that the agent's sections take their places while the facts stay as the base has them, that the facts can change under an explanation that stays, and that a diagram inside an agent section is a fact and remains first. Text under a heading the kind lost is found and placed in another section, and a section the template does not know, such as one the owner added, stays. A link that leads nowhere becomes plain words. A link to a renamed note takes the new name, with its heading, alias or leading `!`; a link in code is left alone. Code blocks and prose are told apart.
 
-The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] run the whole sync on fixture repositories and check these promises through it:
+The pipeline tests of [[Tests of cw-wiki (pipeline.rs)]] run the whole sync on fixture repositories and check through it:
 
 - A code change refreshes the facts and keeps the explanation and its picture, and the note is marked behind until an agent writes again. A change the rules do not show marks it behind too.
 - A new way of writing the facts keeps the explanation without marking it behind.
-- A note edited by hand gets a proposal with the new facts, the explanation and the owner's line. A change the note does not show queues none.
+- A note edited by hand gets a proposal with the new facts, the explanation and the owner's line.
 - A link of the agent's to a removed note becomes plain words, and the note records why it is behind.
 - A section the kind lost moves and its picture goes.
 - A deleted explained note is written by rules again, without the explanation.
 - An explained note keeps its place when ranking would drop it.
+- When a package is renamed, a link to its note follows the new name.
 
-Unprotected: the backtick rule of `unlink_dead` for a span opened with two backticks, an agent code block sent into a fact section (`submit` refuses it first), and a blank agent section.
+Unprotected: the backtick rule for a span opened with two backticks, and a blank agent section.
 
 ## Gotchas
 

@@ -83,6 +83,7 @@ Left unprotected: the timing of `constant_time_eq` is not measured, and `normali
 - `normalize_text` removes a trailing blank line, so a note with and without a final empty line hashes the same.
 - Use `constant_time_eq` for tokens and signatures, never `==`; the early exit of `==` leaks how many leading bytes matched.
 - Different lengths compare unequal at once. The length itself is not hidden.
+- Wikis recorded before CRLF was read as LF hold hashes of raw bytes. A sync renews them to the `source_hash` of the file, so keep `source_hash` stable: changing it marks every explanation behind.
 
 ## See also
 

@@ -8,7 +8,7 @@ tags: [core, codelore-app, module]
 
 ## What it does
 
-A note narrows a wide diagram to the width of its column, and the labels become too small to read. A click opens the diagram in a viewer over the window, where the wheel zooms and a drag moves it. This module holds the geometry of that viewer: how the diagram is first placed, how far it may be zoomed or dragged, and where it is drawn on the stage. It reuses the Camera of the graph view, with one world unit for each pixel of the diagram's natural size. It has no view types, so tests run without a window.
+A note narrows a wide diagram to the width of its column, and the labels become too small to read. A click opens the diagram in a viewer over the window, where the wheel zooms and a drag moves it. This module holds the geometry of that viewer: how the diagram is first placed, how far it may be zoomed or dragged, and where it is drawn on the stage. It reuses the `Camera` struct that [[Graph Module (codelore-app)]] defines for the graph view, with one world unit for each pixel of the diagram's natural size. It has no view types, so tests run without a window.
 
 ## Source
 

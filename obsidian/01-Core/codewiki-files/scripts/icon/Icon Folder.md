@@ -4,7 +4,7 @@ tags: [core, codewiki-files, folder]
 
 # Icon Folder
 
-> PowerShell source folder `scripts/icon` of `CodeWiki` with 5 source files, mapped at file level.
+> PowerShell source folder `scripts/icon` of `CodeWiki` with 6 source files, mapped at file level.
 
 ## What it does
 
@@ -13,6 +13,7 @@ This folder holds the PowerShell scripts that build the CodeLore icon from scrat
 ## Source
 
 - `scripts/icon/ico-sheet.ps1` — PowerShell, 61 lines
+- `scripts/icon/make-wizard.ps1` — PowerShell, 55 lines
 - `scripts/icon/build-all.ps1` — PowerShell, 33 lines
 - `scripts/icon/make-frames.ps1` — PowerShell, 33 lines
 - `scripts/icon/make-ico.ps1` — PowerShell, 28 lines
@@ -35,7 +36,7 @@ Each script takes `-Out`, which defaults to `target/icon`; the build scripts als
 
 Folder `scripts/icon`, inside [[Scripts Folder]] of [[CodeWiki (codewiki-files)]].
 
-Holds 5 source files with 179 lines in 1 folder: 5 in PowerShell.
+Holds 6 source files with 234 lines in 1 folder: 6 in PowerShell.
 
 Files:
 
@@ -44,6 +45,7 @@ Files:
 - `ico-sheet.ps1` — PowerShell, 61 lines
 - `make-frames.ps1` — PowerShell, 33 lines
 - `make-ico.ps1` — PowerShell, 28 lines
+- `make-wizard.ps1` — PowerShell, 55 lines
 
 ## Gotchas
 

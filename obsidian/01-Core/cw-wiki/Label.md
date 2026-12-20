@@ -54,7 +54,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests of the commands module check that a command is labelled by its program and first word, that lines with flags, wrappers or a leading `cd` are labelled right, and that each command printed for a sample repository has the label of its own line, with every kind of label seen. The pipeline tests check the commands the operations note prints for several kinds of project.
+The inline tests of the commands module check that a command is labelled by its program and first word, that lines with flags, wrappers or a leading `cd` are labelled right, and that each command printed for a sample repository has the label of its own line, with every kind of label seen. The pipeline tests in `crates/cw-wiki/tests/pipeline/js_python_units.rs` check the commands the operations note prints for React, pnpm, yarn and bun projects.
 
 The other test files, the hook, plugin, briefing and explanation tests among them, run the program or a vault build on fixture projects, so they only reach labels as a side effect and assert nothing about them. A label wrongly set for a rare program is not likely to be caught.
 

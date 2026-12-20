@@ -18,15 +18,15 @@ This is the live Settings page: categories on the left, the chosen category's pa
 
 `State` holds what the page remembers between frames: one text input per `FieldId`, what the backend last said each field holds, news beside each field, the open select menu (`OpenMenu`), the embedding job and models, the kept-folders list, and the switches of the agents' part.
 
-`settings_frame` (in `frame.rs`) draws the page: the category list at the left, and at the right the category's `Doc` drawn by `doc_view::column`. It tells `column` how wide a table can be: the window less the category list, the pane padding and a border, never past the pane measure. Each category has its own scroll id, so a category starts at its top.
+`settings_frame` (in `frame.rs`) draws the page: the category list at the left, and at the right the category's `Doc` built by `settings_doc` and drawn by `doc_view::column`. Each category has its own scroll id, so a category starts at its top.
 
-When a select is clicked, `open_settings_menu` stores its `SelectRequest` in an `OpenMenu`, with the select's own focus handle (`restore`), and moves the focus to the menu. `close_settings_menu` gives the focus back to that handle, not to the app's root, so typing on the select chooses again.
+When a select is clicked, `open_settings_menu` stores its `SelectRequest` in an `OpenMenu`, with the select's own focus handle (`restore`), and moves the focus to the menu. `close_settings_menu` gives the focus back to that handle, not to the app's root.
 
 `open_settings` shows the page, re-reads the kept-folder list, the auto explain files, the review mode and the agent switches (another program may change them), fills the remote address field, and loads the backend settings. On the Search category it also loads the embedding job and models. Moving between categories adds no history, so Back leaves Settings in one step.
 
-`run_settings_action` runs the controls. The log level is saved in the app's preferences. The auto explain switch and count, the review mode and the agent switches are saved to files in the data folder, not through the backend. Approve everything is first only armed.
+`run_settings_action` runs the controls; the agents' actions go on to `run_agent_settings_action` in `agents.rs`. The log level is saved in the app's preferences. The auto explain switch and count, the review mode and the agent switches are saved to files in the data folder, not through the backend. Approve everything is first only armed.
 
-A saved backend change is a `PUT /v1/settings` sent by `put_settings`. While an embedding job runs, the app asks again every second. A backend on another machine is not asked for the job or models; `connect_remote` checks its address and token first.
+A saved backend change is a `PUT /v1/settings` sent by `put_settings`. `settings_request` runs each request off the UI thread, and a successful answer also calls `backend_answered`, so a busy banner ends at once. While an embedding job runs, the app asks again every second. `connect_remote` checks a backend on another machine before it is used.
 
 ## Items
 

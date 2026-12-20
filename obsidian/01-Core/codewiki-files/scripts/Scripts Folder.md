@@ -4,7 +4,7 @@ tags: [core, codewiki-files, folder]
 
 # Scripts Folder
 
-> PowerShell and Batch source folder `scripts` of `CodeWiki` with 38 source files, mapped at file level.
+> PowerShell and Batch source folder `scripts` of `CodeWiki` with 39 source files, mapped at file level.
 
 ## What it does
 
@@ -44,12 +44,12 @@ The `scripts` folder holds the tools that build, ship and clear away CodeLore on
 
 Folder `scripts`, in [[CodeWiki (codewiki-files)]].
 
-Holds 38 source files with 19233 lines in 4 folders: 36 in PowerShell and 2 in Batch.
+Holds 39 source files with 19957 lines in 4 folders: 37 in PowerShell and 2 in Batch.
 
 Folders below:
 
-- [[Icon Folder]] — 5 source files, 179 lines
-- [[Vm Folder]] — 24 source files, 17266 lines
+- [[Icon Folder]] — 6 source files, 234 lines
+- [[Vm Folder]] — 24 source files, 17935 lines
 
 Files:
 

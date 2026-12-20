@@ -32,6 +32,7 @@ It returns success in all three cases. The refusal when both folders exist comes
 
 - [[cw-core]] — uses `VAULT_DIR`
 - [[Error Module]] — uses `Result`
+- [[Paths Module]] — uses `strip_verbatim`
 - [[Migrate Module]] — uses `migrate`
 - [[Error]] — uses `io`
 
@@ -47,6 +48,7 @@ No test reaches this code.
 
 - The rename changes tracked files in the repository, so the user must commit it; the command says so but does not commit.
 - "No vault" is not an error and exits with success.
+- The path is taken from `--repo` after `canonicalize`, so a repository path that does not exist is an error before any rename is tried.
 
 ## See also
 

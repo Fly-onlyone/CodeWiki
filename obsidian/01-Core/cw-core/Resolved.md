@@ -82,9 +82,9 @@ The tests inside `crates/cw-core/src/settings.rs` hold the order of lookup and t
 - On Windows, a saved secret is encrypted in the file and read back, and the variable still wins over it.
 - A secret that cannot be decrypted gives no value and the state `unreadable` with its hint.
 
-The server tests in `crates/cw-server/tests/api/settings.rs` reach `Resolved` through the settings endpoint. A fresh server reports the defaults with source `default` and writes no file. A saved provider or model shows as `saved`, a blank or null one falls back to the default, and a value set by the environment shows as `env` and cannot be changed through the endpoint. A value set under the legacy name counts as set by the environment and the page names that legacy variable. An environment that still names the removed built-in embedder gives a problem text saying it was removed, and each local server has its default address. On Windows an API key is never echoed back, only its hint.
+The server tests in `crates/cw-server/tests/api/settings.rs` reach `Resolved` through the settings endpoint. A fresh server reports the defaults with source `default` and writes no file. A saved provider or model shows as `saved`, a blank or null one falls back to the default, and a value set by the environment shows as `env` and cannot be changed through the endpoint. A value set under the legacy name counts as set by the environment and the page names that legacy variable. An environment that still names the removed built-in embedder gives a problem text saying it was removed. On Windows an API key is never echoed back, only its hint.
 
-The hook and command line suites in the `codelore` crate and the stdin test of `codelore-mcp` start the binary with their own `CODELORE_DATA_DIR`, so no test reads the developer's real settings. They check their own behaviour, not these settings.
+The hook, command line and bridge tests start the binary with their own `CODELORE_DATA_DIR` and the machine's variables removed, so no test reads the developer's real settings. They check their own behaviour, not these settings.
 
 Left unprotected: the `unreadable` state on systems other than Windows, since the saved-secret tests run on Windows only.
 

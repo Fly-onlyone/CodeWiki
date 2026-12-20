@@ -70,7 +70,7 @@ The tests that run a whole sync check the report as the user sees it:
 
 - a first run writes notes and reports a link rate of one, with nothing proposed or removed, and a second run writes nothing and keeps what the first wrote;
 - a note its owner edited shows up in `proposed`, and an explanation that is behind shows up in `behind`, or in `behind_edited` when its owner changed the note;
-- notes moved with their subject are in `moved`, those with two possible ends in `possible_moves`, and those kept although their subject is gone in `kept_gone` with the reason (not committed, not saved, waiting in a retire proposal). A note nobody wrote in is in `removed`;
+- notes moved with their subject, also when a package is renamed, are in `moved`, those with two possible ends in `possible_moves`, and those kept although their subject is gone in `kept_gone` with the reason (not committed, not saved, waiting in a retire proposal). A note nobody wrote in is in `removed`;
 - the summary line about an explained note that the plan dropped;
 - the counts of notes never explained and, when there are any, those that lack only the tests section;
 - the template version of the report and of the vault's manifest agree.

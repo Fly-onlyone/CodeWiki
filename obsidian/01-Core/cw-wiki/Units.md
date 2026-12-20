@@ -73,9 +73,9 @@ cargo test -p cw-wiki --test pipeline
 
 `Units` has no test of its own. It is filled by `discover`, and the inline tests of the units module check the result on small repositories: a C# project, a Go module, a Gradle module, CMake targets and files with no build file each land in the right unit, a vendored tree has none, and test files are told from code. Those checks use the lookups, so they hold the answers to "which unit holds this file" and "is this file a test".
 
-The pipeline suite runs the whole generator and relies on the lookups to place symbols and test files, so a wrong unit would show as a wrong note, suite or command. It checks that a pnpm workspace gets one unit for each package, that a Python src layout is one unit, and that notes follow their unit when its folder changes. The pipeline files that build a Rust fixture (`pipeline.rs`, `explained.rs`) use the lookups only by placing symbols into crates; they assert on the notes that come out.
+The pipeline suite runs the whole generator and relies on the lookups to place symbols and test files, so a wrong unit would show as a wrong note, suite or command. In `crates/cw-wiki/tests/pipeline/js_python_units.rs` it checks that a pnpm workspace gets one unit for each package, that a Python src layout is one unit, and that notes follow their unit when its folder changes. The Rust fixtures in `pipeline.rs` and `explained.rs` use the lookups only by placing symbols into crates; they assert on the notes that come out.
 
-The briefing, explanation, plugin and hook suites do not test the lookups. The briefing and explanation suites generate a small wiki and check its text. The hook suite runs the `codelore` program against a demo project, and the plugin suite checks the plugin files in `plugins/`. They reach this code only because they build a wiki first.
+The briefing, explanation, plugin and hook suites do not test the lookups. They reach this code only because they build a wiki first.
 
 Left unprotected: `rust_index` for a crate name that clashes, `by_name` for an unknown key, and `all_rust` for an empty repository are not tested directly. `index_of_file` is reached only through the suite notes.
 

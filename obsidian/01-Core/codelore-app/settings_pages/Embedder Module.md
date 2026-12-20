@@ -18,7 +18,7 @@ This module builds the Embedder card of the Search category in the settings. An 
 
 `search` is the entry point. Without settings from the backend it falls back to `without_settings`. Otherwise it puts a provider chooser first, then `server_rows`, then what is in use (`in_use`), a note that new vectors are built at the next Sync, the Test and Sync now buttons, the test result (`tested`), and the embedding job from [[Backend Page Module]] when it is running or belongs to the model in use.
 
-`server_rows` picks address and key fields by provider and adds `model_rows` and a one-line hint from `serve_help` on how to start the server. Word forms and none give no rows.
+`server_rows` picks address and key fields by provider and adds `model_rows` and a one-line hint from `serve_help` on how to start the server. Word forms and none give no rows. When a server has a key row, a line says the key is stored encrypted.
 
 `model_rows` shows a dropdown of the models the server listed, embedding models first. When the server listed none, it shows a typed field and, if the server was unreachable, a warning that CodeLore retries by itself. A Refresh button always follows. A list read for another server is ignored, so a stale list never shows after a switch.
 
@@ -63,6 +63,7 @@ No test file reaches this code within three steps.
 - If the chosen model is not in the server's list, it is still offered at the top of the dropdown, with a warning that the server does not list it. llama.cpp and mistral.rs would embed with the model they hold under the chosen name.
 - A key is stored encrypted for the Windows user and is never shown again. The line saying so appears only for servers that have a key row (not for Ollama or mistral.rs).
 - A new embedder takes effect for search at once. Stored vectors are rebuilt at the next Sync, and search is full-text only until then.
+- The hint for mistral.rs starts the server with `--host 127.0.0.1`. Its default, `0.0.0.0`, would expose a server without authentication to the network and bring up a Windows Firewall prompt. Keep that flag in any new help text.
 - The model select keeps `typeahead` off, since a choice goes to the backend.
 - The same server has three names on screen: "Llama / llama.cpp" in the chooser, "Llama" on the address and key rows, and "llama.cpp" in messages (`server_label`). Keep them in step with the backend's wording when you add a server.
 

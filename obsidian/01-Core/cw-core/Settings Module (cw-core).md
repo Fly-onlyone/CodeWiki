@@ -104,11 +104,12 @@ Left unprotected: the stamped version number and the log line for retired enviro
 
 ## Gotchas
 
-- Unknown parts of the file are kept as they are, so an older program does not erase what a newer one wrote.
+- Unknown parts of the file are kept as they are, so an older program does not erase what a newer one wrote. The exception is the retired sections: every `update` takes them out, even when an older program wrote them back.
 - `delete_models` removes only folders with a `manifest.json`, plus `.partial`. Other files in `models` stay, since a data folder may be shared.
 - Retired environment variables are listed in `RETIRED_VARIABLES`. A program that finds one set says so in its log.
 - mistral.rs has a URL setting but no key setting. Its server needs none by default.
 - The default ports of LM Studio and mistral.rs are the same, so the two collide if both run on one machine.
+- A file that cannot be read is moved to `settings.broken.json` on the next save, and a second broken file replaces the first.
 
 ## See also
 

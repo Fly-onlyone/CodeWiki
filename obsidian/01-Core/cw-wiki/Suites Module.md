@@ -98,7 +98,7 @@ The pipeline tests run a whole sync and show:
 - a suite whose plan is dropped, because one test less joins it to its folder's suite, waits in a retire proposal instead of being deleted;
 - a listed file that stops reaching a note does not make an explained note behind, but an own source in a folder named `testing` still does.
 
-The other suites run the module only as part of generating a wiki. The health suite builds on it only by indexing.
+The moves and removals tests run the module only as part of a sync, and say nothing about suites. The health suite builds on it only by indexing.
 
 What they leave open: layouts of other languages than the samples use, and odd nesting of test folders, are checked only where a sample has them.
 

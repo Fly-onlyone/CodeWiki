@@ -22,19 +22,20 @@ The body is a text view (`TextViewState`). The app owns it: the note's view live
 
 ### Which entry is lit
 
-`outline_entries` lights the entry a glide is going to. With no glide, it reads each heading's top and the scroll position, and calls `spy`. `spy` returns the last heading at or above `SPY_LINE` below the top of the view. At the very bottom it returns the last entry, since a short last section never reaches the line. If the blocks are not laid out yet, the previous frame's answer is reused.
+`outline_entries` lights the entry a glide is going to. With no glide, it reads each heading's top and the scroll position, and calls `spy` with a line from `line`. That line lies a quarter of the view's height below the top of the body, and never nearer than `SPY_LINE`. `spy` returns the last heading at or above the line. At the very bottom it returns the last entry, since a short last section never reaches the line. If the blocks are not laid out yet, the previous frame's answer is reused.
 
 ### Click and glide
 
-`jump_to_heading` stores a `Jump`: where the body is now, where it should end (`target`, clamped to the scroll range), and the start time. Each frame `step_outline` computes progress with `mui::motion::glide`, maps it with `glide_to`, writes the offset, and asks for another frame until progress reaches 1. With reduced motion the body jumps at once. The heading's top is read again each frame, because a picture above it may still load and move it.
+`jump_to_heading` stores a `Jump`: where the body is now, where it should end (`target`, clamped to the scroll range), and the start time. Each frame `step_outline` computes progress with `mui::motion::glide`, maps it with `glide_to`, writes the offset, and asks for another frame until progress reaches 1. With reduced motion the body jumps at once. The heading's top is read again each frame, because a picture above it may still load.
 
 ### Telling the user from the glide
 
-The glide stores the place it wrote (`written`, a block and an offset into it). Next frame, `user_moved` compares that with where the body is. A difference over half a pixel, or another block, means the user scrolled, with the wheel, the scrollbar or a text selection. The `Jump` is dropped and `spy` takes over again. After landing, the `Jump` stays, so the clicked entry stays lit until the user moves.
+The glide stores the place it wrote (`written`, a block and an offset). Next frame, `user_moved` compares that with where the body is. A difference over half a pixel, or another block, means the user scrolled. The `Jump` is dropped and `spy` takes over again. After landing, the `Jump` stays, so the clicked entry stays lit until the user moves.
 
 ## Items
 
-- `pub const SPY_LINE: f32` — how far below the top of the body the line lies that decides which section is being read: a heading at or above it has begun its section.
+- `pub const SPY_LINE: f32` — the least distance below the top of the body at which the line lies that decides which section is being read: a heading at or above it has begun its section.
+- `pub fn line(viewport: f32) -> f32` — how far below the top of the body the line lies, for a body whose view is `viewport` high: a quarter of the view, so that a reader whose view shows only the last line of one section above the next heading is reading the next, and never less than `SPY_LINE`.
 - `pub type Place = (usize, f32)` — A place in the body as its list keeps it: a block and how far into it the view starts. The glide remembers the one it wrote, to tell it from a scroll of the user's.
 - `pub fn entries(headings: Vec<DocumentHeading>) -> Vec<DocumentHeading>` — the entries of the outline: the `##` headings of the body.
 - `pub fn spy(tops: &[f32], scroll: f32, max: f32, line: f32) -> Option<usize>` — the entry whose section is being read, from where each entry's heading starts (`tops`, in order), where the body is scrolled to and how far it can scroll (`max`). The last heading at or above `line` below the top lights its entry; none has before the first heading. At the very bottom the last entry lights, since a short last section never reaches the line.
@@ -49,7 +50,7 @@ The glide stores the place it wrote (`written`, a block and an offset into it). 
 
 ## Tested by
 
-9 tests inline in `crates/codelore-app/src/outline.rs`.
+11 tests inline in `crates/codelore-app/src/outline.rs`.
 
 ```sh
 cargo test -p codelore-app outline::
@@ -59,13 +60,14 @@ cargo test -p codelore-app outline::
 
 The tests hold every pure rule of the outline in place, with plain numbers and no window.
 
-- Which entry is lit: none before the first heading, a heading exactly on the line has begun its section, the last heading past the line wins, and with no headings nothing is lit. At the very bottom the last entry lights even though its heading never reaches the line, and just short of the bottom it does not. A note that fits its view is lit by the line alone.
+- Which entry is lit: none before the first heading, a heading exactly on the line has begun its section, the last heading past the line wins, and with no headings nothing is lit. At the very bottom the last entry lights, and just short of the bottom it does not. A note that fits its view is lit by the line alone.
+- The line is a quarter of the view and never less than `SPY_LINE`, so with a deeper line a heading lights its entry before it reaches the top.
 - Where a click scrolls to: the heading's top, or the end of the body when the note ends first, never below zero, and not at all for a note that fits.
 - The glide's arithmetic runs from the start to the target, in both directions.
-- A scroll counts as the user's only when the place differs from the one the glide wrote by more than the half-pixel tolerance, or is in another block. With no written place, nothing counts as the user's.
-- The outline is the `##` headings of the note as the body draws it: link text is shown as its label, inline code and bold lose their marks, and headings inside a code block or a quote are not entries. The test also pins the block number of each entry.
+- A scroll counts as the user's only when the place differs from the one the glide wrote by more than the half-pixel tolerance, or is in another block.
+- The outline is the `##` headings of the note as the body draws it: link text shows as its label, inline marks are dropped, and headings inside a code block or a quote are not entries. The block number of each entry is pinned.
 
-Not protected: `Jump` itself, the frame loop in `AppView` (`jump_to_heading`, `step_outline`), the reduced motion path, the reuse of the last answer while blocks are not laid out, and the dropping of a jump when the page changes. These live in the app and no test here drives them.
+Not protected: `Jump` itself, the frame loop in `AppView`, the reduced motion path, the reuse of the last answer while blocks are not laid out, how the app measures the view's height for `line`, and the dropping of a jump when the page changes.
 
 ## Gotchas
 

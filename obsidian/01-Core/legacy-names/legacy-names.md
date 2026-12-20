@@ -29,6 +29,10 @@ A missing target or a failed start prints one line on stderr and gives status 1.
 
 ## Items
 
+Modules:
+
+- [[Build Module (legacy-names)]] — embeds CodeLore's icon and version information in each old-name program, so that a taskbar pin or a shortcut that CodeWiki 0.10 left, which starts one of them, shows CodeLore's icon.
+
 Defined at the crate root:
 
 - `pub const LEGACY_ENV: &str` — set to `1` for every program started under an old name.
@@ -75,6 +79,7 @@ Not protected: `find`, `forward` and `start` end to end, the detached start of t
 - Every shim needs its CodeLore target in the same folder. A package without it fails with status 1, not with a crash.
 - `CODELORE_LEGACY` is set for the command line and the MCP bridge but never for the app; do not add it there.
 - A killed `codewiki-mcp` shim does not stop `codelore-mcp`: it ends when the host's stdin pipe ends.
+- The crate is not published (`publish = false`), and its three programs are declared by hand in `Cargo.toml`. A new old name needs an entry there and a call in the build script.
 
 ## See also
 

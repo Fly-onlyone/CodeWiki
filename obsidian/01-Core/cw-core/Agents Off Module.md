@@ -44,7 +44,6 @@ Matching is done on path components, not text. `forms` gives up to two spellings
 - `pub fn reset(data_dir: &Path) -> Result<()>` — write an empty list over whatever the file holds, even a broken file.
 - `fn forms(path: &Path) -> Vec<Vec<String>>` — the component lists a path can be compared by: as written (normalized), and as the disk has it when the path exists and that differs.
 - `fn components(path: &Path) -> Vec<String>` — private function, returns `Vec<String>`; called by `forms`.
-- `fn strip_verbatim(path: &Path) -> PathBuf` — drop the `\\?\` prefix `canonicalize` adds on Windows.
 
 And 4 more private items with no comment.
 
@@ -52,6 +51,7 @@ And 4 more private items with no comment.
 
 - [[Error]] — uses `external`, `invalid`, `io`
 - [[Error Module]] — uses `Result`
+- [[Paths Module]] — uses `strip_verbatim`
 
 ## Used by
 
@@ -84,13 +84,13 @@ The inline tests use temporary folders and check the matching rules:
 
 - An entry covers itself and everything below it. Case, separators and a trailing slash do not matter on Windows, and a sibling that shares a name prefix is not covered.
 - A folder that holds an entry is blocked too, and a covering entry is named before one inside.
-- A drive root holds every entry on its drive and covers only that drive. Relative and drive-relative paths are made absolute. A linked folder matches its target.
-- A missing file is an empty list. A broken file is an error, `add` and `remove` leave it as it is, and only `reset` clears it. A relative entry is named in the error.
+- A drive root holds every entry on its drive and covers only that drive. Relative and drive-relative paths are made absolute. A linked folder matches its target (those tests quietly stop when the system cannot make a junction).
+- A missing file is an empty list. A broken file is an error, `add` and `remove` leave it byte for byte as it is, and only `reset` clears it.
 - Adding, loading and removing round trip, and the fixed refusal texts are exact.
 
-The end to end tests run the real `codelore agents` command with its own data folder (`CODELORE_DATA_DIR`). They check that `off` lists a folder and status sees it, that a second `off` names the entry, that `on` removes it, that `on` for a child of a listed parent exits with 1 and says the parent still covers it, that status says a folder holds a listed one, that a failed write says what failed, and that a broken list is reported and left alone.
+The end to end tests run the real `codelore agents` command in its own data folder, with the machine's variables removed. They check `off`, a second `off`, `on`, `on` for a child of a listed parent (exit 1, the parent still covers it), status for a folder that holds a listed one, a failed write that says what failed, and a broken list reported by every subcommand and left alone.
 
-One plugin test ties the two refusal texts to the skill and agent texts of both plugins. Each refusal must start with its fixed phrase, and every skill and agent must carry the matching sentence. Reword a refusal and that test fails until the plugin texts follow.
+One plugin test ties the two refusal texts to the skill and agent texts of both plugins. Reword a refusal and it fails until the plugin texts follow.
 
 What they leave unprotected: the hook, MCP bridge and app that read the list. No test here proves that each treats an unreadable list as closed.
 

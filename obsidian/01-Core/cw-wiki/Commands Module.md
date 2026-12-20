@@ -82,9 +82,11 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests pin down the labelling: that a program and its first word give the right label, that a whole line is labelled past flags, values of flags, wrappers and a leading `cd`, and that a query (`--version`, `--help`), a skipped Gradle task or a task that only ends in `Test` is no run. One test also writes sample repositories in two layouts and checks that every command `operations` prints carries the label of its own line, and that every label (and none) is seen. The pipeline tests generate whole vaults for sample projects and check that the operations note holds the expected commands, such as the install, build and start lines of a Node project, the pnpm filter lines of a workspace, or the yarn and bun install lines.
+The inline tests pin down the labelling: that a program and its first word give the right label, that a whole line is labelled past flags, values of flags, wrappers and a leading `cd`, and that a query (`--version`, `--help`), a skipped Gradle task or a task that only ends in `Test` is no run. One test also writes sample repositories in two layouts and checks that every command `operations` prints carries the label of its own line, and that every label (and none) is seen.
 
-The tests of the `codelore` hook, the plugins and the briefing, and the explanation and explained-note tests, reach this code only as a side effect of building a vault or running the program on a small demo crate. They assert nothing about labels.
+The pipeline tests in `crates/cw-wiki/tests/pipeline/js_python_units.rs` generate whole vaults for sample projects and check that the operations note holds the expected commands: the install, build and test lines of a React project, the pnpm filter lines of a workspace, and the yarn classic, yarn berry and bun install lines, with and without a readable lock file.
+
+The tests of the `codelore` hook, the plugins and the briefing, and the other pipeline and explanation tests, reach this code only as a side effect of building a vault or running the program on a small demo crate. They assert nothing about labels or commands.
 
 What they leave open: the table of labels is large, and only the programs the samples use are exercised. A build file shape no sample has, or a new runner or package manager, can give a wrong label or none without any test failing. The prefix wrappers and their flag tables are the least covered part.
 

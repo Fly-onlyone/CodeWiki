@@ -20,13 +20,13 @@ When a coding agent starts a session in a repository, this module builds the sho
 
 `brief` builds the session-start text. With no notes or no home note it says no wiki exists and points to `sync_wiki`. Otherwise it states the count of live notes and the home note, compares the manifest's last indexed commit with git HEAD, counts pending proposals, and adds a line about waiting notes from `waiting_counts`. It ends with a pointer to `get_overview` and `get_context`.
 
-The proposals line is a fact. When the user chose auto review, `review_for` gives `Review::ClaudeCode` or `Review::Codex`, and `review_sentence` adds an order to review the proposals no reviewer held yet. `explain_for` returns an order only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. `launch_order` caps one agent at `MAX_LIMIT` (20) notes. When the wiki is behind but no note waits, `sync_sentence` orders a sync, and `ordered_head` carries the commit ordered for.
+When the user chose auto review, `review_for` gives `Review::ClaudeCode` or `Review::Codex`, and `review_sentence` adds an order to review the proposals no reviewer held yet. `explain_for` returns an order only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. `launch_order` caps one agent at `MAX_LIMIT` (20) notes. When the wiki is behind but no note waits, `sync_sentence` orders a sync, and `ordered_head` carries the commit ordered for.
 
-The `legacy` flag, set when the old plugin started the session, makes an order name that plugin's agents (`plugin_name`); `legacy_notice` adds the lines that tell how to bring the renamed plugin.
+The `legacy` flag, set when the old plugin started the session, makes an order name that plugin's agents (`plugin_name`); `legacy_notice` tells how to bring the renamed plugin.
 
 `stop` serves the end-of-turn hook: `Stop::Silent` with no commit, a commit judged before, or no wiki; `Stop::Judged` when the wiki is not behind; `Stop::Order` when it is.
 
-For the tool-use hook, `tool_place` returns the folder a call works in, and `other_project` its vault root unless it is the session's own. `other_project_briefing` builds facts with no order, and `other_project_text` cuts them at 9,000 characters. The handlers that call all of these are in `crates/codelore/src/hook.rs` and `crates/codelore/src/hook/tool_use.rs`; they check the closed folders, plan mode and worktrees first.
+For the tool-use hook, `tool_place` returns the folder a call works in, and refuses a path on another machine (`is_remote`). `other_project` gives that folder's vault root unless it is the session's own. `other_project_text` cuts the facts at 9,000 characters. The submodules `card` and `edit` build what the hook says at an edit or a search. The handlers in `crates/codelore/src/hook.rs` and `crates/codelore/src/hook/tool_use.rs` check closed folders, plan mode and worktrees first.
 
 ## Items
 
@@ -95,13 +95,13 @@ The integration tests run against a real temporary git repository and a generate
 
 - A repository with no wiki gets a briefing that points to `sync_wiki`. After a sync, the briefing names the home note and says the wiki is up to date, also after the wiki itself is committed. A folder without git is never called stale.
 - The waiting-notes line counts what the explanation rules count, including notes that lack only the tests section. The text for another project carries the same counts but no order.
-- A wiki behind the code with no waiting note orders a sync, worded for each host. With notes waiting, the batch order is kept. `stop` orders once for a commit, stays silent for one it saw, and orders nothing without a wiki or a commit.
+- A wiki behind the code with no waiting note orders a sync, worded for each host. A commit a sync would not read, such as an ignored folder, changes nothing. With notes waiting, the batch order is kept. `stop` orders once for a commit, stays silent for one it saw, and orders nothing without a wiki or a commit.
 - The proposals line orders a review for each host, orders nothing when none waits, and skips held proposals. `review_for` orders only for auto review in a fresh, plain session.
 - A linked worktree is told from its main checkout. A note waiting to be retired does not count as live. The briefing stays at five lines or fewer.
 
-The inline tests pin the wording of the orders and how `tool_place`, `other_project` and remote paths are read. The plugin tests in `crates/codelore/tests/plugins.rs` check that the agents and skills the briefing names exist, that the legacy notice names the old and the renamed plugin, and that the hook configuration matches the commands.
+The inline tests pin the wording of the orders and how `tool_place`, `other_project` and remote paths are read. The plugin tests in `crates/codelore/tests/plugins.rs` check that the agents and skills the briefing names exist, that both plugins start the same hook commands with short timeouts, and that the legacy notice names the old and the renamed plugin.
 
-Unprotected: the hook handlers' decisions (closed folders, plan mode, worktrees) and the character cut against a real host.
+Unprotected: the hook handlers' decisions (closed folders, plan mode, worktrees), the one-second stdin wait, and the cut against a real host.
 
 ## Gotchas
 
@@ -111,10 +111,11 @@ Unprotected: the hook handlers' decisions (closed folders, plan mode, worktrees)
 - `stop` judges each commit once. The caller must keep the commit that `Judged` and `Order` carry, or every turn ends in the same order. Uncommitted edits order nothing.
 - `stop` does not check auto explaining, plan mode, worktrees or closed folders. The caller must do that first.
 - The other-project text is facts only, never an order. A folder holding only the manifest folder is no wiki, and gets no text.
-- A path on another machine (`\\host\share`) is not a place for `other_project`.
+- A path on another machine (`\\host\share`) is not a place for `other_project`, and the hook never looks it up.
 - A count above 20 launches several agents in one message.
 - A session started by the old plugin must be told the old agent names, or the order names agents its host does not have.
 - `HOME_NOTE` is fixed as `_HOME.md`; a vault without that file counts as having no wiki.
+- The plugin tests search `briefing.rs` for exact phrases such as the order to call `sync_wiki` once, so rewording an order can fail them.
 
 ## See also
 

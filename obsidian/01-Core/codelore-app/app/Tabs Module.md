@@ -4,7 +4,7 @@ tags: [core, codelore-app, module]
 
 # Tabs Module
 
-> Module `codelore_app::app::tabs` defining 2 items, including `zone_label` and `page_title`.
+> Module `codelore_app::app::tabs` defining 3 items, including `focus_leaves_home`, `zone_label`, and `page_title`.
 
 ## What it does
 
@@ -16,20 +16,19 @@ This file keeps the app's pages and tabs. It sets which page is shown, remembers
 
 ## How it works
 
-The active tab's page and history live in the view itself. `stash_tab` copies them into the tab, and `load_tab` copies the next tab's page back and calls `show_page`. `activate_tab` and `push_tab` both stash first and refuse when `can_leave` says an edit is unsaved. `new_tab` does nothing when tabs are turned off in the settings, and a tab opened before any page loaded shows Home. `close_tabs` asks `tab_ops::plan` what remains. Closing every tab leaves one, on the wiki map.
+The active tab's page and history live in the view itself. `stash_tab` copies them into the tab, and `load_tab` copies the next tab's page back and calls `show_page`. `activate_tab` and `push_tab` both stash first and refuse when `can_leave` says an edit is unsaved. `new_tab` does nothing when tabs are turned off in the settings. `close_tabs` asks [[Tab Ops Module]] (`tab_ops::plan`) what remains. Closing every tab leaves one, on the wiki map.
 
-`next_tab` (Ctrl+Tab) and `prev_tab` (Ctrl+Shift+Tab) ask `tab_ops::step` for the neighbour, going round at the ends, and pass it to `activate_tab`. So they obey the same unsaved-edit check as a click on a tab.
+`next_tab` (Ctrl+Tab) and `prev_tab` (Ctrl+Shift+Tab) ask `tab_ops::step` for the neighbour, going round at the ends, and pass it to `activate_tab`, so they obey the same unsaved-edit check as a click on a tab.
 
-`set_page` swaps the page, and when asked pushes the old one on a history capped at 50, skipping message and notice pages. `show_page` then resets what belongs to the page: the error, the outline glide, the details scroll, the open diagram, a new fence nonce, Home's search, and the open menu. It opens the note's folder in the sidebar, then calls `prepare_page`.
+`set_page` swaps the page. It does nothing while a late run result is applied (`hold_page`, see [[Connect Module]]), and it refuses when `can_leave` says no. When asked it pushes the old page on a history capped at 50, skipping message and notice pages. `show_page` then resets what belongs to the page: the error, the outline glide, the details scroll, the open diagram, a new fence nonce, Home's search, and the open menu. It reads the files some pages show (the auto explain switch, who decides proposals), drops a settings choice that waits for a second click, and opens the note's folder in the sidebar. Then it calls `prepare_page`.
 
-`tab_bar` draws the strip. Each tab has a `key` that stays with it when others close, so focus and hover do not move to a neighbour. A click selects, a secondary click opens the tab's menu, and the close button has `tab_stop(false)`, since the strip is one tab stop. A plus button opens a new tab.
+`tab_bar` draws the strip. Each tab has a `key` that stays with it when others close. A click selects, a secondary click opens the tab's menu, and the close button has `tab_stop(false)`, since the strip is one tab stop. A plus button opens a new tab.
 
-`announce_page` logs when the page is drawn with its data. It waits while work is running or a start argument is still pending.
-
-`page_title` names a tab. A note's tab shows its file name without `.md`, passed through `note_label` of `main.rs`, so `_index` reads "Overview" and `_HOME` reads "Wiki map", as the sidebar and links do. `zone_label` drops a leading two-digit number from a folder name, so `01-Core` reads as `Core`.
+`announce_page` logs once per page when it is drawn with its data. `page_title` names a tab by its note's file name without `.md`, passed through `note_label`. `zone_label` drops a leading two-digit number from a folder name.
 
 ## Items
 
+- `pub(crate) fn focus_leaves_home(on_home: bool, home_search_focused: bool) -> bool` — whether the focus must go back to the app's view before a frame: Home is not on show and its search field, which only Home draws, still has it.
 - `pub(crate) fn page_title(page: &Page) -> String` — short name for a tab.
 - `pub(crate) fn zone_label(zone: &str) -> String` — `01-Core` -> `Core`.
 
@@ -39,7 +38,8 @@ The active tab's page and history live in the view itself. `stash_tab` copies th
 
 ## Used by
 
-- [[codelore-app]] — from `palette_matches`, `sidebar_list`, `tab_bar`
+- [[codelore-app]] — from `palette_matches`, `sidebar_list`, `start_frame`, `tab_bar`
+- [[App Module]] — from `the_keys_come_back_to_the_app_once_home_is_left`
 
 ## Tested by
 

@@ -56,7 +56,7 @@ cargo test -p cw-wiki --test pipeline
 
 The inline test checks that `Dirs` gives the same answers as a plain pass over all notes: the notes of a folder, its child maps and its count below, for every folder, the empty name and a missing folder. That keeps the speed-up honest.
 
-The pipeline tests run `generate` on fixture repositories and check the result: the home note has its architecture section and links, a second run writes nothing, and every link resolves. The operations note is checked for its npm commands in the JavaScript case. The explained-note and suite tests meet the maps only as part of a full run.
+The pipeline tests run `generate` on fixture repositories and check the result: the home note has its architecture section and links, a second run writes nothing, and every link resolves. The operations note is checked for its npm commands in the JavaScript case. The moves tests check that after a note moves to another folder, the folder maps and the home note still link every note (the link rate stays 1.0), and that the old folder's map is not left behind. The explained-note and suite tests meet the maps only as part of a full run.
 
 Left unprotected: the role labels in the operations note, the order and the ten-title cut of the home zones, the hand-written zone section, and the choice of the reading path.
 

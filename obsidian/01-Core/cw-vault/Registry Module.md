@@ -77,7 +77,7 @@ The inline tests work on a small registry in memory:
 - Titles are made safe as file names and link targets.
 - A registry written out and read back is the same, and `Debug` prints the two maps alone.
 
-Other suites reach the registry as a side effect. The manifest save writes `registry.json`, so every test that saves a vault runs it. The submit tests refuse a link to a note that does not exist, and one of them puts a folder where `registry.json` goes: the save fails and the note, its pictures and its record stay as they were. The move test in `crates/cw-wiki/tests/pipeline/moves_and_gone.rs` checks that a moved note keeps a name that is unique in the vault. The API, briefing, decision and plugin tests do not check the naming rules.
+Other suites reach the registry as a side effect. The manifest save writes `registry.json`, so every test that saves a vault runs it. The submit tests refuse a link to a note that does not exist, and one of them puts a folder where `registry.json` goes: the save fails and the note, its pictures and its record stay as they were. The move tests in `crates/cw-wiki/tests/pipeline/moves_and_gone.rs` check that a moved note never takes a name another note owns, and that a note named with its old package's folder, as in a name followed by the package in brackets, takes the new package's name when the package is renamed. The API, briefing, decision and plugin tests do not check the naming rules.
 
 Unprotected: lookups that differ only in letter case, the exact set of forbidden characters, and `reserve` with an empty folder or when the folder-qualified name is taken as well.
 

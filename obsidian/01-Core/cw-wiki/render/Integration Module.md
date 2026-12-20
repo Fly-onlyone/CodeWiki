@@ -52,7 +52,7 @@ cargo test -p cw-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests render integration notes for some fixtures, and one checks that an integration note says what is taken and at which version. Explained integration and pattern notes are also run through the plan in the explained-note tests, which care about their place and their behind marks, not their text.
+The pipeline tests render integration notes for some fixtures, and one checks that an integration note says what is taken and at which version. The JavaScript and Python tests read the integration notes of `react` and `requests` and check the build-file lines, the locked versions and the user counts. Explained integration and pattern notes are also run through the plan in the explained-note tests, which care about their place and their behind marks, not their text. The moves tests build their fixtures from a Rust workspace with no outside package, so they reach this module only through a whole run.
 
 The health test builds a wiki for a small fixture with an internal crate dependency only, so it produces no integration note and adds nothing here.
 

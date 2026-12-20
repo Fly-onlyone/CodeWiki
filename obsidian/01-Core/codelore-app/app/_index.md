@@ -4,10 +4,11 @@ tags: [moc, core, app]
 
 # Core / codelore-app / app — Map of Content
 
-> Notes for `app`: 11 concepts.
+> Notes for `app`: 12 concepts.
 
 ## Notes
 
+- [[Connect Module]] — module `codelore_app::app::connect` defining 1 items, including `Runs`.
 - [[Diagram Draw Module]] — module `codelore_app::app::diagram_draw` defining 1 items, including `diagram_block`.
 - [[Find Card Module]] — module `codelore_app::app::find_card` defining 18 items, including `FindCard`, `FIND_CARD_TOP`, and `FIND_ICON_BUTTON`.
 - [[Graph View Module]] — module `codelore_app::app::graph_view` defining 1 items, including `paint_graph`.
@@ -17,7 +18,7 @@ tags: [moc, core, app]
 - [[Render Module (app)]] — module `codelore_app::app::render` defining 2 items, including `window_title` and `title_bar`.
 - [[Repos Module (app)]] — module `codelore_app::app::repos` defining 10 items, including `startup_command`, `parse_repos`, and `listed`.
 - [[Search Module (app)]] — module `codelore_app::app::search` defining 1 items, including `SUGGESTIONS_MIN_WIDTH`.
-- [[Tabs Module]] — module `codelore_app::app::tabs` defining 2 items, including `zone_label` and `page_title`.
+- [[Tabs Module]] — module `codelore_app::app::tabs` defining 3 items, including `focus_leaves_home`, `zone_label`, and `page_title`.
 - [[Toolbar Module]] — module `codelore_app::app::toolbar` defining 3 items, including `ToolbarFit`, `search_hint`, and `toolbar_fit`.
 
 ## See also

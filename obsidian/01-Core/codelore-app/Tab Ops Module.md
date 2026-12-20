@@ -62,10 +62,10 @@ What they leave unprotected: the labels from `Close::label`, and the callers `co
 ## Gotchas
 
 - `plan` returns `None` when nothing would close, when the index is out of range, and when it would close the last tab by itself. With one tab, only `All` is offered.
-- `All` keeps nothing, even of one tab. The caller must make a new tab: `AppView::close_tabs` pushes an empty one and opens the wiki map in it.
+- `All` keeps nothing, even of one tab. The caller must make a new tab: `AppView::close_tabs` pushes a tab with an empty message page and opens the wiki map in it.
 - `keep` holds indexes from before the close, not after. Use `active` as an index into `keep`, not into the old list.
 - `active_closed` is how the caller knows to leave the old page. Ignoring it shows a page of a closed tab. `close_tabs` also stops when the open page cannot be left yet (`can_leave`), so a close that would drop the shown tab can do nothing.
-- `step` does not check that `active` is below `count`; it only guards the empty case.
+- `step` does not check that `active` is below `count`; it only guards the empty case. `plan` does check, and returns `None` for an active tab outside the count.
 - The keys are bound in `init_app` in `crates/codelore-app/src/main.rs`: Ctrl+Tab to `NextTab` and Ctrl+Shift+Tab to `PrevTab`. Nothing here ties the two together, so a new binding must pass the right `forward` flag.
 
 ## See also

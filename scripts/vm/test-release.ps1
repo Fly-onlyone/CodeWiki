@@ -2755,7 +2755,7 @@ Test-Case "PL1" "The palette fits a small window" "at 960x600 the palette's fram
         $taken += Shot "palette-small-empty"
         Send-Text "theme"; Wait-ScreenSettled -TimeoutSec 2
         $taken += Shot "palette-small-theme"
-        Send-Keys "escape"; Wait-ScreenSettled -TimeoutSec 2
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
     } finally {
         Stop-GuestApp
     }

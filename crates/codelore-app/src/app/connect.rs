@@ -1,8 +1,60 @@
 use crate::*;
 
+/// The work [`AppView::run`] has under way, and the pages asked for meanwhile.
+/// A backend that is held answers late and all at once: the result of an
+/// older run must not take the place of a page asked for after it.
+#[derive(Debug, Default)]
+pub(crate) struct Runs {
+    /// The id the next run gets.
+    next: u64,
+    /// The runs not finished, oldest first: id, label, and [`Runs::asks`]
+    /// as it started.
+    running: Vec<(u64, String, u64)>,
+    /// How many pages were asked for: one for each run started and for each
+    /// page shown.
+    asks: u64,
+    /// Set while the result of a run that may not change the page is
+    /// applied: [`AppView::set_page`] then keeps the page.
+    pub(crate) hold_page: bool,
+    /// A page change was kept back while [`Runs::hold_page`] was set.
+    pub(crate) page_kept: bool,
+}
+
+impl Runs {
+    /// A run labelled `label` starts; its id.
+    pub(crate) fn start(&mut self, label: &str) -> u64 {
+        self.next += 1;
+        self.asks += 1;
+        self.running.push((self.next, label.to_string(), self.asks));
+        self.next
+    }
+
+    /// A page was shown, by the user or by a run.
+    pub(crate) fn asked(&mut self) {
+        self.asks += 1;
+    }
+
+    /// Run `id` finished: whether it may change the page (no page was asked
+    /// for after it started), and the label of the newest run still under
+    /// way, for the busy line.
+    pub(crate) fn finish(&mut self, id: u64) -> (bool, Option<String>) {
+        let navigates = self
+            .running
+            .iter()
+            .find(|(run, ..)| *run == id)
+            .is_some_and(|(.., asks)| *asks == self.asks);
+        self.running.retain(|(run, ..)| *run != id);
+        let newest = self.running.last().map(|(_, label, _)| label.clone());
+        (navigates, newest)
+    }
+}
+
 impl AppView {
     /// Run blocking backend work off the UI thread, then apply the result.
     /// Nothing starts while an update is installed: it stops the backend.
+    /// The busy line shows the newest run under way. A run whose result
+    /// comes after another page was asked for applies it without changing
+    /// the page, and tells the user in a toast (`Runs`).
     pub(crate) fn run<T: Send + 'static>(
         &mut self,
         label: &str,
@@ -16,6 +68,7 @@ impl AppView {
         let Some(backend) = self.backend.clone() else {
             return;
         };
+        let id = self.runs.start(label);
         self.busy = Some(label.to_string());
         // The app's sync and the loading of the open repository mark
         // themselves as its own work after this (`review::own_work`);
@@ -31,19 +84,53 @@ impl AppView {
                 .spawn(async move { work(&backend) })
                 .await;
             _ = this.update(cx, |this, cx| {
-                this.busy = None;
+                let (navigates, newest) = this.runs.finish(id);
+                this.busy = newest;
                 this.tell_backdrop(cx);
                 match result {
-                    Ok(value) => done(this, value, cx),
+                    Ok(value) if navigates => done(this, value, cx),
+                    Ok(value) => {
+                        this.runs.hold_page = true;
+                        done(this, value, cx);
+                        this.runs.hold_page = false;
+                        if std::mem::take(&mut this.runs.page_kept) {
+                            this.tell_run_result(&label, None, cx);
+                        }
+                    }
                     Err(message) => {
                         log::warn!("{label}: {message}");
-                        this.error = Some(message);
+                        if navigates {
+                            this.error = Some(message);
+                        } else {
+                            this.tell_run_result(&label, Some(message), cx);
+                        }
                     }
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// Tell the user how run `label` ended, `error` or done, when its
+    /// result came after another page was asked for and stays off screen.
+    fn tell_run_result(&mut self, label: &str, error: Option<String>, cx: &mut Context<Self>) {
+        let (tone, title) = match &error {
+            Some(_) => (Tone::Error, format!("{label} failed")),
+            None => (Tone::Success, format!("{label}: done")),
+        };
+        self.notify_user(
+            toasts::Notice {
+                key: format!("run {label}"),
+                tone,
+                topic: toasts::Topic::Backend,
+                title,
+                body: error,
+                action: None,
+                throttle: false,
+            },
+            cx,
+        );
     }
 
     pub(crate) fn connect(&mut self, cx: &mut Context<Self>) {

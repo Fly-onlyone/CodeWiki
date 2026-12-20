@@ -208,9 +208,12 @@ impl AppView {
                             cx.notify();
                         }
                     }
+                    // A lookup still waiting is dropped too: its answer
+                    // would open the list over the page.
                     InputEvent::Blur => {
-                        if this.suggestions.is_open() {
-                            this.suggestions.close();
+                        let open = this.suggestions.is_open();
+                        this.suggestions.blur();
+                        if open {
                             cx.notify();
                         }
                     }
@@ -328,6 +331,7 @@ impl AppView {
             outline_lit: std::cell::Cell::new(None),
             details_scroll: ScrollHandle::new(),
             busy: Some("Connecting".into()),
+            runs: Runs::default(),
             error: None,
             update: update::State::NotInstalled,
             search: parts.search,

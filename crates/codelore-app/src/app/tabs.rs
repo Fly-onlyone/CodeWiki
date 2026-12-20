@@ -40,6 +40,11 @@ impl AppView {
     }
 
     pub(crate) fn set_page(&mut self, page: Page, remember: bool) {
+        // The result of a run that came after another page was asked for.
+        if self.runs.hold_page {
+            self.runs.page_kept = true;
+            return;
+        }
         if !self.can_leave() {
             return;
         }
@@ -59,6 +64,7 @@ impl AppView {
         // another tab does not carry it along.
         self.error = None;
         self.page_serial += 1;
+        self.runs.asked();
         // A glide belongs to the page it was asked on, and the details of
         // the next page start at their top.
         self.outline_jump = None;
@@ -297,6 +303,12 @@ impl AppView {
                     .on_click(cx.listener(|this, _, _, cx| this.new_tab(cx))),
             )
     }
+}
+
+/// Whether the focus must go back to the app's view before a frame: Home is
+/// not on show and its search field, which only Home draws, still has it.
+pub(crate) fn focus_leaves_home(on_home: bool, home_search_focused: bool) -> bool {
+    !on_home && home_search_focused
 }
 
 /// Short name for a tab.

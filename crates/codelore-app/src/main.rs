@@ -621,7 +621,10 @@ struct AppView {
     outline_lit: std::cell::Cell<Option<(EntityId, Option<usize>)>>,
     /// Where the details pane is scrolled to.
     details_scroll: ScrollHandle,
+    /// The label of the newest work under way, for the busy line.
     busy: Option<String>,
+    /// The work `AppView::run` has under way.
+    runs: app::Runs,
     error: Option<String>,
     /// Where the app stands with updates.
     update: update::State,
@@ -746,47 +749,55 @@ const OUTLINE_DOT: f32 = 6.0;
 /// bottom of the window lay under the taskbar.
 fn window_options(cx: &App) -> WindowOptions {
     let mut options = TitleBar::window_options();
-    options.window_min_size = Some(min_window_size());
+    let free = cx.primary_display().map(|display| display.visible_bounds());
+    options.window_min_size = Some(min_window_size(free.map(|free| free.size)));
     // Started for the tray (`--tray`, as Windows starts the app at sign-in):
     // the window is made, so that the app is whole, but not shown. A click
     // on the tray icon shows it.
     let in_tray = startup::launch().tray;
     options.show = !in_tray;
     options.focus = !in_tray;
-    if let Some(display) = cx.primary_display() {
-        options.window_bounds = Some(WindowBounds::Windowed(first_bounds(
-            display.visible_bounds(),
-        )));
+    if let Some(free) = free {
+        options.window_bounds = Some(WindowBounds::Windowed(first_bounds(free)));
     }
     options
 }
 
-/// The smallest the window may be made. The window's own measures are the
-/// screen's pixels, whatever the zoom.
+/// The smallest the window may be made: [`MIN_WINDOW`], or less on a screen
+/// whose free area (`free`) is smaller, such as a small screen at 150 %.
+/// The window's own measures are the screen's pixels, whatever the zoom.
 #[allow(clippy::disallowed_methods)]
-fn min_window_size() -> Size<Pixels> {
-    size(gpui_kit::px(MIN_WINDOW.0), gpui_kit::px(MIN_WINDOW.1))
+fn min_window_size(free: Option<Size<Pixels>>) -> Size<Pixels> {
+    let least = size(gpui_kit::px(MIN_WINDOW.0), gpui_kit::px(MIN_WINDOW.1));
+    free.map_or(least, |free| least.min(&free))
 }
 
 /// The first window's place on a screen whose free area is `free`: GPUI's
-/// default size, or what the free area holds with a margin around it.
+/// default size, or what the free area holds with a margin around it, never
+/// less than [`MIN_WINDOW`] unless the free area itself is less. It always
+/// lies inside the free area.
 // The screen's pixels, whatever the zoom.
 #[allow(clippy::disallowed_methods)]
 fn first_bounds(free: Bounds<Pixels>) -> Bounds<Pixels> {
     let room = size(
         (free.size.width - gpui_kit::px(2.0 * SCREEN_MARGIN)).max(gpui_kit::px(MIN_WINDOW.0)),
         (free.size.height - gpui_kit::px(2.0 * SCREEN_MARGIN)).max(gpui_kit::px(MIN_WINDOW.1)),
-    );
+    )
+    .min(&free.size);
     let fitted = DEFAULT_WINDOW_SIZE.min(&room);
     let centre = free.center();
     Bounds::new(
         point(
-            centre.x - fitted.width / 2.0,
-            centre.y - fitted.height / 2.0,
+            (centre.x - fitted.width / 2.0).max(free.origin.x),
+            (centre.y - fitted.height / 2.0).max(free.origin.y),
         ),
         fitted,
     )
 }
+
+/// How long stopping the backends may take as the app quits, within the
+/// 200 ms GPUI gives every quit handler together.
+const QUIT_STOP_BUDGET: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// Whether ending the app also stops the backend. `remote` says that the
 /// backend is the one `CODELORE_URL` names; `installing` that an update is
@@ -970,8 +981,10 @@ fn open_main_window(
         });
         // The backend ends with the app. It finishes what it is doing
         // first (an update of the wiki, say) and then exits by itself;
-        // the app does not wait for that. GPUI waits 200 ms for the
-        // request itself, so asking a dead backend must fail fast.
+        // the app does not wait for that. GPUI gives the quit 200 ms in
+        // all, so the requests run in the quit's future, within
+        // `QUIT_STOP_BUDGET`: a backend this app started that does not
+        // agree in time (suspended, hung) is ended.
         cx.on_app_quit({
             let app = app.clone();
             move |cx| {
@@ -983,20 +996,13 @@ fn open_main_window(
                 let backend = app.read(cx).backend_to_stop();
                 // Every backend this app started, not only the one in use:
                 // a replaced one that still runs too.
-                let started = stops_backend_on_quit(
+                let stops = stops_backend_on_quit(
                     cw_client::uses_remote(),
                     app.read(cx).update.installing(),
                 );
                 cx.background_executor().spawn(async move {
-                    // Beside the request below: neither waits for the other.
-                    if started {
-                        std::thread::spawn(cw_client::stop_started);
-                    }
-                    if let Some(backend) = backend {
-                        match backend.shutdown() {
-                            Ok(()) => log::info!("asked the backend to stop"),
-                            Err(e) => log::warn!("could not ask the backend to stop: {e}"),
-                        }
+                    if stops {
+                        cw_client::stop_on_quit(backend.as_ref(), QUIT_STOP_BUDGET);
                     }
                 })
             }

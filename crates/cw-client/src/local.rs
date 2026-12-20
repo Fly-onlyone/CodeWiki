@@ -51,14 +51,11 @@ pub(crate) enum Probe {
     Gone,
 }
 
-/// How long asking a backend to stop may take when it is being replaced or
-/// the app quits. A busy backend may take the request and answer late; it
-/// stops once it gets to it, and the wait for its process covers that.
+/// How long asking a backend to stop may take when it is being replaced. A
+/// busy backend may take the request and answer late; it stops once it gets
+/// to it, and the wait for its process covers that. The quit has its own
+/// budget ([`stop_started_within`]).
 const ASK_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// How long that request may take to connect: the backend is on this
-/// machine, which accepts at once while it listens.
-const ASK_CONNECT_TIMEOUT: Duration = Duration::from_millis(100);
 
 /// A backend this process started.
 #[derive(Debug)]
@@ -319,38 +316,98 @@ pub(crate) fn serve_command(binary: &Path, data_dir: &Path) -> Command {
     serve
 }
 
-/// Ask every backend this process started that still runs to stop, as the
-/// app quits: one that listened with its token, and one that never listened
-/// is ended, since it serves nobody. Returns once each was asked; the app
-/// does not wait for them to finish.
-pub fn stop_started() {
-    stop_started_in(&STARTS);
+/// How long the request to stop the backend in use may wait for its answer
+/// as the app quits, when this process did not start that backend.
+const QUIT_ASK_TIMEOUT: Duration = Duration::from_millis(120);
+
+/// Stop the backends as the app quits, within `budget` in all, for GPUI
+/// gives the quit 200 ms: every backend this process started
+/// ([`stop_started_within`]), and `in_use` when this process did not start
+/// it. That one is only asked, for another program started it and may still
+/// use it.
+pub fn stop_on_quit(in_use: Option<&Backend>, budget: Duration) {
+    stop_on_quit_in(&STARTS, in_use, budget);
 }
 
-pub(crate) fn stop_started_in(starts: &Mutex<Starts>) {
-    let listening: Vec<Backend> = {
-        let mut starts = lock(starts);
-        let mut listening = Vec::new();
-        for started in &mut starts.children {
-            if !started.runs() {
-                continue;
-            }
-            match &started.published {
-                Some((url, token)) => {
-                    listening.push(Backend::new(url.clone(), token.clone(), Origin::Local))
+pub(crate) fn stop_on_quit_in(starts: &Mutex<Starts>, in_use: Option<&Backend>, budget: Duration) {
+    let deadline = Instant::now() + budget;
+    let foreign = in_use.filter(|backend| !backend.is_remote() && !backend.started_in(starts));
+    stop_started_in(starts, budget);
+    let Some(backend) = foreign else { return };
+    let left = deadline
+        .saturating_duration_since(Instant::now())
+        .min(QUIT_ASK_TIMEOUT);
+    if left.is_zero() {
+        log::warn!(
+            "no time was left to ask the backend at {} to stop",
+            backend.url
+        );
+        return;
+    }
+    match backend.shutdown_within(left) {
+        Ok(()) => log::info!("asked the backend at {} to stop", backend.url),
+        Err(e) => log::warn!("could not ask the backend at {} to stop: {e}", backend.url),
+    }
+}
+
+/// Stop every backend this process started that still runs, within
+/// `budget`, as the app quits. One that listened is asked with its token
+/// and, once it said yes, finishes its running requests and exits by
+/// itself. One that does not say yes in time (suspended, hung) or never
+/// listened is ended, without waiting for its process: a suspended process
+/// can still be terminated, and nobody else uses a backend this process
+/// started.
+pub fn stop_started_within(budget: Duration) {
+    stop_started_in(&STARTS, budget);
+}
+
+pub(crate) fn stop_started_in(starts: &Mutex<Starts>, budget: Duration) {
+    let deadline = Instant::now() + budget;
+    // The requests go out without the lock: another thread may be in a
+    // start, which takes it.
+    let running: Vec<(u32, Option<Backend>)> = lock(starts)
+        .children
+        .iter_mut()
+        .filter_map(|started| {
+            started.runs().then(|| {
+                let backend = started
+                    .published
+                    .as_ref()
+                    .map(|(url, token)| Backend::new(url.clone(), token.clone(), Origin::Local));
+                (started.child.id(), backend)
+            })
+        })
+        .collect();
+    let mut to_end = Vec::new();
+    for (pid, backend) in running {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let asked = match &backend {
+            Some(backend) if !left.is_zero() => match backend.shutdown_within(left) {
+                Ok(()) => {
+                    log::info!("asked the backend at {} to stop", backend.url);
+                    true
                 }
-                None => {
-                    let _ = started.child.kill();
-                    let _ = started.child.wait();
+                Err(e) => {
+                    log::warn!("the backend at {} did not agree to stop: {e}", backend.url);
+                    false
                 }
-            }
+            },
+            _ => false,
+        };
+        if !asked {
+            to_end.push(pid);
         }
-        listening
-    };
-    for backend in listening {
-        match backend.ask_to_stop() {
-            Ok(()) => log::info!("asked the backend at {} to stop", backend.url),
-            Err(e) => log::warn!("could not ask the backend at {} to stop: {e}", backend.url),
+    }
+    let mut starts = lock(starts);
+    for started in &mut starts.children {
+        if to_end.contains(&started.child.id()) && started.runs() {
+            match started.child.kill() {
+                Ok(()) => log::info!("ended the backend process {}", started.child.id()),
+                Err(e) => log::warn!(
+                    "could not end the backend process {}: {e}",
+                    started.child.id()
+                ),
+            }
         }
     }
 }
@@ -428,15 +485,20 @@ impl Backend {
 
     /// Ask the backend to stop, waiting [`ASK_TIMEOUT`] at most.
     pub(crate) fn ask_to_stop(&self) -> Result<(), String> {
-        let agent = crate::agent(ASK_TIMEOUT);
-        Self::finish(
-            self.authorized(agent.post(&format!("{}/v1/shutdown", self.url)))
-                .config()
-                .timeout_connect(Some(ASK_CONNECT_TIMEOUT))
-                .build()
-                .send_empty(),
-        )
-        .map(|_| ())
+        self.ask_shutdown(Some(ASK_TIMEOUT))
+    }
+
+    /// Whether this backend is one this process started: by its process,
+    /// else by its address and token.
+    pub(crate) fn started_in(&self, starts: &Mutex<Starts>) -> bool {
+        let pid = self.process.as_ref().and_then(|p| p.pid);
+        lock(starts).children.iter().any(|started| {
+            Some(started.child.id()) == pid
+                || started
+                    .published
+                    .as_ref()
+                    .is_some_and(|(url, token)| *url == self.url && *token == self.token)
+        })
     }
 
     /// Find the backend on this machine, starting one only when none runs:

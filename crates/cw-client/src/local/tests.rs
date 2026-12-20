@@ -492,12 +492,83 @@ fn quit_stops_every_backend_this_program_started() {
         children: vec![listened, starting],
         ..Starts::default()
     });
-    stop_started_in(&starts);
+    stop_started_in(&starts, QUIT_BUDGET);
     // The one that listened was asked with its token, and stopped.
     assert!(!Backend::new(url, "secret".into(), Origin::Local).answers());
+    // Once it agreed, it finishes by itself: its process is not ended.
+    assert!(lock(&starts).children[0].runs());
     // The one that never listened served nobody, and was ended.
-    assert!(!lock(&starts).children[1].runs());
+    assert!(ends_soon(&starts, 1));
     end(starts);
+}
+
+/// The budget the app gives the stop as it quits.
+#[cfg(windows)]
+const QUIT_BUDGET: Duration = Duration::from_millis(150);
+
+/// Whether the backend at `index` of `starts` ends within two seconds: a
+/// process ended without a wait for it may take a moment to be gone.
+#[cfg(windows)]
+fn ends_soon(starts: &Mutex<Starts>, index: usize) -> bool {
+    let asked = Instant::now();
+    while asked.elapsed() < Duration::from_secs(2) {
+        if !lock(starts).children[index].runs() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    false
+}
+
+/// A suspended backend takes the connection and never answers: the quit
+/// must not wait for it past GPUI's 200 ms, and must not leave it running.
+#[cfg(windows)]
+#[test]
+fn quit_ends_a_started_backend_that_never_answers_within_the_budget() {
+    let (url, heard) = silent_backend();
+    let mut held = Started::new(stand_in(30));
+    held.published = Some((url, "t".into()));
+    let starts = Mutex::new(Starts {
+        children: vec![held],
+        ..Starts::default()
+    });
+    let quit = Instant::now();
+    stop_started_in(&starts, QUIT_BUDGET);
+    assert!(
+        quit.elapsed() < Duration::from_millis(200),
+        "took {:?}",
+        quit.elapsed()
+    );
+    assert!(ends_soon(&starts, 0), "the held backend still runs");
+    // It was asked first, with its token.
+    let asked = Instant::now();
+    while !asked_to_stop(&heard) && asked.elapsed() < Duration::from_secs(2) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(asked_to_stop(&heard));
+    end(starts);
+}
+
+/// A backend another program started is only asked as the app quits, and
+/// within the budget even when it does not answer.
+#[cfg(windows)]
+#[test]
+fn quit_only_asks_a_backend_in_use_that_another_program_started() {
+    let (url, heard) = silent_backend();
+    let foreign = Backend::new(url, "t".into(), Origin::Local);
+    let starts = Mutex::new(Starts::default());
+    let quit = Instant::now();
+    stop_on_quit_in(&starts, Some(&foreign), QUIT_BUDGET);
+    assert!(
+        quit.elapsed() < Duration::from_millis(200),
+        "took {:?}",
+        quit.elapsed()
+    );
+    let asked = Instant::now();
+    while !asked_to_stop(&heard) && asked.elapsed() < Duration::from_secs(2) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(asked_to_stop(&heard));
 }
 
 #[test]

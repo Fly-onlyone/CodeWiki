@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-pub use local::{Presence, hold_starts, stop_started};
+pub use local::{Presence, hold_starts, stop_on_quit, stop_started_within};
 use local::{Process, STARTS};
 pub use remote::Remote;
 
@@ -450,14 +450,27 @@ impl Backend {
 
     /// Ask the backend to stop once its running requests are done.
     pub fn shutdown(&self) -> Result<(), String> {
-        Self::finish(
-            self.authorized(self.agent.post(&format!("{}/v1/shutdown", self.url)))
-                .config()
-                .timeout_connect(Some(SHUTDOWN_CONNECT_TIMEOUT))
-                .build()
-                .send_empty(),
-        )
-        .map(|_| ())
+        self.ask_shutdown(None)
+    }
+
+    /// [`Backend::shutdown`], waiting `timeout` at most for the answer, as
+    /// the app does when it quits: GPUI gives it 200 ms, and a backend that
+    /// is suspended takes the connection and never answers.
+    pub fn shutdown_within(&self, timeout: Duration) -> Result<(), String> {
+        self.ask_shutdown(Some(timeout))
+    }
+
+    /// `POST /v1/shutdown`, waiting `timeout` at most, else as long as any
+    /// request of this client.
+    pub(crate) fn ask_shutdown(&self, timeout: Option<Duration>) -> Result<(), String> {
+        let mut config = self
+            .authorized(self.agent.post(&format!("{}/v1/shutdown", self.url)))
+            .config()
+            .timeout_connect(Some(SHUTDOWN_CONNECT_TIMEOUT));
+        if let Some(timeout) = timeout {
+            config = config.timeout_global(Some(timeout));
+        }
+        Self::finish(config.build().send_empty()).map(|_| ())
     }
 
     /// Whether `other` is this backend: the same address and token.

@@ -93,14 +93,19 @@ pub struct Suggestions {
     /// How many rows the list showed in its last frame, when it showed fewer
     /// than the hits: the keys do not move onto a row nobody sees.
     shown: Cell<Option<usize>>,
+    /// Whether the field has the focus, as far as its events and typing
+    /// tell. Hits that come while it has not are kept, with the list closed:
+    /// a list that opened after the focus left stayed over the page.
+    focused: bool,
 }
 
 impl Suggestions {
-    /// Show the hits of `query`, with no row highlighted.
+    /// Show the hits of `query`, with no row highlighted. While the field
+    /// has not the focus they are only kept, for [`Suggestions::reopen`].
     pub fn show(&mut self, query: &str, hits: &Value) {
         self.query = query.trim().to_string();
         self.groups = live::hit_groups(hits);
-        self.open = true;
+        self.open = self.focused;
         self.highlighted = None;
     }
 
@@ -121,6 +126,18 @@ impl Suggestions {
         self.task = None;
     }
 
+    /// The field lost the focus: hide the list and drop a lookup that has
+    /// not answered, so that its answer opens nothing.
+    pub fn blur(&mut self) {
+        self.focused = false;
+        self.close();
+    }
+
+    /// Whether a lookup waits for typing to pause, or runs.
+    pub fn waiting(&self) -> bool {
+        self.task.is_some()
+    }
+
     /// Forget the hits: the field is empty.
     pub fn clear(&mut self) {
         self.close();
@@ -129,14 +146,17 @@ impl Suggestions {
     }
 
     /// The text changed: the keys act on the field again until new hits
-    /// come. The old ones stay in view meanwhile.
+    /// come. The old ones stay in view meanwhile. Only a field with the
+    /// focus is typed in.
     pub fn typed(&mut self) {
+        self.focused = true;
         self.highlighted = None;
     }
 
-    /// Show the list again if its hits are those of `text`. Whether it is
-    /// open now.
+    /// The field has the focus: show the list again if its hits are those
+    /// of `text`. Whether it is open now.
     pub fn reopen(&mut self, text: &str) -> bool {
+        self.focused = true;
         if !self.query.is_empty() && self.query == text.trim() {
             self.open = true;
         }
@@ -215,6 +235,7 @@ mod tests {
 
     fn shown() -> Suggestions {
         let mut suggestions = Suggestions::default();
+        suggestions.typed();
         suggestions.show(
             " okx ",
             &json!([
@@ -380,10 +401,26 @@ mod tests {
     #[test]
     fn an_empty_list_has_nowhere_to_go() {
         let mut suggestions = Suggestions::default();
+        suggestions.typed();
         suggestions.show("zzz", &json!([]));
         assert!(suggestions.is_open());
         suggestions.down();
         assert_eq!(suggestions.highlighted(), None);
+    }
+
+    #[test]
+    fn hits_that_come_after_the_focus_left_open_no_list() {
+        let mut suggestions = Suggestions::default();
+        assert!(!suggestions.reopen("home"));
+        suggestions.typed();
+        suggestions.blur();
+        assert!(!suggestions.waiting());
+        suggestions.show(
+            "home",
+            &json!([{"kind": "note", "key": "Home.md", "title": "Home"}]),
+        );
+        assert!(!suggestions.is_open());
+        assert!(suggestions.reopen("home"));
     }
 
     #[test]

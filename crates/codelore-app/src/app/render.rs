@@ -227,6 +227,18 @@ impl AppView {
         if !self.recent_menu_open && self.recent_menu_focus.is_focused(window) {
             window.focus(&self.focus, cx);
         }
+        // Home was left with the focus in its search field, which no other
+        // page draws: by a click on a recent project, whose row takes no
+        // focus. The keys would go to no handler of the app's, and Ctrl+K
+        // would open nothing until a click.
+        let home_search_focused = self
+            .home_search
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window);
+        if focus_leaves_home(matches!(self.page, Page::Home), home_search_focused) {
+            window.focus(&self.focus, cx);
+        }
         if std::mem::take(&mut self.home_search_pending) && matches!(self.page, Page::Home) {
             let focus = !self.palette_open;
             let shown = self.home_shows_search();
@@ -349,7 +361,8 @@ impl AppView {
                 if this.palette_open {
                     this.toggle_palette(window, cx);
                     cx.stop_propagation();
-                } else if this.suggestions.is_open() {
+                } else if this.suggestions.is_open() || this.suggestions.waiting() {
+                    // A lookup still waiting would open the list again.
                     this.suggestions.close();
                     cx.stop_propagation();
                     cx.notify();

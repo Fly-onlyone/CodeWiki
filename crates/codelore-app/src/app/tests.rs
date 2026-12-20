@@ -41,9 +41,13 @@ fn the_window_keeps_its_measures_at_every_zoom() {
     let small = Bounds::new(point(px(0.), px(0.)), size(px(800.), px(500.)));
     for factor in [0.5, 2.0] {
         zoom::at_factor(factor, || {
-            assert_eq!(min_window_size(), size(px(960.), px(600.)));
+            assert_eq!(min_window_size(None), size(px(960.), px(600.)));
+            assert_eq!(min_window_size(Some(free.size)), size(px(960.), px(600.)));
             assert_eq!(first_bounds(free).size.height, px(820.));
-            assert_eq!(first_bounds(small).size, size(px(960.), px(600.)));
+            // A screen less than the least window: the window takes the
+            // free area, and may be made no larger than it.
+            assert_eq!(first_bounds(small).size, size(px(800.), px(500.)));
+            assert_eq!(min_window_size(Some(small.size)), size(px(800.), px(500.)));
         });
     }
 }
@@ -114,6 +118,50 @@ fn the_first_window_stays_inside_the_free_part_of_the_screen() {
         window.origin.x + window.size.width / 2.0,
         px(60.) + px(3780.) / 2.0
     );
+}
+
+#[test]
+fn the_keys_come_back_to_the_app_once_home_is_left() {
+    use super::focus_leaves_home;
+    // A recent project was clicked: Home is left with its field focused.
+    assert!(focus_leaves_home(false, true));
+    // On Home the field keeps it; elsewhere a focus of its own is kept.
+    assert!(!focus_leaves_home(true, true));
+    assert!(!focus_leaves_home(false, false));
+    assert!(!focus_leaves_home(true, false));
+}
+
+#[test]
+fn a_page_asked_for_later_is_not_replaced_by_an_older_run() {
+    let mut runs = super::Runs::default();
+    let sync = runs.start("Syncing wiki");
+    let graph = runs.start("Loading graph");
+    // The newer run shows its page; the older one is still under way.
+    assert_eq!(runs.finish(graph), (true, Some("Syncing wiki".into())));
+    runs.asked();
+    // The older run's result comes last: it keeps the page, and the busy
+    // line clears only now.
+    assert_eq!(runs.finish(sync), (false, None));
+
+    // Alone, a run shows its page; a page the user opened meanwhile wins.
+    let alone = runs.start("Loading graph");
+    assert_eq!(runs.finish(alone), (true, None));
+    let late = runs.start("Loading graph");
+    runs.asked();
+    assert_eq!(runs.finish(late), (false, None));
+}
+
+#[test]
+fn the_first_window_fits_a_small_screen_at_150_percent() {
+    // 1600x900 at 150 % with a taskbar: 1067x552 free, below a strip at the
+    // top. The window was 607 tall, its title bar above the screen.
+    let free = Bounds::new(point(px(0.), px(12.)), size(px(1067.), px(552.)));
+    let window = first_bounds(free);
+    assert!(window.origin.y >= free.origin.y, "{window:?}");
+    assert!(window.origin.x >= free.origin.x, "{window:?}");
+    assert!(window.bottom() <= free.bottom(), "{window:?}");
+    assert!(window.right() <= free.right(), "{window:?}");
+    assert!(min_window_size(Some(free.size)).height <= free.size.height);
 }
 
 #[test]

@@ -26,6 +26,7 @@ mod updates;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use connect::Runs;
 pub(crate) use diagram_draw::*;
 #[cfg(test)]
 pub(crate) use find_card::{current_find_wash, other_find_wash};

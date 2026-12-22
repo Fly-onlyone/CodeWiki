@@ -52,6 +52,7 @@ and the reports of `report\vm-test-*`. "Case" is the case of `test-release.ps1` 
 | Condition | Found before | Try in the guest | Case |
 |---|---|---|---|
 | A shortcut while a text box has the focus; the first start with no project | 0.6.0 `0cdb3c6`, `b2300b0` | Ctrl+K, Ctrl+F, Ctrl+Tab in each text field, on a profile with no repository | HS3, FB1 |
+| What had the focus goes with its page: a followed link, a field or a menu of a page that was left | 0.11.0 `cccd6d84` (a project opened from Home); after 0.11.0, with GPUI Kit 1.1 (a link reached with Tab) | Follow a link by click and by Tab and Enter, leave Settings and Home from a field; Ctrl+K at once, with no click | HS4, LK2 |
 | Tab order and type-ahead | 0.1.0 `e610298`; 0.9.0 `3c41cfb`, `a0b4240`, `0d53c38` | Tab through every page; the close button of a tab is not a stop | none |
 | Right-click, press on the title bar, hover then open a menu | 0.5.0 `da402a1`; 0.8.1 `431a6cf`, `7bdc8cb` | Right-click a row then left-click elsewhere; press on the title bar and drag; hover Open recent, open it | HM3, HM4 |
 | Find card: Escape, scroll above the start, position | 0.9.0 `986dce5`, `ee097ca`, `f05ae1f` | Find with a match at the first line and the last; Escape twice; resize while open | FB1, GS9 |

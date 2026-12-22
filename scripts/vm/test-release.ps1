@@ -205,7 +205,7 @@ $ErrorActionPreference = "Stop"
 $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
-    "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "PL1", "WT1", "LK1", "TT1", "PN1", "Z1", "G3", "TH1",
+    "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "PL1", "WT1", "LK1", "LK2", "TT1", "PN1", "Z1", "G3", "TH1",
     "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
@@ -227,6 +227,7 @@ $CaseNeeds = @{
     "PL1" = @("C1", "C5", "D2", "E1", "E3")
     "SG2" = @("C1", "C5", "D2", "E1", "E3")
     "HS4" = @("C1", "C5", "D2", "E1", "E3")
+    "LK2" = @("C1", "C5", "D2", "E1", "E3")
     "WS1" = @("C1", "C5", "D2")
     # W0 opens the window and records the size that W2 and W4 compare with (0.11.0: W2 and W4 failed
     # in a list without it); W2 restores what W1 minimized, W4 unmaximizes what W3 maximized.
@@ -245,7 +246,7 @@ if ($Only) { $Only = @($Only | ForEach-Object { $_ -split "," } | ForEach-Object
 # or a CodeLore- package (the previous release under the new names).
 $previousOldNames = [bool]$PreviousPackage -and -not ($Zip -and (Split-Path -Leaf $Zip) -match '^CodeLore-')
 $previousExpected = if ($previousOldNames) { "SC4, BK1 and BK2" } else { "MW1 and WK2" }
-$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2" })
+$PreviousCases = @("C1", "C5", "D2", "E1", "E3") + $(if ($previousOldNames) { "SC4", "BK1", "BK2" } else { "MW1", "WK2", "LK2" })
 $PreviousNeeds = @{
     "D2"  = @("C1", "C5")
     "E1"  = @("C1", "C5")
@@ -253,6 +254,7 @@ $PreviousNeeds = @{
     "SC4" = @("C1", "C5")
     "MW1" = @("C1", "C5")
     "WK2" = @("C1", "C5")
+    "LK2" = @("C1", "C5", "D2", "E1", "E3")
 }
 if ($PreviousPackage) {
     if (-not $Zip) { throw "-PreviousPackage needs -Zip: the previous release's package, e.g. dist\old\CodeLore-0.11.0-windows-x64.zip or dist\old\CodeWiki-0.10.0-windows-x64.zip (the default is the newest CodeLore package, which is the candidate)" }
@@ -2870,6 +2872,57 @@ Test-Case "LK1" "A link by folder path" "a click on the link 'cl-core' of _HOME 
     Stop-GuestApp
     Add-Result -Id "LK1" -Title "A link by folder path" -Expect "the cl-core folder's map opens; no 'not found' banner" -Status note -Shots @($shot) `
         -Observed "window placed at 992x688 on _HOME; clicked the link 'cl-core' ([[01-Core/cl-core/_index|cl-core/]]); read the screenshot: the page shows the map of cl-core (its notes listed, the tab named 'Overview', the title of the folder's map), and no red 'not found: note' banner"
+}
+
+# GPUI Kit 1.1 makes each link of a note a tab stop that Enter follows. The link goes with its note, and
+# the keyboard with it: nothing has the focus, and Ctrl+K opens nothing until a click (the app now takes
+# the focus back, app/init.rs, on_focus_lost). A click on a link leaves its note the same way. HS4 is the
+# same check for a row of Home.
+Test-Case "LK2" "Keys work after a link was followed" "Ctrl+K, with no click first, opens the palette after a click on a link of a note, and after Tab and Enter followed one" {
+    $taken = @()
+    $problems = @()
+    $said = @()
+    $palette = {
+        param($What)
+        Wait-ScreenStill -TimeoutSec 4 -MinSec 1.5 -QuietMs 800 -What "the followed link's page is drawn"
+        $before = Shot "link-followed-$What"
+        Send-Keys "ctrl+k"; Wait-ScreenSettled -TimeoutSec 2
+        $after = Shot "link-palette-$What"
+        Send-Keys "esc"; Wait-ScreenSettled -TimeoutSec 2
+        [pscustomobject]@{ Shots = @($before, $after); Change = Get-ImageChange (Join-Path $shots $before) (Join-Path $shots $after) }
+    }
+    foreach ($way in "click", "keyboard") {
+        Stop-GuestApp
+        $info = Show-TabWindow
+        $x, $y = Get-LayoutPoint -Info $info -Name "noteLink"
+        if ($way -eq "click") {
+            # A click on empty space first, as in LK1.
+            $bx, $by = Get-LayoutPoint -Info $info -Name "detailsBlank"
+            Send-RestedClick -X $bx -Y $by
+            Wait-ScreenSettled -TimeoutSec 1
+            $nav = Get-AppLogMark
+            Send-RestedClick -X $x -Y $y
+        } else {
+            # The words beside the link give the keyboard to the note; Tab then goes to its first link.
+            Send-RestedClick -X ($x + [int](160 * $info.Scale)) -Y $y
+            Wait-ScreenSettled -TimeoutSec 1
+            Send-Keys "tab"; Wait-ScreenSettled -TimeoutSec 1
+            $taken += Shot "link-focused-by-tab"
+            $nav = Get-AppLogMark
+            Send-Keys "enter"
+        }
+        $opened = Wait-AppPage -Navigated -Since $nav -TimeoutSec 5 -PassThru
+        if (-not $opened) { $problems += "${way}: no page was drawn after the link was followed" }
+        $seen = & $palette $way
+        $taken += $seen.Shots
+        $percent = [math]::Round($seen.Change * 100, 1)
+        if ($seen.Change -lt 0.03) { $problems += "${way}: Ctrl+K left the window as it was ($percent percent changed), the palette did not open" }
+        $said += "${way}: the log says '$opened', Ctrl+K changed $percent percent of the window"
+    }
+    Stop-GuestApp
+    Add-Result -Id "LK2" -Title "Keys work after a link was followed" -Expect "each way draws the linked page, and Ctrl+K with no click first opens the palette (3 percent or more of the window changes)" `
+        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots $taken `
+        -Observed "$($said -join '; '); $(if ($problems) { $problems -join '; ' } else { 'the palette opened both times' }); read the screenshots: the page after the click and its palette, the ring around the link that Tab reached, the page after Enter and its palette"
 }
 
 Test-Case "TT1" "Tab tools" "right-click menus on a sidebar note and a tab; the row's mark goes when its menu closes; Ctrl+click and middle-click open new tabs; Close others leaves one; tabs off hides the strip; new tabs on opens every note in its own tab" {

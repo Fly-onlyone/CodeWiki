@@ -2938,7 +2938,7 @@ Test-Case "FB2" "Find shows a match at the end of a long line of code" "in 'Buil
     Send-Keys "enter"; Wait-ScreenSettled -TimeoutSec 3
     $after = Shot "find-code-after"
     # The lines above the one with the match move only when the block has scrolled.
-    $lines = @(($info.Left + [int](304 * $info.Scale)), ($info.Top + [int](515 * $info.Scale)), [int](260 * $info.Scale), [int](55 * $info.Scale))
+    $lines = @(($info.Left + [int](304 * $info.Scale)), ($info.Top + [int](570 * $info.Scale)), [int](260 * $info.Scale), [int](58 * $info.Scale))
     $change = Get-ImageChange (Join-Path $shots $before) (Join-Path $shots $after) -Region $lines
     Add-Result -Id "FB2" -Title "Find shows a match at the end of a long line of code" -Expect "the code block has scrolled sideways: 3 percent or more of its upper lines changed" `
         -Status $(if ($change -ge 0.03) { "pass" } else { "fail" }) -Shots @($before, $after) `

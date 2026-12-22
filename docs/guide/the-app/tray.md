@@ -49,7 +49,7 @@ The menu follows the app's theme: it is dark under a dark theme and light under 
 | Row                     | What it says or does                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | The repository's name   | The open repository, or **No repository open**.                                                                           |
-| What CodeLore is doing  | For example **Idle**, **Updating wiki** or **Backend not running**.                                                       |
+| What CodeLore is doing  | For example **Idle**, **Updating wiki**, **Busy: 12 agent calls wait** or **Backend not running**.                        |
 | **MCP: \<state>**       | **active**, **idle (last call \<time> ago)**, **no calls yet** or **unknown**. A call in the last five minutes is active. |
 | The version             | **Update available: \<version>** opens the update, or shows your version when none waits.                                 |
 | **Open CodeLore**       | Shows the window.                                                                                                         |
@@ -59,7 +59,7 @@ The menu follows the app's theme: it is dark under a dark theme and light under 
 | **Check for updates**   | Looks for a newer version.                                                                                                |
 | **Quit**                | Ends the app.                                                                                                             |
 
-The state shows a wiki update that you, an agent or a git webhook started.
+The state shows a wiki update that you, an agent or a git webhook started. **Busy** means that agents writing notes wait for their turn; the app and your other sessions go on as usual.
 
 ## Start with Windows
 

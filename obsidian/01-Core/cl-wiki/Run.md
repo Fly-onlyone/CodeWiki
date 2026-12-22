@@ -64,19 +64,18 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-Inline tests in `crates/cl-wiki/src/semantic.rs` hold the promises of a run:
+The tests in `crates/cl-wiki/src/semantic/tests.rs` hold the promises of a run:
 
-- only new and changed documents are embedded again;
-- a run that is stopped goes on where it stopped;
+- only new and changed documents are embedded again, and the vector of a removed document goes;
+- a run that is stopped, by a callback or a spent budget, goes on where it stopped;
 - a stopped switch from one embedder to another never counts as current, and vectors of an earlier embedder are not compared;
 - an update with the same embedder keeps search working meanwhile;
-- a budget that ran out leaves the rest waiting;
-- a run refuses vectors whose number does not match its batch, and stores nothing;
+- a run refuses vectors whose number does not match its batch;
 - an index from before the embedder was recorded still matches.
 
-The server tests drive it as a background job over the HTTP routes: one job runs at a time and cancel stops it, a job whose embedder fails says why and can be started again, a test that succeeds makes the job try the embedding again, an update leaves the embedding to a job for every repository, a job that starts behind tries once, and a backend that listens beyond this machine answers no job route. They use stand-in embedders (a held one, a failing one, one that is down and then up) and no real model.
+The server tests drive it as a background job over the HTTP routes: one job runs at a time and cancel stops it, keeping the batch already made; a job whose embedder fails says why and can be started again; a settings test that succeeds makes the job try again; an update leaves the embedding to a job; a backend that starts behind tries once; a backend that listens beyond this machine answers no job route. A note written while the job embeds ends with the vector of its new text. They use stand-in embedders and no real model.
 
-Unprotected: the full loop against a real neural model, a crash between `store` and `finish`, and `plan` pruning the vectors of removed documents are not asserted on their own in the job tests.
+Unprotected: the full loop against a real neural model, and a crash between `store` and `finish`.
 
 ## Gotchas
 

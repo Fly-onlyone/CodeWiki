@@ -65,11 +65,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The explanation tests check the submit path end to end on fixture wikis. They hold in place what is refused and why (each fault named, nothing written), the base check, the sync-first answer when code changed, files with CRLF line endings and raw-byte hashes, pictures that follow the sections sent, and the tests section being allowed only where tests reach. They hold that a note its owner edited becomes a proposal, that the library never approves it, and that a fault the owner wrote is not held against the agent. A submit that sends only some sections leaves the note behind, with a message that names the files, and naming them in `read` clears it. One test breaks the save of the registry file and checks that the submit fails with the note, its pictures file and its record exactly as they were, and that the same submission goes through once the save works.
+The explanation tests check the submit path end to end on fixture wikis. They hold in place what is refused and why (each fault named, nothing written), the base check, the sync-first answer when code changed, files with CRLF line endings, pictures that follow the sections sent, and the tests section being allowed only where a test reaches the code. A note its owner edited becomes a proposal, the library never approves it, and a fault the owner wrote is not held against the agent. A submit of only some sections keeps the files the other sections were written from. When one of those files changed or is gone, the answer says so and naming it in `read` clears it. One test breaks the save of the registry file and checks that the note, its pictures file and its record stay exactly as they were, and that the same submission goes through once the save works.
 
-The briefing test submits one section and checks the line about waiting notes. The health test sends one agent section and checks that documentation drift looks only at that section: the rules' own sections, build output the scan skips and a note path in the vault raise no dead path, while a real dead path in the agent's text does. The plugin test only reads skill text. The pipeline tests for moved and gone notes weave an explanation by hand with a test helper and never call `submit`; they test what a later sync does with the result.
+The briefing test submits one section and checks the line about waiting notes. The health test sends one agent section and checks that documentation drift looks only at the agent's text in an explained note.
 
-Unprotected: the exact wording of most issue messages, and the undo for a failure while writing the note file or the pictures file. A crash between the note write and the metadata save is not tested either.
+The pipeline tests for moved, gone and retired notes mostly weave an explanation by hand with a test helper and do not call `submit`. One retire test approves an agent's proposal, which passes its model name through `agent_name`, but checks nothing about the name.
+
+Unprotected: the exact wording of most issue messages, the trimming and length cap of the agent name, and the undo after a failed write of the note or pictures file. A crash between the note write and the metadata save is not tested either.
 
 ## Gotchas
 

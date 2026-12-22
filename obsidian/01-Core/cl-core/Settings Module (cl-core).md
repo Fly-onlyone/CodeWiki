@@ -96,7 +96,7 @@ The unit tests inside `crates/cl-core/src/settings.rs` hold these promises:
 
 The server tests in `crates/cl-server/tests/api/settings.rs` check the same settings through the settings endpoint: defaults and local server addresses show and nothing is written, a saved value shows as saved, a blank or null value falls back to the default, a setting from the environment (also under its legacy name) cannot be changed, a server that listens beyond this machine takes no changes, bad values are refused with nothing changed, and an API key is never returned (Windows only).
 
-The hook suite, the agents test, the folder roots test and the `codelore-mcp` stdin test only start the real programs on a temporary data folder. They do not check these settings.
+The other server suites (agents, analysis, proposals, repos, review, webhook, embed job) and the program tests run the settings on the way and do not check them.
 
 Left unprotected: the stamped version number and the log line for retired environment variables.
 

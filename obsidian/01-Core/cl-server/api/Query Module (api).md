@@ -90,7 +90,7 @@ Left unprotected: the default mode finding another form of a word through the em
 - `mode=text` skips the embedder, so it is fast enough for each pause in typing; any other mode value, or none, uses the embedder.
 - Nodes without a symbol record are dropped from the graph, and edges to them go too.
 - The embedder slot is shared by the whole process, so search results in the default mode depend on which embedder is configured.
-- `codewiki search` on the command line also matches by words alone, like `mode=text`.
+- `codelore search` on the command line also matches by words alone, like `mode=text`.
 
 ## See also
 

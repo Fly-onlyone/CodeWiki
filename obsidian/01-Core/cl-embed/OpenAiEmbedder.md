@@ -90,7 +90,7 @@ This is the most tested embedder. The wire tests run it against a stand-in HTTP 
 
 `crates/cl-server/tests/embed_job.rs` does not use this type. It runs the job with stand-in embedders.
 
-What they leave unprotected: the first-call timeout is checked only as a value, never against a slow server. The OpenAI path never reads a model list. Real servers are not run; all answers are written from documentation.
+What they leave unprotected: the first-call timeout is checked only as a value, never against a slow server. No test has the OpenAI server read a model list. Real servers are not run; all answers are written from documentation.
 
 ## Gotchas
 

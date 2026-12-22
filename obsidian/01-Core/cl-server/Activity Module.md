@@ -72,9 +72,9 @@ They hold in place:
 - An update is listed from `begin_update` until its guard is dropped. Two updates of one repository are two entries, and dropping one guard removes only its own.
 - The first stamp of a vault moves nothing, with or without a manifest. A different stamp moves `notes_rev` once, the same stamp again does not, and a manifest that appears or vanishes counts. Two repositories are told apart.
 - With no bridge call, `last_call` is null. After `bridge_called` it is a positive time not later than `now`, and the report carries the program version.
-- Through the HTTP routes: `/v1/status` needs the token, starts with no updates and no bridge call, and counts a bridge call only for a request with the bridge's client name and a valid token. A bridge of the old CodeWiki, which sends its old client header, is counted too. The open health check stays as it was and now names `codelore`. A finished update is no longer listed, even one that failed because the repository is unknown. A repository whose folder is gone is left out of the status.
+- Through the HTTP routes: `/v1/status` needs the token, starts with no updates and no bridge call, and counts a bridge call only for a request with the bridge's client name and a valid token. A bridge of the old CodeWiki, which sends its old client header, is counted too. The open health check names `codelore` and the version. A finished update is no longer listed, even one that failed because the repository is unknown. A repository whose folder is gone is left out of the proposal counts.
 
-The embedding job tests in `crates/cl-server/tests/embed_job.rs` read `/v1/status` for the `model_job` field, not for this module.
+The embedding job tests in `crates/cl-server/tests/embed_job.rs` read `/v1/status` only for the `model_job` field, not for this module.
 
 Left unprotected: no test drops a guard during a panic. A poisoned lock, and the rule that the bridge time is never stored as 0, have no test. The tests here call `vault_seen` with made-up stamps; `look_at_vault` reading a real file is not checked in this module's own tests.
 

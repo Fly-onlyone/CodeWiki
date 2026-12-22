@@ -74,7 +74,7 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The analysis test of the API suite drives the test map, impacted tests, coverage, security and refactor routes end to end against a small demo crate. The repository test file adds a check of the suite note name on the test routes: a test file is named after its suite note when the vault has one, and has no `note` key when the repository was never synced.
+The analysis test of the API suite drives the test map, impacted tests, coverage, security and refactor routes end to end against a small demo crate. The repository test file adds a check of the suite note name on the test routes: a test file is named after its suite note when the vault has one, and has no `note` key when the repository was never synced. The embedding job tests do not call these routes.
 
 They hold in place:
 

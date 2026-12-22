@@ -48,13 +48,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The parser tests in `crates/cl-parse/src/actions/tests.rs` guard the three shapes of `on:` (a string, a list, a mapping), the filters and the cron schedule, and the input and secret names of dispatch and call events. A filter key outside the seven is shown to be dropped. They also guard that no value of `with` or `secrets` is kept, and that an input's default value never reaches the output.
+The parser tests in `crates/cl-parse/src/actions/tests.rs` guard the three shapes of `on:` (a string, a list, a mapping), the filters and the cron schedule, and the input and secret names of dispatch and call events. A filter key outside the known ones is dropped. No default value of an input is kept.
 
-One test pins how the key `on` is read: the plain key, the quoted key and the key `true` all give the same event, and the parser, with its default options and with strict booleans, keeps `on` as text. If a parser upgrade went back to reading `on` as a boolean, the plain case would still pass through the `true` fallback, but this test would flag the change.
+One test pins how the key `on` is read: the plain key, the quoted key and the key `true` all give the same event, and the parser keeps `on` as text. If a parser upgrade went back to reading `on` as a boolean, the plain case would still pass through the `true` fallback, but this test would flag the change.
 
-The other test files that reach this type run a scan or the binary and do not check the shape of a trigger. The hook tests start the binary on small projects with no workflow file. The plugin tests in `crates/codelore/tests/plugins.rs` read the plugin files: they check the skill's text about CI notes, not what `parse_workflow` returns. The pipeline tests of `cl-wiki` show triggers only as they appear in a rendered note.
+The pipeline tests of `cl-wiki` check triggers as the notes show them: the list of events with branches, tags and cron in a CI note, the cap that shows only the first events and counts the rest, hostile filter text kept harmless, and the diagram of the push-to-release note, where events that start the same workflows share one box. The other pipeline test files run a sync with no workflow file, so they say nothing about triggers.
 
-Left unprotected: an input or secret listed under an event other than dispatch and call, and an event whose value is not a mapping, beyond the plain forms.
+Left unprotected: a `schedule` whose value is not a list or has an entry without `cron`, and inputs written under an event other than dispatch and call.
 
 ## Gotchas
 

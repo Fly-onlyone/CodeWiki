@@ -67,7 +67,7 @@ The inline tests drive `ProposalCounts` with stand-in counting closures and hold
 - When the wait runs out, the answer holds only what the count had found by then, and the count goes on.
 - A count that panics frees the slot through `End`. What it found before the panic is shown, and the next count runs.
 
-The API suite adds the end-to-end view through `GET /v1/status`. The repository test file checks one case: a repository with an existing folder counts zero, and once its folder is deleted it drops out of both `proposals` and `pending`. The embedding job tests read the status but not these fields.
+The API suite adds the end-to-end view through `GET /v1/status`: a repository with an existing folder counts zero, and once its folder is deleted it drops out of both `proposals` and `pending`. The embedding job tests ask for the status too, but check only its `model_job` field.
 
 Unprotected: that `Clone` shares the slot is only used, not asserted by itself, and no test measures the real wait against the app's timeout.
 

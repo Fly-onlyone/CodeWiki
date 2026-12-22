@@ -74,7 +74,7 @@ The unit tests inside `crates/cl-core/src/settings.rs` reach `Settings` through 
 
 The server tests in `crates/cl-server/tests/api/settings.rs` add a view from outside: a saved value reads back as saved, a null or blank value clears it so the default shows again, a field that is not named stays, and a change that is refused (unknown setting, wrong type, a bad address) changes nothing. A saved API key is neither returned nor written in plain text; that test runs on Windows only.
 
-The hook, agents, folder-roots and `codelore-mcp` stdin tests only start the real programs on a temporary data folder and do not check settings.
+The other server suites (agents, analysis, proposals, repos, review, webhook, embed job) run a backend that loads settings and do not check them.
 
 Left unprotected: that `put` replaces a section that is not an object, and that `secret` gives `None` for a plain setting.
 

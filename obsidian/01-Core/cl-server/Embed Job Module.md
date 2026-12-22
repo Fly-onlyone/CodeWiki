@@ -18,11 +18,11 @@ Semantic search needs a vector for each document. This module builds them in the
 
 `start` asks the host for the embedder, takes the one place with `Jobs::begin` (which refuses with "another embedding job is running" while a job is not over) and spawns `run` on a blocking task. `run` calls `embed_all`, which makes up to `PASSES` passes over the registered repositories whose folder exists. With no embedder it ends at once as done, with a note that semantic search is off. `embed_repo` skips a repository that is not indexed or not behind. Otherwise it plans a `Run`, then loops: embed a batch with no lock held, take the write lock, and store the batch.
 
-Each `after_update` raises the `updates` counter. If the counter moved while a batch was embedded, the batch is dropped and the run starts over from the index as it is now. A new pass starts when updates ran meanwhile.
+Each `after_update` raises the `updates` counter. If the counter moved while a batch was embedded, the batch is dropped and the run starts over from the index as it is now. A note saved meanwhile raises no counter, so at the end of a run `embed_repo` plans once more and embeds what is left, such as a note whose text changed. A new pass starts when updates ran meanwhile.
 
 Failures split in two. An index that cannot be read puts that repository in `skipped` and the job goes on. A failing embedder ends the job as failed, because it would fail for the next repository too. The job's `error` is the person-readable `user_message` of that error, and the full text goes to the log.
 
-`after_update` and `resume` start a job only when documents wait and none runs. `resume` runs at backend start and after a successful settings Test. Cancel and close only set flags: the job checks them between batches and between repositories, and a closing backend ends the job without a final phase.
+`after_update` and `resume` start a job only when documents wait; `after_update` also only when none runs. `resume` runs at backend start and after a successful settings Test. Cancel and close only set flags: the job checks them between batches and between repositories, and a closing backend ends the job without a final phase.
 
 ## Items
 
@@ -69,18 +69,19 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The test program `crates/cl-server/tests/embed_job.rs` is the only guard of the job. It drives the backend in the same process through its router, with stand-in embedders that answer at once, hold at a gate, fail, fail until a switch is flipped, or are off. None calls a model server, so the tests run on every platform. The program is a binary of its own because it sets the process's embedder, which the routes tests of `api.rs` must not see; `api.rs` never starts a job.
+The test program `crates/cl-server/tests/embed_job.rs` is the only guard of the job. It drives the backend in the same process through its router, with stand-in embedders that are slow enough to watch, hold at a gate, fail, fail until a switch is flipped, or are off. None calls a model server, so the tests run on every platform. The program is a binary of its own because it sets the process's embedder, which the route tests must not see.
 
 They hold in place:
 
 - An update starts a job that embeds every repository, reports the model, the repository count and the documents done, ends with no error and an empty `skipped` list, and leaves nothing waiting. Once over, it is no longer shown in `/v1/status`.
 - One job at a time: a second reembed is refused while one runs. Cancelling inside the first batch stores that batch and stops, the next job embeds only the rest, and a job with nothing to do finishes at once.
+- A note written while the job is held gets the vector of its new text.
 - A failing embedder ends the job as failed with a reason, leaves the documents waiting, and a new start tries again.
-- A Test on the settings that succeeds starts the embedding again.
+- A settings Test that succeeds starts the embedding again.
 - A backend that starts behind tries once, shows why it failed, and does not retry by itself. `POST /v1/shutdown` still ends `serve`.
 - A backend that listens beyond this machine answers no job route.
 
-Left unprotected: the restart of a repository when an update lands during a batch, the extra pass for updates that ran meanwhile, a non-empty `skipped` list, a job that finds semantic search off, and the closing of the backend in mid-job. The tests poll on real time, so a slow machine may time out.
+Left unprotected: the restart of a repository when an update lands during a batch, the extra pass for updates that ran meanwhile, a non-empty `skipped` list, a job that finds semantic search off, and closing the backend mid-job. The tests poll on real time, so a slow machine may time out.
 
 ## Gotchas
 

@@ -62,7 +62,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The three tests inside the module promise: a new vault gets `.codelore` and does not yet exist; an old vault keeps `.codewiki`; with both, the new folder is used. Many other suites run vaults through this module without checking it directly: the briefing tests find a vault root, the explanation tests write and read the registry inside it, the server tests list notes from `.codelore/notes.jsonl` and queue proposals, and the plugin tests check the plugin files. They would break if the folder choice were wrong, but they do not test the old folder name. Nothing checks a metadata path that is a file instead of a folder.
+The tests inside the module promise: a new vault gets `.codelore` and does not yet exist; an old vault keeps `.codewiki`; with both, the new folder is used.
+
+Many other suites run vaults through this module without checking it directly: the briefing tests find a vault root, the explanation tests write and read the registry inside it, the pipeline tests check that a generated vault holds `.codelore/registry.json`, and the server tests list notes and queue proposals. They would break if the folder choice for a new vault were wrong.
+
+The old folder name is also used by `crates/codelore/tests/migrate_vault.rs`, which checks that the `migrate-vault` command renames `.codewiki` to `.codelore` and refuses when both exist. That command moves the folder itself and does not go through `dir`.
+
+Nothing checks a metadata path that is a file instead of a folder.
 
 ## Gotchas
 

@@ -60,11 +60,11 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests of the parser in `crates/cl-parse/src/actions/tests.rs` guard how jobs read. They cover `needs` as a string and a list, the order of jobs, every shape of `runs-on` (including one with no usable value), the forms of a matrix with numbers kept as written and a null written as `null`, a job that calls a reusable workflow, steps with `run` and `uses` (a step that is no mapping is dropped), secrets read only from expressions, env names in file order, and working directories from defaults, jobs and steps. They also check that no value of `env`, `with` or `secrets` is kept, even from a file that also has names and runners, that aliases and merge keys work as YAML says, that a name that is a number or a boolean reads as text, and that a job with tens of thousands of names reads at once.
+The parser tests in `crates/cl-parse/src/actions/tests.rs` guard how a job reads. They cover `needs` as a string and a list, the order of jobs, the shapes of `runs-on` (including one with no usable value), the forms of a matrix with numbers kept as written, a job that calls a reusable workflow, steps with `run` and `uses`, secrets read only from expressions, env names in file order, and working directories. A step that is not a mapping is dropped. No value of `env`, `with` or `secrets` is kept. Aliases and merge keys work as YAML says, and a job with tens of thousands of names reads at once.
 
-The other test files that reach this type only run the code around it. The pipeline tests of `cl-wiki` read workflows through a whole sync, and the hook and plugin tests start the binary or read plugin files and skill texts. None of them pins down the shape of a `Job`.
+The pipeline tests of `cl-wiki` check a job as the CI note shows it: the line for each job with its runner, dependencies, matrix, called workflow, secret and variable names and step commands. They also check that hostile or very long text in a job cannot break the note, and that a note lists only a limited number of jobs and steps and counts the rest. Many other test files there run a sync with no workflow file at all, so they say nothing about a `Job`.
 
-Left unprotected: real workflows with unusual expressions in `runs-on`, and a `Job` made from a file the parser reads only in part.
+Left unprotected: a `runs-on` mapping that names a group but no labels, and a `secrets:` value that is a string other than `inherit`.
 
 ## Gotchas
 

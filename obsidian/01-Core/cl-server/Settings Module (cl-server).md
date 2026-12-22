@@ -68,7 +68,7 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The settings routes are tested through the in-process router, with a stand-in HTTP server for the embedder and a closed port for the "down" case. The tests live in `crates/cl-server/tests/api/settings.rs`; `crates/cl-server/tests/api/repos.rs` does not touch settings, and the job program reaches them through the Test route. The host's `configure_embedder` does nothing in these tests, so a saved setting is checked in what the routes report, not in what the process embeds with.
+The settings routes are tested through the in-process router, with a stand-in HTTP server for the embedder and a closed port for the "down" case. The tests live in `crates/cl-server/tests/api/settings.rs`; `crates/cl-server/tests/api/repos.rs` does not touch settings, and the job program reaches them through the Test route. In the API tests the host's `configure_embedder` does nothing, so a saved setting is checked in what the routes report, not in what the process embeds with.
 
 What the tests hold in place:
 

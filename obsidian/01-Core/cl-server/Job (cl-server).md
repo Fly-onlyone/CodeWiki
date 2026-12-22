@@ -40,7 +40,9 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The embed job tests drive the job through the HTTP routes with stand-in embedders. They hold in place that one job runs at a time, that cancel stops it, that an update leaves the rest to a job covering every repository, and that a failing embedder gives a failed job with a reason that can be started again. They also check that a backend which starts behind tries once. The exact field values of `Job` beyond phase, error and progress are not pinned, nor is the `skipped` list for repositories with unreadable indexes.
+The embed job tests drive the job through the HTTP routes with stand-in embedders. They hold in place that one job runs at a time, that cancel stops it, that an update leaves the rest to a job covering every repository, and that a failing embedder gives a failed job with a reason that can be started again. They also check that a backend which starts behind tries once, and that a note saved while the job is held gets the vector of its new text.
+
+Several fields are checked: the phase, the model, the repository count and name, the documents done and total, the error, and an empty `skipped` list. The `note` field, the repository's place in the pass and a `skipped` list with entries, for repositories with unreadable indexes, are not pinned.
 
 ## Gotchas
 

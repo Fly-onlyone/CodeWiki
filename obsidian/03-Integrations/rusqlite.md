@@ -41,7 +41,7 @@ No sign-in. The database is a local file; there is no password or key.
 - Search text is turned into quoted prefix terms joined by OR, so user input is never read as FTS5 syntax. Text with no letters or digits returns no hits.
 - Stop words such as "of" and "the" are dropped from a query, so "Tests of" does not list every note holding "of". A query made only of stop words keeps them.
 - The SQL cannot tell every exact title: SQLite folds the case of ASCII letters only. The SQL therefore also reads titles of the query's length, and Rust decides which of them are exact.
-- `nearest` skips vectors whose length differs from the query. After changing embedder, old vectors give no results until re-embedded.
+- `nearest` skips vectors whose length differs from the query. After changing embedder, old vectors of another length give no results until re-embedded.
 - Writes that replace data run in a transaction, so a failed write leaves the old data.
 
 ## See also

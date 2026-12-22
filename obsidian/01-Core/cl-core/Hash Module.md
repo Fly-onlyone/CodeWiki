@@ -71,13 +71,13 @@ Unit tests inside `crates/cl-core/src/hash.rs` hold the hash functions themselve
 - A source file hashes the same with Unix or Windows line endings; a lone CR, a blank line more and other bytes still count as changes.
 - `hmac_sha256` matches the RFC 4231 vectors, long keys included, and GitHub's webhook example, so a signature GitHub sends will verify.
 - `constant_time_eq` tells equal from different content and length.
-- `normalize_text` ignores line endings, a byte-order mark and trailing space.
+- `normalize_text` ignores line endings, a byte-order mark, trailing space and extra blank lines at the end.
 
-Integration suites guard the uses. `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs` checks that files with CRLF endings hold up no note, that an explanation recorded from raw bytes is behind only when the bytes change, and that a sync renews a raw-byte hash to the `source_hash` of the file, so another checkout with other line endings agrees. `crates/cl-server/tests/api/webhook.rs` signs webhook bodies with `hmac_sha256` and checks that the webhook is off without a secret, rejects a wrong or unprefixed signature, and rejects a body changed by one byte.
+Integration suites guard the uses. `crates/cl-wiki/tests/explanations/crlf_and_pictures.rs` checks that files with CRLF endings hold up no note, that an explanation recorded from raw bytes is behind only when the bytes change, and that a sync renews a raw-byte hash to the `source_hash` of the file, so another checkout with other line endings agrees. `crates/cl-server/tests/api/webhook.rs` signs webhook bodies with `hmac_sha256` and checks that the webhook is off without a secret, rejects a wrong or unprefixed signature, and rejects a body changed by one byte. `crates/cl-server/tests/embed_job.rs` uses `sha256_hex` to check that each stored vector of a note was made from the note's newest text.
 
 The hook tests in `crates/codelore/tests/hook.rs` and `crates/codelore/tests/hook/cards.rs` call `source_hash` only to build their hand-made project: a note's recorded source hash, and a crate note that cites a file. They check what the hook prints, not the hash.
 
-Left unprotected: the timing of `constant_time_eq` is not measured, and `normalize_text` is not checked for a lone CR or for several blank lines at the end.
+Left unprotected: the timing of `constant_time_eq` is not measured, and `normalize_text` is not checked for a lone CR.
 
 ## Gotchas
 

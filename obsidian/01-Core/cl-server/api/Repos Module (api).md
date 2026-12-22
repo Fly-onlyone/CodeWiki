@@ -16,9 +16,9 @@ This module holds the routes that manage the registered repositories: list, add,
 
 ## How it works
 
-`list_repos` lists the repositories with a `present` flag worked out on each request and never saved. Only when a linked worktree's folder is gone does it take the write lock, to forget that worktree.
+`list_repos` lists the repositories with a `present` flag worked out on each request and never saved. A linked worktree whose folder is gone is left out of the list. It is also forgotten, but only if the write lock is free at that moment; otherwise a later listing tries again.
 
-`add_repo` answers a folder that is already listed without the write lock. The MCP bridge calls it before every tool call, so waiting behind each sync and saved note would stall every reader (issue 36). A new folder, or a list that cannot be read just then, goes through `crate::repos::add` under the lock.
+`add_repo` answers a folder that is already listed without the write lock. The MCP bridge calls it before every tool call, so waiting behind each sync and saved note would stall every reader (issue 36). A folder this machine does not have is refused without the lock too. A new folder, or a list that cannot be read just then, goes through `crate::repos::add` under the lock. `remove_repo` takes the lock.
 
 `run_update` records that an update is running and takes the write lock. If another update of this repository began after this call was made, and succeeded, its report is returned and nothing runs again. So several note writers that sync at once cost one sync. Otherwise it calls `service::update_in`, then `approve_everything` after a success, then `embed_job::after_update` and signals that notes changed.
 
@@ -77,11 +77,11 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The API tests drive these routes through a real router and a fixture repository. In `crates/cl-server/tests/api/repos.rs` they check that the repository list says whether each folder exists, that this flag is never written to `repos.json`, and that removing an entry keeps the repository's vault. Adding a path twice gives the same entry, and a path that does not exist is refused. A linked worktree is filed under its repository and forgotten with its index when its folder goes. The status shows an update only while it runs, also when the update fails.
+The API tests drive these routes through a real router and a fixture repository. They check that the repository list says whether each folder exists, that this flag is never written to `repos.json`, and that removing an entry keeps the repository's vault. Adding a path twice gives the same entry, and a path that does not exist is refused. A linked worktree is filed under its repository and forgotten with its index when its folder goes. The status shows an update only while it runs, also when the update fails.
 
 The webhook tests check that the route is off without a secret, that a bad or missing signature or token is refused, that a signature covers the exact bytes, and that a GitHub and a GitLab push start the update of the matching repository. The proposal tests check `approve_everything`: with approve everything an update approves what it queues and says so, and in the other modes the proposal waits. The analysis tests check the workspace and contract views.
 
-Tests beside the routes, in `crates/cl-server/src/api/tests.rs`, check that a listed project is found while a writer holds the lock, and that two syncs that waited together run once while a later one runs again.
+Tests beside the routes, in `crates/cl-server/src/api/tests.rs`, check that while a writer holds the lock a listed project is found, a folder of another machine is refused and the list does not wait to forget a worktree. They also check that two syncs that waited together run once while a later one runs again.
 
 Left unprotected: the 25 MB webhook body limit, a failed update followed by a waiting one, and the answer of the reindex route.
 

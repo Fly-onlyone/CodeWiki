@@ -90,7 +90,7 @@ They also hold the limits. An empty file, a file with no mapping, a broken file,
 
 The workflow tests in `crates/cl-wiki/tests/pipeline/workflows.rs` read workflows through the whole wiki run. A note appears with its triggers, jobs and links. An unreadable or empty file still gets a note that quotes nothing of the file. Odd or hostile names do not fail the lint. A file with thousands of names gets a short note, the lists are cut at fixed counts, and line endings change no note. Only `.yml` and `.yaml` files directly in the workflows folder count.
 
-The other listed tests reach this code only through the dependency graph and read no workflow. The hook tests run the `codelore` program as a host does. The plugin tests check that plugin files, skills and agent texts agree with the backend.
+The other listed tests, among them the module moves and the JavaScript and Python units, reach this code only through the dependency graph and read no workflow.
 
 Left unprotected: the exact values of the parser's budget, the cut of an unknown parser message at 200 characters, and numbers written in base 8 or 2.
 

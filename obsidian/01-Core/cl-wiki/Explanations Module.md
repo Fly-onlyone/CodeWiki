@@ -97,33 +97,30 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests under `crates/cl-wiki/tests/explanations/` run the whole queue-and-submit cycle against a temporary repository with a real vault. They hold these promises:
+The tests under `crates/cl-wiki/tests/explanations/` run the queue-and-submit cycle against a temporary repository with a real vault. They hold these promises:
 
 - The queue lists what waits, in the order behind, never explained, incomplete, and counts the whole vault whatever the filter, limit or claims.
 - A brief gives the tests section only for a note a test reaches, and a submit with that section for any other note is refused.
-- A submission is woven into the note and recorded, and the facts stay as the rules wrote them. A section sent alone completes an incomplete note and keeps what the other sections were written from. A faulty submission writes nothing and names each fault. A submission against an older note or older facts is turned back.
-- A submission whose record cannot be saved (the test makes the registry file a folder) fails and leaves the note, its pictures and its record as they were; the same submission then goes through.
-- A command block is accepted in `Run it locally` of a workflow note and refused in `How it works` of the guide from push to release.
-- A note its owner edited gets a proposal and is not written.
-- Pictures follow the sections that are sent.
-- CRLF line endings do not make a note look behind.
-- A batch decision by a reviewer records who decided.
+- A submission is woven into the note and recorded, and the facts stay as the rules wrote them. A section sent alone keeps what the other sections were written from. A faulty submission writes nothing and names each fault. A submission against an older note or older facts is turned back.
+- A submission whose record cannot be saved fails and leaves the note, its pictures and its record as they were.
+- A note its owner edited gets a proposal and is not written; approving or rejecting it does what it says.
+- Pictures follow the sections that are sent, and CRLF line endings do not make a note look behind.
 
-The pipeline tests of moves and removals reach `approve` through a real sync: an explained note whose code is gone waits in a retire proposal, and approving it deletes the note and its pictures. A health test checks that drift looks only at the agent's sections.
+The retire tests decide proposals through this module: approving a retire proposal deletes all but the notes kept, rejecting it keeps them as history, a note changed since the proposal is not deleted, `approve_waiting` approves sync, agent and retire proposals even when one is held, and a batch records who decided. The move tests reach `approve` too. A health test checks that drift looks only at the agent's sections.
 
-Unprotected: `reject` and `hold` are reached mostly through the server and the app. A failed write of the note or the pictures file has no test.
+Unprotected: in these files, no test rejects a sync proposal through this module and checks that its input is recorded. A failed write of the note or pictures file has no test.
 
 ## Gotchas
 
 - Every refusal of a submission is an `Outcome`, not an error. A real failure (the metadata cannot be saved, or this version cannot write a newer wiki) is an error, and the note is put back.
-- A submit that sends only some sections of a note that is behind can still leave it behind: the kept sections stand on their old file hashes, and the `Saved` answer then says how many notes are still behind. Name every changed file you read in `read`, or send every section that is yours.
+- A submit that sends only some sections of a note that is behind can still leave it behind: the kept sections stand on their old file hashes, and the `Saved` answer then says which files changed and which sections were kept. Name every changed file you read in `read`, or send every section that is yours.
 - One submit names at most `MAX_READ` files in `read`. When more files changed, send every section again.
 - A section sent again without a picture loses its old picture. Pictures of sections not sent stay.
 - Files the agent names as read are hashed and added as sources. A file named as read that is gone is not added.
 - A tests section for a note no test reaches is refused. A note that lacks it when a test does reach it waits as incomplete.
 - An approved agent proposal leaves the note in its owner's hands: the next change of its facts becomes a proposal again, never an overwrite.
 - A rejected sync proposal records its input hash, so the same change is not proposed again. A rejected agent proposal records nothing.
-- Only `approve_keeping` may take a `keep` list, and only for a retire proposal.
+- Only `approve_keeping` and `approve_keeping_by` take a `keep` list, and only for a retire proposal.
 - The caller must refresh the search index after `Saved`; this module does not.
 
 ## See also

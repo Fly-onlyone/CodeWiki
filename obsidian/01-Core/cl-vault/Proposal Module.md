@@ -102,11 +102,11 @@ The inline tests work on a temporary vault:
 - Who decided is recorded. A hold survives a save, only a pending proposal can be held, and an identical resubmission keeps the hold.
 - Ids that leave the proposals folder are refused.
 
-The wiki suites add the flows around it. A note edited by hand gets a sync proposal with the new facts, the agent's words and the owner's line. A hand-written note about deleted files, or links that all lead nowhere, waits in one retire proposal. An explained note whose code is gone, once the deletion is committed, waits there with the files it was written from; approving deletes it and its pictures, and rejecting keeps every note. A note edited after the proposal is not deleted, and a file that comes back takes its note out. Approving everything decides all kinds in one call.
+The wiki suites add the flows around it. A note edited by hand gets a sync proposal with the new facts, the agent's words and the owner's line. A hand-written note about deleted files, or links that all lead nowhere, waits in one retire proposal. So does an explained note whose code is gone once the deletion is committed, or a suite note the new plan no longer makes. Approving deletes such notes and their pictures, and rejecting keeps every note. A note edited after the proposal is not deleted, and a file that comes back takes its note out. A waiting proposal for a note whose subject is gone is overtaken. Approving everything decides all kinds in one call.
 
 The command line tests of [[Tests of codelore]] check that `update` queues a proposal, `approve` applies it, `reject` leaves the note, and `--keep` keeps a retire note.
 
-Unprotected: a damaged or half written proposal file, and two people deciding at once.
+Unprotected: a damaged proposal file, and two people deciding at once.
 
 ## Gotchas
 

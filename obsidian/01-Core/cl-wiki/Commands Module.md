@@ -78,13 +78,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests pin down the labelling: that a program and its first word give the right label, that a whole line is labelled past flags, values of flags, wrappers and a leading `cd`, and that a query (`--version`, `--help`), a skipped Gradle task or a task that only ends in `Test` is no run. One test also writes sample repositories in two layouts and checks that every command `operations` prints carries the label of its own line, and that every label (and none) is seen.
+The inline tests pin down the labelling: a program and its first word give the right label, a whole line is labelled past flags, values of flags, wrappers and a leading `cd`, and a query (`--version`, `--help`), a skipped Gradle task or a task that only ends in `Test` is no run. They also write sample repositories in two layouts and check that every command `operations` prints carries the label of its own line, and that every label (and none) is seen.
 
-The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` generate whole vaults for sample projects and check that the operations note holds the expected commands: the install, build and test lines of a React project, the pnpm filter lines of a workspace, and the yarn classic, yarn berry and bun install lines, with and without a readable lock file.
+The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` generate whole vaults for sample projects. For a repository with a build file of every kind, and for a small Cargo workspace, they pin the whole text of the operations note, so a change to the order or wording of a command fails them. Others check the install, build and test lines of a React project, the pnpm filter lines of a workspace, and the yarn classic, yarn berry and bun install lines, with and without a readable lock file.
 
-The tests of the `codelore` hook, the plugins and the briefing, and the other pipeline and explanation tests, reach this code only as a side effect of building a vault or running the program on a small demo crate. They assert nothing about labels or commands.
+The tests of moves, removals and retiring notes, the other pipeline and explanation tests and the briefing tests reach this code only as a side effect of building a vault. They check nothing about labels or commands.
 
-What they leave open: the table of labels is large, and only the programs the samples use are exercised. A build file shape no sample has, or a new runner or package manager, can give a wrong label or none without any test failing. The prefix wrappers and their flag tables are the least covered part.
+Left open: the table of labels is large, and only the programs the samples use are exercised. A build file shape no sample has, or a new runner or package manager, can give a wrong label or none without any test failing. The flag tables of the prefix wrappers are the least covered part.
 
 ## Gotchas
 

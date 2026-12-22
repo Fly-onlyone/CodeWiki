@@ -93,11 +93,13 @@ cargo test -p cl-wiki --test gitintel
 
 ## What the tests protect
 
-Unit tests in the module count scans: the first sync of a repository scans once, and a query on an index that was never built fills it with one scan. They check that indexing one note finds its new text, leaves every other document as it was, and removes a note the vault does not have. They also pin the diagram rule: a diagram goes with its fences, other code blocks stay, a diagram left open takes the rest of the note.
+Unit tests in the module count scans: the first sync of a repository scans once, and a query on an index that was never built fills it with one scan. They check that indexing one note finds its new text, leaves every other document as it was, and accepts a path the vault does not have without adding a document. They also pin the diagram rule: a diagram goes with its fences, other code blocks stay, a diagram left open takes the rest of the note.
 
-The server tests rely on the update to make notes findable: the words of a note an agent has just saved are found by a search at once, and a later update leaves the explained note alone. The embedding job tests use `open_existing_index_in` and `DOCUMENT_KINDS` to check which documents still wait for a vector.
+The server tests rely on the update to make notes findable: the words of a note an agent has just saved are found by a search at once, and a later update leaves the explained note alone. The embedding job tests use `open_existing_index_in` and `DOCUMENT_KINDS` to check which documents still wait for a vector, and that a note saved while the job runs ends with the vector of its new text.
 
 The cl-wiki tests for contracts, coverage and git history build their fixtures through `reindex` on an in-memory index, including a repository with no history.
+
+Unprotected: in the files listed here, `is_stale` is asserted only for a fresh wiki, and nothing checks that a note waiting to be retired leaves the index after a single-note write.
 
 ## Gotchas
 

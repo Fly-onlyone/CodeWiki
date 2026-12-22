@@ -56,11 +56,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The tests in `crates/cl-parse/src/actions/tests.rs` build a `Workflow` from small YAML texts and compare its fields. They hold that the order of triggers and jobs follows the file, that a problem leaves every other field empty and never quotes the file, that no value of `env`, `with` or `secrets` appears in the result, and that a file over the size limit, one with an alias bomb, or one nested too deep gives a problem quickly. The working directories of the workflow, a job and a step are kept as written. One test reads a typical pair of real-looking workflows end to end.
+The tests in `crates/cl-parse/src/actions/tests.rs` build a `Workflow` from small YAML texts and compare its fields. They hold that triggers and jobs follow the order of the file. A problem leaves every other field empty and never quotes the file. No value of `env`, `with` or `secrets` appears in the result. A file over the size limit, one with an alias bomb, or one nested too deep gives a problem instead of hanging. Line endings do not change the size limit or the result.
 
-Some of the listed test files only share the name. In `crates/codelore/tests/plugins.rs` and the explanation tests, `Workflow` is the kind of a wiki note (`NoteKind::Workflow`), not this struct. `plugins.rs` checks that the plugin's skill describes the three sections an agent writes in a CI note and the rule about secrets. The hook tests in `crates/codelore/tests/hook.rs` start the binary on small projects with no workflow file. The workflow tests of `cl-wiki` show a `Workflow` only as the note rendered from it.
+The pipeline tests of `cl-wiki` check what the CI notes make of a `Workflow`: a note for each file with its triggers and jobs, a note that says so when the file cannot be read, links from a job to a script or a called workflow, and the same notes with either line ending. The other test files that reach this type mostly run a sync on repositories with no workflow file.
 
-Left unprotected: how another crate uses a `Workflow` field it does not render, and any new field a later change adds, until a test names it.
+Some files only share the name: in the explanation tests, the workflow kind of a wiki note is not this struct.
+
+Left unprotected: a top-level `env:` or `defaults:` in an unusual shape is only partly tried, and a field added later is held by nothing until a test names it.
 
 ## Gotchas
 

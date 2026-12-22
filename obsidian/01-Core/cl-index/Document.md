@@ -16,11 +16,11 @@ A `Document` is one piece of text that full-text search can find. It has a `kind
 
 ## How it works
 
-`replace_documents` writes documents into the SQLite table `documents`. That table is an FTS5 table (SQLite full-text search) where only `title` and `body` are indexed; `kind` and `key` are stored but not searched.
+`replace_documents` writes documents into the SQLite table `documents`, replacing whole kinds. `replace_document` replaces or removes the one document of a kind and key, which is how a single written note is indexed. That table is an FTS5 table (SQLite full-text search) where only `title` and `body` are indexed; `kind` and `key` are stored but not searched.
 
 `search` turns a query into hits. First the query is cut into words, and small words such as "of" or "the" are dropped, unless the query holds nothing else. Each word becomes a quoted prefix term, so user input is never read as search syntax. A `Hit` carries the same `kind`, `key` and `title`, plus a snippet cut from the body and a score. Title matches count five times as much as body matches. Then the hits are put in tiers: a note whose title equals the query (ignoring case, blanks and a trailing `.md`) comes first, then a symbol or file whose name or path equals it, then notes whose title starts with the query or holds all its words, then the rest by score. `search_tiered` returns the tier with each hit, so a caller that merges other matches can keep tiers 0 and 1 on top.
 
-The search runs up to three queries, each bounded by a limit: the words anywhere, the words in the title, and the titles as long as the query (or that long with a `.md` ending). The last one makes sure an exact title is found even when many other titles match the same words, and even when its letters are ones SQLite does not fold, such as umlauts. Rust, not SQL, decides which of those titles is exact.
+The search runs up to three queries, each bounded by a limit: the words anywhere, the words in the title, and the titles as long as the query (or that long with `.md`). The last one makes sure an exact title is found even when many titles match, and even when its letters are ones SQLite does not fold, such as umlauts.
 
 `documents` reads stored documents back by kind, in the order they were written. Embedding them again needs no scan of the repository.
 
@@ -52,9 +52,7 @@ The inline tests hold what a stored document promises. Documents come back for t
 
 They also hold the order of the hits. A note titled like the query comes first, however the query is cased, spaced or ended with `.md`. An exact symbol name or file path keeps its place at the top. Notes whose titles hold the words come before text-only matches. A small word alone makes no hit, unless the query is only small words. A title with non-ASCII letters is still found among many title matches, and a one-letter query reads only as many rows as the limits allow.
 
-The agent routes test in `crates/cl-server/tests/api/agents.rs` saves an explanation through the API, then searches for a word only the new text holds, and finds the note at once. The embedding job tests in `crates/cl-server/tests/embed_job.rs` check that a background job gives every stored document a vector, that a cancelled job leaves the rest to the next one, and that a failing embedder leaves documents waiting.
-
-The other wiki test files fill the table through the same calls, but check briefings, contracts, coverage, decisions and submissions, not the table.
+Outside the crate, a test of the service layer covers `replace_document`: indexing one note leaves every other document as it was, and a note the vault does not have leaves the index. The embedding job tests in `crates/cl-server/tests/embed_job.rs` check that a background job gives every stored document a vector, that a cancelled job leaves the rest to the next one, that a failing embedder leaves documents waiting, and that a note written while the job runs gets the vector of its new text.
 
 Left unprotected: a kind that is written but not listed in the first argument of `replace_documents` (the gotcha in this note), and a document with an odd character in its key.
 

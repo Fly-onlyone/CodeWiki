@@ -71,13 +71,15 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, with a `## ` line inside a fence starting no section, and a byte order mark and Windows line ends read the same. They check that `parse` finds title, summary, sections, fenced code and tags (both list forms), that a multi-line summary and a missing title do not fail, that links are found outside code and not inside it, that embeds are marked, and that only prose counts as words.
+The inline tests parse small notes. They hold in place that a note splits into its sections and joins again, that a `## ` line inside a fence starts no section, that `join` leaves out a section with no body, and that `split` reads a byte order mark and Windows line ends the same. They check that `parse` finds title, summary, sections, fenced code and tags (both list forms), that a multi-line summary and a missing title do not fail, that links are found outside code and not inside it, that embeds are marked, and that only prose counts as words.
 
 They also pin the layout of each [[NoteKind]]: which sections an agent writes, that a concept or an integration opens with its purpose, that a concept lists its tests after its users and its tests section comes before `Gotchas`, and that suite and workflow notes have sections of their own, are explainable, and have no fact fences.
 
-The tests of the `codelore` crate check that the Codex style skill quotes every kind's template, and that a new kind does not compile there until it is sorted in. The pipeline tests check that every explainable note of two fixtures splits and joins to itself, and that suite notes, the `Testing` note and tested code notes have the sections they should. The tests about tests sections check that the section is the agent's only for a note a test reaches, and is dropped with the other sections kept when the tests go. The explanation and briefing tests reach the kinds through the brief and the queue.
+The tests of the `codelore` crate check that the Codex style skill quotes every kind's template, and that a new kind does not compile there until it is sorted in.
 
-Unprotected: a `## ` line inside a fence in the middle of a section as a rule of its own, and the loss of an empty section by `join`, which no test names as intended.
+The pipeline tests check that every explainable note of two fixtures splits and joins to itself, that suite notes, the `Testing` note and tested code notes have the sections they should, and that the tests section is the agent's only for a note a test reaches. For languages with no parser, they check that the file-level project and folder notes are explainable and lint clean. The explanation and briefing tests reach the kinds through the brief and the queue.
+
+Unprotected: an unclosed fence or frontmatter block, and a byte order mark given to `Note::parse` itself.
 
 ## Gotchas
 

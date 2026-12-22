@@ -25,7 +25,7 @@ The [[Store Module]] holds `Index`. `Index::open` creates the folders and the fi
 
 `replace_facts` clears the fact tables and writes files, symbols, edges, crates and external uses in one transaction. Symbol attributes and imported names are stored as JSON text. `replace_metrics` does the same for graph scores. Reads such as `symbols`, `edges_from` and `find_symbols` return rows in a fixed order.
 
-The [[Search Module]] owns the full-text table. `Index::replace_documents` replaces the documents of the kinds named. `Index::documents` reads them back, so embedding needs no new scan. `Index::search` turns the user's words into a safe query with `fts_query` and returns ranked hits, with titles weighing five times the body. A note titled like the query comes first, then a symbol or file named exactly like it, then notes whose title starts with the query or holds all its words. `Index::search_tiered` gives the tier of each hit, and `PINNED_TIERS` marks the tiers that a caller merging other matches keeps on top.
+The [[Search Module]] owns the full-text table. `Index::replace_documents` replaces the documents of the kinds named, and `Index::replace_document` replaces or removes one. `Index::documents` reads them back, so embedding needs no new scan. `Index::search` turns the user's words into a safe query with `fts_query` and returns ranked hits, with titles weighing five times the body. A note titled like the query comes first, then a symbol or file named exactly like it, then notes whose title starts with the query or holds all its words. `Index::search_tiered` gives the tier of each hit, and `PINNED_TIERS` marks the tiers that a caller merging other matches keeps on top.
 
 The [[Vectors Module]] stores embedding vectors as little-endian float blobs. `store_vectors` and `upsert_vectors` write them, `prune_vectors` removes old ones, and `nearest` ranks the stored vectors by dot product. `vector_hashes` and `vector_kinds` show what is already embedded. `document_opening` gives the start of a document body for hits that have no snippet.
 
@@ -75,7 +75,7 @@ Search: a title match ranks above a body match. A note titled like the query com
 
 Vectors: stored vectors are ranked by closeness, a query of another length matches nothing, a batch leaves other vectors alone, pruning deletes only what is not kept of the kinds named, and a vector with the same key is replaced. The text used to open a document has its whitespace flattened.
 
-Unprotected: the schema version wipe (no test opens a database written with another version), and any failure halfway through a write.
+Unprotected inside the crate: the schema version wipe (no test opens a database written with another version), any failure halfway through a write, and `replace_document`, which only a test of the wiki's service layer covers.
 
 ## Gotchas
 

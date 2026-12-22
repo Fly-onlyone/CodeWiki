@@ -8,7 +8,7 @@ tags: [core, cl-server, test-suite]
 
 ## What it protects
 
-This suite guards the background embedding job of the backend. It checks that an update leaves the embedding of every repository to a job, that only one job runs at a time and cancel stops it, that a job whose embedder fails says why and can be started again, that a successful test of the embedder tries the embedding again, and that a backend which starts behind the code tries once. It also checks that a backend listening beyond this machine answers no job route. No test calls a real model server: the job gets stand-in embedders.
+This suite guards the background embedding job of the backend. It checks that an update leaves the embedding of every repository to a job, that only one job runs at a time and cancel stops it, that a job whose embedder fails says why and can be started again, that a successful test of the embedder tries the embedding again, and that a backend which starts behind the code tries once. It also checks that a note written while a job runs ends with the vector of its new text, and that a backend listening beyond this machine answers no job route. No test calls a real model server: the job gets stand-in embedders.
 
 ## Source
 
@@ -16,7 +16,7 @@ This suite guards the background embedding job of the backend. It checks that an
 
 ## How it works
 
-The tests drive the router in-process with real files in temporary folders. A stand-in embedder wraps the word-form embedder under another name, so the index counts as behind, and takes one text per batch, with a short pause so a test can watch the job between batches. A `Gate` holds a job inside its first batch until the test opens it; a guard opens it on drop, even when the test fails. A failing embedder counts its calls in a counter of its own per test. Helper `until` polls a condition up to a fixed number of tries. One test starts `cl_server::serve` for real and calls it over a socket.
+The tests drive the router in-process with real files in temporary folders. A stand-in embedder wraps the word-form embedder under another name, so the index counts as behind. It takes one text per batch, with a short pause, so a test can watch the job between batches. A `Gate` holds a job inside its first batch until the test opens it; a guard opens it on drop, even when the test fails. A failing embedder counts its calls in a counter of its own per test. The helper `until` polls a condition up to a fixed number of tries. One test starts `cl_server::serve` for real and calls it over a socket.
 
 Run one test alone by adding its name to the command in `Tests`.
 
@@ -52,9 +52,9 @@ Run one test alone by adding its name to the command in `Tests`.
 
 - The suite is a test program of its own, because `serve` sets the process's embedder and inline budget, which the routes tested in the api suite must not see.
 - Every harness must first call the helper that names the word-form embedder; otherwise an update may call whatever server the machine's environment names.
-- The tests share process-wide statics (the gate, the counters and the switch of the server that comes up), so each static belongs to one test; reusing one in a second test would make them interfere.
+- The tests share process-wide statics (the gates, the counters and the switch of the server that comes up), so each static belongs to one test; reusing one in a second test would make them interfere.
 - Waiting is by polling for about ten seconds, so a slow machine may time out and fail without a bug.
-- The last test waits two full seconds on purpose, to prove that nothing retries by itself, so it is the slowest.
+- The test of a backend that starts behind waits two full seconds on purpose, to prove that nothing retries by itself.
 
 ## See also
 

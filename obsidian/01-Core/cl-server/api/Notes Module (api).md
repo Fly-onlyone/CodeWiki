@@ -22,7 +22,7 @@ Plain handlers open the repository with `Repo::open` and call `cl_wiki::query`. 
 
 The three explanation handlers first take a place in the gate (see [[Gate Module]]), and answer busy when none comes free in time. Only the app's own full list, `all=true`, takes no place.
 
-`list_explanations` checks the `agent` id (1 to 64 characters) and refuses `all` together with `agent`. It builds a `Scope` from folder, files and limit. Under the claims lock, it expires old claims, leaves out notes others hold, lists the queue and claims the listed notes for the agent. With `all` it lists every note, marks held ones and lends none.
+`list_explanations` checks the `agent` id (1 to 64 characters) and refuses `all` together with `agent`. It builds a `Scope` from folder, files and limit. Under the claims lock it expires old claims, leaves out notes others hold, lists the queue and claims the listed notes for the agent. With `all` it drops the lock first, then lists every note, marks held ones and lends none.
 
 `write_explanation` takes the writer's place, takes the write lock within the place's patience and calls `explanations::submit`. On a saved note it indexes that note only. On a proposed note it calls `approve_everything` and reports whether this proposal was approved. A saved or proposed note releases its claim and renews the agent's other claims.
 

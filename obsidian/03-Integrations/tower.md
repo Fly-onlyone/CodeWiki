@@ -23,7 +23,7 @@ Imported by 3 source files. Main users:
 
 ## Wire-up
 
-`crates/cl-server/Cargo.toml` enables the `util` feature, which holds `ServiceExt`. The API unit tests, the API integration tests and the embedding job tests import `tower::ServiceExt`. Each builds a request, clones the app router and awaits `oneshot(request)` to get the response. The server's own code does not import it.
+`crates/cl-server/Cargo.toml` enables the `util` feature, which holds `ServiceExt`. The API unit tests, the API integration tests and the embedding job tests import `tower::ServiceExt`. Each builds a request, takes the router (a clone of the app's, or one built for that call) and awaits `oneshot(request)` to get the response. The server's own code does not import it.
 
 ## Auth mode
 
@@ -31,8 +31,8 @@ Not applicable. `tower` does no authentication. A test sends its requests straig
 
 ## Gotchas
 
-- `oneshot` consumes the service, so the tests clone the router for each request.
-- Calling the router in memory skips the real listener, so socket binding and network errors are not exercised.
+- `oneshot` consumes the service, so a test that keeps its router clones it for each request.
+- Calling the router in memory skips the real listener, so socket binding and network errors are not exercised. One embedding job test runs `serve` and talks to it over a real socket for that reason.
 - The `util` feature is needed, or `ServiceExt` is not available.
 
 ## See also

@@ -32,7 +32,7 @@ The router has two parts.
 
 Two more layers wrap the outer router: `log_request`, and outside it `trace_request`, so what the log reports joins the trace. `with_state` hands the shared [[AppState]] to all of it.
 
-`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`. Before it builds the router, a test configures the process's embedder with empty settings, so that no model server is called. Its `Host` replaces `configure_embedder` with a function that does nothing, because tests run in parallel in one process. The embedding job tests use a stand-in embedder in a test program of their own.
+`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`. The tests that drive the whole API first set the process's embedder to empty settings, so that no model server is called, and their `Host` replaces `configure_embedder` with a function that does nothing, because tests run in parallel in one process. The tests inside the API module build `routes` from a state of their own with no embedder. The embedding job tests use stand-in embedders in a test program of their own.
 
 `serve` binds a TCP listener and publishes the bound address. It then configures semantic search, marks linked worktrees and forgets those whose folder is gone, resumes the background embedding job and runs `axum::serve` with a graceful shutdown that ends on the caller's signal or on `POST /v1/shutdown`. Slow work goes through `blocking`, which uses `spawn_blocking`.
 
@@ -57,7 +57,7 @@ The git webhook cannot send that token. It is signed instead. `webhook_signed` a
 - `/v1/status` never waits long. It looks at each vault's manifest file and counts the pending proposals, each within one time limit. What is not done in time finishes in the background.
 - When `settings_writable` is false, the embed job routes answer 403.
 - The note route answers 404 for an unknown note, a path that tries to leave the vault, and a note whose file was deleted outside the app. A bad `view` value is 400.
-- A test that builds the router should first configure the embedder with no model server.
+- A test that updates a wiki through the router should not reach a real model server: configure the embedder first, or give the `Host` a stand-in.
 
 ## See also
 

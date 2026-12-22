@@ -16,17 +16,19 @@ This module walks a whole repository and produces every structural fact the inde
 
 ## How it works
 
-`list_files` walks the folder with the `ignore` crate. It honors `.gitignore`, the ignore file `.codeloreignore`, and the older `.codewikiignore`; where both name a path, the new file wins. It skips `.git`, `target`, `node_modules` and a few more, the top-level vault folder, a Go `vendor` folder that has a `modules.txt`, and a linked git worktree inside the repository. Coding agents often put a worktree there, and it holds the same code a second time (issue 36). `is_linked_worktree` tells it from a submodule, which stays listed.
+`list_files` walks the folder with the `ignore` crate. It honors `.gitignore`, `.codeloreignore` and the older `.codewikiignore`; where both ignore files name a path, the new one wins. It skips `.git`, `target`, `node_modules` and a few more, the top-level vault folder and a Go `vendor` folder that has a `modules.txt`.
+
+It also skips a linked git worktree inside the repository when it is a second copy of code that is read already (issue 36). `is_second_checkout` decides this. A worktree of a repository that lies elsewhere, or beside a bare repository, is the only copy and stays listed, and so does a submodule.
 
 `Unlisted` answers for one path without a walk, from the root ignore files and fixed rules only, so "not covered" only means "may matter".
 
 `scan_repo` is `list_files` followed by `scan_listed`, which scans exactly the paths it is given. First `Scan::read` reads every `Cargo.toml` through `parse_manifest` in [[Workspace Module]]; a broken manifest is skipped. It also prepares what some languages need from other files: TypeScript configs, Python import roots, Go modules, and a plan for C and C++.
 
-For each file it records a path, hash, byte count and line count and parses it by language. Symbols with the same qualified name are merged or dropped: C# partial types through `merge_partial`, Go packages through `merge_package`, anything else keeps the first. C and C++ symbols are put together afterwards.
+For each file it records a path, hash and size and parses it by language. Symbols with the same qualified name are merged or dropped: C# partial types through `merge_partial`, Go packages through `merge_package`, anything else keeps the first. C and C++ symbols are put together afterwards.
 
 `Scan::resolve` runs `link_imports` ([[Lang Module]]), builds a [[Resolver]] and gets the edges and outside uses. `read_workflows` reads the workflow files with `parse_workflow` from [[Actions Module]].
 
-The listing can be minutes older than the reads. `is_gone` decides whether a listed file is still there. A gone file is left out like a deleted one. Any other read error of a source file or manifest fails the scan. A workflow that cannot be read is kept, with a `problem` in it.
+The listing can be minutes older than the reads. `is_gone` decides whether a listed file is still there. A gone file is left out. Any other read error of a source file or manifest fails the scan. An unreadable workflow is kept, with a `problem`.
 
 ## Items
 
@@ -100,24 +102,25 @@ cargo test -p cl-wiki --test testmap
 
 The tests in `crates/cl-parse/src/scan/tests/` write fixture repositories into temporary folders and run `scan_repo`, `scan_listed` or `list_files` on them. They are the broadest tests of the parser crate, because they cross every language and the resolver.
 
-In a test build, `scan_repo` can resolve a second time visiting every glob target, and it asserts that both runs give the same edges and outside uses. That proves the glob index of the [[Resolver]] changes no answer.
+In a test build, `scan_repo` can resolve a second time visiting every glob target and assert that both runs give the same edges and outside uses. That guards the glob index of the [[Resolver]].
 
 They hold in place:
 
 - What the walk lists: ignored files, the vault at the root, `target` and `node_modules` are left out; a nested folder called `obsidian` is kept. `Unlisted::covers` never covers a path the walk lists.
 - The legacy `.codewikiignore`, at the root and in a folder below, works beside `.codeloreignore`.
-- A worktree inside the repository is left out, also one whose git directory was pruned; a submodule stays; a worktree opened as a project is listed.
+- A worktree inside the repository is left out, also one whose git directory was pruned. A worktree that is the only copy of its code stays, as do the worktrees beside a bare repository, a submodule, and a worktree opened as a project.
 - A Rust fixture gives the right crates, symbols, doc text, edges and outside uses, and scanning twice gives the same facts.
-- Workflow files are found only directly in `.github/workflows`, in path order.
+- Workflow files are found only directly in `.github/workflows`, in path order, and a large or non-text one gets a problem in either line ending.
 - A file that is gone or replaced by a folder is left out. A file another program holds open still fails the scan; that test runs only on Windows.
 
-Left unprotected: the source size limit, non-UTF-8 source files, and a file that vanishes between the size check and the read.
+Left unprotected: the source size limit, and a file that vanishes between the size check and the read.
 
 ## Gotchas
 
 - A file above 1.5 MB is recorded with an empty hash and zero lines and not parsed; one that is not valid UTF-8 is not parsed.
 - When two symbols share a qualified name (overloads, `#[cfg]` twins, inline and file modules, the files of one Java package), only the first is kept. The exceptions are C# partial types and Go packages, which are merged.
 - A Go package stands for its first file that is not a test file, with the first doc comment any file has above `package`.
+- A linked worktree is left out only where its code is read already. A worktree of a repository elsewhere is listed.
 - `Unlisted::covers` does not know `.gitignore`, an ignore file below the root, Go's `vendor` or a linked worktree. Never treat "not covered" as proof that a path is indexed.
 - The legacy `.codewikiignore` is still read. A later release drops the old name.
 - Rust files get their module symbol from the scanner, with the file's `//!` doc as its text. The other languages' parsers add their own.

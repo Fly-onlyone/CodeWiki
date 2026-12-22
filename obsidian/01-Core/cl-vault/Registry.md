@@ -97,7 +97,7 @@ The inline tests work on a sample vault (home map, two folder maps, one ordinary
 - Lookup by id: it gives what a scan of the entries gives, for a missing id and an empty one too. This holds after an entry is replaced by another id at the same path, when one id sits under two names and a map, after `reserve`, and after a registry is written and read back.
 - Saving: a registry written as JSON reads back equal, and `Debug` prints the two maps alone.
 
-The larger suites reach the registry only as a side effect. The manifest save derives `registry.json` from the note entries, so every test that saves a vault runs it, and the submit tests rely on it to refuse a link to a missing note. One submit test makes the save fail by putting a folder where `registry.json` belongs, and checks that the note, its pictures and its record are put back as they were. The API, briefing, decision and plugin tests check no registry rule by themselves.
+The larger suites reach the registry only as a side effect. The manifest save derives `registry.json` from the note entries, so every test that saves a vault runs it, and the submit tests rely on it to refuse a link to a missing note. One submit test makes the save fail by putting a folder where `registry.json` belongs, and checks that the note, its pictures and its record are put back as they were. The tests about the section on tests, and the API, briefing, decision and plugin tests, check no registry rule by themselves.
 
 Unprotected: lookups that differ only in letter case, `by_name` and `contains_name` alone, the order of `entries`, and reading a damaged or older registry file.
 

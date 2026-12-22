@@ -89,20 +89,20 @@ cargo test -p cl-wiki --test health
 
 The inline tests hold the small rules: the nearest held folder is the first parent in the set, a code span names a path only when it has the shape of one, and a move changes only the moved path and only inside a code span.
 
-The pipeline tests run real syncs on git repositories and pin the promise that written work is never lost:
+The pipeline tests run real syncs, mostly on git repositories, and pin the promise that written work is never lost:
 
 - a note nobody wrote in goes with its subject at once;
-- written work waits until the deletion is committed, goes once it is, and stays when git cannot bring it back;
-- a note an agent explained is never deleted by a sync: it waits in a retire proposal, and approving deletes the note and its pictures;
-- hand-written notes about deleted code wait in one retire proposal, a note that names a file beside gone ones stays, and a note whose links all lead nowhere waits too;
+- written work waits until the deletion is committed, and stays when git cannot bring it back or there is no git;
+- a note an agent explained is never deleted by a sync: it waits in a retire proposal, and approving deletes it and its pictures;
+- hand-written notes about deleted code wait in one retire proposal; a note that also names a living file stays; a note whose links all lead nowhere waits, one that links only to maps is not judged;
 - a placeholder path waits only when its folder is gone and the deletion is committed;
-- approving can leave notes out, which stay as history; rejecting keeps all of them; a note edited after the proposal is not deleted; a file that comes back takes its note out;
-- links to retired notes become plain words, and an attachment only they showed goes; empty folders go, while dot folders, `_Templates` and `_Attachments` stay;
-- a note follows a file that moved, and a move with several possible ends carries nothing and treats the old note as gone.
+- approving can leave notes out, which stay as history; rejecting keeps all; a note edited after the proposal is not deleted; a file that comes back takes its note out;
+- links to retired notes become plain words, attachments only they showed go, empty folders go, and dot folders, `_Templates` and `_Attachments` stay;
+- a note follows a file that moved, and a move with several possible ends carries nothing.
 
-The explanation, plugin, decisions and agent-docs suites run syncs where nothing is gone, so they reach this code only through a sync.
+The briefing tests check that a note waiting to be retired is not counted as a note of the wiki. The other suites listed run syncs where nothing is gone, so they reach this code only in passing.
 
-Unprotected: the skipped link kinds (embeds, attachments, the home note and maps), and an unreadable or locked note during removal.
+Unprotected: `dangling` skipping embeds, file links and planned notes, and an unreadable or locked note during removal.
 
 ## Gotchas
 

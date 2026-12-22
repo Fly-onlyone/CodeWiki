@@ -23,9 +23,9 @@ cl-server is the HTTP API of the CodeLore backend. It serves data only, with no 
 
 The stop future ends on the caller's `shutdown` future or on the `stop` notify of `POST /v1/shutdown`. It also closes the embedding job, so a background job does not keep the process alive. Running requests finish first.
 
-`router` builds the same router without a socket, for tests, and skips the start-up steps. `ServerConfig` holds the data folder, token, optional webhook secret, whether settings are writable, an environment reader and a `Host`. `Host` holds two hooks: `embedder`, which the background job asks for the embedder, and `configure_embedder`, which applies the settings to the process. Tests replace the `Host` and the reader, so no model server is called.
+`router` builds the same router without a socket, for tests, and skips the start-up steps. `ServerConfig` holds the data folder, token, optional webhook secret, whether settings are writable, an environment reader and a `Host`. `Host` holds two hooks: `embedder`, which the background job asks for the embedder, and `configure_embedder`, which applies the settings to the process. Tests replace the `Host` hooks and the reader, so no model server is called.
 
-Many agents that explain notes can call at once. The [[Gate Module]] lets only a few such calls run and answers the rest as busy after a minute. A sync that waited while another one ran is answered by it, and a project that is already listed is found without waiting for the write lock. The status route reports pending proposals by their ids, counted in the background by the [[Pending Module]]. See [[Api Module]] for routes and [[Inner]] for shared state.
+Many agents that explain notes can call at once. The [[Gate Module]] lets only a few such calls run and answers the rest as busy after a minute. A sync that waited while another one ran is answered by it. A project that is already listed is found without waiting for the write lock, and the list of projects never waits for it to forget a gone worktree. The status route reports pending proposals by their ids, counted in the background by the [[Pending Module]]. See [[Api Module]] for routes and [[Inner]] for shared state.
 
 ## Items
 
@@ -86,15 +86,15 @@ The crate is tested through its router, in-process, with no model server, plus t
 
 The API suite holds:
 
-- Only `/v1/health` is open; every other route needs the token, and the shutdown route ends `serve`.
+- Only `/v1/health` and the signed git hook are open without the token, and the shutdown route ends `serve`.
 - The status counts only bridge calls (an older CodeWiki bridge too), shows an update only while it runs, and counts pending proposals by their ids.
 - Settings: defaults, saving, secrets never shown, a failed change changing nothing, environment-set values locked, and no changes from a server that listens beyond this machine.
 - The repository flow: register, update, read notes, analysis routes, workspace views, linked worktrees, proposals, and the git webhook.
 - Agents explain a note through the routes, and claims are lent to one agent.
 
-The job suite is a program of its own, since it sets the process's embedder. It holds the background embedding job: one job at a time, cancel, failure with a reason, retry after a successful Test, and one try at start.
+The job suite is a program of its own, since it sets the process's embedder. It holds the background embedding job: one job at a time, cancel, failure with a reason, retry after a successful Test, one try at start, and the right vector for a note written while a job runs.
 
-Tests inside the crate check the gate, the busy answer, that a listed project is found while a writer holds the lock, and that syncs which wait together run once. They also check the proposal count and the log and trace names.
+Tests inside the crate check the gate and the busy answer, that the project calls do not wait for a writer, that syncs which wait together run once, the proposal count, and the log and trace names.
 
 Unprotected: the one second inline budget, the start-up tidying of worktrees, the default `Host` hooks, and `serve` failing to bind.
 

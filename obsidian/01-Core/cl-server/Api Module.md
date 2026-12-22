@@ -18,15 +18,13 @@ This is the HTTP face of the backend. `routes` builds one axum router with every
 
 `routes` makes two groups. The protected group sits under `/v1` behind `require_token`, which wants an `Authorization: Bearer` token and compares it in constant time. A request that also carries the MCP client header, under its current or its legacy name, counts as a bridge call, and only after the token passed. Outside that layer sit `/v1/health` and `/v1/hooks/git`. The webhook proves itself by signature instead.
 
-The whole router is wrapped by `log_request` and `trace_request`. The log shows method, path, status and time, never the query, headers or body. `request_level` picks the level: a server error is Warn, a refused or slow request (1 second or more) is Info, and the rest is Debug. The trace is a Sentry transaction, only while error reports are on, named by method and route. It skips `/v1/health` and `/v1/status`.
+The whole router is wrapped by `log_request` and `trace_request`. The log shows method, path, status and time, never the query, headers or body. `request_level` picks the level: a server error is Warn, a refused or slow request (1 second or more) is Info, the rest is Debug. The trace is a Sentry transaction, only while error reports are on, named by method and route. It skips `/v1/health` and `/v1/status`.
 
 Handlers do blocking work through `blocking`, which uses `spawn_blocking`. An error becomes JSON `{error}` through `ApiError`: not found is 404, invalid data is 400, busy is 429, anything else is 500 and is logged at Error.
 
-Writes take the shared write lock. The routes for waiting notes first take a place in the gate (see [[Gate Module]]) and are answered busy when none comes free in time. A sync that waited while another one ran is answered by that one.
+Writes take the shared write lock. The note writers' calls first take a place in the gate (see [[Gate Module]]) and are answered busy when none comes free in time. The app's own list of all waiting notes takes no place. A client's common reads do not wait for a sync: adding a project that is already listed answers without the lock, and the repository list only tidies gone worktrees when the lock is free.
 
-`backend_status` answers `/v1/status`. It expires claims that ran out, without waiting for the claims lock. Then it looks at the manifest file of every registered vault (`look_at_vault`, under a timeout of `pending::WAIT`), so that a vault written without the backend moves `notes_rev` first. After that it adds the embedding job, `note_calls` (how many note calls wait) and the pending proposals per repository.
-
-The explanation routes list and lend waiting notes under one claims lock. See [[Claims]] and [[Activity]].
+`backend_status` answers `/v1/status`. It expires claims that ran out without waiting for their lock, looks at the manifest file of every registered vault under a timeout of `pending::WAIT`, then adds the embedding job, `note_calls` and the pending proposals per repository. See [[Claims]] and [[Activity]].
 
 ## Items
 
@@ -83,18 +81,18 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-Small tests in `crates/cl-server/src/api/tests.rs` pin the log level of a request, the trace name (route, never path, no trace for polls), and that the outer layer sees the full route of a nested request. Its flood tests check that a listed project is found while a writer holds the lock, that a submission which cannot run is answered 429, and that syncs which waited together run once.
+Small tests in `crates/cl-server/src/api/tests.rs` pin the log level of a request, the trace name (route, never path, no trace for polls), and that the outer layer sees the full route of a nested request. Its flood tests hold that a writer holding the lock does not delay a listed project being found, a missing folder being refused, or the repository list. A submission that cannot run is answered 429 and changes nothing, and syncs that waited together run once.
 
 The rest are end to end: [[Tests of cl-server (api.rs)]] and [[Tests of cl-server]] send requests to the router with temporary repositories. They hold in place what the API promises:
 
 - Only `/v1/health` is open. It answers the status, the name `codelore` and the version. Every other route needs the token, and the status counts only bridge calls made with it, an old CodeWiki bridge included. The shutdown route ends a running `serve`.
-- The status lists an update only while it runs, and leaves out a repository whose folder is gone.
+- The status lists an update only while it runs, and leaves a repository whose folder is gone out of the proposals.
 - A backend that listens beyond this machine answers no embedding job route (403).
 - The repository flow works end to end: listing, reading notes whole or cut for an agent, search, an edited note proposed and approved, linked worktrees.
 - The webhook is off without a secret and refuses bad signatures.
 - The embedding job runs one at a time, can be cancelled and reports why it failed.
 
-Unprotected: the lock order, the constant-time token comparison, the webhook size limit, and slow-request behaviour beyond its log level.
+Unprotected: the lock order, the constant-time token comparison and the webhook size limit.
 
 ## Gotchas
 

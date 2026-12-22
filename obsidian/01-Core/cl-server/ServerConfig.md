@@ -45,7 +45,7 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The API and embedding job tests build a `ServerConfig` with a temporary data folder, a fixed token, a test environment and a test `Host`. They check that the token guards every route but health, that shutdown needs the token, and that a server whose settings are not writable gives no job route. Two tests build a config for a real `serve` on port 0: one checks that the shutdown route ends it, the other that a backend that starts behind tries its embedding once.
+The API and embedding job tests build a `ServerConfig` with a temporary data folder, a fixed token, a test environment and a test `Host`. They check that the token guards every route but health, that shutdown needs the token, and that a server whose settings are not writable refuses the job routes and takes no settings change. Two tests build a config for a real `serve` on port 0: one checks that the shutdown route ends it, the other that a backend that starts behind tries its embedding once.
 
 The webhook tests in `crates/cl-server/tests/api/webhook.rs` cover `webhook_secret` both ways: without it the hook route is off, with it a signed push starts an update.
 

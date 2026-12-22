@@ -81,9 +81,9 @@ The tests inside `crates/cl-core/src/settings.rs` hold the order of lookup and t
 
 The server tests in `crates/cl-server/tests/api/settings.rs` reach `Resolved` through the settings endpoint. A fresh server reports the defaults with source `default` and writes no file. A saved provider or model shows as `saved`, a blank or null one falls back to the default, and a value set by the environment shows as `env` and cannot be changed through the endpoint. A value set under the legacy name counts as set by the environment and the page names that legacy variable. An environment that still names the removed built-in embedder gives a problem text saying it was removed. On Windows an API key is never echoed back, only its hint.
 
-The hook, command line and bridge tests start the binary with their own `CODELORE_DATA_DIR` and the machine's variables removed, so no test reads the developer's real settings. They check their own behaviour, not these settings.
+The other server tests (agents, analysis, proposals, repos, review, webhook) and the embed job tests run a backend that resolves settings, and assert nothing about them. The embed job tests resolve an empty environment only so that no model server is called.
 
-Left unprotected: the `unreadable` state on systems other than Windows, since the saved-secret tests run on Windows only.
+Left unprotected: `load` and `from_env`, which read the real process environment, have no direct test.
 
 ## Gotchas
 

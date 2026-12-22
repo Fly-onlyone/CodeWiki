@@ -65,15 +65,15 @@ cargo test -p cl-wiki --test testmap
 
 They hold in place:
 
-- Symbols come back with the right kind, visibility, doc text, signature and attributes. A private item stays private, a `pub(crate)` item is crate-visible, and the `cfg(test)` marker lands only on items compiled for tests, never on `cfg(not(test))` or a feature that merely has `test` in its name.
+- Symbols come back with the right kind, visibility, doc text, signature and attributes. The `cfg(test)` marker lands only on items compiled for tests, never on `cfg(not(test))` or a feature that merely has `test` in its name.
 - `use` lines are flattened to one import per name, with aliases, glob imports and `pub use` kept.
 - Calls keep their path, whether they were method calls, the enclosing type, and the place where they stand. Calls and value uses inside macros are recorded, and a name after a dot is never taken for a value.
 - Impl facts, module declarations, type mentions and the values a constant uses are recorded.
 - Broken source still gives the symbols before the error and sets `has_errors`.
 
-The scan tests in `crates/cl-parse/src/scan/tests/` assert for each language that clean fixtures leave `files_with_errors` empty. The `cl-wiki` tests reach this type through a full scan. The health tests lean on the lists most: their dead-code fixtures expect a method called on a field receiver, a call inside `format!`, a constant read by another constant and a local item in a function to count as used. A list that lost one of these facts would report live code as dead. The test-map tests, such as those in `crates/cl-wiki/tests/testmap/js_py.rs`, rely on the same lists to link a test file to the code it imports.
+The `cl-wiki` tests reach this type through a full scan. The health tests lean on the lists most: their dead-code fixtures expect a method called on a field receiver, a call inside `format!`, a constant read by another constant and a local item in a function not to be reported as dead. A list that lost one of these facts would report live code as dead. The test-map tests, such as those in `crates/cl-wiki/tests/testmap/js_py.rs`, rely on the same lists to link a test file to the code it imports.
 
-Left unprotected: nothing checks that the other extractors fill the lists the same way, apart from their own samples, or that a list stays empty for a language that never fills it.
+Left unprotected: nothing checks that the extractors of the other languages fill the lists the same way, apart from their own samples, or that a list stays empty for a language that never fills it.
 
 ## Gotchas
 

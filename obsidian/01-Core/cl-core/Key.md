@@ -64,11 +64,11 @@ The tests inside `crates/cl-core/src/settings.rs` hold the table of settings in 
 - Order of lookup: the variable wins (a blank one counts as not set), then the file, then the default.
 - Around the table: an update keeps parts of the file it does not know, a failed change writes nothing, a damaged file loads as nothing saved and is kept aside, and a secret is never written in the clear.
 
-The server tests in `crates/cl-server/tests/api/settings.rs` check the table from outside: the settings endpoint shows each setting with its variable name, default and source, a value set by the environment cannot be changed over HTTP, a value set under the legacy `CODEWIKI_` name is reported under that name, and the local servers come with their default addresses.
+The server tests in `crates/cl-server/tests/api/settings.rs` check the table from outside: the settings endpoint shows settings with their variable name, default and source, a value set by the environment cannot be changed over HTTP, a value set under the legacy `CODEWIKI_` name is reported under that name, and the local servers come with their default addresses.
 
-The tests in the `codelore` and `codelore-mcp` crates (hook, agents, folder roots, stdin) do not use a `Key`. They start the real program in a temporary data folder and check its output. Those that name a backend use `CODELORE_URL` or a saved remote file, which is a different thing.
+The other server tests (agents, analysis, proposals, repos, review, webhook, embed job) run the backend, which reads settings on the way, but assert nothing about a `Key`.
 
-Left unprotected: that `ALL` lists every constant (a new `Key` left out of it is caught only if it clashes with another), and the exact text of `path` for most settings.
+Left unprotected: that `ALL` lists every constant (a new `Key` left out of it goes unnoticed), and the exact text of `path` for most settings.
 
 ## Gotchas
 

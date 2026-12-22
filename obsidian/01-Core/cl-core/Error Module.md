@@ -16,9 +16,9 @@ Gives the engine crates one error type, [[Error]], and one `Result<T>` alias. In
 
 ## How it works
 
-[[Error]] has four cases: `Io` (file trouble with the path), `Invalid`, `NotFound`, and `External` (a failure from another library). Each has a constructor (`io`, `invalid`, `not_found`, `external`), so callers write `Error::invalid("...")` instead of building the variant. `external` takes the operation's name and the library error, and keeps only the error's text. The message shown is built by `thiserror`.
+[[Error]] has five cases: `Io` (file trouble, with the path), `Invalid`, `NotFound`, `Busy` (too much is going on to run the call now; nothing was done, so it can be made again) and `External` (a failure from another library). Four have a constructor (`io`, `invalid`, `not_found`, `external`), so callers write `Error::invalid("...")` instead of building the variant. `Busy` has none. `external` takes the operation's name and the library error, and keeps only the error's text. The message shown is built by `thiserror`.
 
-`user_message` gives the text a person reads: an `Invalid` error without its "invalid data:" prefix, every other case as displayed.
+`user_message` gives the text a person reads: an `Invalid` or `Busy` error without its prefix, every other case as displayed.
 
 ## Items
 
@@ -57,7 +57,7 @@ cargo test -p cl-wiki --test coverage
 
 One test inside `crates/cl-core/src/error.rs` holds `user_message`: an `Invalid` error reads without its prefix for a person, `to_string` keeps the prefix for logs, and `NotFound` keeps its own.
 
-The coverage test in `crates/cl-wiki/tests/coverage.rs` checks that importing a coverage report from a missing folder or file gives the `NotFound` case, and that text which is not a coverage report gives the `Invalid` case. The embed job test in `crates/cl-server/tests/embed_job.rs` uses `Error::invalid` only inside a stand-in embedder that counts its calls and fails like a server that is down; it checks nothing about the type itself.
+The coverage test in `crates/cl-wiki/tests/coverage.rs` checks that importing a coverage report from a missing folder or file gives the `NotFound` case, and that text which is not a coverage report gives the `Invalid` case. The embed job test in `crates/cl-server/tests/embed_job.rs` uses `Error::invalid` only inside a stand-in embedder that fails like a server that is down, and checks that the job reports its text. Tests in the backend check that its gate returns `Busy` and that the route answers it with status 429 and no prefix.
 
 Left unprotected: the message text of `Io` and `External`, the `Io` path, the `External` wrapper that keeps only the error's text, and the `Result` alias.
 
@@ -66,7 +66,8 @@ Left unprotected: the message text of `Io` and `External`, the `Io` path, the `E
 - `external` stores a string, so the original error type and its source chain are lost. Match on it before wrapping if you need it.
 - Only `Io` carries a path. Add the path to `Invalid` messages yourself.
 - `Io` is the only case that keeps its source error; `External` has just a context and a message.
-- `user_message` differs from `to_string` only for `Invalid`. Show people the first, log the second.
+- `user_message` differs from `to_string` only for `Invalid` and `Busy`. Show people the first, log the second.
+- Return `Busy` only when nothing was changed: a caller takes it as safe to repeat.
 
 ## See also
 

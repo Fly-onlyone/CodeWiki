@@ -16,13 +16,13 @@ tags: [core, cl-parse]
 
 ## How it works
 
-`scan_repo` lists the files with `list_files`, then hands the list to `scan_listed`, which builds a `Scan`. The listing honors `.gitignore` and `.codeloreignore`; the legacy `.codewikiignore` is read too, and where both name a path the new one wins. The vault folder, `.git`, `target`, `node_modules` and a vendored Go tree are never listed.
+`scan_repo` lists the files with `list_files`, then hands the list to `scan_listed`, which builds a `Scan`. The listing honors `.gitignore` and `.codeloreignore`. The legacy `.codewikiignore` is read too, and where both name a path the new one wins. The vault folder, `.git`, `target`, `node_modules`, a vendored Go tree and a second checkout of the same code (a linked git worktree inside the repository) are never listed.
 
-The scan first reads what the whole repository says before any file is parsed: crate manifests, JavaScript and TypeScript configuration, Python source roots, Go modules and package names, and the plan for C and C++ headers. Then each file is parsed in turn. A file bigger than the source size limit is recorded with an empty hash and no lines and is not parsed. Symbols are added once for each qualified name, and parts of one C# partial type or one Go package are merged. After all files, the scan settles the C family, resolves the edges, and reads the workflow files in `.github/workflows` (sorted by path; a file that cannot be read gets an entry with a problem).
+The scan first reads what the whole repository says before any file is parsed: crate manifests, JavaScript and TypeScript configuration, Python source roots, Go modules and package names, and the plan for C and C++ headers. Then each file is parsed in turn. A file bigger than the source size limit is recorded with an empty hash and is not parsed. Symbols are added once for each qualified name, and parts of one C# partial type or one Go package are merged. After all files, the scan settles the C family, resolves the edges, and reads the workflow files in `.github/workflows` (sorted by path; an unreadable file gets an entry with a problem).
 
 `scan_listed` logs one Info line at the end: the number of files, the total, and the milliseconds spent on the build files, parsing, linking imports and resolving names.
 
-The listing can be older than the reads by minutes. A listed file that is gone when the scan reads it, whether manifest, source or workflow, is left out: it has no file record, crate or workflow entry. `is_gone` decides this: the file is not found, or the path is a folder now. A folder can take a file's name, for example when a module becomes a folder of modules; Windows then answers a read with "access is denied", and the scan treats that like a deleted file. The scan logs each file it leaves out.
+The listing can be older than the reads by minutes. A listed file that is gone when the scan reads it, whether manifest, source or workflow, is left out: it has no file record, crate or workflow entry. `is_gone` decides this: the file is not found, or the path is a folder now. Windows answers a read of a folder with "access is denied", and the scan treats that like a deleted file. It logs each file it leaves out.
 
 ## Items
 
@@ -70,11 +70,11 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The scan tests under `crates/cl-parse/src/scan/` are split by language (C and C++, C#, Go, JavaScript and TypeScript, JVM, Python) and guard how files, symbols and edges are found. Three tests in `crates/cl-parse/src/scan/tests/removed.rs` guard a listing that is older than the files. A listed manifest, source file or workflow that was deleted, or that a folder replaced, is left out of the files, crates and workflows, and no other record names it: the tests search the whole debug text of the facts for the missing names, so an edge to the module of a removed import would fail. On Windows a file held open by another program still fails the scan, so its notes are not retired by mistake; that test runs on Windows only.
+The scan tests under `crates/cl-parse/src/scan/` are split by language (C and C++, C#, Go, JavaScript and TypeScript, JVM, Python) and guard how files, symbols and edges are found. The tests in `crates/cl-parse/src/scan/tests/removed.rs` guard a listing that is older than the files. A listed manifest, source file or workflow that was deleted, or that a folder replaced, is left out of the files, crates and workflows, and no other record names it: the tests search the whole debug text of the facts for the missing names, so an edge to the module of a removed import would fail. On Windows a file held open by another program still fails the scan, so its notes are not retired by mistake. That test runs on Windows only.
 
 The `cl-wiki` pipeline, health and test map tests build wikis from small repositories, so they check that the facts produce the expected notes, JavaScript and Python units, and test maps. One test map test in `crates/cl-wiki/tests/testmap/js_py.rs` scans each fixture and checks that the test map made from those facts is the one made from the index. The health tests feed the facts of a fixture crate to the dead-code, drift and file-score checks, so a wrong symbol or edge would show there as a false alarm or a missed one.
 
-They check the effects of the facts more than the struct itself. Very large repositories and unusual layouts are not covered.
+They check the effects of the facts more than the struct itself. Very large repositories are not covered.
 
 ## Gotchas
 

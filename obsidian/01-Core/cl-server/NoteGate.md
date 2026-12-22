@@ -64,9 +64,11 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-Tests inside the module check that reads and writes are refused as busy once their places are taken, that a full set of readers does not stop a writer, and that a returned place is used again. They check that the waiting count drops when a waiting call is dropped. A test of the routes shortens the patience and checks that a write which cannot run is answered as busy and leaves the count at zero.
+Tests inside the module check that reads and writes are refused as busy once their places are taken, that a full set of readers does not stop a writer, and that a returned place is used again. They check that the waiting count drops when a waiting call is dropped. A route test in `crates/cl-server/src/api/tests.rs` shortens the patience and checks that a write which cannot run is answered as busy and leaves the count at zero.
 
-No test checks the default patience of 60 seconds, or that a waiting call is served in the order it came.
+The tests in `crates/cl-server/tests/api/repos.rs` and `crates/cl-server/tests/embed_job.rs` only build the gate as part of the server and assert nothing about it.
+
+No test checks the default patience of 60 seconds, that a waiting call is served in the order it came, or that the app's list of all waiting notes takes no place.
 
 ## Gotchas
 

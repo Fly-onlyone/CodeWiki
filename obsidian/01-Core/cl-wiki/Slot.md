@@ -53,11 +53,11 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-An inline test targets the slot directly: the slot takes another embedder while the old one is in use, and work that already holds the old embedder finishes with it. Other inline tests of [[Semantic Module]] use the slot only as a way to pass an embedder.
+A test in `crates/cl-wiki/src/semantic/tests.rs` targets the slot directly. It takes another embedder while the old one is in use, and work that already holds the old one finishes with it. The same test sets the provider to none and to a name that cannot be used, both of which turn semantic search off, and then sets a good one, which turns it on again. The other tests there pass an embedder in and do not go through the slot.
 
-The server tests in `crates/cl-server/tests/embed_job.rs` start a backend with stand-in embedders: one held on a gate, one that fails, one that is down and then up, one that is off. They use the slot as the place the job reads its embedder from, and show that a failure is reported with its reason and that a job can be started again. They do not swap the embedder in the middle of a job.
+The server tests in `crates/cl-server/tests/embed_job.rs` set the process slot to the word-form embedder before each backend starts, so that no test calls a model server from the machine's environment. Their stand-in embedders are given to the background job through the backend's host, not through the slot.
 
-Left unprotected: the first `get` that fills the slot from the environment alone, a lock poisoned by a panic, and a build that fails and is stored as none. No test names them.
+Left unprotected: the first `get` that fills the slot from the environment alone, and recovery of a lock poisoned by a panic.
 
 ## Gotchas
 

@@ -62,7 +62,7 @@ cargo test -p cl-wiki --test coverage
 
 One test inside `crates/cl-core/src/error.rs` holds `user_message` to its promise: an `Invalid` error reads without its prefix for a person, while `to_string` still starts with "invalid data: ", and a `NotFound` error keeps its "not found: " prefix.
 
-The tests of the backend's gate check that it returns `Busy`, and a test beside the routes checks that the answer is status 429 with a message that has no prefix. The coverage test in `crates/cl-wiki/tests/coverage.rs` checks that a missing report gives `NotFound` and that text which is no coverage report gives `Invalid`.
+The tests of the backend's gate check that it returns `Busy`, and a test beside the routes checks that the answer is status 429 with a message that has no prefix and says nothing was changed. The coverage test in `crates/cl-wiki/tests/coverage.rs` checks that a missing report gives `NotFound` and that text which is no coverage report gives `Invalid`. The embed job test only uses `invalid` inside a stand-in embedder that fails, and checks that the job reports the text.
 
 Left unprotected: the message text of `Io` and `External`, the path in `Io`, and that `External` keeps only the error's text.
 

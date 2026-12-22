@@ -92,7 +92,7 @@ The tests inline in the module hold the shell reading: a script is split into th
 
 The pipeline tests that send whole workflow files through the wiki check the notes that come out: a file that does not parse still gets a note, a name with a backtick passes the linter, a job that calls an unreadable workflow links to its note, a local action is a source of the note that uses it, and the size limits hold for many names and commands.
 
-The suites in the brief reach this code only because they generate a wiki first. The fixtures in `crates/cl-wiki/tests/pipeline.rs`, `crates/cl-wiki/tests/pipeline/explained.rs` and `crates/cl-wiki/tests/pipeline/js_python_units.rs` have no workflow file. The briefing and explanation suites check what waits for an agent and which sections it may write. The hook suite runs the real `codelore` program on a demo crate with no workflow. The plugin suite reads the plugin files in `plugins/`. None of them says anything about how a workflow is read.
+The other suites listed reach this code only because they generate a wiki first. One fixture in `crates/cl-wiki/tests/pipeline/js_python_units.rs` has a small workflow file, and its test pins the sentence of the operations note that names it. The move, retire, briefing and explanation tests say nothing about how a workflow is read.
 
 Left unprotected: shell the reader does not model, such as a command built by a variable, and the caps on listed jobs, steps and names, which this module sets and the renderer applies.
 

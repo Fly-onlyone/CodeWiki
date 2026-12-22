@@ -72,7 +72,7 @@ It holds in place:
 - The workspace contracts view pairs the client's calls with the server's routes, reports a call nobody answers and a route nobody calls, and lists the repository that could not be read under `errors`.
 - All three routes need the token, and an unknown repository id is not found.
 
-The repository test file and the job tests only register and list repositories around it. Its gone-folder test covers the status route, not this view.
+The repository test file and the job tests register and list repositories around it without asking for these views. The gone-folder test in the repository file covers the status route, not this view.
 
 Left unprotected: the top-hotspot cut with real history, crates that the source imports without declaring them, and contracts from paths built at run time, which the scan does not see by design.
 

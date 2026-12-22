@@ -73,15 +73,15 @@ No test builds this view alone. It is reached through the sync decisions of [[Go
 
 Inline tests in `crates/cl-wiki/src/gone.rs` hold the folder search (`nearest_held_folder` gives the first parent folder in the history set, and none for a path in the root or under an unknown folder), the shape a code span needs to count as a path, and that a move changes only the moved path and only inside a code span.
 
-The retire tests in the pipeline suite make real git repositories and pin the results that depend on these answers:
+The retire and move tests of the pipeline suite make real git repositories and pin the results that depend on these answers:
 
-- a hand-written note about deleted code waits in one retire proposal once the deletion is committed, and stays while it is not;
+- a note about deleted code waits in one retire proposal once the deletion is committed, and stays while it is not;
 - a note about a placeholder under a folder that is gone waits, and not when the folder's deletion is uncommitted or the folder still exists;
-- a note whose links all lead nowhere waits too;
-- a note changed after the proposal is not deleted by approving it, because git does not hold it as it is;
-- when a file moves, the note follows it.
+- a note changed after its last commit is not deleted, because git does not hold it as it is;
+- when a file moves, the note follows it;
+- without git, written work stays.
 
-The plugin, agent-docs, decisions, briefing and explanation suites run syncs and submits on repositories where no subject is gone, so they reach this view without asking it anything that matters: a break in it would not show there. In particular the submit tests, which write explained notes and pictures, do not check that git holds a note's picture.
+The briefing tests reach one such case: a hand-written note whose committed code is gone waits to be retired. The plugin, agent-docs, decisions, health and explanation suites run syncs and submits where no subject is gone, so a break in this view would not show there.
 
 Unprotected: the once-only caching of each answer (a test would not notice a git command run twice), the condition that a note's picture must also be held by git, and `changed` being `None` outside a repository.
 

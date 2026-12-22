@@ -20,9 +20,9 @@ Holds the state of the one background embedding job: the one that runs, or the l
 
 `start` calls `begin`, which refuses with an error when a job is still running, then clears the cancel flag and stores a fresh job in the `Embedding` phase. The work runs on a blocking task through `run` and `embed_all`.
 
-`embed_all` goes over every repository that exists on disk, for up to three passes. A pass repeats only if a wiki update finished meanwhile. `embed_repo` skips a repository with no index, or one that is not behind. Otherwise it plans a run, embeds batch by batch, and stores each batch.
+`embed_all` goes over every repository that exists on disk, for up to three passes. A pass repeats only if a wiki update finished meanwhile. `embed_repo` skips a repository with no index, or one that is not behind. Otherwise it plans a run, embeds batch by batch, and stores each batch. At the end it plans once more, so a note saved during the run is embedded with its new text.
 
-The write lock is held only while a batch is stored, not while the embedder works. If an update finished in between, the run starts over from the index.
+The write lock is held only for planning and storing, not while the embedder works. If an update finished in between, the run starts over from the index.
 
 When the work ends, `run` sets the phase to `Done`, `Cancelled` or `Failed`. A failure keeps the error in the words a person reads (`user_message`). `status` gives a short value for the tray only while a job is not over; otherwise null. `cancel` and `close` set the flags, and the job stops at its next batch or its next repository. `close` also keeps `run` from setting a final phase.
 
@@ -73,13 +73,14 @@ What they hold in place:
 
 - Only one job runs at a time. A second start while one runs is refused with "another embedding job is running".
 - A cancel stops the job at its next batch. What it already stored stays, and the next job embeds only the rest. A job with nothing to do ends as done with no documents.
+- A note saved while a job runs ends with the vector of its new text.
 - A failing embedder ends the job as failed with the reason, leaves the work to do, and a new start tries again.
 - After a successful embedder test, a failed job runs again and ends done.
 - A backend that starts with documents waiting tries exactly once, and nothing retries by itself afterwards.
 - The status route shows a job to the tray only while it is not over.
 - A backend that listens beyond this machine answers no job route.
 
-Left unprotected: the three-pass repeat when an update finishes meanwhile, a repository skipped because its index cannot be read, the `closing` flag ending a job at shutdown, and semantic search switched off. The route tests in the API suite only touch the status line.
+Left unprotected: the three-pass repeat when an update finishes meanwhile, a repository skipped because its index cannot be read, the `closing` flag ending a job at shutdown, and semantic search switched off.
 
 ## Gotchas
 

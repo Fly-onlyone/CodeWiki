@@ -66,13 +66,13 @@ cargo test -p cl-wiki --test pipeline
 
 ## What the tests protect
 
-The pipeline tests in `crates/cl-wiki/tests/pipeline/js_python_units.rs` run discovery through full syncs. They check that a React project resolves its imports through `tsconfig` aliases and becomes one unit named by its `package.json`, that a pnpm workspace gets a unit per package, that a Python source layout without init files is one unit named by its build file, that an explained Python module survives a change of its module path, and that notes follow their unit when its folder changes. The explained-note tests in `crates/cl-wiki/tests/pipeline/explained.rs` build on the units this module finds, in a Rust fixture where units come from the scanner's crates.
+The tests inline in `crates/cl-wiki/src/units/tests.rs` run `discover` on small repositories in a temporary folder. They hold that each C# project, Go module, Gradle module and CMake target is a unit with its build files, lock file, entry points and dependencies. Files without a build file are grouped by namespace or folder. A header sits with its source, and a vendored tree gets no unit.
 
-The hook and plugin tests of `codelore` only reach it by running the real program on small demo repositories (the hook tests) or by reading plugin files (the plugin tests), and they check nothing about units. The briefing tests and the explanation tests use small fixtures in the same way.
+The pipeline tests run discovery through full syncs. In `crates/cl-wiki/tests/pipeline/js_python_units.rs` a React project resolves its `tsconfig` aliases and is named by its `package.json`, a pnpm workspace has a unit for each package, a Python source layout without init files is one unit, and notes follow their unit when its name or module path changes. The moved-note tests in `crates/cl-wiki/tests/pipeline/moves_and_gone.rs` check that notes follow a type into a new crate and take the new name of a renamed package. The retire tests check that a repository without code gets a home note that names no crates.
 
-The tests inline in the units module cover the other languages, and the test map tests also depend on discovery, but they are not listed as tests of this module.
+The briefing, explanation and explained-note tests only build small fixtures on top of discovery and assert nothing about units.
 
-Not pinned down by the files above: Go workspaces, C targets and the naming collision step `unique_name` have no case in them.
+Unprotected: I found no case where `unique_name` has to add a family suffix or a number because two units share a name.
 
 ## Gotchas
 

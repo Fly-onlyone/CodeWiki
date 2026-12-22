@@ -41,7 +41,7 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The embed job tests in `crates/cl-server/tests/embed_job.rs` check the phases a client sees: a job that is running shows `embedding`, blocks a second one, and a cancel ends it as `cancelled`. A finished update leaves a job in `done`, and a failed embedder leaves a `failed` job that can be restarted. The tests read the phase from the job route and do not test `over` alone.
+The embed job tests check the phases a client sees. A running job shows `embedding` and refuses a second one. A cancel ends it as `cancelled`. A finished update leaves a job in `done`. A failed embedder leaves a `failed` job that can be started again, and a successful embedder Test also gets such a job to `done`. A backend that starts with documents waiting tries once, and the failed job stays `failed` without a retry. The tests read the phase from the job route and do not test `over` alone.
 
 Left unprotected: the `Done` result with a note for a backend whose semantic search is off, and the phase left as `Embedding` when the backend closes mid-job.
 

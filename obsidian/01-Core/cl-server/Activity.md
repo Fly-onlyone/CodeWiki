@@ -73,7 +73,7 @@ They hold in place:
 - A new `Activity` reports no updates and no bridge call. A bridge call sets `last_call` to a positive time that is not after `now`, and the report names the version.
 - The first stamp of a vault moves nothing. A different stamp moves `notes_rev` once, and the same stamp again does not. A manifest that appears or vanishes counts as a change. Two repositories are told apart.
 - Over HTTP, `/v1/status` needs the token, and only a request that carries the bridge's client name and the right token counts as a bridge call. A bridge of the old CodeWiki, with its old header, is counted too.
-- An update, even one that failed, is no longer listed once it ended. A repository whose folder is gone is left out of the status.
+- An update, even one that failed, is no longer listed once it ended.
 
 The embedding job tests in `crates/cl-server/tests/embed_job.rs` read `/v1/status` only for the `model_job` field, not for this struct.
 

@@ -53,7 +53,7 @@ cargo test -p cl-wiki --test explanations
 
 The tests in the module promise: links resolve by name, by path and for map notes (`_index` means the note's own folder, or the parent's from a map note); duplicate names are rejected; reserved names get the folder qualifier and then a counter; a lookup by id agrees with a full scan, also after a path is replaced and when one id is held at several places; a registry round-trips through JSON; titles are cleaned for file names; and `Debug` shows the two maps only.
 
-Many other suites use entries as part of a whole vault: explanations, briefings, decisions, proposals through the server, and the plugin files. They would fail if entries were lost or renamed, but they do not check how entries are made. Nothing tests a corrupted registry file.
+Many other suites use entries as part of a whole vault: explanations (also the section about tests), briefings, decisions, proposals through the server, and the plugin files. They would fail if entries were lost or renamed, but they do not check how entries are made. Nothing tests a corrupted registry file.
 
 ## Gotchas
 

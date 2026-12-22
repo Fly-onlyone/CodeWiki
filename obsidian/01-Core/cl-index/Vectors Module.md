@@ -58,7 +58,7 @@ cargo test -p cl-server --test embed_job
 
 The inline tests hold the storage rules. Vectors are ranked by dot product, best first, and the score is the product itself. A kind filter and a limit work. A query of another length matches nothing instead of garbage. `store_vectors` drops stale vectors only for the kinds it names. `upsert_vectors` never touches other rows, so a batch run keeps what earlier batches stored, and the same key replaces its vector and hash. `prune_vectors` returns how many it removed and removes none the second time. `document_opening` squeezes whitespace, cuts to the length asked, and gives an empty string for a missing document.
 
-The embedding job tests in `crates/cl-server/tests/embed_job.rs` use these calls through a background job that embeds batch by batch. They show that a cancelled run keeps its finished batches and that the next run embeds only the rest.
+The embedding job tests in `crates/cl-server/tests/embed_job.rs` use these calls through a background job that embeds batch by batch. They show that a cancelled run keeps its finished batch and that the next run embeds only the rest. They also compare `vector_hashes` with the documents after a note is written during a job: the stored vector must come from the note's new text, not the old one.
 
 What they leave unprotected: the byte layout of a stored vector (written and read by the same code, so a change in both passes), vectors that are not unit length, and the cost of scanning all rows.
 

@@ -70,11 +70,11 @@ The integration tests build an `AppState` through `router` or `serve` and drive 
 - Every route except health needs the token.
 - A registered repository is seen by the next request, and an update shows in the status only while it runs.
 - `POST /v1/shutdown` ends `serve`, through the `stop` signal.
-- The job state in `jobs`: one job at a time, cancel, a failure with its reason, a retry after a successful Test, and one try at start.
+- The job state in `jobs`: one job at a time, cancel, a failure with its reason, a retry after a successful Test, one try at start, and a note saved while a job runs.
 
-Tests in `crates/cl-server/src/api/tests.rs` build the state directly, replace the gate's patience, and check that a submission which cannot run is answered busy, that a listed project is found while the write lock is held, and that syncs which wait together run once.
+Tests in `crates/cl-server/src/api/tests.rs` build the state directly and replace the gate's patience. They check that a submission which cannot run is answered busy, that a listed project is found, a missing folder refused and the repository list answered while the write lock is held, and that syncs which wait together run once.
 
-Left unprotected: the lock order between `write_lock` and `claims` and the separate `settings_lock`, since a wrong order would only show as a rare hang. The `updates` counter is checked only as a count of syncs, not for restarting a running embedding. The tidying `serve` does at start and its inline budget are not driven by a test.
+Left unprotected: the lock order between `write_lock` and `claims` and the separate `settings_lock`, since a wrong order would only show as a rare hang. The `updates` counter is checked only as a count of syncs, not for restarting a running embedding. The tidying `serve` does at start and its inline budget are not asserted by a test.
 
 ## Gotchas
 

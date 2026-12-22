@@ -65,11 +65,11 @@ The explanation tests check, end to end, the promises this module makes:
 - A file named in `read` that is outside the repository (`../outside.rs`) or missing is not recorded as a source, while a path with backslashes is read as the same file.
 - A submit against old facts is refused until a sync. A sync that changes no fact lets the note be written, because the sync reads the file as it is now.
 - A file with CRLF line endings holds up no note. A hash of raw bytes still holds while the bytes are the same, is behind once they change, and a sync renews it to the hash every checkout makes, so a checkout with LF endings agrees.
-- A source recorded without a hash holds while its file exists, and goes behind once the file is gone.
+- A source recorded without a hash is turned back to a sync once its file is gone.
 
-The briefing, decisions and agent-docs tests reach this code only because they sync a wiki first. The queue tests list notes and briefs and need no changed file. The plugin test reads plugin files and never calls this code.
+The briefing, decisions, agent-docs and health tests reach this code by syncing a wiki or submitting a note, and assert nothing about hashes or behind lines. The queue tests list notes and briefs and need no changed file.
 
-Unprotected: the path guard in `file_bytes` is tested only for a `..` part and an absent file; a colon or a leading slash or backslash has no test of its own. No test names a file that cannot be read for a reason other than being absent.
+Unprotected: the path guard in `file_bytes` is tested only for a `..` part and an absent file; a colon or a leading slash or backslash has no test of its own. No test here names a file that cannot be read for a reason other than being absent.
 
 ## Gotchas
 

@@ -49,7 +49,7 @@ The inline tests of `crates/cl-index/src/search.rs` hold the order of hits. Titl
 
 The API test in `crates/cl-server/tests/api/agents.rs` saves an explanation through the routes and then searches for a word only the new text holds. The note is among the hits at once, identified by its `key`. It checks the key only, not the score, tier or snippet.
 
-The other listed tests build real fixture repositories (the embedding job, the agent briefing, contracts, coverage, decisions and submissions). They fill the index through an update and check no field of `Hit`.
+The embedding job tests in `crates/cl-server/tests/embed_job.rs` drive the index behind a job and search nothing, so they check no field of `Hit`.
 
 Left unprotected: the exact bonus of 1000 per tier, the cap of 20 exact titles, and a snippet's wording.
 

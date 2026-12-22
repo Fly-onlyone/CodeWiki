@@ -70,11 +70,11 @@ Inline tests run real searches on an in-memory index. They hold these promises:
 - An exact symbol name or file path keeps its place at the top.
 - A title with non-ASCII letters is still found among many other title matches.
 - A one-letter query reads only as many rows as the limits allow.
-- Replacing one kind leaves the others.
+- `documents` returns the kinds asked for in write order, and replacing one kind leaves the others.
 
 A test of the service layer covers `replace_document` through indexing one note: the new text is found, every other document stays as it was, and a note the vault does not have leaves the index.
 
-The API test that saves an explanation then finds the note by a word only the new text holds.
+The embedding job tests in `crates/cl-server/tests/embed_job.rs` read the stored documents back with `documents` to embed them and compare vectors. They do not search.
 
 Left unprotected: the snippet text, the exact title weight and `TIER_BONUS` (only the order is checked), and very long queries.
 

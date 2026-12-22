@@ -57,11 +57,11 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The api tests reach `Repo` through every route that takes a repository id: notes, search, tests, status, proposals, and the full repository flow. The job tests register a repository and update it, which opens a `Repo` too.
+The API tests reach `Repo` through the routes that take a repository id: notes, search, tests, status, proposals and the full repository flow. The embedding job tests register a repository and update it, which opens a `Repo` too.
 
-They hold in place that a registered repository opens and answers, and that an unknown id is a not found answer: an update of an unknown repository, the contracts of one, and the status of a repository after it was removed all answer 404. A linked worktree opens its own index, kept under its own id, and that index is removed when the worktree is forgotten.
+They hold in place that a registered repository opens and answers, and that an unknown id is a not found answer: an update of an unknown repository, the contracts of one, and the status of a repository after it was removed all answer 404. A linked worktree gets its own index under its own id, and that index is removed when the worktree is forgotten.
 
-Left unprotected: that `index` opens the right file for a repository whose folder was moved, and the vault path of a repository with no vault yet, which a test for a never-synced repository only touches through the test routes.
+Left unprotected: a repository whose folder was moved, and the vault path of a repository with no vault yet, which a test for a never-synced repository only touches through the test routes.
 
 ## Gotchas
 

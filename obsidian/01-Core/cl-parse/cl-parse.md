@@ -97,6 +97,7 @@ Left unprotected: the grammar versions are not pinned by a test, so a grammar up
 - Each tree-sitter grammar is a separate dependency with its own version (see [[tree_sitter]]), so a grammar upgrade can change which node kinds the extractors see.
 - Workflow files are read with `serde-saphyr` 3, default features off and only `deserialize` on, so the YAML rules of that library decide what a workflow file is. Version 3 keeps the key `on` as text, where 2.x read it as the boolean true; `crates/cl-parse/src/actions.rs` still accepts the key `true` as well.
 - What the walk leaves out is named in `.gitignore` and in `.codeloreignore`. The older `.codewikiignore` is still read, and the new file wins where both name a path.
+- A linked git worktree inside the repository is left out only when its code is read already. A worktree that is the only copy stays.
 - Every scan ends with one Info line that splits its time into the build files, parsing, linking imports and resolving names. `scripts/sync-scale.ps1` reads that line to judge which stage grows too fast with the size of a repository, so keep its wording when you change it, or change the script too.
 
 ## See also

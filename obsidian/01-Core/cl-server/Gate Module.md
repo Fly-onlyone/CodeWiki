@@ -64,7 +64,9 @@ cargo test -p cl-server --test embed_job
 
 The tests inside the module check that a call beyond the places is told the backend is busy, that writers have a place separate from readers, and that a place given back is taken again. They check that a call whose client went away is no longer counted as waiting. They check that a writer gives up on a held lock after its patience, and still takes a free lock after the patience is over.
 
-Tests of the routes check that a write that cannot get the lock is answered with status 429, says nothing was changed, and leaves no call counted as waiting.
+A route test in `crates/cl-server/src/api/tests.rs` checks that a submission that cannot get the lock is answered with status 429, says nothing was changed, and leaves no call counted as waiting.
+
+The tests in `crates/cl-server/tests/api/repos.rs` and `crates/cl-server/tests/embed_job.rs` reach the gate only through `/v1/status` and assert nothing about it.
 
 Left unprotected: a poisoned write lock, which `Place::lock` takes anyway, a read route answered as busy, and the app's own full list, which skips the gate.
 

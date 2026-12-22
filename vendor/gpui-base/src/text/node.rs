@@ -2994,13 +2994,11 @@ impl CodeBlock {
                         block_element_id("codeblock-scroll-x", self.span, options.ix),
                     ))
                     // Modified for CodeLore: the scrollbar tells that a line
-                    // goes on past the edge.
-                    .child(
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .child(Scrollbar::horizontal(&scroll_handle)),
-                    )
+                    // goes on past the edge, and is always shown: Windows
+                    // hides one until something scrolls.
+                    .child(div().absolute().inset_0().child(
+                        Scrollbar::horizontal(&scroll_handle).mode(crate::ScrollbarMode::Always),
+                    ))
                 })
                 .when(scroll_y, |this| {
                     this.child(ScrollableMask::new(Axis::Vertical, &scroll_handle).id(id))

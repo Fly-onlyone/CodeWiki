@@ -21,7 +21,7 @@ use std::rc::Rc;
 
 use gpui_kit::base::motion as kit;
 use gpui_kit::component::input::{Escape, InputState, MoveDown, MoveUp};
-use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar};
+use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -1066,7 +1066,7 @@ fn code_block(language: &str, text: &str, window: &mut Window, cx: &mut App) -> 
                         .track_scroll(&scroll)
                         .child(lines),
                 )
-                .horizontal_scrollbar(&scroll),
+                .child(table::sideways_bar(&scroll)),
         )
         .into_any_element()
 }

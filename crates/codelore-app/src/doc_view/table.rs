@@ -111,6 +111,17 @@ pub(super) fn sideways_scroll(page: &Page, path: &str) -> ScrollHandle {
     })
 }
 
+/// The scrollbar at the foot of what `scroll` moves sideways, over all of it.
+/// It is always there when something goes on past the edge: Windows hides a
+/// scrollbar until something scrolls, and a cut line or column then looked
+/// complete.
+pub(super) fn sideways_bar(scroll: &ScrollHandle) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .child(Scrollbar::horizontal(scroll).mode(ScrollbarMode::Always))
+}
+
 /// `content`, `width` wide, in a frame as wide as its card that scrolls it
 /// sideways, with the scrollbar along its foot when `bar`. The wheel turned
 /// up or down still scrolls the page: the frame takes only a sideways turn
@@ -123,17 +134,20 @@ pub(super) fn sideways(
     bar: bool,
 ) -> AnyElement {
     let frame = div()
-        .id(id)
+        .id(id.clone())
         .flex()
         .overflow_x_scroll()
         .restrict_scroll_to_axis()
         .track_scroll(scroll)
         .child(div().flex_none().w(px(width)).child(content));
     if bar {
+        // An id of its own keeps the scrollbars of two tables apart, which one
+        // line of code makes.
         div()
+            .id(id)
             .relative()
             .child(frame)
-            .horizontal_scrollbar(scroll)
+            .child(sideways_bar(scroll))
             .into_any_element()
     } else {
         frame.into_any_element()

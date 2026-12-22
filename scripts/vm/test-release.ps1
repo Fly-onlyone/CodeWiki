@@ -206,7 +206,7 @@ $NoGpuCases = @(
     "A1", "S1", "SX", "C1", "C5", "S3", "D2", "E1", "P1", "E3", "NG0",
     "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7",
     "F2-reduced", "F2-system", "BG1", "BG2", "HV1", "TB1", "CH1", "PL1", "WT1", "LK1", "LK2", "TT1", "PN1", "Z1", "G3", "TH1",
-    "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "OU1", "ER1",
+    "HM3", "HM4", "HS1", "HS2", "HS3", "HS4", "HS5", "OU1", "ER1",
     "CV1", "CV2", "PV1", "PV2", "PV3", "SW1", "MT1", "MT2", "MT3", "MT4", "MT5", "FB1", "SF1",
     "SS1", "TN1", "CN1", "PF1", "PF2", "PF3", "KY1", "FC1",
     "EF1", "EF2", "EF3",
@@ -227,6 +227,7 @@ $CaseNeeds = @{
     "PL1" = @("C1", "C5", "D2", "E1", "E3")
     "SG2" = @("C1", "C5", "D2", "E1", "E3")
     "HS4" = @("C1", "C5", "D2", "E1", "E3")
+    "HS5" = @("C1", "C5", "D2", "E1", "E3")
     "LK2" = @("C1", "C5", "D2", "E1", "E3")
     "WS1" = @("C1", "C5", "D2")
     # W0 opens the window and records the size that W2 and W4 compare with (0.11.0: W2 and W4 failed
@@ -4792,7 +4793,7 @@ function Initialize-HsProjects {
 # The projects go with the last case of the group that runs.
 function Complete-HsCase {
     param([string]$Id)
-    $order = @("HS1", "HS2", "HS3", "HS4")
+    $order = @("HS1", "HS2", "HS3", "HS4", "HS5")
     $at = [array]::IndexOf($order, $Id)
     $later = @($order | Select-Object -Skip ($at + 1) | Where-Object { Test-Selected $_ })
     if ($later.Count -eq 0 -and $script:hsReady) {
@@ -4929,6 +4930,44 @@ Test-Case "HS4" "Keys work after opening a recent project from Home" "a click on
         -Observed "the app started on Home with cl-core open; clicked the first Recent projects row at $(if ($at) { $at } else { 'no point that opened a page' }): the app's log says '$opened'; keyboard before Ctrl+K: $foreText; Ctrl+K changed $([math]::Round($change * 100, 1)) percent of the window; $(if ($problems) { $problems -join '; ' } else { 'the palette opened' }); read the screenshots: 1 Home with its Recent projects list, 2 the page the click opened, 3 the same with the palette's box over it"
     Stop-GuestApp
     Complete-HsCase "HS4"
+}
+
+# HS5: Home opens with the focus in its search field, so typing filters the list with no click. HS1 clicks the
+# field first, and the full pass of 0.11.1 passed with the field dead: the app had taken its focus in the frame
+# before the page was drawn. Both ways to Home: a start on it, and its button on another page.
+Test-Case "HS5" "Home takes typing at once" "with no click in the field, typing filters Home's list: after a start on Home, and after Home's button was clicked on the wiki map" {
+    Initialize-HsProjects
+    $problems = @(); $taken = @(); $seen = @()
+    foreach ($way in "start", "button") {
+        Stop-GuestApp
+        Start-GuestApp -Arguments $guestRepo, $(if ($way -eq "start") { "home:" } else { "_HOME" })
+        Wait-AppPage -TimeoutSec 15
+        Hold-For 1.5 -Reason "the page's entrance animation"
+        $info = Get-GuestWindowInfo "codelore-app"
+        if (-not $info) { throw "the app has no window" }
+        if ($way -eq "button") {
+            $x, $y = Get-LayoutPoint -Info $info -Name "homeIcon"
+            $nav = Get-AppLogMark
+            Send-RestedClick -X $x -Y $y
+            if (-not (Wait-AppPage -Navigated -Since $nav -TimeoutSec 5 -PassThru)) { $problems += "a click on Home's button at ($x,$y) drew no page" }
+            Hold-For 1.5 -Reason "the page's entrance animation"
+        }
+        Wait-ScreenSettled -TimeoutSec 2
+        $empty = Shot "home-typing-$way"
+        Send-Text "hs-"; Wait-ScreenSettled -TimeoutSec 3
+        $typed = Shot "home-typing-$way-filtered"
+        $taken += $empty, $typed
+        # The rows of Home's list, as HS1 compares them.
+        $rows = @(($info.Left + [int]($info.Width / 2) - [int](400 * $info.Scale)), ($info.Top + [int](435 * $info.Scale)), [int](800 * $info.Scale), [int](165 * $info.Scale))
+        $change = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $typed) -Region $rows
+        $seen += "${way}: $([math]::Round($change * 100, 1)) percent of the list's rows changed"
+        if ($change -lt 0.03) { $problems += "after the $way, 'hs-' typed with no click left Home's list as it was" }
+    }
+    Add-Result -Id "HS5" -Title "Home takes typing at once" -Expect "after a start on Home and after a click on Home's button, 'hs-' typed with no click in the field changes 3 percent or more of the list's rows" `
+        -Status $(if ($problems) { "fail" } else { "pass" }) -Shots $taken `
+        -Observed "$($seen -join '; '); $(if ($problems) { $problems -join '; ' } else { 'the list was filtered both times' }); read the screenshots, in pairs (the start, then the button): the field with its focus ring and nothing in it over cl-core, hs-beta, hs-alpha; then 'hs-' in the field and only hs-beta and hs-alpha below it"
+    Stop-GuestApp
+    Complete-HsCase "HS5"
 }
 
 # ---------------------------------------------------------------- OU1, the clickable outline (0.6.0)
@@ -5947,7 +5986,11 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
         $opened = Shot "filter-field"; $taken += $opened
         Send-Text "agents"; Wait-ScreenSettled -TimeoutSec 3
         $filtered = Shot "filter-typed"; $taken += $filtered
-        $filters = (Get-ImageChange (& $path $plain) (& $path $filtered) -Region $region) -ge 0.02
+        # Against the open, empty field and not the plain tree: the field alone changes the sidebar, and
+        # the case passed in 0.11.1's first full pass with nothing typed, because the field had lost the
+        # focus (its placeholder still in it, the whole tree below).
+        $typedChange = Get-ImageChange (& $path $opened) (& $path $filtered) -Region $region
+        $filters = $typedChange -ge 0.02
         # Another window takes the focus (a click on the empty taskbar, as RV3 does it): the field stays.
         $window = Get-GuestWindowInfo "codelore-app"
         Send-Click -X 60 -Y ([int](($window.Free.Bottom + $window.Screen.Height) / 2))
@@ -5985,19 +6028,20 @@ Test-Case "SF1" "The sidebar's filter" "the filter field opens, filters the tree
         }
         # A click on a filtered row opens its note: down the tree's rows until the log says a note was drawn.
         $mark = Get-AppLogMark
-        $opened = $false; $row = $null
+        $opened = $false; $row = $null; $line = $null
         foreach ($dy in 0, 1, 2, 3, 4, 5) {
             $rowY = $info.Top + [int]((190 + 28 * $dy) * $info.Scale)
             Send-RestedClick -X ($info.Left + [int](124 * $info.Scale)) -Y $rowY -RestSeconds 0.5
             $line = Wait-AppPage -Navigated -Kind note -Since $mark -TimeoutSec 3 -PassThru
-            if ($line) { $opened = $true; $row = $rowY; break }
+            # One of the notes the filter left, by its name: any other note is a row of the whole tree.
+            if ($line) { $opened = "$line" -match 'page drawn: note .*agent'; $row = $rowY; break }
         }
         Wait-ScreenSettled -TimeoutSec 3
         $taken += Shot "filter-row-clicked"
         $ok = $filters -and $stays -and $isFolded -and $byIcon -and $opened
         Add-Result -Id "SF1" -Title "The sidebar's filter" -Expect "the field filters the tree, stays when the focus goes to the taskbar, folds on a click on the page, comes back by a click on the lit icon, a click on a filtered row opens a note" `
             -Status $(if ($ok) { "pass" } else { "fail" }) -Shots $taken `
-            -Observed "panes before the case: sidebar '$($panesBefore.Sidebar)', details '$($panesBefore.Details)' (both set shown for it); typed 'agents' after the palette's Filter notes: the sidebar changed $(if ($filters) { 'clearly' } else { 'little' }); with the taskbar clicked the field stayed: $stays; a click on the page folded it: $isFolded ($(Format-Share $foldedChange) of the sidebar changed); a click on the lit icon at ($iconX,$iconY) brought it back: $byIcon$(if (-not $byIcon) { ' (the palette brought it back for the row click)' }); a click on a row at y=$row opened a note: $opened; read the screenshots: filter-typed (the field with 'agents' and only the matching notes and their folders), filter-folded (the field gone, the tree still filtered, the search icon lit; its tooltip reads 'Filter notes: agents' when hovered), filter-icon-back (the field back with 'agents' in it), and the slide of the row in the pictures after the palette's Enter (MT2 catches it halfway)"
+            -Observed "panes before the case: sidebar '$($panesBefore.Sidebar)', details '$($panesBefore.Details)' (both set shown for it); typed 'agents' after the palette's Filter notes: the sidebar changed $([math]::Round($typedChange * 100, 1)) percent from the empty field, $(if ($filters) { 'clearly' } else { 'little' }); with the taskbar clicked the field stayed: $stays; a click on the page folded it: $isFolded ($(Format-Share $foldedChange) of the sidebar changed); a click on the lit icon at ($iconX,$iconY) brought it back: $byIcon$(if (-not $byIcon) { ' (the palette brought it back for the row click)' }); a click on a row at y=$row opened one of the filtered notes: $opened (the app's log: '$line'); read the screenshots: filter-typed (the field with 'agents' and only the matching notes and their folders), filter-folded (the field gone, the tree still filtered, the search icon lit; its tooltip reads 'Filter notes: agents' when hovered), filter-icon-back (the field back with 'agents' in it), and the slide of the row in the pictures after the palette's Enter (MT2 catches it halfway)"
     } finally {
         Stop-GuestApp
         Invoke-GuestScript -Script 'Remove-Item "$env:APPDATA\CodeLore\backdrop.txt" -ErrorAction SilentlyContinue' | Out-Null

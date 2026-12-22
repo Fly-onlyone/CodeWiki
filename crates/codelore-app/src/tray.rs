@@ -22,6 +22,8 @@ use crate::status;
 
 /// The icon in the program's resources (`resources/windows_resource.rs`).
 const ICON_RESOURCE: u16 = 1;
+/// What Windows calls the icon.
+const ICON_NAME: &str = "CodeLore";
 /// How many repositories "Recent repositories" lists.
 pub const RECENT_ROWS: usize = 8;
 
@@ -239,12 +241,17 @@ impl Tray {
         let tooltip = tooltip(snapshot);
         let icon = TrayIconBuilder::new()
             .with_icon(image)
-            .with_tooltip(&tooltip)
+            // Windows keeps the first tooltip as the icon's name, for its
+            // list of tray icons in Settings and for a screen reader.
+            .with_tooltip(ICON_NAME)
             .with_menu(Box::new(menu))
             // A click shows the window; only the right button opens the menu.
             .with_menu_on_left_click(false)
             .build()
             .map_err(|e| format!("adding the tray icon: {e}"))?;
+        if let Err(e) = icon.set_tooltip(Some(&tooltip)) {
+            log::warn!("tray: could not set the tooltip: {e}");
+        }
         // After its menu was open, the icon's window has the keyboard, and
         // Alt+F4 would destroy it and take the icon away.
         crate::win32::keep_open(icon.window_handle());

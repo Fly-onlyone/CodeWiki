@@ -34,5 +34,4 @@ report/
 .awb/
 
 # Proposals queued by a sync of this repository's own wiki (not committed)
-obsidian/.codewiki/proposals/
 obsidian/.codelore/proposals/

@@ -354,6 +354,14 @@ pub fn set_inline_budget(budget: Option<Duration>) {
     INLINE_BUDGET.store(millis, Ordering::Relaxed);
 }
 
+/// The budget [`set_inline_budget`] set; `None` is no limit.
+fn inline_budget() -> Option<Duration> {
+    match INLINE_BUDGET.load(Ordering::Relaxed) {
+        u64::MAX => None,
+        millis => Some(Duration::from_millis(millis)),
+    }
+}
+
 /// [`embed_documents_with`] with the process embedder, within the inline
 /// budget. A failing embedder (for example an unreachable Ollama) is
 /// reported and leaves full-text search working.
@@ -361,11 +369,7 @@ pub fn refresh(index: &mut Index, kinds: &[&str], documents: &[Document]) {
     let Some(embedder) = embedder() else {
         return;
     };
-    let budget = match INLINE_BUDGET.load(Ordering::Relaxed) {
-        u64::MAX => None,
-        millis => Some(Duration::from_millis(millis)),
-    };
-    match embed_within(index, embedder.as_ref(), kinds, documents, budget) {
+    match embed_within(index, embedder.as_ref(), kinds, documents, inline_budget()) {
         Ok(progress) if progress.done < progress.total => log::info!(
             "{} of {} documents wait for their search vectors",
             progress.total - progress.done,
@@ -376,10 +380,11 @@ pub fn refresh(index: &mut Index, kinds: &[&str], documents: &[Document]) {
     }
 }
 
-/// [`refresh`] for one document that changed, whatever the index holds
-/// beside it. Its vector joins the others only when the same embedder made
-/// them; otherwise, and when the embedder fails, the kind is marked as
-/// waiting ([`behind`]) and the next whole run embeds it.
+/// [`refresh`] for one document that changed and is in the index already.
+/// Its vector joins the others only when the same embedder made them;
+/// otherwise the kind is marked as waiting ([`behind`]) and a whole run, the
+/// background job's or a sync's, embeds it. When the embedder fails the kind
+/// waits too, and the next document that is refreshed takes along what waits.
 pub fn refresh_one(index: &mut Index, document: &Document) {
     let Some(embedder) = embedder() else {
         return;
@@ -395,6 +400,11 @@ fn embed_one(index: &mut Index, embedder: &dyn Embedder, document: &Document) ->
     let recorded = index.meta(&format!("{MADE_BY}{}", document.kind))?;
     if recorded.as_deref() != Some(name.as_str()) {
         return index.set_meta(&format!("{WAITING}{}", document.kind), "1");
+    }
+    let kind = document.kind.as_str();
+    if index.meta(&format!("{WAITING}{kind}"))?.as_deref() == Some("1") {
+        let documents = index.documents(&[kind])?;
+        return embed_within(index, embedder, &[kind], &documents, inline_budget()).map(|_| ());
     }
     let text = text_of(document);
     let hash = hash_of(&name, &text);

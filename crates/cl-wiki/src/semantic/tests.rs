@@ -91,6 +91,25 @@ fn one_document_is_embedded_beside_the_others_of_its_embedder_only() {
 }
 
 #[test]
+fn a_document_the_embedder_failed_on_is_embedded_with_the_next_one() {
+    let mut index = indexed();
+    let embedder = LocalEmbedder::default();
+    let mut changed = corpus();
+    changed[0].body.push_str(" Follows re-exports.");
+    changed[1].body.push_str(" Answers 401.");
+    index.replace_documents(&["note"], &changed).unwrap();
+    // What `refresh_one` leaves of the first one when the embedder fails.
+    index.set_meta(&format!("{WAITING}note"), "1").unwrap();
+
+    embed_one(&mut index, &embedder, &changed[1]).unwrap();
+    assert!(!behind(&index, &embedder.name(), &["note"]).unwrap());
+    assert_eq!(
+        embed_documents(&mut index, &embedder, &["note"], &changed).unwrap(),
+        0
+    );
+}
+
+#[test]
 fn vectors_find_word_forms_full_text_misses() {
     let index = indexed();
     // No document contains the word "resolving"; prefix matching on the

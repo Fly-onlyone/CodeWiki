@@ -48,24 +48,29 @@ fn save(data_dir: &Path, repos: &[RepoEntry]) -> Result<()> {
     std::fs::write(&path, text + "\n").map_err(|e| Error::io(path, e))
 }
 
-/// The registered repository at `path`, if it is registered.
-pub fn find(data_dir: &Path, path: &str) -> Result<Option<RepoEntry>> {
-    let Ok(root) = Path::new(path).canonicalize() else {
-        return Ok(None);
-    };
-    let id = repo_id(&root);
-    Ok(load(data_dir)?.into_iter().find(|r| r.id == id))
-}
-
-/// Add a repository by path. Adding the same path twice returns the existing
-/// entry.
-pub fn add(data_dir: &Path, path: &str) -> Result<RepoEntry> {
+/// The folder `path` names on this machine, in its canonical form; an error
+/// when there is none. A bridge of another machine names a folder of its own.
+pub fn folder(path: &str) -> Result<PathBuf> {
     let root = Path::new(path)
         .canonicalize()
         .map_err(|_| Error::invalid(format!("'{path}' is not an existing folder")))?;
     if !root.is_dir() {
         return Err(Error::invalid(format!("'{path}' is not a folder")));
     }
+    Ok(root)
+}
+
+/// The registered repository at `root`, a path [`folder`] gave, if it is
+/// registered.
+pub fn find(data_dir: &Path, root: &Path) -> Result<Option<RepoEntry>> {
+    let id = repo_id(root);
+    Ok(load(data_dir)?.into_iter().find(|r| r.id == id))
+}
+
+/// Add a repository by path. Adding the same path twice returns the existing
+/// entry.
+pub fn add(data_dir: &Path, path: &str) -> Result<RepoEntry> {
+    let root = folder(path)?;
     let mut repos = load(data_dir)?;
     let id = repo_id(&root);
     if let Some(existing) = repos.iter().find(|r| r.id == id) {

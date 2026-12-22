@@ -270,9 +270,17 @@ fn embed_repo(
         if overtaken {
             continue;
         }
+        // A note an agent submitted meanwhile (`service::index_note`) counts
+        // as no update: a run that started over at each of them would never
+        // end. The vector this run stored for it may be of its old text, so
+        // compare once more, and embed what is left.
         let _guard = lock(&state.0.write_lock);
-        run.finish(&index)?;
-        return Ok(true);
+        let documents = index.documents(&DOCUMENT_KINDS)?;
+        let left = Run::plan(&mut index, embedder.as_ref(), &DOCUMENT_KINDS, &documents)?;
+        if left.is_done() {
+            left.finish(&index)?;
+            return Ok(true);
+        }
     }
 }
 

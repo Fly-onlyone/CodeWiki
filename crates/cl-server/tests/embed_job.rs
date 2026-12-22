@@ -139,7 +139,17 @@ fn stand_in() -> Option<Arc<dyn Embedder>> {
     }))
 }
 
-/// The gate of the one test that holds its job.
+/// The gate of the test that writes a note while its job is held.
+static NOTE_HOLD: Gate = Gate::new();
+
+fn held_for_a_note() -> Option<Arc<dyn Embedder>> {
+    Some(Arc::new(StandIn {
+        local: LocalEmbedder::default(),
+        gate: Some(&NOTE_HOLD),
+    }))
+}
+
+/// The gate of the test that cancels a held job.
 static HOLD: Gate = Gate::new();
 
 fn held() -> Option<Arc<dyn Embedder>> {
@@ -564,4 +574,38 @@ async fn a_backend_that_starts_behind_tries_once() {
         matches!(ended, Ok(Ok(Ok(())))),
         "serve did not end: {ended:?}"
     );
+}
+
+/// A submitted or edited note is indexed by itself and restarts no job. The
+/// job read the note's old text before, and must not leave its vector.
+#[tokio::test]
+async fn a_note_written_while_the_job_embeds_gets_the_vector_of_its_new_text() {
+    let h = Harness::new(true, held_for_a_note);
+    let hold = NOTE_HOLD.shut();
+    let id = h.repository().await;
+    until("a batch at the gate", || NOTE_HOLD.arrived() >= 1).await;
+
+    let note = h.repo.path().join("obsidian/01-Core/demo/Math Module.md");
+    let text = fs::read_to_string(note).unwrap() + "\nQuicksilver.\n";
+    let uri = format!("/v1/repos/{id}/note?path=01-Core/demo/Math%20Module.md");
+    h.ok("PUT", &uri, Some(json!({ "text": text }))).await;
+    drop(hold);
+    h.job_in("done").await;
+
+    assert!(!h.waits("stand-in"));
+    let index = open_existing_index_in(h.data.path(), h.repo.path())
+        .unwrap()
+        .unwrap();
+    let stored = index.vector_hashes(&["note"]).unwrap();
+    let documents = index.documents(&["note"]).unwrap();
+    assert!(documents.iter().any(|d| d.body.contains("Quicksilver")));
+    for d in documents {
+        let made_from = format!("stand-in\n{}\n{}", d.title, d.body);
+        assert_eq!(
+            stored[&(d.kind, d.key.clone())],
+            cl_core::hash::sha256_hex(made_from.as_bytes()),
+            "{} has the vector of another text",
+            d.key
+        );
+    }
 }

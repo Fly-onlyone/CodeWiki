@@ -41,19 +41,26 @@ pub(super) struct ListedRepo {
 pub(super) async fn list_repos(State(state): State<AppState>) -> Api<Vec<ListedRepo>> {
     blocking(move || {
         // A worktree whose folder went is no repository any more. Only
-        // when there is one to forget does this write, under the lock.
+        // when there is one to forget does this write, under the lock, and
+        // only when the lock is free: bridges read this list before a call,
+        // and must not wait for a sync. The next listing tries again.
         let data_dir = &state.0.config.data_dir;
         let stale = crate::repos::load(data_dir)?
             .iter()
             .any(|e| e.worktree_of.is_some() && !std::path::Path::new(&e.path).is_dir());
-        if stale {
-            let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
+        let free = || match state.0.write_lock.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        };
+        if stale && let Some(_guard) = free() {
             for entry in crate::repos::prune_worktrees(data_dir)? {
                 log::info!("forgot the worktree {}: its folder is gone", entry.name);
             }
         }
         // One that could not be forgotten yet, because its index is still
-        // open, is no repository either: it is left out until it goes.
+        // open or the lock was held, is no repository either: it is left out
+        // until it goes.
         Ok(crate::repos::load(&state.0.config.data_dir)?
             .into_iter()
             .filter(|e| e.worktree_of.is_none() || std::path::Path::new(&e.path).is_dir())
@@ -81,9 +88,12 @@ pub(super) async fn add_repo(
         // The MCP bridge asks this before every tool call, to learn the id
         // of the folder it works in. A listed project is answered without
         // the write lock: behind it, every reader of the wiki waited for
-        // every submitted note and every sync (issue 36). A list that cannot
-        // be read is being written just now; under the lock it is whole.
-        if let Ok(Some(entry)) = crate::repos::find(&state.0.config.data_dir, &body.path) {
+        // every submitted note and every sync (issue 36). So is a folder
+        // this machine does not have, which is what a bridge of another
+        // machine names each time. A list that cannot be read is being
+        // written just now; under the lock it is whole.
+        let root = crate::repos::folder(&body.path)?;
+        if let Ok(Some(entry)) = crate::repos::find(&state.0.config.data_dir, &root) {
             return Ok(entry);
         }
         let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());

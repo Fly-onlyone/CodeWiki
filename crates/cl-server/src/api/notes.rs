@@ -126,7 +126,8 @@ pub(super) async fn list_explanations(
     Path(id): Path<String>,
     Query(q): Query<ExplanationsQuery>,
 ) -> Api<explanations::Queue> {
-    // The app's own list (`all`) is one call, and never waits for agents.
+    // The app's own list (`all`) is one call and takes no place, so it is
+    // never answered as busy.
     let place = if q.all {
         None
     } else {
@@ -169,7 +170,10 @@ pub(super) async fn list_explanations(
             state.0.activity.notes_changed();
         }
         if q.all {
-            return explanations::every(&root, &claims.others(&id, None));
+            // It lends nothing, so agents need not wait while it reads.
+            let held = claims.others(&id, None);
+            drop(claims);
+            return explanations::every(&root, &held);
         }
         scope.claimed = claims.others(&id, agent.as_deref());
         let queue = explanations::queue(&root, &scope)?;

@@ -102,7 +102,7 @@ mod flood {
     struct Fixture {
         state: AppState,
         repo: tempfile::TempDir,
-        _data: tempfile::TempDir,
+        data: tempfile::TempDir,
     }
 
     /// A backend with one registered repository, whose note calls wait for
@@ -125,11 +125,7 @@ mod flood {
         let id = crate::repos::add(data.path(), &repo.path().to_string_lossy())
             .unwrap()
             .id;
-        let fixture = Fixture {
-            state,
-            repo,
-            _data: data,
-        };
+        let fixture = Fixture { state, repo, data };
         (fixture, id)
     }
 
@@ -165,6 +161,57 @@ mod flood {
         let (status, entry) = f.call("POST", "/v1/repos", json!({ "path": path })).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(entry["id"], json!(id));
+    }
+
+    /// The bridge of another machine names a folder this one does not have.
+    #[tokio::test]
+    #[expect(
+        clippy::await_holding_lock,
+        reason = "another writer that holds the lock is what the test is about"
+    )]
+    async fn a_folder_of_another_machine_is_refused_while_a_writer_holds_the_lock() {
+        let (f, _) = fixture(SOON);
+        let path = f.repo.path().join("not-here").to_string_lossy().to_string();
+        let _writer = f.state.0.write_lock.lock().unwrap();
+        let (status, body) = f.call("POST", "/v1/repos", json!({ "path": path })).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(
+            body["error"]
+                .as_str()
+                .unwrap()
+                .ends_with("is not an existing folder"),
+            "{body}"
+        );
+    }
+
+    /// A worktree whose folder went is left out of the list at once, and
+    /// forgotten once nobody holds the lock.
+    #[tokio::test]
+    #[expect(
+        clippy::await_holding_lock,
+        reason = "another writer that holds the lock is what the test is about"
+    )]
+    async fn the_list_of_projects_does_not_wait_to_forget_a_worktree() {
+        let (f, id) = fixture(SOON);
+        let mut entries = crate::repos::load(f.data.path()).unwrap();
+        let mut gone = entries[0].clone();
+        gone.id = "gone".into();
+        gone.path = f.repo.path().join("gone").to_string_lossy().to_string();
+        gone.worktree_of = Some(id.clone());
+        entries.push(gone);
+        let file = f.data.path().join("repos.json");
+        std::fs::write(&file, serde_json::to_string(&entries).unwrap()).unwrap();
+
+        let writer = f.state.0.write_lock.lock().unwrap();
+        let (status, listed) = f.call("GET", "/v1/repos", Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(listed.as_array().unwrap().len(), 1);
+        assert_eq!(listed[0]["id"], json!(id));
+        assert_eq!(crate::repos::load(f.data.path()).unwrap().len(), 2);
+        drop(writer);
+
+        f.call("GET", "/v1/repos", Value::Null).await;
+        assert_eq!(crate::repos::load(f.data.path()).unwrap().len(), 1);
     }
 
     #[tokio::test]

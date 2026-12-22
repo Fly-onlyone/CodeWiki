@@ -219,6 +219,7 @@ impl AppView {
             self.prepare_page();
         }
         self.release_dropped_diagrams(Some(window), cx);
+        self.follow_adrift_focus(window, cx);
         // The viewer closed, in whichever way: the keys are the app's again.
         if !self.diagram_open && self.diagram_focus.is_focused(window) {
             window.focus(&self.focus, cx);

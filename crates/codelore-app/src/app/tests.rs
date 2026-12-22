@@ -132,6 +132,29 @@ fn the_keys_come_back_to_the_app_once_home_is_left() {
 }
 
 #[test]
+fn a_focus_on_nothing_drawn_waits_for_its_field_before_the_app_takes_it() {
+    use super::{Adrift, FRAMES_ADRIFT, focus_adrift};
+    // Home was opened: its search field has the focus and is drawn in the
+    // frames that follow.
+    assert_eq!(
+        focus_adrift(true, false, FRAMES_ADRIFT),
+        Adrift::Wait(FRAMES_ADRIFT - 1)
+    );
+    assert_eq!(focus_adrift(true, true, FRAMES_ADRIFT - 1), Adrift::Over);
+    // The focus went elsewhere meanwhile: nobody takes it from there.
+    assert_eq!(focus_adrift(false, false, 3), Adrift::Over);
+    // A link that Enter followed left with its note and is never drawn.
+    let mut frames = FRAMES_ADRIFT;
+    let mut looks = 0;
+    while let Adrift::Wait(left) = focus_adrift(true, false, frames) {
+        frames = left;
+        looks += 1;
+    }
+    assert_eq!(looks, FRAMES_ADRIFT);
+    assert_eq!(focus_adrift(true, false, frames), Adrift::ToApp);
+}
+
+#[test]
 fn a_page_asked_for_later_is_not_replaced_by_an_older_run() {
     let mut runs = super::Runs::default();
     let sync = runs.start("Syncing wiki");

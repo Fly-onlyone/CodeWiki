@@ -32,13 +32,8 @@ impl AppView {
         let (to_app, events) = events;
         this._subscriptions.extend(settings_subscriptions);
         this._subscriptions.extend(Self::watch_idle(window, cx));
-        // What had the focus is gone from the window: a link of the note that
-        // Enter followed, a field of a page that was left. The keys would go
-        // to no handler, and Ctrl+K open nothing until a click.
         this._subscriptions
-            .push(cx.on_focus_lost(window, |this, window, cx| {
-                window.focus(&this.focus, cx);
-            }));
+            .push(cx.on_focus_lost(window, Self::focus_lost));
         this.connect(cx);
         this.start_updates(cx);
         this.start_tray(to_app, window);
@@ -309,6 +304,7 @@ impl AppView {
             waiting_task: None,
             auto_explain: read_auto_explain(),
             focus: cx.focus_handle(),
+            focus_adrift: None,
             theme_menu_open: false,
             theme_menu_highlight: 0,
             theme_menu_focus: parts.theme_menu_focus,

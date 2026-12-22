@@ -112,6 +112,36 @@ impl AppView {
         self.prepare_page();
     }
 
+    /// What has the focus is not in the frame just drawn: a link of the note
+    /// that Enter followed left with its note, or a field that opens is still
+    /// to be drawn. The keys go to no handler meanwhile, so Ctrl+K would open
+    /// nothing until a click.
+    pub(crate) fn focus_lost(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match window.focused(cx) {
+            Some(held) => {
+                self.focus_adrift = Some((held, FRAMES_ADRIFT));
+                doc_view::notify_after_draw(cx.entity_id(), cx);
+            }
+            None => window.focus(&self.focus, cx),
+        }
+    }
+
+    /// Look again at a focus that was on nothing drawn, before a frame: the
+    /// app takes it once its frames are over ([`focus_adrift`]).
+    pub(crate) fn follow_adrift_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((held, frames)) = self.focus_adrift.take() else {
+            return;
+        };
+        match focus_adrift(held.is_focused(window), held.is_rendered(window), frames) {
+            Adrift::Over => {}
+            Adrift::Wait(frames) => {
+                self.focus_adrift = Some((held, frames));
+                doc_view::notify_after_draw(cx.entity_id(), cx);
+            }
+            Adrift::ToApp => window.focus(&self.focus, cx),
+        }
+    }
+
     pub(crate) fn stash_tab(&mut self) {
         let tab = &mut self.tabs[self.active_tab];
         tab.page = self.page.clone();
@@ -309,6 +339,33 @@ impl AppView {
 /// not on show and its search field, which only Home draws, still has it.
 pub(crate) fn focus_leaves_home(on_home: bool, home_search_focused: bool) -> bool {
     !on_home && home_search_focused
+}
+
+/// For how many frames what has the focus may stay undrawn. A field takes the
+/// focus in the frame that opens it and is drawn a frame or two later: the
+/// page is laid out first and drawn by a view of its own, and the sidebar's
+/// filter slides in from nothing.
+pub(crate) const FRAMES_ADRIFT: u8 = 8;
+
+/// What becomes of a focus that was on nothing drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Adrift {
+    /// It moved on, or what has it is drawn now.
+    Over,
+    /// What has it can still be on its way: look again in this many frames.
+    Wait(u8),
+    /// What had it is gone, and the app's own view takes it.
+    ToApp,
+}
+
+/// Judge a focus that was on nothing drawn, `frames` before it is given up:
+/// whether it is still where it was (`held`) and whether that is drawn now.
+pub(crate) fn focus_adrift(held: bool, drawn: bool, frames: u8) -> Adrift {
+    if !held || drawn {
+        Adrift::Over
+    } else {
+        frames.checked_sub(1).map_or(Adrift::ToApp, Adrift::Wait)
+    }
 }
 
 /// Short name for a tab.

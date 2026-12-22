@@ -550,6 +550,9 @@ struct AppView {
     /// it is off; read when the Waiting notes page opens.
     auto_explain: Option<cl_core::auto_explain::Count>,
     focus: FocusHandle,
+    /// What has the focus and was not drawn in the last frame, and for how
+    /// many more frames it may stay so (`tabs::focus_adrift`).
+    focus_adrift: Option<(FocusHandle, u8)>,
     theme_menu_open: bool,
     /// The row of the theme menu that the keys act on.
     theme_menu_highlight: usize,

@@ -35,7 +35,7 @@ lto = "thin"
 codegen-units = 1
 strip = true
 
-# gpui-base 1.0.0 with a hover look for links in a TextView (`LinkHoverStyle`:
+# gpui-base 1.1.0 with a hover look for links in a TextView (`LinkHoverStyle`:
 # the release colors the link under the pointer, and this adds its underline),
 # a TextViewState that reports its headings and where a block starts (for the
 # outline), a reveal that keeps its line below an inset (`set_reveal_inset`)

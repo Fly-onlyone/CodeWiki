@@ -21,7 +21,7 @@ cl-illustrate = { version = "0.11.0", path = "../cl-illustrate" }
 cl-mermaid = { version = "0.11.0", path = "../cl-mermaid" }
 # Updates its own installation; see AGENTS.md.
 cl-update = { path = "../cl-update" }
-gpui-kit = "=1.0.0"
+gpui-kit = "=1.1.0"
 # The controls, drawn to Material UI's measurements; see AGENTS.md.
 # The controls' crate, released from its own repository; the lock file pins the version.
 gpui-mui = "0.3.1"

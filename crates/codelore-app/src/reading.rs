@@ -109,8 +109,10 @@ fn style(cx: &App) -> TextViewStyle {
         .bg(glass::tint(theme.muted, theme.primary, CODE_FILL))
         .border_color(glass::tinted_border(cx));
     // A long line scrolls sideways and keeps its flags in one piece, where it
-    // would wrap in the middle of one.
+    // would wrap in the middle of one. The text view scrolls a block sideways
+    // only when its lines do not wrap.
     code_block.overflow.x = Some(Overflow::Scroll);
+    code_block = code_block.whitespace_nowrap();
     let table_head = StyleRefinement::default()
         .font_weight(FontWeight::SEMIBOLD)
         .bg(glass::tint(

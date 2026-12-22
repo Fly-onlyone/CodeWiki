@@ -179,6 +179,11 @@ pub fn list_models(lookup: impl Fn(&str) -> Option<String>) -> Result<Option<Vec
         }
     };
     let (base, key) = server.address(&lookup);
+    // Without its key the provider is not set up, which the settings say: a
+    // request would only bring a second message, that it was refused.
+    if matches!(server, Server::OpenAi) && key.is_none() {
+        return Ok(None);
+    }
     listed_by(server, &base, key.as_deref()).map(Some)
 }
 
@@ -207,6 +212,17 @@ mod tests {
     // Fixtures are copied from each server's documentation (URLs beside the
     // parsers above). The Lemonade one is trimmed to the `id` and `labels`
     // fields its docs show.
+    #[test]
+    fn openai_without_a_key_is_not_asked_for_its_models() {
+        // The address answers nobody: a request would be an error.
+        let lookup = |name: &str| match name {
+            EMBED_ENV => Some("openai".to_string()),
+            "OPENAI_BASE_URL" => Some("http://127.0.0.1:1/v1".to_string()),
+            _ => None,
+        };
+        assert!(matches!(list_models(lookup), Ok(None)));
+    }
+
     #[test]
     fn lm_studio_marks_its_embedding_models() {
         let listing = json!({ "object": "list", "data": [

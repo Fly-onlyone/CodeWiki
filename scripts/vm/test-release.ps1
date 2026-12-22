@@ -12954,7 +12954,7 @@ Test-Case "RB1" "CodeWiki 0.10 updates itself into CodeLore" "the old in-app upd
         # The new app moves the data folders at its first start: its log is the one in %LOCALAPPDATA%\CodeLore.
         Use-NewNames
         $budget = [System.Diagnostics.Stopwatch]::StartNew()
-        [void](Wait-AppLog -Pattern "codelore-app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 75 -What "the updated app starts as codelore-app")
+        [void](Wait-AppLog -Pattern ": app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 75 -What "the updated app starts as codelore-app")
         [void](Wait-AppLog -Pattern "page drawn:" -Since $mark -TimeoutSec ([math]::Max(3, 75 - $budget.Elapsed.TotalSeconds / $Pace)) -What "the updated app draws its page")
         Hold-For 1.5 -Reason "the page's entrance animation"
         $c = Shot "rb1-after-update"
@@ -13358,7 +13358,7 @@ New-ItemProperty -LiteralPath '{{KEY}}' -Name 'DisplayVersion' -Value '{{OLD}}' 
         Use-NewNames
         # The new app writes its start into the log, then its first page.
         $budget = [System.Diagnostics.Stopwatch]::StartNew()
-        [void](Wait-AppLog -Pattern "codelore-app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 75 -What "the updated app starts")
+        [void](Wait-AppLog -Pattern ": app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 75 -What "the updated app starts")
         [void](Wait-AppLog -Pattern "page drawn:" -Since $mark -TimeoutSec ([math]::Max(3, 75 - $budget.Elapsed.TotalSeconds / $Pace)) -What "the updated app draws its page")
         Hold-For 1.5 -Reason "the page's entrance animation"
         $c = Shot "update-done"
@@ -13528,7 +13528,7 @@ New-ItemProperty -LiteralPath '{{KEY}}' -Name 'InstallLocation' -Value '{{TARGET
         $mark = Get-AppLogMark
         Send-Keys "enter"
         $budget = [System.Diagnostics.Stopwatch]::StartNew()
-        $started = Wait-AppLog -Pattern "codelore-app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 90 -What "the updated app starts"
+        $started = Wait-AppLog -Pattern ": app $([regex]::Escape($newVersion)) started with" -Since $mark -TimeoutSec 90 -What "the updated app starts"
         [void](Wait-AppLog -Pattern "page drawn:" -Since $mark -TimeoutSec ([math]::Max(3, 90 - $budget.Elapsed.TotalSeconds / $Pace)) -What "the updated app draws its page")
         Hold-For 1.5 -Reason "the page's entrance animation"
         $c = Shot "u4-updated"
@@ -13557,7 +13557,7 @@ $settings = try { Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFr
         $log = (Invoke-GuestScript -Script "Get-Content `"`$env:LOCALAPPDATA\CodeLore\logs\app.log`" -ErrorAction SilentlyContinue | Select-String 'update|ERROR|WARN' | Select-Object -Last 12 | ForEach-Object { `$_.Line }").Output
         $problems = @()
         if ($was -notmatch [regex]::Escape($oldVersion)) { $problems += "the installed previous version said '$was'" }
-        if (-not $started) { $problems += "no start of codelore-app $newVersion in the app's log within 90 s" }
+        if (-not $started) { $problems += "no start of version $newVersion in the app's log within 90 s" }
         if ($now -notmatch [regex]::Escape($newVersion)) { $problems += "codelore --version said '$now' after the update" }
         if ((Get-App $probe).Count -ne 1 -or $window.Count -ne 1) { $problems += "app processes: $((Get-App $probe).Count), with a window: $($window.Count)" }
         if ((& $value "running") -ne "$guestTarget\codelore-app.exe") { $problems += "the running app is '$(& $value 'running')'" }

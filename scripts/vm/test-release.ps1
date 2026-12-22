@@ -3241,6 +3241,13 @@ function Read-GuestSuspendLog {
     (Invoke-GuestScript -Script "Get-Content -LiteralPath '$($Held.Log)' -ErrorAction SilentlyContinue").Output
 }
 
+# What the helper says of its hold: how long it was, or that no end is written. A hold shorter than the case
+# asked for is a fault of the rig, not of the app.
+function Get-HoldText {
+    param($Held)
+    if ((Read-GuestSuspendLog $Held) -match "(?m)resumed pid=\d+ status=\d+ after ([\d.,]+) s") { "the helper held it for $($Matches[1]) s" } else { "the helper's log has no end of the hold" }
+}
+
 # A guest with no backend and no app, then the app on cl-core and the backend it starts itself (so that
 # the app, and not a case, owns it). Returns the backend's state.
 function Start-BackendCase {
@@ -3592,8 +3599,9 @@ Test-Case "BK5" "The graph opens after a held backend answers again" "Sync wiki 
         $last = if ($pages) { $pages[-1] } else { "" }
         $lines = Get-AppLogSince $mark "busy|answers again|page drawn|ERROR|WARN"
         $problems = @()
+        $holdText = Get-HoldText $held
         if (-not $suspended) { $problems += "the helper did not hold the backend" }
-        if (-not $busy) { $problems += "the app never logged that the backend is busy" }
+        if (-not $busy) { $problems += "the app never logged that the backend is busy ($holdText)" }
         if ($paletteChange -lt 0.03) { $problems += "Ctrl+K after the Sync left the window as it was ($([math]::Round($paletteChange * 100, 1)) percent changed): the palette did not open, so Open graph was not asked" }
         if (-not $answers) { $problems += "the app's log never said the backend answers again" }
         if (-not $drawn) { $problems += "the app drew no graph page within 20 s of the backend answering (the pages it drew: $(($pages | ForEach-Object { ($_ -replace '^.*page drawn: ', '') }) -join ', '))" }
@@ -4005,7 +4013,7 @@ Test-Case "SG2" "A suggestion list does not open after the field lost focus" "wi
         $seen = Get-ImageChange (Join-Path $shots $empty) (Join-Path $shots $control) -Region $region
         $problems = @()
         if (-not $suspended) { $problems += "the helper did not hold the backend" }
-        if (-not $busy) { $problems += "the app never logged that the backend is busy" }
+        if (-not $busy) { $problems += "the app never logged that the backend is busy ($(Get-HoldText $held))" }
         if (-not $answers) { $problems += "the app's log never said the backend answers again" }
         if ($opened -ge 0.05) { $problems += "a suggestion list is open under the field 5 s after the backend answered ($([math]::Round($opened * 100, 1)) percent of the region under the field differs from before the typing)" }
         if ($seen -lt 0.1) { $problems += "the control failed: with the backend answering, typing 'paths' changed only $([math]::Round($seen * 100, 1)) percent of the region under the field, so a list there cannot be seen" }

@@ -39,9 +39,20 @@ if (-not ('VmTest.Suspend' -as [type])) {
 '@
 }
 
+# The host reads the log while it grows. A read at the moment of a write makes the write fail ("used by
+# another process"): it is tried again, and a line that cannot be written is dropped. It never ends the
+# hold: an error here once did, through the finally below, and BK5 and SG2 then tested a backend that was
+# not held (0.11.1).
 function Write-Line {
     param([string]$Text)
-    Add-Content -LiteralPath $Log -Value ("{0} {1}" -f (Get-Date).ToUniversalTime().ToString("o"), $Text)
+    $bytes = [System.Text.Encoding]::ASCII.GetBytes(("{0} {1}`r`n" -f (Get-Date).ToUniversalTime().ToString("o"), $Text))
+    foreach ($try in 1..100) {
+        try {
+            $file = [System.IO.File]::Open($Log, 'Append', 'Write', 'ReadWrite, Delete')
+            try { $file.Write($bytes, 0, $bytes.Length) } finally { $file.Dispose() }
+            return
+        } catch { Start-Sleep -Milliseconds 20 }
+    }
 }
 
 # The pids of the backends now running, as "1234,5678".
@@ -51,7 +62,6 @@ function Get-ServePids {
     $serve -join ","
 }
 
-Set-Content -LiteralPath $Log -Value "" -Encoding ascii
 $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
 if (-not $process) { Write-Line "gone pid=$ProcessId (not running when asked)"; Write-Line "done"; return }
 if ($process.ProcessName -notin "codelore", "codewiki") {

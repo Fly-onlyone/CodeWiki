@@ -48,6 +48,15 @@ fn save(data_dir: &Path, repos: &[RepoEntry]) -> Result<()> {
     std::fs::write(&path, text + "\n").map_err(|e| Error::io(path, e))
 }
 
+/// The registered repository at `path`, if it is registered.
+pub fn find(data_dir: &Path, path: &str) -> Result<Option<RepoEntry>> {
+    let Ok(root) = Path::new(path).canonicalize() else {
+        return Ok(None);
+    };
+    let id = repo_id(&root);
+    Ok(load(data_dir)?.into_iter().find(|r| r.id == id))
+}
+
 /// Add a repository by path. Adding the same path twice returns the existing
 /// entry.
 pub fn add(data_dir: &Path, path: &str) -> Result<RepoEntry> {

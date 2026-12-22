@@ -91,7 +91,7 @@ fn a_larger_batch_launches_one_agent_for_each_twenty() {
     );
     let text = explain_sentence(Explain::ClaudeCode(Count::All), 218, false);
     assert!(
-        text.contains("launch 11 `codelore:note-writer` agents")
+        text.contains("launch 11 `codelore:note-writer` agents in the background, never more than 8 at a time: launch the first 8 in one message, and the next one each time one finishes, and tell")
             && text.contains(
                 "tell 10 of them to explain 20 waiting notes each and the last to explain 18"
             ),
@@ -183,11 +183,12 @@ fn the_order_at_the_end_of_a_turn_syncs_first_and_launches_by_the_answer() {
     let text = stop_reason(None, head, Count::All, false);
     assert!(
         text.contains(
-            "for each 20 of them, at once, in one message, and tell each how many to explain"
+            "for each 20 of them, never more than 8 at a time: launch the first 8 in one message, and the next one each time one finishes, and tell each how many to explain"
         ),
         "{text}"
     );
     assert!(!text.contains("at most"), "{text}");
+    assert!(!text.contains("at once"), "{text}");
     assert_eq!(text.lines().count(), 1);
 }
 
@@ -355,4 +356,20 @@ fn a_path_on_another_machine_is_no_place() {
     for path in [r"\\?\D:\work", r"D:\work", "/tmp/x", "a/b", r"\x"] {
         assert!(!is_remote(path), "{path}");
     }
+}
+
+/// 1,824 waiting notes with "Unlimited" ordered 92 agents at once (issue 36).
+#[test]
+fn no_order_launches_more_writers_at_once_than_the_backend_serves() {
+    let at_the_cap = MAX_WRITERS * crate::explanations::MAX_LIMIT;
+    let text = launch_order(at_the_cap, false);
+    assert!(text.contains("launch 8 `"), "{text}");
+    assert!(text.contains("at once, in one message"), "{text}");
+    let text = launch_order(at_the_cap + 1, false);
+    assert!(text.contains("launch 9 `"), "{text}");
+    assert!(text.contains("never more than 8 at a time"), "{text}");
+    assert!(!text.contains("at once"), "{text}");
+    let text = launch_order(1824, false);
+    assert!(text.contains("launch 92 `"), "{text}");
+    assert!(text.contains("never more than 8 at a time"), "{text}");
 }

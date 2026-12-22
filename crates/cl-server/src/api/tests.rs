@@ -85,3 +85,137 @@ async fn the_outer_layer_sees_the_route_of_a_nested_request() {
         Some("/v1/repos/{id}/notes")
     );
 }
+
+mod flood {
+    //! Many agents at once (issue 36): a client that only reads does not wait
+    //! for the writers, and a call that cannot run is told so.
+
+    use super::*;
+    use crate::{ServerConfig, gate::NoteGate, state};
+    use axum::body::{Body, to_bytes};
+    use tower::ServiceExt as _;
+
+    /// Longer than any of these answers takes, far below the time a writer
+    /// would hold the lock for.
+    const SOON: Duration = Duration::from_secs(10);
+
+    struct Fixture {
+        state: AppState,
+        repo: tempfile::TempDir,
+        _data: tempfile::TempDir,
+    }
+
+    /// A backend with one registered repository, whose note calls wait for
+    /// `patience`.
+    fn fixture(patience: Duration) -> (Fixture, String) {
+        let (data, repo) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        std::fs::write(repo.path().join("lib.py"), "def run():\n    return 1\n").unwrap();
+        let mut state = state(ServerConfig {
+            data_dir: data.path().to_path_buf(),
+            token: "t".into(),
+            webhook_secret: None,
+            settings_writable: true,
+            env: |_| None,
+            host: crate::Host {
+                embedder: || None,
+                configure_embedder: |_| {},
+            },
+        });
+        std::sync::Arc::get_mut(&mut state.0).unwrap().notes = NoteGate::with_patience(patience);
+        let id = crate::repos::add(data.path(), &repo.path().to_string_lossy())
+            .unwrap()
+            .id;
+        let fixture = Fixture {
+            state,
+            repo,
+            _data: data,
+        };
+        (fixture, id)
+    }
+
+    impl Fixture {
+        async fn call(&self, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
+            let request = axum::http::Request::builder()
+                .method(method)
+                .uri(uri)
+                .header("authorization", "Bearer t")
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap();
+            let answer = routes(self.state.clone()).oneshot(request);
+            let response = tokio::time::timeout(SOON, answer)
+                .await
+                .expect("the call waited for the writer")
+                .unwrap();
+            let status = response.status();
+            let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            (status, serde_json::from_slice(&bytes).unwrap())
+        }
+    }
+
+    #[tokio::test]
+    #[expect(
+        clippy::await_holding_lock,
+        reason = "another writer that holds the lock is what the test is about"
+    )]
+    async fn a_listed_project_is_found_while_a_writer_holds_the_lock() {
+        let (f, id) = fixture(SOON);
+        let path = f.repo.path().to_string_lossy().to_string();
+        let _writer = f.state.0.write_lock.lock().unwrap();
+        let (status, entry) = f.call("POST", "/v1/repos", json!({ "path": path })).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(entry["id"], json!(id));
+    }
+
+    #[tokio::test]
+    #[expect(
+        clippy::await_holding_lock,
+        reason = "another writer that holds the lock is what the test is about"
+    )]
+    async fn a_submission_that_cannot_run_is_answered_as_busy() {
+        let (f, id) = fixture(Duration::from_millis(50));
+        let _writer = f.state.0.write_lock.lock().unwrap();
+        let uri = format!("/v1/repos/{id}/explanation?path=x.md");
+        let (status, body) = f.call("PUT", &uri, json!({ "base": "" })).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        let error = body["error"].as_str().unwrap();
+        assert!(error.starts_with("CodeLore is busy"), "{error}");
+        assert!(error.contains("nothing was changed"), "{error}");
+        // The status answers, and nothing waits any more.
+        let (status, body) = f.call("GET", "/v1/status", Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["note_calls"], json!({ "waiting": 0 }));
+    }
+
+    /// Two syncs that waited for the same lock are one sync; one asked for
+    /// afterwards runs.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn syncs_that_wait_together_run_once() {
+        let (f, id) = fixture(SOON);
+        let began = |f: &Fixture| f.state.0.synced.lock().unwrap().get(&id).unwrap().0;
+        let writer = f.state.0.write_lock.lock().unwrap();
+        let ask = || {
+            let (state, id) = (f.state.clone(), id.clone());
+            std::thread::spawn(move || {
+                super::super::repos::run_update(&state, &id).map(|report| report.notes_total)
+            })
+        };
+        let (one, two) = (ask(), ask());
+        // Both are counted as running before they wait for the lock.
+        while f.state.0.activity.report()["updates"]
+            .as_array()
+            .is_none_or(|updates| updates.len() < 2)
+        {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop(writer);
+        let totals = (one.join().unwrap().unwrap(), two.join().unwrap().unwrap());
+        assert_eq!(totals.0, totals.1);
+        let updates = || f.state.0.updates.load(std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(updates(), 1);
+        let first = began(&f);
+        ask().join().unwrap().unwrap();
+        assert_eq!(updates(), 2);
+        assert!(began(&f) > first);
+    }
+}

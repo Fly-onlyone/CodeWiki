@@ -78,6 +78,14 @@ pub(super) async fn add_repo(
     Json(body): Json<AddRepo>,
 ) -> Api<crate::repos::RepoEntry> {
     blocking(move || {
+        // The MCP bridge asks this before every tool call, to learn the id
+        // of the folder it works in. A listed project is answered without
+        // the write lock: behind it, every reader of the wiki waited for
+        // every submitted note and every sync (issue 36). A list that cannot
+        // be read is being written just now; under the lock it is whole.
+        if let Ok(Some(entry)) = crate::repos::find(&state.0.config.data_dir, &body.path) {
+            return Ok(entry);
+        }
         let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
         crate::repos::add(&state.0.config.data_dir, &body.path)
     })
@@ -137,12 +145,25 @@ pub(super) fn approve_everything(state: &AppState, repo: &Repo) -> Vec<explanati
 
 /// Re-index a repository and bring its wiki up to date, holding the write
 /// lock. Shared by the update route and the git webhook.
-fn run_update(state: &AppState, id: &str) -> Result<cl_wiki::Report> {
+///
+/// Several note writers start with a sync each. One that waited for the lock
+/// while another update of the repository began and ended is answered by that
+/// one: it read every file after this call was made.
+pub(super) fn run_update(state: &AppState, id: &str) -> Result<cl_wiki::Report> {
+    let asked = Instant::now();
     let repo = Repo::open(state, id)?;
     // Before the lock: an update that waits for another one is running too,
     // as far as whoever asked for it can tell.
     let _running = state.0.activity.begin_update(id);
     let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
+    let synced = || state.0.synced.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some((began, report)) = synced().get(id)
+        && *began >= asked
+    {
+        log::info!("an update of {id} that began meanwhile answers this one");
+        return Ok(report.clone());
+    }
+    let began = Instant::now();
     let mut report = service::update_in(&repo.data_dir, &repo.root);
     // Only after an update that succeeded, as the command line does. When it
     // failed halfway, what it queued waits for a person.
@@ -156,6 +177,9 @@ fn run_update(state: &AppState, id: &str) -> Result<cl_wiki::Report> {
     embed_job::after_update(state, &repo.root);
     // Notes may have come or gone, also when the update failed halfway.
     state.0.activity.notes_changed();
+    if let Ok(report) = &report {
+        synced().insert(id.to_string(), (began, report.clone()));
+    }
     report
 }
 

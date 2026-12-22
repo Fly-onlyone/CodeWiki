@@ -21,6 +21,10 @@ pub enum Error {
     /// What was asked for does not exist.
     #[error("not found: {0}")]
     NotFound(String),
+    /// Too much is going on to run this now. Nothing was done, so the same
+    /// request can be made again.
+    #[error("busy: {0}")]
+    Busy(String),
     /// A third-party library failed; see [`Error::external`].
     #[error("{context}: {message}")]
     External { context: String, message: String },
@@ -54,13 +58,13 @@ impl Error {
     }
 
     /// The error in the words a person reads: a banner, an answer of the
-    /// API, the last line of a command. An [`Error::Invalid`] says why in its
-    /// own words, and the "invalid data:" prefix that tells kinds of error
-    /// apart adds nothing there; every other error reads as it displays. A
-    /// log keeps the whole display.
+    /// API, the last line of a command. An [`Error::Invalid`] and an
+    /// [`Error::Busy`] say why in their own words, and the prefix that tells
+    /// kinds of error apart adds nothing there; every other error reads as
+    /// it displays. A log keeps the whole display.
     pub fn user_message(&self) -> String {
         match self {
-            Self::Invalid(text) => text.clone(),
+            Self::Invalid(text) | Self::Busy(text) => text.clone(),
             other => other.to_string(),
         }
     }

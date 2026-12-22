@@ -152,6 +152,30 @@ impl Index {
         tx.commit().map_err(&err)
     }
 
+    /// Replace the one document of `kind` and `key`; `None` only removes it.
+    pub fn replace_document(
+        &mut self,
+        kind: &str,
+        key: &str,
+        document: Option<&Document>,
+    ) -> Result<()> {
+        let err = db("writing a search document");
+        let tx = self.conn.transaction().map_err(&err)?;
+        tx.execute(
+            "DELETE FROM documents WHERE kind = ?1 AND key = ?2",
+            params![kind, key],
+        )
+        .map_err(&err)?;
+        if let Some(d) = document {
+            tx.execute(
+                "INSERT INTO documents (kind, key, title, body) VALUES (?1, ?2, ?3, ?4)",
+                params![d.kind, d.key, d.title, d.body],
+            )
+            .map_err(&err)?;
+        }
+        tx.commit().map_err(&err)
+    }
+
     /// Every stored document of the given kinds, in the order they were
     /// written. Embedding them again needs no scan of the repository.
     pub fn documents(&self, kinds: &[&str]) -> Result<Vec<Document>> {

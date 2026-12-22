@@ -139,34 +139,54 @@ fn search_text(note: &str) -> String {
     text
 }
 
+/// What the search index holds of a note; `None` for one it leaves out: a
+/// note whose file cannot be read, and one that waits to be retired, which
+/// describes nothing and is on its way out. One its owner chose to keep as
+/// history stays findable.
+fn note_document(vault: &Path, entry: &cl_vault::NoteEntry) -> Option<Document> {
+    if entry.gone == Some(cl_vault::Gone::Pending) {
+        return None;
+    }
+    let text = std::fs::read_to_string(vault.join(&entry.path)).ok()?;
+    let note = Note::parse(&text);
+    let stem = entry.path.rsplit('/').next().unwrap_or(&entry.path);
+    Some(Document {
+        kind: "note".into(),
+        key: entry.path.clone(),
+        title: note
+            .title
+            .unwrap_or_else(|| stem.trim_end_matches(".md").to_string()),
+        body: search_text(&text),
+    })
+}
+
+/// Bring the search index up to date with the one note at the vault path
+/// `path`, after a write that changed no other. [`index_notes`] reads and
+/// writes every note of the vault, which agents that submit one note after
+/// another would each pay for, one behind the other (issue 36).
+pub fn index_note(root: &Path, index: &mut Index, path: &str) -> Result<()> {
+    let vault = root.join(VAULT_DIR);
+    let meta = VaultMeta::load(&vault)?;
+    let document = meta
+        .by_path(path)
+        .and_then(|entry| note_document(&vault, entry));
+    index.replace_document("note", path, document.as_ref())?;
+    if let Some(document) = &document {
+        crate::semantic::refresh_one(index, document);
+    }
+    Ok(())
+}
+
 /// Load every vault note into the search index.
 pub fn index_notes(root: &Path, index: &mut Index) -> Result<usize> {
     let started = Instant::now();
     let vault = root.join(VAULT_DIR);
     let meta = VaultMeta::load(&vault)?;
-    let mut documents = Vec::new();
-    // A note that waits to be retired describes nothing and is on its way
-    // out: a search does not answer from it. One its owner chose to keep as
-    // history stays findable.
-    for entry in meta
+    let documents: Vec<Document> = meta
         .notes
         .values()
-        .filter(|e| e.gone != Some(cl_vault::Gone::Pending))
-    {
-        let Ok(text) = std::fs::read_to_string(vault.join(&entry.path)) else {
-            continue;
-        };
-        let note = Note::parse(&text);
-        let stem = entry.path.rsplit('/').next().unwrap_or(&entry.path);
-        documents.push(Document {
-            kind: "note".into(),
-            key: entry.path.clone(),
-            title: note
-                .title
-                .unwrap_or_else(|| stem.trim_end_matches(".md").to_string()),
-            body: search_text(&text),
-        });
-    }
+        .filter_map(|entry| note_document(&vault, entry))
+        .collect();
     index.replace_documents(&["note"], &documents)?;
     crate::semantic::refresh(index, &["note"], &documents);
     log::info!(
@@ -289,6 +309,52 @@ mod tests {
         let index = open_index_in(other.path(), repo.path()).unwrap();
         assert_eq!(SCANS.with(Cell::get), 1);
         assert!(!index.files().unwrap().is_empty());
+    }
+
+    #[test]
+    fn indexing_one_note_leaves_every_other_document_alone() {
+        crate::semantic::configure(&cl_core::settings::Resolved::from_parts(
+            &Default::default(),
+            |_| None,
+        ));
+        let repo = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        write(
+            repo.path(),
+            "Cargo.toml",
+            "[package]\nname = \"engine\"\nversion = \"0.1.0\"\n",
+        );
+        write(repo.path(), "src/lib.rs", "//! Matching.\npub mod book;\n");
+        write(repo.path(), "src/book.rs", "//! Orders.\npub fn add() {}\n");
+        update_in(data.path(), repo.path()).unwrap();
+        let mut index = open_index_in(data.path(), repo.path()).unwrap();
+        let kinds = ["note", "symbol", "file"];
+        let before = index.documents(&kinds).unwrap();
+
+        // Two notes change on disk; one is indexed.
+        let vault = repo.path().join(VAULT_DIR);
+        let notes: Vec<String> = before
+            .iter()
+            .filter(|d| d.kind == "note")
+            .map(|d| d.key.clone())
+            .collect();
+        for path in &notes[..2] {
+            let text = std::fs::read_to_string(vault.join(path)).unwrap();
+            std::fs::write(vault.join(path), text + "\nquicksilver\n").unwrap();
+        }
+        index_note(repo.path(), &mut index, &notes[0]).unwrap();
+        let hits = index.search("quicksilver", None, 10).unwrap();
+        let found: Vec<&str> = hits.iter().map(|hit| hit.key.as_str()).collect();
+        assert_eq!(found, [notes[0].as_str()]);
+        let after = index.documents(&kinds).unwrap();
+        assert_eq!(after.len(), before.len());
+        for old in before.iter().filter(|d| d.key != notes[0]) {
+            assert!(after.contains(old), "{} changed", old.key);
+        }
+
+        // A note the vault does not have leaves the index.
+        index_note(repo.path(), &mut index, "gone.md").unwrap();
+        assert_eq!(index.documents(&kinds).unwrap().len(), before.len());
     }
 
     #[test]

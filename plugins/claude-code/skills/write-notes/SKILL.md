@@ -49,6 +49,7 @@ The request: `$ARGUMENTS`
       - `Not saved. Fix each of these`: fix what each line names and submit again with the same `base`. After three attempts, skip the note.
       - `Call get_note_brief again`: the note changed. Get the brief again and write from it.
       - `Call sync_wiki`: sync, get the brief again, write from it.
+      - `CodeLore is busy`: other agents are ahead of you and nothing was changed. Make the same call again; it waits for its turn. The same goes for every other CodeLore tool.
       - `No such note`: a sync removed the note meanwhile, because what it described is gone. Count it as skipped and go on.
       - `Not written ... Proposal`: the owner edited this note, so the text waits for their review. Count it as proposed and go on. Never approve a proposal.
 4. `list_waiting_notes` lists at most 20 notes at a time. When the number asked for is larger, or `all`, go back to step 2 for the next notes. Never write a note again that you skipped in this run. Stop at the number asked for, or when the list comes back empty.

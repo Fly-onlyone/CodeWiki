@@ -166,9 +166,21 @@ fn review_sentence(review: Review, waiting: usize, legacy: bool) -> Option<Strin
     }
 }
 
+/// The most note writers an order lets run at once. "Unlimited" on a wiki of
+/// 1,824 waiting notes asked for 92 at once, more than Claude Code runs and
+/// more than the backend served (issue 36).
+const MAX_WRITERS: usize = 8;
+
+/// How the writers are launched when there may be more than [`MAX_WRITERS`].
+fn in_turns() -> String {
+    format!(
+        "never more than {MAX_WRITERS} at a time: launch the first {MAX_WRITERS} in one message, and the next one each time one finishes"
+    )
+}
+
 /// How many plugin agents explain `notes` notes, and what each is told: an
 /// agent is lent at most one queue's worth, [`MAX_LIMIT`] notes, so a larger
-/// count takes several agents, all launched at once.
+/// count takes several agents, launched at once up to [`MAX_WRITERS`].
 ///
 /// [`MAX_LIMIT`]: crate::explanations::MAX_LIMIT
 fn launch_order(notes: usize, legacy: bool) -> String {
@@ -190,8 +202,14 @@ fn launch_order(notes: usize, legacy: bool) -> String {
             "tell {full} of them to explain {batch} waiting notes each and the last to explain {rest}"
         )
     };
+    let how = if agents <= MAX_WRITERS {
+        "at once, in one message".to_string()
+    } else {
+        in_turns()
+    };
     format!(
-        "launch {agents} `{writer}` agents in the background at once, in one message, and {share}, stale first; tell the user in one line that {agents} agents are writing wiki notes"
+        "launch {agents} `{writer}` agents in the background{} {how}, and {share}, stale first; tell the user in one line that {agents} agents are writing wiki notes",
+        if agents <= MAX_WRITERS { "" } else { "," }
     )
 }
 
@@ -542,11 +560,16 @@ fn stop_launch(count: Count, legacy: bool) -> String {
         Count::Notes(n) if n <= batch => format!(
             "launch the `{writer}` agent in the background to explain up to {n} waiting notes, stale first"
         ),
-        Count::Notes(n) => format!(
+        Count::Notes(n) if n.div_ceil(batch) <= MAX_WRITERS => format!(
             "launch one `{writer}` agent in the background for each {batch} of them, for at most {n} notes in all, at once, in one message, and tell each how many to explain, stale first"
         ),
+        Count::Notes(n) => format!(
+            "launch one `{writer}` agent in the background for each {batch} of them, for at most {n} notes in all, {}, and tell each how many to explain, stale first",
+            in_turns()
+        ),
         Count::All => format!(
-            "launch one `{writer}` agent in the background for each {batch} of them, at once, in one message, and tell each how many to explain, stale first"
+            "launch one `{writer}` agent in the background for each {batch} of them, {}, and tell each how many to explain, stale first",
+            in_turns()
         ),
     }
 }

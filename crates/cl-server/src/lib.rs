@@ -20,16 +20,18 @@ mod activity;
 mod api;
 mod claims;
 mod embed_job;
+mod gate;
 mod pending;
 mod repos;
 mod settings;
 pub mod workspace;
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::Router;
 use cl_core::{Error, Result};
@@ -107,6 +109,12 @@ pub(crate) struct Inner {
     /// Waiting notes lent to agents. Lock order: `write_lock` first, this
     /// inside it, held briefly; nothing takes them the other way round.
     pub claims: Mutex<claims::Claims>,
+    /// The places of the calls note writers make. A place is taken before
+    /// `write_lock` and `claims`, never inside them.
+    pub notes: gate::NoteGate,
+    /// The last finished update of each repository, by id: when it began and
+    /// what it reported. An update asked for before that is answered by it.
+    pub synced: Mutex<HashMap<String, (Instant, cl_wiki::Report)>>,
     /// The background embedding job that runs, or the last that ran.
     pub jobs: embed_job::Jobs,
     /// The pending proposals of each repository, for `GET /v1/status`.
@@ -127,6 +135,8 @@ fn state(config: ServerConfig) -> AppState {
         stop: Notify::new(),
         activity: activity::Activity::default(),
         claims: Mutex::new(claims::Claims::default()),
+        notes: gate::NoteGate::default(),
+        synced: Mutex::new(HashMap::new()),
         jobs: embed_job::Jobs::default(),
         proposals: pending::ProposalCounts::default(),
         updates: AtomicU64::new(0),

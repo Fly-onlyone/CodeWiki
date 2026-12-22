@@ -40,6 +40,9 @@ impl IntoResponse for ApiError {
         let status = match &self.0 {
             Error::NotFound(_) => StatusCode::NOT_FOUND,
             Error::Invalid(_) => StatusCode::BAD_REQUEST,
+            // No failure of the backend: neither an error in the log nor an
+            // error report.
+            Error::Busy(_) => StatusCode::TOO_MANY_REQUESTS,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
         if status.is_server_error() {
@@ -146,6 +149,7 @@ fn span_status(status: StatusCode) -> sentry::protocol::SpanStatus {
         status if status.is_success() => SpanStatus::Ok,
         StatusCode::UNAUTHORIZED => SpanStatus::Unauthenticated,
         StatusCode::NOT_FOUND => SpanStatus::NotFound,
+        StatusCode::TOO_MANY_REQUESTS => SpanStatus::ResourceExhausted,
         status if status.is_client_error() => SpanStatus::InvalidArgument,
         status if status.is_server_error() => SpanStatus::InternalError,
         _ => SpanStatus::UnknownError,
@@ -303,6 +307,9 @@ async fn backend_status(State(state): State<AppState>) -> Json<Value> {
     // The background embedding job that runs, or null. The field keeps its
     // old name, so that older and newer clients read it alike.
     report["model_job"] = state.0.jobs.status();
+    // The calls of note writers that wait for their turn: a backend that has
+    // some is busy, not broken.
+    report["note_calls"] = state.0.notes.report();
     // Proposals that wait, per repository. The answer never fails and never
     // waits long: the app takes a failing or slow status for a lost backend.
     // A repository whose vault cannot be read is left out, and so is one the

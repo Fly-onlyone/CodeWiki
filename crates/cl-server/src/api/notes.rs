@@ -90,7 +90,7 @@ pub(super) async fn write_note(
         let repo = Repo::open(&state, &id)?;
         let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
         cl_wiki::query::write_note(&repo.root, &q.path, &body.text)?;
-        service::index_notes(&repo.root, &mut repo.index()?)?;
+        service::index_note(&repo.root, &mut repo.index()?, &q.path)?;
         state.0.activity.notes_changed();
         Ok(json!({ "saved": q.path }))
     })
@@ -126,7 +126,14 @@ pub(super) async fn list_explanations(
     Path(id): Path<String>,
     Query(q): Query<ExplanationsQuery>,
 ) -> Api<explanations::Queue> {
+    // The app's own list (`all`) is one call, and never waits for agents.
+    let place = if q.all {
+        None
+    } else {
+        Some(state.0.notes.read().await.map_err(ApiError)?)
+    };
     blocking(move || {
+        let _place = place;
         let agent = match q.agent.as_deref().map(str::trim) {
             None => None,
             Some(agent) if agent.is_empty() || agent.chars().count() > MAX_AGENT_LEN => {
@@ -183,7 +190,12 @@ pub(super) async fn read_explanation(
     Path(id): Path<String>,
     Query(q): Query<NoteQuery>,
 ) -> Api<explanations::Brief> {
-    blocking(move || explanations::brief(&Repo::open(&state, &id)?.root, &q.path)).await
+    let place = state.0.notes.read().await.map_err(ApiError)?;
+    blocking(move || {
+        let _place = place;
+        explanations::brief(&Repo::open(&state, &id)?.root, &q.path)
+    })
+    .await
 }
 
 /// Which note an agent writes, and who it is.
@@ -205,14 +217,14 @@ pub(super) async fn write_explanation(
     Query(q): Query<WriteExplanationQuery>,
     Json(body): Json<explanations::Submission>,
 ) -> Api<explanations::Outcome> {
+    let place = state.0.notes.write().await.map_err(ApiError)?;
     blocking(move || {
         let repo = Repo::open(&state, &id)?;
-        let _guard = state.0.write_lock.lock().unwrap_or_else(|p| p.into_inner());
+        let _guard = place.lock(&state.0.write_lock)?;
         let mut outcome = explanations::submit(&repo.root, &q.path, &body)?;
-        let indexed = if matches!(outcome, explanations::Outcome::Saved { .. }) {
+        let indexed = if let explanations::Outcome::Saved { path, .. } = &outcome {
             repo.index()
-                .and_then(|mut index| service::index_notes(&repo.root, &mut index))
-                .map(|_| ())
+                .and_then(|mut index| service::index_note(&repo.root, &mut index, path))
         } else {
             Ok(())
         };

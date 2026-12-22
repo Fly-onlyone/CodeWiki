@@ -52,6 +52,7 @@ impl AppView {
         } else {
             status::state_text(connected, self.busy.as_deref(), &updating, current)
         };
+        let state = status::state_with_calls(state, self.backend_status.waiting_calls);
         tray::Snapshot {
             repo: self.repo.as_ref().map(|repo| repo.name.clone()),
             state: status::state_with_job(state, self.backend_status.model_job.as_deref()),
@@ -171,6 +172,7 @@ impl AppView {
                     proposals: None,
                     pending: None,
                     notes_rev: None,
+                    waiting_calls: 0,
                 };
                 self.backend_silent = false;
             }

@@ -42,6 +42,9 @@ pub struct Backend {
     /// changes; the note list and the waiting notes are read again when it
     /// moves. An older backend does not send it.
     pub notes_rev: Option<u64>,
+    /// How many calls of agents that write notes wait for their turn. 0 from
+    /// a backend too old to say.
+    pub waiting_calls: u64,
 }
 
 /// Whether the backend's answer to a request says that the wiki has no note
@@ -143,6 +146,7 @@ pub fn parse(body: &Value) -> Backend {
                 .collect()
         }),
         notes_rev: body["notes_rev"].as_u64(),
+        waiting_calls: body["note_calls"]["waiting"].as_u64().unwrap_or_default(),
     }
 }
 
@@ -185,6 +189,17 @@ fn model_job_text(job: &Value) -> Option<String> {
 pub fn state_with_job(state: String, model_job: Option<&str>) -> String {
     match model_job {
         Some(job) if state == "Idle" => job.to_string(),
+        _ => state,
+    }
+}
+
+/// The state the tray shows while calls of agents wait for their turn: a
+/// backend that would be idle but for them says that it is busy, so that it
+/// does not look broken.
+pub fn state_with_calls(state: String, waiting: u64) -> String {
+    match waiting {
+        1 if state == "Idle" => "Busy: 1 agent call waits".to_string(),
+        2.. if state == "Idle" => format!("Busy: {waiting} agent calls wait"),
         _ => state,
     }
 }
@@ -300,6 +315,7 @@ mod tests {
             "updates": [{ "repo": "alpha", "started": 1_763_189_990u64 }],
             "bridge": { "last_call": 1_763_189_880u64 },
             "notes_rev": 7,
+            "note_calls": { "waiting": 12 },
         });
         assert_eq!(
             parse(&body),
@@ -310,6 +326,7 @@ mod tests {
                 proposals: None,
                 pending: None,
                 notes_rev: Some(7),
+                waiting_calls: 12,
             }
         );
         // No bridge yet, nothing running, and a backend from before it
@@ -324,6 +341,7 @@ mod tests {
                 proposals: None,
                 pending: None,
                 notes_rev: None,
+                waiting_calls: 0,
             }
         );
         // A backend that has just started counts from zero.
@@ -344,6 +362,7 @@ mod tests {
                 proposals: None,
                 pending: None,
                 notes_rev: None,
+                waiting_calls: 0,
             }
         );
     }
@@ -613,5 +632,14 @@ mod tests {
         let tip = tooltip(Some(&clefs), "Idle", "active");
         assert!(tip.encode_utf16().count() <= TOOLTIP_UNITS);
         assert!(tip.ends_with("… - Idle - MCP: active"));
+    }
+
+    #[test]
+    fn waiting_agent_calls_show_only_when_nothing_else_does() {
+        let with = |state: &str, waiting| state_with_calls(state.to_string(), waiting);
+        assert_eq!(with("Idle", 0), "Idle");
+        assert_eq!(with("Idle", 1), "Busy: 1 agent call waits");
+        assert_eq!(with("Idle", 56), "Busy: 56 agent calls wait");
+        assert_eq!(with("Updating wiki", 56), "Updating wiki");
     }
 }

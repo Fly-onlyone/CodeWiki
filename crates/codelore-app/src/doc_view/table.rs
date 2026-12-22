@@ -112,17 +112,20 @@ pub(super) fn sideways_scroll(page: &Page, path: &str) -> ScrollHandle {
 }
 
 /// The room below the rows for the scrollbar of [`sideways`], in pixels.
-const SIDEWAYS_BAR_ROOM: f32 = 8.0;
+const SIDEWAYS_BAR_ROOM: f32 = 12.0;
 
 /// The scrollbar at the foot of what `scroll` moves sideways, over all of it.
 /// It is always there when something goes on past the edge: Windows hides a
 /// scrollbar until something scrolls, and a cut line or column then looked
 /// complete.
 pub(super) fn sideways_bar(scroll: &ScrollHandle) -> Div {
-    div()
-        .absolute()
-        .inset_0()
-        .child(Scrollbar::horizontal(scroll).mode(ScrollbarMode::Always))
+    div().absolute().inset_0().child(
+        // At the foot of the layout, room below the rows included, and
+        // not of the area that scrolls.
+        Scrollbar::horizontal(scroll)
+            .mode(ScrollbarMode::Always)
+            .viewport_from_layout(),
+    )
 }
 
 /// `content`, `width` wide, in a frame as wide as its card that scrolls it
@@ -149,8 +152,8 @@ pub(super) fn sideways(
         div()
             .id(id)
             .relative()
-            // Room of the bar's own: over a long table's head it stood right
-            // under the letters.
+            // Room of the bar's own, below the line under a long table's
+            // head: over the head it stood right under the letters.
             .pb(px(SIDEWAYS_BAR_ROOM))
             .child(frame)
             .child(sideways_bar(scroll))

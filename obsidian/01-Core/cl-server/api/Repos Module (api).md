@@ -16,9 +16,15 @@ This module holds the routes that manage the registered repositories: list, add,
 
 ## How it works
 
-`list_repos` first forgets linked worktrees whose folder is gone, under the write lock, then lists the rest with a `present` flag worked out on each request and never saved. `run_update` records that an update is running, takes the write lock, calls `service::update_in`, and after a success calls `approve_everything` and marks the approved notes in the report. It then calls `embed_job::after_update` and signals that notes changed.
+`list_repos` lists the repositories with a `present` flag worked out on each request and never saved. Only when a linked worktree's folder is gone does it take the write lock, to forget that worktree.
 
-`git_hook` needs a configured webhook secret, or answers 404. It checks a GitHub HMAC signature or a GitLab token with constant time comparison, parses the JSON, and finds the registered repository whose name matches a pushed name, in lower case. It answers 202 at once and runs the update in a detached task. `approve_everything` does nothing unless the review mode is approve all. It approves each waiting proposal, logs and leaves failures to a person, and indexes the notes written.
+`add_repo` answers a folder that is already listed without the write lock. The MCP bridge calls it before every tool call, so waiting behind each sync and saved note would stall every reader (issue 36). A new folder, or a list that cannot be read just then, goes through `crate::repos::add` under the lock.
+
+`run_update` records that an update is running and takes the write lock. If another update of this repository began after this call was made, and succeeded, its report is returned and nothing runs again. So several note writers that sync at once cost one sync. Otherwise it calls `service::update_in`, then `approve_everything` after a success, then `embed_job::after_update` and signals that notes changed.
+
+`git_hook` needs a configured webhook secret, or answers 404. It checks a GitHub HMAC signature or a GitLab token with constant time comparison, parses the JSON, and finds the registered repository whose name matches a pushed name, in lower case. It answers 202 at once and runs the update in a detached task.
+
+`approve_everything` does nothing unless the review mode is approve all. It approves each waiting proposal, logs and leaves failures to a person, and indexes the notes written.
 
 ## Items
 
@@ -71,20 +77,21 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The api tests drive these routes through a real router and a fixture repository. In `crates/cl-server/tests/api/repos.rs` they check that the repository list says whether each folder exists, that this flag is never written to `repos.json`, and that removing an entry keeps the repository's vault. Adding a path twice gives the same entry, and a path that does not exist is refused. A linked worktree is filed under its repository and forgotten with its index when its folder goes, and a repository whose folder is gone is left out of the status. The status shows an update only while it runs, also when the update fails. The full flow runs update, notes, search, symbol, graph, ask, edit, proposal and approval end to end.
+The API tests drive these routes through a real router and a fixture repository. In `crates/cl-server/tests/api/repos.rs` they check that the repository list says whether each folder exists, that this flag is never written to `repos.json`, and that removing an entry keeps the repository's vault. Adding a path twice gives the same entry, and a path that does not exist is refused. A linked worktree is filed under its repository and forgotten with its index when its folder goes. The status shows an update only while it runs, also when the update fails.
 
-Other files of the suite reach the rest. The webhook tests check that the route is off without a secret, that a bad or missing signature or token is refused, that a signature covers the exact bytes, that a GitHub and a GitLab push start the update of the matching repository, and that the update then leaves the status. The proposal tests check `approve_everything`: with approve everything an update approves what it queues and says so, and in the other modes the proposal waits. The analysis file checks the workspace and contract views.
+The webhook tests check that the route is off without a secret, that a bad or missing signature or token is refused, that a signature covers the exact bytes, and that a GitHub and a GitLab push start the update of the matching repository. The proposal tests check `approve_everything`: with approve everything an update approves what it queues and says so, and in the other modes the proposal waits. The analysis tests check the workspace and contract views.
 
-The embedding job tests check that an update leaves the embedding to a background job, since `run_update` calls `embed_job::after_update`.
+Tests beside the routes, in `crates/cl-server/src/api/tests.rs`, check that a listed project is found while a writer holds the lock, and that two syncs that waited together run once while a later one runs again.
 
-Left unprotected: the 25 MB webhook body limit, a webhook for a repository whose name differs only in case, and the reindex route.
+Left unprotected: the 25 MB webhook body limit, a failed update followed by a waiting one, and the answer of the reindex route.
 
 ## Gotchas
 
 - The hook answers before the update runs; the outcome shows only in the repository status and the log.
 - `approve_everything` must be called with the write lock held, and it never fails the request: a fault is logged and the proposal waits.
-- Webhook body is limited to 25 MB.
+- The webhook body is limited to 25 MB.
 - `run_update` marks the update as running before it waits for the lock, so a queued update looks active.
+- Only a successful update can answer a waiting one. After a failed update, the next waiting call runs its own.
 
 ## See also
 

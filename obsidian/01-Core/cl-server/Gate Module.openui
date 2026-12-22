@@ -1,0 +1,3 @@
+# section: How it works
+root = Picture([f])
+f = Flow([Step("Call arrives", "A list, a brief or a write"), Step("Wait for a place", "Four for readers, one for writers, no thread held"), Step("Writer takes the lock", "Within what is left of the same 60 seconds"), Step("Run the work", "The place is held until the work ends")], "A note writer's call")

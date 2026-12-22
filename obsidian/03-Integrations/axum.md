@@ -23,7 +23,7 @@ Imported by 5 source files. Main users:
 
 ## Wire-up
 
-`routes` in the API module builds the `Router`. Handlers are plain async functions. They take extractors such as `State`, `Path`, `Query`, `Json` and `Bytes`. Errors become JSON `{ "error": ... }` with a status chosen by `ApiError`: 404 for not found, 400 for invalid input, 500 otherwise. A 500 is also logged at error level. The text sent is the error's `user_message`, so a 400 carries the bare reason a user reads in a banner.
+`routes` in the API module builds the `Router`. Handlers are plain async functions. They take extractors such as `State`, `Path`, `Query`, `Json` and `Bytes`. Errors become JSON `{ "error": ... }` with a status chosen by `ApiError`: 404 for not found, 400 for invalid input, 429 for busy, 500 otherwise. A 500 is also logged at error level. The text sent is the error's `user_message`, so a 400 or 429 carries the bare reason.
 
 The router has two parts.
 
@@ -32,7 +32,7 @@ The router has two parts.
 
 Two more layers wrap the outer router: `log_request`, and outside it `trace_request`, so what the log reports joins the trace. `with_state` hands the shared [[AppState]] to all of it.
 
-`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`. Before it builds the router, a test configures the process's embedder with empty settings, so that no model server is called. Its `Host` replaces `configure_embedder` with a function that does nothing, because tests run in parallel in one process. The embedding job tests use a stand-in embedder in a test program of their own, because `serve` sets process-wide state.
+`router` returns the `Router` without a socket. The tests call it through `tower`'s `oneshot`. Before it builds the router, a test configures the process's embedder with empty settings, so that no model server is called. Its `Host` replaces `configure_embedder` with a function that does nothing, because tests run in parallel in one process. The embedding job tests use a stand-in embedder in a test program of their own.
 
 `serve` binds a TCP listener and publishes the bound address. It then configures semantic search, marks linked worktrees and forgets those whose folder is gone, resumes the background embedding job and runs `axum::serve` with a graceful shutdown that ends on the caller's signal or on `POST /v1/shutdown`. Slow work goes through `blocking`, which uses `spawn_blocking`.
 
@@ -48,16 +48,16 @@ The git webhook cannot send that token. It is signed instead. `webhook_signed` a
 
 - A route added outside the protected router has no token check. Add new routes to the protected one unless a signature replaces the token.
 - The bridge call is counted only after the token passes. Anyone can send the client header.
-- The request log and trace record method and route only, never the query, headers or body. The trace uses the matched route (with `{id}`), not the real path. `/v1/health` and `/v1/status` are not traced, because clients poll them.
-- Log levels: server errors are warnings, health checks stay at debug, refused or slow requests (over one second) are info.
+- The request log and trace never record the query, headers or body. The trace uses the matched route (with `{id}`), not the real path. `/v1/health` and `/v1/status` are not traced, because clients poll them.
+- Log levels: server errors are warnings, health checks stay at debug, refused or slow requests (one second or more) are info.
 - The webhook answers 202 and runs the update afterwards. Without a webhook secret it answers 404, not 401.
-- Updates, whether from the update route or the webhook, share one write lock. A second update waits, yet is already counted as running.
-- `/v1/status` never waits long. It looks at each vault's manifest file and counts the pending proposals, each within one time limit. What is not done in time is left out of that answer and finishes in the background.
-- When `settings_writable` is false, the embed job routes answer 403, and a refused reembed starts nothing.
-- The note route answers 404 for an unknown note, a path that tries to leave the vault, and a note whose file was deleted outside the app until the next sync. A bad `view` value is 400.
-- The test map and impacted tests routes add the vault path of a test file's suite note when the vault can be read. Otherwise the answer comes with no note paths.
-- Route parameters use the `{id}` form of this axum version.
-- A test that builds the router should first configure the embedder with no model server, or an update may call a real one.
+- Updates and note writes share one write lock. A second update waits, yet is already counted as running.
+- The routes for waiting notes answer 429 when no place comes free in time. See [[Gate Module]].
+- Adding a project that is already listed does not wait for the write lock.
+- `/v1/status` never waits long. It looks at each vault's manifest file and counts the pending proposals, each within one time limit. What is not done in time finishes in the background.
+- When `settings_writable` is false, the embed job routes answer 403.
+- The note route answers 404 for an unknown note, a path that tries to leave the vault, and a note whose file was deleted outside the app. A bad `view` value is 400.
+- A test that builds the router should first configure the embedder with no model server.
 
 ## See also
 

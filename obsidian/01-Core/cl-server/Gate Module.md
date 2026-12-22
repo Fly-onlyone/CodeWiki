@@ -8,7 +8,9 @@ tags: [core, cl-server, module]
 
 ## What it does
 
-A flood of agents that explain notes must slow down, not take the backend from every other client (issue 36). A call that lists, reads or writes a waiting note takes a place here first, and waits for it without a thread. One that gets none within `NoteGate::patience` is answered as busy: it did nothing, so its client can make it again. Without that limit a call waited until its client gave up, and its work was still done afterwards, for nobody, while the agent already sent it a second time.
+This module limits how much work for note writers the backend runs at once. Note writers are agents that list, read and write wiki notes that wait for an explanation. When many of them call together, they must wait their turn and must not take the backend from the app and other clients (issue 36).
+
+A call that cannot start in time is answered as busy. It did nothing, so the client can safely make it again. Without this limit a client gave up on a slow call, the backend did the work anyway, and the agent sent it a second time.
 
 ## Source
 
@@ -16,7 +18,15 @@ A flood of agents that explain notes must slow down, not take the backend from e
 
 ## How it works
 
-1. `NoteGate::enter` in [[NoteGate]] calls `busy`.
+[[NoteGate]] has two sets of places. Four places (`READERS`) are for calls that list waiting notes or read a brief, because each such call holds a whole vault manifest in memory. One place is for calls that write a note, because writers follow each other anyway.
+
+A handler calls `read` or `write` before it starts blocking work. The wait is async, so a waiting call holds no thread. The wait lasts at most `PATIENCE`, 60 seconds. On success the handler gets a `Place`, which gives the place back when it is dropped.
+
+A writer also needs the backend's write lock, which a wiki sync can hold for minutes. It takes it through `Place::lock`, which looks at the lock every 20 milliseconds until the patience of this place is over. That is one limit for both waits together, counted from the start of the call.
+
+Both ways of giving up return the busy error. The HTTP layer turns it into status 429, which is not logged as a backend failure.
+
+`report` says how many calls wait for a place, and `GET /v1/status` shows it as `note_calls`.
 
 ## Items
 
@@ -49,6 +59,22 @@ cargo test -p cl-server --lib gate::
 cargo test -p cl-server --test api
 cargo test -p cl-server --test embed_job
 ```
+
+## What the tests protect
+
+The tests inside the module check that a call beyond the places is told the backend is busy, that writers have a place separate from readers, and that a place given back is taken again. They check that a call whose client went away is no longer counted as waiting. They check that a writer gives up on a held lock after its patience, and still takes a free lock after the patience is over.
+
+Tests of the routes check that a write that cannot get the lock is answered with status 429, says nothing was changed, and leaves no call counted as waiting.
+
+Left unprotected: a poisoned write lock, which `Place::lock` takes anyway, a read route answered as busy, and the app's own full list, which skips the gate.
+
+## Gotchas
+
+- Move the `Place` into the blocking work. The work goes on when the client hangs up, so the place must be held until the work ends.
+- `Place::lock` blocks the thread. Call it only off the async runtime.
+- The patience limits only the wait. Work that has started runs to its end.
+- The list the app asks for with `all=true` takes no place.
+- `PATIENCE` must stay well below the time a client waits for an answer, ten minutes in `cl_client`.
 
 ## See also
 

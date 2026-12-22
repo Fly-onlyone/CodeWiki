@@ -18,11 +18,13 @@ This module holds the HTTP handlers for a repository's wiki notes and for the ex
 
 Plain handlers open the repository with `Repo::open` and call `cl_wiki::query`. `list_notes` first calls `look_at_vault` on the repository, then reads the list. So no list a client holds is older than the watch on its vault: a vault written after that look moves `notes_rev` at the next status, even when no status was asked before.
 
-`read_note` takes an optional `view`: none gives the whole note, `agent` gives the agent view, and any other value is an invalid request. `write_note` takes the write lock, saves the text, re-indexes the notes and signals `notes_changed`.
+`read_note` takes an optional `view`: none gives the whole note, `agent` gives the agent view, and any other value is an invalid request. `write_note` takes the write lock, saves the text, indexes that note and signals `notes_changed`.
+
+The three explanation handlers first take a place in the gate (see [[Gate Module]]), and answer busy when none comes free in time. Only the app's own full list, `all=true`, takes no place.
 
 `list_explanations` checks the `agent` id (1 to 64 characters) and refuses `all` together with `agent`. It builds a `Scope` from folder, files and limit. Under the claims lock, it expires old claims, leaves out notes others hold, lists the queue and claims the listed notes for the agent. With `all` it lists every note, marks held ones and lends none.
 
-`write_explanation` takes the write lock and calls `explanations::submit`. On a saved note it re-indexes. On a proposed note it calls `approve_everything` and reports whether this proposal was approved. A saved or proposed note releases its claim and renews the agent's other claims.
+`write_explanation` takes the writer's place, takes the write lock within the place's patience and calls `explanations::submit`. On a saved note it indexes that note only. On a proposed note it calls `approve_everything` and reports whether this proposal was approved. A saved or proposed note releases its claim and renews the agent's other claims.
 
 ## Items
 
@@ -72,22 +74,22 @@ The API suite drives these routes end to end.
 
 The repository tests hold in place the note reads: the whole note is the default, `view=agent` leaves out `How it works` and says so in `left_out`, any other view is a 400, a note can be read by its name, a path that climbs out of the vault is not found, and a note whose file is gone answers not found with a message that says it is gone. An edited note is proposed and approved, and a line from a newer version does not hide the other notes in the list.
 
-The agents tests hold in place the explanation queue: the token is needed, the queue narrows by files, folder and limit, the brief names the sections that are the agent's, faults and a stale base come back as answers, a saved note shows in the note and in a search, and a changed source file puts the explanation behind. An edited note takes an agent's text as a proposal. Claims: two agents get different notes, the same agent keeps its own, `all=true` marks held notes, bad `agent` values are refused (an empty, a blank and a too long one, and `all` with `agent`), a saved note frees its claim and moves `notes_rev`, and a submission with faults keeps its claim.
-
-One agents test covers the watch that `list_notes` starts: a vault rewritten after its list was read moves `notes_rev`, though no status was asked before.
+The agents tests hold in place the explanation queue: the token is needed, the queue narrows by files, folder and limit, the brief names the sections that are the agent's, faults and a stale base come back as answers, a saved note shows in the note and in a search, and a changed source file puts the explanation behind. An edited note takes an agent's text as a proposal. Claims: two agents get different notes, the same agent keeps its own, `all=true` marks held notes, bad `agent` values are refused, a saved note frees its claim and moves `notes_rev`, and a submission with faults keeps its claim. A vault rewritten after `list_notes` read it moves `notes_rev`.
 
 The proposals tests add that an agent's proposal waits in Ask and Auto mode and is approved at once, and reported so, in Approve everything mode.
 
-Left unprotected: the renewal of an agent's other claims by a save, and a save whose indexing fails. The job tests do not reach this code.
+A test beside the routes checks that a submission which cannot get the write lock is answered with status 429 and changes nothing.
+
+Left unprotected: the renewal of an agent's other claims by a save, a save whose indexing fails, and a list or a brief refused as busy.
 
 ## Gotchas
 
-- `write_explanation` answers with status 200 for every outcome, including a list of faults, because a client keeps the body of an answer but only one line of an error.
-- The claims lock is taken inside the write lock, never the other way, to avoid a deadlock.
+- `write_explanation` answers with status 200 for every outcome, including a list of faults, because a client keeps the body of an answer but only one line of an error. A busy answer is the exception: it is status 429, and nothing was done.
+- The claims lock is taken inside the write lock, never the other way, to avoid a deadlock. A gate place is taken before both.
 - The app saves what it reads, so a read without `view` must always be the whole note.
 - A proposal for a hand edited note is approved at once only when the review mode is Approve everything. In the other modes the answer says `approved` is not true and the proposal waits.
 - A saved note frees its claim and moves `notes_rev` even if indexing it failed.
-- `list_notes` reads the manifest's file stamp on every call, on the blocking thread. The order matters: the look comes before the read of the list.
+- `list_notes` looks at the manifest's file stamp on every call. The order matters: the look comes before the read of the list.
 
 ## See also
 

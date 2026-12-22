@@ -24,13 +24,15 @@ The shared state of the HTTP server. It is a clonable handle to one `Inner` valu
 - `write_lock`, which serializes repository list changes and vault updates;
 - `settings_lock`, a second lock for settings changes;
 - `stop`, a `Notify` that `POST /v1/shutdown` fires;
-- `activity`, for `GET /v1/status`: running updates, the last bridge call, `notes_rev` and the stamp of each vault's manifest file;
+- `activity`, for `GET /v1/status`;
 - `claims`, the waiting notes lent to agents;
+- `notes`, the gate that makes calls of note writers wait their turn, see [[NoteGate]];
+- `synced`, the last finished update of each repository, which answers a sync that waited for it;
 - `jobs`, the background embedding job;
-- `proposals`, the count of pending proposals per repository;
+- `proposals`, the pending proposals per repository;
 - `updates`, a counter of finished wiki updates.
 
-`serve` binds the port, publishes it through `on_bound`, and makes the settings in effect the embedder of semantic search through `Host::configure_embedder`, with a one second inline embedding budget. Then, on a blocking task, it takes `write_lock` and tidies the repository list: it marks linked worktrees and forgets those whose folder is gone. After that it calls `embed_job::resume`. When the stop signal comes, from the caller or from `POST /v1/shutdown`, it calls `jobs.close()` so a background job does not keep the process alive. Requests already running are finished first. `router` does none of the start-up steps.
+`serve` binds the port, publishes it through `on_bound`, and makes the settings in effect the embedder of semantic search through `Host::configure_embedder`, with a one second inline embedding budget. Then, on a blocking task, it takes `write_lock`, marks linked worktrees, forgets those whose folder is gone, and calls `embed_job::resume`. When the stop signal comes it calls `jobs.close()` so a background job does not keep the process alive. Requests already running are finished first. `router` does none of the start-up steps.
 
 ## Items
 
@@ -63,22 +65,20 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-No test names `AppState`. Both integration test files build one through `router` or `serve` and drive the backend with real requests, so they hold what the shared state makes possible.
-
-The tests in `crates/cl-server/tests/api/repos.rs` hold in place:
+The integration tests build an `AppState` through `router` or `serve` and drive the backend with real requests, so they hold what the shared state makes possible:
 
 - Every route except health needs the token.
-- Shared state across requests: a registered repository is seen by the next request, and an update shows in the status only while it runs, even one that failed.
-- A repository whose folder is gone drops out of the status counts, and a linked worktree whose folder is gone is forgotten when the list is read.
+- A registered repository is seen by the next request, and an update shows in the status only while it runs.
 - `POST /v1/shutdown` ends `serve`, through the `stop` signal.
+- The job state in `jobs`: one job at a time, cancel, a failure with its reason, a retry after a successful Test, and one try at start.
 
-The embedding job tests in `crates/cl-server/tests/embed_job.rs` hold the job state in `jobs`: one job at a time, a cancel that stores its first batch and stops, a failed job that says why, a Test that succeeds starting the embedding again, and a backend that starts behind trying once. They also check that a backend listening beyond this machine answers no job route.
+Tests in `crates/cl-server/src/api/tests.rs` build the state directly, replace the gate's patience, and check that a submission which cannot run is answered busy, that a listed project is found while the write lock is held, and that syncs which wait together run once.
 
-Left unprotected: the lock order between `write_lock` and `claims`, and the separate `settings_lock`, have no test, since a wrong order would only show as a rare hang. The `updates` counter that restarts a running embedding has no direct check. The tidying that `serve` does at start, and its one second inline embedding budget, are not driven by these tests; the repository list tests reach the pieces through the list.
+Left unprotected: the lock order between `write_lock` and `claims` and the separate `settings_lock`, since a wrong order would only show as a rare hang. The `updates` counter is checked only as a count of syncs, not for restarting a running embedding. The tidying `serve` does at start and its inline budget are not driven by a test.
 
 ## Gotchas
 
-- Lock order matters. Take `write_lock` first and `claims` inside it, held briefly. Nothing may take them the other way round.
+- Lock order matters. A gate place is taken first, then `write_lock`, and `claims` inside it, held briefly. Nothing may take them the other way round.
 - `settings_lock` is separate on purpose. An update holds `write_lock` for minutes, and a settings change must not wait for it.
 - `updates` lets a running background embedding notice that a wiki update finished, so it starts its repository over.
 - `router` builds a fresh state each call. Tests use it to drive the API without a socket.

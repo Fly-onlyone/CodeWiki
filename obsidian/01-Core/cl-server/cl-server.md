@@ -23,7 +23,9 @@ cl-server is the HTTP API of the CodeLore backend. It serves data only, with no 
 
 The stop future ends on the caller's `shutdown` future or on the `stop` notify of `POST /v1/shutdown`. It also closes the embedding job, so a background job does not keep the process alive. Running requests finish first.
 
-`router` builds the same router without a socket, for tests, and skips the start-up steps. `ServerConfig` holds the data folder, token, optional webhook secret, whether settings are writable, an environment reader and a `Host`. `Host` holds two hooks: `embedder`, which the background job asks for the embedder, and `configure_embedder`, which applies the settings to the process. Tests replace the `Host` and the reader, so no model server is called. The status route also reports pending proposals by their ids, counted in the background by the [[Pending Module]]. See [[Api Module]] for routes and [[Inner]] for shared state.
+`router` builds the same router without a socket, for tests, and skips the start-up steps. `ServerConfig` holds the data folder, token, optional webhook secret, whether settings are writable, an environment reader and a `Host`. `Host` holds two hooks: `embedder`, which the background job asks for the embedder, and `configure_embedder`, which applies the settings to the process. Tests replace the `Host` and the reader, so no model server is called.
+
+Many agents that explain notes can call at once. The [[Gate Module]] lets only a few such calls run and answers the rest as busy after a minute. A sync that waited while another one ran is answered by it, and a project that is already listed is found without waiting for the write lock. The status route reports pending proposals by their ids, counted in the background by the [[Pending Module]]. See [[Api Module]] for routes and [[Inner]] for shared state.
 
 ## Items
 
@@ -80,19 +82,21 @@ cargo test -p cl-server
 
 ## What the tests protect
 
-The crate is tested through its router, in-process, with no model server, plus tests that run `serve` over a real socket. The test programs hold the promises of the backend.
+The crate is tested through its router, in-process, with no model server, plus tests that run `serve` over a real socket.
 
 The API suite holds:
 
-- Only `/v1/health` is open; every other route needs the token. Shutdown needs the token, and the shutdown route ends `serve`.
-- The status counts only bridge calls (an older CodeWiki bridge too, by its old header), shows an update only while it runs, and counts pending proposals per repository by their ids.
-- Settings: defaults, saving, secrets never shown, a failed change changing nothing, environment-set values locked (the old `CODEWIKI_` names too), and no changes from a server that listens beyond this machine.
-- The repository flow: register, update, read notes, test and analysis routes, workspace and contracts views, linked worktrees, proposals approved, rejected or held by a reviewer, and the git webhook (off without a secret, signed when on).
-- Agents explain a note through the routes, and claims on waiting notes are lent to one agent, freed on save, and kept after a refused submit.
+- Only `/v1/health` is open; every other route needs the token, and the shutdown route ends `serve`.
+- The status counts only bridge calls (an older CodeWiki bridge too), shows an update only while it runs, and counts pending proposals by their ids.
+- Settings: defaults, saving, secrets never shown, a failed change changing nothing, environment-set values locked, and no changes from a server that listens beyond this machine.
+- The repository flow: register, update, read notes, analysis routes, workspace views, linked worktrees, proposals, and the git webhook.
+- Agents explain a note through the routes, and claims are lent to one agent.
 
 The job suite is a program of its own, since it sets the process's embedder. It holds the background embedding job: one job at a time, cancel, failure with a reason, retry after a successful Test, and one try at start.
 
-Unprotected: the one second inline budget, the start-up tidying of worktrees under the write lock, the default `Host` hooks, and `serve` failing to bind.
+Tests inside the crate check the gate, the busy answer, that a listed project is found while a writer holds the lock, and that syncs which wait together run once. They also check the proposal count and the log and trace names.
+
+Unprotected: the one second inline budget, the start-up tidying of worktrees, the default `Host` hooks, and `serve` failing to bind.
 
 ## Gotchas
 
@@ -100,6 +104,7 @@ Unprotected: the one second inline budget, the start-up tidying of worktrees und
 - With no webhook secret the git hook route answers 404.
 - Embedding inside an update is limited to about one second. The rest runs in the background, so the first search after an update may find fewer results by meaning.
 - Startup holds the write lock while it tidies the repository list, so a request that writes can wait a moment right after start.
+- A 429 answer means the backend is busy and did nothing. The caller can send the same request again.
 
 ## See also
 

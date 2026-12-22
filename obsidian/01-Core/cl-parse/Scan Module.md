@@ -16,15 +16,17 @@ This module walks a whole repository and produces every structural fact the inde
 
 ## How it works
 
-`list_files` walks the folder with the `ignore` crate. It honors `.gitignore` and the CodeLore ignore file `.codeloreignore`, and also the older `.codewikiignore`; where both name a path, the new file wins. It skips `.git`, `target`, `node_modules` and a few more, the top-level vault folder and a Go `vendor` folder that has a `modules.txt`, and returns a sorted list. `Unlisted` answers the same question for one path without a walk, from the root ignore files only; it knows less, so "not covered" only means "may matter".
+`list_files` walks the folder with the `ignore` crate. It honors `.gitignore`, the ignore file `.codeloreignore`, and the older `.codewikiignore`; where both name a path, the new file wins. It skips `.git`, `target`, `node_modules` and a few more, the top-level vault folder, a Go `vendor` folder that has a `modules.txt`, and a linked git worktree inside the repository. Coding agents often put a worktree there, and it holds the same code a second time (issue 36). `is_linked_worktree` tells it from a submodule, which stays listed.
 
-`scan_repo` is `list_files` followed by the private `scan_listed(root, paths)`, which scans exactly the paths it is given. First `Scan::read` reads every `Cargo.toml` through `parse_manifest` in [[Workspace Module]]; a broken manifest is skipped. It also prepares what some languages need from other files: TypeScript configs, Python import roots, Go modules, and a plan for C and C++.
+`Unlisted` answers for one path without a walk, from the root ignore files and fixed rules only, so "not covered" only means "may matter".
+
+`scan_repo` is `list_files` followed by `scan_listed`, which scans exactly the paths it is given. First `Scan::read` reads every `Cargo.toml` through `parse_manifest` in [[Workspace Module]]; a broken manifest is skipped. It also prepares what some languages need from other files: TypeScript configs, Python import roots, Go modules, and a plan for C and C++.
 
 For each file it records a path, hash, byte count and line count and parses it by language. Symbols with the same qualified name are merged or dropped: C# partial types through `merge_partial`, Go packages through `merge_package`, anything else keeps the first. C and C++ symbols are put together afterwards.
 
 `Scan::resolve` runs `link_imports` ([[Lang Module]]), builds a [[Resolver]] and gets the edges and outside uses. `read_workflows` reads the workflow files with `parse_workflow` from [[Actions Module]].
 
-The listing can be minutes older than the reads. `is_gone` decides whether a listed file is still there: the read fails with not found, or the path is a folder now. A gone manifest, source file or workflow is left out like a deleted file. Any other read error of a source file or manifest, such as a file another program holds open, fails the scan. A workflow that cannot be read is kept, with a `problem` in it.
+The listing can be minutes older than the reads. `is_gone` decides whether a listed file is still there. A gone file is left out like a deleted one. Any other read error of a source file or manifest fails the scan. A workflow that cannot be read is kept, with a `problem` in it.
 
 ## Items
 
@@ -96,33 +98,34 @@ cargo test -p cl-wiki --test testmap
 
 ## What the tests protect
 
-The tests in `crates/cl-parse/src/scan/tests/`, one file per language group, write fixture repositories into temporary folders and run `scan_repo`, `scan_listed` or `list_files` on them. They are the broadest tests of the parser crate, because they cross every language and the resolver.
+The tests in `crates/cl-parse/src/scan/tests/` write fixture repositories into temporary folders and run `scan_repo`, `scan_listed` or `list_files` on them. They are the broadest tests of the parser crate, because they cross every language and the resolver.
 
-In a test build, `scan_repo` can resolve a second time with the glob search switched to visit every glob target, and it asserts that both runs give the same edges and outside uses. That proves the glob index of the [[Resolver]] changes no answer.
+In a test build, `scan_repo` can resolve a second time visiting every glob target, and it asserts that both runs give the same edges and outside uses. That proves the glob index of the [[Resolver]] changes no answer.
 
 They hold in place:
 
-- What the walk lists: files named by an ignore file, the vault at the root, `target`, `node_modules` and similar are left out; a nested folder called `obsidian` is kept. `Unlisted::covers` never covers a path the walk lists.
-- A Rust fixture with two crates gives the right crates, symbols, doc text, edges with confidence and outside uses. Scanning twice gives the same facts.
-- Per language, names, packages and imports link, and clean fixtures leave `files_with_errors` empty.
-- Workflow files are found only directly in `.github/workflows`, come back in path order, and a size verdict is the same in LF and CRLF form.
-- A listing older than the files: a source file, a manifest and a workflow that are gone, or replaced by a folder, are left out, and no record names them. A file another program holds open still fails the scan; that test runs only on Windows.
+- What the walk lists: ignored files, the vault at the root, `target` and `node_modules` are left out; a nested folder called `obsidian` is kept. `Unlisted::covers` never covers a path the walk lists.
+- The legacy `.codewikiignore`, at the root and in a folder below, works beside `.codeloreignore`.
+- A worktree inside the repository is left out, also one whose git directory was pruned; a submodule stays; a worktree opened as a project is listed.
+- A Rust fixture gives the right crates, symbols, doc text, edges and outside uses, and scanning twice gives the same facts.
+- Workflow files are found only directly in `.github/workflows`, in path order.
+- A file that is gone or replaced by a folder is left out. A file another program holds open still fails the scan; that test runs only on Windows.
 
-Left unprotected: the source size limit, non-UTF-8 source files, a nested ignore file, the legacy ignore file beside the new one, and a file that vanishes between the size check and the read.
+Left unprotected: the source size limit, non-UTF-8 source files, and a file that vanishes between the size check and the read.
 
 ## Gotchas
 
-- A file above 1.5 MB, or one that is not valid UTF-8, is recorded but not parsed. Large files get an empty hash and zero lines.
+- A file above 1.5 MB is recorded with an empty hash and zero lines and not parsed; one that is not valid UTF-8 is not parsed.
 - When two symbols share a qualified name (overloads, `#[cfg]` twins, inline and file modules, the files of one Java package), only the first is kept. The exceptions are C# partial types and Go packages, which are merged.
 - A Go package stands for its first file that is not a test file, with the first doc comment any file has above `package`.
-- `Unlisted::covers` does not know `.gitignore`, an ignore file in a folder below the root or Go's `vendor`. Never treat "not covered" as proof that a path is indexed.
-- The legacy `.codewikiignore` is still read, and `.codeloreignore` wins where both name a path. A later release drops the old name.
+- `Unlisted::covers` does not know `.gitignore`, an ignore file below the root, Go's `vendor` or a linked worktree. Never treat "not covered" as proof that a path is indexed.
+- The legacy `.codewikiignore` is still read. A later release drops the old name.
 - Rust files get their module symbol from the scanner, with the file's `//!` doc as its text. The other languages' parsers add their own.
 - A file with syntax errors still gives facts, and is listed in `files_with_errors`.
 - A read error on a source file or a manifest stops the whole scan. Only a file that is gone is skipped.
 - JavaScript is parsed with the TSX grammar.
-- A C or C++ file with no module in the plan, such as vendored code, is not parsed at all.
-- `scripts/sync-scale.ps1` matches the wording of the timing line with a regular expression, so rewording it means changing the script too. The script also fails when a first sync logs the line twice.
+- A C or C++ file with no module in the plan, such as vendored code, is not parsed.
+- `scripts/sync-scale.ps1` matches the wording of the timing line, so rewording it means changing the script too.
 
 ## See also
 

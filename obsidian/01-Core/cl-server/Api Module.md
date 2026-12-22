@@ -20,13 +20,11 @@ This is the HTTP face of the backend. `routes` builds one axum router with every
 
 The whole router is wrapped by `log_request` and `trace_request`. The log shows method, path, status and time, never the query, headers or body. `request_level` picks the level: a server error is Warn, a refused or slow request (1 second or more) is Info, and the rest is Debug. The trace is a Sentry transaction, only while error reports are on, named by method and route. It skips `/v1/health` and `/v1/status`.
 
-Handlers do blocking work through `blocking`, which uses `spawn_blocking`. An error becomes JSON `{error}` through `ApiError`: not found is 404, invalid data is 400 with the bare reason, anything else is 500 and is logged at Error.
+Handlers do blocking work through `blocking`, which uses `spawn_blocking`. An error becomes JSON `{error}` through `ApiError`: not found is 404, invalid data is 400, busy is 429, anything else is 500 and is logged at Error.
 
-Writes take the shared write lock. `run_update` registers a running update first, so a waiting update still shows as running, then takes the lock, updates, runs `embed_job::after_update`, and calls `notes_changed`.
+Writes take the shared write lock. The routes for waiting notes first take a place in the gate (see [[Gate Module]]) and are answered busy when none comes free in time. A sync that waited while another one ran is answered by that one.
 
-`backend_status` answers `/v1/status`. It expires claims that ran out, without waiting for the claims lock. Then it looks at the manifest file of every registered vault (`look_at_vault`, in `spawn_blocking`, under a timeout of `pending::WAIT`), so that a vault written without the backend moves `notes_rev` first. After that it adds the embedding job and the pending proposals per repository.
-
-`git_hook` checks the secret (GitHub HMAC or GitLab token), matches the pushed repository to a registered folder, and answers 202. The update runs detached.
+`backend_status` answers `/v1/status`. It expires claims that ran out, without waiting for the claims lock. Then it looks at the manifest file of every registered vault (`look_at_vault`, under a timeout of `pending::WAIT`), so that a vault written without the backend moves `notes_rev` first. After that it adds the embedding job, `note_calls` (how many note calls wait) and the pending proposals per repository.
 
 The explanation routes list and lend waiting notes under one claims lock. See [[Claims]] and [[Activity]].
 
@@ -85,34 +83,31 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-Small tests in the `tests` submodule of `crates/cl-server/src/api.rs` pin the log level of a request (failures loud, polled requests quiet) and the trace name (route, never path, no trace for polls). The rest are end to end: [[Tests of cl-server (api.rs)]] and [[Tests of cl-server]] send real HTTP requests to the router with temporary repositories.
+Small tests in `crates/cl-server/src/api/tests.rs` pin the log level of a request, the trace name (route, never path, no trace for polls), and that the outer layer sees the full route of a nested request. Its flood tests check that a listed project is found while a writer holds the lock, that a submission which cannot run is answered 429, and that syncs which waited together run once.
 
-They hold in place what the API promises:
+The rest are end to end: [[Tests of cl-server (api.rs)]] and [[Tests of cl-server]] send requests to the router with temporary repositories. They hold in place what the API promises:
 
-- Only `/v1/health` is open. It answers `status`, the name `codelore` and the version, nothing more. Every other route, shutdown included, needs the token, and the status counts only bridge calls made with the token. A bridge of the old CodeWiki, with its old client header, is counted too. The shutdown route also ends a running `serve`.
-- The status lists an update only while it runs, even one that failed, and leaves out a repository whose folder is gone.
+- Only `/v1/health` is open. It answers the status, the name `codelore` and the version. Every other route needs the token, and the status counts only bridge calls made with it, an old CodeWiki bridge included. The shutdown route ends a running `serve`.
+- The status lists an update only while it runs, and leaves out a repository whose folder is gone.
 - A backend that listens beyond this machine answers no embedding job route (403).
-- The repository flow works end to end: listing with a present flag that is never stored, a missing note or a path outside the vault answers not found, a note from a newer version does not hide the others, and a linked worktree is filed under its repository and forgotten when gone.
-- A note is read whole by default and without its walk-through for an agent; an unknown view is a 400.
-- A search with no kind answers with every kind that matches, and a note's title lists that note first.
-- An edited note is proposed, approved, and then settles.
-- The embedding job runs one at a time, can be cancelled, reports why it failed and starts again.
+- The repository flow works end to end: listing, reading notes whole or cut for an agent, search, an edited note proposed and approved, linked worktrees.
+- The webhook is off without a secret and refuses bad signatures.
+- The embedding job runs one at a time, can be cancelled and reports why it failed.
 
-Unprotected: the lock order, the constant-time token comparison, the webhook size limit and the GitLab token path, and slow-request timing.
+Unprotected: the lock order, the constant-time token comparison, the webhook size limit, and slow-request behaviour beyond its log level.
 
 ## Gotchas
 
-- Lock order matters. Take the claims lock inside the write lock, never the other way round, and hold it briefly.
+- Lock order matters. A gate place comes first, then the write lock, and the claims lock only inside it, briefly.
 - Never add the query, headers or body to `log_request` or `trace_request`. They hold search text, notes and the bearer token.
-- A 400 answer has no "invalid data:" prefix, so a client that matches on that prefix will not find it. A 500 keeps the full text of its error.
+- A 400 or 429 answer has no prefix such as `invalid data:`, so a client that matches on it will not find it. A 500 keeps the full text of its error.
+- A busy answer (429) is not a failure: it is not logged at Error and nothing was changed, so the call can be made again.
 - `backend_status` uses `try_lock` on the claims, so it never waits. If a lister holds them, expiry is skipped.
-- `/v1/status` never fails and never waits long. A slow look at the vaults or a slow proposal count is cut off at `pending::WAIT`. The work goes on in the background and the next status counts it.
-- Every status request reads one file stamp per registered repository. The backend's own writes can move `notes_rev` twice, so a client reads its list once more.
+- `/v1/status` never fails and never waits long. A slow look at the vaults or a slow proposal count is cut off at `pending::WAIT` and goes on in the background.
+- The backend's own writes can move `notes_rev` twice, so a client reads its list once more.
 - `write_explanation` answers 200 for every outcome, even a list of faults, because a client keeps only one line of an error.
 - The embedding routes answer 403 when settings are not writable here, meaning the backend listens beyond this machine.
-- The webhook body is limited to 25 MB.
 - Without a webhook secret, the hook answers 404 as if it did not exist.
-- `present` in the repo list is worked out per request and never saved.
 
 ## See also
 

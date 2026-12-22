@@ -18,7 +18,11 @@ It holds no logic of its own about parsing or note writing. It calls the scanner
 
 ## How it works
 
-`reindex` scans the repository, computes metrics, replaces the facts and metrics in the index, then rebuilds the `symbol` and `file` search documents. It then refreshes the vectors for search by meaning, records the head commit, and saves what git history says. `index_notes` does the same for the `note` documents: it reads every note the vault manifest lists, except notes waiting to be retired, and strips the source of ```mermaid diagrams from the text first, so a search snippet never shows node names and arrows.
+`reindex` scans the repository, computes metrics, replaces the facts and metrics in the index, then rebuilds the `symbol` and `file` search documents. It then refreshes the vectors for search by meaning, records the head commit, and saves what git history says.
+
+`index_notes` does the same for the `note` documents: it reads every note the vault manifest lists, except notes waiting to be retired. It strips the source of ```mermaid diagrams from the text first, so a search snippet never shows node names and arrows.
+
+`index_note` indexes one note after a write that changed no other. It loads the manifest, replaces that note's document, or removes it when the vault no longer has the note, and refreshes its vector with `refresh_one`. The server uses it for a saved note, so that agents which submit one note after another do not each pay for reading the whole vault (issue 36).
 
 `update_in` opens the index without the first-build path, runs `reindex`, generates the notes with the package machine, and then calls `index_notes`. That order matters: a first sync scans once, not twice.
 
@@ -89,16 +93,17 @@ cargo test -p cl-wiki --test gitintel
 
 ## What the tests protect
 
-Unit tests in the module count scans: the first sync of a repository scans once, and a query on an index that was never built fills it with one scan. They also pin the diagram rule: a diagram goes with its fences, other code blocks stay, a diagram left open takes the rest of the note, and a note without one is kept whole.
+Unit tests in the module count scans: the first sync of a repository scans once, and a query on an index that was never built fills it with one scan. They check that indexing one note finds its new text, leaves every other document as it was, and removes a note the vault does not have. They also pin the diagram rule: a diagram goes with its fences, other code blocks stay, a diagram left open takes the rest of the note.
 
-The server tests rely on the update to make notes findable. In `agents.rs` the words of a note an agent has just saved are found by a search at once, and a later update leaves the explained note alone. `embed_job.rs` uses `open_existing_index_in` and `DOCUMENT_KINDS` to check which documents still wait for a vector.
+The server tests rely on the update to make notes findable: the words of a note an agent has just saved are found by a search at once, and a later update leaves the explained note alone. The embedding job tests use `open_existing_index_in` and `DOCUMENT_KINDS` to check which documents still wait for a vector.
 
-The cl-wiki tests for contracts, coverage and git history all build their fixtures through `reindex` on an in-memory index. They check HTTP contract matching, coverage gaps ranked by dependents, and hotspots and risk from a real git history, including a repository with no history.
+The cl-wiki tests for contracts, coverage and git history build their fixtures through `reindex` on an in-memory index, including a repository with no history.
 
 ## Gotchas
 
 - The index is a cache. A new data folder or a schema change leaves it empty while the vault exists, so every open that finds no `built` key rebuilds it. A query can therefore be slow once.
 - Do not use `open_index_in` where a scan as a side effect is wrong; use `open_existing_index_in`.
+- `index_note` is only for a write that changed no other note. After anything else, use `index_notes`.
 - A note waiting to be retired is left out of search; a note its owner kept as history stays findable.
 - A file deleted while the scan runs is logged and left out of the facts, not a failure. Any other read error, such as a file locked for a moment, fails the scan, so the wiki notes of that file are not retired by mistake.
 - Embedding in `reindex` uses the process's embedder, and the background job embeds again with its own, so tests call the setup that selects the word-form embedder before they run an update.

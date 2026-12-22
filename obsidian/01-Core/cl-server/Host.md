@@ -53,9 +53,9 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The api and embed job tests build servers with their own `Host`, so they hold in place that the backend takes its embedder only through `Host`: a stand-in is used by the job, and no real model server is called. The shutdown test in the repository file of the API suite builds a `Host` for a real `serve` too, and the embed job tests start a real `serve` with a stand-in embedder that fails once at the start. They check the behaviour of the server on top of it, not `Host::default` itself.
+The API and embedding job tests build servers with their own `Host`, so they hold in place that the backend takes its embedder only through `Host`: a stand-in is used by the job, and no real model server is called. The shutdown test of the API suite builds a `Host` for a real `serve` too, and the job tests start a real `serve` with a stand-in embedder that fails at the start. The flood tests beside the routes use a `Host` that has no embedder at all.
 
-The embed job tests replace only `embedder` and keep the default `configure_embedder`, after they set the process's embedder slot to the word-form embedder. So the default `configure_embedder` runs in those tests, but no test checks that it makes the settings' embedder the program's embedder, or that a settings change calls it again. The default `embedder` pointer is never used by a test.
+The job tests replace only `embedder` and keep the default `configure_embedder`, after they set the process's embedder slot to the word-form embedder. So the default `configure_embedder` runs in those tests, but no test checks that it makes the settings' embedder the program's embedder, or that a settings change calls it again. The default `embedder` pointer is not checked by a test.
 
 ## Gotchas
 

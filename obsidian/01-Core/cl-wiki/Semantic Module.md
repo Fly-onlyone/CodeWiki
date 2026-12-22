@@ -18,13 +18,15 @@ Adds meaning-based search on top of full-text search. An embedder turns a docume
 
 A process-wide [[Slot]] holds the embedder. Programs call `configure` at start, and the backend calls it again when settings change. `embedder` returns the current one, or `None` when semantic search is off.
 
-Updating vectors is done by [[Run]]. `embed_documents_with` plans a run, embeds batch by batch, stores each batch, and asks `on_batch` whether to go on. `refresh` does this with the process embedder inside a time budget set by `set_inline_budget`. The rest waits, and `behind` reports that. Two meta keys per kind record the state: `MADE_BY` names the embedder that made the vectors, `WAITING` is 1 while documents still need one.
+[[Run]] updates vectors. `embed_documents_with` plans a run, embeds batch by batch, stores each batch, and asks `on_batch` whether to go on. `refresh` does this with the process embedder inside a time budget set by `set_inline_budget`. The rest waits, and `behind` reports that. Two meta keys per kind record the state: `MADE_BY` names the embedder that made the vectors, `WAITING` is 1 while documents still need one.
 
-`search_with` first builds a `QueryVector` when it has an embedder: the query is embedded once, however many kinds are searched, and only for kinds whose vectors the same embedder made. If none qualifies, or the embedder fails, the search is full-text alone.
+`refresh_one` updates the vector of one changed document. It embeds it only when the same embedder made the other vectors of its kind. Otherwise, or when embedding fails, it marks the kind as waiting for the next whole run.
 
-`ranked` works on one kind. It sets aside the pinned full-text hits, which answer the query by name. The other full-text hits and the vector hits are merged with reciprocal rank fusion: each hit scores 1 divided by 60 plus its rank, and scores add up when a hit is in both lists. Vector hits below 0.18 similarity are dropped, and so is one that is already pinned.
+`search_with` first builds a `QueryVector` when it has an embedder. The query is embedded once, and only for kinds whose vectors the same embedder made. If none qualifies, or the embedder fails, the search is full-text alone.
 
-A search of one kind lists the pinned hits, then the fused list. A search of every kind ranks notes, symbols and files each by itself. The pinned hits of all kinds go first. `shared` deals out the remaining places in turns of `ROUND`: of every five, two to notes, two to symbols, one to files. A kind that runs out gives its places away. The list is cut to the limit, and a hit with no snippet gets the opening of its document.
+`ranked` works on one kind. It sets aside the pinned full-text hits, which answer the query by name. The other full-text hits and the vector hits are merged with reciprocal rank fusion: each hit scores 1 divided by 60 plus its rank, and scores add up when a hit is in both lists. Vector hits below 0.18 similarity are dropped.
+
+A search of one kind lists the pinned hits, then the fused list. A search of every kind ranks each kind by itself. The pinned hits go first. `shared` deals out the remaining places in turns of `ROUND`: of every five, two to notes, two to symbols, one to files. A hit with no snippet gets the opening of its document.
 
 ## Items
 
@@ -86,22 +88,22 @@ cargo test -p cl-server --test embed_job
 
 ## What the tests protect
 
-The inline tests hold the promises of the vector index. Only new and changed documents are embedded again. Vectors find word forms that full-text search misses, and a hit found by both sides ranks first. A note titled like the query stays above vector matches and appears once. Vectors made by an earlier embedder are never compared with a query from another one. A stopped run, by a callback or a spent budget, leaves the rest waiting and goes on where it stopped. A stopped switch of embedder never counts as current. An update with the same embedder keeps search working meanwhile. A run refuses vectors that do not match its batch. A search embeds its text as a query, once for all kinds, and asks an embedder that made none of the vectors nothing. An old index without a recorded embedder still matches. The slot takes another embedder while the old one is in use.
+The inline tests hold the promises of the vector index. Only new and changed documents are embedded again. Vectors find word forms that full-text search misses, and a hit found by both sides ranks first. A note titled like the query stays above vector matches and appears once. Vectors made by an earlier embedder are never compared with a query from another one. A stopped run, by a callback or a spent budget, leaves the rest waiting and goes on where it stopped. A run refuses vectors that do not match its batch. A search embeds its text once for all kinds. The slot takes another embedder while the old one is in use.
 
-The sharing of places is tested with and without vectors, on a repository where many short symbols crowd out long notes. Each kind keeps its share, a kind that runs out gives its places away, hits named like the query stay on top, and a search of one kind equals plain full-text.
+The sharing of places is tested with and without vectors, on a repository where many short symbols crowd out long notes.
 
-The server tests in `crates/cl-server/tests/embed_job.rs` drive embedding through a backend with stand-in embedders: a background job covers every repository, one job runs at a time and can be cancelled, a failing embedder says why and can be retried, a backend starting behind tries once, and a backend listening beyond this machine answers no job route.
+The server tests in `crates/cl-server/tests/embed_job.rs` drive embedding through a backend with stand-in embedders: a background job covers every repository, one job runs at a time and can be cancelled, a failing embedder says why and can be retried, and a backend starting behind tries once.
 
-Left unprotected: a real neural model, the exact 0.18 cut-off and fusion constant, a bad embedder setting turning search off, and a file name match in a pinned tier.
+Left unprotected: `refresh_one` when the embedder changed or fails, a real neural model, the exact 0.18 cut-off and fusion constant, and a bad embedder setting turning search off.
 
 ## Gotchas
 
 - A bad embedder setting turns semantic search off with one warning. It does not fail index updates. A failing embedder in `refresh` is logged and full-text search keeps working.
-- Vectors from an earlier embedder are never compared with a query from another. During a switch, the key holds the marker for mixed vectors, so neither embedder counts as current until the run is done. A run cut short stays "behind".
-- An index written before the embedder name was recorded counts as current.
+- Vectors from an earlier embedder are never compared with a query from another. A run cut short stays "behind".
+- An index written before the embedder name was recorded counts as current for search. `refresh_one` is stricter: with no recorded name it only marks the kind as waiting.
 - The inline budget is time, not a count. At least one batch is always embedded, even with a zero budget.
 - A program that never sets a budget embeds everything where it stands.
-- Pinned hits are put in front after the fusion, so a vector match can never rank above a note whose title or name is the query. The pinned hits also count against the limit.
+- Pinned hits are put in front after the fusion, so a vector match can never rank above a note whose title or name is the query.
 
 ## See also
 

@@ -18,15 +18,17 @@ When a coding agent starts a session in a repository, this module builds the sho
 
 `vault_root` walks up from the start folder to the nearest folder that holds a vault, so a session opened in a subfolder still finds the wiki.
 
-`brief` builds the session-start text. With no notes or no home note it says no wiki exists and points to `sync_wiki`. Otherwise it states the count of live notes and the home note, compares the manifest's last indexed commit with git HEAD, counts pending proposals, and adds a line about waiting notes from `waiting_counts`. It ends with a pointer to `get_overview` and `get_context`.
+`brief` builds the session-start text. With no notes or no home note it says no wiki exists and points to `sync_wiki`. Otherwise it states the count of live notes and the home note, compares the last indexed commit with git HEAD, counts pending proposals, and adds a line about waiting notes. It ends with a pointer to `get_overview` and `get_context`.
 
-When the user chose auto review, `review_for` gives `Review::ClaudeCode` or `Review::Codex`, and `review_sentence` adds an order to review the proposals no reviewer held yet. `explain_for` returns an order only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree. `launch_order` caps one agent at `MAX_LIMIT` (20) notes. When the wiki is behind but no note waits, `sync_sentence` orders a sync, and `ordered_head` carries the commit ordered for.
+With auto review on, `review_for` and `review_sentence` add an order to review the proposals no reviewer held yet. `explain_for` returns an order only when auto explaining is on, the session source is `startup`, `resume` or `clear`, and the session is neither in plan mode nor in a linked worktree.
 
-The `legacy` flag, set when the old plugin started the session, makes an order name that plugin's agents (`plugin_name`); `legacy_notice` tells how to bring the renamed plugin.
+`launch_order` gives one agent at most `MAX_LIMIT` (20) notes, so more notes take more agents. Up to `MAX_WRITERS` (8) are launched in one message; beyond that the order says to launch the next each time one finishes. `stop_launch` follows the same cap. Without it, 1,824 waiting notes ordered 92 agents at once (issue 36).
+
+When the wiki is behind but no note waits, `sync_sentence` orders a sync, and `ordered_head` carries the commit. The `legacy` flag makes an order name the old plugin's agents, and `legacy_notice` tells how to bring the renamed one.
 
 `stop` serves the end-of-turn hook: `Stop::Silent` with no commit, a commit judged before, or no wiki; `Stop::Judged` when the wiki is not behind; `Stop::Order` when it is.
 
-For the tool-use hook, `tool_place` returns the folder a call works in, and refuses a path on another machine (`is_remote`). `other_project` gives that folder's vault root unless it is the session's own. `other_project_text` cuts the facts at 9,000 characters. The submodules `card` and `edit` build what the hook says at an edit or a search. The handlers in `crates/codelore/src/hook.rs` and `crates/codelore/src/hook/tool_use.rs` check closed folders, plan mode and worktrees first.
+For the tool-use hook, `tool_place` returns the folder a call works in, `other_project` gives that folder's vault root unless it is the session's own, and `other_project_text` cuts the facts at 9,000 characters. The handlers in `crates/codelore/src/hook.rs` and `crates/codelore/src/hook/tool_use.rs` check closed folders, plan mode and worktrees first.
 
 ## Items
 
@@ -110,12 +112,11 @@ Unprotected: the hook handlers' decisions (closed folders, plan mode, worktrees)
 - Linked worktrees never get the order, so parallel sessions do not all write notes at once.
 - `stop` judges each commit once. The caller must keep the commit that `Judged` and `Order` carry, or every turn ends in the same order. Uncommitted edits order nothing.
 - `stop` does not check auto explaining, plan mode, worktrees or closed folders. The caller must do that first.
-- The other-project text is facts only, never an order. A folder holding only the manifest folder is no wiki, and gets no text.
+- The other-project text is facts only, never an order.
 - A path on another machine (`\\host\share`) is not a place for `other_project`, and the hook never looks it up.
-- A count above 20 launches several agents in one message.
-- A session started by the old plugin must be told the old agent names, or the order names agents its host does not have.
+- Above 20 notes an order launches several agents, never more than 8 at a time.
 - `HOME_NOTE` is fixed as `_HOME.md`; a vault without that file counts as having no wiki.
-- The plugin tests search `briefing.rs` for exact phrases such as the order to call `sync_wiki` once, so rewording an order can fail them.
+- The plugin tests search `briefing.rs` for exact phrases, such as the order to call `sync_wiki` once, so rewording an order can fail them.
 
 ## See also
 

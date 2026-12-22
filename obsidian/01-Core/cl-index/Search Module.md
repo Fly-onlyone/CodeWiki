@@ -16,13 +16,13 @@ This module is keyword search over everything CodeLore indexes: wiki notes, symb
 
 ## How it works
 
-`search_tiered` first runs `fts_query` on the user's text. That function splits the text on anything that is not a letter, digit or underscore. It wraps each word in quotes, adds a star so it matches as a prefix, and joins the words with OR. If no word is left it returns nothing, and the search returns an empty list at once.
+`search_tiered` first runs `fts_query` on the user's text. That function splits the text on anything that is not a letter, digit or underscore. It wraps each word in quotes, adds a star so it matches as a prefix, and joins the words with OR. If no word is left the search returns an empty list at once.
 
 Then it runs up to three SQL queries through `matches`, each with its own limit: the words anywhere in a document, all the words in the title, and the titles whose length equals the query's (or that length plus `.md`). The last one, bounded by `EXACT_TITLES`, makes sure a note titled exactly like the query is read even when many other titles match the same words. Results are merged without duplicates. The score is the negated BM25 value, so higher is better; a title match weighs five times a body match. The snippet comes from the body column, about 24 tokens long.
 
 A `Probe` then puts each hit in a tier. Tier 0 is a note titled like the query (case, blanks and a trailing `.md` ignored). Tier 1 is a symbol or file whose name or path equals the query. Tier 2 is a note whose title starts with the query or holds all its words. Everything else is tier 3. Each tier adds `TIER_BONUS` to the score, so the final sort is by tier, then score, then key. `search` is `search_tiered` without the tier numbers. A caller that merges other matches in keeps tiers below `PINNED_TIERS` on top.
 
-`replace_documents` and `documents` write and read the rows. See [[Document]].
+Writing is done by `replace_documents`, which replaces whole kinds, and by `replace_document`, which replaces or removes the one document of a kind and key, in one transaction. `documents` reads the rows back. See [[Document]].
 
 ## Items
 
@@ -72,20 +72,21 @@ cargo test -p cl-wiki --test explanations
 
 Inline tests run real searches on an in-memory index. They hold these promises:
 
-- A title match ranks above a body match, with a higher score.
+- A title match ranks above a body match.
 - The `kind` filter works, a word prefix matches, and `sha256` finds `sha256_hex`.
-- Hostile input is safe: a lone quote and an empty text give no hits, and `vault AND (` is read as words, not as syntax. Queries with only punctuation find nothing.
-- A stop word alone makes no hit ("Tests of" does not list a note that merely holds "of"), but a query made only of stop words still finds something.
-- A note titled like the query comes first, whatever the case or spacing of the query and with or without `.md`, even with a limit of one.
-- Notes whose titles hold the query's words come before matches in text only.
-- An exact symbol name or file path keeps its place at the top, and a path typed with its extension counts as exact.
+- Hostile input is safe: a lone quote and an empty text give no hits, and `vault AND (` is read as words, not as syntax.
+- A stop word alone makes no hit, but a query made only of stop words still finds something.
+- A note titled like the query comes first, whatever the case or spacing and with or without `.md`.
+- An exact symbol name or file path keeps its place at the top.
 - A title with non-ASCII letters is still found among many other title matches.
 - A one-letter query reads only as many rows as the limits allow.
-- `documents` gives back only the kinds asked for, and replacing one kind leaves the others.
+- Replacing one kind leaves the others.
 
-The API test in `crates/cl-server/tests/api/agents.rs` saves an explanation through the routes, then searches for a word only the new text holds, and finds the note at once. The embedding job tests and the other wiki tests (briefings, contracts, coverage, decisions, submissions) fill the index through an update and check no ranking.
+A test of the service layer covers `replace_document` through indexing one note: the new text is found, every other document stays as it was, and a note the vault does not have leaves the index.
 
-Left unprotected: the snippet text, the exact weight of five and of `TIER_BONUS` (only the order is checked), and very long queries.
+The API test that saves an explanation then finds the note by a word only the new text holds.
+
+Left unprotected: the snippet text, the exact title weight and `TIER_BONUS` (only the order is checked), and very long queries.
 
 ## Gotchas
 

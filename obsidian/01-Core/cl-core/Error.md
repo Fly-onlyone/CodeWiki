@@ -8,7 +8,7 @@ tags: [core, cl-core]
 
 ## What it does
 
-The one error enum of the engine crates, behind the `Result` alias in [[Error Module]]. Its four cases cover file trouble with a path, invalid data, a missing thing, and a failure from another library.
+The one error enum of the engine crates, behind the `Result` alias in [[Error Module]]. Its five cases cover file trouble with a path, invalid data, a missing thing, a backend too busy to run a request, and a failure from another library.
 
 ## Source
 
@@ -16,11 +16,11 @@ The one error enum of the engine crates, behind the `Result` alias in [[Error Mo
 
 ## How it works
 
-Code builds errors with four constructors. `io` takes the path and the I/O error, so the message says where it failed. `invalid` is for bad input, bad files or refused requests. `not_found` names what is missing. `external` takes the failed operation and any displayable error, and keeps its text.
+Code builds most errors with four constructors. `io` takes the path and the I/O error, so the message says where it failed. `invalid` is for bad input, bad files or refused requests. `not_found` names what is missing. `external` takes the failed operation and any displayable error, and keeps its text. `Busy` has no constructor: the backend's gate builds it when a call cannot run in time. Nothing was done, so the same request can be made again.
 
-Messages are formed by `thiserror`: `I/O error at <path>: ...`, `invalid data: ...`, `not found: ...`, and `<context>: <message>`. Logs keep this whole display.
+Messages are formed by `thiserror`: `I/O error at <path>: ...`, `invalid data: ...`, `not found: ...`, `busy: ...`, and `<context>: <message>`. Logs keep this whole display.
 
-Where a person reads the error (a banner, an answer of the API, the last line of a command), code calls `user_message`. For `Invalid` it returns the text alone, because the reason already says what is wrong and the "invalid data:" prefix only tells kinds apart. Every other case reads as it displays. Server code such as [[Api Module]] wraps the error in its own `ApiError`.
+Where a person reads the error (a banner, an answer of the API, the last line of a command), code calls `user_message`. For `Invalid` and `Busy` it returns the text alone, because the reason already says what is wrong and the prefix only tells kinds apart. Every other case reads as it displays. The server wraps the error in its own `ApiError` (see [[Api Module]]), which answers 404 for `NotFound`, 400 for `Invalid`, 429 for `Busy` and 500 for the rest.
 
 ## Items
 
@@ -60,18 +60,19 @@ cargo test -p cl-wiki --test coverage
 
 ## What the tests protect
 
-One test sits inside `crates/cl-core/src/error.rs`. It holds `user_message` to its promise: an `Invalid` error reads without its prefix for a person, while `to_string` still starts with "invalid data: " for logs, and a `NotFound` error keeps its "not found: " prefix.
+One test inside `crates/cl-core/src/error.rs` holds `user_message` to its promise: an `Invalid` error reads without its prefix for a person, while `to_string` still starts with "invalid data: ", and a `NotFound` error keeps its "not found: " prefix.
 
-The coverage test in `crates/cl-wiki/tests/coverage.rs` checks that importing a coverage report from a missing folder or file gives the `NotFound` case, and that text which is not a coverage report gives the `Invalid` case. The embed job test in `crates/cl-server/tests/embed_job.rs` uses `Error::invalid` only inside a stand-in embedder that fails like a server that is down; it checks nothing about the type.
+The tests of the backend's gate check that it returns `Busy`, and a test beside the routes checks that the answer is status 429 with a message that has no prefix. The coverage test in `crates/cl-wiki/tests/coverage.rs` checks that a missing report gives `NotFound` and that text which is no coverage report gives `Invalid`.
 
-Left unprotected: the message text of `Io` and `External`, the path in `Io`, and the `External` wrapper that keeps only the error's text. A change to those messages would break no test.
+Left unprotected: the message text of `Io` and `External`, the path in `Io`, and that `External` keeps only the error's text.
 
 ## Gotchas
 
 - `external` keeps only text, not the original error, so it cannot be inspected later.
 - Messages reach users and agents as written. Write them as sentences someone can act on.
 - `Invalid` carries no path. Put the file name in the message.
-- Use `user_message` for text a person reads and `to_string` for logs. Only `Invalid` differs: `user_message` drops its "invalid data:" prefix.
+- Use `user_message` for text a person reads and `to_string` for logs. They differ for `Invalid` and `Busy`.
+- Return `Busy` only when nothing was changed. A caller takes it as safe to repeat.
 
 ## See also
 

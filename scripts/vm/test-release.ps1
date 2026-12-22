@@ -2618,6 +2618,25 @@ function Get-LayoutPoint {
 # The background graph is drawn behind the glass, beside the page; off, the
 # glass shows the plain backdrop. Settings > Appearance > Background graph
 # writes backdrop.txt; the case writes it, then starts the app again.
+# The guest's load over -Seconds and who made it: the processor time of each program in that time, the
+# three busiest first. A load alone cannot tell the app from Windows' own work (0.11.1: BG1 failed at 17
+# percent with nothing drawn, and nothing said whose it was).
+function Get-GuestLoadBy {
+    param([int]$Seconds = 15)
+    $read = {
+        $run = Invoke-GuestScript -InProcess -Script 'Get-Process | Group-Object ProcessName | ForEach-Object { "{0}={1:F2}" -f $_.Name, ($_.Group | Measure-Object -Property CPU -Sum).Sum }'
+        $times = @{}
+        foreach ($line in $run.Output -split "`r?`n") { if ($line -match '^(.+)=([\d.,]+)$') { $times[$Matches[1]] = [double]($Matches[2] -replace ',', '.') } }
+        $times
+    }
+    $before = & $read
+    $load = Get-GuestProcessorLoad -Seconds $Seconds
+    $after = & $read
+    $busy = @($after.Keys | ForEach-Object { [pscustomobject]@{ Name = $_; Used = $after[$_] - $(if ($before.ContainsKey($_)) { $before[$_] } else { 0 }) } } |
+            Where-Object { $_.Used -ge 0.1 } | Sort-Object Used -Descending)
+    $app = @($busy | Where-Object { $_.Name -eq "codelore-app" } | ForEach-Object { $_.Used })
+    [pscustomobject]@{ Load = $load; App = $(if ($app) { $app[0] } else { 0 }); Text = $(if ($busy) { (@($busy | Select-Object -First 3 | ForEach-Object { "$($_.Name) $([math]::Round($_.Used, 1)) s" }) -join ", ") } else { "nothing above 0.1 s" }) }
+}
 Test-Case "BG1" "The background graph, on and off" "with the graph on the window shows notes and links behind the glass; off it does not; neither keeps the processors busy" {
     Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeLore\backdrop.txt`" -ErrorAction SilentlyContinue" | Out-Null
     Start-GuestApp -Arguments $guestRepo, "_HOME"
@@ -2626,7 +2645,8 @@ Test-Case "BG1" "The background graph, on and off" "with the graph on the window
     Move-Pointer -X ($appWindow.Left + 400) -Y ($appWindow.Top + 17)
     Wait-ScreenSettled -TimeoutSec 3
     $onShot = Shot "background-graph-on"
-    $onLoad = Get-GuestProcessorLoad -Seconds 15
+    $on = Get-GuestLoadBy -Seconds 15
+    $onLoad = $on.Load
     Stop-GuestApp
     Invoke-GuestScript -Script "Set-Content `"`$env:APPDATA\CodeLore\backdrop.txt`" 'off' -NoNewline" | Out-Null
     Start-GuestApp -Arguments $guestRepo, "_HOME"
@@ -2635,7 +2655,8 @@ Test-Case "BG1" "The background graph, on and off" "with the graph on the window
     Move-Pointer -X ($appWindow.Left + 400) -Y ($appWindow.Top + 17)
     Wait-ScreenSettled -TimeoutSec 3
     $offShot = Shot "background-graph-off"
-    $offLoad = Get-GuestProcessorLoad -Seconds 15
+    $off = Get-GuestLoadBy -Seconds 15
+    $offLoad = $off.Load
     Stop-GuestApp
     Invoke-GuestScript -Script "Remove-Item `"`$env:APPDATA\CodeLore\backdrop.txt`" -ErrorAction SilentlyContinue" | Out-Null
     $change = Get-ImageChange (Join-Path $shots $onShot) (Join-Path $shots $offShot)
@@ -2646,7 +2667,7 @@ Test-Case "BG1" "The background graph, on and off" "with the graph on the window
     $ok = $change -ge 0.005 -and $onLoad -le $idle + 15 -and $offLoad -le $idle + 15
     Add-Result -Id "BG1" -Title "The background graph, on and off" -Expect "the two pictures differ where the graph is; the guest's processors stay near idle both ways" `
         -Status $(if ($ok) { "pass" } else { "fail" }) -Shots @($onShot, $offShot) `
-        -Observed "share of the window that changed between graph on and off: $([math]::Round($change * 100, 1)) percent; the guest's processors over 15 s: $onLoad percent with the graph, $offLoad percent without ($idle before the app started); read the first screenshot: dots and lines behind the glass beside the page; the second: none"
+        -Observed "share of the window that changed between graph on and off: $([math]::Round($change * 100, 1)) percent; the guest's processors over 15 s: $onLoad percent with the graph, $offLoad percent without; busiest with it: $($on.Text); without: $($off.Text) ($idle before the app started); read the first screenshot: dots and lines behind the glass beside the page; the second: none"
 }
 
 # 0.8.0: with the sidebar and the details pane both open the page's gutters

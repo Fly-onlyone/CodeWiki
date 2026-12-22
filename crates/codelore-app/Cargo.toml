@@ -17,8 +17,8 @@ cl-client = { path = "../cl-client" }
 # Paths and log files only; the engine crates stay out of the app.
 cl-core = { path = "../cl-core" }
 cl-telemetry = { path = "../cl-telemetry" }
-cl-illustrate = { version = "0.11.0", path = "../cl-illustrate" }
-cl-mermaid = { version = "0.11.0", path = "../cl-mermaid" }
+cl-illustrate = { version = "0.11.1", path = "../cl-illustrate" }
+cl-mermaid = { version = "0.11.1", path = "../cl-mermaid" }
 # Updates its own installation; see AGENTS.md.
 cl-update = { path = "../cl-update" }
 gpui-kit = "=1.1.0"
@@ -26,7 +26,7 @@ gpui-kit = "=1.1.0"
 # The controls' crate, released from its own repository; the lock file pins the version.
 gpui-mui = "0.3.1"
 log = "0.4"
-openui-lang = { version = "0.11.0", path = "../openui-lang" }
+openui-lang = { version = "0.11.1", path = "../openui-lang" }
 serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]

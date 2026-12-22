@@ -10,10 +10,10 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-cl-embed = { version = "0.11.0", path = "../cl-embed" }
+cl-embed = { version = "0.11.1", path = "../cl-embed" }
 cl-core = { path = "../cl-core" }
 cl-graph = { path = "../cl-graph" }
-cl-illustrate = { version = "0.11.0", path = "../cl-illustrate" }
+cl-illustrate = { version = "0.11.1", path = "../cl-illustrate" }
 cl-index = { path = "../cl-index" }
 cl-parse = { path = "../cl-parse" }
 cl-vault = { path = "../cl-vault" }

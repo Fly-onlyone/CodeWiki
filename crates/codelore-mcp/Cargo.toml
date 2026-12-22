@@ -10,7 +10,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-cl-client = { version = "0.11.0", path = "../cl-client" }
+cl-client = { version = "0.11.1", path = "../cl-client" }
 cl-core = { path = "../cl-core" }
 cl-telemetry = { path = "../cl-telemetry" }
 log = "0.4"

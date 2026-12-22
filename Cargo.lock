@@ -1063,7 +1063,7 @@ dependencies = [
 
 [[package]]
 name = "cl-client"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-core",
  "log",
@@ -1075,7 +1075,7 @@ dependencies = [
 
 [[package]]
 name = "cl-core"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "hex",
  "log",
@@ -1089,7 +1089,7 @@ dependencies = [
 
 [[package]]
 name = "cl-embed"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-core",
  "serde_json",
@@ -1098,14 +1098,14 @@ dependencies = [
 
 [[package]]
 name = "cl-graph"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-core",
 ]
 
 [[package]]
 name = "cl-illustrate"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "openui-lang",
  "serde",
@@ -1113,7 +1113,7 @@ dependencies = [
 
 [[package]]
 name = "cl-index"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-core",
  "cl-parse",
@@ -1125,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "cl-mermaid"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "merman",
  "png",
@@ -1133,7 +1133,7 @@ dependencies = [
 
 [[package]]
 name = "cl-parse"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-core",
  "ignore",
@@ -1157,7 +1157,7 @@ dependencies = [
 
 [[package]]
 name = "cl-server"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "axum",
  "cl-core",
@@ -1178,7 +1178,7 @@ dependencies = [
 
 [[package]]
 name = "cl-telemetry"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-core",
  "log",
@@ -1187,7 +1187,7 @@ dependencies = [
 
 [[package]]
 name = "cl-update"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-core",
  "hex",
@@ -1204,7 +1204,7 @@ dependencies = [
 
 [[package]]
 name = "cl-vault"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-core",
  "log",
@@ -1217,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "cl-wiki"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-core",
  "cl-embed",
@@ -1289,7 +1289,7 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
 name = "codelore"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-client",
  "cl-core",
@@ -1310,7 +1310,7 @@ dependencies = [
 
 [[package]]
 name = "codelore-app"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "async-channel",
  "cl-client",
@@ -1335,7 +1335,7 @@ dependencies = [
 
 [[package]]
 name = "codelore-mcp"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-client",
  "cl-core",
@@ -4554,7 +4554,7 @@ checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 
 [[package]]
 name = "legacy-names"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cl-update",
  "embed-resource",
@@ -6067,7 +6067,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "openui-lang"
-version = "0.11.0"
+version = "0.11.1"
 
 [[package]]
 name = "option-ext"

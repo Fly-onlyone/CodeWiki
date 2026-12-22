@@ -1,6 +1,6 @@
 {
   "name": "codelore",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Gives Claude Code a maintained wiki and structural index of the repository through the CodeLore backend.",
   "author": {
     "name": "CodeLore contributors"

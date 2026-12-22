@@ -8,7 +8,7 @@ A native Windows app and a Rust backend that write and maintain a wiki for a cod
 
 The wiki is an Obsidian vault of Markdown notes at `<repo>/obsidian/`. It lives in the repository, so it is versioned with the code and readable without CodeLore.
 
-> Status: version 0.11.0. See `ROADMAP.md` for what is verified and what is not.
+> Status: version 0.11.1. See `ROADMAP.md` for what is verified and what is not.
 
 ## Contents
 
@@ -193,7 +193,7 @@ A note about a package from outside the repository (an integration) says what th
 
 Without git, nothing that holds written work is ever deleted.
 
-**Git worktrees.** A linked git worktree, such as the ones a coding agent makes for a task, gets its answers from CodeLore like any folder. It is not listed as a project on Home, so Home's search does not find it: the row of its repository says how many worktrees it has. While you have a worktree open, Home lists it, with the repository it belongs to. When a worktree's folder is removed, CodeLore forgets it and deletes its index.
+**Git worktrees.** A linked git worktree, such as the ones a coding agent makes for a task, gets its answers from CodeLore like any folder. It is not listed as a project on Home, so Home's search does not find it: the row of its repository says how many worktrees it has. While you have a worktree open, Home lists it, with the repository it belongs to. When a worktree's folder is removed, CodeLore forgets it and deletes its index. A worktree inside the repository's own folder, as under `.claude/worktrees/`, is not read as a second copy of the code when the repository is synced.
 
 ### Search
 
@@ -425,7 +425,7 @@ jobs:
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | `latest` | The CodeLore release to use, as in `0.11.0`. Name one to keep runs the same. |
+| `version` | `latest` | The CodeLore release to use, as in `0.11.1`. Name one to keep runs the same. |
 | `repo` | `.` | The repository's root, from the workspace. |
 | `check` | `true` | Runs `codelore check`, every analysis, and writes the report. |
 | `fail-on` | `never` | The lowest level of a finding that fails the job: `note`, `warning`, `error` or `never`. |
@@ -472,8 +472,8 @@ CI runs these four on every push and pull request. It also runs `codelore check`
 To release, set the version in the root `Cargo.toml`, in the `version = "<old>", path` requirements of `crates/*/Cargo.toml`, and in `plugins/claude-code/.claude-plugin/plugin.json` and `plugins/codex/.codex-plugin/plugin.json`. Write `docs/releases/<version>.md`, which goes on top of the release notes. Merge, and push a matching tag:
 
 ```
-git tag -a v0.11.0 -m "CodeLore 0.11.0"
-git push origin v0.11.0
+git tag -a v0.11.1 -m "CodeLore 0.11.1"
+git push origin v0.11.1
 ```
 
 The tag publishes a GitHub Release with the Windows zip, the setup program and a `.sha256` file for each, and pushes the Docker image. A tag that does not match the `Cargo.toml` version fails the release.
